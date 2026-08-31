@@ -38,6 +38,7 @@ interface Database {
   inboxMessages: Record<string, unknown>[];
   organizations: Record<string, unknown>[];
   organizationMembers: Record<string, unknown>[];
+  users: Record<string, unknown>[];
 }
 
 const defaultDatabase: Database = {
@@ -64,6 +65,7 @@ const defaultDatabase: Database = {
   inboxMessages: [],
   organizations: [],
   organizationMembers: [],
+  users: [],
 };
 
 type CollectionName =
@@ -84,7 +86,8 @@ type CollectionName =
   | 'inboxAccounts'
   | 'inboxMessages'
   | 'organizations'
-  | 'organizationMembers';
+  | 'organizationMembers'
+  | 'users';
 
 function loadDatabase(): Database {
   try {

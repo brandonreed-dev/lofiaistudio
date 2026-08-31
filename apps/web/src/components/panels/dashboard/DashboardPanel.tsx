@@ -20,13 +20,16 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { pathForView } from '@/routes/routePaths';
 import { EmptyState } from '../panelPrimitives';
 
 const TIME_RANGES = ['Today', '7d', '30d', '90d'] as const;
 
 export function DashboardPanel() {
   const [range, setRange] = useState<(typeof TIME_RANGES)[number]>('7d');
-  const { executionMode, setActiveView } = useAppStore();
+  const { executionMode } = useAppStore();
+  const navigate = useNavigate();
   const { runtimes, connectRuntimes } = useRuntimeStore();
   const { summary, loadSummary, openDrawer, runWorkflow } = useOrchestrationStore();
 
@@ -62,7 +65,7 @@ export function DashboardPanel() {
             ? `${connected}/${totalRuntimes || 0} runtimes online. No automatic cloud fallback.`
             : 'Routing inference through configured cloud providers.'}
         </div>
-        <button className="orch-btn xs ghost" onClick={() => setActiveView('servers')}>
+        <button className="orch-btn xs ghost" onClick={() => navigate(pathForView('servers'))}>
           Runtime hub
         </button>
       </div>
@@ -116,9 +119,9 @@ export function DashboardPanel() {
               <QuickBtn icon={<Users />} label="Add New Agent" onClick={() => openDrawer('agent')} />
               <QuickBtn icon={<Workflow />} label="New Workflow" onClick={() => openDrawer('workflow')} />
               <QuickBtn icon={<Wrench />} label="Install Skill" onClick={() => openDrawer('skill')} />
-              <QuickBtn icon={<MessageSquare />} label="New Chat" onClick={() => setActiveView('text')} />
-              <QuickBtn icon={<ImageIcon />} label="Generate Image" onClick={() => setActiveView('image')} />
-              <QuickBtn icon={<Video />} label="Render Video" onClick={() => setActiveView('video')} />
+              <QuickBtn icon={<MessageSquare />} label="New Chat" onClick={() => navigate(pathForView('text'))} />
+              <QuickBtn icon={<ImageIcon />} label="Generate Image" onClick={() => navigate(pathForView('image'))} />
+              <QuickBtn icon={<Video />} label="Render Video" onClick={() => navigate(pathForView('video'))} />
             </div>
           </div>
         </div>
@@ -149,7 +152,7 @@ export function DashboardPanel() {
             <div className="orch-card-title">
               <Workflow /> Active workflow runs
             </div>
-            <button className="orch-btn ghost xs" onClick={() => setActiveView('workflows')}>
+            <button className="orch-btn ghost xs" onClick={() => navigate(pathForView('workflows'))}>
               View all
             </button>
           </div>
@@ -184,7 +187,7 @@ export function DashboardPanel() {
             <div className="orch-card-title">
               <Activity /> Live activity
             </div>
-            <button className="orch-btn ghost xs" onClick={() => setActiveView('activity')}>
+            <button className="orch-btn ghost xs" onClick={() => navigate(pathForView('activity'))}>
               Open
             </button>
           </div>

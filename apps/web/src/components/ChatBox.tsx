@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MessageSquare, X } from 'lucide-react';
-import { useAppStore } from '@/stores';
 import { DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { TextGenerationParams } from '@lofiaistudio/shared';
 
@@ -36,7 +36,7 @@ interface ChatBoxProps {
 }
 
 export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onClose }: ChatBoxProps) {
-  const { setActiveView } = useAppStore();
+  const navigate = useNavigate();
   const [messagesByParticipant, setMessagesByParticipant] = useState<Record<string, ChatMessage[]>>({});
   const [draft, setDraft] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -216,7 +216,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
             className="orch-icon-btn"
             title="Open in Text Panel"
             onClick={() => {
-              setActiveView('text');
+              navigate('/text');
               onClose();
             }}
           >

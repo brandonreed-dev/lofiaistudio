@@ -1,62 +1,66 @@
-import { useState, useRef } from 'react';
-import { useModel3DStore, MODEL3D_PRESET_CONFIGS } from '@/stores/model3d';
+import { useEffect, useRef, useState } from 'react';
+import { useModel3DStore, MODEL3D_PRESET_CONFIGS, type Model3DDensity } from '@/stores/model3d';
 import { useModelStore, useAppStore } from '@/stores';
-import { Box, Sparkles, Settings, Upload, Download, Trash2, Save, X, Star, SlidersHorizontal, FileDown } from 'lucide-react';
-import { Field, SubTab } from '../panelPrimitives';
+import { useOrchestrationStore } from '@/stores/orchestration';
+import {
+  Box, Sparkles, RefreshCw, Settings, Upload, Download, Trash2, Save, X, Star,
+  SlidersHorizontal, Grid3X3, ZoomIn, FileDown,
+} from 'lucide-react';
+import { Field, SubTab, EmptyState } from '../panelPrimitives';
+import { Model3DViewer, isViewable3DFormat } from './Model3DViewer';
 
 type Tab = 'generator' | 'history';
 
+const DENSITY_COLS: Record<Model3DDensity, string> = {
+  compact: 'repeat(4, 1fr)',
+  comfortable: 'repeat(3, 1fr)',
+  spacious: 'repeat(2, 1fr)',
+};
+
+const DEFAULT_STEPS = 25;
+const formatFor = (m: { params?: { format?: string } }) => m.params?.format ?? 'glb';
+const isViewable = (m: { params?: { format?: string } }) => isViewable3DFormat(formatFor(m));
+
 export function Model3DPanel() {
   const {
-    params,
-    setParams,
-    prompt,
-    setPrompt,
-    negativePrompt,
-    setNegativePrompt,
-    mode,
-    setMode,
-    referenceImage,
-    setReferenceImage,
-    referenceImageFile,
-    setReferenceImageFile,
-    isGenerating,
-    setIsGenerating,
-    models,
-    addModels,
-    clearModels,
-    selectedModel,
-    setSelectedModel,
-    viewMode,
-    setViewMode,
-    savedConfigs,
-    saveConfig,
-    deleteConfig,
-    loadConfigIntoGenerator,
-    starredModelIds,
-    toggleStar,
-    isStarred,
+    params, setParams, prompt, setPrompt, negativePrompt, setNegativePrompt,
+    mode, setMode, referenceImage, setReferenceImage, referenceImageFile,
+    setReferenceImageFile, isGenerating, setIsGenerating, models, addModels,
+    removeModel, clearModels, selectedModel, setSelectedModel, viewMode,
+    setViewMode, density, setDensity, savedConfigs, saveConfig, deleteConfig,
+    loadConfigIntoGenerator, toggleStar, isStarred,
   } = useModel3DStore();
 
   const { models: availableModels, fetchModels } = useModelStore();
   const { executionMode } = useAppStore();
+  const { pushToast } = useOrchestrationStore();
 
   const [tab, setTab] = useState<Tab>('generator');
   const [showParams, setShowParams] = useState(false);
   const [showSaveConfig, setShowSaveConfig] = useState(false);
+
+  // Fetch available 3D models for this workspace
+  // (moved here from the old App.tsx activeView effect)
+  useEffect(() => {
+    void fetchModels('3d');
+  }, [fetchModels]);
   const [configName, setConfigName] = useState('');
+  const [showDensity, setShowDensity] = useState(false);
   const [selectedModelId, setSelectedModelId] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const model3DList = availableModels['3d'] ?? [];
 
+  useEffect(() => {
+    if (!selectedModelId && model3DList.length > 0) setSelectedModelId(model3DList[0].id);
+  }, [selectedModelId, model3DList]);
+
   const handleGenerate = async () => {
     if (!prompt.trim() || isGenerating) return;
     if (!selectedModelId) {
-      alert('Please select a 3D model first.');
+      pushToast('Please select a 3D model first.');
       return;
     }
-
     setIsGenerating(true);
     try {
       const endpoint = mode === 'image-to-3d' ? '/api/3d/image-to-3d' : '/api/3d/text-to-3d';
@@ -66,9 +70,7 @@ export function Model3DPanel() {
         negativePrompt: negativePrompt || null,
         params,
       };
-      if (mode === 'image-to-3d' && referenceImage) {
-        body.referenceImage = referenceImage;
-      }
+      if (mode === 'image-to-3d' && referenceImage) body.referenceImage = referenceImage;
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -91,9 +93,11 @@ export function Model3DPanel() {
       }));
       addModels(newModels);
       setSelectedModel(newModels[0] ?? null);
+      setViewMode('grid');
+      pushToast(`Generated ${newModels.length} 3D model${newModels.length === 1 ? '' : 's'}.`);
     } catch (err) {
       console.error('3D generation failed:', err);
-      alert(err instanceof Error ? err.message : '3D generation failed');
+      pushToast(err instanceof Error ? err.message : '3D generation failed');
     } finally {
       setIsGenerating(false);
     }
@@ -115,359 +119,581 @@ export function Model3DPanel() {
     saveConfig(configName, prompt, negativePrompt, mode, params);
     setConfigName('');
     setShowSaveConfig(false);
+    pushToast('Config saved');
   };
 
-  const densityClass =
-    params.textureResolution && params.textureResolution >= 2048
-      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  const handleRemoveModel = (id: string) => {
+    removeModel(id);
+    pushToast('Model removed');
+  };
 
-  return (
-    <div className="orch-panel">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-        <div className="flex items-center gap-2">
-          <Box className="w-5 h-5 text-orange-400" />
-          <h2 className="text-lg font-semibold">3D Model Generation</h2>
+  const loadModelConfig = (model: Model3DItem) => {
+    loadConfigIntoGenerator({
+      id: model.id,
+      name: model.prompt,
+      prompt: model.prompt,
+      negativePrompt: model.negativePrompt ?? '',
+      mode: 'text-to-3d',
+      params: { ...model.params },
+      createdAt: model.timestamp.toISOString(),
+    });
+    setTab('generator');
+    setShowParams(true);
+    pushToast('Loaded model config into generator');
+  };
+return (
+    <div className="orch-view">
+      <div className="orch-view-header">
+        <div>
+          <h1 className="orch-view-title">3D Models</h1>
+          <p className="orch-view-subtitle">
+            Generate 3D models with local runtimes. Browse history, save configs, and download models.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
-          <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History</SubTab>
+        <div className="orch-view-actions">
+          {tab === 'generator' && (
+            <>
+              {models.length > 0 && (
+                <button className="orch-btn" onClick={() => setShowSaveConfig(!showSaveConfig)}>
+                  <Save size={14} />Save Config
+                </button>
+              )}
+              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>
+                <Settings size={14} />Parameters
+              </button>
+            </>
+          )}
         </div>
       </div>
 
+      <div className="orch-subtabs">
+        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
+        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
+          History <span className="count">{models.length}</span>
+        </SubTab>
+      </div>
+
       {tab === 'generator' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
-          {/* Left: Controls */}
-          <div className="space-y-4">
+        <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 300px' : '1fr', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Mode toggle */}
-            <div className="flex gap-2">
-              <button
-                onClick={() => setMode('text-to-3d')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  mode === 'text-to-3d' ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40' : 'bg-zinc-800 text-zinc-400 border border-zinc-700 hover:bg-zinc-700'
-                }`}
-              >
-                Text to 3D
-              </button>
-              <button
-                onClick={() => setMode('image-to-3d')}
-                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  mode === 'image-to-3d' ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40' : 'bg-zinc-800 text-zinc-400 border border-zinc-700 hover:bg-zinc-700'
-                }`}
-              >
-                Image to 3D
-              </button>
+            <div className="orch-card" style={{ padding: '10px 14px' }}>
+              <div style={{ display: 'flex', gap: 1, background: 'var(--bg-3)', borderRadius: 8, padding: 2 }}>
+                <button
+                  className={`orch-btn sm${mode === 'text-to-3d' ? '' : ' ghost'}`}
+                  onClick={() => setMode('text-to-3d')}
+                  style={mode === 'text-to-3d' ? { background: 'var(--accent)', color: '#fff' } : undefined}
+                >
+                  <Sparkles size={14} />Text to 3D
+                </button>
+                <button
+                  className={`orch-btn sm${mode === 'image-to-3d' ? '' : ' ghost'}`}
+                  onClick={() => setMode('image-to-3d')}
+                  style={mode === 'image-to-3d' ? { background: 'var(--accent)', color: '#fff' } : undefined}
+                >
+                  <Box size={14} />Image to 3D
+                </button>
+              </div>
             </div>
-
-            {/* Model selector */}
-            <Field label="3D Model">
-              <select
-                value={selectedModelId}
-                onChange={(e) => setSelectedModelId(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:ring-1 focus:ring-orange-500"
-              >
-                <option value="">Select a 3D model...</option>
-                {model3DList.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-              {model3DList.length === 0 && (
-                <p className="text-xs text-zinc-500 mt-1">
-                  No 3D models detected. Install a 3D generation custom node pack (e.g. Trellis, Hunyuan3D) in ComfyUI.
-                </p>
-              )}
-            </Field>
-
-            {/* Prompt */}
-            <Field label="Prompt">
-              <textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Describe the 3D object you want to generate..."
-                rows={4}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:ring-1 focus:ring-orange-500 resize-none"
-              />
-            </Field>
-
-            <Field label="Negative Prompt">
-              <textarea
-                value={negativePrompt}
-                onChange={(e) => setNegativePrompt(e.target.value)}
-                placeholder="What to avoid..."
-                rows={2}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-3 py-2 text-sm text-zinc-200 focus:outline-none focus:ring-1 focus:ring-orange-500 resize-none"
-              />
-            </Field>
-
-            {/* Image-to-3D reference */}
-            {mode === 'image-to-3d' && (
-              <Field label="Reference Image">
-                <div className="flex items-center gap-3">
-                  {referenceImage ? (
-                    <div className="relative">
-                      <img src={referenceImage} alt="Reference" className="w-24 h-24 object-cover rounded-md border border-zinc-700" />
-                      <button
-                        onClick={() => { setReferenceImage(null); setReferenceImageFile(null); }}
-                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-2 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-md text-sm text-zinc-300 hover:bg-zinc-700"
-                    >
-                      <Upload className="w-4 h-4" /> Upload Image
-                    </button>
-                  )}
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-                </div>
-              </Field>
-            )}
-
-            {/* Params */}
-            <div className="border border-zinc-800 rounded-md">
-              <button
-                onClick={() => setShowParams(!showParams)}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/50"
-              >
-                <span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Parameters</span>
-                <span>{showParams ? '−' : '+'}</span>
-              </button>
-              {showParams && (
-                <div className="p-3 space-y-3 border-t border-zinc-800">
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Steps">
-                      <input
-                        type="number"
-                        value={params.steps ?? 25}
-                        onChange={(e) => setParams({ steps: Number(e.target.value) })}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-sm text-zinc-200"
-                      />
-                    </Field>
-                    <Field label="CFG Scale">
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={params.cfgScale ?? 7.5}
-                        onChange={(e) => setParams({ cfgScale: Number(e.target.value) })}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-sm text-zinc-200"
-                      />
-                    </Field>
-                    <Field label="Format">
-                      <select
-                        value={params.format ?? 'glb'}
-                        onChange={(e) => setParams({ format: e.target.value as 'glb' | 'obj' | 'ply' | 'splat' })}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-sm text-zinc-200"
-                      >
-                        <option value="glb">GLB</option>
-                        <option value="obj">OBJ</option>
-                        <option value="ply">PLY</option>
-                        <option value="splat">Splat</option>
-                      </select>
-                    </Field>
-                    <Field label="Texture Resolution">
-                      <select
-                        value={params.textureResolution ?? 1024}
-                        onChange={(e) => setParams({ textureResolution: Number(e.target.value) })}
-                        className="w-full bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-sm text-zinc-200"
-                      >
-                        <option value={512}>512</option>
-                        <option value={1024}>1024</option>
-                        <option value={2048}>2048</option>
-                      </select>
-                    </Field>
-                  </div>
-
-                  {/* Presets */}
-                  <div className="flex flex-wrap gap-2">
-                    {MODEL3D_PRESET_CONFIGS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        onClick={() => setParams(preset.params)}
-                        className="px-2 py-1 rounded-md text-xs bg-zinc-800 border border-zinc-700 text-zinc-300 hover:bg-zinc-700"
-                      >
-                        {preset.label}
-                      </button>
+{/* Model + prompt */}
+            <div className="orch-card" style={{ padding: 14 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <Field label="3D Model">
+                  <select className="orch-input" value={selectedModelId} onChange={(e) => setSelectedModelId(e.target.value)}>
+                    <option value="">Select a 3D model...</option>
+                    {model3DList.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
                     ))}
-                  </div>
-                </div>
-              )}
-            </div>
+                  </select>
+                  {model3DList.length === 0 && (
+                    <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                      No 3D models detected. Install a 3D generation custom node pack (e.g. Trellis, Hunyuan3D) in ComfyUI.
+                    </span>
+                  )}
+                </Field>
 
-            {/* Generate */}
-            <button
-              onClick={handleGenerate}
-              disabled={isGenerating || !prompt.trim() || !selectedModelId}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-md text-white font-medium transition-colors"
-            >
-              <Sparkles className="w-4 h-4" />
-              {isGenerating ? 'Generating...' : 'Generate 3D Model'}
-            </button>
-
-            {/* Save config */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowSaveConfig(!showSaveConfig)}
-                className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded-md text-sm text-zinc-300 hover:bg-zinc-700"
-              >
-                <Save className="w-4 h-4" /> Save Config
-              </button>
-              {showSaveConfig && (
-                <div className="flex items-center gap-2">
-                  <input
-                    value={configName}
-                    onChange={(e) => setConfigName(e.target.value)}
-                    placeholder="Config name"
-                    className="bg-zinc-800 border border-zinc-700 rounded-md px-2 py-1.5 text-sm text-zinc-200"
+                <Field label="Prompt">
+                  <textarea
+                    className="orch-textarea"
+                    rows={3}
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="Describe the 3D object you want to generate..."
                   />
-                  <button onClick={handleSaveConfig} className="px-3 py-1.5 bg-orange-500 rounded-md text-sm text-white">Save</button>
-                </div>
-              )}
-            </div>
+                </Field>
 
-            {/* Saved configs */}
-            {savedConfigs.length > 0 && (
-              <div className="border border-zinc-800 rounded-md">
-                <div className="px-3 py-2 text-sm text-zinc-400 font-medium">Saved Configs</div>
-                <div className="divide-y divide-zinc-800">
-                  {savedConfigs.map((config) => (
-                    <div key={config.id} className="flex items-center justify-between px-3 py-2">
-                      <button
-                        onClick={() => loadConfigIntoGenerator(config)}
-                        className="text-sm text-zinc-300 hover:text-orange-300 text-left"
-                      >
-                        {config.name}
-                      </button>
-                      <button onClick={() => deleteConfig(config.id)} className="text-zinc-500 hover:text-red-400">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                <Field label="Negative Prompt">
+                  <textarea
+                    className="orch-textarea"
+                    rows={2}
+                    value={negativePrompt}
+                    onChange={(e) => setNegativePrompt(e.target.value)}
+                    placeholder="What to avoid..."
+                  />
+                </Field>
+
+                {mode === 'image-to-3d' && (
+                  <Field label="Reference Image">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {referenceImage ? (
+                        <>
+                          <img
+                            src={referenceImage}
+                            alt="Reference"
+                            style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-c)' }}
+                          />
+                          <button className="orch-btn" onClick={() => { setReferenceImage(null); setReferenceImageFile(null); }}>
+                            <X size={14} />Remove
+                          </button>
+                        </>
+                      ) : (
+                        <button className="orch-btn" onClick={() => fileInputRef.current?.click()}>
+                          <Upload size={14} />Upload Image
+                        </button>
+                      )}
+                      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} hidden />
                     </div>
-                  ))}
+                  </Field>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                    {selectedModelId ? (model3DList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId) : 'No model selected'} &middot; {executionMode}
+                  </span>
+                  <button
+                    className="orch-btn primary"
+                    onClick={handleGenerate}
+                    disabled={!prompt.trim() || isGenerating || !selectedModelId}
+                  >
+                    {isGenerating ? <><RefreshCw size={16} className="animate-spin" /> Generating...</> : <><Sparkles size={16} /> Generate</>}
+                  </button>
                 </div>
               </div>
-            )}
-          </div>
-
-          {/* Right: Gallery */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-zinc-300">Generated Models ({models.length})</h3>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setViewMode(viewMode === 'grid' ? 'single' : 'grid')}
-                  className="px-2 py-1 rounded-md bg-zinc-800 border border-zinc-700 text-xs text-zinc-300 hover:bg-zinc-700"
-                >
-                  {viewMode === 'grid' ? 'Single' : 'Grid'}
-                </button>
-                {models.length > 0 && (
-                  <button onClick={clearModels} className="px-2 py-1 rounded-md bg-zinc-800 border border-zinc-700 text-xs text-zinc-300 hover:bg-zinc-700">
-                    Clear
-                  </button>
+            </div>
+{/* Gallery */}
+            <div className="orch-card">
+              <div className="orch-card-header">
+                <div className="orch-card-title">Generated Models ({models.length})</div>
+                <div className="orch-card-actions">
+                  {models.length > 0 && (
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        className={`orch-icon-btn${showDensity ? ' active' : ''}`}
+                        title="Gallery density"
+                        onClick={() => setShowDensity(!showDensity)}
+                      >
+                        <Grid3X3 size={14} />
+                      </button>
+                      {showDensity && (
+                        <div style={{
+                          position: 'absolute', top: '100%', right: 0, zIndex: 10, minWidth: 140,
+                          background: 'var(--bg-1)', border: '1px solid var(--border-c)', borderRadius: 8,
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.2)', padding: 4,
+                        }}>
+                          {(['compact', 'comfortable', 'spacious'] as Model3DDensity[]).map((d) => (
+                            <button
+                              key={d}
+                              className={`orch-btn xs${density === d ? '' : ' ghost'}`}
+                              onClick={() => { setDensity(d); setShowDensity(false); }}
+                              style={density === d ? { background: 'var(--accent)', color: '#fff' } : undefined}
+                            >
+                              {d === 'compact' ? 'Small' : d === 'spacious' ? 'Large' : 'Medium'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {models.length > 0 && (
+                    <>
+                      <button
+                        className={`orch-icon-btn${viewMode === 'single' ? ' active' : ''}`}
+                        title="Single view"
+                        onClick={() => setViewMode('single')}
+                      >
+                        <ZoomIn size={14} />
+                      </button>
+                      <button className="orch-icon-btn" title="Clear all" onClick={clearModels}>
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="orch-card-body">
+{models.length === 0 ? (
+                  <EmptyState title="No 3D models generated yet" subtitle="Run a generation to populate the gallery." />
+                ) : viewMode === 'grid' ? (
+                  <div className="orch-grid" style={{ gridTemplateColumns: DENSITY_COLS[density], gap: 12 }}>
+                    {models.map((model) => {
+                      const viewable = isViewable(model);
+                      return (
+                        <div key={model.id} style={{ border: '1px solid var(--border-c)', borderRadius: 8, overflow: 'hidden', background: 'var(--bg-3)' }}>
+                          <div
+                            style={{ aspectRatio: '1', cursor: 'pointer', position: 'relative' }}
+                            onClick={() => { setSelectedModel(model); setViewMode('single'); }}
+                          >
+                            {viewable ? (
+                              <Model3DViewer src={model.url} className="w-full h-full" />
+                            ) : (
+                              <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <Box size={40} />
+                              </div>
+                            )}
+                            <div
+                              style={{
+                                position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                                opacity: 0, transition: 'opacity 0.15s',
+                              }}
+                              onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.opacity = '1'; }}
+                              onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.opacity = '0'; }}
+                            >
+                              <button className="orch-icon-btn" style={{ background: 'rgba(255,255,255,0.2)', width: 30, height: 30 }} onClick={(e) => { e.stopPropagation(); toggleStar(model.id); }}>
+                                <Star size={14} fill={isStarred(model.id) ? 'currentColor' : 'none'} />
+                              </button>
+                              <button className="orch-icon-btn" style={{ background: 'rgba(255,255,255,0.2)', width: 30, height: 30 }} onClick={(e) => { e.stopPropagation(); setSelectedModel(model); setViewMode('single'); }}>
+                                <ZoomIn size={14} />
+                              </button>
+                              <a
+                                href={model.url}
+                                download
+                                target="_blank"
+                                rel="noreferrer"
+                                className="orch-icon-btn"
+                                style={{ background: 'rgba(255,255,255,0.2)', width: 30, height: 30 }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <Download size={14} />
+                              </a>
+                            </div>
+                          </div>
+                          <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <span style={{ fontSize: 12, color: 'var(--text-1)' }}>{model.prompt}</span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                              <span className="orch-chip">{formatFor(model)}</span>
+                              {isStarred(model.id) && <span className="orch-chip amber">★</span>}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  selectedModel ? (
+                    <ModelDetail
+                      model={selectedModel}
+                      isStarred={isStarred(selectedModel.id)}
+                      onStar={() => toggleStar(selectedModel.id)}
+                      onRemove={() => handleRemoveModel(selectedModel.id)}
+                      onLoadConfig={() => loadModelConfig(selectedModel)}
+                      onClose={() => setViewMode('grid')}
+                    />
+                  ) : (
+                    <EmptyState title="Select a model to view" />
+                  )
                 )}
               </div>
             </div>
-
-            {models.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-md">
-                <Box className="w-12 h-12 mb-2" />
-                <p className="text-sm">No 3D models generated yet</p>
-              </div>
-            ) : viewMode === 'grid' ? (
-              <div className={`grid ${densityClass} gap-3`}>
-                {models.map((model) => (
-                  <div key={model.id} className="border border-zinc-800 rounded-md overflow-hidden group">
-                    <div className="aspect-square bg-zinc-900 flex items-center justify-center">
-                      <Box className="w-12 h-12 text-zinc-600" />
-                    </div>
-                    <div className="p-2 space-y-1">
-                      <p className="text-xs text-zinc-300 truncate">{model.prompt}</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-zinc-500">{model.params.format ?? 'glb'}</span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => toggleStar(model.id)}
-                            className={`p-1 rounded ${isStarred(model.id) ? 'text-yellow-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-                          >
-                            <Star className="w-3.5 h-3.5" />
-                          </button>
-                          <a
-                            href={model.url}
-                            download
-                            target="_blank"
-                            rel="noreferrer"
-                            className="p-1 rounded text-zinc-500 hover:text-zinc-300"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : selectedModel ? (
-              <div className="border border-zinc-800 rounded-md overflow-hidden">
-                <div className="aspect-square bg-zinc-900 flex items-center justify-center">
-                  <Box className="w-24 h-24 text-zinc-600" />
-                </div>
-                <div className="p-3 space-y-2">
-                  <p className="text-sm text-zinc-200">{selectedModel.prompt}</p>
-                  <p className="text-xs text-zinc-500">Format: {selectedModel.params.format ?? 'glb'}</p>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={selectedModel.url}
-                      download
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 rounded-md text-sm text-white"
-                    >
-                      <FileDown className="w-4 h-4" /> Download
-                    </a>
-                    <button
-                      onClick={() => toggleStar(selectedModel.id)}
-                      className={`p-2 rounded-md border ${isStarred(selectedModel.id) ? 'text-yellow-400 border-yellow-500/40' : 'text-zinc-400 border-zinc-700'}`}
-                    >
-                      <Star className="w-4 h-4" />
+{/* Saved configs */}
+            {(showSaveConfig || savedConfigs.length > 0) && (
+              <div className="orch-card">
+                <div className="orch-card-header">
+                  <div className="orch-card-title">Saved Configs</div>
+                  {showSaveConfig && (
+                    <button className="orch-btn xs ghost" onClick={() => { setConfigName(''); setShowSaveConfig(false); }}>
+                      <X size={12} />Close
                     </button>
-                  </div>
+                  )}
+                </div>
+                <div className="orch-card-body">
+                  {showSaveConfig && (
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                      <input
+                        className="orch-input"
+                        value={configName}
+                        onChange={(e) => setConfigName(e.target.value)}
+                        placeholder="Config name"
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleSaveConfig(); }}
+                      />
+                      <button className="orch-btn primary" onClick={handleSaveConfig}>
+                        <Save size={14} />Save
+                      </button>
+                    </div>
+                  )}
+                  {savedConfigs.length === 0 ? (
+                    <EmptyState title="No saved configs" subtitle="Save the current prompt and parameters for reuse." />
+                  ) : (
+                    <div className="orch-list">
+                      {savedConfigs.map((config) => (
+                        <div key={config.id} className="orch-row" onClick={() => { loadConfigIntoGenerator(config); setTab('generator'); }}>
+                          <div className="orch-row-main">
+                            <div className="orch-row-title">
+                              {config.name}
+                              <span className="orch-chip blue">{config.mode}</span>
+                            </div>
+                            <div className="orch-row-sub">{config.prompt}</div>
+                          </div>
+                          <div className="orch-row-actions">
+                            <button
+                              className="orch-btn xs ghost"
+                              onClick={(e) => { e.stopPropagation(); deleteConfig(config.id); }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
-            ) : null}
+            )}
           </div>
-        </div>
-      ) : (
-        /* History tab */
-        <div className="p-4">
-          {models.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-zinc-500">
-              <Box className="w-12 h-12 mb-2" />
-              <p className="text-sm">No generation history</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {models.map((model) => (
-                <div key={model.id} className="flex items-center justify-between px-3 py-2 border border-zinc-800 rounded-md">
-                  <div className="flex items-center gap-3">
-                    <Box className="w-5 h-5 text-zinc-500" />
-                    <div>
-                      <p className="text-sm text-zinc-200 truncate max-w-md">{model.prompt}</p>
-                      <p className="text-xs text-zinc-500">{model.timestamp.toLocaleString()}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => setSelectedModel(model)} className="text-xs text-zinc-400 hover:text-orange-300">View</button>
-                    <a href={model.url} download target="_blank" rel="noreferrer" className="text-zinc-500 hover:text-zinc-300">
-                      <Download className="w-4 h-4" />
-                    </a>
-                  </div>
+{showParams && (
+            <div className="orch-card" style={{ height: 'fit-content' }}>
+              <div className="orch-card-header">
+                <div className="orch-card-title"><SlidersHorizontal size={14} />Parameters</div>
+                <button className="orch-btn xs ghost" onClick={() => setShowParams(false)}><X size={12} />Close</button>
+              </div>
+              <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  {MODEL3D_PRESET_CONFIGS.map((preset) => {
+                    const active = params.steps === preset.params.steps && params.cfgScale === preset.params.cfgScale;
+                    return (
+                      <button
+                        key={preset.id}
+                        className={`orch-btn xs${active ? '' : ' ghost'}`}
+                        onClick={() => setParams(preset.params)}
+                        style={active ? { background: 'var(--accent)', color: '#fff' } : undefined}
+                        title={preset.name}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
+
+                <Field label="Steps">
+                  <input
+                    className="orch-input"
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={params.steps ?? DEFAULT_STEPS}
+                    onChange={(e) => setParams({ steps: Number(e.target.value) })}
+                  />
+                </Field>
+                <Field label="CFG Scale">
+                  <input
+                    className="orch-input"
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={20}
+                    value={params.cfgScale ?? 7.5}
+                    onChange={(e) => setParams({ cfgScale: Number(e.target.value) })}
+                  />
+                </Field>
+                <Field label="Format">
+                  <select
+                    className="orch-select"
+                    value={params.format ?? 'glb'}
+                    onChange={(e) => setParams({ format: e.target.value as Model3DFormat })}
+                  >
+                    <option value="glb">GLB</option>
+                    <option value="obj">OBJ</option>
+                    <option value="ply">PLY</option>
+                    <option value="splat">Splat</option>
+                  </select>
+                </Field>
+                <Field label="Texture Resolution">
+                  <select
+                    className="orch-select"
+                    value={params.textureResolution ?? 1024}
+                    onChange={(e) => setParams({ textureResolution: Number(e.target.value) })}
+                  >
+                    <option value={512}>512</option>
+                    <option value={1024}>1024</option>
+                    <option value={2048}>2048</option>
+                  </select>
+                </Field>
+                <Field label="Seed">
+                  <input
+                    className="orch-input"
+                    type="number"
+                    value={params.seed ?? ''}
+                    onChange={(e) => setParams({ seed: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    placeholder="Random"
+                  />
+                </Field>
+              </div>
             </div>
           )}
         </div>
+      ) : (
+<div className="orch-grid" style={{ gridTemplateColumns: selectedModel ? '1fr 340px' : '1fr', gap: 14 }}>
+          <div className="orch-card">
+            <div className="orch-card-header">
+              <div className="orch-card-title">Generation History</div>
+              {models.length > 0 && <button className="orch-btn xs ghost" onClick={clearModels}><Trash2 size={12} />Clear</button>}
+            </div>
+            <div className="orch-card-body">
+              {models.length === 0 ? (
+                <EmptyState title="No generation history" subtitle="Generated models will appear here." />
+              ) : (
+                <div className="orch-list">
+                  {models.map((model) => (
+                    <div key={model.id} className="orch-row" onClick={() => setSelectedModel(model)}>
+                      <div className="orch-row-icon"><Box size={16} /></div>
+                      <div className="orch-row-main">
+                        <div className="orch-row-title">
+                          {model.prompt}
+                          <span className="orch-chip">{formatFor(model)}</span>
+                          {model.seed != null && <span className="orch-chip blue">seed {model.seed}</span>}
+                        </div>
+                        <div className="orch-row-sub">{model.timestamp.toLocaleString()} &middot; {model.modelId}</div>
+                      </div>
+                      <div className="orch-row-actions">
+                        <button className="orch-icon-btn" onClick={(e) => { e.stopPropagation(); toggleStar(model.id); }}>
+                          <Star size={14} fill={isStarred(model.id) ? 'currentColor' : 'none'} />
+                        </button>
+                        <a href={model.url} download target="_blank" rel="noreferrer" className="orch-icon-btn ghost" onClick={(e) => e.stopPropagation()}>
+                          <Download size={14} />
+                        </a>
+                        <button className="orch-icon-btn ghost" onClick={(e) => { e.stopPropagation(); handleRemoveModel(model.id); }}>
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          {selectedModel && (
+            <ModelDetail
+              model={selectedModel}
+              isStarred={isStarred(selectedModel.id)}
+              onStar={() => toggleStar(selectedModel.id)}
+              onRemove={() => handleRemoveModel(selectedModel.id)}
+              onLoadConfig={() => loadModelConfig(selectedModel)}
+              onClose={() => setSelectedModel(null)}
+            />
+          )}
+        </div>
       )}
+    </div>
+  );
+}
+type Model3DFormat = 'glb' | 'obj' | 'ply' | 'splat';
+
+interface Model3DItem {
+  id: string;
+  url: string;
+  prompt: string;
+  negativePrompt?: string;
+  params: { format?: Model3DFormat; steps?: number; cfgScale?: number; textureResolution?: number; seed?: number };
+  modelId: string;
+  timestamp: Date;
+  seed?: number;
+}
+
+interface ModelDetailProps {
+  model: {
+    id: string;
+    url: string;
+    prompt: string;
+    negativePrompt?: string;
+    params: { format?: string; steps?: number; cfgScale?: number; textureResolution?: number };
+    modelId: string;
+    timestamp: Date;
+    seed?: number;
+  };
+  isStarred: boolean;
+  onStar: () => void;
+  onRemove?: () => void;
+  onLoadConfig?: () => void;
+  onClose?: () => void;
+}
+
+function ModelDetail({ model, isStarred, onStar, onRemove, onLoadConfig, onClose }: ModelDetailProps) {
+  const format = model.params.format ?? 'glb';
+  const viewable = isViewable3DFormat(format);
+  return (
+    <div className="orch-card" style={{ height: 'fit-content' }}>
+      <div className="orch-card-header">
+        <div className="orch-card-title">Model Detail</div>
+        {onClose && <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>}
+      </div>
+      <div style={{ padding: 12 }}>
+        {viewable ? (
+          <Model3DViewer
+            src={model.url}
+            alt={model.prompt}
+            style={{ width: '100%', height: 280, borderRadius: 8, background: 'var(--bg-3)' }}
+          />
+        ) : (
+          <div style={{ height: 280, borderRadius: 8, background: 'var(--bg-3)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--text-2)' }}>
+            <Box size={48} />
+            <span style={{ fontSize: 12 }}>Preview unavailable for {format.toUpperCase()} — download to view</span>
+          </div>
+        )}
+      </div>
+      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Field label="Prompt">
+          <textarea className="orch-textarea" rows={2} value={model.prompt} readOnly />
+        </Field>
+        {model.negativePrompt && (
+          <Field label="Negative Prompt">
+            <textarea className="orch-textarea" rows={2} value={model.negativePrompt} readOnly />
+          </Field>
+        )}
+        <div className="orch-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <Field label="Format">
+            <input className="orch-input" value={format.toUpperCase()} readOnly />
+          </Field>
+          <Field label="Model">
+            <input className="orch-input" value={model.modelId} readOnly />
+          </Field>
+          {model.seed != null && (
+            <Field label="Seed">
+              <input className="orch-input" value={model.seed} readOnly />
+            </Field>
+          )}
+          {model.params.steps != null && (
+            <Field label="Steps">
+              <input className="orch-input" value={model.params.steps} readOnly />
+            </Field>
+          )}
+        </div>
+        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{model.timestamp.toLocaleString()}</span>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <a
+            href={model.url}
+            download
+            target="_blank"
+            rel="noreferrer"
+            className="orch-btn primary"
+            style={{ flex: 1 }}
+          >
+            <FileDown size={14} />Download
+          </a>
+          <button className="orch-btn" onClick={onStar} style={isStarred ? { color: 'var(--amber)' } : undefined}>
+            <Star size={14} fill={isStarred ? 'currentColor' : 'none'} />
+          </button>
+          {onLoadConfig && (
+            <button className="orch-btn" onClick={onLoadConfig} title="Load config into generator">
+              <SlidersHorizontal size={14} />
+            </button>
+          )}
+          {onRemove && (
+            <button className="orch-btn ghost" onClick={onRemove} style={{ color: 'var(--red)' }}>
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

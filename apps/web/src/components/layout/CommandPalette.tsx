@@ -1,19 +1,20 @@
 ﻿import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
-import { useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestration';
+import { pathForView } from '@/routes/routePaths';
 
 export 
 function CommandPalette() {
   const { commandOpen, setCommandOpen, openDrawer, runWorkflow, workflows } = useOrchestrationStore();
-  const { setActiveView } = useAppStore();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const commands = [
-    { group: 'Navigate', label: 'Go to Dashboard', action: () => setActiveView('dashboard') },
-    { group: 'Navigate', label: 'Go to Agents', action: () => setActiveView('agents') },
-    { group: 'Navigate', label: 'Go to Workflows', action: () => setActiveView('workflows') },
-    { group: 'Navigate', label: 'Go to Models', action: () => setActiveView('models') },
-    { group: 'Navigate', label: 'Go to Audio', action: () => setActiveView('audio') },
+    { group: 'Navigate', label: 'Go to Dashboard', action: () => navigate(pathForView('dashboard')) },
+    { group: 'Navigate', label: 'Go to Agents', action: () => navigate(pathForView('agents')) },
+    { group: 'Navigate', label: 'Go to Workflows', action: () => navigate(pathForView('workflows')) },
+    { group: 'Navigate', label: 'Go to Models', action: () => navigate(pathForView('models')) },
+    { group: 'Navigate', label: 'Go to Audio', action: () => navigate(pathForView('audio')) },
     { group: 'Create', label: 'Add New Agent', action: () => openDrawer('agent') },
     { group: 'Create', label: 'New workflow', action: () => openDrawer('workflow') },
     { group: 'Create', label: 'Install skill', action: () => openDrawer('skill') },

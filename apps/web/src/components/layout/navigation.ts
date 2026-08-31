@@ -19,26 +19,27 @@ export const NAV: NavGroup[] = [
     items: [
       { view: 'dashboard', icon: LayoutDashboard },
       { view: 'activity', icon: Activity },
-      // { view: 'reports', icon: Receipt },
+      { view: 'reports', icon: Receipt },
     ],
   },
   // {
   //   title: 'Socials',
   //   items: [
-  //     { view: 'inbox', icon: Mail },
-  //     { view: 'posts', icon: Mail },
-  //     { view: 'issues', icon: Mail },
+      // { view: 'inbox', icon: Mail },
+      // { view: 'posts', icon: Mail },
+      // { view: 'issues', icon: Mail },
   //   ]
   // },
   {
     title: 'Tools',
     items: [
+      { view: 'inbox', icon: Mail },
       { view: 'text', icon: MessageSquare },
       { view: 'image', icon: ImageIcon },
       { view: 'audio', icon: Music },
       { view: 'video', icon: Video },
-      // { view: '3d', icon: Box },
-      // { view: 'code', icon: Code},
+      { view: '3d', icon: Box },
+      { view: 'code', icon: Code},
     ],
   },
   {
@@ -53,29 +54,23 @@ export const NAV: NavGroup[] = [
       { view: 'models', icon: Boxes, },
       { view: 'storage', icon: Database, },
       { view: 'integrations', icon: KeyRound, },
-      // { view: 'plugins', icon: PlugIcon},
+      { view: 'plugins', icon: PlugIcon},
     ],
   },
   {
     title: 'Admin',
     items: [
       { view: 'settings', icon: Settings },
-      // { view: 'users', icon: Users },
+      { view: 'users', icon: Users },
       { view: 'license', icon: CreditCard },
     ],
   },
 ];
 
 export function breadcrumbGroupFor(activeView: View): string {
-  return ['dashboard', 'activity', 'reporting'].includes(activeView)
-    ? 'Workspace'
-    : ['text', 'image', 'audio', 'video', '3d', 'code',].includes(activeView)
-    ? 'socials'
-    : ['inbox', 'posts', 'reporting'].includes(activeView)
-    ? 'Tools'
-    : ['agents', 'workflows', 'skills', 'tasks', 'projects', 'servers', 'models', 'storage', 'integrations', 'plugins'].includes(activeView)
-    ? 'Manage'
-    : ['users', 'license', 'settings'].includes(activeView)
-    ? 'Admin'
-    : 'Admin';
+  // Derived from NAV membership so the breadcrumb can never drift from the
+  // sidebar groups (previously this was a hardcoded list that had stale
+  // entries like 'reporting' and 'socials').
+  const group = NAV.find((candidate) => candidate.items.some((item) => item.view === activeView));
+  return group?.title ?? 'Workspace';
 }

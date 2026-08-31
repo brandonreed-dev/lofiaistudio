@@ -94,6 +94,7 @@ interface Model3DState {
   // Generated models
   models: GeneratedModel3D[];
   addModels: (models: GeneratedModel3D[]) => void;
+  removeModel: (id: string) => void;
   clearModels: () => void;
 
   // Selected model for viewing
@@ -154,6 +155,10 @@ export const useModel3DStore = create<Model3DState>((set, get) => ({
   models: [],
   addModels: (newModels) => set((state) => ({
     models: [...newModels, ...state.models]
+  })),
+  removeModel: (id) => set((state) => ({
+    models: state.models.filter((m) => m.id !== id),
+    selectedModel: state.selectedModel?.id === id ? null : state.selectedModel,
   })),
   clearModels: () => set({ models: [], selectedModel: null }),
 

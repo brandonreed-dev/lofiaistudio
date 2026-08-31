@@ -1,125 +1,254 @@
-import { useEffect, useRef, useState, ChangeEvent, KeyboardEvent } from 'react';
-import { useNeovimStore } from '@/stores/code';
-import { Terminal, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { FileText, Folder, FolderOpen, FileInput, Save, Trash2, X, RefreshCw } from 'lucide-react';
+import { useNeovimStore, getOpenBufferPaths } from '@/stores/code';
+import type { CodeFileNode } from '@/stores/code';
+import { useOrchestrationStore } from '@/stores/orchestration';
 import { EmptyState } from '../panelPrimitives';
 
-export function CodePanel() {
-  const { connected, host, buffers, activeBufferId, mode, cursor, setConnected, setBuffers, setActiveBuffer, updateBuffer, setMode, setCursor, setLastError } = useNeovimStore();
-  const [input, setInput] = useState('');
-  const outputRef = useRef<HTMLDivElement>(null);
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(1)} MB`;
+}
 
-  const activeBuffer = buffers.find((b) => b.id === activeBufferId) ?? buffers[0] ?? null;
-
-  useEffect(() => {
-    if (outputRef.current && activeBuffer) {
-      outputRef.current.scrollTop = outputRef.current.scrollHeight;
-    }
-  }, [activeBuffer?.content.length]);
-
-  const connect = () => {
-    if (!host) return;
-    setLastError(null);
-    // Placeholder: connect to nvim-ujp or websocket
-    setConnected(true, host);
-  };
-
-  const disconnect = () => {
-    setConnected(false);
-    setBuffers([]);
-    setActiveBuffer(null);
-  };
-
-  const sendKeys = () => {
-    if (!activeBuffer) return;
-    const newContent = [...activeBuffer.content, `> ${input}`];
-    updateBuffer(activeBuffer.id, newContent);
-    setInput('');
-    // Placeholder: send input to nvim
-  };
-
+function EntryRow({ entry, cwd, onDir, onFile }: {
+  entry: CodeFileNode; cwd: string; onDir: () => void; onFile: () => void;
+}) {
+  const Icon = entry.type === 'dir' ? (entry.name === cwd ? FolderOpen : Folder) : FileText;
   return (
-    <div className="orch-view">
-      <div className="orch-view-header">
-        <div>
-          <h1 className="orch-view-title">Neovim</h1>
-          <p className="orch-view-subtitle">Connect to a local Neovim instance for inline editing</p>
-        </div>
-        <div className="orch-view-actions">
-          {!connected ? (
-            <>
-              <input
-                className="orch-input"
-                placeholder="nvim --listen /tmp/nvim"
-                value={host ?? ''}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setConnected(false, e.target.value)}
-                style={{ width: 256 }}
-              />
-              <button className="orch-btn primary" onClick={connect} disabled={!host}>
-                <Terminal size={14} />
-                Connect
-              </button>
-            </>
-          ) : (
-            <button className="orch-btn ghost" onClick={disconnect}>
-              <X size={14} />
-              Disconnect
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title">Buffers</div>
-          <span className="orch-chip blue">{buffers.length}</span>
-        </div>
-        <div className="orch-card-body">
-          {!connected && (
-            <EmptyState title="Not connected" subtitle="Enter a Neovim socket path and connect." />
-          )}
-          {connected && buffers.length === 0 && (
-            <EmptyState title="No buffers open" subtitle="Open a file in Neovim to see buffers here." />
-          )}
-          <div className="orch-list">
-            {buffers.map((b) => (
-              <div key={b.id} className={`orch-row${b.id === activeBufferId ? ' selected' : ''}`} onClick={() => setActiveBuffer(b.id)}>
-                <div className="orch-row-icon"><Terminal size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">{b.name}</div>
-                  <div className="orch-row-sub">{b.lineCount} lines</div>
-                </div>
-                <span className={`orch-chip ${b.modified ? 'amber' : 'green'}`}>{b.modified ? 'modified' : 'clean'}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {activeBuffer && (
-        <div className="orch-card">
-          <div className="orch-card-header">
-            <div className="orch-card-title">{activeBuffer.name}</div>
-            <span className="orch-chip purple">{mode}</span>
-          </div>
-          <div className="orch-card-body">
-            <div ref={outputRef} className="orch-code" style={{ minHeight: 200, maxHeight: '50vh', overflowY: 'auto', background: 'var(--bg-1)', padding: 12, borderRadius: 6 }}>
-              {activeBuffer.content.map((line, i) => (
-                <div key={i}>{line || ' '}</div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input
-                className="orch-input"
-                value={input}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setInput(e.target.value)}
-                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); sendKeys(); } }}
-                placeholder="Send keys to nvim..."
-              />
-              <button className="orch-btn primary" onClick={sendKeys}>Send</button>
-            </div>
-          </div>
-        </div>
+    <div className="orch-field-row" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px 4px 24px', cursor: 'pointer', fontSize: 13 }} onClick={() => (entry.type === 'dir' ? onDir() : onFile())} onDoubleClick={entry.type === 'dir' ? onDir : undefined} title={entry.path}>
+      <Icon size={13} style={{ color: entry.type === 'dir' ? 'var(--amber)' : 'var(--text-2)' }} />
+      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.name}</span>
+      {entry.type === 'file' && entry.size != null && (
+        <span style={{ fontSize: 10, color: 'var(--text-3)' }}>{formatBytes(entry.size)}</span>
+      )}
+      {entry.type === 'file' && (
+        <button className="orch-btn xs ghost" onClick={(e) => { e.stopPropagation(); onFile(); }} title="Open">
+        <FileText size={11} />
+        </button>
       )}
     </div>
   );
 }
+
+export function CodePanel() {
+  const store = useNeovimStore();
+  const { connected, root, cwd, entries, buffers, activeBufferId, mode, cursor, lastError, loadWorkspace, setWorkspace, openFile, newFile, updateBuffer, saveBuffer, saveAll, closeBuffer, deleteFile, setActiveBuffer, setCursor, } = store;
+  const { pushToast } = useOrchestrationStore();
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const activeBuffer = buffers.find((b) => b.id === activeBufferId) ?? null;
+  const hasDirty = buffers.some((b) => b.modified);
+
+  useEffect(() => { void loadWorkspace(); }, [loadWorkspace]);
+  useEffect(() => {
+    if (!connected) return;
+    // Restore previously opened buffers after a hard refresh.
+    const open = new Set(useNeovimStore.getState().buffers.map((b) => b.path));
+    for (const path of getOpenBufferPaths()) {
+    if (!open.has(path)) void openFile(path);
+    }
+  }, [connected, openFile]);
+  const handleSaveActive = async () => {
+  if (!activeBuffer || !activeBuffer.modified) return;
+  try {
+    await saveBuffer(activeBuffer.id);
+    pushToast(`Saved ${activeBuffer.name}`);
+  } catch (err) {
+    pushToast(err instanceof Error ? err.message : 'Save failed');
+  }
+};
+
+const handleSaveAll = async () => {
+  const dirty = buffers.filter((b) => b.modified);
+  await saveAll();
+  pushToast(dirty.length ? `Saved ${dirty.length} file(s)` : 'All saved');
+};
+const handleDelete = async () => {
+  if (!activeBuffer) return;
+  if (!confirm(`Delete "${activeBuffer.name}" from the workspace?`)) return;
+  await deleteFile(activeBuffer.path);
+  pushToast(`Deleted ${activeBuffer.name}`);
+};
+
+const handleCreate = async () => {
+  const name = newName.trim();
+
+  if (!name || name.includes('/')) {
+    pushToast('Enter a valid file name (no folders)');
+    return;
+  }
+
+  const nextPath = cwd ? `${cwd}/${name}` : name;
+
+  if (buffers.some((b) => b.path === nextPath)) {
+    pushToast(`Already open: ${name}`);
+    return;
+  }
+
+  await newFile(nextPath);
+
+  setNewName('');
+
+  setCreating(false);
+};
+
+const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+    e.preventDefault();
+    void handleSaveActive();
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const start = e.currentTarget.selectionStart ?? 0;
+    const end = e.currentTarget.selectionEnd ?? 0;
+    if (!activeBuffer) return;
+    const next = `${activeBuffer.content.slice(0, start)} ${activeBuffer.content.slice(end)}`;
+    updateBuffer(activeBuffer.id, next);
+    const at = start + 2;
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) el.setSelectionRange(at, at);
+    });
+  }
+};
+
+const handleCursor = () => {
+  const el = textareaRef.current;
+  if (!el || !activeBuffer) return;
+    const { selectionStart: start } = el;
+    const upTo = activeBuffer.content.slice(0, start);
+    const line = upTo === '' ? 1 : upTo.split('\n').length;
+    const column = upTo === '' ? 1 : start - upTo.lastIndexOf('\n');
+    setCursor({ line, column });
+};
+
+const syncGutter = () => {
+  if (gutterRef.current && textareaRef.current) {
+    gutterRef.current.scrollTop = textareaRef.current.scrollTop;
+    gutterRef.current.scrollLeft = textareaRef.current.scrollLeft;
+  }
+};
+
+const lines = activeBuffer ? activeBuffer.content.split('\n') : [];
+
+return (
+  <div className="orch-view">
+    <div className="orch-view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div>
+        <h1 className="orch-view-title">Code Editor</h1>
+        <p className="orch-view-subtitle">
+          {connected ? (root ?? 'Workspace') : 'Connecting to workspace…'}
+        </p>
+      </div>
+      <div className="orch-view-actions">
+        {connected && !creating && (
+          <button className="orch-btn" onClick={() => setCreating(true)}>
+            <FileInput size={14} />New File
+          </button>
+        )}
+        {connected && creating && (
+          <>
+          <input className="orch-input" style={{ width: 180 }} placeholder="name.ts" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => {
+            if (e.key === 'Escape') { setCreating(false); setNewName(''); }
+            if (e.key === 'Enter') void handleCreate();
+          }} autoFocus />
+          <button className="orch-btn" onClick={() => void handleCreate()} disabled={!newName.trim()}>Create</button>
+          <button className="orch-btn xs ghost" onClick={() => { setCreating(false); setNewName(''); }}>
+            <X size={12} />
+          </button>
+          </>
+        )}
+        {hasDirty && (
+          <button className="orch-btn" onClick={() => void handleSaveAll()}>
+            <Save size={14} />Save All
+          </button>
+        )}
+        <button className="orch-btn xs ghost" onClick={() => void loadWorkspace()}>
+          <RefreshCw size={12} />
+        </button>
+      </div>
+    </div>
+    {lastError && !connected && (
+      <EmptyState title="Workspace unavailable" subtitle={lastError} action={
+        <button className="orch-btn primary" onClick={() => void loadWorkspace()}>
+          Retry
+        </button>
+      } />
+    )}
+    {connected && (
+      <div className="orch-grid" style={{ gridTemplateColumns: '280px 1fr', gap: 14, height: 'calc(100vh - 150px)' }}>
+        <aside>
+          <div className="orch-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <div className="orch-card-header" style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
+              <div className="orch-card-title">Files</div>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{cwd || '/'}</span>
+            </div>
+            <div className="orch-card-body" style={{ flex: 1, overflow: 'auto', padding: 0 }}>
+              <div className="orch-field-row" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px 4px 24px', cursor: 'pointer', fontSize: 13 }} onClick={() => void setWorkspace('')} title="workspace">
+                <FolderOpen size={13} style={{ color: 'var(--amber)' }} />
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>workspace</span>
+            </div>
+            {entries.length === 0 ? (
+              <div style={{ padding: '16px 8px', fontSize: 12, color: 'var(--text-3)' }}>No files</div>
+            ) : ( entries.map((entry) => (
+              <EntryRow key={entry.path} entry={entry} cwd={cwd} onDir={() => void setWorkspace(entry.path)} onFile={() => void openFile(entry.path)} />
+            ))
+            )}
+            </div>
+          </div>
+        </aside>
+        <section>
+          <div className="orch-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            {activeBuffer ? (
+              <>
+            <div className="orch-card-header" style={{padding: '4px 8px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 4, overflow: 'auto',}}>
+              {buffers.map((b) => (
+                <button key={b.id} className={`orch-btn xs ${b.id === activeBufferId ? 'primary' : 'ghost'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }} onClick={() => setActiveBuffer(b.id)} title={b.path}>
+                  <FileText size={11} />
+                  {b.name}
+                  {b.modified && <span style={{ color: 'var(--amber)' }}>●</span>}
+                  <X size={10} onClick={(e) => { e.stopPropagation(); closeBuffer(b.id); }} style={{ marginLeft: 2, color: 'var(--text-3)' }} />
+                </button>
+              ))}
+            </div>
+            <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+              <div ref={gutterRef} style={{padding: '8px 6px', background: 'var(--bg-3)', color: 'var(--text-3)', fontSize: 12, lineHeight: 1.5, userSelect: 'none', minWidth: 42, textAlign: 'right', borderRight: '1px solid var(--border)',}}>
+                {lines.map((_, i) => (
+                  <div key={i} style={{ lineHeight: 1.5 }}>{i + 1}</div>
+                ))}
+              </div>
+              <textarea ref={textareaRef} className="orch-textarea" value={activeBuffer.content} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => updateBuffer(activeBuffer.id, e.target.value)} onKeyDown={handleKeyDown} onSelect={handleCursor} onClick={handleCursor} onKeyUp={handleCursor} onScroll={syncGutter} style={{flex: 1, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-1)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 13, lineHeight: 1.5, padding: '8px 8px', minHeight: 0,}} spellCheck={false} />
+            </div>
+            <div className="orch-card-header" style={{padding: '4px 12px', fontSize: 11, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)',}}>
+              <span>
+                {mode === 'normal' ? 'NORMAL' : mode.toUpperCase()}
+                {' · '}Ln {cursor.line}, Col {cursor.column}
+                {' · '}{activeBuffer.modified ? '● Unsaved' : 'Saved'}
+                {' · '}{formatBytes(activeBuffer.content.length)}
+              </span>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <button className="orch-btn xs ghost" onClick={() => void handleDelete()} title="Delete file" style={{ color: 'var(--red)' }}>
+                  <Trash2 size={11} />Delete
+                </button>
+                <button className="orch-btn xs ghost" onClick={() => void handleSaveActive()} disabled={!activeBuffer.modified}>
+                  <Save size={11} />Save
+                </button>
+              </div>
+            </div>
+            </>
+            ) : (
+              <div className="orch-card-body" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+                <FileText size={32} />
+                <div style={{ marginTop: 8, fontSize: 13 }}>No files open</div>
+                <div style={{ fontSize: 11 }}>Open a file from the explorer, or click "New File".</div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+    )}
+  </div>
+)};

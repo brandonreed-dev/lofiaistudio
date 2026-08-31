@@ -1,9 +1,11 @@
 import type { Request, Response } from 'express';
 // runtime imports from @lofiaistudio/shared are loaded dynamically inside handlers to avoid top-level
 // module resolution during test discovery/refactor. Type-only imports remain below.
-import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest } from '@lofiaistudio/shared';
+import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest, User } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
-import { dbOperations, saveDatabase } from '../../db/index.js';
+import { dbOperations, saveDatabase, CONFIG_DIR } from '../../db/index.js';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync } from 'fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'path';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { runStudioAudioSpeech, runStudioAudioTranscription, runStudioResponse } from '../../responses.js';
 import type { ApiRouterContext } from './context.js';
@@ -21,7 +23,10 @@ interface AudioModelMatch {
   model: { id: string; modality: string; runtime: string; type?: string; };
 }
 
-export function registerApiRoutes(context: ApiRouterContext, options?: { loadShared?: () => Promise<any> }): void {
+export function registerApiRoutes(context: ApiRouterContext, options?: {
+  loadShared?: () => Promise<any>;
+  codeWorkspaceRoot?: string;
+}): void {
   // Lazy loader for runtime helpers from shared package. Use inside async handlers when needed.
   const loadShared = options?.loadShared ?? (async () => await import('@lofiaistudio/shared'));
   const { router, adapterRegistry, respond, fail, addActivity, createCrudRoutes, runWorkflow, now } = context;
@@ -820,6 +825,9 @@ export function registerApiRoutes(context: ApiRouterContext, options?: { loadSha
   createCrudRoutes<Integration>('/integrations', 'integrations');
   createCrudRoutes<Webhook>('/webhooks', 'webhooks');
 
+  // Users (org members / accounts)
+  createCrudRoutes<User>('/users', 'users');
+
   // Webhook trigger endpoint: POST /api/webhooks/trigger/:token
   router.post('/webhooks/trigger/:token', async (req: Request, res: Response) => {
     try {
@@ -1333,4 +1341,135 @@ export function registerApiRoutes(context: ApiRouterContext, options?: { loadSha
     }
   });
   
+// ============================================
+  // Code editor routes (workspace file access)
+  // Paths are relative to the workspace root and are
+  // resolved inside that root to prevent traversal.
+  // ============================================
+  const MAX_CODE_FILE_BYTES = 512 * 1024;
+  const CODE_HIDDEN_DIRS = new Set(['node_modules', '.git', '.next', '.cache', 'dist', 'out', 'build']);
+
+  const codeRoot = () => options?.codeWorkspaceRoot || join(CONFIG_DIR, 'outputs');
+
+  const safeCodePath = (rel: string): string | null => {
+    const root = codeRoot();
+    const abs = resolve(root, rel || '.');
+    const relCheck = relative(root, abs);
+    if (relCheck.startsWith('..') || isAbsolute(relCheck)) return null;
+    return abs;
+  };
+
+  router.get('/code/root', (_req: Request, res: Response) => {
+    try {
+      respond(res, { root: codeRoot() });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  router.get('/code/files', (req: Request, res: Response) => {
+    try {
+      const rel = String(req.query.path ?? '');
+      const dir = safeCodePath(rel);
+      if (!dir) return fail(res, 'Invalid path', 400);
+      if (!existsSync(dir)) return fail(res, 'Directory not found', 404);
+      const entries = readdirSync(dir, { withFileTypes: true })
+        .filter((e) => !e.name.startsWith('.') && !CODE_HIDDEN_DIRS.has(e.name))
+        .map((e) => {
+          const full = join(dir, e.name);
+          let size: number | undefined;
+          let modifiedAt: string | undefined;
+          try {
+            const st = statSync(full);
+            size = e.isFile() ? st.size : undefined;
+            modifiedAt = st.mtime.toISOString();
+          } catch {
+            // ignore stat failures for a single entry
+          }
+          return {
+            name: e.name,
+            path: rel ? `${rel}/${e.name}` : e.name,
+            type: e.isDirectory() ? 'dir' : 'file',
+            size,
+            modifiedAt,
+          };
+        })
+        .sort((a, b) => {
+          if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+          return a.name.localeCompare(b.name);
+        });
+      respond(res, entries);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  router.get('/code/file', (req: Request, res: Response) => {
+    try {
+      const rel = String(req.query.path ?? '');
+      const file = safeCodePath(rel);
+      if (!file || !rel) return fail(res, 'Invalid path', 400);
+      if (!existsSync(file)) return fail(res, 'File not found', 404);
+      const st = statSync(file);
+      if (st.isDirectory()) return fail(res, 'Path is a directory', 400);
+      if (st.size > MAX_CODE_FILE_BYTES) return fail(res, `File too large (${st.size} bytes)`, 413);
+      const buf = readFileSync(file);
+      if (buf.indexOf(0) !== -1) return fail(res, 'Binary file not supported', 415);
+      respond(res, { path: rel, name: basename(file), content: buf.toString('utf8'), size: st.size, modifiedAt: st.mtime.toISOString() });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  router.post('/code/file', (req: Request, res: Response) => {
+    try {
+      const { path: rel, content } = (req.body ?? {}) as { path?: unknown; content?: unknown };
+      if (typeof rel !== 'string' || !rel.trim()) return fail(res, 'Missing path', 400);
+      if (typeof content !== 'string') return fail(res, 'Missing content', 400);
+      const file = safeCodePath(rel);
+      if (!file) return fail(res, 'Invalid path', 400);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, content, 'utf8');
+      respond(res, { ok: true, path: `${rel}` });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  router.delete('/code/file', (req: Request, res: Response) => {
+    try {
+      const rel = String(req.query.path ?? '');
+      const file = safeCodePath(rel);
+      if (!file || !rel) return fail(res, 'Invalid path', 400);
+      if (!existsSync(file)) return fail(res, 'File not found', 404);
+                  if (statSync(file).isDirectory()) return fail(res, 'Cannot delete a directory', 400);
+      unlinkSync(file);
+      respond(res, { ok: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  router.post('/code/rename', (req: Request, res: Response) => {
+    try {
+      const { oldPath, newPath } = (req.body ?? {}) as { oldPath?: unknown; newPath?: unknown };
+      if (
+        typeof oldPath !== 'string' ||
+        typeof newPath !== 'string' ||
+        !oldPath.trim() ||
+        !newPath.trim()
+      )
+        return fail(res, 'Missing oldPath or newPath', 400);
+      const oldAbs = safeCodePath(oldPath);
+      const newAbs = safeCodePath(newPath);
+      if (!oldAbs || !newAbs) return fail(res, 'Invalid path', 400);
+      if (!existsSync(oldAbs)) return fail(res, 'Source not found', 404);
+      if (existsSync(newAbs)) return fail(res, 'Destination already exists', 409);
+      mkdirSync(dirname(newAbs), { recursive: true });
+      renameSync(oldAbs, newAbs);
+      respond(res, { ok: true, oldPath, newPath });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
 }

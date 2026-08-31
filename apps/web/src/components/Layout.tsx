@@ -1,21 +1,26 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { Suspense, useEffect, useState } from 'react';
+import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
-import { useAppStore, useRuntimeStore, VIEW_LABELS } from '@/stores';
+import { useAppStore, useRuntimeStore, VIEW_LABELS, type View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestration';
 import { ChatBox, type ChatParticipant } from '@/components/ChatBox';
 import { cn } from '@/lib/utils';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { CommandPalette } from './layout/CommandPalette';
 import { QuickDrawer } from './layout/QuickDrawer';
 import { CheckMark } from './layout/CheckMark';
 import { NAV, breadcrumbGroupFor } from './layout/navigation';
+import { pathForView } from '@/routes/routePaths';
 import { ResourceRow } from './layout/ResourceRow';
 
-interface LayoutProps {
-  children: React.ReactNode;
+function PanelLoading() {
+  return <div className="orch-panel">Loading...</div>;
 }
 
-export function Layout({ children }: LayoutProps) {
-  const { activeView, setActiveView, executionMode } = useAppStore();
+
+export function Layout() {
+  const navigate = useNavigate();
+  const { executionMode } = useAppStore();
   const { runtimes, connectRuntimes } = useRuntimeStore();
   const {
     agents,
@@ -102,7 +107,11 @@ export function Layout({ children }: LayoutProps) {
     return fallback;
   };
 
-  const breadcrumbGroup = breadcrumbGroupFor(activeView);
+  // Active view is derived from the matched route (see routes/router.tsx handles).
+  const matches = useMatches();
+  const activeHandle = matches[matches.length - 1]?.handle as { view: View } | undefined;
+  const breadcrumbGroup = activeHandle ? breadcrumbGroupFor(activeHandle.view) : '';
+  const activeViewLabel = activeHandle ? VIEW_LABELS[activeHandle.view] : '';
   const selectedChatAgent = selectedAgentChatId
     ? agents.find((agent) => agent.id === selectedAgentChatId) ?? null
     : null;
@@ -139,9 +148,9 @@ export function Layout({ children }: LayoutProps) {
           </div>
         </div>
         
-        <button 
-          className="orch-ws" 
-          // onClick={() => setActiveView('users')}
+        <button
+          className="orch-ws"
+          onClick={() => navigate(pathForView('users'))}
         >
           <div className="orch-ws-avatar">B</div>
           <div className="orch-ws-info">
@@ -158,15 +167,15 @@ export function Layout({ children }: LayoutProps) {
                 const Icon = item.icon;
                 const badge = badgeFor(item.view, item.badge);
                 return (
-                  <button
+                  <NavLink
                     key={item.view}
-                    className={cn('orch-nav-item', activeView === item.view && 'active')}
-                    onClick={() => setActiveView(item.view)}
+                    to={pathForView(item.view)}
+                    className={({ isActive }) => cn('orch-nav-item', isActive && 'active')}
                   >
                     <Icon />
                     <span>{VIEW_LABELS[item.view]}</span>
                     {badge && <span className="badge">{badge}</span>}
-                  </button>
+                  </NavLink>
                 );
               })}
             </div>
@@ -183,7 +192,7 @@ export function Layout({ children }: LayoutProps) {
           <div className="orch-crumbs">
             <span>{breadcrumbGroup}</span>
             <span className="sep">/</span>
-            <span className="current">{VIEW_LABELS[activeView]}</span>
+            <span className="current">{activeViewLabel}</span>
           </div>
         </div>
 
@@ -207,7 +216,7 @@ export function Layout({ children }: LayoutProps) {
               return effective === 'dark' ? <Sun /> : <Moon />;
             })()}
           </button>
-          <button className="orch-icon-btn" title="Notifications" onClick={() => setActiveView('activity')}>
+          <button className="orch-icon-btn" title="Notifications" onClick={() => navigate(pathForView('activity'))}>
             <Bell />
             <span className="orch-notif-dot" />
           </button>
@@ -218,7 +227,13 @@ export function Layout({ children }: LayoutProps) {
         </div>
       </header>
 
-      <main className="orch-main">{children}</main>
+      <main className="orch-main">
+        <ErrorBoundary>
+          <Suspense fallback={<PanelLoading />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
+      </main>
       <CommandPalette />
       <QuickDrawer />
       <ChatBox isOpen={chatOpen} participant={chatParticipant} onClose={() => setChatOpen(false)} />

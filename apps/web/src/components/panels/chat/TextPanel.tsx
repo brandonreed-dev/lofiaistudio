@@ -40,7 +40,7 @@ export function TextPanel() {
     editMessage,
   } = useChatStore();
 
-  const { selectedModel } = useModelStore();
+  const { selectedModel, fetchModels } = useModelStore();
   const { executionMode } = useAppStore();
   const { agents, loadCollection } = useOrchestrationStore();
 
@@ -64,6 +64,12 @@ export function TextPanel() {
   useEffect(() => {
     void loadCollection('agents');
   }, [loadCollection]);
+
+  // Fetch available text models for this workspace
+  // (moved here from the old App.tsx activeView effect)
+  useEffect(() => {
+    void fetchModels('text');
+  }, [fetchModels]);
 
   // Create a session if none exists
   useEffect(() => {

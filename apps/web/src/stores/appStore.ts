@@ -61,17 +61,10 @@ export const VIEW_LABELS: Record<View, string> = {
   issues: 'Issues'
 };
 
-const MODALITY_VIEWS: Modality[] = ['text', 'image', 'audio', 'video', '3d'];
-
-function isModalityView(view: View): view is Modality {
-  return (MODALITY_VIEWS as string[]).includes(view);
-}
-
 interface AppState {
-  activeView: View;
-  setActiveView: (view: View) => void;
-  activeModality: Modality;
-  setActiveModality: (modality: Modality) => void;
+  // NOTE: Navigation state (`activeView`) intentionally does NOT live here.
+  // The URL is the single source of truth for navigation (see routes/router.tsx);
+  // use `useActiveView()` / `pathForView()` from `@/routes` instead.
   executionMode: ExecutionMode;
   setExecutionMode: (mode: ExecutionMode) => void;
   activeCloudProvider: string | null;
@@ -85,18 +78,6 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  activeView: 'dashboard',
-  setActiveView: (view) =>
-    set(
-      isModalityView(view)
-        ? { activeView: view, activeModality: view }
-        : { activeView: view }
-    ),
-
-  activeModality: 'text',
-  setActiveModality: (modality) =>
-    set({ activeModality: modality, activeView: modality }),
-
   executionMode: 'local',
   setExecutionMode: (mode) => set({ executionMode: mode }),
 

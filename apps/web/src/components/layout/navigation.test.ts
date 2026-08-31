@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { NAV, VIEW_LABELS, breadcrumbGroupFor } from './navigation';
 import { VIEW_LABELS as AppViewLabels, View } from '@/stores';
+import { APP_ROUTES, DEDICATED_PANEL_VIEWS, ORCHESTRATION_VIEWS, pathForView, isViewRouted } from '@/routes/routePaths';
 
 describe('Navigation integrity', () => {
   it('every NAV view has a label', () => {
@@ -42,5 +43,28 @@ describe('Navigation integrity', () => {
   it('NAV sections have unique titles', () => {
     const titles = NAV.map((g) => g.title);
     expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('every NAV view resolves to a real route path', () => {
+    for (const view of NAV.flatMap((g) => g.items.map((i) => i.view))) {
+      expect(pathForView(view)).not.toBe('/');
+    }
+  });
+
+  it('every route path is unique and maps to a label', () => {
+    const paths = APP_ROUTES.map((r) => r.path);
+    expect(new Set(paths).size).toBe(paths.length);
+    for (const route of APP_ROUTES) {
+      expect(AppViewLabels[route.view]).toBeDefined();
+    }
+  });
+
+  it('every routed view has a panel mapping', () => {
+    for (const route of APP_ROUTES) {
+      expect(isViewRouted(route.view)).toBe(true);
+    }
+    // Sanity: the view that regressed to a dashboard redirect is covered.
+    expect(DEDICATED_PANEL_VIEWS).toContain('projects');
+    expect(ORCHESTRATION_VIEWS).not.toContain('projects');
   });
 });

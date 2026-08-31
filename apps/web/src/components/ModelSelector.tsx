@@ -1,4 +1,4 @@
-import { useModelStore, useAppStore } from '@/stores';
+import { useModelStore } from '@/stores';
 import { Button } from './ui/button';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -10,10 +10,9 @@ interface ModelSelectorProps {
 }
 
 export function ModelSelector({ modality: propModality }: ModelSelectorProps) {
-  const { activeModality } = useAppStore();
   const { models, selectedModel, setSelectedModel, fetchModels, isLoading } = useModelStore();
   
-  const modality = propModality || activeModality;
+  const modality = propModality ?? 'text';
   const modalityModels = models[modality];
   const currentModel = selectedModel[modality];
   const [isOpen, setIsOpen] = useState(false);

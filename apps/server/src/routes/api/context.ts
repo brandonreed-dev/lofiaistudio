@@ -9,6 +9,7 @@ import type {
   RuntimeType,
   Skill,
   TaskSchedule,
+  User,
   Webhook,
   Workflow,
   WorkflowRun,
@@ -25,7 +26,8 @@ export type CrudCollection =
   | 'tasks'
   | 'projects'
   | 'integrations'
-  | 'webhooks';
+  | 'webhooks'
+  | 'users';
 
 export type CrudEntity =
   | Agent
@@ -34,7 +36,8 @@ export type CrudEntity =
   | TaskSchedule
   | Project
   | Integration
-  | Webhook;
+  | Webhook
+  | User;
 
 export interface ApiRouterContext {
   router: Router;
