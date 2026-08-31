@@ -79,6 +79,11 @@ export const CLOUD_PROVIDERS = {
     name: 'Together.ai',
     supportedModalities: ['text', 'image'],
   },
+  openrouter: {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    supportedModalities: ['text'],
+  },
 } as const;
 
 export const DEFAULT_RUNTIME_ENDPOINTS = {

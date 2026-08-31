@@ -15,6 +15,10 @@ export interface BaseModel {
   runtime: RuntimeType;
   metadata?: Record<string, unknown>;
   type?: string;
+  /** Where the weights came from, when downloaded through Studio. */
+  source?: import('./downloads.js').ModelSource;
+  /** Absolute path on disk, when downloaded through Studio. */
+  localPath?: string;
 }
 
 export interface TextModel extends BaseModel {

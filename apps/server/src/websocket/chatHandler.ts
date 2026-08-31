@@ -1,4 +1,5 @@
 import { WebSocket } from 'ws';
+import type { TextAdapter } from '../adapters/base.js';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import { dbOperations } from '../db/index.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
@@ -16,8 +17,9 @@ interface ChatPayload {
 export async function handleChatMessage(
   ws: WebSocket,
   payload: ChatPayload,
-  adapter: OllamaAdapter,
-  port: string | number
+  adapter: TextAdapter,
+  port: string | number,
+  ollamaAdapter?: OllamaAdapter
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
   const params = rawParams ?? {};
@@ -49,7 +51,7 @@ export async function handleChatMessage(
     agent.capabilities?.skillDelete
   );
 
-  if (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities) {
+  if (ollamaAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities)) {
     try {
       const baseMessages = messagesWithSystem
         .filter((m) => ['system', 'user', 'assistant'].includes(m.role))
@@ -59,7 +61,7 @@ export async function handleChatMessage(
         }));
 
       const result = await runAgentToolChat({
-        adapter,
+        adapter: ollamaAdapter,
         modelId,
         baseMessages,
         params,

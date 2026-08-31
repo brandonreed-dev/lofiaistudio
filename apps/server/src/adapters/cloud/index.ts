@@ -82,5 +82,10 @@ export function createCloudAdapterRegistry(apiKeys: Record<string, string>): Clo
     registry.register(new DeepseekAdapter(apiKeys.deepseek));
   }
 
+  if (apiKeys.openrouter) {
+    const { OpenRouterAdapter } = require('./openrouter.js');
+    registry.register(new OpenRouterAdapter(apiKeys.openrouter));
+  }
+
   return registry;
 }

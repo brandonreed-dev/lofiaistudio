@@ -1,33 +1,67 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
 import type { AdapterRegistry } from '../adapters/index.js';
+import type { TextAdapter } from '../adapters/base.js';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import { handleChatMessage } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { GroupChatServerRequest } from '@lofiaistudio/shared';
+import { modelDownloadManager } from '../services/modelDownloadManager.js';
+
+/**
+ * Resolve the text adapter that should serve a chat request for `modelId`.
+ * Resolution order follows the adapter registry (built-in llama.cpp first,
+ * then Ollama, ...) — this is what makes the engine "local-first".
+ */
+async function resolveTextAdapter(adapterRegistry: AdapterRegistry, modelId: string): Promise<TextAdapter | undefined> {
+  const match = await adapterRegistry.findModel(modelId);
+  if (!match || match.model.modality !== 'text') return undefined;
+  if (!match.adapter.isConnected()) return undefined;
+  return match.adapter as TextAdapter;
+}
 
 export function createWebSocketServer(server: ReturnType<typeof createServer>, adapterRegistry: AdapterRegistry, port: string | number) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
+  // Broadcast model download lifecycle events (progress / complete / error)
+  // to every connected client. The download manager throttles progress to
+  // avoid flooding clients.
+  modelDownloadManager.on('event', (event: unknown) => {
+    const payload = JSON.stringify(event);
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(payload);
+      }
+    }
+  });
+
   wss.on('connection', (ws: WebSocket) => {
     console.log('WebSocket client connected');
+
+    // Bring new clients up to speed with the current download state.
+    for (const job of modelDownloadManager.listDownloads()) {
+      ws.send(JSON.stringify({ type: 'download_progress', payload: job }));
+    }
 
     ws.on('message', async (data: Buffer) => {
       try {
         const message = JSON.parse(data.toString());
 
         if (message.type === 'chat') {
-          const adapter = adapterRegistry.get('ollama');
-          if (!adapter || !adapter.isConnected()) {
+          const payload = message.payload;
+          const adapter = await resolveTextAdapter(adapterRegistry, payload.modelId);
+
+          if (!adapter) {
             ws.send(JSON.stringify({
               type: 'error',
-              requestId: message.payload.requestId,
-              error: 'Ollama adapter not connected',
+              requestId: payload.requestId,
+              error: `No connected text model found for "${payload.modelId}". Download a model in Models → Catalog, or connect Ollama and pull it.`,
             }));
             return;
           }
 
-          await handleChatMessage(ws, message.payload, adapter as OllamaAdapter, port);
+          const ollamaAdapter = adapterRegistry.get('ollama') as OllamaAdapter | undefined;
+          await handleChatMessage(ws, payload, adapter, port, ollamaAdapter);
         } else if (message.type === 'group_chat') {
           const payload = message.payload as GroupChatServerRequest['payload'];
 

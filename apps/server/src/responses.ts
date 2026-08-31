@@ -20,6 +20,8 @@ import type {
 } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
 import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
+import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
+import type { CloudProvider } from '@lofiaistudio/shared';
 
 type RunOptions = {
   onTextDelta?: (delta: string) => void;
@@ -154,12 +156,38 @@ async function findModel(
 export async function runStudioResponse(
   adapterRegistry: AdapterRegistry,
   request: StudioResponseRequest,
-  options: RunOptions = {}
+  options: RunOptions = {},
+  cloudAdapterRegistry?: CloudAdapterRegistry
 ): Promise<StudioResponse> {
   const modality = request.modality ?? request.providerOptions?.localai?.modality ?? 'text';
   const runtime = request.runtime ?? request.providerOptions?.localai?.runtime;
 
   if (modality === 'text') {
+    // Explicit cloud opt-in (request.provider set to a non-local provider).
+    const provider = typeof request.provider === 'string' && request.provider !== 'local'
+      ? (request.provider as CloudProvider)
+      : undefined;
+    if (provider && cloudAdapterRegistry) {
+      const cloud = cloudAdapterRegistry.get(provider);
+      if (cloud && cloud.supportedModalities.includes('text')) {
+        const operation = request.providerOptions?.localai?.operation;
+        const text = operation === 'completion' || typeof request.input === 'string'
+          ? await cloud.complete(request.model, promptFromRequest(request), textParams(request), options.onTextDelta)
+          : await cloud.chat(request.model, messagesFromRequest(request), textParams(request), options.onTextDelta);
+
+        return responseBase(request, [
+          {
+            type: 'message',
+            id: uuidv4(),
+            role: 'assistant',
+            content: [{ type: 'output_text', text }],
+          },
+        ]);
+      }
+    }
+
+    // Local-first: resolve through the adapter registry (built-in llama.cpp
+    // preferred, then Ollama, ...) — never falls through to cloud implicitly.
     const match = await findModel(adapterRegistry, request.model, 'text', runtime);
     if (!match) throw new Error(`Text model not found: ${request.model}`);
     if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);

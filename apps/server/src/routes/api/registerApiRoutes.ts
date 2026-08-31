@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 // runtime imports from @lofiaistudio/shared are loaded dynamically inside handlers to avoid top-level
 // module resolution during test discovery/refactor. Type-only imports remain below.
-import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest, User } from '@lofiaistudio/shared';
+import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest, User, CatalogModel, CatalogFile, ModelDownloadJob, StartDownloadRequest } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { dbOperations, saveDatabase, CONFIG_DIR } from '../../db/index.js';
+import { modelDownloadManager } from '../../services/modelDownloadManager.js';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync } from 'fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'path';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
@@ -29,7 +30,7 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
 }): void {
   // Lazy loader for runtime helpers from shared package. Use inside async handlers when needed.
   const loadShared = options?.loadShared ?? (async () => await import('@lofiaistudio/shared'));
-  const { router, adapterRegistry, respond, fail, addActivity, createCrudRoutes, runWorkflow, now } = context;
+  const { router, adapterRegistry, cloudAdapterRegistry, respond, fail, addActivity, createCrudRoutes, runWorkflow, now } = context;
 
   // Helper: find a video model by ID, optionally scoped to a runtime
   const getVideoModel = async (modelId: string, runtime?: RuntimeType): Promise<VideoModelMatch | undefined> => {
@@ -87,34 +88,7 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   // ============================================
   // Model Routes
   // ============================================
-  
-  // Get all models for a modality
-  router.get('/models/:modality', async (req: Request, res: Response) => {
-    try {
-      const modality = req.params.modality as Modality;
-      const models: Model[] = [];
-      
-      for (const adapter of adapterRegistry.getAll()) {
-        if (adapter.getSupportedModalities().includes(modality)) {
-          const adapterModels = await adapter.getModels();
-          models.push(...adapterModels.filter((model) => model.modality === modality));
-        }
-      }
-      
-      const response: ApiResponse<Model[]> = {
-        success: true,
-        data: models,
-      };
-      res.json(response);
-    } catch (error) {
-      const response: ApiResponse<null> = {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-      res.status(500).json(response);
-    }
-  });
-  
+
   // Load a model
   router.post('/models/:runtime/:modelId/load', async (req: Request, res: Response) => {
     try {
@@ -174,12 +148,188 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   });
   
   // ============================================
+  // Model Catalog & Downloads Routes
+  // ============================================
+
+  // Search the HuggingFace model catalog
+  router.get('/models/catalog', async (req: Request, res: Response) => {
+    try {
+      const query = typeof req.query.query === 'string' ? req.query.query : '';
+      const modalityParam = typeof req.query.modality === 'string' ? req.query.modality : 'all';
+      const modality = modalityParam !== 'all' ? (modalityParam as Modality) : undefined;
+      const results = await modelDownloadManager.searchCatalog(query, modality);
+      const response: ApiResponse<CatalogModel[]> = { success: true, data: results };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+      res.status(500).json(response);
+    }
+  });
+
+  // List downloadable weight files inside a catalog repo
+  router.get('/models/repo-files', async (req: Request, res: Response) => {
+    try {
+      const repoId = typeof req.query.repoId === 'string' ? req.query.repoId : '';
+      if (!repoId) {
+        const response: ApiResponse<null> = { success: false, error: 'repoId query parameter is required' };
+        return res.status(400).json(response);
+      }
+      const files = await modelDownloadManager.getRepoFiles(repoId);
+      const response: ApiResponse<CatalogFile[]> = { success: true, data: files };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+      res.status(500).json(response);
+    }
+  });
+
+  // List all download jobs
+  router.get('/models/downloads', (_req: Request, res: Response) => {
+    const response: ApiResponse<ModelDownloadJob[]> = {
+      success: true,
+      data: modelDownloadManager.listDownloads(),
+    };
+    res.json(response);
+  });
+
+  // Start a new model download (HuggingFace file or Ollama registry pull)
+  router.post('/models/downloads', async (req: Request, res: Response) => {
+    try {
+      const { source, repoId, fileId, fileName, size, modality } = req.body as Partial<StartDownloadRequest>;
+      if (!source || !repoId || !fileId || !fileName || !modality) {
+        const response: ApiResponse<null> = {
+          success: false,
+          error: 'source, repoId, fileId, fileName and modality are required',
+        };
+        return res.status(400).json(response);
+      }
+      const job = await modelDownloadManager.startDownload({
+        source, repoId, fileId, fileName, size, modality,
+      });
+      addActivity({
+        type: 'models.download.started',
+        title: 'Model download started',
+        message: `${fileName} (${repoId}) is downloading.`,
+        tone: 'purple',
+        entityType: 'downloads',
+        entityId: job.id,
+      });
+      const response: ApiResponse<ModelDownloadJob> = { success: true, data: job };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+      res.status(500).json(response);
+    }
+  });
+
+  // Pause / resume / cancel a download job
+  router.post('/models/downloads/:id/pause', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.pauseDownload(req.params.id);
+    const response: ApiResponse<boolean> = { success: ok, data: ok };
+    res.status(ok ? 200 : 409).json(response);
+  });
+
+  router.post('/models/downloads/:id/resume', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.resumeDownload(req.params.id);
+    const response: ApiResponse<boolean> = { success: ok, data: ok };
+    res.status(ok ? 200 : 409).json(response);
+  });
+
+  router.post('/models/downloads/:id/cancel', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.cancelDownload(req.params.id);
+    const response: ApiResponse<boolean> = { success: ok, data: ok };
+    res.status(ok ? 200 : 409).json(response);
+  });
+
+  // List model files downloaded into the Studio-managed models directory
+  router.get('/models/local', (_req: Request, res: Response) => {
+    const response: ApiResponse<ReturnType<typeof modelDownloadManager.listLocalFiles>> = {
+      success: true,
+      data: modelDownloadManager.listLocalFiles(),
+    };
+    res.json(response);
+  });
+
+  // Delete a downloaded model file
+  router.delete('/models/local/:modality/:fileName', (req: Request, res: Response) => {
+    try {
+      const deleted = modelDownloadManager.deleteLocalModel(
+        req.params.modality as Modality,
+        req.params.fileName
+      );
+      if (!deleted) {
+        const response: ApiResponse<null> = { success: false, error: 'File not found' };
+        return res.status(404).json(response);
+      }
+      addActivity({
+        type: 'models.download.deleted',
+        title: 'Model file deleted',
+        message: `${req.params.fileName} was removed from disk.`,
+        tone: 'amber',
+        entityType: 'downloads',
+      });
+      const response: ApiResponse<boolean> = { success: true, data: true };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+      res.status(400).json(response);
+    }
+  });
+
+  // Get all models for a modality
+  // NOTE: this parameterized route must be registered AFTER the specific
+  // /models/catalog, /models/repo-files, /models/downloads and /models/local
+  // routes, otherwise it shadows them (Express matches in registration order).
+  router.get('/models/:modality', async (req: Request, res: Response) => {
+    try {
+      const modality = req.params.modality as Modality;
+      const models: Model[] = [];
+
+      for (const adapter of adapterRegistry.getAll()) {
+        if (adapter.getSupportedModalities().includes(modality)) {
+          const adapterModels = await adapter.getModels();
+          models.push(...adapterModels.filter((model) => model.modality === modality));
+        }
+      }
+
+      const response: ApiResponse<Model[]> = {
+        success: true,
+        data: models,
+      };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+      res.status(500).json(response);
+    }
+  });
+
+  // ============================================
   // Responses Route
   // ============================================
 
   router.post('/responses', async (req: Request, res: Response) => {
     try {
-      const response = await runStudioResponse(adapterRegistry, req.body as StudioResponseRequest);
+      const response = await runStudioResponse(
+        adapterRegistry,
+        req.body as StudioResponseRequest,
+        {},
+        cloudAdapterRegistry
+      );
       respond(res, response);
     } catch (error) {
       fail(res, error);
@@ -193,16 +343,22 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   // Chat completion
   router.post('/text/chat', async (req: Request, res: Response) => {
     try {
-      const { modelId, messages, params } = req.body as {
+      const { modelId, messages, params, provider } = req.body as {
         modelId: string;
         messages: ChatMessage[];
         params: TextGenerationParams;
+        /** Optional explicit cloud provider opt-in (e.g. 'openrouter'). */
+        provider?: string;
       };
       
       const { chatToResponseRequest, responseOutputText } = await loadShared();
+      const request = chatToResponseRequest({ modelId, messages, params });
+      if (provider) request.provider = provider;
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        chatToResponseRequest({ modelId, messages, params })
+        request,
+        {},
+        cloudAdapterRegistry
       );
       const result = responseOutputText(studioResponse);
       addActivity({
@@ -230,15 +386,21 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   // Completion
   router.post('/text/complete', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, params } = req.body as {
+      const { modelId, prompt, params, provider } = req.body as {
         modelId: string;
         prompt: string;
         params: TextGenerationParams;
+        /** Optional explicit cloud provider opt-in (e.g. 'openrouter'). */
+        provider?: string;
       };
       
+      const request = (await loadShared()).completionToResponseRequest({ modelId, prompt, params });
+      if (provider) request.provider = provider;
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).completionToResponseRequest({ modelId, prompt, params })
+        request,
+        {},
+        cloudAdapterRegistry
       );
       const result = (await loadShared()).responseOutputText(studioResponse);
       addActivity({

@@ -26,6 +26,7 @@ export type CloudProvider =
   | 'openai'
   | 'anthropic'
   | 'deepseek'
+  | 'openrouter'
   | 'stability-ai'
   | 'elevenlabs'
   | 'replicate'

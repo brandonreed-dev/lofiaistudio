@@ -17,6 +17,7 @@ if (!existsSync(CONFIG_DIR)) {
 interface Database {
   settings: Record<string, unknown>;
   jobs: Record<string, unknown>[];
+  downloads: Record<string, unknown>[];
   chatSessions: Record<string, unknown>[];
   chatMessages: Record<string, unknown>[];
   runtimeConnections: Record<string, unknown>;
@@ -44,6 +45,7 @@ interface Database {
 const defaultDatabase: Database = {
   settings: {},
   jobs: [],
+  downloads: [],
   chatSessions: [],
   chatMessages: [],
   runtimeConnections: {},
@@ -83,6 +85,7 @@ type CollectionName =
   | 'chatMessages'
   | 'chatFolders'
   | 'cloudProviders'
+  | 'downloads'
   | 'inboxAccounts'
   | 'inboxMessages'
   | 'organizations'

@@ -3,11 +3,15 @@ import cors from 'cors';
 import { createApiRouter } from './routes/api.js';
 import { createAdapterRegistry } from './adapters/index.js';
 import { initializeDatabase } from './db/index.js';
+import { modelDownloadManager } from './services/modelDownloadManager.js';
 // DEFAULT_RUNTIME_ENDPOINTS intentionally not imported at top-level to avoid heavy module resolution during tests. Use env fallbacks below.
 
 export function createApp() {
   // Initialize database
   initializeDatabase();
+
+  // Resume any model downloads interrupted by a previous shutdown
+  modelDownloadManager.resumeInterruptedDownloads();
 
   // Create Express app
   const app = express();

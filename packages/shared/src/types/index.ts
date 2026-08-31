@@ -1,6 +1,7 @@
 // Re-export all types from domain-specific files
 export * from './modality.js';
 export * from './models.js';
+export * from './downloads.js';
 export * from './runtimes.js';
 export * from './params.js';
 export * from './jobs.js';

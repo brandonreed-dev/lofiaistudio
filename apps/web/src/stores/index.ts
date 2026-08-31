@@ -7,7 +7,7 @@ export { VIEW_LABELS } from './appStore';
 
 export { useRuntimeStore } from './runtimeStore';
 
-export { useModelStore } from './modelStore';
+export { useModelStore, initDownloadEvents } from './modelStore';
 
 export { useChatStore } from './chatStore';
 

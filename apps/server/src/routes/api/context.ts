@@ -17,6 +17,7 @@ import type {
 import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioAdapter, VideoAdapter } from '../../adapters/base.js';
+import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { dbOperations } from '../../db/index.js';
 
 export type CrudCollection =
@@ -42,6 +43,8 @@ export type CrudEntity =
 export interface ApiRouterContext {
   router: Router;
   adapterRegistry: AdapterRegistry;
+  /** Cloud adapters built from stored (encrypted) API keys; only used when a request explicitly opts into a provider. */
+  cloudAdapterRegistry: CloudAdapterRegistry;
   now: () => string;
   respond: <T>(res: Response, data: T, status?: number) => Response;
   fail: (res: Response, error: unknown, status?: number) => Response;

@@ -49,6 +49,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   registerApiRoutes({
     router,
     adapterRegistry,
+    cloudAdapterRegistry,
     ...helpers,
     ...workflowServices,
   });
