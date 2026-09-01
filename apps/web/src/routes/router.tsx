@@ -4,55 +4,75 @@ import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { ProjectEditorPage } from '@/components/panels/projects/ProjectEditorPage';
 import type { View } from '@/stores';
-import { APP_ROUTES, DEDICATED_PANEL_VIEWS, ORCHESTRATION_VIEWS, isViewRouted } from './routePaths';
+import { APP_ROUTES } from './routePaths';
 
-const DashboardPanel = lazy(() => import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })));
-const TextPanel = lazy(() => import('@/components/panels/chat/TextPanel').then((m) => ({ default: m.TextPanel })));
-const ImagePanel = lazy(() => import('@/components/panels/image/ImagePanel').then((m) => ({ default: m.ImagePanel })));
-const AudioPanel = lazy(() => import('@/components/panels/audio/AudioPanel').then((m) => ({ default: m.AudioPanel })));
-const VideoPanel = lazy(() => import('@/components/panels/video/VideoPanel').then((m) => ({ default: m.VideoPanel })));
-const Model3DPanel = lazy(() => import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })));
-const InboxPanel = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
-const UsersPanel = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
-const AgentsPanel = lazy(() => import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })));
-const WorkflowsPanel = lazy(() => import('@/components/panels/workflows/WorkflowsPanel').then((m) => ({ default: m.WorkflowsPanel })));
-const SkillsPanel = lazy(() => import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })));
-const TasksPanel = lazy(() => import('@/components/panels/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
-const StoragePanel = lazy(() => import('@/components/panels/storage/StoragePanel').then((m) => ({ default: m.StoragePanel })));
-const CodePanel = lazy(() => import('@/components/panels/code/CodePanel').then((m) => ({ default: m.CodePanel })));
-const ProjectsPanel = lazy(() => import('@/components/panels/projects/ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })));
-const OrchestrationPanel = lazy(() => import('@/components/panels/OrchestrationPanel').then((m) => ({ default: m.OrchestrationPanel })));
+// Every routed view owns a page component, loaded lazily for code splitting.
+// `reports`/`posts`/`issues`/`plugins` are placeholders until built out.
+const DashboardPage = lazy(() => import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })));
+const TextPage = lazy(() => import('@/components/panels/chat/TextPanel').then((m) => ({ default: m.TextPanel })));
+const ImagePage = lazy(() => import('@/components/panels/image/ImagePanel').then((m) => ({ default: m.ImagePanel })));
+const AudioPage = lazy(() => import('@/components/panels/audio/AudioPanel').then((m) => ({ default: m.AudioPanel })));
+const VideoPage = lazy(() => import('@/components/panels/video/VideoPanel').then((m) => ({ default: m.VideoPanel })));
+const Model3DPage = lazy(() => import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })));
+const InboxPage = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
+const UsersPage = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
+const AgentsPage = lazy(() => import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })));
+const WorkflowsPage = lazy(() => import('@/components/panels/workflows/WorkflowsPanel').then((m) => ({ default: m.WorkflowsPanel })));
+const SkillsPage = lazy(() => import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })));
+const TasksPage = lazy(() => import('@/components/panels/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
+const StoragePage = lazy(() => import('@/components/panels/storage/StoragePanel').then((m) => ({ default: m.StoragePanel })));
+const CodePage = lazy(() => import('@/components/panels/code/CodePanel').then((m) => ({ default: m.CodePanel })));
+const ProjectsPage = lazy(() => import('@/components/panels/projects/ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })));
+const ServersPanel = lazy(() => import('@/components/panels/servers/ServersPanel').then((m) => ({ default: m.ServersPanel })));
+const ModelsPanel = lazy(() => import('@/components/panels/models/ModelsPanel').then((m) => ({ default: m.ModelsPanel })));
+const ActivityPanel = lazy(() => import('@/components/panels/activity/ActivityPanel').then((m) => ({ default: m.ActivityPanel })));
+const CloudProvidersPanel = lazy(() => import('@/components/panels/integrations/CloudProvidersPanel').then((m) => ({ default: m.CloudProvidersPanel })));
+const LicensePanel = lazy(() => import('@/components/panels/license/LicensePanel').then((m) => ({ default: m.LicensePanel })));
+const SettingsPanel = lazy(() => import('@/components/panels/settings/SettingsPanel').then((m) => ({ default: m.SettingsPanel })));
+const ComingSoonPanel = lazy(() => import('@/components/panels/comingsoon/ComingSoonPanel').then((m) => ({ default: m.ComingSoonPanel })));
 
 /**
- * Dedicated panel component for each view in `DEDICATED_PANEL_VIEWS`
- * (see `routePaths.ts`). Views in `ORCHESTRATION_VIEWS` share
- * `OrchestrationPanel` instead, and `project-editor` has its own page.
+ * Page component for each routed view. The special `project-editor` view has
+ * its own page rendered directly in `viewElement()` below.
+ *
+ * If a view is added to `APP_ROUTES` without an entry here, the dev-time
+ * validation loop below throws immediately.
  */
-const VIEW_PANELS: Partial<Record<View, ComponentType>> = {
-  dashboard: DashboardPanel,
-  text: TextPanel,
-  image: ImagePanel,
-  audio: AudioPanel,
-  video: VideoPanel,
-  '3d': Model3DPanel,
-  inbox: InboxPanel,
-  code: CodePanel,
-  agents: AgentsPanel,
-  workflows: WorkflowsPanel,
-  skills: SkillsPanel,
-  tasks: TasksPanel,
-  storage: StoragePanel,
-  projects: ProjectsPanel,
-  users: UsersPanel,
-  organizations: UsersPanel,
-  roles: UsersPanel,
+const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
+  dashboard: DashboardPage,
+  text: TextPage,
+  image: ImagePage,
+  audio: AudioPage,
+  video: VideoPage,
+  '3d': Model3DPage,
+  inbox: InboxPage,
+  code: CodePage,
+  agents: AgentsPage,
+  workflows: WorkflowsPage,
+  skills: SkillsPage,
+  tasks: TasksPage,
+  storage: StoragePage,
+  projects: ProjectsPage,
+  users: UsersPage,
+  organizations: UsersPage,
+  roles: UsersPage,
+  servers: ServersPanel,
+  models: ModelsPanel,
+  activity: ActivityPanel,
+  integrations: CloudProvidersPanel,
+  license: LicensePanel,
+  settings: SettingsPanel,
+  reports: ComingSoonPanel,
+  posts: ComingSoonPanel,
+  issues: ComingSoonPanel,
+  plugins: ComingSoonPanel,
 };
 
-// Fail fast (in dev) if a routed view has no panel mapping — otherwise it
+// Fail fast (in dev) if a routed view has no page mapping — otherwise it
 // would silently redirect to the dashboard at runtime.
 for (const def of APP_ROUTES) {
-  if (!isViewRouted(def.view) || (DEDICATED_PANEL_VIEWS.includes(def.view) && !(def.view in VIEW_PANELS))) {
-    throw new Error(`[router] No panel mapped for routed view "${def.view}"`);
+  if (def.view !== 'project-editor' && !(def.view in VIEW_PAGES)) {
+    throw new Error(`[router] No page mapped for routed view "${def.view}"`);
   }
 }
 
@@ -65,11 +85,8 @@ function viewElement(view: View): ReactNode {
   if (view === 'project-editor') {
     return <ProjectEditorPage />;
   }
-  if (ORCHESTRATION_VIEWS.includes(view)) {
-    return <OrchestrationPanel view={view} />;
-  }
-  const Panel = VIEW_PANELS[view];
-  return Panel ? <Panel /> : <Navigate to="/dashboard" replace />;
+  const Page = VIEW_PAGES[view];
+  return Page ? <Page /> : <Navigate to="/dashboard" replace />;
 }
 
 /** `/` and unknown URLs land on the dashboard. */

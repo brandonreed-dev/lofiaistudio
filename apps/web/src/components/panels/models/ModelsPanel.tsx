@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { PageHeader } from '../panelPrimitives.js';
 import { EmptyState } from '../panelPrimitives.js';
 import { useModelStore, initDownloadEvents } from '@/stores';
 import type { CatalogFile, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
@@ -40,7 +41,30 @@ function statusChipClass(status: string): string {
   return '';
 }
 
-export function ModelsPanel({ allModels }: { allModels: Model[] }) {
+export function ModelsPanel() {
+  const { models, fetchModels } = useModelStore();
+
+  useEffect(() => {
+    fetchModels('text');
+    fetchModels('image');
+    fetchModels('audio');
+    fetchModels('video');
+  }, [fetchModels]);
+
+  const allModels = useMemo(
+    () => [...models.text, ...models.image, ...models.audio, ...models.video],
+    [models],
+  );
+
+  return (
+    <div className="orch-view">
+      <PageHeader title="Models" subtitle="Available AI models across runtimes" />
+      <ModelsPanelContent allModels={allModels} />
+    </div>
+  );
+}
+
+function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const [tab, setTab] = useState<PanelTab>('installed');
   const [search, setSearch] = useState('');
   const [modalityFilter, setModalityFilter] = useState<string>('all');

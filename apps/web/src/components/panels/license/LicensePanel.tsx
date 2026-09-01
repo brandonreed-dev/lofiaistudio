@@ -1,6 +1,10 @@
+import { PageHeader } from '../panelPrimitives.js';
+
 export function LicensePanel() {
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+    <div className="orch-view">
+      <PageHeader title="License" subtitle="License information and community support" />
+      <div className="orch-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 20 }}>
       {/* ─── COMMUNITY ─────────────────────────────── */}
       <div className="orch-card">
         <div className="orch-card-header">
@@ -113,6 +117,7 @@ export function LicensePanel() {
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

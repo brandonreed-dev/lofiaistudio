@@ -2,8 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { KeyRound, CheckCircle, XCircle, RefreshCw, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
+import { PageHeader } from '../panelPrimitives.js';
+import { useOrchestrationStore } from '@/stores/orchestration';
 
 export function CloudProvidersPanel() {
+  const { openDrawer } = useOrchestrationStore();
   const [providers, setProviders] = useState<CloudProviderConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingProvider, setEditingProvider] = useState<string | null>(null);
@@ -92,7 +95,13 @@ export function CloudProvidersPanel() {
   const isConfigured = (providerId: string) => providers.some((p) => p.id === providerId);
 
   return (
-    <div className="orch-card">
+    <div className="orch-view">
+      <PageHeader
+        title="Integrations"
+        subtitle="Third-party service connections"
+        actions={<button className="orch-btn primary" onClick={() => openDrawer('integration')}>Add integration</button>}
+      />
+      <div className="orch-card">
       <div className="orch-card-header">
         <div className="orch-card-title"><KeyRound size={16} /> Cloud Providers</div>
         <div style={{ fontSize: 12, color: 'var(--text-2)' }}>
@@ -244,6 +253,7 @@ export function CloudProvidersPanel() {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

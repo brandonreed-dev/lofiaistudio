@@ -3,106 +3,56 @@ import type { View } from '@/stores';
 /**
  * Single source of truth for the app's URL structure.
  *
- * Each entry maps a URL path to the `View` it renders. This table is consumed by:
- *  - the router (`routes/router.tsx`) to create the route objects
+ * Each entry maps a URL path to the `View` it renders, plus the page subtitle
+ * shown in the page header. This table is consumed by:
+ *  - the router (`routes/router.tsx`), which attaches a lazy page component
  *  - the sidebar / any programmatic navigation via `pathForView()`
  *  - `useActiveView()` to derive the current view from the URL
  *
  * The URL is the source of truth for navigation — there is no `activeView`
- * state in the app store anymore.
+ * state in the app store.
  */
 export interface AppRouteDef {
   /** Path relative to the app root, without leading or trailing slash. */
   path: string;
   view: View;
+  /** Subtitle rendered beneath the page title. */
+  subtitle: string;
 }
 
 export const APP_ROUTES: AppRouteDef[] = [
-  { path: 'dashboard', view: 'dashboard' },
-  { path: 'text', view: 'text' },
-  { path: 'image', view: 'image' },
-  { path: 'audio', view: 'audio' },
-  { path: 'video', view: 'video' },
-  { path: '3d', view: '3d' },
-  { path: 'inbox', view: 'inbox' },
-  { path: 'code', view: 'code' },
-  { path: 'agents', view: 'agents' },
-  { path: 'workflows', view: 'workflows' },
-  { path: 'skills', view: 'skills' },
-  { path: 'tasks', view: 'tasks' },
-  { path: 'storage', view: 'storage' },
-  { path: 'projects', view: 'projects' },
-  { path: 'projects/:projectId', view: 'project-editor' },
-  { path: 'users', view: 'users' },
-  { path: 'organizations', view: 'organizations' },
-  { path: 'roles', view: 'roles' },
-  { path: 'servers', view: 'servers' },
-  { path: 'models', view: 'models' },
-  { path: 'activity', view: 'activity' },
-  { path: 'integrations', view: 'integrations' },
-  { path: 'license', view: 'license' },
-  { path: 'settings', view: 'settings' },
-  { path: 'reports', view: 'reports' },
-  { path: 'posts', view: 'posts' },
-  { path: 'issues', view: 'issues' },
-  { path: 'plugins', view: 'plugins' },
+  { path: 'dashboard', view: 'dashboard', subtitle: 'Your workspace at a glance' },
+  { path: 'text', view: 'text', subtitle: 'Chat and text generation' },
+  { path: 'image', view: 'image', subtitle: 'Image generation and editing' },
+  { path: 'audio', view: 'audio', subtitle: 'Audio generation and transcription' },
+  { path: 'video', view: 'video', subtitle: 'Video generation' },
+  { path: '3d', view: '3d', subtitle: '3D model viewing and generation' },
+  { path: 'inbox', view: 'inbox', subtitle: 'Notifications and messages' },
+  { path: 'code', view: 'code', subtitle: 'Code assistance and review' },
+  { path: 'agents', view: 'agents', subtitle: 'Manage your AI agents' },
+  { path: 'workflows', view: 'workflows', subtitle: 'Automate multi-step tasks' },
+  { path: 'skills', view: 'skills', subtitle: 'Extend agent capabilities' },
+  { path: 'tasks', view: 'tasks', subtitle: 'Scheduled and running jobs' },
+  { path: 'storage', view: 'storage', subtitle: 'Local storage and assets' },
+  { path: 'projects', view: 'projects', subtitle: 'Organize your creative work' },
+  { path: 'projects/:projectId', view: 'project-editor', subtitle: 'Project editor' },
+  { path: 'users', view: 'users', subtitle: 'Accounts and access' },
+  { path: 'organizations', view: 'organizations', subtitle: 'Organizations and teams' },
+  { path: 'roles', view: 'roles', subtitle: 'Role and permission management' },
+  { path: 'servers', view: 'servers', subtitle: 'Runtime connections and status' },
+  { path: 'models', view: 'models', subtitle: 'Available AI models across runtimes' },
+  { path: 'activity', view: 'activity', subtitle: 'Logging and observability' },
+  { path: 'integrations', view: 'integrations', subtitle: 'Third-party service connections' },
+  { path: 'license', view: 'license', subtitle: 'License information and community support' },
+  { path: 'settings', view: 'settings', subtitle: 'Configure runtimes, defaults, and preferences' },
+  { path: 'reports', view: 'reports', subtitle: 'Coming Soon' },
+  { path: 'posts', view: 'posts', subtitle: 'Coming Soon' },
+  { path: 'issues', view: 'issues', subtitle: 'Coming Soon' },
+  { path: 'plugins', view: 'plugins', subtitle: 'Coming Soon' },
 ];
 
 /** Absolute URL path for a view, e.g. `pathForView('dashboard')` → `/dashboard`. */
 export function pathForView(view: View): string {
   const route = APP_ROUTES.find((entry) => entry.view === view);
   return route ? `/${route.path}` : '/';
-}
-
-/**
- * Views rendered through the shared OrchestrationPanel shell
- * (header + data loading + per-view sub-panel rendering).
- */
-export const ORCHESTRATION_VIEWS: View[] = [
-  'servers',
-  'models',
-  'activity',
-  'integrations',
-  'license',
-  'settings',
-  'reports',
-  'posts',
-  'issues',
-  'plugins',
-];
-
-/**
- * Views rendered by their own dedicated panel component.
- * The keys of `VIEW_PANELS` in `routes/router.tsx` must cover exactly this list.
- */
-export const DEDICATED_PANEL_VIEWS: View[] = [
-  'dashboard',
-  'text',
-  'image',
-  'audio',
-  'video',
-  '3d',
-  'inbox',
-  'code',
-  'agents',
-  'workflows',
-  'skills',
-  'tasks',
-  'storage',
-  'projects',
-  'users',
-  'organizations',
-  'roles',
-];
-
-/**
- * Every routed view must be renderable: either the special project-editor
- * page, an orchestration view, or a dedicated panel view.
- */
-export function isViewRouted(view: View): boolean {
-  return (
-    view === 'project-editor' ||
-    ORCHESTRATION_VIEWS.includes(view) ||
-    DEDICATED_PANEL_VIEWS.includes(view)
-  );
 }

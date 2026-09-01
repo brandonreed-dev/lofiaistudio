@@ -1,11 +1,39 @@
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState } from '../panelPrimitives.js';
+import { EmptyState, PageHeader, LoadingState, ErrorState } from '../panelPrimitives.js';
 import { Activity, List as ListIcon, } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
-import type { View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestration';
 
 export function ActivityPanel() {
+  const [search, setSearch] = useState('');
+  const [modalityFilter, setModalityFilter] = useState<string>('all');
+  const [runtimeFilter, setRuntimeFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+
+    const {
+      activity, projects, integrations, users, openDrawer, loadAll,
+      loadFilteredActivity, exportFilteredActivity, updateEntity, deleteEntity,
+      pushToast, agents, workflows, isLoading, error: orchestrationError,
+    } = useOrchestrationStore();
+
+  const loading = isLoading && activity.length === 0;
+
+  return (
+    <div className="orch-view">
+      <PageHeader title="Activity" subtitle="Logging and observability" />
+      {loading ? (
+        <LoadingState />
+      ) : orchestrationError ? (
+        <ErrorState title="Error loading data" message={orchestrationError} onRetry={loadAll} />
+      ) : (
+        <ActivityPanelContent />
+      )}
+    </div>
+  );
+}
+
+function ActivityPanelContent() {
   const [search, setSearch] = useState('');
   const [modalityFilter, setModalityFilter] = useState<string>('all');
   const [runtimeFilter, setRuntimeFilter] = useState<string>('all');

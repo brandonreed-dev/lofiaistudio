@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { NAV, VIEW_LABELS, breadcrumbGroupFor } from './navigation';
 import { VIEW_LABELS as AppViewLabels, View } from '@/stores';
-import { APP_ROUTES, DEDICATED_PANEL_VIEWS, ORCHESTRATION_VIEWS, pathForView, isViewRouted } from '@/routes/routePaths';
+import { APP_ROUTES, pathForView } from '@/routes/routePaths';
 
 describe('Navigation integrity', () => {
   it('every NAV view has a label', () => {
@@ -51,20 +51,14 @@ describe('Navigation integrity', () => {
     }
   });
 
-  it('every route path is unique and maps to a label', () => {
+  it('every route has a unique view and a label', () => {
     const paths = APP_ROUTES.map((r) => r.path);
     expect(new Set(paths).size).toBe(paths.length);
     for (const route of APP_ROUTES) {
       expect(AppViewLabels[route.view]).toBeDefined();
     }
-  });
-
-  it('every routed view has a panel mapping', () => {
-    for (const route of APP_ROUTES) {
-      expect(isViewRouted(route.view)).toBe(true);
-    }
-    // Sanity: the view that regressed to a dashboard redirect is covered.
-    expect(DEDICATED_PANEL_VIEWS).toContain('projects');
-    expect(ORCHESTRATION_VIEWS).not.toContain('projects');
+    // Every view may only be routed once.
+    const views = APP_ROUTES.map((r) => r.view);
+    expect(new Set(views).size).toBe(views.length);
   });
 });

@@ -1,5 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+/**
+ * Standard page header: title, subtitle, and optional action buttons.
+ * Every routed page renders one of these at the top (see `routes/router.tsx`).
+ */
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+  return (
+    <div className="orch-view-header">
+      <div>
+        <h1 className="orch-view-title">{title}</h1>
+        {subtitle && <p className="orch-view-subtitle">{subtitle}</p>}
+      </div>
+      {actions && <div className="orch-view-actions">{actions}</div>}
+    </div>
+  );
+}
+
 // Reusable sub-tab primitive
 export function SubTab({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: React.ReactNode }) {
   return <button className={`orch-subtab${active ? ' active' : ''}`} onClick={onClick}>{children}</button>;

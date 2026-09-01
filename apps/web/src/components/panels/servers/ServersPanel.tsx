@@ -1,23 +1,24 @@
+import { PageHeader } from '../panelPrimitives.js';
+import { useRuntimeStore } from '@/stores';
 import { RefreshCw, Server } from 'lucide-react';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 import { EmptyState } from '../panelPrimitives.js';
 
-export function ServersPanel({
-  runtimes,
-  onRefresh,
-  error,
-}: {
-  runtimes: RuntimeStatus[];
-  onRefresh: () => void;
-  error?: string | null;
-}) {
+export function ServersPanel() {
+  const { runtimes, connectRuntimes, error } = useRuntimeStore();
   return (
-    <div className="orch-card">
+    <div className="orch-view">
+      <PageHeader
+        title="Servers"
+        subtitle="Runtime connections and status"
+        actions={<button className="orch-btn primary" onClick={connectRuntimes}>Refresh runtimes</button>}
+      />
+      <div className="orch-card">
       <div className="orch-card-header">
         <div className="orch-card-title">
           <Server size={20} /> Runtime Servers
         </div>
-        <button className="orch-btn primary" onClick={onRefresh}>
+        <button className="orch-btn primary" onClick={connectRuntimes}>
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
@@ -31,7 +32,7 @@ export function ServersPanel({
           <EmptyState title="No runtime connections found." subtitle="Click Refresh to scan for runtimes." />
         ) : (
           <div className="orch-grid orch-grid-4">
-            {runtimes.map((rt) => (
+            {runtimes.map((rt: RuntimeStatus) => (
               <div key={rt.type} className="orch-model" style={{ padding: 16, cursor: 'default' }}>
                 <div className="orch-model-head">
                   <div className="orch-model-logo">
@@ -61,6 +62,7 @@ export function ServersPanel({
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

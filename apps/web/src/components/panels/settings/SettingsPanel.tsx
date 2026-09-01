@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PageHeader } from '../panelPrimitives.js';
 import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestration';
@@ -162,7 +163,9 @@ export function SettingsPanel() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="orch-view">
+      <PageHeader title="Settings" subtitle="Configure runtimes, defaults, and preferences" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ─── RUNTIME ENDPOINTS ─────────────────────── */}
       <div className="orch-card">
         <div className="orch-card-header">
@@ -389,6 +392,7 @@ export function SettingsPanel() {
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }
