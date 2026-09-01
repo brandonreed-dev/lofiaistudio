@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Clock, Send, X } from 'lucide-react';
+import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
+
+interface ComposeEmailModalProps {
+  isOpen: boolean;
+  accounts: EmailAccountConfig[];
+  defaultAccountId: string | null;
+  replyTo?: InboxMessage | null;
+  onClose: () => void;
+  onSend: (request: ComposeEmailRequest) => Promise<{ success: boolean; error?: string }>;
+  onSchedule: (accountId: string, request: ComposeEmailRequest, scheduledAt: string) => Promise<void>;
+}
+
+const splitRecipients = (value: string) =>
+  value
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+export function ComposeEmailModal({
+  isOpen,
+  accounts,
+  defaultAccountId,
+  replyTo,
+  onClose,
+  onSend,
+  onSchedule,
+}: ComposeEmailModalProps) {
+  const fallbackAccountId = defaultAccountId ?? accounts[0]?.id ?? '';
+  const [accountId, setAccountId] = useState(fallbackAccountId);
+  const [to, setTo] = useState('');
+  const [cc, setCc] = useState('');
+  const [bcc, setBcc] = useState('');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    setAccountId(fallbackAccountId);
+    setTo(replyTo?.from ?? '');
+    setCc('');
+    setBcc('');
+    setSubject(replyTo?.subject?.toLowerCase().startsWith('re:') ? replyTo.subject : replyTo?.subject ? `Re: ${replyTo.subject}` : '');
+    setBody('');
+    setScheduledAt('');
+    setError(null);
+  }, [fallbackAccountId, isOpen, replyTo]);
+
+  const request = useMemo<ComposeEmailRequest>(() => ({
+    accountId,
+    to: splitRecipients(to),
+    cc: splitRecipients(cc),
+    bcc: splitRecipients(bcc),
+    subject,
+    body,
+    replyToMessageId: replyTo?.id,
+  }), [accountId, body, bcc, cc, replyTo?.id, subject, to]);
+
+  if (!isOpen) return null;
+
+  const submit = async (mode: 'send' | 'schedule') => {
+    setError(null);
+    if (!request.accountId) {
+      setError('Choose a sending account.');
+      return;
+    }
+    if (request.to.length === 0) {
+      setError('Add at least one recipient.');
+      return;
+    }
+    if (!request.subject.trim() && !request.body.trim()) {
+      setError('Add a subject or message body.');
+      return;
+    }
+    if (mode === 'schedule' && !scheduledAt) {
+      setError('Choose a scheduled send time.');
+      return;
+    }
+
+    setSending(true);
+    try {
+      if (mode === 'schedule') {
+        await onSchedule(accountId, request, new Date(scheduledAt).toISOString());
+      } else {
+        const result = await onSend(request);
+        if (!result.success) {
+          setError(result.error || 'Send failed');
+          return;
+        }
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Send failed');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const lb = 'block text-xs font-medium mb-1';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
+      <div className="bg-[var(--bg-2)] border border-[var(--border-c)] rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
+          <div className="flex items-center gap-2">
+            <Send size={18} />
+            <h2 className="text-base font-semibold">{replyTo ? 'Reply' : 'Compose'}</h2>
+          </div>
+          <button onClick={onClose} className="p-1 hover:bg-[var(--bg-3)] rounded" title="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <div>
+            <label className={lb}>From</label>
+            <select className="orch-input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.label || account.email}</option>
+              ))}
+            </select>
+          </div>
+          <div><label className={lb}>To</label><input className="orch-input" value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com, other@example.com" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={lb}>Cc</label><input className="orch-input" value={cc} onChange={(e) => setCc(e.target.value)} /></div>
+            <div><label className={lb}>Bcc</label><input className="orch-input" value={bcc} onChange={(e) => setBcc(e.target.value)} /></div>
+          </div>
+          <div><label className={lb}>Subject</label><input className="orch-input" value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
+          <div><label className={lb}>Message</label><textarea className="orch-textarea" rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+          <div><label className={lb}>Schedule</label><input className="orch-input" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} /></div>
+        </div>
+
+        {error && <div className="mx-4 mb-3 p-3 rounded text-xs bg-red-900/20 text-red-400">{error}</div>}
+
+        <div className="flex items-center justify-between p-4 border-t border-[var(--border-c)]">
+          <button onClick={() => void submit('schedule')} disabled={sending || !scheduledAt} className="orch-btn ghost text-xs">
+            <Clock size={12} />
+            Schedule
+          </button>
+          <div className="flex gap-2">
+            <button onClick={onClose} className="orch-btn ghost text-xs">Cancel</button>
+            <button onClick={() => void submit('send')} disabled={sending} className="orch-btn primary text-xs">
+              <Send size={12} />
+              {sending ? 'Sending...' : 'Send'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

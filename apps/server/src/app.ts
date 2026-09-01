@@ -6,6 +6,10 @@ import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 // DEFAULT_RUNTIME_ENDPOINTS intentionally not imported at top-level to avoid heavy module resolution during tests. Use env fallbacks below.
 
+import { emailAIService } from './services/email/index.js';
+import { emailSyncService } from './services/email/index.js';
+// ... existing imports
+
 export function createApp() {
   // Initialize database
   initializeDatabase();
@@ -31,6 +35,11 @@ export function createApp() {
     ...(process.env.COMFYUI_ENDPOINT ? { comfyuiEndpoint: process.env.COMFYUI_ENDPOINT } : {}),
     ...(process.env.QWEN3_AUDIO_ENDPOINT ? { qwen3AudioEndpoint: process.env.QWEN3_AUDIO_ENDPOINT } : {}),
   });
+
+  // Wire up AI email service to use the adapter registry
+  const defaultTextModel = process.env.DEFAULT_TEXT_MODEL || '';
+  emailAIService.setAdapterRegistry(adapterRegistry, defaultTextModel || undefined);
+  emailSyncService.setAdapterRegistry(adapterRegistry, defaultTextModel || undefined);
 
   // API routes
   app.use('/api', createApiRouter(adapterRegistry));

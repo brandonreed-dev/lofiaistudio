@@ -37,6 +37,8 @@ interface Database {
   chatFolders: Record<string, unknown>[];
   inboxAccounts: Record<string, unknown>[];
   inboxMessages: Record<string, unknown>[];
+  scheduledEmails: Record<string, unknown>[];
+  emailTags: Record<string, unknown>[];
   organizations: Record<string, unknown>[];
   organizationMembers: Record<string, unknown>[];
   users: Record<string, unknown>[];
@@ -65,6 +67,8 @@ const defaultDatabase: Database = {
   chatFolders: [],
   inboxAccounts: [],
   inboxMessages: [],
+  scheduledEmails: [],
+  emailTags: [],
   organizations: [],
   organizationMembers: [],
   users: [],
@@ -88,6 +92,8 @@ type CollectionName =
   | 'downloads'
   | 'inboxAccounts'
   | 'inboxMessages'
+  | 'scheduledEmails'
+  | 'emailTags'
   | 'organizations'
   | 'organizationMembers'
   | 'users';

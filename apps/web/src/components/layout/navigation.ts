@@ -19,7 +19,7 @@ export const NAV: NavGroup[] = [
     items: [
       { view: 'dashboard', icon: LayoutDashboard },
       { view: 'activity', icon: Activity },
-      { view: 'reports', icon: Receipt },
+      // { view: 'reports', icon: Receipt },
     ],
   },
   // {
@@ -54,7 +54,7 @@ export const NAV: NavGroup[] = [
       { view: 'models', icon: Boxes, },
       { view: 'storage', icon: Database, },
       { view: 'integrations', icon: KeyRound, },
-      { view: 'plugins', icon: PlugIcon},
+      // { view: 'plugins', icon: PlugIcon},
     ],
   },
   {

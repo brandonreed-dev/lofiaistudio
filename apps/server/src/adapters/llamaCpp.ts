@@ -136,6 +136,13 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   }
 
   async unloadModel(_modelId?: string): Promise<boolean> {
+    // Dispose the context first, then the model (model disposal tears down
+    // any remaining sequences, but an explicit context dispose is cleaner).
+    try {
+      await this._context?.dispose();
+    } catch {
+      // Context may already be disposed.
+    }
     try {
       await this._model?.dispose();
     } catch {
