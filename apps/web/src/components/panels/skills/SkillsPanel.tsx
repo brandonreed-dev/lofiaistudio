@@ -2,16 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestration';
 import type { Skill } from '@lofiaistudio/shared';
 import { Code2, Cpu, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as TagIcon, Trash2, Upload, Wrench } from 'lucide-react';
-import { useStarredIds, useItemTags, EmptyState } from '../panelPrimitives';
+import { useStarredIds, useItemTags, EmptyState, triggerDownload, useAppDialog } from '../panelPrimitives';
 
 type Tab = 'installed' | 'custom' | 'marketplace' | 'categories';
-
-function triggerDownload(filename: string, content: unknown) {
-  const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
-}
 
 export function SkillsPanel() {
   const { skills, workflows, loadCollection, openDrawer, createEntity, deleteEntity, pushToast } = useOrchestrationStore();
@@ -30,11 +23,7 @@ export function SkillsPanel() {
 
   const { starredIds, toggle: toggleStar, isStarred } = useStarredIds('skills');
   const { addTag, removeTag, getTags } = useItemTags('skills');
-
-  useEffect(() => {
-    loadCollection('skills');
-    loadCollection('workflows');
-  }, [loadCollection]);
+  const dialog = useAppDialog();
 
   const visible = useMemo(() => {
     let list = skills.filter(
@@ -212,6 +201,7 @@ export function SkillsPanel() {
 
   return (
     <div className="orch-view">
+      {dialog.dialog}
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Skills</h1>
@@ -327,10 +317,17 @@ export function SkillsPanel() {
                           <button className="orch-icon-btn" title="Export" onClick={(e) => { e.stopPropagation(); triggerDownload(skill.name + '.json', skill); }}>
                             <Download size={14} />
                           </button>
-                          <button className="orch-icon-btn" title="Delete" style={{ color: 'var(--red)' }} onClick={(e) => {
+                          <button className="orch-icon-btn" title="Delete" style={{ color: 'var(--red)' }} onClick={async (e) => {
                             e.stopPropagation();
-                            if (window.confirm(`Delete skill "${skill.name}"?`)) {
-                              deleteEntity('skills', skill.id);
+                            const ok = await dialog.confirm({
+                              title: 'Delete skill',
+                              message: `Delete skill "${skill.name}"? This cannot be undone.`,
+                              confirmLabel: 'Delete',
+                              danger: true,
+                            });
+                            if (ok) {
+                              await deleteEntity('skills', skill.id);
+                              pushToast(`Deleted ${skill.name}`);
                             }
                           }}>
                             <Trash2 size={14} />
@@ -361,9 +358,16 @@ export function SkillsPanel() {
               onRemoveTag={(tag) => removeTag(selectedSkill.id, tag)}
               onRun={runSkill}
               onEdit={() => openDrawer('skill', selectedSkill.id)}
-              onDelete={() => {
-                if (window.confirm(`Delete skill "${selectedSkill.name}"?`)) {
-                  deleteEntity('skills', selectedSkill.id);
+              onDelete={async () => {
+                const ok = await dialog.confirm({
+                  title: 'Delete skill',
+                  message: `Delete skill "${selectedSkill.name}"? This cannot be undone.`,
+                  confirmLabel: 'Delete',
+                  danger: true,
+                });
+                if (ok) {
+                  await deleteEntity('skills', selectedSkill.id);
+                  pushToast(`Deleted ${selectedSkill.name}`);
                 }
               }}
             />

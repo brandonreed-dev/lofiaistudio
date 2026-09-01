@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestration';
-import type { Skill, Workflow as WorkflowType, WorkflowNode, WorkflowEdge, WorkflowRun, Webhook, WorkflowVersion } from '@lofiaistudio/shared';
+import type { Skill, Workflow as WorkflowType, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
 import { convertComfyUI, convertN8N } from '@lofiaistudio/shared';
 import {
   ReactFlow,
@@ -23,7 +23,6 @@ import {
 import {
   Bell,
   BookOpen,
-  Brackets,
   Clock,
   Code2,
   Cpu,
@@ -34,27 +33,41 @@ import {
   Globe,
   Image as ImageIcon,
   Layers,
-  List as ListIcon,
   Mail,
   Maximize2,
   Mic2,
-  Minus,
   MousePointer,
   Play,
   Plus,
-  RefreshCw,
   Repeat,
-  Route,
   Save,
-  Search,
   Trash2,
   Upload,
   Users,
   Workflow,
   Wrench,
 } from 'lucide-react';
+import { triggerDownload } from '../panelPrimitives';
+import {
+  type Tab,
+  detectFormat,
+  isOrchestrationWorkflow,
+  generateId,
+  workflowCategory,
+  comfySkillName,
+  comfySkillId,
+  extractComfyClassTypes,
+  createFluxImageWorkflow,
+  workflowToFlow,
+  flowToWorkflow,
+  EXT_FORMAT_LABEL,
+} from './workflowHelpers';
+import { RunListWithPolling } from './WorkflowRunsView';
+import { TriggersView } from './TriggersView';
+import { VersionsView } from './VersionsView';
+import { MarketplaceWorkflowsList, WorkflowCategoriesView, AllWorkflowsList } from './WorkflowListsView';
 
-// ─── React Flow Node Types ───────────────────────────────────────────────────
+// â”€â”€â”€ React Flow Node Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type PaletteColor = 'trigger' | 'model' | 'skill' | 'logic' | 'output' | 'utility';
 
@@ -81,7 +94,7 @@ const NODE_TYPE_COLOR: Record<string, PaletteColor> = {
   'utility.http': 'utility',
 };
 
-// ─── Palette configuration (mirroring Project Editor's categorized pattern) ──
+// â”€â”€â”€ Palette configuration (mirroring Project Editor's categorized pattern) â”€â”€
 
 interface PaletteItem {
   type: string;
@@ -101,26 +114,26 @@ const PALETTE_COLORS: Record<PaletteColor, string> = {
 };
 
 const NODE_TYPE_ICON: Record<string, string> = {
-  'trigger.schedule': '🕐',
-  'trigger.manual': '▶',
-  'model.text': '💬',
-  'model.image': '🖼',
-  'model.video': '🎬',
-  'model.audio.tts': '🔊',
-  'model.audio.stt': '🎤',
-  skill: '⚙',
-  'output.note': '📌',
-  'output.toast': '🔔',
-  'output.file': '💾',
-  'output.database': '🗄',
-  'output.email': '📧',
-  'logic.branch': '🔀',
-  'logic.loop': '🔄',
-  'logic.transform': '🔧',
-  'logic.merge': '🔗',
-  'utility.comment': '📝',
-  'utility.subworkflow': '📂',
-  'utility.http': '🌐',
+  'trigger.schedule': 'ðŸ•',
+  'trigger.manual': 'â–¶',
+  'model.text': 'ðŸ’¬',
+  'model.image': 'ðŸ–¼',
+  'model.video': 'ðŸŽ¬',
+  'model.audio.tts': 'ðŸ”Š',
+  'model.audio.stt': 'ðŸŽ¤',
+  skill: 'âš™',
+  'output.note': 'ðŸ“Œ',
+  'output.toast': 'ðŸ””',
+  'output.file': 'ðŸ’¾',
+  'output.database': 'ðŸ—„',
+  'output.email': 'ðŸ“§',
+  'logic.branch': 'ðŸ”€',
+  'logic.loop': 'ðŸ”„',
+  'logic.transform': 'ðŸ”§',
+  'logic.merge': 'ðŸ”—',
+  'utility.comment': 'ðŸ“',
+  'utility.subworkflow': 'ðŸ“‚',
+  'utility.http': 'ðŸŒ',
 };
 
 const PALETTE_ITEMS: PaletteItem[] = [
@@ -158,7 +171,7 @@ function WorkflowNodeComponent({ data, selected }: NodeProps) {
   return (
     <div className={`orch-node${selected ? ' selected' : ''}`} style={{ width: 180, position: 'relative' }}>
       <div className={`orch-node-head ${headColor}`}>
-        <span style={{ fontSize: 11, opacity: 0.7 }}>{NODE_TYPE_ICON[data.nodeType as string] ?? '⚙'}</span>
+        <span style={{ fontSize: 11, opacity: 0.7 }}>{NODE_TYPE_ICON[data.nodeType as string] ?? 'âš™'}</span>
         {data.label as string}
       </div>
       <div className="orch-node-body">{data.nodeType as string}</div>
@@ -182,152 +195,7 @@ const nodeTypes: NodeTypes = {
   workflowNode: WorkflowNodeComponent,
 };
 
-// ─── External (imported) workflow types ──────────────────────────────────────
-
-type ExternalFormat = 'comfyui' | 'n8n' | 'generic';
-
-function detectFormat(data: unknown): ExternalFormat {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'generic';
-  const obj = data as Record<string, unknown>;
-  const keys = Object.keys(obj);
-  if (keys.length > 0 && keys.every((k) => /^\d+$/.test(k))) {
-    const sample = obj[keys[0]];
-    if (sample && typeof sample === 'object' && 'class_type' in (sample as object)) return 'comfyui';
-  }
-  if ('nodes' in obj && Array.isArray(obj.nodes) && 'connections' in obj) return 'n8n';
-  return 'generic';
-}
-
-function isOrchestrationWorkflow(data: unknown): data is Partial<WorkflowType> {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-  const obj = data as Record<string, unknown>;
-  return 'name' in obj && Array.isArray(obj.nodes) && Array.isArray(obj.edges);
-}
-
-function triggerDownload(filename: string, content: unknown) {
-  const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
-}
-
-function generateId(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
-
-const EXT_FORMAT_LABEL: Record<ExternalFormat, string> = { comfyui: 'ComfyUI', n8n: 'n8n', generic: 'JSON' };
-const DEFAULT_WORKFLOW_CATEGORY = 'General';
-
-function workflowCategory(workflow: Partial<WorkflowType>): string {
-  return workflow.category?.trim() || DEFAULT_WORKFLOW_CATEGORY;
-}
-
-function comfySkillName(classType: string): string {
-  return `comfyui.${classType}`;
-}
-
-function comfySkillId(classType: string): string {
-  return `skill-comfyui-${classType.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'node'}`;
-}
-
-function extractComfyClassTypes(data: Record<string, unknown>): string[] {
-  const types = new Set<string>();
-  for (const value of Object.values(data)) {
-    if (value && typeof value === 'object' && 'class_type' in value) {
-      const classType = String((value as { class_type?: unknown }).class_type ?? '').trim();
-      if (classType) types.add(classType);
-    }
-  }
-  return Array.from(types);
-}
-
-function createFluxImageWorkflow(): Partial<WorkflowType> {
-  const triggerId = generateId();
-  const imageId = generateId();
-  const outputId = generateId();
-  return {
-    name: 'Flux Image Creation',
-    description: 'Generate Flux-style images with editable prompt and image parameters.',
-    project: 'Image',
-    category: 'Image',
-    enabled: true,
-    nodes: [
-      { id: triggerId, type: 'trigger.manual', label: 'Manual trigger', x: 80, y: 120, config: {} },
-      {
-        id: imageId,
-        type: 'model.image',
-        label: 'Flux image',
-        x: 360,
-        y: 120,
-        config: {
-          prompt: 'A cinematic Flux image, crisp detail, natural lighting',
-          negativePrompt: '',
-          width: 512,
-          height: 512,
-          steps: 20,
-          cfgScale: 7.5,
-          sampler: 'euler',
-          scheduler: 'normal',
-        },
-      },
-      { id: outputId, type: 'output.note', label: 'Image result', x: 640, y: 120, config: { note: 'Flux image generation completed.' } },
-    ],
-    edges: [
-      { id: generateId(), from: triggerId, to: imageId },
-      { id: generateId(), from: imageId, to: outputId },
-    ],
-  };
-}
-
-// ─── Tab types ────────────────────────────────────────────────────────────────
-
-type Tab = 'editor' | 'all' | 'marketplace' | 'categories' | 'runs' | 'triggers' | 'versions';
-
-// ─── Helper: native Workflow ↔ React Flow nodes/edges ───────────────────────
-
-function workflowToFlow(workflow: WorkflowType): { nodes: Node[]; edges: Edge[] } {
-  const nodes: Node[] = workflow.nodes.map((n) => ({
-    id: n.id,
-    type: 'workflowNode',
-    position: { x: n.x, y: n.y },
-    data: { label: n.label, nodeType: n.type, config: n.config },
-  }));
-  const edges: Edge[] = workflow.edges.map((e) => ({
-    id: e.id,
-    source: e.from,
-    target: e.to,
-    type: 'smoothstep',
-    animated: false,
-    style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 },
-  }));
-  return { nodes, edges };
-}
-
-function flowToWorkflow(
-  workflow: WorkflowType,
-  flowNodes: Node[],
-  flowEdges: Edge[],
-): WorkflowType {
-  const nodes: WorkflowNode[] = flowNodes.map((n) => ({
-    id: n.id,
-    type: (n.data.nodeType as string) as WorkflowNode['type'],
-    label: n.data.label as string,
-    x: Math.round(n.position.x),
-    y: Math.round(n.position.y),
-    config: (n.data.config as Record<string, unknown>) ?? {},
-  }));
-  const edges: WorkflowEdge[] = flowEdges.map((e) => ({
-    id: e.id,
-    from: e.source,
-    to: e.target,
-  }));
-  return { ...workflow, nodes, edges };
-}
-
-// ─── Main panel ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ Tail: Runs / Triggers / Versions / Lists are extracted to their own modules â”€â”€
 
 export function WorkflowsPanel() {
   const { workflows, workflowRuns, skills, loadAll, openDrawer, runWorkflow, createEntity, updateEntity, pushToast } = useOrchestrationStore();
@@ -396,7 +264,7 @@ export function WorkflowsPanel() {
     setSaving(false);
   }, [updateEntity, pushToast]);
 
-  // Import JSON: orchestration format → store, external format → convert + store
+  // Import JSON: orchestration format â†’ store, external format â†’ convert + store
   const ensureComfySkills = useCallback(async (classTypes: string[]) => {
     const skillIdsByName = new Map(skills.map((skill) => [skill.name, skill.id]));
     for (const [name, id] of comfySkillCacheRef.current.entries()) {
@@ -496,7 +364,7 @@ export function WorkflowsPanel() {
             nodes: converted.nodes,
             edges: converted.edges,
           }).catch(() => pushToast(`Failed to convert ${file.name}`));
-          pushToast(`Converted ${EXT_FORMAT_LABEL[format]} → editable workflow: ${nativeName}`);
+          pushToast(`Converted ${EXT_FORMAT_LABEL[format]} â†’ editable workflow: ${nativeName}`);
         } else {
           pushToast(`Failed to convert ${file.name}; read-only JSON imports are discarded`);
         }
@@ -605,7 +473,7 @@ export function WorkflowsPanel() {
   );
 }
 
-// ─── React Flow Editor View ──────────────────────────────────────────────────
+// â”€â”€â”€ React Flow Editor View â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function WorkflowEditorView({
   workflow,
@@ -754,7 +622,7 @@ function WorkflowEditorView({
           }}><Maximize2 size={14} /></button>
           <div style={{ flex: 1 }} />
           <span style={{ fontSize: 11, color: 'var(--text-3)', marginRight: 12 }}>
-            {nodes.length} node{nodes.length !== 1 ? 's' : ''} · {edges.length} edge{edges.length !== 1 ? 's' : ''}
+            {nodes.length} node{nodes.length !== 1 ? 's' : ''} Â· {edges.length} edge{edges.length !== 1 ? 's' : ''}
           </span>
           <button className="orch-icon-btn" title="Save" onClick={handleSave}><Save size={14} /></button>
           <button className="orch-icon-btn" title="Run workflow" onClick={handleRun}><Play size={14} /></button>
@@ -806,7 +674,7 @@ function WorkflowEditorView({
   );
 }
 
-// ─── Palette Panel (Compact category buttons with dropdowns) ─────────────────
+// â”€â”€â”€ Palette Panel (Compact category buttons with dropdowns) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface CategoryButtonDef {
   label: string;
@@ -992,7 +860,7 @@ function PalettePanel({
   );
 }
 
-// ─── Inspector Panel ─────────────────────────────────────────────────────────
+// â”€â”€â”€ Inspector Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function InspectorPanel({
   workflow,
@@ -1408,7 +1276,7 @@ function InspectorPanel({
               value={(nodeConfig?.skillId as string) ?? ''}
               onChange={(e) => updateConfig('skillId', e.target.value)}
             >
-              <option value="">Select skill…</option>
+              <option value="">Select skillâ€¦</option>
               {skills.filter((s) => s.enabled).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -1455,7 +1323,7 @@ function InspectorPanel({
       );
     }
 
-    // ─── New node type config forms ────────────────────────────────────────
+    // â”€â”€â”€ New node type config forms â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     if (nodeType === 'logic.branch') {
       return (
@@ -1581,7 +1449,7 @@ function InspectorPanel({
         <>
           <Field label="Workflow">
             <select className="orch-select" value={(nodeConfig?.workflowId as string) ?? ''} onChange={(e) => updateConfig('workflowId', e.target.value)}>
-              <option value="">Select workflow…</option>
+              <option value="">Select workflowâ€¦</option>
               {allWorkflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </Field>
@@ -1666,7 +1534,7 @@ function InspectorPanel({
                     onClick={() => removeConfigKey(key)}
                     style={{ flexShrink: 0, fontSize: 14, color: 'var(--text-3)' }}
                   >
-                    ✕
+                    âœ•
                   </button>
                 </div>
               </Field>
@@ -1735,597 +1603,16 @@ function InspectorPanel({
           <button className="orch-btn" onClick={onExport}><Download size={14} />Export</button>
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-3)', textAlign: 'center' }}>
-          {nodes.length} nodes · {edges.length} connections
+          {nodes.length} nodes Â· {edges.length} connections
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Marketplace / Categories / Workflow List ───────────────────────────────
+// â”€â”€â”€ Marketplace / Categories / Workflow List â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function MarketplaceWorkflowsList({
-  workflows,
-  onInstall,
-}: {
-  workflows: { id: string; name: string; category: string; description: string; nodeCount: number }[];
-  onInstall: (id: string) => void;
-}) {
-  return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title"><Globe size={14} />Marketplace</div>
-        <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{workflows.length} available</span>
-      </div>
-      <table className="orch-table">
-        <thead>
-          <tr>
-            <th>Workflow</th>
-            <th>Category</th>
-            <th>Nodes</th>
-            <th>Description</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {workflows.map((workflow) => (
-            <tr key={workflow.id}>
-              <td><strong style={{ fontSize: 12.5 }}>{workflow.name}</strong></td>
-              <td><span className="orch-chip blue">{workflow.category}</span></td>
-              <td>{workflow.nodeCount}</td>
-              <td style={{ color: 'var(--text-2)', fontSize: 12.5 }}>{workflow.description}</td>
-              <td><button className="orch-btn xs" onClick={() => onInstall(workflow.id)}>Install</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function WorkflowCategoriesView({
-  categoryCounts,
-  onSelect,
-}: {
-  categoryCounts: Map<string, number>;
-  onSelect: (category: string) => void;
-}) {
-  return (
-    <div className="orch-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
-      {Array.from(categoryCounts.entries()).map(([category, count]) => (
-        <div
-          className="orch-card"
-          key={category}
-          style={{ padding: 20, cursor: 'pointer' }}
-          onClick={() => onSelect(category)}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span className="orch-chip blue">{category}</span>
-            <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)' }}>{count}</span>
-          </div>
-          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-2)' }}>
-            {count} workflow{count !== 1 ? 's' : ''} installed
-          </div>
-        </div>
-      ))}
-      {categoryCounts.size === 0 && (
-        <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
-          No workflows installed yet.
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AllWorkflowsList({
-  workflows, categoryFilter, categories, onCategoryChange, onEdit, onRun, onExport, onImport,
-}: {
-  workflows: WorkflowType[];
-  categoryFilter: string;
-  categories: string[];
-  onCategoryChange: (category: string) => void;
-  onEdit: (id: string) => void;
-  onRun: (id: string) => void;
-  onExport: (wf: WorkflowType) => void;
-  onImport: () => void;
-}) {
-
-  if (workflows.length === 0) {
-    return (
-      <div className="orch-card" style={{ padding: '48px 32px', textAlign: 'center', color: 'var(--text-2)' }}>
-        <div style={{ marginBottom: 16, fontWeight: 600 }}>No workflows match this category</div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-          <button className="orch-btn" onClick={onImport}><Upload size={14} />Import JSON</button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title"><Workflow size={14} />Installed workflows</div>
-        <select className="orch-select" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} style={{ width: 190 }}>
-          {categories.map((category) => <option key={category}>{category}</option>)}
-        </select>
-      </div>
-      <div className="orch-list">
-        {workflows.map((wf) => (
-          <div className="orch-row" key={wf.id}>
-            <div className="orch-row-icon"><Workflow size={14} /></div>
-            <div className="orch-row-main">
-              <div className="orch-row-title">
-                {wf.name}
-                <span className="orch-chip blue" style={{ marginLeft: 6 }}>{workflowCategory(wf)}</span>
-                <span className={`orch-chip ${wf.enabled ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>{wf.enabled ? 'enabled' : 'paused'}</span>
-                {wf.description.startsWith('Converted from') && (
-                  <span className="orch-chip purple" style={{ marginLeft: 4 }}>converted</span>
-                )}
-              </div>
-              <div className="orch-row-sub">{wf.description}</div>
-            </div>
-            <button className="orch-btn xs" onClick={() => onRun(wf.id)}><Play size={12} />Run</button>
-            <button className="orch-btn xs ghost" onClick={() => onEdit(wf.id)}>Edit</button>
-            <button className="orch-icon-btn" title="Export" onClick={() => onExport(wf)}><Download size={13} /></button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── Runs list (with auto-refresh) ────────────────────────────────────────────
-
-function RunListWithPolling() {
-  const { workflowRuns, loadAll } = useOrchestrationStore();
-  const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(null);
-
-  // Poll every 5 seconds while the runs tab is active
-  useEffect(() => {
-    loadAll();
-    const interval = setInterval(loadAll, 5000);
-    return () => clearInterval(interval);
-  }, [loadAll]);
-
-  return (
-    <div className="orch-grid" style={{ gridTemplateColumns: selectedRun ? '1fr 320px' : '1fr', gap: 14 }}>
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title">Run history</div>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
-            {workflowRuns.length} total · auto-refreshing
-          </span>
-        </div>
-        <div className="orch-list">
-          {workflowRuns.length === 0 && (
-            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>No runs yet. Click "Run" in the editor to start one.</div>
-          )}
-          {workflowRuns.map((run) => (
-            <div
-              className="orch-row"
-              key={run.id}
-              onClick={() => setSelectedRun(selectedRun?.id === run.id ? null : run)}
-              style={selectedRun?.id === run.id ? { background: 'var(--bg-3)' } : undefined}
-            >
-              <div className="orch-row-icon"><Play size={14} /></div>
-              <div className="orch-row-main">
-                <div className="orch-row-title">
-                  {run.workflowName}
-                  <span className={`orch-chip ${run.status === 'failed' ? 'red' : run.status === 'completed' ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>{run.status}</span>
-                </div>
-                <div className="orch-row-sub">{run.error ?? `Triggered by ${run.trigger}`}</div>
-              </div>
-              <div className="orch-row-meta">{new Date(run.startedAt).toLocaleString()}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {selectedRun && (
-        <div className="orch-card" style={{ height: 'fit-content' }}>
-          <div className="orch-card-header">
-            <div className="orch-card-title">Run details</div>
-            <span className={`orch-chip ${selectedRun.status === 'failed' ? 'red' : selectedRun.status === 'completed' ? 'green' : 'amber'}`}>
-              {selectedRun.status}
-            </span>
-          </div>
-          <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Field label="Workflow">
-              <input className="orch-input" value={selectedRun.workflowName} readOnly />
-            </Field>
-            <Field label="Trigger">
-              <input className="orch-input" value={selectedRun.trigger} readOnly />
-            </Field>
-            <Field label="Started">
-              <input className="orch-input" value={new Date(selectedRun.startedAt).toLocaleString()} readOnly />
-            </Field>
-            {selectedRun.completedAt && (
-              <Field label="Completed">
-                <input className="orch-input" value={new Date(selectedRun.completedAt).toLocaleString()} readOnly />
-              </Field>
-            )}
-            {selectedRun.error && (
-              <Field label="Error">
-                <textarea className="orch-textarea" rows={3} value={selectedRun.error} readOnly style={{ color: 'var(--red)' }} />
-              </Field>
-            )}
-            {selectedRun.output && Object.keys(selectedRun.output).length > 0 && (
-              <Field label="Output">
-                <textarea
-                  className="orch-textarea"
-                  rows={8}
-                  value={JSON.stringify(selectedRun.output, null, 2)}
-                  readOnly
-                  style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
-                />
-              </Field>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Triggers view (webhooks + schedule triggers) ─────────────────────────────
-
-function generateToken(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let result = '';
-  for (let i = 0; i < 32; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
-  return result;
-}
-
-function TriggersView() {
-  const { workflows, loadAll, pushToast } = useOrchestrationStore();
-  const [webhooks, setWebhooks] = useState<Webhook[]>([]);
-  const [tasks, setTasks] = useState<{ id: string; name: string; workflowId?: string; cron: string; enabled: boolean; nextRunAt?: string; lastStatus?: string }[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [formName, setFormName] = useState('');
-  const [formWorkflowId, setFormWorkflowId] = useState('');
-
-  const fetchAll = useCallback(async () => {
-    try {
-      const [whRes, tasksRes] = await Promise.all([
-        fetch('/api/webhooks'),
-        fetch('/api/tasks'),
-      ]);
-      if (whRes.ok) {
-        const whData = await whRes.json();
-        setWebhooks(whData.data ?? []);
-      }
-      if (tasksRes.ok) {
-        const tData = await tasksRes.json();
-        setTasks(tData.data ?? []);
-      }
-    } catch { /* ignore */ }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    fetchAll();
-  }, [fetchAll]);
-
-  // Poll tasks for schedule updates every 10s
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const res = await fetch('/api/tasks');
-        if (res.ok) {
-          const d = await res.json();
-          setTasks(d.data ?? []);
-        }
-      } catch { /* ignore */ }
-    }, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const createWebhook = useCallback(async () => {
-    if (!formName || !formWorkflowId) return;
-    try {
-      const res = await fetch('/api/webhooks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formName,
-          workflowId: formWorkflowId,
-          token: generateToken(),
-          enabled: true,
-        }),
-      });
-      if (res.ok) {
-        pushToast(`Webhook "${formName}" created`);
-        setShowForm(false);
-        setFormName('');
-        setFormWorkflowId('');
-        fetchAll();
-        loadAll();
-      } else {
-        pushToast('Failed to create webhook');
-      }
-    } catch {
-      pushToast('Failed to create webhook');
-    }
-  }, [formName, formWorkflowId, pushToast, fetchAll, loadAll]);
-
-  const toggleWebhook = useCallback(async (wh: Webhook) => {
-    try {
-      const res = await fetch(`/api/webhooks/${wh.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...wh, enabled: !wh.enabled }),
-      });
-      if (res.ok) {
-        setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const deleteWebhook = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/webhooks/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setWebhooks((prev) => prev.filter((w) => w.id !== id));
-        pushToast('Webhook deleted');
-      }
-    } catch { /* ignore */ }
-  }, [pushToast]);
-
-  const copyUrl = (token: string) => {
-    const url = `${window.location.origin}/api/webhooks/trigger/${token}`;
-    navigator.clipboard.writeText(url).then(() => pushToast('Webhook URL copied')).catch(() => {});
-  };
-
-  const runningTaskCount = tasks.filter((t) => t.enabled).length;
-
-  if (loading) {
-    return <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>Loading triggers...</div>;
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Webhooks */}
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title"><Globe size={14} />Webhooks</div>
-          <button className="orch-btn primary sm" onClick={() => setShowForm(!showForm)}>
-            <Plus size={12} />{showForm ? 'Cancel' : 'Add webhook'}
-          </button>
-        </div>
-
-        {showForm && (
-          <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderBottom: '1px solid var(--border-c)' }}>
-            <Field label="Webhook name">
-              <input className="orch-input" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g. GitHub push" />
-            </Field>
-            <Field label="Workflow">
-              <select className="orch-select" value={formWorkflowId} onChange={(e) => setFormWorkflowId(e.target.value)}>
-                <option value="">Select a workflow...</option>
-                {workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </select>
-            </Field>
-            <div>
-              <button className="orch-btn primary" onClick={createWebhook} disabled={!formName || !formWorkflowId}>
-                <Plus size={12} />Create webhook
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="orch-list">
-          {webhooks.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
-              No webhooks configured. Create one to trigger a workflow via HTTP POST.
-            </div>
-          )}
-          {webhooks.map((wh) => {
-            const wf = workflows.find((w) => w.id === wh.workflowId);
-            return (
-              <div className="orch-row" key={wh.id}>
-                <div className="orch-row-icon"><Globe size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">
-                    {wh.name}
-                    <span className={`orch-chip ${wh.enabled ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>
-                      {wh.enabled ? 'active' : 'disabled'}
-                    </span>
-                  </div>
-                  <div className="orch-row-sub">
-                    Triggers: {wf?.name ?? '(deleted workflow)'}
-                    {wh.lastTriggeredAt && <span>· Last triggered: {new Date(wh.lastTriggeredAt).toLocaleString()}</span>}
-                  </div>
-                </div>
-                {wh.enabled && (
-                  <button className="orch-btn xs" onClick={() => copyUrl(wh.token)} title="Copy webhook URL">
-                    Copy URL
-                  </button>
-                )}
-                <button className="orch-btn xs ghost" onClick={() => toggleWebhook(wh)}>
-                  {wh.enabled ? 'Disable' : 'Enable'}
-                </button>
-                <button className="orch-icon-btn" title="Delete" onClick={() => deleteWebhook(wh.id)} style={{ color: 'var(--text-3)' }}>✕</button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Schedule Triggers */}
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title"><Clock size={14} />Schedule triggers</div>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
-            {runningTaskCount} active · auto-refreshing
-          </span>
-        </div>
-        <div className="orch-list">
-          {tasks.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
-              No schedule triggers configured. Create one via the Tasks panel.
-            </div>
-          )}
-          {tasks.map((task) => {
-            const wf = workflows.find((w) => w.id === task.workflowId);
-            return (
-              <div className="orch-row" key={task.id}>
-                <div className="orch-row-icon"><Clock size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">
-                    {task.name}
-                    <span className={`orch-chip ${task.enabled ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>
-                      {task.enabled ? 'active' : 'paused'}
-                    </span>
-                    {task.lastStatus && (
-                      <span className={`orch-chip ${task.lastStatus === 'failed' ? 'red' : task.lastStatus === 'completed' ? 'green' : 'amber'}`} style={{ marginLeft: 4 }}>
-                        {task.lastStatus}
-                      </span>
-                    )}
-                  </div>
-                  <div className="orch-row-sub">
-                    <span className="orch-code">{task.cron}</span>
-                    {wf?.name && <> · {wf.name}</>}
-                    {task.nextRunAt && <> · Next: {new Date(task.nextRunAt).toLocaleString()}</>}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Versions view ─────────────────────────────────────────────────────────────
-
-function VersionsView({ workflowId }: { workflowId: string }) {
-  const { pushToast } = useOrchestrationStore();
-  const [versions, setVersions] = useState<WorkflowVersion[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [showSnapshotForm, setShowSnapshotForm] = useState(false);
-
-  const fetchVersions = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions`);
-      if (res.ok) {
-        const data = await res.json();
-        setVersions(data.data ?? []);
-      }
-    } catch { /* ignore */ }
-    setLoading(false);
-  }, [workflowId]);
-
-  useEffect(() => {
-    setLoading(true);
-    fetchVersions();
-  }, [fetchVersions]);
-
-  const snapshot = useCallback(async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: message || undefined }),
-      });
-      if (res.ok) {
-        pushToast('Version snapshot saved');
-        setShowSnapshotForm(false);
-        setMessage('');
-        fetchVersions();
-      } else {
-        pushToast('Failed to create snapshot');
-      }
-    } catch {
-      pushToast('Failed to create snapshot');
-    }
-    setSaving(false);
-  }, [workflowId, message, saving, pushToast, fetchVersions]);
-
-  const restore = useCallback(async (versionId: string, versionNumber: number) => {
-    try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions/${versionId}/restore`, {
-        method: 'POST',
-      });
-      if (res.ok) {
-        pushToast(`Restored to v${versionNumber}`);
-      } else {
-        pushToast('Failed to restore version');
-      }
-    } catch {
-      pushToast('Failed to restore version');
-    }
-  }, [workflowId, pushToast]);
-
-  if (loading) {
-    return <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>Loading versions...</div>;
-  }
-
-  return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title"><Clock size={14} />Version history</div>
-        <button className="orch-btn primary sm" onClick={() => setShowSnapshotForm(!showSnapshotForm)}>
-          <Plus size={12} />{showSnapshotForm ? 'Cancel' : 'Snapshot'}
-        </button>
-      </div>
-
-      {showSnapshotForm && (
-        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderBottom: '1px solid var(--border-c)' }}>
-          <Field label="Message (optional)">
-            <input
-              className="orch-input"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="e.g. Added image gen node"
-            />
-          </Field>
-          <div>
-            <button className="orch-btn primary" onClick={snapshot} disabled={saving}>
-              <Save size={12} />{saving ? 'Saving...' : 'Save snapshot'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="orch-list">
-        {versions.length === 0 && (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
-            No versions saved. Click "Snapshot" to save the current state of this workflow.
-          </div>
-        )}
-        {versions.map((v, index) => (
-          <div className="orch-row" key={v.id}>
-            <div className="orch-row-icon"><Clock size={14} /></div>
-            <div className="orch-row-main">
-              <div className="orch-row-title">
-                v{v.versionNumber ?? v.version}
-                {index === 0 && <span className="orch-chip green" style={{ marginLeft: 6 }}>latest</span>}
-              </div>
-              <div className="orch-row-sub">
-                {new Date(v.createdAt).toLocaleString()}
-                {v.message && <span> · {v.message}</span>}
-              </div>
-            </div>
-            <button
-              className="orch-btn xs"
-              onClick={() => restore(v.id, v.versionNumber ?? v.version)}
-              title="Restore this version"
-            >
-              Restore
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─── Palette helpers ──────────────────────────────────────────────────────────
+// â”€â”€â”€ Palette helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function PaletteSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -2336,7 +1623,7 @@ function PaletteSection({ title, children }: { title: string; children: React.Re
   );
 }
 
-// ─── Shared Field ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ Shared Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

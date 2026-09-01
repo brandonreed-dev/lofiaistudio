@@ -51,6 +51,7 @@ interface StorageState {
   navigateUp: () => Promise<void>;
   selectFile: (file: StorageFileInfo | null) => Promise<void>;
   deleteFile: (file: StorageFileInfo) => Promise<boolean>;
+  deleteFiles: (files: StorageFileInfo[]) => Promise<boolean>;
   setViewMode: (mode: 'grid' | 'list') => void;
   setFilter: (filter: FileFilter) => void;
   getFileUrl: (file: StorageFileInfo) => string;
@@ -164,6 +165,22 @@ export const useStorageStore = create<StorageState>((set, get) => ({
         method: 'DELETE',
       });
       // Refresh current directory
+      const { activeSourceId, currentPath } = get();
+      if (activeSourceId) {
+        await get().loadDirectory(activeSourceId, currentPath);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  deleteFiles: async (files) => {
+    try {
+      await Promise.all(files.map((file) =>
+        api<boolean>(`/api/storage/delete?path=${encodeURIComponent(file.path)}`, { method: 'DELETE' })
+      ));
+      // Refresh current directory once after the batch
       const { activeSourceId, currentPath } = get();
       if (activeSourceId) {
         await get().loadDirectory(activeSourceId, currentPath);

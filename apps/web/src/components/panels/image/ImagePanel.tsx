@@ -1294,7 +1294,7 @@ export function ImagePanel() {
                   </button>
                 </div>
                 <ReactFlowProvider>
-                  <ImageWorkflowEditor workflow={wf} onSave={(c, id, p) => updateEntity(c as any, id, p)} />
+                  <ImageWorkflowEditor workflow={wf} onSave={(id, p) => updateEntity('workflows', id, p)} />
                 </ReactFlowProvider>
               </div>
             );

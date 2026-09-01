@@ -2,13 +2,14 @@ import { useEffect, useState, useCallback } from 'react';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { KeyRound, CheckCircle, XCircle, RefreshCw, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
-import { PageHeader } from '../panelPrimitives.js';
+import { PageHeader, LoadingState, ErrorState } from '../panelPrimitives.js';
 import { useOrchestrationStore } from '@/stores/orchestration';
 
 export function CloudProvidersPanel() {
-  const { openDrawer } = useOrchestrationStore();
+  const { openDrawer, pushToast } = useOrchestrationStore();
   const [providers, setProviders] = useState<CloudProviderConfig[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editingProvider, setEditingProvider] = useState<string | null>(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [baseUrlInput, setBaseUrlInput] = useState('');
@@ -18,14 +19,18 @@ export function CloudProvidersPanel() {
 
   const loadProviders = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch('/api/cloud-providers');
       const json = await res.json();
       if (json.success) {
         setProviders(json.data);
+      } else {
+        setLoadError('The server reported an error while loading providers.');
       }
     } catch (err) {
       console.error('Failed to load cloud providers:', err);
+      setLoadError(err instanceof Error ? err.message : 'Failed to load cloud providers');
     } finally {
       setLoading(false);
     }
@@ -57,6 +62,7 @@ export function CloudProvidersPanel() {
       }
     } catch (err) {
       console.error('Failed to save provider:', err);
+      pushToast('Failed to save provider');
     }
   };
 
@@ -68,9 +74,12 @@ export function CloudProvidersPanel() {
       const json = await res.json();
       if (json.success) {
         await loadProviders();
+      } else {
+        pushToast('Failed to delete provider');
       }
     } catch (err) {
       console.error('Failed to delete provider:', err);
+      pushToast('Failed to delete provider');
     }
   };
 
@@ -83,9 +92,12 @@ export function CloudProvidersPanel() {
       const json = await res.json();
       if (json.success) {
         setValidationResults((prev) => ({ ...prev, [providerId]: json.data.valid }));
+      } else {
+        pushToast('Validation failed');
       }
     } catch (err) {
       console.error('Failed to validate provider:', err);
+      pushToast('Failed to validate provider');
       setValidationResults((prev) => ({ ...prev, [providerId]: false }));
     } finally {
       setValidating(null);
@@ -110,10 +122,9 @@ export function CloudProvidersPanel() {
       </div>
       <div className="orch-card-body">
         {loading ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
-            <RefreshCw size={24} className="spin" style={{ opacity: 0.5 }} />
-            <p style={{ marginTop: 8 }}>Loading providers...</p>
-          </div>
+          <LoadingState />
+        ) : loadError ? (
+          <ErrorState title="Failed to load providers" message={loadError} onRetry={() => void loadProviders()} />
         ) : (
           <div className="orch-list">
             {Object.entries(CLOUD_PROVIDERS).map(([id, info]) => {

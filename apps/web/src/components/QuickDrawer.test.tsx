@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QuickDrawer } from '@/components/layout/QuickDrawer';
 
 // Mock navigator clipboard
@@ -9,23 +9,76 @@ Object.assign(navigator, {
   },
 });
 
+const closeDrawer = vi.fn();
+const mockOrchestration = vi.fn();
+const mockModelStore = vi.fn();
+
+vi.mock('@/stores/orchestration', () => ({
+  useOrchestrationStore: (selector?: (state: unknown) => unknown) => mockOrchestration(selector),
+}));
+
+vi.mock('@/stores', () => ({
+  useModelStore: (selector?: (state: unknown) => unknown) => mockModelStore(selector),
+}));
+
+function orchestrationState(drawerKind: string | null) {
+  return {
+    drawerKind,
+    drawerEntityId: null,
+    closeDrawer,
+    createEntity: vi.fn(),
+    updateEntity: vi.fn(),
+    loadCollection: vi.fn(),
+    agents: [],
+    workflows: [],
+    skills: [],
+    tasks: [],
+    projects: [],
+    integrations: [],
+  };
+}
+
+function modelState() {
+  return {
+    models: { text: [], image: [], audio: [], video: [] },
+    fetchModels: vi.fn(),
+  };
+}
+
 describe('QuickDrawer', () => {
-  it('should render create options', () => {
-    render(<QuickDrawer isOpen onClose={vi.fn()} />);
-    
-    expect(screen.getByText('Quick Create')).toBeDefined();
-    expect(screen.getByText('New Project')).toBeDefined();
-    expect(screen.getByText('New Agent')).toBeDefined();
+  beforeEach(() => {
+    closeDrawer.mockClear();
+    mockOrchestration.mockImplementation((selector?: (s: unknown) => unknown) => {
+      const state = orchestrationState('quick-create');
+      return selector ? selector(state) : state;
+    });
+    mockModelStore.mockImplementation((selector?: (s: unknown) => unknown) => {
+      const state = modelState();
+      return selector ? selector(state) : state;
+    });
   });
 
-  it('should call onClose when dialog is dismissed', () => {
-    const mockOnClose = vi.fn();
-    render(<QuickDrawer isOpen onClose={mockOnClose} />);
-    
-    // Find and click close button
-    const closeButton = screen.getByLabelText('Close');
-    closeButton.click();
-    
-    expect(mockOnClose).toHaveBeenCalled();
+  it('renders the quick-create drawer when drawerKind is quick-create', () => {
+    render(<QuickDrawer />);
+
+    expect(screen.getByText('Quick Create')).toBeDefined();
+  });
+
+  it('calls closeDrawer when the overlay is clicked', () => {
+    render(<QuickDrawer />);
+
+    fireEvent.click(document.querySelector('.orch-drawer-overlay')!);
+    expect(closeDrawer).toHaveBeenCalled();
+  });
+
+  it('renders nothing when the drawer is closed', () => {
+    mockOrchestration.mockImplementation((selector?: (s: unknown) => unknown) => {
+      const state = orchestrationState(null);
+      return selector ? selector(state) : state;
+    });
+    const { container } = render(<QuickDrawer />);
+
+    expect(container.innerHTML).toBe('');
   });
 });
+

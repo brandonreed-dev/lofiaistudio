@@ -1,16 +1,39 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestration';
+import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Clock, MoreHorizontal, Play, Plus } from 'lucide-react';
-import { EmptyState } from '../panelPrimitives';
+import { EmptyState, PageHeader, relativeTime } from '../panelPrimitives';
 
 type Tab = 'scheduled' | 'event' | 'manual' | 'history';
+type StatusFilter = 'all' | WorkflowRun['status'];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const STATUSES: StatusFilter[] = ['all', 'pending', 'running', 'completed', 'failed', 'cancelled'];
 
-function genHeatmap(): string[][] {
-  return DAYS.map(() =>
-    Array.from({ length: 24 }, () => {
-      const v = Math.random();
-      return v > 0.85 ? 'l3' : v > 0.6 ? 'l2' : v > 0.35 ? 'l1' : '';
+/**
+ * Builds a 7 (day) x 24 (hour) intensity grid for the current week (Mon–Sun),
+ * derived from real workflow-run data instead of random placeholder values.
+ */
+function buildHeatmap(runs: WorkflowRun[]): string[][] {
+  const grid: number[][] = DAYS.map(() => Array(24).fill(0));
+  const now = new Date();
+  const isoDay = now.getDay() === 0 ? 7 : now.getDay(); // Mon=1 … Sun=7
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (isoDay - 1), 0, 0, 0);
+  const mondayMs = monday.getTime();
+
+  for (const run of runs) {
+    const t = Date.parse(run.startedAt);
+    if (Number.isNaN(t) || t < mondayMs || t > now.getTime()) continue;
+    const d = new Date(t);
+    const dayIndex = d.getDay() === 0 ? 6 : d.getDay() - 1; // Mon=0 … Sun=6
+    grid[dayIndex][d.getHours()] += 1;
+  }
+
+  const max = Math.max(1, ...grid.flat());
+  return grid.map((row) =>
+    row.map((count) => {
+      if (count === 0) return '';
+      const ratio = count / max;
+      return ratio > 0.66 ? 'l3' : ratio > 0.33 ? 'l2' : 'l1';
     })
   );
 }
@@ -18,25 +41,37 @@ function genHeatmap(): string[][] {
 export function TasksPanel() {
   const { tasks, workflows, agents, workflowRuns, loadAll, openDrawer, runTask } = useOrchestrationStore();
   const [tab, setTab] = useState<Tab>('scheduled');
-  const heatmap = useMemo(genHeatmap, []);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [workflowFilter, setWorkflowFilter] = useState<string>('all');
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
   const scheduledTasks = useMemo(() => tasks.filter((t) => !!t.cron && t.enabled), [tasks]);
+  const heatmap = useMemo(() => buildHeatmap(workflowRuns), [workflowRuns]);
+
+  const workflowOptions = useMemo(
+    () => Array.from(new Set(workflowRuns.map((run) => run.workflowId))),
+    [workflowRuns],
+  );
+  const filteredRuns = useMemo(
+    () =>
+      workflowRuns.filter(
+        (run) =>
+          (statusFilter === 'all' || run.status === statusFilter) &&
+          (workflowFilter === 'all' || run.workflowId === workflowFilter)
+      ),
+    [workflowRuns, statusFilter, workflowFilter],
+  );
 
   return (
     <div className="orch-view">
-      <div className="orch-view-header">
-        <div>
-          <h1 className="orch-view-title">Tasks &amp; Schedules</h1>
-          <p className="orch-view-subtitle">When agents wake up and what they do. Cron, event triggers, and on-demand jobs.</p>
-        </div>
-        <div className="orch-view-actions">
-          <button className="orch-btn primary" onClick={() => openDrawer('task')}><Plus />New task</button>
-        </div>
-      </div>
+      <PageHeader
+        title="Tasks & Schedules"
+        subtitle="When agents wake up and what they do. Cron, event triggers, and on-demand jobs."
+        actions={<button className="orch-btn primary" onClick={() => openDrawer('task')}><Plus />New task</button>}
+      />
 
       <div className="orch-subtabs">
         <button className={`orch-subtab${tab === 'scheduled' ? ' active' : ''}`} onClick={() => setTab('scheduled')}>Scheduled <span className="count">{tasks.length}</span></button>
@@ -46,21 +81,49 @@ export function TasksPanel() {
       </div>
 
       {tab === 'history' ? (
-        <div className="orch-card">
-          <div className="orch-list">
-            {workflowRuns.map((run) => (
-              <div className="orch-row" key={run.id}>
-                <div className="orch-row-icon"><Clock size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">{run.workflowName} <span className={`orch-chip ${run.status === 'failed' ? 'red' : 'green'}`}>{run.status}</span></div>
-                  <div className="orch-row-sub">Triggered by {run.trigger}</div>
-                </div>
-                <div className="orch-row-meta">{new Date(run.startedAt).toLocaleString()}</div>
-              </div>
-            ))}
-            {workflowRuns.length === 0 && <EmptyState title="No runs yet." subtitle="Run a workflow or task to see history." />}
+        <>
+          <div className="orch-card" style={{ padding: '6px 10px', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {STATUSES.map((status) => (
+                <button
+                  key={status}
+                  className={`orch-btn xs${statusFilter === status ? '' : ' ghost'}`}
+                  onClick={() => setStatusFilter(status)}
+                  style={{ textTransform: 'capitalize' }}
+                >
+                  {status}
+                </button>
+              ))}
+              <select
+                className="orch-select"
+                style={{ marginLeft: 'auto', fontSize: 12 }}
+                value={workflowFilter}
+                onChange={(e) => setWorkflowFilter(e.target.value)}
+                title="Filter by workflow"
+              >
+                <option value="all">All workflows</option>
+                {workflowOptions.map((id) => (
+                  <option key={id} value={id}>{id}</option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
+          <div className="orch-card">
+            <div className="orch-list">
+              {filteredRuns.map((run) => (
+                <div className="orch-row" key={run.id}>
+                  <div className="orch-row-icon"><Clock size={14} /></div>
+                  <div className="orch-row-main">
+                    <div className="orch-row-title">{run.workflowName} <span className={`orch-chip ${run.status === 'failed' ? 'red' : run.status === 'completed' ? 'green' : 'amber'}`}>{run.status}</span></div>
+                    <div className="orch-row-sub">Triggered by {run.trigger}{run.error ? ` · ${run.error}` : ''}</div>
+                  </div>
+                  <div className="orch-row-meta">{new Date(run.startedAt).toLocaleString()}</div>
+                </div>
+              ))}
+              {filteredRuns.length === 0 && <EmptyState title="No matching runs." subtitle="Adjust the filters or run a workflow to see history." />}
+            </div>
+          </div>
+        </>
       ) : (
         <div className="orch-grid orch-grid-2-1" style={{ marginBottom: 14 }}>
           <div className="orch-card">
@@ -104,7 +167,7 @@ export function TasksPanel() {
                   <div key={day} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <span style={{ width: 26, fontSize: 11, color: 'var(--text-2)' }}>{day}</span>
                     <div className="orch-cron-grid" style={{ flex: 1 }}>
-                      {heatmap[i].map((cls, h) => <div key={h} className={`orch-cron-cell${cls ? ' ' + cls : ''}`} title={`${h}:00`} />)}
+                      {heatmap[i].map((cls, h) => <div key={h} className={`orch-cron-cell${cls ? ' ' + cls : ''}`} title={`${day} ${h}:00`} />)}
                     </div>
                   </div>
                 ))}
@@ -115,16 +178,4 @@ export function TasksPanel() {
       )}
     </div>
   );
-}
-
-function relativeTime(value: string) {
-  const delta = Date.parse(value) - Date.now();
-  const abs = Math.abs(delta);
-  const suffix = delta >= 0 ? 'from now' : 'ago';
-  const minutes = Math.round(abs / 60000);
-  if (minutes < 1) return delta >= 0 ? 'now' : 'just now';
-  if (minutes < 60) return `${minutes}m ${suffix}`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ${suffix}`;
-  return new Date(value).toLocaleDateString();
 }

@@ -3,7 +3,7 @@ import { useInboxStore } from '@/stores/inbox';
 import { useOrchestrationStore } from '@/stores/orchestration';
 import type { ComposeEmailRequest, InboxFolder, EmailAccountConfig } from '@lofiaistudio/shared';
 import { Mail, MessageSquare, Rss, RefreshCw, Star, Search, Inbox, Send, FileText, Trash2, Archive, Plus, Download, Brain, Lightbulb, Bot, Reply, Clock } from 'lucide-react';
-import { EmptyState, LoadingState } from '../panelPrimitives';
+import { EmptyState, LoadingState, useAppDialog } from '../panelPrimitives';
 import { EmailAccountModal } from './EmailAccountModal';
 import { MessagePreview } from './MessagePreview';
 import { ComposeEmailModal } from './ComposeEmailModal';
@@ -87,6 +87,7 @@ export function InboxPanel() {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [replyToMessageId, setReplyToMessageId] = useState<string | null>(null);
+  const dialog = useAppDialog();
 
   useEffect(() => {
     loadAccounts();
@@ -446,14 +447,16 @@ export function InboxPanel() {
                     className="orch-btn xs ghost"
                     onClick={async () => {
                       const cached = getCachedSummary(selectedMessage!.id);
-                      if (cached) {
-                        alert('Summary:\n' + cached.bullets.map(b => '- ' + b).join('\n') + '\n\nAction items:\n' + cached.actionItems.map(a => '- ' + a).join('\n'));
-                      } else {
-                        const summary = await summarizeMessage(selectedMessage!.id);
-                        if (summary) {
-                          alert('Summary:\n' + summary.bullets.map(b => '- ' + b).join('\n') + '\n\nAction items:\n' + summary.actionItems.map(a => '- ' + a).join('\n') + '\n\nDeadlines:\n' + summary.deadlines.map(d => '- ' + d).join('\n'));
-                        }
+                      const summary = cached ?? await summarizeMessage(selectedMessage!.id);
+                      if (!summary) {
+                        pushToast('Could not summarize this message');
+                        return;
                       }
+                      const sections: string[] = [];
+                      if (summary.bullets.length) sections.push(...summary.bullets.map((b) => `• ${b}`));
+                      if (summary.actionItems.length) sections.push('\nAction items:\n' + summary.actionItems.map((a) => `• ${a}`).join('\n'));
+                      if (summary.deadlines.length) sections.push('\nDeadlines:\n' + summary.deadlines.map((d) => `• ${d}`).join('\n'));
+                      await dialog.info({ title: 'AI Summary', message: sections.join('\n') || 'No summary available.' });
                     }}
                     title="AI Summarize"
                   >
@@ -463,12 +466,21 @@ export function InboxPanel() {
                     className="orch-btn xs ghost"
                     onClick={async () => {
                       const replies = await generateSmartReplies(selectedMessage!.id);
-                      if (replies.length > 0) {
-                        const selected = window.prompt('Reply suggestions:\n\n' + replies.map((r: { tone: string; text: string }, i: number) => `${i + 1}. [${r.tone}] ${r.text}`).join('\n') + '\n\nEnter the number to copy to clipboard, or cancel:');
-                        if (selected && !isNaN(Number(selected)) && replies[Number(selected) - 1]) {
-                          await navigator.clipboard.writeText((replies[Number(selected) - 1] as { text: string }).text);
-                          pushToast('Reply copied');
-                        }
+                      if (replies.length === 0) {
+                        pushToast('No reply suggestions available');
+                        return;
+                      }
+                      const list = replies.map((r: { tone: string; text: string }, i: number) => `${i + 1}. [${r.tone}] ${r.text}`).join('\n');
+                      const choice = await dialog.prompt({
+                        title: 'AI Smart Replies',
+                        message: list,
+                        placeholder: 'Enter the number to copy',
+                        confirmLabel: 'Copy',
+                      });
+                      const index = Number(choice) - 1;
+                      if (choice && !isNaN(index) && replies[index]) {
+                        await navigator.clipboard.writeText((replies[index] as { text: string }).text);
+                        pushToast('Reply copied');
                       }
                     }}
                     title="AI Smart Replies"
@@ -478,10 +490,15 @@ export function InboxPanel() {
                   <button
                     className="orch-btn xs ghost"
                     onClick={async () => {
-                      const lang = prompt('Translate to language (e.g., Spanish, French):', 'Spanish');
+                      const lang = await dialog.prompt({
+                        title: 'AI Translate',
+                        message: 'Translate this message to:',
+                        defaultValue: 'Spanish',
+                        confirmLabel: 'Translate',
+                      });
                       if (lang && selectedMessage) {
                         const translated = await translateMessage(selectedMessage.id, lang);
-                        alert('Translated:\n\n' + translated);
+                        await dialog.info({ title: `Translation (${lang})`, message: translated || 'No translation available.' });
                       }
                     }}
                     title="AI Translate"
@@ -516,6 +533,7 @@ export function InboxPanel() {
         onClose={() => setShowAccountModal(false)}
         onSave={handleSaveAccount}
       />
+      {dialog.dialog}
       <ComposeEmailModal
         isOpen={showComposeModal}
         accounts={emailAccounts}

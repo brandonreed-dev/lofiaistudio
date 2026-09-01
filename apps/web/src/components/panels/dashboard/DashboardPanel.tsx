@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { pathForView } from '@/routes/routePaths';
-import { EmptyState } from '../panelPrimitives';
+import { EmptyState, relativeTime } from '../panelPrimitives';
 
 const TIME_RANGES = ['Today', '7d', '30d', '90d'] as const;
 
@@ -273,16 +273,4 @@ function HealthRow({
       </div>
     </div>
   );
-}
-
-function relativeTime(value: string) {
-  const delta = Date.parse(value) - Date.now();
-  const abs = Math.abs(delta);
-  const suffix = delta >= 0 ? 'from now' : 'ago';
-  const minutes = Math.round(abs / 60000);
-  if (minutes < 1) return delta >= 0 ? 'now' : 'just now';
-  if (minutes < 60) return `${minutes}m ${suffix}`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ${suffix}`;
-  return new Date(value).toLocaleDateString();
 }

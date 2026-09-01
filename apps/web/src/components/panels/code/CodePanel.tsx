@@ -3,13 +3,7 @@ import { FileText, Folder, FolderOpen, FileInput, Save, Trash2, X, RefreshCw } f
 import { useNeovimStore, getOpenBufferPaths } from '@/stores/code';
 import type { CodeFileNode } from '@/stores/code';
 import { useOrchestrationStore } from '@/stores/orchestration';
-import { EmptyState } from '../panelPrimitives';
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1048576).toFixed(1)} MB`;
-}
+import { EmptyState, useAppDialog, formatBytes } from '../panelPrimitives';
 
 function EntryRow({ entry, cwd, onDir, onFile }: {
   entry: CodeFileNode; cwd: string; onDir: () => void; onFile: () => void;
@@ -35,6 +29,7 @@ export function CodePanel() {
   const store = useNeovimStore();
   const { connected, root, cwd, entries, buffers, activeBufferId, mode, cursor, lastError, loadWorkspace, setWorkspace, openFile, newFile, updateBuffer, saveBuffer, saveAll, closeBuffer, deleteFile, setActiveBuffer, setCursor, } = store;
   const { pushToast } = useOrchestrationStore();
+  const dialog = useAppDialog();
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -68,7 +63,13 @@ const handleSaveAll = async () => {
 };
 const handleDelete = async () => {
   if (!activeBuffer) return;
-  if (!confirm(`Delete "${activeBuffer.name}" from the workspace?`)) return;
+  const confirmed = await dialog.confirm({
+    title: 'Delete file',
+    message: `Delete "${activeBuffer.name}" from the workspace? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!confirmed) return;
   await deleteFile(activeBuffer.path);
   pushToast(`Deleted ${activeBuffer.name}`);
 };
@@ -250,5 +251,6 @@ return (
         </section>
       </div>
     )}
+      {dialog.dialog}
   </div>
 )};

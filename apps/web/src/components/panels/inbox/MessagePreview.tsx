@@ -3,6 +3,7 @@ import { Inbox, Mail, Download, FileText, Calendar, Brain } from 'lucide-react';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
 import { parseEmailThread } from '@/lib/emailThreadParser';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';
+import { useOrchestrationStore } from '@/stores/orchestration';
 
 interface MessagePreviewProps {
   message: InboxMessage;
@@ -13,6 +14,8 @@ interface MessagePreviewProps {
 
 export function MessagePreview({ message, cachedSummary, cachedTags, parseThread }: MessagePreviewProps) {
   const [threadTurns, setThreadTurns] = useState<EmailThreadTurn[] | null>(null);
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+
   const [showThread, setShowThread] = useState(false);
 
   useEffect(() => {
@@ -31,7 +34,8 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
   }, [showThread, message.id, message.bodyHtml, message.body, parseThread]);
 
   const handleDownloadAttachment = (filename: string) => {
-    alert('Download: ' + filename);
+    pushToast(`Downloading ${filename}…`);
+    // TODO: wire to the attachment download API endpoint once exposed by the server.
   };
 
   return (

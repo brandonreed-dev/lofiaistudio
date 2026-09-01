@@ -68,7 +68,7 @@ export function ImageWorkflowEditor({
   onSave,
 }: {
   workflow: WorkflowType;
-  onSave: (collection: string, id: string, payload: Record<string, unknown>) => Promise<unknown>;
+  onSave: (id: string, payload: Partial<WorkflowType>) => Promise<unknown>;
 }) {
   const { nodes: initNodes, edges: initEdges } = wfToFlow(workflow);
   const [nodes, setNodes, onNodesChange] = useNodesState(initNodes);
@@ -100,8 +100,10 @@ export function ImageWorkflowEditor({
     }));
     const updatedEdges: WorkflowEdge[] = edges.map((e) => ({ id: e.id, from: e.source, to: e.target }));
     try {
-      await onSave('workflows' as never, workflow.id, { nodes: updatedNodes, edges: updatedEdges } as Record<string, unknown>);
-    } catch {}
+      await onSave(workflow.id, { nodes: updatedNodes, edges: updatedEdges });
+    } catch (err) {
+      console.error('Failed to save image workflow:', err);
+    }
     setSaving(false);
   };
 

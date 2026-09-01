@@ -49,7 +49,7 @@ export function ProjectsPanel() {
 
   const handleBulkArchive = async () => {
     for (const id of selectedProjectIds) {
-      await updateEntity('projects', id, { status: 'archived' } as any);
+      await updateEntity('projects', id, { status: 'archived' });
     }
     pushToast(`Archived ${selectedProjectIds.size} project(s)`);
     setSelectedProjectIds(new Set());
@@ -162,7 +162,7 @@ export function ProjectsPanel() {
                       <div style={{ display: 'flex', gap: 4, padding: '0 16px 12px', borderTop: '1px solid var(--border-c)', paddingTop: 8, marginTop: 4 }}>
                         <button className="orch-btn xs" style={{ flex: 1 }} onClick={() => openProjectEditor(project.id)}>Open editor</button>
                         <button className="orch-btn xs ghost" onClick={() => handleDuplicateProject(project.id)} title="Duplicate">Duplicate</button>
-                        <button className="orch-btn xs ghost" style={{ color: 'var(--text-3)' }} onClick={async () => { await updateEntity('projects', project.id, { status: project.status === 'archived' ? 'active' : 'archived' } as any); pushToast(project.status === 'archived' ? 'Project restored' : 'Project archived'); }}>{project.status === 'archived' ? <RefreshCw size={12} /> : <Archive size={12} />}</button>
+                        <button className="orch-btn xs ghost" style={{ color: 'var(--text-3)' }} onClick={async () => { await updateEntity('projects', project.id, { status: project.status === 'archived' ? 'active' : 'archived' }); pushToast(project.status === 'archived' ? 'Project restored' : 'Project archived'); }}>{project.status === 'archived' ? <RefreshCw size={12} /> : <Archive size={12} />}</button>
                       </div>
                     </div>
                   );
@@ -193,7 +193,7 @@ export function ProjectsPanel() {
                       <div className="orch-row-actions" style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                         <button className="orch-btn xs" onClick={() => openProjectEditor(project.id)}>Open editor</button>
                         <button className="orch-btn xs ghost" onClick={() => handleDuplicateProject(project.id)} title="Duplicate">Duplicate</button>
-                        <button className="orch-btn xs ghost" style={{ color: 'var(--text-3)' }} onClick={async () => { await updateEntity('projects', project.id, { status: project.status === 'archived' ? 'active' : 'archived' } as any); pushToast(project.status === 'archived' ? 'Project restored' : 'Project archived'); }}>{project.status === 'archived' ? <RefreshCw size={12} /> : <Archive size={12} />}</button>
+                        <button className="orch-btn xs ghost" style={{ color: 'var(--text-3)' }} onClick={async () => { await updateEntity('projects', project.id, { status: project.status === 'archived' ? 'active' : 'archived' }); pushToast(project.status === 'archived' ? 'Project restored' : 'Project archived'); }}>{project.status === 'archived' ? <RefreshCw size={12} /> : <Archive size={12} />}</button>
                       </div>
                     </div>
                   );

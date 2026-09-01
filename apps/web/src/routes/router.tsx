@@ -16,6 +16,7 @@ const VideoPage = lazy(() => import('@/components/panels/video/VideoPanel').then
 const Model3DPage = lazy(() => import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })));
 const InboxPage = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
 const UsersPage = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
+const RolesPage = lazy(() => import('@/components/panels/roles/RolesPanel').then((m) => ({ default: m.RolesPanel })));
 const AgentsPage = lazy(() => import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })));
 const WorkflowsPage = lazy(() => import('@/components/panels/workflows/WorkflowsPanel').then((m) => ({ default: m.WorkflowsPanel })));
 const SkillsPage = lazy(() => import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })));
@@ -55,7 +56,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   projects: ProjectsPage,
   users: UsersPage,
   organizations: UsersPage,
-  roles: UsersPage,
+  roles: RolesPage,
   servers: ServersPanel,
   models: ModelsPanel,
   activity: ActivityPanel,

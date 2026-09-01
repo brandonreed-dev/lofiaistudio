@@ -3,7 +3,7 @@ import { Building2, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestration';
 import type { User, Organization, OrganizationMember, OrganizationMemberRole } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
-import { EmptyState, LoadingState, Field, SubTab } from '../panelPrimitives';
+import { EmptyState, LoadingState, ErrorState, Field, SubTab, useAppDialog } from '../panelPrimitives';
 
 type Tab = 'members' | 'workers' | 'settings';
 
@@ -24,6 +24,7 @@ function statusChip(status: string): string {
 
 export function UsersPanel() {
   const { pushToast } = useOrchestrationStore();
+  const dialog = useAppDialog();
   const [users, setUsers] = useState<User[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
@@ -81,12 +82,14 @@ export function UsersPanel() {
     }
   };
 
+  const reloadAll = () => {
+    setIsLoading(true);
+    void Promise.all([loadUsers(), loadOrganizations()]).finally(() => setIsLoading(false));
+  };
+
   useEffect(() => {
-    (async () => {
-      setIsLoading(true);
-      await Promise.all([loadUsers(), loadOrganizations()]);
-      setIsLoading(false);
-    })();
+    reloadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -251,7 +254,13 @@ const ensureUserByEmail = async (email: string, role: User['role'] = 'member'): 
 
   const deleteOrg = async () => {
     if (!selectedOrgId) return;
-    if (!window.confirm('Delete this organization? This cannot be undone.')) return;
+    const ok = await dialog.confirm({
+      title: 'Delete organization',
+      message: 'Delete this organization? This cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api(`/api/organizations/${selectedOrgId}`, { method: 'DELETE' });
       pushToast('Organization deleted');
@@ -280,6 +289,7 @@ const ensureUserByEmail = async (email: string, role: User['role'] = 'member'): 
   }), [users, organizations]);
 return (
     <div className="orch-view">
+      {dialog.dialog}
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Users &amp; Organizations</h1>
@@ -360,7 +370,7 @@ return (
 {isLoading ? (
             <LoadingState />
           ) : loadError && users.length === 0 && organizations.length === 0 ? (
-            <EmptyState title="Failed to load data" subtitle={loadError} />
+            <ErrorState title="Failed to load data" message={loadError} onRetry={reloadAll} />
           ) : (
             <>
               {!selectedOrg && (

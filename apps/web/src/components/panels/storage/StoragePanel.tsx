@@ -21,8 +21,10 @@ import {
   FileX,
   ExternalLink,
   Eye,
+  X,
 } from 'lucide-react';
-import { Field } from '../panelPrimitives';
+import { Field, useAppDialog } from '../panelPrimitives';
+import { useOrchestrationStore } from '@/stores/orchestration';
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -83,6 +85,7 @@ export function StoragePanel() {
     navigateUp,
     selectFile,
     deleteFile,
+    deleteFiles,
     setViewMode,
     setFilter,
     getFileUrl,
@@ -90,10 +93,18 @@ export function StoragePanel() {
   } = useStorageStore();
 
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+  const dialog = useAppDialog();
 
   useEffect(() => {
     loadSources();
   }, [loadSources]);
+
+  // Clear bulk selection when navigating to a different directory or source.
+  useEffect(() => {
+    setSelectedPaths(new Set());
+  }, [currentPath, activeSourceId]);
 
   // Filter files
   const filteredFiles = useMemo(() => {
@@ -130,8 +141,52 @@ export function StoragePanel() {
         selectFile(null);
       }
     } else {
-      alert('Failed to delete file');
+      pushToast('Failed to delete file');
     }
+  };
+
+  // ─── Bulk selection helpers ────────────────────────────────────────────────
+  const toggleSelect = (path: string) => {
+    setSelectedPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedPaths(new Set());
+
+  const selectedFiles = useMemo(
+    () => filteredFiles.filter((f) => selectedPaths.has(f.path)),
+    [filteredFiles, selectedPaths],
+  );
+  const allSelected = filteredFiles.length > 0 && filteredFiles.every((f) => selectedPaths.has(f.path));
+
+  const toggleSelectAll = () => {
+    setSelectedPaths(
+      allSelected ? new Set() : new Set(filteredFiles.map((f) => f.path)),
+    );
+  };
+
+  const handleBulkDownload = () => {
+    for (const file of selectedFiles) {
+      if (file.type === 'file') void handleDownload(file);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedFiles.length === 0) return;
+    const confirmed = await dialog.confirm({
+      title: 'Delete selected items',
+      message: `Are you sure you want to delete ${selectedFiles.length} selected item(s)? This cannot be undone.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
+    const success = await deleteFiles(selectedFiles);
+    pushToast(success ? `Deleted ${selectedFiles.length} item(s)` : 'Failed to delete some items');
+    clearSelection();
   };
 
   return (
@@ -271,6 +326,30 @@ export function StoragePanel() {
           </div>
         </div>
 
+        {/* Bulk selection toolbar */}
+        {selectedPaths.size > 0 && (
+          <div className="orch-card" style={{ padding: '8px 12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} />
+                Select all
+              </label>
+              <strong style={{ fontSize: 13, marginLeft: 8 }}>{selectedPaths.size} selected</strong>
+              <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                <button className="orch-btn xs" onClick={handleBulkDownload} disabled={!selectedFiles.some((f) => f.type === 'file')}>
+                  <Download size={12} />Download
+                </button>
+                <button className="orch-btn xs" style={{ color: 'var(--red)' }} onClick={handleBulkDelete}>
+                  <Trash2 size={12} />Delete
+                </button>
+                <button className="orch-btn xs ghost" onClick={clearSelection}>
+                  <X size={12} />Clear
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Main content area */}
         <div style={{ display: 'flex', gap: 14, flex: 1, minHeight: 0, overflow: 'hidden' }}>
           {/* File listing */}
@@ -318,6 +397,14 @@ export function StoragePanel() {
                       style={{ cursor: 'pointer' }}
                       onClick={() => file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file)}
                     >
+                      <input
+                        type="checkbox"
+                        checked={selectedPaths.has(file.path)}
+                        onChange={() => toggleSelect(file.path)}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ marginLeft: 4 }}
+                        aria-label={`Select ${file.name}`}
+                      />
                       <div className="orch-row-icon">
                         {file.type === 'directory'
                           ? <Folder size={16} style={{ color: 'var(--accent-2)' }} />
@@ -405,8 +492,17 @@ export function StoragePanel() {
                         </div>
                       )}
                       <div style={{ padding: '6px 8px' }}>
-                        <div style={{ fontSize: 12, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-1)' }}>
-                          {file.name}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedPaths.has(file.path)}
+                            onChange={() => toggleSelect(file.path)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Select ${file.name}`}
+                          />
+                          <div style={{ fontSize: 12, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-1)' }}>
+                            {file.name}
+                          </div>
                         </div>
                         {file.type === 'file' && (
                           <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
@@ -578,6 +674,7 @@ export function StoragePanel() {
           </div>
         </div>
       )}
+      {dialog.dialog}
     </div>
   );
 }

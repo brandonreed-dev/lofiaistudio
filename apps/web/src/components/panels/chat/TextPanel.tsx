@@ -861,7 +861,7 @@ export function TextPanel() {
                       }
                       useChatStore.getState().hydrateFromServer();
                     }
-                  } catch { alert('Invalid JSON file'); }
+                  } catch { useOrchestrationStore.getState().pushToast('Invalid JSON file'); }
                   e.target.value = '';
                 }} />
               </label>
