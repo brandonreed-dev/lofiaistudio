@@ -1,7 +1,7 @@
 ﻿import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
-import { useAppStore, useRuntimeStore, VIEW_LABELS, type View } from '@/stores';
+import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestration';
 import { ChatBox, type ChatParticipant } from '@/components/ChatBox';
 import { cn } from '@/lib/utils';
@@ -11,7 +11,6 @@ import { QuickDrawer } from './layout/QuickDrawer';
 import { CheckMark } from './layout/CheckMark';
 import { NAV, breadcrumbGroupFor } from './layout/navigation';
 import { pathForView } from '@/routes/routePaths';
-import { ResourceRow } from './layout/ResourceRow';
 
 function PanelLoading() {
   return <div className="orch-panel">Loading...</div>;
@@ -21,7 +20,6 @@ function PanelLoading() {
 export function Layout() {
   const navigate = useNavigate();
   const { executionMode } = useAppStore();
-  const { runtimes, connectRuntimes } = useRuntimeStore();
   const {
     agents,
     workflows,
@@ -39,12 +37,6 @@ export function Layout() {
   } = useOrchestrationStore();
   const [collapsed, setCollapsed] = useState(false);
   const { theme, setTheme } = useAppStore();
-  const [resources, setResources] = useState({ cpu: 38, gpu: 71, ram: 52, vram: 84 });
-
-  useEffect(() => {
-    connectRuntimes();
-    loadAll();
-  }, [connectRuntimes, loadAll]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -68,19 +60,6 @@ export function Layout() {
   }, [theme]);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      const j = (b: number, r: number) => Math.max(2, Math.min(98, b + (Math.random() - 0.5) * r));
-      setResources({
-        cpu: Math.round(j(38, 12)),
-        gpu: Math.round(j(71, 18)),
-        ram: Math.round(j(52, 8)),
-        vram: Math.round(j(84, 6)),
-      });
-    }, 2200);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -98,7 +77,6 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setCommandOpen]);
 
-  const connectedCount = runtimes.filter((r) => r.connected).length;
   const badgeFor = (view: string, fallback?: string) => {
     if (view === 'agents') return String(agents.length);
     if (view === 'workflows') return String(workflows.length);
