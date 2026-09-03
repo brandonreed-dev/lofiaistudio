@@ -3,13 +3,13 @@ import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { ChatBox, type ChatParticipant } from '@/components/ChatBox';
+import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
 import { cn } from '@/lib/utils';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { CommandPalette } from './layout/CommandPalette';
-import { QuickDrawer } from './layout/QuickDrawer';
-import { CheckMark } from './layout/CheckMark';
-import { NAV, breadcrumbGroupFor } from './layout/navigation';
+import { ErrorBoundary } from '@/components/ui/error-boundary';
+import { CommandPalette } from './CommandPalette';
+import { QuickDrawer } from './QuickDrawer';
+import { CheckMark } from './CheckMark';
+import { NAV, breadcrumbGroupFor } from './navigation';
 import { pathForView } from '@/routes/routePaths';
 
 function PanelLoading() {

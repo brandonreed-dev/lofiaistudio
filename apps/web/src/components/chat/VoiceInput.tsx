@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
-import { convertBlobToWav } from './panels/audio/audioEncoding';
+import { convertBlobToWav } from '../panels/audio/audioEncoding';
+import { transcribeAudio } from '@/lib/services/audioService';
 
 interface VoiceInputProps {
   onTranscription: (text: string) => void;
@@ -55,29 +56,13 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
             reader.readAsDataURL(wavFile);
           });
 
-          // Send to the existing /api/audio/transcribe endpoint (JSON + base64)
-          const response = await fetch('/api/audio/transcribe', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              modelId: sttModelId || 'qwen3-asr',
-              audioData: audioDataUrl,
-              params: {
-                language: 'auto',
-                translate: false,
-              },
-            }),
+          // Send to the STT service (JSON + base64) via lib/services/audioService
+          const result = await transcribeAudio({
+            modelId: sttModelId,
+            audioDataUrl,
+            params: { language: 'auto', translate: false },
           });
-
-          const data = await response.json();
-
-          if (data.success && data.data?.text) {
-            onTranscription(data.data.text);
-          } else {
-            const errorMsg = data.error || 'Transcription returned no text';
-            console.error('STT failed:', errorMsg);
-            setError(errorMsg);
-          }
+          onTranscription(result.text);
         } catch (err) {
           const errorMsg = err instanceof Error ? err.message : 'Unknown error during transcription';
           console.error('STT failed:', errorMsg);

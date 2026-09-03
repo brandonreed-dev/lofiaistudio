@@ -3,6 +3,7 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Agent, Skill } from '@lofiaistudio/shared';
 import { Bot, Cpu, Image as ImageIcon, LayoutGrid, List as ListIcon, Mic, MoreHorizontal, Play, Plus, Volume2, Star, ArrowUpDown, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { useStarredIds, useItemTags, EmptyState } from '../panelPrimitives';
+import { SubTab } from '@/components/ui/field';
 
 type Tab = 'all' | 'active' | 'idle' | 'disabled';
 type SortOption = 'name' | 'runs' | 'status' | 'model';
@@ -156,9 +157,6 @@ export function AgentsPanel() {
   );
 }
 
-function SubTab({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: React.ReactNode }) {
-  return <button className={`orch-subtab${active ? ' active' : ''}`} onClick={onClick}>{children}</button>;
-}
 
 function AgentCard({ agent, skills, isStarred, tags, onToggleStar, onAddTag, onRemoveTag, onEdit, onRun, onChat }: {
   agent: Agent;

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { MessageSquare, X } from 'lucide-react';
 import { DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { TextGenerationParams } from '@lofiaistudio/shared';
+import { openChatStream } from '@/lib/services/chatService';
+import { Avatar } from '@/components/ui/avatar';
 
 export type ChatParticipantKind = 'agent' | 'persona';
 
@@ -110,79 +112,43 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
       [participantKey]: [...(current[participantKey] ?? []), userMessage, assistantMessage],
     }));
 
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${protocol}://${window.location.host}/ws`);
-    let completed = false;
-
-    ws.onopen = () => {
-      ws.send(
-        JSON.stringify({
-          type: 'chat',
-          payload: {
-            modelId: participant.model,
-            agentId: participant.agentId,
-            messages: outboundMessages,
-            params,
-            systemPrompt: participant.systemPrompt,
-            requestId: assistantMessage.id,
-          },
-        })
-      );
-    };
-
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-
-      if (data.type === 'token') {
-        setStreamingContent((current) => current + data.token);
-        return;
+    // Stream the reply over the app WebSocket via the shared chat service.
+    openChatStream(
+      {
+        modelId: participant.model,
+        agentId: participant.agentId,
+        messages: outboundMessages,
+        params,
+        systemPrompt: participant.systemPrompt,
+        requestId: assistantMessage.id,
+      },
+      {
+        onToken: (token) => setStreamingContent((current) => current + token),
+        onComplete: (content) => {
+          setMessagesByParticipant((current) => ({
+            ...current,
+            [participantKey]: (current[participantKey] ?? []).map((message) =>
+              message.id === assistantMessage.id ? { ...message, content: String(content) } : message
+            ),
+          }));
+          setStreamingContent('');
+          setIsGenerating(false);
+        },
+        onError: (message) => {
+          setError(message);
+          setMessagesByParticipant((current) => ({
+            ...current,
+            [participantKey]: (current[participantKey] ?? []).filter((entry) => entry.id !== assistantMessage.id),
+          }));
+          setStreamingContent('');
+          setIsGenerating(false);
+        },
+        onClose: () => {
+          setIsGenerating(false);
+          setStreamingContent('');
+        },
       }
-
-      if (data.type === 'complete') {
-        completed = true;
-        setMessagesByParticipant((current) => ({
-          ...current,
-          [participantKey]: (current[participantKey] ?? []).map((message) =>
-            message.id === assistantMessage.id ? { ...message, content: String(data.content ?? '') } : message
-          ),
-        }));
-        setStreamingContent('');
-        setIsGenerating(false);
-        ws.close();
-        return;
-      }
-
-      if (data.type === 'error') {
-        completed = true;
-        const message = String(data.error ?? 'Chat request failed');
-        setError(message);
-        setMessagesByParticipant((current) => ({
-          ...current,
-          [participantKey]: (current[participantKey] ?? []).filter((entry) => entry.id !== assistantMessage.id),
-        }));
-        setStreamingContent('');
-        setIsGenerating(false);
-        ws.close();
-      }
-    };
-
-    ws.onerror = () => {
-      completed = true;
-      setError('Unable to connect to the local chat runtime.');
-      setMessagesByParticipant((current) => ({
-        ...current,
-        [participantKey]: (current[participantKey] ?? []).filter((entry) => entry.id !== assistantMessage.id),
-      }));
-      setStreamingContent('');
-      setIsGenerating(false);
-    };
-
-    ws.onclose = () => {
-      if (!completed) {
-        setIsGenerating(false);
-        setStreamingContent('');
-      }
-    };
+    );
   };
 
   return (
@@ -190,16 +156,17 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
       <div className="orch-chat-head">
         {participant ? (
           <div className="orch-chat-person">
-            {participant.avatarImageUrl ? (
-              <img className="orch-chat-avatar" src={participant.avatarImageUrl} alt="" />
-            ) : (
-              <div
-                className="orch-chat-avatar"
-                style={{ background: `linear-gradient(135deg, ${participant.colorA}, ${participant.colorB})` }}
-              >
-                {participant.avatar}
-              </div>
-            )}
+            <Avatar
+              imageUrl={participant.avatarImageUrl}
+              label={participant.avatar}
+              colorA={participant.colorA}
+              colorB={participant.colorB}
+              size={32}
+              borderRadius="8px"
+              fontSize={13}
+              color="white"
+              className="orch-chat-avatar"
+            />
             <div className="orch-chat-meta">
               <strong>{participant.name}</strong>
               <span>{participant.role}</span>

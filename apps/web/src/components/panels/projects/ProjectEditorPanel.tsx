@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Field } from '@/components/ui/field';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Project, ProjectNode, ProjectNodeType, ProjectEdge, RuntimeStatus } from '@lofiaistudio/shared';
 import type { EnvironmentConfig, ContainerConfig, RepoConfig, DatabaseConfig, VectorStoreConfig, ServiceConfig, WorkflowRefConfig, AgentRefConfig, DeploymentConfig, EndpointConfig, SecretsConfig } from '@lofiaistudio/shared';
@@ -743,14 +744,6 @@ function PaletteSection({ title, children }: { title: string; children: React.Re
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{label}</label>
-      {children}
-    </div>
-  );
-}
 
 // ─── Inspector Panel ───────────────────────────────────────────────────────────
 

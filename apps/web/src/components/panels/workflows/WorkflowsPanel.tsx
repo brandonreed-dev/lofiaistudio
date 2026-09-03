@@ -48,6 +48,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { triggerDownload } from '../panelPrimitives';
+import { Field } from '@/components/ui/field';
 import {
   type Tab,
   detectFormat,
@@ -1625,11 +1626,3 @@ function PaletteSection({ title, children }: { title: string; children: React.Re
 
 // â”€â”€â”€ Shared Field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{label}</label>
-      {children}
-    </div>
-  );
-}

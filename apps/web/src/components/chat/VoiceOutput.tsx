@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { Volume2, VolumeX, Loader2 } from 'lucide-react';
+import { synthesizeSpeech } from '@/lib/services/audioService';
 
 interface VoiceOutputProps {
   text: string;
@@ -26,42 +27,25 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
 
     setIsLoading(true);
     try {
-      // Use the existing /api/audio/synthesize endpoint (JSON + base64 response)
-      const response = await fetch('/api/audio/synthesize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          modelId: ttsModelId || 'default',
-          text,
-          params: {
-            speed: 1.0,
-            pitch: 1.0,
-            outputFormat: 'wav',
-          },
-        }),
+      const result = await synthesizeSpeech({
+        modelId: ttsModelId,
+        text,
+        params: { speed: 1.0, pitch: 1.0, outputFormat: 'wav' },
       });
 
-      const data = await response.json();
-
-      if (data.success && data.data?.audioFile) {
-        const audio = new Audio(data.data.audioFile);
-        audioRef.current = audio;
-        audio.onended = () => {
+      const audio = new Audio(result.audioFile);
+      audioRef.current = audio;
+      audio.onended = () => {
           setIsPlaying(false);
           audioRef.current = null;
         };
-        audio.onerror = () => {
+      audio.onerror = () => {
           setIsPlaying(false);
           audioRef.current = null;
           setError('Failed to play audio');
         };
-        audio.play();
-        setIsPlaying(true);
-      } else {
-        const errorMsg = data.error || 'Synthesis returned no audio';
-        console.error('TTS failed:', errorMsg);
-        setError(errorMsg);
-      }
+      audio.play();
+      setIsPlaying(true);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error during synthesis';
       console.error('TTS failed:', errorMsg);

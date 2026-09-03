@@ -1,8 +1,12 @@
-import { useState, useRef, useCallback } from 'react';
-import { Copy, Download, Edit2, Check, X, Reply, ChevronDown, ChevronRight, Code2, Bookmark } from 'lucide-react';
-import type { ChatMessage as ChatMessageType, ToolCallInfo } from '@lofiaistudio/shared';
+import { useState, useRef } from 'react';
+import { Copy, Download, Edit2, Check, X, Reply, Code2 } from 'lucide-react';
+import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { VoiceOutput } from './VoiceOutput';
-import { MarkdownRenderer } from './panels/chat/MarkdownRenderer';
+import { MarkdownRenderer } from '../panels/chat/MarkdownRenderer';
+import { Avatar } from '@/components/ui/avatar';
+import { ToolCallIndicator } from '@/components/ui/tool-call-indicator';
+import { ReactionBar } from '@/components/ui/reaction-bar';
+import { formatTime } from '@/lib/format';
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -16,64 +20,6 @@ interface ChatMessageProps {
   ttsModelId?: string | null;
 }
 
-const EMOJI_REACTIONS = ['👍', '❤️', '😄', '🎉', '👀', '💡'];
-
-function formatTime(date: Date): string {
-  const d = new Date(date);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return 'just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-function ToolCallIndicator({ toolCalls }: { toolCalls?: ToolCallInfo[] }) {
-  const [expanded, setExpanded] = useState(false);
-  if (!toolCalls || toolCalls.length === 0) return null;
-
-  const completed = toolCalls.filter(t => t.status === 'completed').length;
-  const failed = toolCalls.filter(t => t.status === 'failed').length;
-  const running = toolCalls.filter(t => t.status === 'running').length;
-
-  return (
-    <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-2)' }}>
-      <button
-        onClick={() => setExpanded(!expanded)}
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          border: 'none', background: 'none', cursor: 'pointer',
-          color: 'var(--text-2)', fontSize: 11, padding: 0,
-        }}
-      >
-        {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-        <span>Tools: {completed} completed{failed > 0 ? `, ${failed} failed` : ''}{running > 0 ? `, ${running} running` : ''}</span>
-      </button>
-      {expanded && (
-        <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {toolCalls.map((tc, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              padding: '2px 6px', borderRadius: 4, background: 'var(--bg-2)',
-            }}>
-              <span style={{
-                width: 6, height: 6, borderRadius: '50%',
-                background: tc.status === 'completed' ? 'var(--green)' : tc.status === 'failed' ? 'var(--red)' : 'var(--amber)',
-              }} />
-              <span>{tc.name}</span>
-              {tc.durationMs && <span style={{ marginLeft: 'auto', color: 'var(--text-3)' }}>{tc.durationMs}ms</span>}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // Extract code blocks from markdown text
 function extractCodeBlocks(text: string): Array<{ lang: string; code: string; start: number; end: number }> {
@@ -86,65 +32,7 @@ function extractCodeBlocks(text: string): Array<{ lang: string; code: string; st
   return blocks;
 }
 
-function ReactionBar({ reactions, onReact, messageId }: {
-  reactions?: Record<string, string[]>;
-  onReact?: (messageId: string, emoji: string) => void;
-  messageId: string;
-}) {
-  const [showPicker, setShowPicker] = useState(false);
-
-  if (!onReact) return null;
-
-  return (
-    <div style={{ display: 'flex', gap: 2, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-      {reactions && Object.entries(reactions).map(([emoji, users]) => (
-        <button
-          key={emoji}
-          onClick={() => onReact(messageId, emoji)}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 2,
-            padding: '1px 5px', borderRadius: 8, border: '1px solid var(--border-c)',
-            background: users.includes('self') ? 'var(--accent)' : 'transparent',
-            color: 'var(--text-1)', cursor: 'pointer', fontSize: 11, lineHeight: '16px',
-          }}
-        >
-          <span>{emoji}</span>
-          <span style={{ fontSize: 10 }}>{users.length}</span>
-        </button>
-      ))}
-      <button
-        onClick={() => setShowPicker(!showPicker)}
-        style={{
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: 20, height: 20, borderRadius: 8, border: '1px solid var(--border-c)',
-          background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
-          fontSize: 12, lineHeight: 1,
-        }}
-      >
-        +
-      </button>
-      {showPicker && (
-        <div style={{ display: 'flex', gap: 2, marginLeft: 4 }}>
-          {EMOJI_REACTIONS.map(emoji => (
-            <button
-              key={emoji}
-              onClick={() => { onReact(messageId, emoji); setShowPicker(false); }}
-              style={{
-                width: 22, height: 22, borderRadius: 6, border: 'none',
-                background: 'var(--bg-3)', cursor: 'pointer', fontSize: 13,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function ChatMessageComponent({
+export function ChatMessage({
   message,
   isGenerating,
   streamingContent,
@@ -203,31 +91,13 @@ export function ChatMessageComponent({
       }}
     >
       {/* Avatar */}
-      <div
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: '50%',
-          background: message.agentColor
-            ? message.agentColor
-            : isUser ? 'var(--accent)' : 'var(--bg-3)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 10,
-          fontWeight: 700,
-          color: 'var(--text-0)',
-          flexShrink: 0,
-          overflow: 'hidden',
-        }}
+      <Avatar
+        imageUrl={message.agentAvatarUrl}
+        label={message.agentName?.[0]?.toUpperCase() || (isUser ? 'U' : 'AI')}
+        backgroundColor={message.agentColor || (isUser ? 'var(--accent)' : undefined)}
+        size={28}
         title={message.agentName || (isUser ? 'You' : 'AI')}
-      >
-        {message.agentAvatarUrl ? (
-          <img src={message.agentAvatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : (
-          message.agentName?.[0]?.toUpperCase() || (isUser ? 'U' : 'AI')
-        )}
-      </div>
+      />
 
       {/* Message Bubble */}
       <div style={{ maxWidth: '80%', minWidth: 0 }}>

@@ -3,11 +3,12 @@ import { useChatStore, useModelStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from 'lucide-react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
-import { ChatMessageComponent } from '../../ChatMessage.js';
-import { ChatInput } from '../../ChatInput.js';
+import { Field, SubTab } from '@/components/ui/field';
+import { ChatMessage } from '../../chat/ChatMessage.js';
+import { ChatInput } from '../../chat/ChatInput.js';
 import { GroupChatPanel } from './GroupChatPanel.js';
-import { VoiceInput } from '../../VoiceInput.js';
-import { VoiceOutput } from '../../VoiceOutput.js';
+import { VoiceInput } from '../../chat/VoiceInput.js';
+import { VoiceOutput } from '../../chat/VoiceOutput.js';
 import { ConversationSearch } from './ConversationSearch.js';
 import { ChatFolderManager } from './ChatFolderManager.js';
 
@@ -556,7 +557,7 @@ export function TextPanel() {
                 )}
 
                 {messages.map((message, idx) => (
-                  <ChatMessageComponent
+                  <ChatMessage
                     key={message.id}
                     message={message}
                     isGenerating={isGenerating}
@@ -1086,15 +1087,3 @@ export function TextPanel() {
   );
 }
 
-function SubTab({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: React.ReactNode }) {
-  return <button className={`orch-subtab${active ? ' active' : ''}`} onClick={onClick}>{children}</button>;
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>{label}</label>
-      {children}
-    </div>
-  );
-}

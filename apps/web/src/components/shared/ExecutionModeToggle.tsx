@@ -1,5 +1,5 @@
 import { useAppStore } from '@/stores';
-import { Button } from './ui/button';
+import { Button } from '../ui/button';
 import { Cloud, HardDrive, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

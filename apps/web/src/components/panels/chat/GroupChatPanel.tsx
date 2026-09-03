@@ -3,17 +3,7 @@ import { useGroupChatStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Copy, Download } from 'lucide-react';
 import type { GroupChatMessage, Agent } from '@lofiaistudio/shared';
-
-function formatTime(date: Date): string {
-  const d = new Date(date);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
+import { formatTime } from '@/lib/format';
 
 export function GroupChatPanel() {
   const {

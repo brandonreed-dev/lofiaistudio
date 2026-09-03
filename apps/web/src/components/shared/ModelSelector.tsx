@@ -1,5 +1,5 @@
 import { useModelStore } from '@/stores';
-import { Button } from './ui/button';
+import { Button } from '../ui/button';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';

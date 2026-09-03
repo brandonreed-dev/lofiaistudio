@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
-import { Layout } from '@/components/Layout';
+import { Layout } from '@/components/layout/Layout';
 import { ProjectEditorPage } from '@/components/panels/projects/ProjectEditorPage';
 import type { View } from '@/stores';
 import { APP_ROUTES } from './routePaths';

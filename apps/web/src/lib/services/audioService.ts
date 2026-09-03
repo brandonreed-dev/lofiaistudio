@@ -1,0 +1,47 @@
+import type { AudioParams } from '@lofiaistudio/shared';
+import { api } from '@/lib/api';
+
+/**
+ * Audio network layer used by `VoiceInput` / `VoiceOutput` and the audio panel.
+ * Keeps `fetch`/`api` calls out of components (SRP).
+ */
+
+export interface TranscribeResult {
+  text: string;
+}
+
+export interface SynthesizeResult {
+  audioFile: string;
+}
+
+/** Sends a base64 audio data URL to the STT endpoint. */
+export async function transcribeAudio(options: {
+  modelId?: string | null;
+  audioDataUrl: string;
+  params?: Partial<AudioParams>;
+}): Promise<TranscribeResult> {
+  return api<TranscribeResult>('/api/audio/transcribe', {
+    method: 'POST',
+    body: JSON.stringify({
+      modelId: options.modelId || 'qwen3-asr',
+      audioData: options.audioDataUrl,
+      params: options.params ?? { language: 'auto', translate: false },
+    }),
+  });
+}
+
+/** Requests speech synthesis for a text fragment. */
+export async function synthesizeSpeech(options: {
+  modelId?: string | null;
+  text: string;
+  params?: Partial<AudioParams>;
+}): Promise<SynthesizeResult> {
+  return api<SynthesizeResult>('/api/audio/synthesize', {
+    method: 'POST',
+    body: JSON.stringify({
+      modelId: options.modelId || 'default',
+      text: options.text,
+      params: options.params ?? { speed: 1.0, pitch: 1.0, outputFormat: 'wav' },
+    }),
+  });
+}

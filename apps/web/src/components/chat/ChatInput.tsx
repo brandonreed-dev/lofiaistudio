@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
+import { Popover, PopoverItem } from '@/components/ui/popover';
+import { Avatar } from '@/components/ui/avatar';
 
 interface ChatInputProps {
   value: string;
@@ -174,65 +176,48 @@ export function ChatInput({
     <div className="orch-card" style={{ padding: 14, position: 'relative' }}>
       {/* Mention popover */}
       {showMentions && getFilteredAgents().length > 0 && (
-        <div style={{
-          position: 'absolute', bottom: '100%', left: 14, right: 14,
-          maxHeight: 200, overflow: 'auto', background: 'var(--bg-3)',
-          border: '1px solid var(--border-c)', borderRadius: 8,
-          boxShadow: 'var(--shadow-lg)', zIndex: 30, marginBottom: 4,
-        }}>
+        <Popover>
           {getFilteredAgents().map((agent, i) => (
-            <div
+            <PopoverItem
               key={agent.id}
-              className="orch-row"
-              style={{
-                cursor: 'pointer', padding: '8px 12px',
-                background: i === mentionIndex ? 'var(--bg-4)' : 'transparent',
-              }}
-              onMouseEnter={() => setMentionIndex(i)}
+              selected={i === mentionIndex}
+              onHover={() => setMentionIndex(i)}
               onClick={() => selectAgent(agent)}
             >
               <div className="orch-row-icon">
-                <div style={{
-                  width: 22, height: 22, borderRadius: '50%',
-                  background: `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 9, fontWeight: 700, color: 'white',
-                }}>
-                  {agent.avatar}
-                </div>
+                <Avatar
+                  size={22}
+                  colorA={agent.colorA}
+                  colorB={agent.colorB}
+                  label={agent.avatar}
+                  fontSize={9}
+                  color="white"
+                />
               </div>
               <div className="orch-row-main">
                 <div className="orch-row-title" style={{ fontSize: 13 }}>{agent.name}</div>
                 <div className="orch-row-sub" style={{ fontSize: 11 }}>{agent.role} &middot; {agent.model}</div>
               </div>
-            </div>
+            </PopoverItem>
           ))}
-        </div>
+        </Popover>
       )}
 
       {/* Command popover */}
       {showCommands && (
-        <div style={{
-          position: 'absolute', bottom: '100%', left: 14, right: 14,
-          maxHeight: 200, overflow: 'auto', background: 'var(--bg-3)',
-          border: '1px solid var(--border-c)', borderRadius: 8,
-          boxShadow: 'var(--shadow-lg)', zIndex: 30, marginBottom: 4,
-        }}>
+        <Popover>
           {commands.map((cmd, i) => (
-            <div
+            <PopoverItem
               key={cmd.id}
-              style={{
-                cursor: 'pointer', padding: '8px 12px',
-                background: i === mentionIndex ? 'var(--bg-4)' : 'transparent',
-              }}
-              onMouseEnter={() => setMentionIndex(i)}
+              selected={i === mentionIndex}
+              onHover={() => setMentionIndex(i)}
               onClick={() => selectCommand(cmd)}
             >
               <div style={{ fontWeight: 600, fontSize: 13 }}>/{cmd.name}</div>
               <div style={{ fontSize: 11, color: 'var(--text-2)' }}>{cmd.description}</div>
-            </div>
+            </PopoverItem>
           ))}
-        </div>
+        </Popover>
       )}
 
       {/* Input area */}

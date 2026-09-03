@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { Spinner } from '@/components/Spinner';
+import { Spinner } from '@/components/ui/spinner';
 
 describe('Spinner', () => {
   it('should render with default size', () => {
