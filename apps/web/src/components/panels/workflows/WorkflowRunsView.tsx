@@ -1,8 +1,8 @@
+import { Field } from '@/components/ui/field';
 import { useEffect, useState } from 'react';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Play } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { Field } from '../panelPrimitives';
 
 /** Run-history list with auto-refresh polling and a selectable detail pane. */
 export function RunListWithPolling() {

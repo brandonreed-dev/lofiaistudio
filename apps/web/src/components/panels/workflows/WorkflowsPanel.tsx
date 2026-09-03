@@ -1,3 +1,4 @@
+import { triggerDownload } from '@/components/ui/dialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill, Workflow as WorkflowType, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
@@ -47,7 +48,6 @@ import {
   Workflow,
   Wrench,
 } from 'lucide-react';
-import { triggerDownload } from '../panelPrimitives';
 import { Field } from '@/components/ui/field';
 import {
   type Tab,

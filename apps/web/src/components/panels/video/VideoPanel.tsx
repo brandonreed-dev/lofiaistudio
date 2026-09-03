@@ -1,8 +1,8 @@
+import { Field, SubTab } from '@/components/ui/field';
 import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
 import type { VideoModel } from '@lofiaistudio/shared';
 import { useVideoStore, type SortOption, type Density } from '@/stores/videoStore';
 import { useModelStore, useAppStore } from '@/stores';
-import { Field, SubTab } from '../panelPrimitives';
 import {
   Film,
   RefreshCw,

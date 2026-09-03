@@ -1,4 +1,4 @@
-import { PageHeader } from '../panelPrimitives.js';
+import { PageHeader } from '@/components/ui/feedback';
 import { useActiveView } from '@/routes/router';
 import { VIEW_LABELS } from '@/stores';
 

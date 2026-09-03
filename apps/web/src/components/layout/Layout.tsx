@@ -1,4 +1,4 @@
-﻿import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';

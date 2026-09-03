@@ -1,3 +1,4 @@
+import { Field, SubTab } from '@/components/ui/field';
 import { useState, useRef, useEffect } from 'react';
 import { useImageStore } from '@/stores/imageStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -6,7 +7,6 @@ import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 // import '@xyflow/react/dist/style.css';
 import { Image as ImageIcon, Sparkles, Settings, Upload, Download, ZoomIn, Grid3X3, Square, Trash2, RefreshCw, Save, Copy, Play, X, Workflow, FileText, FolderOpen, Star, SlidersHorizontal, Search, ArrowUpDown, Tag as TagIcon, FileDown, Move } from 'lucide-react';
-import { Field, SubTab } from '../panelPrimitives';
 import { ImageWorkflowEditor } from './ImageWorkflowEditor';
 import { ASPECT_RATIO_PRESETS, PRESET_CONFIGS, type PromptTemplate, type SortOption, type Density } from '@/stores/imageStore';
 
@@ -450,8 +450,6 @@ export function ImagePanel() {
       default: return 'repeat(auto-fill, minmax(160px, 1fr))';
     }
   };
-
-
 
   const imageCount = images.length;
   const configCount = savedConfigs.length;

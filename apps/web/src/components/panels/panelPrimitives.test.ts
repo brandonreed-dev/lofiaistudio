@@ -1,5 +1,6 @@
+import { triggerDownload } from '@/components/ui/dialog';
+import { relativeTime } from '@/components/ui/feedback';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { relativeTime, triggerDownload } from './panelPrimitives';
 
 describe('relativeTime', () => {
   const RealDate = Date;

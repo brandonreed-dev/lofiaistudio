@@ -1,3 +1,5 @@
+import { EmptyState } from '@/components/ui/feedback';
+import { Field, SubTab } from '@/components/ui/field';
 import { useEffect, useRef, useState } from 'react';
 import { useModel3DStore, MODEL3D_PRESET_CONFIGS, type Model3DDensity } from '@/stores/model3dStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -6,7 +8,6 @@ import {
   Box, Sparkles, RefreshCw, Settings, Upload, Download, Trash2, Save, X, Star,
   SlidersHorizontal, Grid3X3, ZoomIn, FileDown,
 } from 'lucide-react';
-import { Field, SubTab, EmptyState } from '../panelPrimitives';
 import { Model3DViewer, isViewable3DFormat } from './Model3DViewer';
 
 type Tab = 'generator' | 'history';

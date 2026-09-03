@@ -1,4 +1,4 @@
-﻿import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { View } from '@/stores';
 import { Activity, Boxes, PlugIcon, Box, Receipt, Clock, Code, CreditCard, Database, FolderKanban, Globe, Image as ImageIcon, KeyRound, LayoutDashboard, Mail, MessageSquare, Music, Server, Settings, Users, Video, Workflow, Wrench, Building2, Shield } from 'lucide-react';
 

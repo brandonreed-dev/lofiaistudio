@@ -1,4 +1,4 @@
-import { PageHeader } from '../panelPrimitives.js';
+import { PageHeader } from '@/components/ui/feedback';
 
 export function LicensePanel() {
   return (

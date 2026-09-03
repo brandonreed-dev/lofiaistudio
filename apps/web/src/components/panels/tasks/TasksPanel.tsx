@@ -1,8 +1,8 @@
+import { EmptyState, PageHeader, relativeTime } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Clock, MoreHorizontal, Play, Plus } from 'lucide-react';
-import { EmptyState, PageHeader, relativeTime } from '../panelPrimitives';
 
 type Tab = 'scheduled' | 'event' | 'manual' | 'history';
 type StatusFilter = 'all' | WorkflowRun['status'];

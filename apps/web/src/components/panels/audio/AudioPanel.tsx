@@ -1,9 +1,9 @@
-﻿import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
+import { Field, SubTab } from '@/components/ui/field';
+import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
 import type { AudioModel } from '@lofiaistudio/shared';
 import { convertBlobToWav } from './audioEncoding';
 import { useAudioStore, type AudioResult, type SortOption, type Density } from '@/stores/audioStore';
 import { useModelStore, useAppStore } from '@/stores';
-import { Field, SubTab } from '../panelPrimitives';
 import {
   Mic,
   MicOff,

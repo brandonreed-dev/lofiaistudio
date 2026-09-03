@@ -1,9 +1,11 @@
+import { useAppDialog } from '@/components/ui/dialog';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/feedback';
+import { Field, SubTab } from '@/components/ui/field';
 import { useEffect, useMemo, useState } from 'react';
 import { Building2, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { User, Organization, OrganizationMember, OrganizationMemberRole } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
-import { EmptyState, LoadingState, ErrorState, Field, SubTab, useAppDialog } from '../panelPrimitives';
 
 type Tab = 'members' | 'workers' | 'settings';
 

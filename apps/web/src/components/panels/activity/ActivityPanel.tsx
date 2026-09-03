@@ -1,5 +1,5 @@
+import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyState, PageHeader, LoadingState, ErrorState } from '../panelPrimitives.js';
 import { Activity, List as ListIcon, } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -73,7 +73,6 @@ function getTimeRangeMs(range: TimeRange): number {
   }
 }
 
-
   const [timeRange, setTimeRange] = useState<TimeRange>('24h');
   
   const [selectedProject, setSelectedProject] = useState<string>('all');
@@ -92,7 +91,6 @@ function getTimeRangeMs(range: TimeRange): number {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ timeRange, selectedProject, selectedEnvironment, searchQuery, selectedTypes, loadFilteredActivity]);
-
 
 const COMPANY_COLORS: Record<string, string> = {
   'resource.sync.completed': '#8884d8',

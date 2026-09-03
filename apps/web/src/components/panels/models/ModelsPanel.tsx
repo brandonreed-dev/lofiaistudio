@@ -1,7 +1,6 @@
+import { EmptyState, PageHeader } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import { PageHeader } from '../panelPrimitives.js';
-import { EmptyState } from '../panelPrimitives.js';
 import { useModelStore, initDownloadEvents } from '@/stores';
 import type { CatalogFile, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
 
@@ -470,5 +469,4 @@ function DownloadsTab() {
     </div>
   );
 }
-
 

@@ -1,3 +1,5 @@
+import { useAppDialog } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useStorageStore, StorageFileInfo } from '@/stores/storageStore';
 import {
@@ -23,7 +25,6 @@ import {
   Eye,
   X,
 } from 'lucide-react';
-import { Field, useAppDialog } from '../panelPrimitives';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 function formatFileSize(bytes: number): string {

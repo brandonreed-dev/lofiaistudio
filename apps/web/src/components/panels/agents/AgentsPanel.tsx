@@ -1,8 +1,9 @@
+import { EmptyState } from '@/components/ui/feedback';
+import { useStarredIds, useItemTags } from '@/components/ui/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Agent, Skill } from '@lofiaistudio/shared';
 import { Bot, Cpu, Image as ImageIcon, LayoutGrid, List as ListIcon, Mic, MoreHorizontal, Play, Plus, Volume2, Star, ArrowUpDown, Tag as TagIcon, Trash2 } from 'lucide-react';
-import { useStarredIds, useItemTags, EmptyState } from '../panelPrimitives';
 import { SubTab } from '@/components/ui/field';
 
 type Tab = 'all' | 'active' | 'idle' | 'disabled';
@@ -156,7 +157,6 @@ export function AgentsPanel() {
     </div>
   );
 }
-
 
 function AgentCard({ agent, skills, isStarred, tags, onToggleStar, onAddTag, onRemoveTag, onEdit, onRun, onChat }: {
   agent: Agent;

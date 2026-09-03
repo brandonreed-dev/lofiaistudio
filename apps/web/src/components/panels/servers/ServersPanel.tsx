@@ -1,8 +1,7 @@
-import { PageHeader } from '../panelPrimitives.js';
+import { EmptyState, PageHeader } from '@/components/ui/feedback';
 import { useRuntimeStore } from '@/stores';
 import { RefreshCw, Server } from 'lucide-react';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
-import { EmptyState } from '../panelPrimitives.js';
 
 export function ServersPanel() {
   const { runtimes, connectRuntimes, error } = useRuntimeStore();

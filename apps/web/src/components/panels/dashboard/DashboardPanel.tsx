@@ -1,3 +1,4 @@
+import { EmptyState, relativeTime } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { useAppStore, useRuntimeStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -22,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { pathForView } from '@/routes/routePaths';
-import { EmptyState, relativeTime } from '../panelPrimitives';
 
 const TIME_RANGES = ['Today', '7d', '30d', '90d'] as const;
 
@@ -105,7 +105,6 @@ export function DashboardPanel() {
         <StatCard icon={<Zap />} value="$0.00" label={`${summary?.skills.enabled ?? 0} enabled skills`} barColor="var(--accent-2)" iconBg="rgba(0,212,255,0.12)" iconColor="var(--accent-2)" />
         <StatCard icon={<Clock />} value={String(summary?.tasks.enabled ?? 0)} label={`Scheduled tasks / next ${nextTask}`} barColor="var(--pink)" iconBg="rgba(236,72,153,0.12)" iconColor="var(--pink)" />
       </div>
-
 
       <div className="orch-grid orch-grid-2" style={{ marginBottom: 18 }}>
         <div className="orch-card">

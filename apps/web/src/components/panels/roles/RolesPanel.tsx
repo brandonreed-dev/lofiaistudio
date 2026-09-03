@@ -1,6 +1,6 @@
+import { PageHeader } from '@/components/ui/feedback';
 import { useState } from 'react';
 import { ShieldCheck, RotateCcw } from 'lucide-react';
-import { PageHeader } from '../panelPrimitives';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 type RoleName = 'owner' | 'admin' | 'member' | 'viewer';

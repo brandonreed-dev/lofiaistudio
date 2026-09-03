@@ -1,9 +1,10 @@
+import { useAppDialog } from '@/components/ui/dialog';
+import { EmptyState, formatBytes } from '@/components/ui/feedback';
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { FileText, Folder, FolderOpen, FileInput, Save, Trash2, X, RefreshCw } from 'lucide-react';
 import { useCodeStore, getOpenBufferPaths } from '@/stores/codeStore';
 import type { CodeFileNode } from '@/stores/codeStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { EmptyState, useAppDialog, formatBytes } from '../panelPrimitives';
 
 function EntryRow({ entry, cwd, onDir, onFile }: {
   entry: CodeFileNode; cwd: string; onDir: () => void; onFile: () => void;

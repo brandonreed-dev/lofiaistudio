@@ -1,8 +1,8 @@
+import { ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
 import { useEffect, useState, useCallback } from 'react';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { KeyRound, CheckCircle, XCircle, RefreshCw, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
-import { PageHeader, LoadingState, ErrorState } from '../panelPrimitives.js';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 export function CloudProvidersPanel() {

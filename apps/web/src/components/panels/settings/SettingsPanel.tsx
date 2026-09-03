@@ -1,5 +1,5 @@
+import { PageHeader } from '@/components/ui/feedback';
 import { useEffect, useState } from 'react';
-import { PageHeader } from '../panelPrimitives.js';
 import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';

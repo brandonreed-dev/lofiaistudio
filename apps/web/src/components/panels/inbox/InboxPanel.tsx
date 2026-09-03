@@ -1,9 +1,10 @@
+import { useAppDialog } from '@/components/ui/dialog';
+import { EmptyState, LoadingState } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { ComposeEmailRequest, InboxFolder, EmailAccountConfig } from '@lofiaistudio/shared';
 import { Mail, MessageSquare, Rss, RefreshCw, Star, Search, Inbox, Send, FileText, Trash2, Archive, Plus, Download, Brain, Lightbulb, Bot, Reply, Clock } from 'lucide-react';
-import { EmptyState, LoadingState, useAppDialog } from '../panelPrimitives';
 import { EmailAccountModal } from './EmailAccountModal';
 import { MessagePreview } from './MessagePreview';
 import { ComposeEmailModal } from './ComposeEmailModal';

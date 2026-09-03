@@ -1,8 +1,10 @@
+import { triggerDownload, useAppDialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/feedback';
+import { useStarredIds, useItemTags } from '@/components/ui/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill } from '@lofiaistudio/shared';
 import { Code2, Cpu, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as TagIcon, Trash2, Upload, Wrench } from 'lucide-react';
-import { useStarredIds, useItemTags, EmptyState, triggerDownload, useAppDialog } from '../panelPrimitives';
 
 type Tab = 'installed' | 'custom' | 'marketplace' | 'categories';
 

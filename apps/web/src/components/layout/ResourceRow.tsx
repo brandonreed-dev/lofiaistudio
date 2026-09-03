@@ -1,4 +1,4 @@
-﻿export function ResourceRow({ label, pct, fill }: { label: string; pct: number; fill: string }) {
+export function ResourceRow({ label, pct, fill }: { label: string; pct: number; fill: string }) {
   return (
     <div className="orch-resource-row">
       <span className="label">{label}</span>
