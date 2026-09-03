@@ -2,7 +2,7 @@
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatBox, type ChatParticipant } from '@/components/ChatBox';
 import { cn } from '@/lib/utils';
 import { ErrorBoundary } from '@/components/ErrorBoundary';

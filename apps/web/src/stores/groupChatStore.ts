@@ -1,11 +1,16 @@
 import { create } from 'zustand';
 import type { GroupChatRoom, GroupChatMessage } from '@lofiaistudio/shared';
+import {
+  createMultiStreamingSlice,
+  addReactionToMessages,
+  removeReactionFromMessages,
+  type MultiStreamingSlice,
+} from './shared';
 
-interface GroupChatState {
+interface GroupChatState extends MultiStreamingSlice {
   rooms: Record<string, GroupChatRoom>;
   currentRoomId: string | null;
   isGenerating: boolean;
-  streamingContents: Record<string, string>;
 
   conversationRounds: number;
   setConversationRounds: (rounds: number) => void;
@@ -22,9 +27,6 @@ interface GroupChatState {
   addMessage: (roomId: string, message: GroupChatMessage) => void;
   updateLastMessage: (roomId: string, content: string, agentId?: string) => void;
   setIsGenerating: (generating: boolean) => void;
-  setStreamingContent: (agentId: string, content: string) => void;
-  appendStreamingContent: (agentId: string, token: string) => void;
-  clearStreamingContents: () => void;
   addReaction: (roomId: string, messageId: string, emoji: string) => void;
   removeReaction: (roomId: string, messageId: string, emoji: string) => void;
 
@@ -43,11 +45,13 @@ const ORCHESTRATOR_DEFAULTS = {
   turnProgress: '',
 };
 
-export const useGroupChatStore = create<GroupChatState>((set, get) => ({
+export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
   rooms: {},
   currentRoomId: null,
   isGenerating: false,
-  streamingContents: {},
+
+  // Per-agent streaming state via shared slice
+  ...createMultiStreamingSlice<GroupChatState>()(set, get, api),
 
   ...ORCHESTRATOR_DEFAULTS,
 
@@ -153,45 +157,25 @@ export const useGroupChatStore = create<GroupChatState>((set, get) => ({
 
   setIsGenerating: (generating) => set({ isGenerating: generating }),
 
-  setStreamingContent: (agentId, content) => set((state) => ({
-    streamingContents: { ...state.streamingContents, [agentId]: content },
-  })),
-
-  appendStreamingContent: (agentId, token) => set((state) => ({
-    streamingContents: {
-      ...state.streamingContents,
-      [agentId]: (state.streamingContents[agentId] || '') + token,
-    },
-  })),
-
-  clearStreamingContents: () => set({ streamingContents: {} }),
-
   addReaction: (roomId, messageId, emoji) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
-    const messages = room.messages.map(msg => {
-      if (msg.id !== messageId) return msg;
-      const reactions = { ...(msg.reactions || {}) };
-      const users = [...(reactions[emoji] || [])];
-      if (!users.includes('self')) users.push('self');
-      reactions[emoji] = users;
-      return { ...msg, reactions };
-    });
-    return { rooms: { ...state.rooms, [roomId]: { ...room, messages } } };
+    return {
+      rooms: {
+        ...state.rooms,
+        [roomId]: { ...room, messages: addReactionToMessages(room.messages, messageId, emoji) },
+      },
+    };
   }),
 
   removeReaction: (roomId, messageId, emoji) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
-    const messages = room.messages.map(msg => {
-      if (msg.id !== messageId) return msg;
-      const reactions = { ...(msg.reactions || {}) };
-      if (reactions[emoji]) {
-        reactions[emoji] = reactions[emoji].filter(u => u !== 'self');
-        if (reactions[emoji].length === 0) delete reactions[emoji];
-      }
-      return { ...msg, reactions };
-    });
-    return { rooms: { ...state.rooms, [roomId]: { ...room, messages } } };
+    return {
+      rooms: {
+        ...state.rooms,
+        [roomId]: { ...room, messages: removeReactionFromMessages(room.messages, messageId, emoji) },
+      },
+    };
   }),
 }));

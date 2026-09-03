@@ -1,14 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
-import { useImageStore } from '@/stores/image';
+import { useImageStore } from '@/stores/imageStore';
 import { useModelStore, useAppStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 // import '@xyflow/react/dist/style.css';
 import { Image as ImageIcon, Sparkles, Settings, Upload, Download, ZoomIn, Grid3X3, Square, Trash2, RefreshCw, Save, Copy, Play, X, Workflow, FileText, FolderOpen, Star, SlidersHorizontal, Search, ArrowUpDown, Tag as TagIcon, FileDown, Move } from 'lucide-react';
 import { Field, SubTab } from '../panelPrimitives';
 import { ImageWorkflowEditor } from './ImageWorkflowEditor';
-import { ASPECT_RATIO_PRESETS, PRESET_CONFIGS, type PromptTemplate, type SortOption, type Density } from '@/stores/image';
+import { ASPECT_RATIO_PRESETS, PRESET_CONFIGS, type PromptTemplate, type SortOption, type Density } from '@/stores/imageStore';
 
 type Tab = 'generator' | 'history' | 'workflows';
 
@@ -44,13 +44,13 @@ export function ImagePanel() {
     promptTemplates,
     addPromptTemplate,
     deletePromptTemplate,
-    starredImageIds,
+    starredIds,
     toggleStar,
     isStarred,
-    imageTags,
-    addTagToImage,
-    removeTagFromImage,
-    getImageTags,
+    tags,
+    addTag,
+    removeTag,
+    getTags,
     selectedWorkflowId,
     setSelectedWorkflowId,
     workflowOverrides,
@@ -393,7 +393,7 @@ export function ImagePanel() {
       modelId: img.modelId,
       seed: img.seed,
       timestamp: img.timestamp,
-      tags: getImageTags(img.id),
+      tags: getTags(img.id),
       starred: isStarred(img.id),
     }));
     const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
@@ -408,13 +408,13 @@ export function ImagePanel() {
 
   const handleAddTag = () => {
     if (!selectedHistoryImage || !tagInput.trim()) return;
-    addTagToImage(selectedHistoryImage.id, tagInput.trim());
+    addTag(selectedHistoryImage.id, tagInput.trim());
     setTagInput('');
   };
 
   const handleRemoveTag = (tag: string) => {
     if (!selectedHistoryImage) return;
-    removeTagFromImage(selectedHistoryImage.id, tag);
+    removeTag(selectedHistoryImage.id, tag);
   };
 
   const filteredAndSortedImages = (() => {
@@ -425,7 +425,7 @@ export function ImagePanel() {
       result = result.filter((img) =>
         img.prompt.toLowerCase().includes(q) ||
         img.modelId.toLowerCase().includes(q) ||
-        getImageTags(img.id).some((t) => t.includes(q))
+        getTags(img.id).some((t) => t.includes(q))
       );
     }
     result.sort((a, b) => {
@@ -1089,9 +1089,9 @@ export function ImagePanel() {
                     {img.params.width}×{img.params.height} · Steps: {img.params.steps} · CFG: {img.params.cfgScale}
                     {img.seed != null && <> · Seed: {img.seed}</>}
                   </div>
-                    {getImageTags(img.id).length > 0 && (
+                    {getTags(img.id).length > 0 && (
                       <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-                        {getImageTags(img.id).map((tag) => (
+                        {getTags(img.id).map((tag) => (
                           <span key={tag} className="orch-chip" style={{ fontSize: 10 }}>{tag}</span>
                         ))}
                       </div>
@@ -1148,7 +1148,7 @@ export function ImagePanel() {
                 {/* Tags */}
                 <Field label="Tags">
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-                    {getImageTags(selectedHistoryImage.id).map((tag) => (
+                    {getTags(selectedHistoryImage.id).map((tag) => (
                       <span key={tag} className="orch-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px' }}>
                         {tag}
                         <button

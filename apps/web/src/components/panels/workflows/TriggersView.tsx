@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Webhook } from '@lofiaistudio/shared';
 import { Clock, Globe, Plus } from 'lucide-react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Field } from '../panelPrimitives';
 import { generateToken } from './workflowHelpers';
 

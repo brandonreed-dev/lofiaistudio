@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Building2, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { User, Organization, OrganizationMember, OrganizationMemberRole } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { EmptyState, LoadingState, ErrorState, Field, SubTab, useAppDialog } from '../panelPrimitives';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppStore, useRuntimeStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import {
   Activity,
   AlertTriangle,

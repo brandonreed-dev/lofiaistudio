@@ -3,7 +3,7 @@ import { Inbox, Mail, Download, FileText, Calendar, Brain } from 'lucide-react';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
 import { parseEmailThread } from '@/lib/emailThreadParser';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 interface MessagePreviewProps {
   message: InboxMessage;

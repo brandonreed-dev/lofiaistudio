@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useInboxStore } from '@/stores/inbox';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useInboxStore } from '@/stores/inboxStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { ComposeEmailRequest, InboxFolder, EmailAccountConfig } from '@lofiaistudio/shared';
 import { Mail, MessageSquare, Rss, RefreshCw, Star, Search, Inbox, Send, FileText, Trash2, Archive, Plus, Download, Brain, Lightbulb, Bot, Reply, Clock } from 'lucide-react';
 import { EmptyState, LoadingState, useAppDialog } from '../panelPrimitives';

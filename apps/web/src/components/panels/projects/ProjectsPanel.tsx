@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Activity, Archive, CheckCircle, Globe, Grid3X3, List as ListIcon, Package, PauseCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 import { useNavigate } from 'react-router-dom';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 export function ProjectsPanel() {
 

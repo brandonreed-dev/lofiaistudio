@@ -6,14 +6,19 @@ import type {
   ToolCallInfo,
 } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
+import { createStreamingSlice, addReactionToMessages, removeReactionFromMessages, type StreamingSlice } from './shared';
+import {
+  fetchChatSessionIds,
+  fetchSessionMessages,
+  createChatSession,
+  saveChatMessage,
+} from '@/lib/services/chatService';
 
-interface ChatState {
+interface ChatState extends StreamingSlice {
   sessions: Record<string, ChatMessage[]>;
   currentSessionId: string | null;
   systemPrompt: string;
   parameters: TextGenerationParams;
-  isGenerating: boolean;
-  streamingContent: string;
 
   memory: ChatMemoryConfig;
   setMemory: (config: Partial<ChatMemoryConfig>) => void;
@@ -44,13 +49,9 @@ interface ChatState {
   updateLastMessage: (sessionId: string, content: string) => void;
   setSystemPrompt: (prompt: string) => void;
   setParameters: (params: Partial<TextGenerationParams>) => void;
-  setIsGenerating: (generating: boolean) => void;
-  setStreamingContent: (content: string) => void;
-  appendStreamingContent: (token: string) => void;
-  clearStreamingContent: () => void;
 }
 
-export const useChatStore = create<ChatState>((set, get) => ({
+export const useChatStore = create<ChatState>((set, get, api) => ({
   sessions: {},
   currentSessionId: null,
   serverLoaded: false,
@@ -60,28 +61,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
   splitSessionId: null,
   setSplitSessionId: (id) => set({ splitSessionId: id }),
 
+  // Streaming state (isGenerating, streamingContent, appends) via shared slice
+  ...createStreamingSlice<ChatState>()(set, get, api),
+
   hydrateFromServer: async () => {
     try {
-      const res = await fetch('/api/chat/sessions');
-      if (!res.ok) return;
-      const json = await res.json() as { success: boolean; data: Array<{ id: string }> };
-      if (!json.success) return;
-
-      const sessionEntries: Array<[string, ChatMessage[]]> = [];
-      for (const s of json.data) {
-        const msgRes = await fetch(`/api/chat/sessions/${s.id}/messages`);
-        if (!msgRes.ok) continue;
-        const msgJson = await msgRes.json() as { success: boolean; data: ChatMessage[] };
-        if (!msgJson.success) continue;
-        sessionEntries.push([s.id, msgJson.data]);
+      const sessionIds = await fetchChatSessionIds();
+      const entries: Array<[string, ChatMessage[]]> = [];
+      for (const id of sessionIds) {
+        try {
+          entries.push([id, await fetchSessionMessages(id)]);
+        } catch {
+          // Skip sessions whose messages cannot be loaded
+        }
       }
 
       set((state) => {
-        const newSessions = { ...state.sessions };
-        for (const [id, msgs] of sessionEntries) {
-          newSessions[id] = msgs;
+        const sessions = { ...state.sessions };
+        for (const [id, msgs] of entries) {
+          sessions[id] = msgs;
         }
-        return { sessions: newSessions, serverLoaded: true };
+        return { sessions, serverLoaded: true };
       });
     } catch (err) {
       console.warn('Failed to hydrate chat from server:', err);
@@ -89,8 +89,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
   systemPrompt: '',
   parameters: DEFAULT_TEXT_PARAMS,
-  isGenerating: false,
-  streamingContent: '',
 
   memory: { ...DEFAULT_MEMORY_CONFIG, enabled: false, mode: 'window', windowSize: 50, summaryFrequency: 30 },
   setMemory: (config) => set((state) => ({
@@ -105,30 +103,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
   addReaction: (sessionId, messageId, emoji) => set((state) => {
     const messages = state.sessions[sessionId];
     if (!messages) return state;
-    const updatedMessages = messages.map(msg => {
-      if (msg.id !== messageId) return msg;
-      const reactions = { ...(msg.reactions || {}) };
-      const users = [...(reactions[emoji] || [])];
-      if (!users.includes('self')) users.push('self');
-      reactions[emoji] = users;
-      return { ...msg, reactions };
-    });
-    return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    return {
+      sessions: { ...state.sessions, [sessionId]: addReactionToMessages(messages, messageId, emoji) },
+    };
   }),
 
   removeReaction: (sessionId, messageId, emoji) => set((state) => {
     const messages = state.sessions[sessionId];
     if (!messages) return state;
-    const updatedMessages = messages.map(msg => {
-      if (msg.id !== messageId) return msg;
-      const reactions = { ...(msg.reactions || {}) };
-      if (reactions[emoji]) {
-        reactions[emoji] = reactions[emoji].filter(u => u !== 'self');
-        if (reactions[emoji].length === 0) delete reactions[emoji];
-      }
-      return { ...msg, reactions };
-    });
-    return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    return {
+      sessions: { ...state.sessions, [sessionId]: removeReactionFromMessages(messages, messageId, emoji) },
+    };
   }),
 
   editMessage: (sessionId, messageId, newContent) => set((state) => {
@@ -169,11 +154,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       currentSessionId: sessionId,
     }));
     try {
-      await fetch('/api/chat/sessions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: sessionId, name: 'New Chat', modelId: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }),
-      });
+      await createChatSession(sessionId);
     } catch { /* ignore */ }
     return sessionId;
   },
@@ -188,14 +169,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       },
     }));
     try {
-      await fetch(`/api/chat/sessions/${sessionId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...message,
-          timestamp: message.timestamp instanceof Date ? message.timestamp.toISOString() : message.timestamp,
-        }),
-      });
+      await saveChatMessage(sessionId, message);
     } catch { /* ignore */ }
   },
 
@@ -218,10 +192,4 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setParameters: (params) => set((state) => ({
     parameters: { ...state.parameters, ...params },
   })),
-  setIsGenerating: (generating) => set({ isGenerating: generating }),
-  setStreamingContent: (content) => set({ streamingContent: content }),
-  appendStreamingContent: (token) => set((state) => ({
-    streamingContent: state.streamingContent + token,
-  })),
-  clearStreamingContent: () => set({ streamingContent: '' }),
 }));

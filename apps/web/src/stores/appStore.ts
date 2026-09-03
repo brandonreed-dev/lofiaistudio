@@ -1,70 +1,11 @@
 import { create } from 'zustand';
-import type { Modality, ExecutionMode } from '@lofiaistudio/shared';
-
-// View extends Modality with the orchestration-level workspace views.
-export type View =
-  | 'dashboard'
-  | 'agents'
-  | 'workflows'
-  | 'skills'
-  | 'tasks'
-  | 'servers'
-  | 'models'
-  | 'storage'
-  | 'projects'
-  | 'project-editor'
-  | 'organizations'
-  | 'users'
-  | 'roles'
-  | 'integrations'
-  | 'activity'
-  | 'license'
-  | 'settings'
-  | 'code'
-  | 'inbox'
-  | 'reports'
-  | 'plugins'
-  | 'chat'
-  | 'posts'
-  | 'issues'
-  | Modality;
-
-export const VIEW_LABELS: Record<View, string> = {
-  dashboard: 'Dashboard',
-  chat: 'Chat',
-  image: 'Image',
-  audio: 'Audio',
-  video: 'Video',
-  '3d': '3D Models',
-  text: 'Text',
-  agents: 'Agents',
-  workflows: 'Workflows',
-  skills: 'Skills',
-  tasks: 'Tasks & Jobs',
-  servers: 'Servers',
-  models: 'Models',
-  storage: 'Storage',
-  projects: 'Projects',
-  'project-editor': 'Project Editor',
-  organizations: 'Organizations',
-  users: 'Users',
-  roles: 'Roles',
-  integrations: 'Integrations',
-  activity: 'Activity',
-  license: 'License',
-  settings: 'Settings',
-  code: 'Code',
-  inbox: 'Inbox',
-  reports: 'Reports',
-  plugins: 'Plugins',
-  posts: 'Posts',
-  issues: 'Issues'
-};
+import type { ExecutionMode } from '@lofiaistudio/shared';
 
 interface AppState {
   // NOTE: Navigation state (`activeView`) intentionally does NOT live here.
   // The URL is the single source of truth for navigation (see routes/router.tsx);
   // use `useActiveView()` / `pathForView()` from `@/routes` instead.
+  // The `View` union and `VIEW_LABELS` live in `routes/viewTypes.ts`.
   executionMode: ExecutionMode;
   setExecutionMode: (mode: ExecutionMode) => void;
   activeCloudProvider: string | null;

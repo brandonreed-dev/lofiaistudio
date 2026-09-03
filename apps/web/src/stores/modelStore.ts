@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Modality, Model, CatalogModel, CatalogFile, ModelDownloadJob, StartDownloadRequest } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { initDownloadEvents as initDownloadEventsService } from '@/lib/services/downloadEvents';
 
 interface ModelState {
   models: Record<Modality, Model[]>;
@@ -44,40 +45,14 @@ function upsertDownload(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelD
 // ============================================
 // Download event socket (live progress via /ws)
 // ============================================
-
-let downloadSocket: WebSocket | null = null;
-let downloadSocketRetry = 0;
+// Connection/retry logic lives in `lib/services/downloadEvents.ts`; this store
+// only knows how to merge incoming job updates into its state.
 
 /** Opens (once) a WebSocket to /ws and keeps the downloads list in sync. */
 export function initDownloadEvents(): void {
-  if (typeof window === 'undefined' || downloadSocket) return;
-  const connect = () => {
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    downloadSocket = new WebSocket(`${protocol}://${window.location.host}/ws`);
-    downloadSocket.onopen = () => {
-      downloadSocketRetry = 0;
-    };
-    downloadSocket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(event.data) as { type?: string; payload?: ModelDownloadJob };
-        if (
-          (message.type === 'download_progress' || message.type === 'download_complete' || message.type === 'download_error')
-          && message.payload
-        ) {
-          const job = message.payload;
-          useModelStore.setState((state) => ({ downloads: upsertDownload(state.downloads, job) }));
-        }
-      } catch {
-        // Ignore non-JSON / unrelated WS traffic.
-      }
-    };
-    downloadSocket.onclose = () => {
-      downloadSocket = null;
-      downloadSocketRetry = Math.min(downloadSocketRetry + 1, 5);
-      setTimeout(connect, 1000 * 2 ** downloadSocketRetry);
-    };
-  };
-  connect();
+  initDownloadEventsService((job) => {
+    useModelStore.setState((state) => ({ downloads: upsertDownload(state.downloads, job) }));
+  });
 }
 
 export const useModelStore = create<ModelState>((set, get) => ({

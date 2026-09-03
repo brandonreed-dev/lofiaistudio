@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Agent, Skill } from '@lofiaistudio/shared';
 import { Bot, Cpu, Image as ImageIcon, LayoutGrid, List as ListIcon, Mic, MoreHorizontal, Play, Plus, Volume2, Star, ArrowUpDown, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { useStarredIds, useItemTags, EmptyState } from '../panelPrimitives';

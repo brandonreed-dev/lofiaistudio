@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useGroupChatStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Copy, Download } from 'lucide-react';
 import type { GroupChatMessage, Agent } from '@lofiaistudio/shared';
 
@@ -28,7 +28,7 @@ export function GroupChatPanel() {
     isGenerating,
     setIsGenerating,
     streamingContents,
-    appendStreamingContent,
+    appendStreamingContentFor,
     clearStreamingContents,
     conversationRounds,
     setConversationRounds,
@@ -198,7 +198,7 @@ export function GroupChatPanel() {
         ).filter(i => i >= 0).pop();
         
         if (lastAgentMsgIdx !== undefined && lastAgentMsgIdx >= 0) {
-          store.appendStreamingContent(agentId, token);
+          store.appendStreamingContentFor(agentId, token);
         }
       } else if (data.type === 'group_finished') {
         const { finalMessages } = data.payload;
@@ -234,7 +234,7 @@ export function GroupChatPanel() {
       store.setCurrentSpeakingAgent(null);
       store.setTurnProgress('');
     };
-  }, [input, currentRoomId, isGenerating, agents, addMessage, setIsGenerating, clearStreamingContents, appendStreamingContent]);
+  }, [input, currentRoomId, isGenerating, agents, addMessage, setIsGenerating, clearStreamingContents, appendStreamingContentFor]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {

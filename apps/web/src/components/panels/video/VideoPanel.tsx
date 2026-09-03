@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
 import type { VideoModel } from '@lofiaistudio/shared';
-import { useVideoStore, type SortOption, type Density } from '@/stores/video';
+import { useVideoStore, type SortOption, type Density } from '@/stores/videoStore';
 import { useModelStore, useAppStore } from '@/stores';
 import { Field, SubTab } from '../panelPrimitives';
 import {
@@ -53,10 +53,10 @@ export function VideoPanel() {
     starredIds,
     toggleStar,
     isStarred,
-    videoTags,
-    addTagToVideo,
-    removeTagFromVideo,
-    getVideoTags,
+    tags,
+    addTag,
+    removeTag,
+    getTags,
     searchQuery,
     setSearchQuery,
     sortBy,
@@ -245,13 +245,13 @@ export function VideoPanel() {
 
   const handleAddTag = () => {
     if (!selectedResult || !tagInput.trim()) return;
-    addTagToVideo(selectedResult.data.id, tagInput.trim());
+    addTag(selectedResult.data.id, tagInput.trim());
     setTagInput('');
   };
 
   const handleRemoveTag = (tag: string) => {
     if (!selectedResult) return;
-    removeTagFromVideo(selectedResult.data.id, tag);
+    removeTag(selectedResult.data.id, tag);
   };
 
   const handleExportMetadata = () => {
@@ -268,7 +268,7 @@ export function VideoPanel() {
       duration: v.duration,
       frames: v.frames,
       timestamp: v.timestamp,
-      tags: getVideoTags(v.id),
+      tags: getTags(v.id),
       starred: isStarred(v.id),
     }));
     const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
@@ -299,7 +299,7 @@ export function VideoPanel() {
       result = result.filter((v) =>
         v.prompt.toLowerCase().includes(q) ||
         v.modelId.toLowerCase().includes(q) ||
-        getVideoTags(v.id).some((t) => t.includes(q))
+        getTags(v.id).some((t) => t.includes(q))
       );
     }
     result.sort((a, b) => {
@@ -837,9 +837,9 @@ export function VideoPanel() {
                     <div className="orch-row-sub">
                       {video.duration.toFixed(1)}s • {video.frames} frames • {video.params.width}x{video.params.height}
                     </div>
-                    {getVideoTags(video.id).length > 0 && (
+                    {getTags(video.id).length > 0 && (
                       <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-                        {getVideoTags(video.id).map((tag) => (
+                        {getTags(video.id).map((tag) => (
                           <span key={tag} className="orch-chip" style={{ fontSize: 10 }}>{tag}</span>
                         ))}
                       </div>
@@ -902,7 +902,7 @@ export function VideoPanel() {
                 {/* Tags */}
                 <Field label="Tags">
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-                    {getVideoTags(selectedResult.data.id).map((tag) => (
+                    {getTags(selectedResult.data.id).map((tag) => (
                       <span key={tag} className="orch-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px' }}>
                         {tag}
                         <button

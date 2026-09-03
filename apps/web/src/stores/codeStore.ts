@@ -59,7 +59,7 @@ export interface CodeStore {
   setLastError: (error: string | null) => void;
 }
 
-export const useNeovimStore = create<CodeStore>((set, get) => ({
+export const useCodeStore = create<CodeStore>((set, get) => ({
   connected: false,
   root: null,
   cwd: '',

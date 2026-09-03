@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { EmptyState, PageHeader, LoadingState, ErrorState } from '../panelPrimitives.js';
 import { Activity, List as ListIcon, } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 export function ActivityPanel() {
   const [search, setSearch] = useState('');

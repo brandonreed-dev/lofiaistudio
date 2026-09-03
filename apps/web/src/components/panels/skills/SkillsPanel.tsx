@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill } from '@lofiaistudio/shared';
 import { Code2, Cpu, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as TagIcon, Trash2, Upload, Wrench } from 'lucide-react';
 import { useStarredIds, useItemTags, EmptyState, triggerDownload, useAppDialog } from '../panelPrimitives';

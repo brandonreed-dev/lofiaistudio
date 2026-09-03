@@ -1,9 +1,17 @@
 import { create } from 'zustand';
 import type { Model3DGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
-import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import {
+  createGalleryDisplaySlice,
+  createSavedConfigsSlice,
+  createStarredSlice,
+  STORAGE_KEYS,
+  type GalleryDisplaySlice,
+  type SavedConfigsSlice,
+  type StarredSlice,
+} from './shared';
 
-interface GeneratedModel3D {
+export interface GeneratedModel3D {
   id: string;
   url: string;
   prompt: string;
@@ -24,14 +32,6 @@ export interface SavedModel3DConfig {
   createdAt: string;
 }
 
-export interface Model3DPromptTemplate {
-  id: string;
-  name: string;
-  prompt: string;
-  negativePrompt?: string;
-  createdAt: string;
-}
-
 export interface Model3DPresetConfig {
   id: string;
   name: string;
@@ -45,28 +45,13 @@ export const MODEL3D_PRESET_CONFIGS: Model3DPresetConfig[] = [
   { id: 'balanced', name: 'Balanced', label: 'Balanced', params: { steps: 25, cfgScale: 7.5, textureResolution: 1024 } },
 ];
 
+/** @legacy alias re-exported from shared */
 export type Model3DDensity = 'compact' | 'comfortable' | 'spacious';
 
-const CONFIGS_STORAGE_KEY = 'localai-model3d-configs';
-const TEMPLATES_STORAGE_KEY = 'localai-model3d-templates';
-
-function loadConfigs(): SavedModel3DConfig[] {
-  return readJsonStorage<SavedModel3DConfig[]>(CONFIGS_STORAGE_KEY, []);
-}
-
-function persistConfigs(configs: SavedModel3DConfig[]) {
-  writeJsonStorage(CONFIGS_STORAGE_KEY, configs);
-}
-
-function loadTemplates(): Model3DPromptTemplate[] {
-  return readJsonStorage<Model3DPromptTemplate[]>(TEMPLATES_STORAGE_KEY, []);
-}
-
-function persistTemplates(templates: Model3DPromptTemplate[]) {
-  writeJsonStorage(TEMPLATES_STORAGE_KEY, templates);
-}
-
-interface Model3DState {
+interface Model3DState
+  extends GalleryDisplaySlice<'grid' | 'single'>,
+    StarredSlice,
+    SavedConfigsSlice<SavedModel3DConfig> {
   // Parameters
   params: Model3DGenerationParams;
   setParams: (params: Partial<Model3DGenerationParams>) => void;
@@ -101,30 +86,18 @@ interface Model3DState {
   selectedModel: GeneratedModel3D | null;
   setSelectedModel: (model: GeneratedModel3D | null) => void;
 
-  // Gallery view
-  viewMode: 'grid' | 'single';
-  setViewMode: (mode: 'grid' | 'single') => void;
-  density: Model3DDensity;
-  setDensity: (density: Model3DDensity) => void;
-
-  // Starred models
-  starredModelIds: Set<string>;
-  toggleStar: (id: string) => void;
-  isStarred: (id: string) => boolean;
-
-  // Prompt templates
-  promptTemplates: Model3DPromptTemplate[];
-  addPromptTemplate: (template: Omit<Model3DPromptTemplate, 'id' | 'createdAt'>) => void;
-  deletePromptTemplate: (id: string) => void;
-
-  // Saved configs
-  savedConfigs: SavedModel3DConfig[];
-  saveConfig: (name: string, prompt: string, negativePrompt: string, mode: 'text-to-3d' | 'image-to-3d', params: Model3DGenerationParams) => void;
-  deleteConfig: (id: string) => void;
+  // Saved configs (legacy multi-arg API)
+  saveConfig: (
+    name: string,
+    prompt: string,
+    negativePrompt: string,
+    mode: 'text-to-3d' | 'image-to-3d',
+    params: Model3DGenerationParams
+  ) => void;
   loadConfigIntoGenerator: (config: SavedModel3DConfig) => void;
 }
 
-export const useModel3DStore = create<Model3DState>((set, get) => ({
+export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   // Parameters
   params: { ...DEFAULT_3D_PARAMS },
   setParams: (newParams) => set((state) => ({
@@ -166,61 +139,16 @@ export const useModel3DStore = create<Model3DState>((set, get) => ({
   selectedModel: null,
   setSelectedModel: (selectedModel) => set({ selectedModel }),
 
-  // View mode
-  viewMode: 'grid',
-  setViewMode: (viewMode) => set({ viewMode }),
+  // Shared slices: display, starring, saved configs
+  ...createGalleryDisplaySlice<Model3DState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
+  ...createStarredSlice<Model3DState>({ storageKey: STORAGE_KEYS.model3d.starredIds })(set, get, api),
+  ...createSavedConfigsSlice<Model3DState, SavedModel3DConfig>({
+    storageKey: STORAGE_KEYS.model3d.savedConfigs,
+  })(set, get, api),
 
-  // Gallery density
-  density: 'comfortable',
-  setDensity: (density) => set({ density }),
-
-  // Starred models
-  starredModelIds: new Set<string>(),
-  toggleStar: (id) => set((state) => {
-    const next = new Set(state.starredModelIds);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return { starredModelIds: next };
-  }),
-  isStarred: (id) => get().starredModelIds.has(id),
-
-  // Prompt templates
-  promptTemplates: loadTemplates(),
-  addPromptTemplate: (template) => {
-    const newTemplate: Model3DPromptTemplate = {
-      ...template,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...get().promptTemplates, newTemplate];
-    set({ promptTemplates: updated });
-    persistTemplates(updated);
-  },
-  deletePromptTemplate: (id) => {
-    const updated = get().promptTemplates.filter((t) => t.id !== id);
-    set({ promptTemplates: updated });
-    persistTemplates(updated);
-  },
-
-  // Saved configs
-  savedConfigs: loadConfigs(),
+  // Legacy public alias over the shared configs slice
   saveConfig: (name, prompt, negativePrompt, mode, params) => {
-    const newConfig: SavedModel3DConfig = {
-      id: crypto.randomUUID(),
-      name,
-      prompt,
-      negativePrompt,
-      mode,
-      params: { ...params },
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...get().savedConfigs, newConfig];
-    set({ savedConfigs: updated });
-    persistConfigs(updated);
-  },
-  deleteConfig: (id) => {
-    const updated = get().savedConfigs.filter((c) => c.id !== id);
-    set({ savedConfigs: updated });
-    persistConfigs(updated);
+    get().addSavedConfig({ name, prompt, negativePrompt, mode, params: { ...params } });
   },
   loadConfigIntoGenerator: (config) => {
     set({

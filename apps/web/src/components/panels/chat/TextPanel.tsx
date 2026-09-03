@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useChatStore, useModelStore, useAppStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from 'lucide-react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { ChatMessageComponent } from '../../ChatMessage.js';

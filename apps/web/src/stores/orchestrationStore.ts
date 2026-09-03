@@ -12,6 +12,11 @@ import type {
   WorkflowRun,
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { exportFilteredActivity as exportActivityToDownload } from '@/lib/services/activityExport';
+import { createOrchestrationUiSlice, type DrawerKind, type OrchestrationUiSlice, type Toast } from './orchestrationUi';
+
+// Re-exported for backward compatibility with existing `@/stores/orchestrationStore` imports
+export type { DrawerKind, Toast };
 
 type CollectionName =
   | 'agents'
@@ -32,22 +37,7 @@ type EntityMap = {
   users: User;
 };
 
-export type DrawerKind =
-  | 'agent'
-  | 'workflow'
-  | 'skill'
-  | 'task'
-  | 'project'
-  | 'integration'
-  | 'quick-create'
-  | null;
-
-export interface Toast {
-  id: string;
-  message: string;
-}
-
-interface OrchestrationState {
+interface OrchestrationState extends OrchestrationUiSlice {
   agents: Agent[];
   workflows: Workflow[];
   workflowRuns: WorkflowRun[];
@@ -60,12 +50,6 @@ interface OrchestrationState {
   summary: DashboardSummary | null;
   isLoading: boolean;
   error: string | null;
-  drawerKind: DrawerKind;
-  drawerEntityId: string | null;
-  commandOpen: boolean;
-  agentChatOpen: boolean;
-  selectedAgentChatId: string | null;
-  toasts: Toast[];
 
   loadAll: () => Promise<void>;
   loadSummary: () => Promise<void>;
@@ -81,93 +65,48 @@ interface OrchestrationState {
   deleteEntity: <K extends CollectionName>(collection: K, id: string) => Promise<void>;
   runWorkflow: (id: string) => Promise<WorkflowRun>;
   runTask: (id: string) => Promise<WorkflowRun>;
-  openDrawer: (kind: DrawerKind, entityId?: string | null) => void;
-  closeDrawer: () => void;
-  setCommandOpen: (open: boolean) => void;
-  setAgentChatOpen: (open: boolean) => void;
-  setSelectedAgentChatId: (id: string | null) => void;
-  pushToast: (message: string) => void;
-  dismissToast: (id: string) => void;
 }
 
-export const useOrchestrationStore = create<OrchestrationState>((set, get) => ({
-  agents: [],
-  workflows: [],
-  workflowRuns: [],
-  skills: [],
-  tasks: [],
-  projects: [],
-  integrations: [],
-  users: [],
-  activity: [],
-  summary: null,
-  isLoading: false,
-  error: null,
-  drawerKind: null,
-  drawerEntityId: null,
-  commandOpen: false,
-  agentChatOpen: false,
-  selectedAgentChatId: null,
-  toasts: [],
+export const useOrchestrationStore = create<OrchestrationState>((set, get) => {
+  // UI slice (drawer/command/agent chat/toasts) with auto-dismiss wired in
+  const uiSlice = createOrchestrationUiSlice<OrchestrationState>({
+    scheduleToastDismiss: (id) => window.setTimeout(() => get().dismissToast(id), 2600),
+  })(set);
 
-  loadFilteredActivity: async (params) => {
-    set({ isLoading: true, error: null });
-    try {
-      const query = new URLSearchParams();
-      Object.entries(params).forEach(([key, value]) => {
-        if (value) query.set(key, value);
-      });
-      const activity = await api<ActivityEvent[]>(`/api/activity?${query.toString()}`);
-      set({ activity, isLoading: false });
-      return activity;
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Failed to load activity', isLoading: false });
-      return [];
-    }
-  },
+  return {
+    agents: [],
+    workflows: [],
+    workflowRuns: [],
+    skills: [],
+    tasks: [],
+    projects: [],
+    integrations: [],
+    users: [],
+    activity: [],
+    summary: null,
+    isLoading: false,
+    error: null,
 
-  exportFilteredActivity: async (params, format) => {
-    const query = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value) query.set(key, value);
-    });
-    const activity = await api<ActivityEvent[]>(`/api/activity?${query.toString()}`);
-    const blob = new Blob(
-      [
-        format === 'json'
-          ? JSON.stringify(activity, null, 2)
-          : [
-              'id,type,title,message,tone,projectId,userId,workspaceId,createdAt,costAmount,costCurrency,flagKey,flagVariation',
-              ...activity.map((e) =>
-                [
-                  e.id,
-                  e.type,
-                  (e.title ?? '').replace(/\n/g, ' '),
-                  (e.message ?? '').replace(/\n/g, ' '),
-                  e.tone,
-                  e.projectId ?? '',
-                  e.userId ?? '',
-                  e.workspaceId ?? '',
-                  e.createdAt ?? '',
-                  e.cost?.amount ?? '',
-                  e.cost?.currency ?? 'USD',
-                  e.flagKey ?? '',
-                  e.flagVariation ?? '',
-                ].join(',')
-              ),
-            ].join('\n'),
-      ],
-      { type: format === 'json' ? 'application/json' : 'text/csv' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `activity-export-${new Date().toISOString()}.${format}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  },
+    // UI state + actions via the shared slice
+    ...uiSlice,
+
+    loadFilteredActivity: async (params) => {
+      set({ isLoading: true, error: null });
+      try {
+        const query = new URLSearchParams();
+        Object.entries(params).forEach(([key, value]) => {
+          if (value) query.set(key, value);
+        });
+        const activity = await api<ActivityEvent[]>(`/api/activity?${query.toString()}`);
+        set({ activity, isLoading: false });
+        return activity;
+      } catch (error) {
+        set({ error: error instanceof Error ? error.message : 'Failed to load activity', isLoading: false });
+        return [];
+      }
+    },
+
+    exportFilteredActivity: (params, format) => exportActivityToDownload(params, format),
 
   loadAll: async () => {
     set({ isLoading: true, error: null });
@@ -283,21 +222,5 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => ({
     get().pushToast(`${run.workflowName} ${run.status}`);
     return run;
   },
-
-  openDrawer: (kind, entityId = null) => set({ drawerKind: kind, drawerEntityId: entityId }),
-  closeDrawer: () => set({ drawerKind: null, drawerEntityId: null }),
-  setCommandOpen: (open) => set({ commandOpen: open }),
-  setAgentChatOpen: (open) => set({ agentChatOpen: open }),
-  setSelectedAgentChatId: (id) => set({ selectedAgentChatId: id }),
-
-  pushToast: (message) => {
-    const id = crypto.randomUUID();
-    set((state) => ({ toasts: [...state.toasts, { id, message }] }));
-    window.setTimeout(() => get().dismissToast(id), 2600);
-  },
-
-  dismissToast: (id) =>
-    set((state) => ({
-      toasts: state.toasts.filter((toast) => toast.id !== id),
-    })),
-}));
+  };
+});

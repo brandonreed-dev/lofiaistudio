@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Project, ProjectNode, ProjectNodeType, ProjectEdge, RuntimeStatus } from '@lofiaistudio/shared';
 import type { EnvironmentConfig, ContainerConfig, RepoConfig, DatabaseConfig, VectorStoreConfig, ServiceConfig, WorkflowRefConfig, AgentRefConfig, DeploymentConfig, EndpointConfig, SecretsConfig } from '@lofiaistudio/shared';
 import {

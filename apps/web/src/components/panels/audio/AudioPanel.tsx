@@ -1,7 +1,7 @@
 ﻿import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
 import type { AudioModel } from '@lofiaistudio/shared';
 import { convertBlobToWav } from './audioEncoding';
-import { useAudioStore, type AudioResult, type SortOption, type Density } from '@/stores/audio';
+import { useAudioStore, type AudioResult, type SortOption, type Density } from '@/stores/audioStore';
 import { useModelStore, useAppStore } from '@/stores';
 import { Field, SubTab } from '../panelPrimitives';
 import {
@@ -68,10 +68,10 @@ export function AudioPanel() {
     starredIds,
     toggleStar,
     isStarred,
-    imageTags,
-    addTagToResult,
-    removeTagFromResult,
-    getResultTags,
+    tags,
+    addTag,
+    removeTag,
+    getTags,
     searchQuery,
     setSearchQuery,
     sortBy,
@@ -387,14 +387,14 @@ export function AudioPanel() {
   const handleAddTag = () => {
     if (!selectedResult || !tagInput.trim()) return;
     const id = selectedResult.type === 'transcription' ? selectedResult.data.id : selectedResult.data.id;
-    addTagToResult(id, tagInput.trim());
+    addTag(id, tagInput.trim());
     setTagInput('');
   };
 
   const handleRemoveTag = (tag: string) => {
     if (!selectedResult) return;
     const id = selectedResult.type === 'transcription' ? selectedResult.data.id : selectedResult.data.id;
-    removeTagFromResult(id, tag);
+    removeTag(id, tag);
   };
 
   const handleExportMetadata = () => {
@@ -413,7 +413,7 @@ export function AudioPanel() {
         ...(r.type === 'transcription'
           ? { text: r.data.text, duration: r.data.duration, language: r.data.language, audioFileName: r.data.audioFileName }
           : { text: r.data.text, duration: r.data.duration, voice: r.data.voice }),
-        tags: getResultTags(id),
+        tags: getTags(id),
         starred: isStarred(id),
         timestamp: r.data.timestamp,
       };
@@ -455,7 +455,7 @@ export function AudioPanel() {
         const text = r.type === 'transcription' ? r.data.text : r.data.text;
         return text.toLowerCase().includes(q) ||
           (r.type === 'transcription' ? r.data.audioFileName : r.data.voice).toLowerCase().includes(q) ||
-          getResultTags(r.type === 'transcription' ? r.data.id : r.data.id).some((t) => t.includes(q));
+          getTags(r.type === 'transcription' ? r.data.id : r.data.id).some((t) => t.includes(q));
       });
     }
     result.sort((a, b) => {
@@ -1097,9 +1097,9 @@ export function AudioPanel() {
                       <div className="orch-row-sub">
                         {duration.toFixed(1)}s · {isTranscription ? r.data.audioFileName : r.data.voice}
                       </div>
-                      {getResultTags(id).length > 0 && (
+                      {getTags(id).length > 0 && (
                         <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-                          {getResultTags(id).map((tag) => (
+                          {getTags(id).map((tag) => (
                             <span key={tag} className="orch-chip" style={{ fontSize: 10 }}>{tag}</span>
                           ))}
                         </div>
@@ -1170,7 +1170,7 @@ export function AudioPanel() {
                 {/* Tags */}
                 <Field label="Tags">
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-                    {getResultTags(selectedResult.type === 'transcription' ? selectedResult.data.id : selectedResult.data.id).map((tag) => (
+                    {getTags(selectedResult.type === 'transcription' ? selectedResult.data.id : selectedResult.data.id).map((tag) => (
                       <span key={tag} className="orch-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px' }}>
                         {tag}
                         <button

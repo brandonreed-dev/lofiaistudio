@@ -1,0 +1,36 @@
+/**
+ * Central registry of every localStorage key used by store persistence.
+ *
+ * ⚠️ Existing key strings are load-bearing: users have data stored under them.
+ * Never rename a key without writing a migration.
+ */
+export const STORAGE_KEYS = {
+  audio: {
+    history: 'localai-audio-history',
+    starredIds: 'localai-audio-starredIds',
+    tags: 'localai-audio-tags',
+    savedConfigs: 'localai-audio-savedConfigs',
+    promptTemplates: 'localai-audio-promptTemplates',
+  },
+  video: {
+    history: 'localai-video-history',
+    starredIds: 'localai-video-starredIds',
+    tags: 'localai-video-tags',
+    savedConfigs: 'localai-video-savedConfigs',
+    promptTemplates: 'localai-video-promptTemplates',
+  },
+  image: {
+    savedConfigs: 'localai-image-configs',
+    promptTemplates: 'localai-prompt-templates',
+    tags: 'localai-image-tags',
+    starredIds: 'localai-image-starredIds',
+  },
+  model3d: {
+    savedConfigs: 'localai-model3d-configs',
+    promptTemplates: 'localai-model3d-templates',
+    starredIds: 'localai-model3d-starredIds',
+  },
+  code: {
+    openPaths: 'localai-code-open-paths',
+  },
+} as const;

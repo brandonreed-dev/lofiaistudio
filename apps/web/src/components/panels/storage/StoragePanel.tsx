@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { useStorageStore, StorageFileInfo } from '@/stores/storage';
+import { useStorageStore, StorageFileInfo } from '@/stores/storageStore';
 import {
   HardDrive,
   Folder,
@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { Field, useAppDialog } from '../panelPrimitives';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B';

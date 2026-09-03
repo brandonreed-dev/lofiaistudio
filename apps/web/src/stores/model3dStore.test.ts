@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useModel3DStore } from './model3d';
+import { useModel3DStore } from './model3dStore';
 
 function makeModel(id: string) {
   return {

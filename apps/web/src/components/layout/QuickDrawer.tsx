@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useModelStore } from '@/stores';
-import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestration';
+import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
 import type { Agent, Integration, Project, Skill, TaskSchedule, Workflow as WorkflowEntity } from '@lofiaistudio/shared';
 import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from './constants';
 

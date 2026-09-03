@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill, Workflow as WorkflowType, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
 import { convertComfyUI, convertN8N } from '@lofiaistudio/shared';
 import {

@@ -1,9 +1,21 @@
 import { create } from 'zustand';
 import type { ImageGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
-import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import {
+  createGalleryDisplaySlice,
+  createPromptTemplatesSlice,
+  createSavedConfigsSlice,
+  createStarredSlice,
+  createTaggingSlice,
+  STORAGE_KEYS,
+  type GalleryDisplaySlice,
+  type PromptTemplatesSlice,
+  type SavedConfigsSlice,
+  type StarredSlice,
+  type TaggingSlice,
+} from './shared';
 
-interface GeneratedImage {
+export interface GeneratedImage {
   id: string;
   url: string;
   prompt: string;
@@ -60,94 +72,74 @@ export const PRESET_CONFIGS: PresetConfig[] = [
   { id: 'anime-style', name: 'Anime Style', label: 'Anime', params: { steps: 22, cfgScale: 7, sampler: 'dpmpp_2m_sde', scheduler: 'karras', batchSize: 1 } },
 ];
 
+export type ImageSortOption =
+  | 'newest'
+  | 'oldest'
+  | 'seed-asc'
+  | 'seed-desc'
+  | 'resolution-asc'
+  | 'resolution-desc'
+  | 'steps-asc'
+  | 'steps-desc';
+
+/** @legacy alias kept for existing panel imports */
+export type SortOption = ImageSortOption;
+
+/** @legacy alias re-exported from shared */
 export type Density = 'compact' | 'comfortable' | 'spacious';
 
-const CONFIGS_STORAGE_KEY = 'localai-image-configs';
-const TEMPLATES_STORAGE_KEY = 'localai-prompt-templates';
-const TAGS_STORAGE_KEY = 'localai-image-tags';
-
-function loadConfigs(): SavedImageConfig[] {
-  return readJsonStorage<SavedImageConfig[]>(CONFIGS_STORAGE_KEY, []);
-}
-
-function persistConfigs(configs: SavedImageConfig[]) {
-  writeJsonStorage(CONFIGS_STORAGE_KEY, configs);
-}
-
-function loadTemplates(): PromptTemplate[] {
-  return readJsonStorage<PromptTemplate[]>(TEMPLATES_STORAGE_KEY, []);
-}
-
-function persistTemplates(templates: PromptTemplate[]) {
-  writeJsonStorage(TEMPLATES_STORAGE_KEY, templates);
-}
-
-function loadTags(): Record<string, string[]> {
-  return readJsonStorage<Record<string, string[]>>(TAGS_STORAGE_KEY, {});
-}
-
-function persistTags(tags: Record<string, string[]>) {
-  writeJsonStorage(TAGS_STORAGE_KEY, tags);
-}
-
-export type SortOption = 'newest' | 'oldest' | 'seed-asc' | 'seed-desc' | 'resolution-asc' | 'resolution-desc' | 'steps-asc' | 'steps-desc';
-
-interface ImageState {
+interface ImageState
+  extends GalleryDisplaySlice<'grid' | 'single'>,
+    StarredSlice,
+    TaggingSlice,
+    PromptTemplatesSlice<PromptTemplate>,
+    SavedConfigsSlice<SavedImageConfig> {
   // Parameters
   params: ImageGenerationParams;
   setParams: (params: Partial<ImageGenerationParams>) => void;
-  
+
   // Prompts
   prompt: string;
   setPrompt: (prompt: string) => void;
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
-  
+
   // Mode
   mode: 'text-to-image' | 'image-to-image';
   setMode: (mode: 'text-to-image' | 'image-to-image') => void;
-  
+
   // Reference image for img2img
   referenceImage: string | null;
   setReferenceImage: (image: string | null) => void;
   referenceImageFile: File | null;
   setReferenceImageFile: (file: File | null) => void;
-  
+
   // Generation state
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
-  
+
   // Generated images
   images: GeneratedImage[];
   addImages: (images: GeneratedImage[]) => void;
   clearImages: () => void;
-  
+
   // Selected image for viewing
   selectedImage: GeneratedImage | null;
   setSelectedImage: (image: GeneratedImage | null) => void;
-  
-  // Gallery view
-  viewMode: 'grid' | 'single';
-  setViewMode: (mode: 'grid' | 'single') => void;
-  density: Density;
-  setDensity: (density: Density) => void;
 
-  // Starred images
-  starredImageIds: Set<string>;
-  toggleStar: (id: string) => void;
-  isStarred: (id: string) => boolean;
-  
-  // Prompt templates
-  promptTemplates: PromptTemplate[];
+  // Legacy public alias over the shared templates slice
   addPromptTemplate: (template: Omit<PromptTemplate, 'id' | 'createdAt'>) => void;
-  deletePromptTemplate: (id: string) => void;
-  
-  // Image tags
-  imageTags: Record<string, string[]>;
-  addTagToImage: (imageId: string, tag: string) => void;
-  removeTagFromImage: (imageId: string, tag: string) => void;
-  getImageTags: (imageId: string) => string[];
-  
+
+  // Saved configs (legacy multi-arg API)
+  saveConfig: (
+    name: string,
+    prompt: string,
+    negativePrompt: string,
+    mode: 'text-to-image' | 'image-to-image',
+    params: ImageGenerationParams
+  ) => void;
+  loadConfigIntoGenerator: (config: SavedImageConfig) => void;
+
   // Workflow integration
   selectedWorkflowId: string | null;
   setSelectedWorkflowId: (id: string | null) => void;
@@ -157,134 +149,66 @@ interface ImageState {
   workflowPresets: { id: string; name: string; workflowId: string; params: Partial<ImageGenerationParams>; overrides: Record<string, unknown> }[];
   addWorkflowPreset: (preset: { name: string; workflowId: string; params: Partial<ImageGenerationParams>; overrides: Record<string, unknown> }) => void;
   deleteWorkflowPreset: (id: string) => void;
-  
-  // Saved configs
-  savedConfigs: SavedImageConfig[];
-  saveConfig: (name: string, prompt: string, negativePrompt: string, mode: 'text-to-image' | 'image-to-image', params: ImageGenerationParams) => void;
-  deleteConfig: (id: string) => void;
-  loadConfigIntoGenerator: (config: SavedImageConfig) => void;
 }
 
-export const useImageStore = create<ImageState>((set, get) => ({
+export const useImageStore = create<ImageState>()((set, get, api) => ({
   // Parameters
   params: DEFAULT_IMAGE_PARAMS,
   setParams: (newParams) => set((state) => ({
     params: { ...state.params, ...newParams }
   })),
-  
+
   // Prompts
   prompt: '',
   setPrompt: (prompt) => set({ prompt }),
   negativePrompt: '',
   setNegativePrompt: (negativePrompt) => set({ negativePrompt }),
-  
+
   // Mode
   mode: 'text-to-image',
   setMode: (mode) => set({ mode }),
-  
+
   // Reference image
   referenceImage: null,
   setReferenceImage: (referenceImage) => set({ referenceImage }),
   referenceImageFile: null,
   setReferenceImageFile: (referenceImageFile) => set({ referenceImageFile }),
-  
+
   // Generation state
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
-  
+
   // Generated images
   images: [],
   addImages: (newImages) => set((state) => ({
     images: [...newImages, ...state.images]
   })),
   clearImages: () => set({ images: [], selectedImage: null }),
-  
+
   // Selected image
   selectedImage: null,
   setSelectedImage: (selectedImage) => set({ selectedImage }),
-  
-  // View mode
-  viewMode: 'grid',
-  setViewMode: (viewMode) => set({ viewMode }),
-  
-  // Gallery density
-  density: 'comfortable',
-  setDensity: (density) => set({ density }),
-  
-  // Starred images
-  starredImageIds: new Set<string>(),
-  toggleStar: (id) => set((state) => {
-    const next = new Set(state.starredImageIds);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return { starredImageIds: next };
-  }),
-  isStarred: (id) => get().starredImageIds.has(id),
-  
-  // Prompt templates
-  promptTemplates: loadTemplates(),
+
+  // Shared slices: gallery display, starring, tagging, templates, saved configs
+  ...createGalleryDisplaySlice<ImageState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
+  ...createStarredSlice<ImageState>({ storageKey: STORAGE_KEYS.image.starredIds })(set, get, api),
+  ...createTaggingSlice<ImageState>({
+    storageKey: STORAGE_KEYS.image.tags,
+    normalize: (tag) => tag.trim().toLowerCase(),
+  })(set, get, api),
+  ...createPromptTemplatesSlice<ImageState, PromptTemplate>({
+    storageKey: STORAGE_KEYS.image.promptTemplates,
+  })(set, get, api),
+  ...createSavedConfigsSlice<ImageState, SavedImageConfig>({
+    storageKey: STORAGE_KEYS.image.savedConfigs,
+  })(set, get, api),
+
+  // Legacy public aliases over the shared slices
   addPromptTemplate: (template) => {
-    const newTemplate: PromptTemplate = {
-      ...template,
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...get().promptTemplates, newTemplate];
-    set({ promptTemplates: updated });
-    persistTemplates(updated);
+    get().addTemplate(template);
   },
-  deletePromptTemplate: (id) => {
-    const updated = get().promptTemplates.filter((t) => t.id !== id);
-    set({ promptTemplates: updated });
-    persistTemplates(updated);
-  },
-  
-  // Image tags
-  imageTags: loadTags(),
-  addTagToImage: (imageId, tag) => {
-    const trimmed = tag.trim().toLowerCase();
-    if (!trimmed) return;
-    set((state) => {
-      const existing = state.imageTags[imageId] || [];
-      if (existing.includes(trimmed)) return state;
-      return { imageTags: { ...state.imageTags, [imageId]: [...existing, trimmed] } };
-    });
-    persistTags(get().imageTags);
-  },
-  removeTagFromImage: (imageId, tag) => {
-    const trimmed = tag.trim().toLowerCase();
-    set((state) => {
-      const existing = state.imageTags[imageId] || [];
-      const next = existing.filter((t) => t !== trimmed);
-      if (next.length === 0) {
-        const { [imageId]: _, ...rest } = state.imageTags;
-        return { imageTags: rest };
-      }
-      return { imageTags: { ...state.imageTags, [imageId]: next } };
-    });
-    persistTags(get().imageTags);
-  },
-  getImageTags: (imageId) => get().imageTags[imageId] || [],
-  
-  // Saved configs
-  savedConfigs: loadConfigs(),
   saveConfig: (name, prompt, negativePrompt, mode, params) => {
-    const newConfig: SavedImageConfig = {
-      id: crypto.randomUUID(),
-      name,
-      prompt,
-      negativePrompt,
-      mode,
-      params: { ...params },
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...get().savedConfigs, newConfig];
-    set({ savedConfigs: updated });
-    persistConfigs(updated);
-  },
-  deleteConfig: (id) => {
-    const updated = get().savedConfigs.filter((c) => c.id !== id);
-    set({ savedConfigs: updated });
-    persistConfigs(updated);
+    get().addSavedConfig({ name, prompt, negativePrompt, mode, params: { ...params } });
   },
   loadConfigIntoGenerator: (config) => {
     set({
@@ -294,7 +218,7 @@ export const useImageStore = create<ImageState>((set, get) => ({
       params: { ...config.params },
     });
   },
-  
+
   // Workflow integration
   selectedWorkflowId: null,
   setSelectedWorkflowId: (selectedWorkflowId) => set({ selectedWorkflowId }),

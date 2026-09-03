@@ -13,7 +13,7 @@ const closeDrawer = vi.fn();
 const mockOrchestration = vi.fn();
 const mockModelStore = vi.fn();
 
-vi.mock('@/stores/orchestration', () => ({
+vi.mock('@/stores/orchestrationStore', () => ({
   useOrchestrationStore: (selector?: (state: unknown) => unknown) => mockOrchestration(selector),
 }));
 

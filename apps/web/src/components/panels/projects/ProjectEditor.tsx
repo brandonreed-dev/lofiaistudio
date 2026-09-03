@@ -1,5 +1,5 @@
 import React from 'react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
 import {
   ReactFlowProvider,

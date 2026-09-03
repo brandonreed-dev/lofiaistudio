@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useModel3DStore, MODEL3D_PRESET_CONFIGS, type Model3DDensity } from '@/stores/model3d';
+import { useModel3DStore, MODEL3D_PRESET_CONFIGS, type Model3DDensity } from '@/stores/model3dStore';
 import { useModelStore, useAppStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import {
   Box, Sparkles, RefreshCw, Settings, Upload, Download, Trash2, Save, X, Star,
   SlidersHorizontal, Grid3X3, ZoomIn, FileDown,

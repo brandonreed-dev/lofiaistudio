@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { WorkflowVersion } from '@lofiaistudio/shared';
 import { Clock, Plus, Save } from 'lucide-react';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Field } from '../panelPrimitives';
 
 /** Version-history view for a single workflow: list, snapshot, restore. */

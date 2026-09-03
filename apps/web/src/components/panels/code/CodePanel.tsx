@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { FileText, Folder, FolderOpen, FileInput, Save, Trash2, X, RefreshCw } from 'lucide-react';
-import { useNeovimStore, getOpenBufferPaths } from '@/stores/code';
-import type { CodeFileNode } from '@/stores/code';
-import { useOrchestrationStore } from '@/stores/orchestration';
+import { useCodeStore, getOpenBufferPaths } from '@/stores/codeStore';
+import type { CodeFileNode } from '@/stores/codeStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { EmptyState, useAppDialog, formatBytes } from '../panelPrimitives';
 
 function EntryRow({ entry, cwd, onDir, onFile }: {
@@ -26,7 +26,7 @@ function EntryRow({ entry, cwd, onDir, onFile }: {
 }
 
 export function CodePanel() {
-  const store = useNeovimStore();
+  const store = useCodeStore();
   const { connected, root, cwd, entries, buffers, activeBufferId, mode, cursor, lastError, loadWorkspace, setWorkspace, openFile, newFile, updateBuffer, saveBuffer, saveAll, closeBuffer, deleteFile, setActiveBuffer, setCursor, } = store;
   const { pushToast } = useOrchestrationStore();
   const dialog = useAppDialog();
@@ -41,7 +41,7 @@ export function CodePanel() {
   useEffect(() => {
     if (!connected) return;
     // Restore previously opened buffers after a hard refresh.
-    const open = new Set(useNeovimStore.getState().buffers.map((b) => b.path));
+    const open = new Set(useCodeStore.getState().buffers.map((b) => b.path));
     for (const path of getOpenBufferPaths()) {
     if (!open.has(path)) void openFile(path);
     }
