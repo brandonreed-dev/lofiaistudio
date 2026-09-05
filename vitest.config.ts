@@ -3,15 +3,22 @@ import { resolve } from 'path';
 
 export default defineConfig({
   test: {
-    globals: true,
-    environment: 'node',
+        globals: true,
+    environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: [
       'apps/**/*.{test,spec}.{ts,tsx}',
       'apps/**/src/**/*.{test,spec}.{ts,tsx}',
       'packages/**/*.{test,spec}.ts'
     ],
-    exclude: ['**/dist/**', '**/node_modules/**'],
+        exclude: [
+      '**/dist/**',
+      '**/node_modules/**',
+      // Playwright E2E smoke tests live under src/test/smoke and use the
+      // @playwright/test runner, not vitest. Exclude them so `npm test`
+      // stays green; run these separately with Playwright.
+      '**/test/smoke/**',
+    ],
     coverage: {
       reporter: ['text', 'json', 'html'],
       exclude: ['node_modules/', 'apps/**/test/**'],

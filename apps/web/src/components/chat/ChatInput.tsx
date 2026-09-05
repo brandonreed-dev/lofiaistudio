@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
+import { filterAgents, parseMention } from './chatInputHelpers';
 import { Popover, PopoverItem } from '@/components/ui/popover';
 import { Avatar } from '@/components/ui/avatar';
 
@@ -75,7 +76,7 @@ export function ChatInput({
     if (showMentions && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       setMentionIndex(prev => {
-        const filtered = getFilteredAgents();
+        const filtered = filterAgents(agents, mentionQuery);
         if (e.key === 'ArrowUp') return Math.max(0, prev - 1);
         return Math.min(filtered.length - 1, prev + 1);
       });
@@ -106,22 +107,17 @@ export function ChatInput({
     }
   };
 
-  const handleInput = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const handleInput = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newValue = e.target.value;
     onChange(newValue);
 
-    // Check if we're in a mention
+    // @mention detection: active when the cursor sits in an un-completed `@query`.
     const cursorPos = e.target.selectionStart || 0;
-    const beforeCursor = newValue.slice(0, cursorPos);
-    const atMatch = beforeCursor.lastIndexOf('@');
-
-    if (atMatch >= 0 && !beforeCursor.slice(atMatch).includes(' ')) {
-      const query = beforeCursor.slice(atMatch + 1);
+    const mention = parseMention(newValue, cursorPos);
+    if (mention) {
       setShowMentions(true);
-      setMentionQuery(query);
+      setMentionQuery(mention.query);
       setMentionIndex(0);
-    } else if (atMatch >= 0 && beforeCursor.slice(atMatch).includes(' ')) {
-      setShowMentions(false);
     } else if (newValue === '/') {
       setShowCommands(true);
       setMentionIndex(0);
@@ -130,17 +126,7 @@ export function ChatInput({
     }
   }, [onChange]);
 
-  const getFilteredAgents = useCallback(() => {
-    if (!mentionQuery) return agents;
-    const q = mentionQuery.toLowerCase();
-    return agents.filter(
-      a => a.name.toLowerCase().includes(q) ||
-           a.role.toLowerCase().includes(q) ||
-           a.model.toLowerCase().includes(q)
-    );
-  }, [agents, mentionQuery]);
-
-  const selectAgent = useCallback((agent: Agent) => {
+    const selectAgent = useCallback((agent: Agent) => {
     const cursorPos = inputRef.current?.selectionStart || 0;
     const beforeCursor = value.slice(0, cursorPos);
     const atIndex = beforeCursor.lastIndexOf('@');
@@ -175,9 +161,9 @@ export function ChatInput({
   return (
     <div className="orch-card" style={{ padding: 14, position: 'relative' }}>
       {/* Mention popover */}
-      {showMentions && getFilteredAgents().length > 0 && (
+      {showMentions && filterAgents(agents, mentionQuery).length > 0 && (
         <Popover>
-          {getFilteredAgents().map((agent, i) => (
+          {filterAgents(agents, mentionQuery).map((agent, i) => (
             <PopoverItem
               key={agent.id}
               selected={i === mentionIndex}

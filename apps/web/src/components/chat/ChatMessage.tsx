@@ -7,6 +7,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { ToolCallIndicator } from '@/components/ui/tool-call-indicator';
 import { ReactionBar } from '@/components/ui/reaction-bar';
 import { formatTime } from '@/lib/format';
+import { extractCodeBlocks } from './chatHelpers';
+
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -18,18 +20,6 @@ interface ChatMessageProps {
   onReact?: (messageId: string, emoji: string) => void;
   isLast?: boolean;
   ttsModelId?: string | null;
-}
-
-
-// Extract code blocks from markdown text
-function extractCodeBlocks(text: string): Array<{ lang: string; code: string; start: number; end: number }> {
-  const blocks: Array<{ lang: string; code: string; start: number; end: number }> = [];
-  const regex = /```(\w+)?\n?([\s\S]*?)```/g;
-  let m: RegExpExecArray | null;
-  while ((m = regex.exec(text)) !== null) {
-    blocks.push({ lang: m[1] || '', code: m[2].replace(/\n$/, ''), start: m.index, end: m.index + m[0].length });
-  }
-  return blocks;
 }
 
 export function ChatMessage({
