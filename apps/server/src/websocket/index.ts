@@ -1,5 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
+import type { IncomingMessage } from 'http';
 import type { AdapterRegistry } from '../adapters/index.js';
 import type { TextAdapter } from '../adapters/base.js';
 import { OllamaAdapter } from '../adapters/ollama.js';
@@ -7,6 +8,8 @@ import { handleChatMessage } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { GroupChatServerRequest } from '@lofiaistudio/shared';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
+import { isAuthEnabled } from '../services/auth/index.js';
+import { getSessionByToken } from '../services/auth/index.js';
 
 /**
  * Resolve the text adapter that should serve a chat request for `modelId`.
@@ -18,6 +21,15 @@ async function resolveTextAdapter(adapterRegistry: AdapterRegistry, modelId: str
   if (!match || match.model.modality !== 'text') return undefined;
   if (!match.adapter.isConnected()) return undefined;
   return match.adapter as TextAdapter;
+}
+
+/** Extract the `?token=` query param from the WebSocket upgrade request. */
+function tokenFromRequest(req: IncomingMessage): string | undefined {
+  const url = req.url ?? '';
+  const queryIndex = url.indexOf('?');
+  if (queryIndex === -1) return undefined;
+  const params = new URLSearchParams(url.slice(queryIndex + 1));
+  return params.get('token') ?? undefined;
 }
 
 export function createWebSocketServer(server: ReturnType<typeof createServer>, adapterRegistry: AdapterRegistry, port: string | number) {
@@ -35,7 +47,17 @@ export function createWebSocketServer(server: ReturnType<typeof createServer>, a
     }
   });
 
-  wss.on('connection', (ws: WebSocket) => {
+  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    // Accounts & auth (v0.2.0): when the app is in auth-enforced mode, every
+    // WebSocket client must present a valid session token via `?token=`.
+    if (isAuthEnabled()) {
+      const session = tokenFromRequest(req) ? getSessionByToken(tokenFromRequest(req)) : undefined;
+      if (!session) {
+        ws.close(1008, 'Unauthorized: missing or invalid session token');
+        return;
+      }
+    }
+
     console.log('WebSocket client connected');
 
     // Bring new clients up to speed with the current download state.

@@ -1,15 +1,12 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Router } from 'express';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { createApiRouteHelpers } from '../routes/api/context.js';
-import { registerApiRoutes } from '../routes/api/registerApiRoutes.js';
-import { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } from '../test-utils/sharedTestLoaders.js';
+import { createCodeRouter } from '../routes/api/code.js';
 
-describe('Code editor API integration (registerApiRoutes)', () => {
+describe('Code editor API integration (createCodeRouter)', () => {
   let app: express.Express;
   let root: string;
 
@@ -20,24 +17,7 @@ describe('Code editor API integration (registerApiRoutes)', () => {
 
     app = express();
     app.use(express.json());
-
-    const router = Router();
-    const helpers = createApiRouteHelpers(router);
-
-    const fakeAdapter = makeFakeTextAdapter();
-    const fakeRegistry = makeFakeAdapterRegistry(fakeAdapter);
-
-    const context = {
-      router,
-      adapterRegistry: fakeRegistry,
-      ...helpers,
-      runWorkflow: async () => ({ id: 'wf', trigger: 'test', status: 'completed' }),
-      getAudioModel: async () => undefined,
-      getVideoModel: async () => undefined,
-    } as any;
-
-    registerApiRoutes(context, { loadShared: testLoadShared, codeWorkspaceRoot: root });
-    app.use('/api', router);
+    app.use('/api/code', createCodeRouter(root));
   });
 
   afterAll(() => {
@@ -78,11 +58,11 @@ describe('Code editor API integration (registerApiRoutes)', () => {
     await request(app).get('/api/code/file?path=a/b/code.txt').expect(404);
   });
 
-  it('rejects binary content and oversize files', async () => {
+  it('rejects binary content and missing files', async () => {
     writeFileSync(join(root, 'binary.bin'), Buffer.from([0, 1, 2, 3]));
     await request(app).get('/api/code/file?path=binary.bin').expect(415);
 
-        await request(app).get('/api/code/file?path=missing.txt').expect(404);
+    await request(app).get('/api/code/file?path=missing.txt').expect(404);
   });
 
   it('renames a file and reflects the change on disk', async () => {

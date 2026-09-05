@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
-import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
+import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ function PanelLoading() {
 export function Layout() {
   const navigate = useNavigate();
   const { executionMode } = useAppStore();
+  const { user, logout } = useAuthStore();
   const {
     agents,
     workflows,
@@ -94,6 +96,17 @@ export function Layout() {
     ? agents.find((agent) => agent.id === selectedAgentChatId) ?? null
     : null;
   const defaultAgent = agents.find((agent) => agent.id === 'agent-jayne') ?? agents[0] ?? null;
+  // Admin surfaces (accounts/roles/orgs) are hidden for non-admin roles once auth is set up.
+  const isAdmin = user ? (user.role === 'owner' || user.role === 'admin') : true;
+  const ADMIN_VIEWS = new Set<View>(['users', 'roles', 'organizations']);
+  const navGroups = NAV
+    .map((group) => (isAdmin ? group : { ...group, items: group.items.filter((item) => !ADMIN_VIEWS.has(item.view)) }))
+    .filter((group) => group.items.length > 0);
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
   const chatParticipant: ChatParticipant | null = selectedChatAgent ?? defaultAgent
     ? {
         kind: 'agent',
@@ -126,19 +139,26 @@ export function Layout() {
           </div>
         </div>
         
-        <button
-          className="orch-ws"
-          onClick={() => navigate(pathForView('users'))}
-        >
-          <div className="orch-ws-avatar">B</div>
+        <div className="orch-ws">
+          <div className="orch-ws-avatar">{user ? user.name.trim().charAt(0).toUpperCase() : 'B'}</div>
           <div className="orch-ws-info">
-            <div className="ws-name" style={{ textAlign: 'left' }}>Brandon's Studio</div>
+            <div className="ws-name" style={{ textAlign: 'left' }}>{user ? user.name : "Brandon's Studio"}</div>
             <div className="ws-mode">{executionMode === 'local' ? 'Local Only' : 'Cloud Enabled'}</div>
           </div>
-        </button>
+          {user && (
+            <button
+              className="orch-icon-btn"
+              title="Sign out"
+              style={{ marginLeft: 'auto' }}
+              onClick={(e) => { e.stopPropagation(); void handleSignOut(); }}
+            >
+              <LogOut size={14} />
+            </button>
+          )}
+        </div>
 
         <nav className="orch-nav">
-          {NAV.map((group) => (
+          {navGroups.map((group) => (
             <div className="orch-nav-section" key={group.title}>
               <div className="orch-nav-section-title">{group.title}</div>
               {group.items.map((item) => {

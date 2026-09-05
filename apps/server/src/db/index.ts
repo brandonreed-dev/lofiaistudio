@@ -42,6 +42,7 @@ interface Database {
   organizations: Record<string, unknown>[];
   organizationMembers: Record<string, unknown>[];
   users: Record<string, unknown>[];
+  sessions: Record<string, unknown>[];
 }
 
 const defaultDatabase: Database = {
@@ -72,6 +73,7 @@ const defaultDatabase: Database = {
   organizations: [],
   organizationMembers: [],
   users: [],
+  sessions: [],
 };
 
 type CollectionName =
@@ -96,7 +98,8 @@ type CollectionName =
   | 'emailTags'
   | 'organizations'
   | 'organizationMembers'
-  | 'users';
+  | 'users'
+  | 'sessions';
 
 function loadDatabase(): Database {
   try {

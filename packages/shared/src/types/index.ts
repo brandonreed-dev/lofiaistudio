@@ -18,5 +18,6 @@ export * from './integrations.js';
 export * from './inbox.js';
 export * from './users.js';
 export * from './organizations.js';
+export * from './auth.js';
 export * from './webhooks.js';
 export * from './dashboard.js';

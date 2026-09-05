@@ -7,9 +7,14 @@ import { createWorkflowComfyUIRouter } from './api/workflowComfyUI.js';
 import { createStorageRouter } from './api/storage.js';
 import { createChatRouter, createFolderRouter } from './api/chat.js';
 import { createCloudProvidersRouter } from './api/cloudProviders.js';
+import { createAuthRouter } from './api/auth.js';
+import { createCodeRouter } from './api/code.js';
+import { createOrganizationsRouter } from './api/organizations.js';
+import { createUsersRouter } from './api/users.js';
+import { requireAuth, requireRole } from './api/authMiddleware.js';
 import { createCloudAdapterRegistry } from '../adapters/cloud/index.js';
 import { decrypt } from './api/cloudProviders.js';
-import { dbOperations } from '../db/index.js';
+import { dbOperations, CONFIG_DIR } from '../db/index.js';
 import { join } from 'path';
 import { homedir } from 'os';
 import { existsSync } from 'fs';
@@ -53,6 +58,21 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
     ...helpers,
     ...workflowServices,
   });
+
+  // Accounts & auth routes (status / register / login / logout / me / password)
+  router.use('/auth', createAuthRouter());
+
+  // Code editor workspace routes (self-contained module, own root resolution)
+  router.use('/code', createCodeRouter(join(CONFIG_DIR, 'outputs')));
+
+  // Users & organizations — admin-only when auth is enforced.
+  const enforceAuth = dbOperations.getSetting<boolean>('auth.enabled') === true;
+  if (enforceAuth) {
+    router.use('/users', requireAuth, requireRole('owner', 'admin'));
+    router.use('/organizations', requireAuth, requireRole('owner', 'admin'));
+  }
+  router.use('/users', createUsersRouter());
+  router.use('/organizations', createOrganizationsRouter());
 
   // Workflow ComfyUI manifest route
   router.use('/workflows', createWorkflowComfyUIRouter());

@@ -95,6 +95,10 @@ export function createApiRouteHelpers(router: Router) {
   };
 
   const createCrudRoutes = <T extends CrudEntity>(path: string, collection: CrudCollection) => {
+    // Normalize the `:id` suffix so root-mounted routers (path '/') don't
+    // produce a double slash (`//:id`), which Express never matches.
+    const idPath = path.endsWith('/') ? `${path}:id` : `${path}/:id`;
+
     router.get(path, (_req: Request, res: Response) => {
       respond(res, dbOperations.getCollection<T>(collection));
     });
@@ -119,7 +123,7 @@ export function createApiRouteHelpers(router: Router) {
       respond(res, entity, 201);
     });
 
-    router.put(`${path}/:id`, (req: Request, res: Response) => {
+    router.put(idPath, (req: Request, res: Response) => {
       const updated = dbOperations.updateInCollection<T>(collection, req.params.id, {
         ...req.body,
         updatedAt: now(),
@@ -136,7 +140,7 @@ export function createApiRouteHelpers(router: Router) {
       respond(res, updated);
     });
 
-    router.delete(`${path}/:id`, (req: Request, res: Response) => {
+    router.delete(idPath, (req: Request, res: Response) => {
       const deleted = dbOperations.deleteFromCollection(collection, req.params.id);
       if (!deleted) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({

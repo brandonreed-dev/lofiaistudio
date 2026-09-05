@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 // runtime imports from @lofiaistudio/shared are loaded dynamically inside handlers to avoid top-level
 // module resolution during test discovery/refactor. Type-only imports remain below.
-import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest, User, CatalogModel, CatalogFile, ModelDownloadJob, StartDownloadRequest, EmailAccountConfig } from '@lofiaistudio/shared';
+import type { ApiResponse, RuntimeStatus, Model, Modality, RuntimeType, AppSettings, TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams, Model3DGenerationParams, ChatMessage, Agent, Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult, Skill, TaskSchedule, ActivityEvent, Project, Integration, Webhook, DashboardSummary, StudioResponseRequest, CatalogModel, CatalogFile, ModelDownloadJob, StartDownloadRequest, EmailAccountConfig } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { dbOperations, saveDatabase, CONFIG_DIR } from '../../db/index.js';
 import { modelDownloadManager } from '../../services/modelDownloadManager.js';
@@ -989,8 +989,9 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   createCrudRoutes<Integration>('/integrations', 'integrations');
   createCrudRoutes<Webhook>('/webhooks', 'webhooks');
 
-  // Users (org members / accounts)
-  createCrudRoutes<User>('/users', 'users');
+  // NOTE: `/users` and `/organizations` routes (with owner/admin auth guards)
+  // live in their own modules — `api/users.ts` and `api/organizations.ts` — and
+  // are mounted by `createApiRouter` (v0.2.0 routing refactor).
 
   // Webhook trigger endpoint: POST /api/webhooks/trigger/:token
   router.post('/webhooks/trigger/:token', async (req: Request, res: Response) => {
@@ -1611,113 +1612,6 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   });
 
   // ============================================
-  // Organizations Routes
-  // ============================================
-
-  router.get('/organizations', async (req: Request, res: Response) => {
-    try {
-      const organizations = dbOperations.getCollection<Record<string, unknown>>('organizations');
-      respond(res, organizations);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.get('/organizations/:id', async (req: Request, res: Response) => {
-    try {
-      const organization = dbOperations.getCollection<Record<string, unknown>>('organizations').find((o) => o.id === req.params.id);
-      if (!organization) return fail(res, 'Organization not found', 404);
-      respond(res, organization);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.post('/organizations', async (req: Request, res: Response) => {
-    try {
-      const organization = dbOperations.addToCollection<any>('organizations', {
-        id: uuidv4(),
-        ...req.body,
-        createdAt: now(),
-        updatedAt: now(),
-      });
-      respond(res, organization, 201);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.put('/organizations/:id', async (req: Request, res: Response) => {
-    try {
-      const updated = dbOperations.updateInCollection<any>('organizations', req.params.id, {
-        ...req.body,
-        updatedAt: now(),
-      });
-      if (!updated) return fail(res, 'Organization not found', 404);
-      respond(res, updated);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.delete('/organizations/:id', async (req: Request, res: Response) => {
-    try {
-      const deleted = dbOperations.deleteFromCollection('organizations', req.params.id);
-      if (!deleted) return fail(res, 'Organization not found', 404);
-      respond(res, { success: true });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.get('/organizations/:orgId/members', async (req: Request, res: Response) => {
-    try {
-      const members = dbOperations.getCollection<Record<string, unknown>>('organizationMembers').filter((m) => m.orgId === req.params.orgId);
-      respond(res, members);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.post('/organizations/:orgId/members', async (req: Request, res: Response) => {
-    try {
-      const member = dbOperations.addToCollection<any>('organizationMembers', {
-        id: uuidv4(),
-        orgId: req.params.orgId,
-        ...req.body,
-        joinedAt: now(),
-      });
-      respond(res, member, 201);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.delete('/organizations/:orgId/members/:userId', async (req: Request, res: Response) => {
-    try {
-      const members = dbOperations.getCollection<Record<string, unknown>>('organizationMembers');
-      const index = members.findIndex((m) => m.orgId === req.params.orgId && m.userId === req.params.userId);
-      if (index === -1) return fail(res, 'Member not found', 404);
-      members.splice(index, 1);
-      respond(res, { success: true });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.put('/organizations/:orgId/members/:userId', async (req: Request, res: Response) => {
-    try {
-      const members = dbOperations.getCollection<Record<string, unknown>>('organizationMembers');
-      const index = members.findIndex((m) => m.orgId === req.params.orgId && m.userId === req.params.userId);
-      if (index === -1) return fail(res, 'Member not found', 404);
-      members[index] = { ...members[index], ...req.body, updatedAt: now() };
-      respond(res, members[index]);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  // ============================================
   // Settings Routes
   // ============================================
   
@@ -1758,135 +1652,12 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
     }
   });
   
-// ============================================
-  // Code editor routes (workspace file access)
-  // Paths are relative to the workspace root and are
-  // resolved inside that root to prevent traversal.
-  // ============================================
-  const MAX_CODE_FILE_BYTES = 512 * 1024;
-  const CODE_HIDDEN_DIRS = new Set(['node_modules', '.git', '.next', '.cache', 'dist', 'out', 'build']);
+// NOTE: `/code/*` workspace routes were extracted to `routes/api/code.ts`
+  // in the v0.2.0 routing refactor and are mounted by `createApiRouter`.
 
-  const codeRoot = () => options?.codeWorkspaceRoot || join(CONFIG_DIR, 'outputs');
+  // (code-editor handlers removed — see createCodeRouter)
 
-  const safeCodePath = (rel: string): string | null => {
-    const root = codeRoot();
-    const abs = resolve(root, rel || '.');
-    const relCheck = relative(root, abs);
-    if (relCheck.startsWith('..') || isAbsolute(relCheck)) return null;
-    return abs;
-  };
+  // (files listing moved to createCodeRouter)
 
-  router.get('/code/root', (_req: Request, res: Response) => {
-    try {
-      respond(res, { root: codeRoot() });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.get('/code/files', (req: Request, res: Response) => {
-    try {
-      const rel = String(req.query.path ?? '');
-      const dir = safeCodePath(rel);
-      if (!dir) return fail(res, 'Invalid path', 400);
-      if (!existsSync(dir)) return fail(res, 'Directory not found', 404);
-      const entries = readdirSync(dir, { withFileTypes: true })
-        .filter((e) => !e.name.startsWith('.') && !CODE_HIDDEN_DIRS.has(e.name))
-        .map((e) => {
-          const full = join(dir, e.name);
-          let size: number | undefined;
-          let modifiedAt: string | undefined;
-          try {
-            const st = statSync(full);
-            size = e.isFile() ? st.size : undefined;
-            modifiedAt = st.mtime.toISOString();
-          } catch {
-            // ignore stat failures for a single entry
-          }
-          return {
-            name: e.name,
-            path: rel ? `${rel}/${e.name}` : e.name,
-            type: e.isDirectory() ? 'dir' : 'file',
-            size,
-            modifiedAt,
-          };
-        })
-        .sort((a, b) => {
-          if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
-          return a.name.localeCompare(b.name);
-        });
-      respond(res, entries);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.get('/code/file', (req: Request, res: Response) => {
-    try {
-      const rel = String(req.query.path ?? '');
-      const file = safeCodePath(rel);
-      if (!file || !rel) return fail(res, 'Invalid path', 400);
-      if (!existsSync(file)) return fail(res, 'File not found', 404);
-      const st = statSync(file);
-      if (st.isDirectory()) return fail(res, 'Path is a directory', 400);
-      if (st.size > MAX_CODE_FILE_BYTES) return fail(res, `File too large (${st.size} bytes)`, 413);
-      const buf = readFileSync(file);
-      if (buf.indexOf(0) !== -1) return fail(res, 'Binary file not supported', 415);
-      respond(res, { path: rel, name: basename(file), content: buf.toString('utf8'), size: st.size, modifiedAt: st.mtime.toISOString() });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.post('/code/file', (req: Request, res: Response) => {
-    try {
-      const { path: rel, content } = (req.body ?? {}) as { path?: unknown; content?: unknown };
-      if (typeof rel !== 'string' || !rel.trim()) return fail(res, 'Missing path', 400);
-      if (typeof content !== 'string') return fail(res, 'Missing content', 400);
-      const file = safeCodePath(rel);
-      if (!file) return fail(res, 'Invalid path', 400);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, content, 'utf8');
-      respond(res, { ok: true, path: `${rel}` });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.delete('/code/file', (req: Request, res: Response) => {
-    try {
-      const rel = String(req.query.path ?? '');
-      const file = safeCodePath(rel);
-      if (!file || !rel) return fail(res, 'Invalid path', 400);
-      if (!existsSync(file)) return fail(res, 'File not found', 404);
-                  if (statSync(file).isDirectory()) return fail(res, 'Cannot delete a directory', 400);
-      unlinkSync(file);
-      respond(res, { ok: true });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  router.post('/code/rename', (req: Request, res: Response) => {
-    try {
-      const { oldPath, newPath } = (req.body ?? {}) as { oldPath?: unknown; newPath?: unknown };
-      if (
-        typeof oldPath !== 'string' ||
-        typeof newPath !== 'string' ||
-        !oldPath.trim() ||
-        !newPath.trim()
-      )
-        return fail(res, 'Missing oldPath or newPath', 400);
-      const oldAbs = safeCodePath(oldPath);
-      const newAbs = safeCodePath(newPath);
-      if (!oldAbs || !newAbs) return fail(res, 'Invalid path', 400);
-      if (!existsSync(oldAbs)) return fail(res, 'Source not found', 404);
-      if (existsSync(newAbs)) return fail(res, 'Destination already exists', 409);
-      mkdirSync(dirname(newAbs), { recursive: true });
-      renameSync(oldAbs, newAbs);
-      respond(res, { ok: true, oldPath, newPath });
-    } catch (error) {
-      fail(res, error);
-    }
-  });
+  // (file read/write/delete/rename handlers moved to createCodeRouter)
 }

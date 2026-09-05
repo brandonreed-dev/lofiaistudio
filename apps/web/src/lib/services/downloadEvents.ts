@@ -1,4 +1,5 @@
 import type { ModelDownloadJob } from '@lofiaistudio/shared';
+import { getAuthToken } from '@/lib/authToken';
 
 /**
  * Live download-progress events over the app WebSocket. Extracted from
@@ -15,7 +16,9 @@ export function initDownloadEvents(onJob: (job: ModelDownloadJob) => void): void
   if (typeof window === 'undefined' || downloadSocket) return;
   const connect = () => {
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    downloadSocket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+    const token = getAuthToken();
+    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    downloadSocket = new WebSocket(`${protocol}://${window.location.host}/ws${query}`);
     downloadSocket.onopen = () => {
       downloadSocketRetry = 0;
     };

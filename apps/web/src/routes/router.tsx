@@ -1,8 +1,10 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
+import { AuthPage } from '@/components/panels/auth/AuthPage';
 import { ProjectEditorPage } from '@/components/panels/projects/ProjectEditorPage';
+import { useAuthStore } from '@/stores/authStore';
 import type { View } from '@/stores';
 import { APP_ROUTES } from './routePaths';
 
@@ -90,6 +92,27 @@ function viewElement(view: View): ReactNode {
   return Page ? <Page /> : <Navigate to="/dashboard" replace />;
 }
 
+/**
+ * Auth gate (v0.2.0): wraps the app shell. Once auth is enforced (an account
+ * exists and sign-in is on), any unauthenticated visit bounces to /login. When
+ * auth is not yet enabled the app stays fully open, preserving local-first UX.
+ */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { initialized, user, status, load } = useAuthStore();
+
+  useEffect(() => {
+    if (!initialized) void load();
+  }, [initialized, load]);
+
+  if (!initialized) {
+    return <div className="orch-panel">Loading…</div>;
+  }
+  if (status?.enabled && !user) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
+
 /** `/` and unknown URLs land on the dashboard. */
 const INDEX_AND_FALLBACK = [
   { index: true, element: <Navigate to="/dashboard" replace /> },
@@ -99,7 +122,11 @@ const INDEX_AND_FALLBACK = [
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Layout />,
+    element: (
+      <RequireAuth>
+        <Layout />
+      </RequireAuth>
+    ),
     children: [
       ...INDEX_AND_FALLBACK.slice(0, 1),
       ...APP_ROUTES.map((def) => ({
@@ -109,6 +136,10 @@ export const router = createBrowserRouter([
       })),
       ...INDEX_AND_FALLBACK.slice(1),
     ],
+  },
+  {
+    path: '/login',
+    element: <AuthPage />,
   },
 ]);
 
