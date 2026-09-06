@@ -1,0 +1,187 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import type { Modality, StartDownloadRequest } from '@lofiaistudio/shared';
+import type { Model } from '@lofiaistudio/shared';
+import type { AdapterRegistry } from '../../adapters/index.js';
+import { modelDownloadManager } from '../../services/modelDownloadManager.js';
+import { createApiRouteHelpers } from './context.js';
+
+/**
+ * Model management & catalog routes.
+ *
+ * Mounted at `/models`, so the public paths are
+ * `POST /models/:runtime/:modelId/load`, `GET /models/catalog`,
+ * `GET /models/:modality`, etc.
+ *
+ * NOTE: the parameterized `GET /:modality` route MUST be registered AFTER the
+ * literal `/catalog`, `/repo-files`, `/downloads`, and `/local` routes (and the
+ * `/downloads/:id/...`, `/local/:modality/:fileName` routes) — exactly as in the
+ * legacy monolith — otherwise it shadows them.
+ */
+
+export interface ModelsRouterDeps {
+  adapterRegistry: AdapterRegistry;
+}
+
+export function createModelsRouter(deps: ModelsRouterDeps): Router {
+  const router = Router();
+  const { adapterRegistry } = deps;
+  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+
+  // Load a model on a runtime
+  router.post('/:runtime/:modelId/load', async (req: Request, res: Response) => {
+    try {
+      const adapter = adapterRegistry.get(req.params.runtime as never);
+      if (!adapter) {
+        return fail(res, `Unknown runtime: ${req.params.runtime}`, 404);
+      }
+      const success = await adapter.loadModel(decodeURIComponent(req.params.modelId));
+      respond(res, success);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Unload a model from a runtime
+  router.post('/:runtime/:modelId/unload', async (req: Request, res: Response) => {
+    try {
+      const adapter = adapterRegistry.get(req.params.runtime as never);
+      if (!adapter) {
+        return fail(res, `Unknown runtime: ${req.params.runtime}`, 404);
+      }
+      const success = await adapter.unloadModel(decodeURIComponent(req.params.modelId));
+      respond(res, success);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Search the HuggingFace model catalog
+  router.get('/catalog', async (req: Request, res: Response) => {
+    try {
+      const query = typeof req.query.query === 'string' ? req.query.query : '';
+      const modalityParam = typeof req.query.modality === 'string' ? req.query.modality : 'all';
+      const modality = modalityParam !== 'all' ? (modalityParam as Modality) : undefined;
+      const results = await modelDownloadManager.searchCatalog(query, modality);
+      respond(res, results);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // List downloadable weight files inside a catalog repo
+  router.get('/repo-files', async (req: Request, res: Response) => {
+    try {
+      const repoId = typeof req.query.repoId === 'string' ? req.query.repoId : '';
+      if (!repoId) {
+        return fail(res, 'repoId query parameter is required', 400);
+      }
+      const files = await modelDownloadManager.getRepoFiles(
+        repoId,
+        typeof req.query.modality === 'string' && req.query.modality !== 'all'
+          ? (req.query.modality as Modality)
+          : undefined
+      );
+      respond(res, files);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // List all download jobs
+  router.get('/downloads', (_req: Request, res: Response) => {
+    respond(res, modelDownloadManager.listDownloads());
+  });
+
+  // Start a new model download (HuggingFace file or Ollama registry pull)
+  router.post('/downloads', async (req: Request, res: Response) => {
+    try {
+      const { source, repoId, fileId, fileName, size, modality } =
+        req.body as Partial<StartDownloadRequest>;
+      if (!source || !repoId || !fileId || !fileName || !modality) {
+        return fail(res, 'source, repoId, fileId, fileName and modality are required', 400);
+      }
+      const job = await modelDownloadManager.startDownload({
+        source, repoId, fileId, fileName, size, modality,
+      });
+      addActivity({
+        type: 'models.download.started',
+        title: 'Model download started',
+        message: `${fileName} (${repoId}) is downloading.`,
+        tone: 'purple',
+        entityType: 'downloads',
+        entityId: job.id,
+      });
+      respond(res, job, 201);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Pause / resume / cancel a download job
+  router.post('/downloads/:id/pause', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.pauseDownload(req.params.id);
+    respond(res, ok, ok ? 200 : 409);
+  });
+
+  router.post('/downloads/:id/resume', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.resumeDownload(req.params.id);
+    respond(res, ok, ok ? 200 : 409);
+  });
+
+  router.post('/downloads/:id/cancel', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.cancelDownload(req.params.id);
+    respond(res, ok, ok ? 200 : 409);
+  });
+
+  // List model files downloaded into the Studio-managed models directory
+  router.get('/local', (_req: Request, res: Response) => {
+    respond(res, modelDownloadManager.listLocalFiles());
+  });
+
+  // Delete a downloaded model file
+  router.delete('/local/:modality/:fileName', (req: Request, res: Response) => {
+    try {
+      const deleted = modelDownloadManager.deleteLocalModel(
+        req.params.modality as Modality,
+        req.params.fileName
+      );
+      if (!deleted) {
+        return fail(res, 'File not found', 404);
+      }
+      addActivity({
+        type: 'models.download.deleted',
+        title: 'Model file deleted',
+        message: `${req.params.fileName} was removed from disk.`,
+        tone: 'amber',
+        entityType: 'downloads',
+      });
+      respond(res, true);
+    } catch (error) {
+      fail(res, error, 400);
+    }
+  });
+
+  // Get all models for a modality.
+  // NOTE: registered AFTER the literal /catalog, /repo-files, /downloads and
+  // /local routes so it does not shadow them (Express matches in order).
+  router.get('/:modality', async (req: Request, res: Response) => {
+    try {
+      const modality = req.params.modality as Modality;
+      const models: Model[] = [];
+
+      for (const adapter of adapterRegistry.getAll()) {
+        if (adapter.getSupportedModalities().includes(modality)) {
+          const adapterModels = await adapter.getModels();
+          models.push(...adapterModels.filter((model) => model.modality === modality));
+        }
+      }
+
+      respond(res, models);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  return router;
+}

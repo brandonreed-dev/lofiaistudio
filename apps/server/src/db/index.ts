@@ -81,6 +81,7 @@ type CollectionName =
   | 'workflows'
   | 'workflowRuns'
   | 'workflowResults'
+  | 'workflowVersions'
   | 'skills'
   | 'tasks'
   | 'activity'

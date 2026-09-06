@@ -48,6 +48,7 @@ export interface CloudProviderConfig {
 export type RuntimeType =
   | 'ollama'
   | 'llama-cpp'
+  | 'transformers'
   | 'comfyui'
   | 'a1111'
   | 'qwen3-asr'

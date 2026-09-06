@@ -1,10 +1,10 @@
 import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'fs';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'fs';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { homedir } from 'os';
-import { basename, join } from 'path';
+import { basename, dirname, join } from 'path';
 import { Readable } from 'stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import type {
@@ -157,6 +157,37 @@ export function quantizationForFileName(fileName: string): string | undefined {
   return match ? match[1].toUpperCase() : undefined;
 }
 
+/**
+ * transformers.js repos (audio) need their config/tokenizer files AND the
+ * `onnx/` weights, with sub-directory structure preserved on disk. This
+ * whitelist keeps downloads small (no .bin/.safetensors full-precision weights).
+ * Keep in sync with `TransformersAudioAdapter.getModels()`.
+ */
+const AUDIO_REPO_BASENAMES = new Set([
+  'config.json',
+  'preprocessor_config.json',
+  'tokenizer.json',
+  'tokenizer_config.json',
+  'generation_config.json',
+  'vocab.json',
+  'merges.txt',
+  'special_tokens_map.json',
+  'added_tokens.json',
+  'normalizer.json',
+]);
+
+function isAudioRepoFile(path: string): boolean {
+  const lower = path.toLowerCase();
+  if (lower.endsWith('.onnx') || lower.endsWith('.onnx_data')) return true;
+  const base = basename(lower);
+  return AUDIO_REPO_BASENAMES.has(base);
+}
+
+/** Sanitized on-disk directory name for a downloaded HuggingFace repo. */
+export function repoModelDirName(repoId: string): string {
+  return basename(repoId).replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
 function toError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -191,6 +222,22 @@ export class ModelDownloadManager extends EventEmitter {
     return join(this.configDir, 'models', modality);
   }
 
+  /**
+   * On-disk target for a download job. Text GGUFs land flat in
+   * `models/<modality>/`; transformers.js audio repos preserve their repo
+   * layout under `models/audio/<repoName>/` (the adapter scans for a
+   * `config.json` at each model directory root).
+   */
+  private targetPathForJob(job: ModelDownloadJob): string {
+    const baseDir = this.modelsDir(job.modality);
+    if (job.targetRuntime !== 'transformers') {
+      return join(baseDir, basename(job.fileName));
+    }
+    const repoDir = join(baseDir, repoModelDirName(job.repoId));
+    const parts = job.fileId.split('/').filter((part) => part && part !== '.' && part !== '..');
+    return join(repoDir, ...parts);
+  }
+
   /** Local files on disk: { modality, fileName, size, path }. */
   listLocalFiles(): Array<{ modality: Modality; fileName: string; size: number; path: string }> {
     const files: Array<{ modality: Modality; fileName: string; size: number; path: string }> = [];
@@ -212,12 +259,21 @@ export class ModelDownloadManager extends EventEmitter {
     return files;
   }
 
-  /** Deletes a downloaded model file. Path traversal-safe. */
+  /** Deletes a downloaded model file (or audio repo directory). Path traversal-safe. */
   deleteLocalModel(modality: Modality, fileName: string): boolean {
     if (!fileName || fileName.includes('/') || fileName.includes('\\') || fileName.includes('..')) {
       throw new Error('Invalid file name');
     }
-    const target = join(this.modelsDir(modality), fileName);
+    const baseDir = this.modelsDir(modality);
+    // Audio models are downloaded repo directories (transformers.js layout).
+    if (modality === 'audio') {
+      const dir = join(baseDir, fileName);
+      if (existsSync(dir) && statSync(dir).isDirectory()) {
+        rmSync(dir, { recursive: true, force: true });
+        return true;
+      }
+    }
+    const target = join(baseDir, fileName);
     if (!existsSync(target)) return false;
     unlinkSync(target);
     return true;
@@ -246,13 +302,25 @@ export class ModelDownloadManager extends EventEmitter {
   }
 
   async searchCatalog(query: string, modality?: Modality): Promise<CatalogModel[]> {
-    const params = new URLSearchParams({
-      search: query || 'gguf',
-      library: 'gguf',
-      sort: 'downloads',
-      direction: '-1',
-      limit: '24',
-    });
+    // Audio catalogs use pipeline-tag search (ONNX/transformers.js repos are
+    // not `library: gguf`, so the default text search would miss them).
+    const audioSearch = modality === 'audio';
+    const params = audioSearch
+      ? new URLSearchParams({
+          search: query || 'whisper',
+          pipeline_tag: 'automatic-speech-recognition',
+          library: 'transformers.js',
+          sort: 'downloads',
+          direction: '-1',
+          limit: '24',
+        })
+      : new URLSearchParams({
+          search: query || 'gguf',
+          library: 'gguf',
+          sort: 'downloads',
+          direction: '-1',
+          limit: '24',
+        });
     const response = await this.fetchImpl(`${HF_API_BASE}/models?${params.toString()}`, {
       headers: this.hfHeaders(),
     });
@@ -269,7 +337,7 @@ export class ModelDownloadManager extends EventEmitter {
         repoId,
         author: repoId.includes('/') ? repoId.split('/')[0] : '',
         name: repoId.includes('/') ? repoId.split('/').slice(1).join('/') : repoId,
-        modality: modalityForPipelineTag(pipelineTag),
+        modality: audioSearch ? 'audio' : modalityForPipelineTag(pipelineTag),
         source: 'huggingface' as const,
         downloads: typeof item.downloads === 'number' ? item.downloads : undefined,
         likes: typeof item.likes === 'number' ? item.likes : undefined,
@@ -281,8 +349,10 @@ export class ModelDownloadManager extends EventEmitter {
     return modality ? results.filter((m) => m.modality === modality) : results;
   }
 
-  async getRepoFiles(repoId: string): Promise<CatalogFile[]> {
-    const response = await this.fetchImpl(`${HF_API_BASE}/models/${this.hfRepoPath(repoId)}/tree/main`, {
+  async getRepoFiles(repoId: string, modality?: Modality): Promise<CatalogFile[]> {
+    const isAudio = modality === 'audio';
+    const url = `${HF_API_BASE}/models/${this.hfRepoPath(repoId)}/tree/main${isAudio ? '?recursive=true' : ''}`;
+    const response = await this.fetchImpl(url, {
       headers: this.hfHeaders(),
     });
     if (!response.ok) {
@@ -294,12 +364,12 @@ export class ModelDownloadManager extends EventEmitter {
       lfs?: { size?: number } | null;
     }>;
     return entries
-      .filter((entry) => entry.path.toLowerCase().endsWith('.gguf'))
+      .filter((entry) => (isAudio ? isAudioRepoFile(entry.path) : entry.path.toLowerCase().endsWith('.gguf')))
       .map((entry) => ({
         path: entry.path,
         fileName: basename(entry.path),
         size: entry.lfs?.size ?? entry.size ?? 0,
-        quantization: quantizationForFileName(entry.path),
+        quantization: isAudio ? undefined : quantizationForFileName(entry.path),
       }));
   }
 
@@ -335,7 +405,14 @@ export class ModelDownloadManager extends EventEmitter {
       fileId: request.fileId,
       fileName: request.fileName,
       modality: request.modality,
-      targetRuntime: request.source === 'ollama-registry' ? 'ollama' : 'llama-cpp',
+      // Audio downloads feed the built-in transformers.js engine; text GGUF
+      // feeds llama.cpp; Ollama registry pulls stay owned by Ollama.
+      targetRuntime:
+        request.source === 'ollama-registry'
+          ? 'ollama'
+          : request.modality === 'audio'
+            ? 'transformers'
+            : 'llama-cpp',
       bytesTotal: request.size ?? 0,
       bytesDone: 0,
       speedBps: 0,
@@ -430,7 +507,7 @@ export class ModelDownloadManager extends EventEmitter {
 
   private removePartialFile(job: ModelDownloadJob): void {
     if (job.source !== 'huggingface') return;
-    const target = join(this.modelsDir(job.modality), basename(job.fileName));
+    const target = this.targetPathForJob(job);
     if (existsSync(target)) {
       try {
         unlinkSync(target);
@@ -490,9 +567,9 @@ export class ModelDownloadManager extends EventEmitter {
   }
 
   private async runHttpDownload(job: ModelDownloadJob, signal: AbortSignal): Promise<void> {
-    const dir = this.modelsDir(job.modality);
+    const target = this.targetPathForJob(job);
+    const dir = dirname(target);
     mkdirSync(dir, { recursive: true });
-    const target = join(dir, basename(job.fileName));
     let done = existsSync(target) ? statSync(target).size : 0;
 
     const url = `${HF_RESOLVE_BASE}/${this.hfRepoPath(job.repoId)}/resolve/main/${job.fileId

@@ -1,0 +1,213 @@
+import { Router } from 'express';
+import type { Request, Response } from 'express';
+import type { AdapterRegistry } from '../../adapters/index.js';
+import type { AudioParams, RuntimeType } from '@lofiaistudio/shared';
+import { resolveAudioModel } from './modelResolver.js';
+import { createApiRouteHelpers } from './context.js';
+
+/**
+ * Audio routes.
+ *
+ * Mounted at `/audio`, so the public paths are `POST /api/audio/transcribe`
+ * and `POST /api/audio/synthesize`. The legacy `POST /api/stt` and
+ * `POST /api/tts` endpoints are exported separately via
+ * {@link createLegacyAudioRouter} (they live at the root level, not under
+ * `/audio`).
+ */
+
+export interface AudioRouterDeps {
+  adapterRegistry: AdapterRegistry;
+}
+
+export function createAudioRouter(deps: AudioRouterDeps): Router {
+  const router = Router();
+  const { adapterRegistry } = deps;
+  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+
+  // Speech-to-text (transcription)
+  router.post('/transcribe', async (req: Request, res: Response) => {
+    try {
+      const { modelId, audioData, params } = req.body as {
+        modelId: string;
+        audioData: string;
+        params: AudioParams;
+        runtime?: RuntimeType;
+      };
+
+      const match = await resolveAudioModel(adapterRegistry, modelId, (req.body as { runtime?: RuntimeType }).runtime);
+      if (!match) {
+        return fail(res, `Audio STT model not found: ${modelId}`, 404);
+      }
+
+      if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
+        return fail(res, `Model ${modelId} does not support speech-to-text`, 400);
+      }
+
+      if (!match.adapter.isConnected()) {
+        return fail(res, `${match.model.runtime} adapter not connected`, 503);
+      }
+
+      const result = await match.adapter.transcribe(modelId, audioData, params);
+      addActivity({
+        type: 'runtime.audio.transcribed',
+        title: 'Audio transcribed',
+        message: `${match.model.runtime} transcribed ${result.duration.toFixed(1)}s of audio.`,
+        tone: 'cyan',
+        entityType: 'runtime',
+        entityId: String(match.model.runtime),
+      });
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Text-to-speech (synthesis)
+  router.post('/synthesize', async (req: Request, res: Response) => {
+    try {
+      const { modelId, text, params } = req.body as {
+        modelId: string;
+        text: string;
+        params: AudioParams;
+        runtime?: RuntimeType;
+      };
+
+      const match = await resolveAudioModel(adapterRegistry, modelId, (req.body as { runtime?: RuntimeType }).runtime);
+      if (!match) {
+        return fail(res, `Audio TTS model not found: ${modelId}`, 404);
+      }
+
+      if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
+        return fail(res, `Model ${modelId} does not support text-to-speech`, 400);
+      }
+
+      if (!match.adapter.isConnected()) {
+        return fail(res, `${match.model.runtime} adapter not connected`, 503);
+      }
+
+      const result = await match.adapter.synthesize(modelId, text, params);
+      addActivity({
+        type: 'runtime.audio.synthesized',
+        title: 'Speech synthesized',
+        message: `${match.model.runtime} generated ${result.duration.toFixed(1)}s of audio.`,
+        tone: 'cyan',
+        entityType: 'runtime',
+        entityId: String(match.model.runtime),
+      });
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+    });
+
+  return router;
+}
+
+/**
+ * Legacy top-level STT/TTS endpoints. These were historically registered at the
+ * root (`POST /stt`, `POST /tts`) for backward compatibility with the
+ * VoiceInput/VoiceOutput components, so they CANNOT live under the `/audio`
+ * sub-router. Mount the router returned here at the root prefix
+ * (e.g. `router.use('/stt-tts', createAudioLegacyRouter())` — see orchestrator).
+ */
+export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
+  const router = Router();
+  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { adapterRegistry } = deps;
+
+  // Legacy STT endpoint (JSON only — accepts base64 audio data)
+  router.post('/stt', async (req: Request, res: Response) => {
+    try {
+      const body = req.body as {
+        model?: string;
+        file?: string;
+        audio?: string;
+        modelId?: string;
+        audioData?: string;
+        language?: string;
+      };
+      const modelId = body.model || body.modelId || 'qwen3-asr';
+      const language = body.language || 'auto';
+      let audioData = body.file || body.audio || body.audioData || '';
+
+      if (!audioData) {
+        return fail(res, 'No audio data provided', 400);
+      }
+
+      // If it's raw base64 (not a data URL), wrap it
+      if (!audioData.startsWith('data:')) {
+        audioData = `data:audio/wav;base64,${audioData}`;
+      }
+
+      // Delegate to the same logic as /api/audio/transcribe
+      const match = await resolveAudioModel(adapterRegistry, modelId, undefined);
+      if (!match) {
+        return fail(res, `Audio STT model not found: ${modelId}`, 404);
+      }
+      if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
+        return fail(res, `Model ${modelId} does not support speech-to-text`, 400);
+      }
+      if (!match.adapter.isConnected()) {
+        return fail(res, `${match.model.runtime} adapter not connected`, 503);
+      }
+
+      const result = await match.adapter.transcribe(modelId, audioData, { language, translate: false });
+      addActivity({
+        type: 'runtime.audio.transcribed',
+        title: 'Audio transcribed',
+        message: `${match.model.runtime} transcribed ${result.duration.toFixed(1)}s of audio.`,
+        tone: 'cyan',
+        entityType: 'runtime',
+        entityId: String(match.model.runtime),
+      });
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Legacy TTS endpoint
+  router.post('/tts', async (req: Request, res: Response) => {
+    try {
+      const { text, model, modelId, speed } = req.body as {
+        text: string;
+        model?: string;
+        modelId?: string;
+        speed?: number;
+      };
+
+      const resolvedModelId = model || modelId || 'default';
+
+      // Delegate to the same logic as /api/audio/synthesize
+      const match = await resolveAudioModel(adapterRegistry, resolvedModelId, undefined);
+      if (!match) {
+        return fail(res, `Audio TTS model not found: ${resolvedModelId}`, 404);
+      }
+      if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
+        return fail(res, `Model ${resolvedModelId} does not support text-to-speech`, 400);
+      }
+      if (!match.adapter.isConnected()) {
+        return fail(res, `${match.model.runtime} adapter not connected`, 503);
+      }
+
+      const result = await match.adapter.synthesize(resolvedModelId, text, {
+        speed: speed || 1.0,
+        pitch: 1.0,
+        outputFormat: 'wav',
+      });
+      addActivity({
+        type: 'runtime.audio.synthesized',
+        title: 'Speech synthesized',
+        message: `${match.model.runtime} generated ${result.duration.toFixed(1)}s of audio.`,
+        tone: 'cyan',
+        entityType: 'runtime',
+        entityId: String(match.model.runtime),
+      });
+      respond(res, { ...result, audioUrl: result.audioFile });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  return router;
+}

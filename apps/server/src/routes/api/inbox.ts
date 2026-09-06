@@ -1,0 +1,377 @@
+import { Router } from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import type {
+  ActivityEvent,
+  EmailAccountConfig,
+  EmailAISummary,
+  EmailClassification,
+  InboxMessage,
+  SmartReplyOption,
+  WritingStyle,
+  EmailThreadTurn,
+} from '@lofiaistudio/shared';
+import { dbOperations } from '../../db/index.js';
+import { emailSyncService, emailSendService, emailAIService } from '../../services/email/index.js';
+import { createApiRouteHelpers } from './context.js';
+
+/**
+ * Inbox & email-assistant routes.
+ *
+ * Mounted at `/inbox`, so the public paths are `/api/inbox/*` (accounts,
+ * messages, compose, schedule, and the AI assistant endpoints). Email services
+ * are imported directly; their internals are mocked in tests.
+ */
+
+export function createInboxRouter(): Router {
+  const router = Router();
+  const { respond, fail, now } = createApiRouteHelpers(router);
+
+  // List email accounts
+  router.get('/accounts', async (_req, res) => {
+    try {
+      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      respond(res, accounts);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // List inbox messages (optionally filtered by account/folder)
+  router.get('/messages', async (req, res) => {
+    try {
+      const accountId = req.query.accountId as string | undefined;
+      const folder = req.query.folder as string | undefined;
+      let messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      if (accountId) messages = messages.filter((m) => m.accountId === accountId);
+      if (folder) messages = messages.filter((m) => m.folder === folder);
+      messages = messages.sort((a, b) =>
+        ((a.createdAt as string) > (b.createdAt as string) ? -1 : 1)
+      );
+      respond(res, messages);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Mark a message read/unread
+  router.post('/messages/:id/read', async (req, res) => {
+    try {
+      const { read } = req.body as { read: boolean };
+      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+        read,
+        updatedAt: now(),
+      });
+      respond(res, updated ?? { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Star/unstar a message
+  router.post('/messages/:id/star', async (req, res) => {
+    try {
+      const { starred } = req.body as { starred: boolean };
+      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+        starred,
+        updatedAt: now(),
+      });
+      respond(res, updated ?? { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Move a message to another folder
+  router.post('/messages/:id/move', async (req, res) => {
+    try {
+      const { folder } = req.body as { folder: string };
+      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+        folder,
+        updatedAt: now(),
+      });
+      respond(res, updated ?? { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Inbox summary (unread/starred counts + per-account breakdown)
+  router.get('/summary', async (_req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const totalUnread = messages.filter((m) => !m.read).length;
+      const totalStarred = messages.filter((m) => m.starred).length;
+      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      const accountSummaries = accounts.map((account) => {
+        const accountMessages = messages.filter((m) => m.accountId === account.id);
+        return {
+          accountId: account.id,
+          label: account.label,
+          provider: account.provider,
+          unread: accountMessages.filter((m) => !m.read).length,
+        };
+      });
+            respond(res, { totalUnread, totalStarred, accounts: accountSummaries });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // ============================================
+  // Email Sync Routes
+  // ============================================
+
+  // Test IMAP/SMTP connection
+    router.post('/accounts/test', async (req, res) => {
+    try {
+      const config = req.body as Record<string, unknown>;
+      const result = await emailSyncService.testConnection(config);
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Add email account
+  router.post('/accounts', async (req, res) => {
+    try {
+      const config = req.body as Record<string, unknown>;
+      const account: EmailAccountConfig = {
+        id: (config.id as string) || uuidv4(),
+        provider: (config.provider as EmailAccountConfig['provider']) || 'email',
+        label: (config.label as string) || 'Email Account',
+        email: (config.email as string) || '',
+        imapHost: (config.imapHost as string) || '',
+        imapPort: (config.imapPort as number) || 993,
+        imapSecurity: (config.imapSecurity as EmailAccountConfig['imapSecurity']) || 'ssl',
+        imapUsername: (config.imapUsername as string) || (config.email as string) || '',
+        imapPassword: (config.imapPassword as string) || '',
+        smtpHost: (config.smtpHost as string) || '',
+        smtpPort: (config.smtpPort as number) || 587,
+        smtpSecurity: (config.smtpSecurity as EmailAccountConfig['smtpSecurity']) || 'starttls',
+        smtpUsername: (config.smtpUsername as string) || (config.email as string) || '',
+        smtpPassword: (config.smtpPassword as string) || '',
+        syncEnabled: config.syncEnabled !== false,
+        syncIntervalMinutes: (config.syncIntervalMinutes as number) || 5,
+        status: 'disconnected' as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+            emailSyncService.saveEmailAccount(account);
+      respond(res, account, 201);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Update email account
+  router.put('/accounts/:id', async (req, res) => {
+    try {
+      const existing = emailSyncService.getEmailAccount(req.params.id);
+      if (!existing) return fail(res, 'Account not found', 404);
+      const updated = { ...existing, ...req.body, id: req.params.id, updatedAt: new Date().toISOString() };
+      emailSyncService.saveEmailAccount(updated);
+      respond(res, updated);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Delete email account
+  router.delete('/accounts/:id', async (req, res) => {
+    try {
+      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      const filtered = accounts.filter((a) => a.id !== req.params.id);
+      if (filtered.length === accounts.length) return fail(res, 'Account not found', 404);
+      dbOperations.setCollection('inboxAccounts', filtered);
+      respond(res, { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Trigger sync for an account
+  router.post('/accounts/:id/sync', async (req, res) => {
+    try {
+      const result = await emailSyncService.syncAccount(req.params.id);
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Sync all accounts
+  router.post('/sync-all', async (_req, res) => {
+    try {
+      const results = await emailSyncService.syncAllAccounts();
+      const summary: Record<string, unknown> = {};
+      results.forEach((result, accountId) => {
+        summary[accountId] = result;
+      });
+      respond(res, summary);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Get full message body
+  router.get('/messages/:id', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      respond(res, message);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Compose and send email
+  router.post('/compose', async (req, res) => {
+    try {
+      const account = emailSyncService.getEmailAccount(req.body.accountId);
+      if (!account) return fail(res, 'Account not found', 404);
+      const result = await emailSendService.sendEmail(account, req.body);
+      if (!result.success) return fail(res, result.error || 'Send failed', 400);
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Schedule email
+  router.post('/schedule', async (req, res) => {
+    try {
+      const { accountId, scheduledAt, ...composeRequest } = req.body;
+      const scheduled = await emailSendService.scheduleEmail(accountId, composeRequest, scheduledAt);
+      respond(res, scheduled, 201);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Get scheduled emails
+  router.get('/scheduled', async (_req, res) => {
+    try {
+      const scheduled = emailSendService.getScheduledEmails();
+      respond(res, scheduled);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Cancel scheduled email
+  router.delete('/scheduled/:id', async (req, res) => {
+    try {
+      const cancelled = emailSendService.cancelScheduledEmail(req.params.id);
+      if (!cancelled) return fail(res, 'Scheduled email not found', 404);
+      respond(res, { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // ============================================
+  // Email Assistant (AI) Routes
+  // ============================================
+
+  // Summarize a message
+  router.post('/messages/:id/summarize', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      const result = await emailAIService.summarizeMessage(message as unknown as InboxMessage);
+      respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Generate smart-reply options
+  router.post('/messages/:id/smart-replies', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      const style = req.body?.style;
+      const result = await emailAIService.generateSmartReplies(
+        message as unknown as InboxMessage,
+        style ? (style as WritingStyle) : undefined
+      );
+      respond(res, result as SmartReplyOption[]);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Classify a message
+  router.post('/messages/:id/classify', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      const result = await emailAIService.classifyMessage(message as unknown as InboxMessage);
+      respond(res, result as EmailClassification);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Extract writing style for an account
+  router.get('/accounts/:id/style', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const sentMessages = messages
+        .filter((m) => m.accountId === req.params.id && m.folder === 'sent')
+        .slice(0, 20) as unknown as InboxMessage[];
+      const style = await emailAIService.extractWritingStyle(req.params.id, sentMessages);
+      respond(res, style as WritingStyle);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Translate a message
+  router.post('/messages/:id/translate', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      const targetLanguage = (req.body?.targetLanguage as string) || 'English';
+      const translated = await emailAIService.translateMessage(
+        message as unknown as InboxMessage,
+        targetLanguage
+      );
+      respond(res, { translated });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Get conversation thread
+  router.get('/messages/:id/thread', async (req, res) => {
+    try {
+      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const message = messages.find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+      const turns = emailAIService.parseThread(message as unknown as InboxMessage);
+      respond(res, turns as EmailThreadTurn[]);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Get cached AI summary for a message
+  router.get('/messages/:id/summary', async (req, res) => {
+    try {
+      const cached = emailAIService.getCachedSummary(req.params.id);
+      respond(res, cached);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  return router;
+}
+

@@ -1,0 +1,110 @@
+import { describe, it, expect } from 'vitest';
+import {
+  TARGET_SAMPLE_RATE,
+  audioDataToBuffer,
+  classifyModelDir,
+  decodeWav,
+  encodeWav,
+  resampleTo,
+} from './wav.js';
+
+describe('WAV encode/decode round-trip', () => {
+  it('round-trips 16-bit mono samples', () => {
+    const original = new Float32Array([0, 0.25, -0.5, 0.99, -0.99]);
+    const wav = encodeWav(original, 16000);
+    const decoded = decodeWav(wav);
+    expect(decoded.sampleRate).toBe(16000);
+    expect(decoded.channels).toBe(1);
+    expect(decoded.samples.length).toBe(original.length);
+    for (let i = 0; i < original.length; i += 1) {
+      // 16-bit quantization tolerance.
+      expect(Math.abs(decoded.samples[i] - original[i])).toBeLessThan(0.001);
+    }
+  });
+
+  it('rejects non-WAV buffers with a helpful message', () => {
+    const notWav = Buffer.alloc(64, 0);
+    expect(() => decodeWav(notWav)).toThrow(/expected a PCM WAV/);
+    expect(() => decodeWav(Buffer.from('hello world this is not audio at all!!'))).toThrow(/PCM WAV/);
+  });
+
+  it('decodes 16-bit stereo by averaging to mono', () => {
+    // Hand-build a stereo WAV: left=+0.5, right=-0.5 → mono 0.
+    const data = Buffer.alloc(4);
+    data.writeInt16LE(16384, 0);
+    data.writeInt16LE(-16384, 2);
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0, 'ascii');
+    header.writeUInt32LE(36 + 4, 4);
+    header.write('WAVE', 8, 'ascii');
+    header.write('fmt ', 12, 'ascii');
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(2, 22); // stereo
+    header.writeUInt32LE(16000, 24);
+    header.writeUInt32LE(16000 * 4, 28);
+    header.writeUInt16LE(4, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36, 'ascii');
+    header.writeUInt32LE(4, 40);
+    const decoded = decodeWav(Buffer.concat([header, data]));
+    expect(decoded.channels).toBe(1);
+    expect(decoded.samples.length).toBe(1);
+    expect(Math.abs(decoded.samples[0])).toBeLessThan(0.0001);
+  });
+});
+
+describe('resampleTo', () => {
+  it('returns the same array when rates match', () => {
+    const samples = new Float32Array([1, 2, 3]);
+    expect(resampleTo(samples, 16000, 16000)).toBe(samples);
+  });
+
+  it('upsamples 8 kHz → 16 kHz to the expected length', () => {
+    const oneSecond = new Float32Array(8000).fill(0.5);
+    const out = resampleTo(oneSecond, 8000, TARGET_SAMPLE_RATE);
+    expect(out.length).toBe(16000);
+    expect(out[100]).toBeCloseTo(0.5, 5);
+  });
+
+  it('downsamples 48 kHz → 16 kHz to the expected length', () => {
+    const oneSecond = new Float32Array(48000).fill(0.25);
+    const out = resampleTo(oneSecond, 48000, TARGET_SAMPLE_RATE);
+    expect(out.length).toBe(16000);
+    expect(out[500]).toBeCloseTo(0.25, 5);
+  });
+
+  it('handles empty input', () => {
+    expect(resampleTo(new Float32Array(0), 8000, 16000).length).toBe(0);
+  });
+});
+
+describe('audioDataToBuffer', () => {
+  it('decodes a data URL', () => {
+    const buffer = Buffer.from('wav-bytes');
+    const url = `data:audio/wav;base64,${buffer.toString('base64')}`;
+    expect(audioDataToBuffer(url).equals(buffer)).toBe(true);
+  });
+
+  it('decodes a bare base64 payload', () => {
+    const buffer = Buffer.from('plain');
+    expect(audioDataToBuffer(buffer.toString('base64')).equals(buffer)).toBe(true);
+  });
+});
+
+describe('classifyModelDir', () => {
+  it('classifies Whisper configs as stt', () => {
+    const config = JSON.stringify({ model_type: 'whisper', architectures: ['WhisperForConditionalGeneration'] });
+    expect(classifyModelDir(config)).toBe('stt');
+  });
+
+  it('classifies Kokoro configs as tts', () => {
+    const config = JSON.stringify({ model_type: 'kokoro', architectures: ['KokoroForConditionalGeneration'] });
+    expect(classifyModelDir(config)).toBe('tts');
+  });
+
+  it('returns undefined for unknown or invalid configs', () => {
+    expect(classifyModelDir(JSON.stringify({ model_type: 'bert' }))).toBeUndefined();
+    expect(classifyModelDir('not json at all')).toBeUndefined();
+  });
+});
