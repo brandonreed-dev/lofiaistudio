@@ -104,19 +104,13 @@ interface VideoState
   // Prompt templates (legacy positional API)
   addPromptTemplate: (name: string, prompt: string, negativePrompt?: string) => void;
 
-  // Lightbox
-  lightboxZoom: number;
-  setLightboxZoom: (zoom: number) => void;
-  lightboxPan: { x: number; y: number };
-  setLightboxPan: (pan: { x: number; y: number }) => void;
-  isPanning: boolean;
-  setIsPanning: (panning: boolean) => void;
-  panStart: { x: number; y: number };
-  setPanStart: (start: { x: number; y: number }) => void;
-
   // Selected result for detail
   selectedResult: VideoResult | null;
   setSelectedResult: (result: VideoResult | null) => void;
+
+  // Playback (panel-wide, one video at a time)
+  currentlyPlaying: string | null;
+  setCurrentlyPlaying: (id: string | null) => void;
 }
 
 function reviveVideo(raw: GeneratedVideo): GeneratedVideo {
@@ -179,17 +173,11 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
     get().addTemplate({ name, prompt, negativePrompt });
   },
 
-  // Lightbox
-  lightboxZoom: 1,
-  setLightboxZoom: (lightboxZoom) => set({ lightboxZoom }),
-  lightboxPan: { x: 0, y: 0 },
-  setLightboxPan: (lightboxPan) => set({ lightboxPan }),
-  isPanning: false,
-  setIsPanning: (isPanning) => set({ isPanning }),
-  panStart: { x: 0, y: 0 },
-  setPanStart: (panStart) => set({ panStart }),
-
   // Selected result for detail
   selectedResult: null,
   setSelectedResult: (selectedResult) => set({ selectedResult }),
+
+  // Playback
+  currentlyPlaying: null,
+  setCurrentlyPlaying: (currentlyPlaying) => set({ currentlyPlaying }),
 }));

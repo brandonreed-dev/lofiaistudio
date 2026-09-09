@@ -84,10 +84,8 @@ interface AudioState
   // STT state
   audioFile: File | null;
   audioDataUrl: string | null;
-  isRecording: boolean;
   setAudioFile: (file: File | null) => void;
   setAudioDataUrl: (url: string | null) => void;
-  setIsRecording: (recording: boolean) => void;
 
   // TTS state
   text: string;
@@ -100,6 +98,10 @@ interface AudioState
   // Processing state
   isProcessing: boolean;
   setIsProcessing: (processing: boolean) => void;
+
+  /** Transient error banner text shared by generation + recording flows (never persisted). */
+  errorMessage: string | null;
+  setErrorMessage: (message: string | null) => void;
 
   // Results (current session)
   transcriptions: TranscriptionResult[];
@@ -154,8 +156,6 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   setAudioFile: (file) => set({ audioFile: file }),
   audioDataUrl: null,
   setAudioDataUrl: (url) => set({ audioDataUrl: url }),
-  isRecording: false,
-  setIsRecording: (recording) => set({ isRecording: recording }),
 
   // TTS state
   text: '',
@@ -176,6 +176,9 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   // Processing state
   isProcessing: false,
   setIsProcessing: (processing) => set({ isProcessing: processing }),
+
+  errorMessage: null,
+  setErrorMessage: (errorMessage) => set({ errorMessage }),
 
   // Results (current session; each addition also lands in shared history)
   transcriptions: [],

@@ -1,78 +1,63 @@
+import { useCallback, useState } from 'react';
 import { SubTab } from '@/components/ui/field';
-import { useAudioPanel } from './hooks/useAudioPanel';
-import { AudioGeneratorTab } from './parts/AudioGeneratorTab';
-import { AudioHistoryTab } from './parts/AudioHistoryTab';
+import { useAudioStore } from '@/stores/audioStore';
+import type { AudioPanelTab } from './types';
+import { useAudioModels } from './hooks/useAudioModels';
+import { useAudioGeneration } from './hooks/useAudioGeneration';
+import { useAudioHotkeys } from './hooks/useAudioHotkeys';
+import { AudioGeneratorTab } from './parts/generator/AudioGeneratorTab';
+import { AudioHistoryTab } from './parts/history/AudioHistoryTab';
 
+/**
+ * Audio panel root. Composes the focused hooks (models, generation, hotkeys)
+ * and owns only the state that is truly cross-component: the active tab and
+ * the two generator flags the header buttons + hotkeys share. Everything else
+ * lives in `useAudioStore` or in the part that renders it.
+ */
 export function AudioPanel() {
-  const {
-    tab, setTab,
-    mode, setMode,
-    isProcessing,
-    showParams, setShowParams,
-    audioFile, audioDataUrl,
-    isRecording,
-    text, setText,
-    params, setParams,
-    selectedSttModel, setSelectedSttModel,
-    selectedTtsModel, setSelectedTtsModel,
-    sttModels, ttsModels,
-    activeSttModel, activeTtsModel,
-    savedConfigs,
-    showSaveConfig, setShowSaveConfig,
-    configName, setConfigName,
-    showTemplateMenu, setShowTemplateMenu,
-    showSaveTemplate, setShowSaveTemplate,
-    templateName, setTemplateName,
-    promptTemplates,
-    errorMessage,
-    transcriptions, clearTranscriptions,
-    syntheses, clearSyntheses,
-    executionMode,
-    history,
-    filteredAndSortedHistory,
-    searchQuery, setSearchQuery,
-    sortBy, setSortBy,
-    showStarsOnly, setShowStarsOnly,
-    viewMode, setViewMode,
-    density, setDensity,
-    showDensityMenu, setShowDensityMenu,
-    copiedId,
-    tagInput, setTagInput,
-    selectedResult, setSelectedResult,
-    currentlyPlaying, setCurrentlyPlaying,
-    fileInputRef, audioRef,
-    handleFileUpload,
-    startRecording,
-    stopRecording,
-    handleTranscribe,
-    handleSynthesize,
-    copyToClipboard,
-    downloadAudio,
-    handleExportMetadata,
-    handleBatchDownload,
-    toggleStar,
-    isStarred,
-    getTags,
-    togglePlayback,
-    handleSaveConfig,
-    handleLoadConfig,
-    handleSaveTemplate,
-    handleInsertTemplate,
-    handleClearHistory,
-    handleTagAdd,
-    handleTagRemove,
-    getGridTemplateColumns,
-    removeFromHistory,
-    deleteConfig,
-    deletePromptTemplate,
-  } = useAudioPanel();
+  useAudioModels();
+  const { transcribe, synthesize } = useAudioGeneration();
 
-  const historyCount = history.length;
-  const configCount = savedConfigs.length;
+  const [tab, setTab] = useState<AudioPanelTab>('generator');
+  const [showParams, setShowParams] = useState(false);
+  const [showSaveConfig, setShowSaveConfig] = useState(false);
+
+  const mode = useAudioStore((s) => s.mode);
+  const isProcessing = useAudioStore((s) => s.isProcessing);
+  const selectedResult = useAudioStore((s) => s.selectedResult);
+  const setSelectedResult = useAudioStore((s) => s.setSelectedResult);
+  const history = useAudioStore((s) => s.history);
+  const savedConfigs = useAudioStore((s) => s.savedConfigs);
+  const transcriptions = useAudioStore((s) => s.transcriptions);
+  const syntheses = useAudioStore((s) => s.syntheses);
+
+  const handleRun = useCallback(() => {
+    if (mode === 'stt') void transcribe();
+    else void synthesize();
+  }, [mode, transcribe, synthesize]);
+
+  const handleOpenSaveConfig = useCallback(() => setShowSaveConfig(true), []);
+
+  const handleEscape = useCallback(() => {
+    if (selectedResult) setSelectedResult(null);
+    else if (showSaveConfig) setShowSaveConfig(false);
+  }, [selectedResult, showSaveConfig, setSelectedResult]);
+
+  useAudioHotkeys({
+    tab,
+    mode,
+    isProcessing,
+    hasResults: transcriptions.length > 0 || syntheses.length > 0,
+    onRun: handleRun,
+    onSaveConfig: handleOpenSaveConfig,
+    onEscape: handleEscape,
+    setTab,
+  });
+
+  const hasSessionResults = transcriptions.length > 0 || syntheses.length > 0;
 
   return (
     <div className="orch-view">
-      <audio ref={audioRef} />
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Audio</h1>
@@ -81,9 +66,7 @@ export function AudioPanel() {
         <div className="orch-view-actions">
           {tab === 'generator' && (
             <>
-              {(transcriptions.length > 0 || syntheses.length > 0) && (
-                <button className="orch-btn" onClick={() => setShowSaveConfig(true)}>Save Config</button>
-              )}
+              {hasSessionResults && <button className="orch-btn" onClick={handleOpenSaveConfig}>Save Config</button>}
               <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
             </>
           )}
@@ -91,57 +74,20 @@ export function AudioPanel() {
       </div>
       <div className="orch-subtabs">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
-        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{historyCount}</span></SubTab>
-        <SubTab active={tab === 'workflows'} onClick={() => setTab('workflows')}>Workflows <span className="count">{configCount}</span></SubTab>
+        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{history.length}</span></SubTab>
+        <SubTab active={tab === 'workflows'} onClick={() => setTab('workflows')}>Workflows <span className="count">{savedConfigs.length}</span></SubTab>
       </div>
-      {tab === 'generator' && <AudioGeneratorTab
-        mode={mode} setMode={setMode} isProcessing={isProcessing}
-        showParams={showParams} setShowParams={setShowParams}
-        audioFile={audioFile} audioDataUrl={audioDataUrl} isRecording={isRecording}
-        text={text} setText={setText} params={params as any} setParams={setParams}
-        selectedSttModel={selectedSttModel} setSelectedSttModel={setSelectedSttModel}
-        selectedTtsModel={selectedTtsModel} setSelectedTtsModel={setSelectedTtsModel}
-        sttModels={sttModels} ttsModels={ttsModels}
-        activeSttModel={activeSttModel} activeTtsModel={activeTtsModel}
-        savedConfigs={savedConfigs as any}
-        showSaveConfig={showSaveConfig} setShowSaveConfig={setShowSaveConfig}
-        configName={configName} setConfigName={setConfigName}
-        showTemplateMenu={showTemplateMenu} setShowTemplateMenu={setShowTemplateMenu}
-        showSaveTemplate={showSaveTemplate} setShowSaveTemplate={setShowSaveTemplate}
-        templateName={templateName} setTemplateName={setTemplateName}
-        promptTemplates={promptTemplates} errorMessage={errorMessage}
-        transcriptions={transcriptions} clearTranscriptions={clearTranscriptions}
-        syntheses={syntheses} clearSyntheses={clearSyntheses}
-        executionMode={executionMode} fileInputRef={fileInputRef}
-        density={density} setDensity={setDensity}
-        showDensityMenu={showDensityMenu} setShowDensityMenu={setShowDensityMenu}
-        viewMode={viewMode} currentlyPlaying={currentlyPlaying} copiedId={copiedId}
-        handleFileUpload={handleFileUpload} startRecording={startRecording}
-        stopRecording={stopRecording} handleTranscribe={handleTranscribe}
-        handleSynthesize={handleSynthesize} copyToClipboard={copyToClipboard}
-        toggleStar={toggleStar} isStarred={isStarred} togglePlayback={togglePlayback}
-        handleSaveConfig={handleSaveConfig} handleLoadConfig={handleLoadConfig as any}
-        handleSaveTemplate={handleSaveTemplate} handleInsertTemplate={handleInsertTemplate}
-        getGridTemplateColumns={getGridTemplateColumns} setSelectedResult={setSelectedResult as any}
-        deleteConfig={deleteConfig} deletePromptTemplate={deletePromptTemplate}
-      />}
-      {tab === 'history' && <AudioHistoryTab
-        history={history} filteredAndSortedHistory={filteredAndSortedHistory}
-        selectedResult={selectedResult} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
-        sortBy={sortBy} setSortBy={setSortBy} showStarsOnly={showStarsOnly}
-        setShowStarsOnly={setShowStarsOnly} savedConfigs={savedConfigs}
-        promptTemplates={promptTemplates} tagInput={tagInput} setTagInput={setTagInput}
-        copiedId={copiedId} currentlyPlaying={currentlyPlaying}
-        toggleStar={toggleStar} isStarred={isStarred} getTags={getTags}
-        togglePlayback={togglePlayback} copyToClipboard={copyToClipboard}
-        downloadAudio={downloadAudio} handleExportMetadata={handleExportMetadata}
-        handleBatchDownload={handleBatchDownload} handleClearHistory={handleClearHistory}
-        removeFromHistory={removeFromHistory} handleTagAdd={handleTagAdd}
-        handleTagRemove={handleTagRemove} setSelectedResult={setSelectedResult as any}
-        handleLoadConfig={handleLoadConfig} deleteConfig={deleteConfig}
-        deletePromptTemplate={deletePromptTemplate} setText={setText}
-        setMode={setMode as any} setTab={setTab as any}
-      />}
+      {tab === 'generator' && (
+        <AudioGeneratorTab
+          showParams={showParams}
+          setShowParams={setShowParams}
+          showSaveConfig={showSaveConfig}
+          setShowSaveConfig={setShowSaveConfig}
+          onTranscribe={() => void transcribe()}
+          onSynthesize={() => void synthesize()}
+        />
+      )}
+      {tab === 'history' && <AudioHistoryTab />}
       {tab === 'workflows' && (
         <div className="orch-card" style={{ padding: 48, textAlign: 'center', color: 'var(--text-2)' }}>
           <p>Workflow integrations coming soon.</p>

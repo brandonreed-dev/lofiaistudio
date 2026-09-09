@@ -5,12 +5,14 @@ import {
   createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
+  createSortFilterSlice,
   createStarredSlice,
   createTaggingSlice,
   STORAGE_KEYS,
   type GalleryDisplaySlice,
   type PromptTemplatesSlice,
   type SavedConfigsSlice,
+  type SortFilterSlice,
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
@@ -90,6 +92,7 @@ export type Density = 'compact' | 'comfortable' | 'spacious';
 
 interface ImageState
   extends GalleryDisplaySlice<'grid' | 'single'>,
+    SortFilterSlice<ImageSortOption>,
     StarredSlice,
     TaggingSlice,
     PromptTemplatesSlice<PromptTemplate>,
@@ -126,6 +129,10 @@ interface ImageState
   // Selected image for viewing
   selectedImage: GeneratedImage | null;
   setSelectedImage: (image: GeneratedImage | null) => void;
+
+  // Selected history image (detail sidebar in the History tab)
+  selectedHistoryImage: GeneratedImage | null;
+  setSelectedHistoryImage: (image: GeneratedImage | null) => void;
 
   // Legacy public alias over the shared templates slice
   addPromptTemplate: (template: Omit<PromptTemplate, 'id' | 'createdAt'>) => void;
@@ -189,8 +196,13 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   selectedImage: null,
   setSelectedImage: (selectedImage) => set({ selectedImage }),
 
-  // Shared slices: gallery display, starring, tagging, templates, saved configs
+  // Selected history image (detail sidebar in the History tab)
+  selectedHistoryImage: null,
+  setSelectedHistoryImage: (selectedHistoryImage) => set({ selectedHistoryImage }),
+
+  // Shared slices: gallery display, sort/filter, starring, tagging, templates, saved configs
   ...createGalleryDisplaySlice<ImageState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
+  ...createSortFilterSlice<ImageState, ImageSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<ImageState>({ storageKey: STORAGE_KEYS.image.starredIds })(set, get, api),
   ...createTaggingSlice<ImageState>({
     storageKey: STORAGE_KEYS.image.tags,

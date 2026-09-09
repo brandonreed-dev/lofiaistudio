@@ -8,10 +8,16 @@ import { api } from '@/lib/api';
 
 export interface TranscribeResult {
   text: string;
+  duration?: number;
+  language?: string;
 }
 
 export interface SynthesizeResult {
   audioFile: string;
+  /** Populated by the legacy /api/tts route; kept optional for defensive mapping. */
+  audioUrl?: string;
+  duration?: number;
+  voice?: string;
 }
 
 /** Sends a base64 audio data URL to the STT endpoint. */
