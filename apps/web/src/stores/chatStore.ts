@@ -14,6 +14,13 @@ import {
   saveChatMessage,
 } from '@/lib/services/chatService';
 
+export interface ChatContextDoc {
+  id: string;
+  name: string;
+  content: string;
+  type: 'txt' | 'md' | 'pdf';
+}
+
 interface ChatState extends StreamingSlice {
   sessions: Record<string, ChatMessage[]>;
   currentSessionId: string | null;
@@ -47,8 +54,20 @@ interface ChatState extends StreamingSlice {
   setCurrentSession: (sessionId: string) => void;
   addMessage: (sessionId: string, message: ChatMessage) => Promise<void>;
   updateLastMessage: (sessionId: string, content: string) => void;
+  removeLastMessage: (sessionId: string) => void;
   setSystemPrompt: (prompt: string) => void;
   setParameters: (params: Partial<TextGenerationParams>) => void;
+
+  // Composer state (shared by the chat tab, templates overlay, and panel header)
+  input: string;
+  setInput: (value: string) => void;
+  replyToId: string | null;
+  setReplyToId: (id: string | null) => void;
+
+  // Context documents for the current chat
+  contextDocs: ChatContextDoc[];
+  addContextDoc: (doc: ChatContextDoc) => void;
+  removeContextDoc: (id: string) => void;
 }
 
 export const useChatStore = create<ChatState>((set, get, api) => ({
@@ -188,8 +207,31 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     return state;
   }),
 
+  removeLastMessage: (sessionId) => set((state) => {
+    const messages = state.sessions[sessionId] || [];
+    if (messages.length === 0) return state;
+    return {
+      sessions: { ...state.sessions, [sessionId]: messages.slice(0, -1) },
+    };
+  }),
+
   setSystemPrompt: (prompt) => set({ systemPrompt: prompt }),
   setParameters: (params) => set((state) => ({
     parameters: { ...state.parameters, ...params },
+  })),
+
+  // Composer state
+  input: '',
+  setInput: (input) => set({ input }),
+  replyToId: null,
+  setReplyToId: (replyToId) => set({ replyToId }),
+
+  // Context documents
+  contextDocs: [],
+  addContextDoc: (doc) => set((state) => ({
+    contextDocs: [...state.contextDocs, doc],
+  })),
+  removeContextDoc: (id) => set((state) => ({
+    contextDocs: state.contextDocs.filter((doc) => doc.id !== id),
   })),
 }));

@@ -1,8 +1,8 @@
 # Panel Refactor Pattern
 
-The Audio (2026-08), Image, and Video panels were refactored away from a
-"god hook + prop drilling" structure. This is the repeatable recipe for the
-remaining panels (Model3D) that still use the old structure.
+The Audio, Text, Image, Video, and Model3D panels were refactored away from
+a "god hook + prop drilling" structure. This is the repeatable recipe used
+across the panel set.
 
 ## The problem
 

@@ -1,14 +1,73 @@
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import type { TextTemplatesOverlayProps } from '../types.js';
+import { useChatStore } from '@/stores/chatStore';
+import type { PromptTemplate } from '../types.js';
 
-export function TextTemplatesOverlay({
-  input, templates, showTemplates, setShowTemplates, showSaveTemplate, setShowSaveTemplate,
-  templateName, setTemplateName, applyTemplate, deleteTemplate, saveAsTemplate,
-}: TextTemplatesOverlayProps) {
+const TEMPLATES_KEY = 'lofi-ai-studio-templates';
+
+function loadTemplates(): PromptTemplate[] {
+  try {
+    const saved = localStorage.getItem(TEMPLATES_KEY);
+    return saved ? (JSON.parse(saved) as PromptTemplate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+interface TextTemplatesOverlayProps {
+  /** Header "Templates" toggle (owned by the panel root). */
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * Prompt templates panel + save dialog. Owns the (browser-local) template
+ * list and the save dialog state; reads the composer input from the store.
+ */
+export function TextTemplatesOverlay({ open, onClose }: TextTemplatesOverlayProps) {
+  const input = useChatStore((s) => s.input);
+  const setInput = useChatStore((s) => s.setInput);
+
+  const [templates, setTemplates] = useState<PromptTemplate[]>(loadTemplates);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+
+  const extractVariables = (content: string): string[] => {
+    const matches = content.match(/\{\{(\w+)\}\}/g) || [];
+    return [...new Set(matches.map((m) => m.replace(/\{\{|\}\}/g, '')))];
+  };
+
+  const persist = (next: PromptTemplate[]) => {
+    setTemplates(next);
+    localStorage.setItem(TEMPLATES_KEY, JSON.stringify(next));
+  };
+
+  const saveAsTemplate = () => {
+    if (!input.trim()) return;
+    const template: PromptTemplate = {
+      id: crypto.randomUUID(),
+      name: templateName || `Template ${templates.length + 1}`,
+      content: input,
+      variables: extractVariables(input),
+    };
+    persist([...templates, template]);
+    setShowSaveTemplate(false);
+    setTemplateName('');
+  };
+
+  const applyTemplate = (template: PromptTemplate) => {
+    setInput(template.content);
+    onClose();
+  };
+
+  const deleteTemplate = (id: string) => {
+    persist(templates.filter((t) => t.id !== id));
+  };
+
   return (
     <>
       {/* Templates Panel */}
-      {showTemplates && (
+      {open && (
         <div className="orch-card" style={{ position: 'absolute', left: 16, bottom: 180, width: 300, zIndex: 20, maxHeight: 360, overflow: 'auto' }}>
           <div className="orch-card-header">
             <div className="orch-card-title">Prompt Templates</div>
@@ -26,7 +85,7 @@ export function TextTemplatesOverlay({
                 No templates saved yet
               </div>
             ) : (
-              templates.map((template: any) => (
+              templates.map((template) => (
                 <div
                   key={template.id}
                   className="orch-row"
@@ -40,7 +99,7 @@ export function TextTemplatesOverlay({
                     </div>
                     {template.variables.length > 0 && (
                       <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                        {template.variables.map((v: string) => (
+                        {template.variables.map((v) => (
                           <span key={v} style={{ fontSize: 10, background: 'var(--bg-3)', padding: '1px 6px', borderRadius: 4 }}>
                             {'{{'}{v}{'}}'}
                           </span>

@@ -28,3 +28,13 @@ export function extractCodeBlocks(text: string): CodeBlock[] {
   }
   return blocks;
 }
+
+/**
+ * Builds the context preamble injected before the user's prompt from the
+ * attached chat context documents. Returns '' when there are none.
+ */
+export function buildContextString(docs: Array<{ id: string; name: string; content: string }>): string {
+  if (docs.length === 0) return '';
+  const contextParts = docs.map((doc) => `--- Context from ${doc.name} ---\n${doc.content}\n`);
+  return '\n' + contextParts.join('\n') + '--- End Context ---\n';
+}

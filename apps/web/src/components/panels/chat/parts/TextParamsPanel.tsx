@@ -1,13 +1,46 @@
+import { useCallback, useState } from 'react';
 import { Field } from '../../../ui/field.js';
-import { useChatStore, useModelStore } from '@/stores';
-import type { TextParamsPanelProps } from '../types.js';
+import { useChatStore } from '@/stores/chatStore';
+import { useModelStore } from '@/stores';
+import { summarizeChatSession } from '@/lib/services/chatService';
 
-export function TextParamsPanel({
-  selectedModel, parameters, systemPrompt, setSystemPrompt,
-  sttModel, setSttModel, ttsModel, setTtsModel,
-  memory, setMemory,
-  currentSessionId, summary, setSummary, summarizing, setSummarizing,
-}: TextParamsPanelProps) {
+/**
+ * Parameters sidebar for the chat tab. Owns the (session-local) summary
+ * state; everything else comes from the stores. Zero props.
+ */
+export function TextParamsPanel() {
+  const parameters = useChatStore((s) => s.parameters);
+  const setParameters = useChatStore((s) => s.setParameters);
+  const systemPrompt = useChatStore((s) => s.systemPrompt);
+  const setSystemPrompt = useChatStore((s) => s.setSystemPrompt);
+  const memory = useChatStore((s) => s.memory);
+  const setMemory = useChatStore((s) => s.setMemory);
+  const sttModel = useChatStore((s) => s.sttModel);
+  const setSttModel = useChatStore((s) => s.setSttModel);
+  const ttsModel = useChatStore((s) => s.ttsModel);
+  const setTtsModel = useChatStore((s) => s.setTtsModel);
+  const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const selectedTextModel = useModelStore((s) => s.selectedModel.text);
+  const audioModels = useModelStore((s) => s.models.audio);
+
+  const [summary, setSummary] = useState<string | null>(null);
+  const [summarizing, setSummarizing] = useState(false);
+
+  const handleSummarize = useCallback(async () => {
+    if (!currentSessionId || summarizing) return;
+    setSummarizing(true);
+    setSummary(null);
+    try {
+      setSummary(await summarizeChatSession(currentSessionId));
+    } catch {
+      // ignore — the summary simply stays empty
+    }
+    setSummarizing(false);
+  }, [currentSessionId, summarizing]);
+
+  const sttModels = audioModels.filter((m) => m.type === 'stt');
+  const ttsModels = audioModels.filter((m) => m.type === 'tts');
+
   return (
     <div className="orch-card orch-params-panel">
       <div className="orch-card-header">
@@ -16,14 +49,14 @@ export function TextParamsPanel({
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Field label="Model">
           <div style={{ fontSize: 12, color: 'var(--text-2)', padding: '4px 0' }}>
-            {selectedModel.text || 'No model selected'}
+            {selectedTextModel || 'No model selected'}
           </div>
         </Field>
 
         <Field label="Temperature">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="range" min="0" max="2" step="0.1" value={parameters.temperature || 0.7}
-              onChange={(e) => useChatStore.getState().setParameters({ temperature: parseFloat(e.target.value) })}
+              onChange={(e) => setParameters({ temperature: parseFloat(e.target.value) })}
               style={{ flex: 1 }} />
             <span style={{ fontSize: 12, minWidth: 26 }}>{(parameters.temperature || 0.7).toFixed(1)}</span>
           </div>
@@ -31,13 +64,13 @@ export function TextParamsPanel({
 
         <Field label="Max Tokens">
           <input className="orch-input" type="number" value={parameters.maxTokens || 2048}
-            onChange={(e) => useChatStore.getState().setParameters({ maxTokens: parseInt(e.target.value) || 2048 })} />
+            onChange={(e) => setParameters({ maxTokens: parseInt(e.target.value) || 2048 })} />
         </Field>
 
         <Field label="Top P">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="range" min="0" max="1" step="0.05" value={parameters.topP || 0.9}
-              onChange={(e) => useChatStore.getState().setParameters({ topP: parseFloat(e.target.value) })}
+              onChange={(e) => setParameters({ topP: parseFloat(e.target.value) })}
               style={{ flex: 1 }} />
             <span style={{ fontSize: 12, minWidth: 26 }}>{(parameters.topP || 0.9).toFixed(2)}</span>
           </div>
@@ -51,7 +84,7 @@ export function TextParamsPanel({
         <Field label="STT Model (Voice Input)">
           <select className="orch-select" value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
             <option value="">Default STT Model</option>
-            {useModelStore.getState().models.audio.filter(m => m.type === 'stt').map(m => (
+            {sttModels.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
             ))}
           </select>
@@ -60,7 +93,7 @@ export function TextParamsPanel({
         <Field label="TTS Model (Voice Output)">
           <select className="orch-select" value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
             <option value="">Default TTS Model</option>
-            {useModelStore.getState().models.audio.filter(m => m.type === 'tts').map(m => (
+            {ttsModels.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
             ))}
           </select>
@@ -70,17 +103,7 @@ export function TextParamsPanel({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Session Summary</span>
-            <button className="orch-btn xs" onClick={async () => {
-              if (!currentSessionId || summarizing) return;
-              setSummarizing(true);
-              setSummary(null);
-              try {
-                const res = await fetch(`/api/chat/sessions/${currentSessionId}/summarize`, { method: 'POST' });
-                const data = await res.json();
-                if (data.success) setSummary(data.data.summary);
-              } catch { /* ignore */ }
-              setSummarizing(false);
-            }}>
+            <button className="orch-btn xs" onClick={handleSummarize}>
               {summarizing ? 'Summarizing...' : 'Summarize'}
             </button>
           </div>
@@ -91,8 +114,7 @@ export function TextParamsPanel({
               lineHeight: 1.4,
             }}>{summary}</div>
           )}
-        </div>
-        <div className="orch-memory-section">
+        </div>        <div className="orch-memory-section">
           <div className="orch-memory-section-title">Chat Memory</div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>

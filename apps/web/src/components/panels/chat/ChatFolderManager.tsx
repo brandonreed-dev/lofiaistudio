@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { createChatFolder, deleteChatFolder, fetchChatFolders, type ChatFolderRecord } from '@/lib/services/chatService';
 
 interface ChatFolderManagerProps {
   isOpen: boolean;
@@ -9,14 +10,14 @@ interface ChatFolderManagerProps {
 
 export function ChatFolderManager({ isOpen, onClose, onRefresh }: ChatFolderManagerProps) {
   const [name, setName] = useState('');
-  const [folders, setFolders] = useState<Array<{ id: string; name: string; sessionIds: string[] }>>([]);
+  const [folders, setFolders] = useState<ChatFolderRecord[]>([]);
 
   const loadFolders = async () => {
     try {
-      const res = await fetch('/api/chat/folders');
-      const data = await res.json();
-      if (data.success) setFolders(data.data);
-    } catch { /* ignore */ }
+      setFolders(await fetchChatFolders());
+    } catch {
+      // ignore — leave the previous list
+    }
   };
 
   if (!isOpen) return null;
@@ -36,11 +37,7 @@ export function ChatFolderManager({ isOpen, onClose, onRefresh }: ChatFolderMana
         <input className="orch-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Folder name" style={{ flex: 1 }} />
         <button className="orch-btn xs primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={async () => {
           if (!name.trim()) return;
-          await fetch('/api/chat/folders', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: crypto.randomUUID(), name: name.trim(), sessionIds: [] }),
-          });
+          await createChatFolder({ id: crypto.randomUUID(), name: name.trim(), sessionIds: [] });
           setName('');
           loadFolders();
           onRefresh();
@@ -57,7 +54,7 @@ export function ChatFolderManager({ isOpen, onClose, onRefresh }: ChatFolderMana
                 <div className="orch-row-sub" style={{ fontSize: 10 }}>{f.sessionIds.length} sessions</div>
               </div>
               <button className="orch-icon-btn" style={{ width: 16, height: 16, color: 'var(--text-3)' }} title="Delete folder" onClick={async () => {
-                await fetch(`/api/chat/folders/${f.id}`, { method: 'DELETE' });
+                await deleteChatFolder(f.id);
                 loadFolders();
                 onRefresh();
               }}><Trash2 size={10} /></button>

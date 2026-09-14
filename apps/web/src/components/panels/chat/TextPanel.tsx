@@ -1,39 +1,113 @@
+import { useCallback, useEffect, useState } from 'react';
 import { SubTab } from '@/components/ui/field.js';
 import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from 'lucide-react';
 import { GroupChatPanel } from './GroupChatPanel.js';
 import { ConversationSearch } from './ConversationSearch.js';
-import { useTextPanel } from './hooks/useTextPanel';
-import { TextChatTab } from './parts/TextChatTab';
-import { TextParamsPanel } from './parts/TextParamsPanel';
-import { TextHistoryTab } from './parts/TextHistoryTab';
-import { TextTemplatesOverlay } from './parts/TextTemplatesOverlay';
+import { useChatStore } from '@/stores/chatStore';
+import { useModelStore } from '@/stores';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import type { TextPanelTab } from './types.js';
+import { TextChatTab } from './parts/TextChatTab.js';
+import { TextParamsPanel } from './parts/TextParamsPanel.js';
+import { TextHistoryTab } from './parts/TextHistoryTab.js';
+import { TextTemplatesOverlay } from './parts/TextTemplatesOverlay.js';
+import { buildContextString } from '../../chat/chatHelpers.js';
 
+/**
+ * Text panel root. Owns only the panel-level flags (tab, params, search,
+ * templates overlay) and the setup effects; the chat composer, history, and
+ * params live in the stores / their own parts.
+ */
 export function TextPanel() {
-  const t = useTextPanel();
-  const {
-    // Used by TextPanel itself
-    tab, setTab, currentSessionId, messages, memory, isGenerating, streamingContent,
-    showParams, setShowParams, showTemplates, setShowTemplates,
-    showSearch, setShowSearch, sessionCount,
-    handleNewChat, exportConversation,
-    // Passed to parts
-    selectedModel, ttsModel, sttModel,
-    handleReply, handleEdit, handleDelete, handleReact,
-    replyToId, setReplyToId, messagesEndRef,
-    contextDocs, removeContextDoc,
-    input, setInput, handleSubmit, handleFileUpload, handleVoiceTranscription,
-    agents, handleAgentMention,
-    parameters, systemPrompt, setSystemPrompt,
-    setSttModel, setTtsModel, setMemory,
-    summary, setSummary, summarizing, setSummarizing,
-    sessions, setCurrentSession,
-    sessionEntries,
-    showFolderManager, setShowFolderManager,
-    editingSessionId, setEditingSessionId, editSessionName, setEditSessionName,
-    handleStartRename, handleSaveRename, handleBranchSession, handleSelectSession, refreshHistory,
-    templates, setShowSaveTemplate, showSaveTemplate,
-    templateName, setTemplateName, applyTemplate, deleteTemplate, saveAsTemplate, setContextDocs,
-  } = t;
+  const [tab, setTab] = useState<TextPanelTab>('chat');
+  const [showParams, setShowParams] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+
+  const sessions = useChatStore((s) => s.sessions);
+  const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const sessionCount = useChatStore((s) => Object.keys(s.sessions).length);
+  const createSession = useChatStore((s) => s.createSession);
+  const setCurrentSession = useChatStore((s) => s.setCurrentSession);
+  const systemPrompt = useChatStore((s) => s.systemPrompt);
+  const contextDocs = useChatStore((s) => s.contextDocs);
+  const serverLoaded = useChatStore((s) => s.serverLoaded);
+  const hydrateFromServer = useChatStore((s) => s.hydrateFromServer);
+  const fetchModels = useModelStore((s) => s.fetchModels);
+  const loadCollection = useOrchestrationStore((s) => s.loadCollection);
+
+  const messages = currentSessionId ? sessions[currentSessionId] || [] : [];
+
+  // ── Panel setup effects ─────────────────────────────────────────────
+
+  useEffect(() => {
+    void loadCollection('agents');
+  }, [loadCollection]);
+
+  useEffect(() => {
+    void fetchModels('text');
+  }, [fetchModels]);
+
+  // Create a session if none exists
+  useEffect(() => {
+    if (!currentSessionId) {
+      void createSession();
+    }
+  }, [currentSessionId, createSession]);
+
+  // Hydrate chat sessions from the server once on mount
+  useEffect(() => {
+    if (!serverLoaded) {
+      void hydrateFromServer();
+    }
+  }, [serverLoaded, hydrateFromServer]);
+
+  // Cmd/Ctrl+K shortcut to open search
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowSearch((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
+
+  // ── Header actions ──────────────────────────────────────────────────
+
+  const handleNewChat = useCallback(() => {
+    void createSession();
+    setTab('chat');
+  }, [createSession]);
+
+  const handleSearchNavigate = useCallback((sessionId: string) => {
+    setCurrentSession(sessionId);
+    setTab('chat');
+    setShowSearch(false);
+  }, [setCurrentSession]);
+
+  const exportConversation = useCallback((format: 'txt' | 'md') => {
+    const contextStr = buildContextString(contextDocs);
+    const systemStr = systemPrompt ? `System: ${systemPrompt}\n\n` : '';
+    const contextHeader = contextDocs.length > 0
+      ? `Context Documents: ${contextDocs.map((d) => d.name).join(', ')}\n\n`
+      : '';
+    const messagesStr = messages.map((m) => {
+      const role = m.role.charAt(0).toUpperCase() + m.role.slice(1);
+      return `${role}: ${m.content}`;
+    }).join('\n\n');
+    const exportContent = `${contextHeader}${systemStr}${messagesStr}`;
+    const blob = new Blob([exportContent], { type: format === 'md' ? 'text/markdown' : 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `conversation-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [messages, systemPrompt, contextDocs]);
+
+  const openChat = useCallback(() => setTab('chat'), []);
 
   return (
     <div className="orch-view">
@@ -43,8 +117,7 @@ export function TextPanel() {
           <p className="orch-view-subtitle">
             AI chat platform with voice, memory, agent integration, and multi-agent group conversations.
           </p>
-        </div>
-        <div className="orch-view-actions">
+        </div>        <div className="orch-view-actions">
           {tab === 'chat' && currentSessionId && (
             <>
               <button className="orch-btn" onClick={() => setShowSearch(true)} title="Search (Cmd+K)">
@@ -92,24 +165,8 @@ export function TextPanel() {
 
       {tab === 'chat' && (
         <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 280px' : '1fr', gap: 14 }}>
-          <TextChatTab
-            currentSessionId={currentSessionId} messages={messages} isGenerating={isGenerating}
-            streamingContent={streamingContent} memory={memory} selectedModel={selectedModel}
-            ttsModel={ttsModel} handleReply={handleReply} handleEdit={handleEdit}
-            handleDelete={handleDelete} handleReact={handleReact} replyToId={replyToId}
-            setReplyToId={setReplyToId} messagesEndRef={messagesEndRef}
-            contextDocs={contextDocs} removeContextDoc={removeContextDoc}
-            input={input} setInput={setInput} handleSubmit={handleSubmit}
-            handleFileUpload={handleFileUpload} handleVoiceTranscription={handleVoiceTranscription}
-            agents={agents} handleAgentMention={handleAgentMention} sttModel={sttModel}
-          />
-          {showParams && <TextParamsPanel
-            selectedModel={selectedModel} parameters={parameters} systemPrompt={systemPrompt}
-            setSystemPrompt={setSystemPrompt} sttModel={sttModel} setSttModel={setSttModel}
-            ttsModel={ttsModel} setTtsModel={setTtsModel} memory={memory} setMemory={setMemory}
-            currentSessionId={currentSessionId} summary={summary} setSummary={setSummary}
-            summarizing={summarizing} setSummarizing={setSummarizing}
-          />}
+          <TextChatTab />
+          {showParams && <TextParamsPanel />}
         </div>
       )}
 
@@ -118,30 +175,15 @@ export function TextPanel() {
       )}
 
       {tab === 'history' && (
-        <TextHistoryTab
-          sessions={sessions} currentSessionId={currentSessionId} setCurrentSession={setCurrentSession}
-          setTab={setTab} sessionEntries={sessionEntries} sessionCount={sessionCount}
-          showFolderManager={showFolderManager} setShowFolderManager={setShowFolderManager}
-          editingSessionId={editingSessionId} setEditingSessionId={setEditingSessionId}
-          editSessionName={editSessionName} setEditSessionName={setEditSessionName}
-          handleStartRename={handleStartRename} handleSaveRename={handleSaveRename}
-          handleBranchSession={handleBranchSession} handleSelectSession={handleSelectSession}
-          refreshHistory={refreshHistory}
-        />
+        <TextHistoryTab onOpenChat={openChat} />
       )}
 
-      <TextTemplatesOverlay
-        input={input} templates={templates} showTemplates={showTemplates}
-        setShowTemplates={setShowTemplates} showSaveTemplate={showSaveTemplate}
-        setShowSaveTemplate={setShowSaveTemplate} templateName={templateName}
-        setTemplateName={setTemplateName} applyTemplate={applyTemplate}
-        deleteTemplate={deleteTemplate} saveAsTemplate={saveAsTemplate}
-      />
+      <TextTemplatesOverlay open={showTemplates} onClose={() => setShowTemplates(false)} />
 
       {showSearch && (
         <ConversationSearch
           onClose={() => setShowSearch(false)}
-          onNavigate={t.handleSearchNavigate}
+          onNavigate={handleSearchNavigate}
         />
       )}
     </div>

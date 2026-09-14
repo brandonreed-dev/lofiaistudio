@@ -1,4 +1,4 @@
-import type { ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -33,14 +33,82 @@ export async function saveChatMessage(sessionId: string, message: ChatMessage): 
   });
 }
 
+// ─── Session CRUD beyond the store's minimal needs ───
+
+export interface ChatSessionRecordPayload {
+  id: string;
+  name: string;
+  modelId: string;
+  branchParentId?: string;
+  branchRootId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Creates a chat session record (new chats, branches, JSON import). */
+export async function createChatSessionRecord(payload: ChatSessionRecordPayload): Promise<void> {
+  const now = new Date().toISOString();
+  await api('/api/chat/sessions', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: payload.id,
+      name: payload.name,
+      modelId: payload.modelId,
+      branchParentId: payload.branchParentId,
+      branchRootId: payload.branchRootId,
+      createdAt: payload.createdAt ?? now,
+      updatedAt: payload.updatedAt ?? now,
+    }),
+  });
+}
+
+/** Renames a chat session. */
+export async function renameChatSession(sessionId: string, name: string): Promise<void> {
+  await api(`/api/chat/sessions/${sessionId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** Requests an LLM-generated summary for a session. */
+export async function summarizeChatSession(sessionId: string): Promise<string | null> {
+  const data = await api<{ summary?: string }>(`/api/chat/sessions/${sessionId}/summarize`, {
+    method: 'POST',
+  });
+  return data.summary ?? null;
+}
+
+// ─── Folders ───
+
+export interface ChatFolderRecord {
+  id: string;
+  name: string;
+  sessionIds: string[];
+}
+
+export async function fetchChatFolders(): Promise<ChatFolderRecord[]> {
+  return api<ChatFolderRecord[]>('/api/chat/folders');
+}
+
+export async function createChatFolder(folder: { id: string; name: string; sessionIds: string[] }): Promise<void> {
+  await api('/api/chat/folders', {
+    method: 'POST',
+    body: JSON.stringify(folder),
+  });
+}
+
+export async function deleteChatFolder(id: string): Promise<void> {
+  await api(`/api/chat/folders/${id}`, { method: 'DELETE' });
+}
+
 // ─── Streaming chat over the app WebSocket ───
 
 /** Payload sent to the `/ws` `chat` channel. */
 export interface ChatStreamRequest {
   modelId: string;
-  agentId: string;
+  agentId?: string;
   messages: Array<{ role: string; content: string }>;
-  params: TextGenerationParams;
+  params: TextGenerationParams & { memory?: ChatMemoryConfig };
   systemPrompt?: string;
   requestId: string;
 }

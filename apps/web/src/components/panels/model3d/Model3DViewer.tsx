@@ -55,3 +55,13 @@ export function Model3DViewer({ src, alt, style, className }: Model3DViewerProps
 export function isViewable3DFormat(format?: string): boolean {
   return format === 'glb' || format === 'gltf';
 }
+
+/** Output format of a generated model, defaulting to glb. */
+export function formatFor(model: { params?: { format?: string } }): string {
+  return model.params?.format ?? 'glb';
+}
+
+/** True when the model's format can be previewed with model-viewer. */
+export function isViewable(model: { params?: { format?: string } }): boolean {
+  return isViewable3DFormat(formatFor(model));
+}

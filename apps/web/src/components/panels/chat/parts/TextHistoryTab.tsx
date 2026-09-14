@@ -1,15 +1,117 @@
-import type { TextHistoryTabProps } from '../types.js';
-import { useChatStore, useOrchestrationStore } from '@/stores';
+import { useCallback, useState } from 'react';
+import { useChatStore } from '@/stores/chatStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { MessageSquare } from 'lucide-react';
 import { ChatFolderManager } from '../ChatFolderManager.js';
+import { createChatSessionRecord, renameChatSession, saveChatMessage } from '@/lib/services/chatService';
 
-export function TextHistoryTab({
-  sessions, currentSessionId, setCurrentSession, setTab,
-  sessionEntries, sessionCount,
-  showFolderManager, setShowFolderManager,
-  editingSessionId, setEditingSessionId, editSessionName, setEditSessionName,
-  handleStartRename, handleSaveRename, handleBranchSession, handleSelectSession, refreshHistory,
-}: TextHistoryTabProps) {
+interface TextHistoryTabProps {
+  /** Switches the panel to the chat tab (the only cross-component bit). */
+  onOpenChat: () => void;
+}
+
+/**
+ * History tab. Owns the rename/folder/branch UI state; everything else comes
+ * from the stores. The only prop is the tab switch callback.
+ */
+export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
+  const sessions = useChatStore((s) => s.sessions);
+  const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const setCurrentSession = useChatStore((s) => s.setCurrentSession);
+  const hydrateFromServer = useChatStore((s) => s.hydrateFromServer);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
+
+  const [showFolderManager, setShowFolderManager] = useState(false);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editSessionName, setEditSessionName] = useState('');
+
+  const sessionEntries = Object.entries(sessions);
+  const sessionCount = sessionEntries.length;
+
+  const handleStartRename = useCallback((sessionId: string, currentName: string) => {
+    setEditingSessionId(sessionId);
+    setEditSessionName(currentName);
+  }, []);
+
+  const handleSaveRename = useCallback(async (sessionId: string) => {
+    if (!editSessionName.trim()) return;
+    try {
+      await renameChatSession(sessionId, editSessionName.trim());
+      setCurrentSession(sessionId);
+    } catch {
+      // ignore — the rename simply does not persist
+    }
+    setEditingSessionId(null);
+    setEditSessionName('');
+  }, [editSessionName, setCurrentSession]);
+
+  const handleBranchSession = useCallback(async (sessionId: string) => {
+    const sessionMessages = sessions[sessionId] || [];
+    if (sessionMessages.length === 0) return;
+    const branchId = crypto.randomUUID();
+    const branchRoot = sessionId;
+    try {
+      await createChatSessionRecord({
+        id: branchId,
+        name: `Branch of ${sessionId.slice(0, 8)}`,
+        modelId: '',
+        branchParentId: sessionId,
+        branchRootId: branchRoot,
+      });
+      for (const m of sessionMessages) {
+        await saveChatMessage(branchId, {
+          ...m,
+          id: crypto.randomUUID(),
+          timestamp: m.timestamp instanceof Date ? m.timestamp : new Date(m.timestamp),
+        });
+      }
+    } catch {
+      // ignore — branching failed; keep the current session
+    }
+    setCurrentSession(branchId);
+    onOpenChat();
+  }, [sessions, setCurrentSession, onOpenChat]);
+
+  const handleSelectSession = useCallback((sessionId: string) => {
+    setCurrentSession(sessionId);
+    onOpenChat();
+  }, [setCurrentSession, onOpenChat]);
+
+  const handleExportJson = useCallback(() => {
+    const blob = new Blob([JSON.stringify({ sessions }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `conversations-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [sessions]);
+
+  const handleImportJson = useCallback(async (file: File) => {
+    const text = await file.text();
+    try {
+      const data = JSON.parse(text);
+      if (data.sessions && Array.isArray(data.sessions)) {
+        for (const s of data.sessions) {
+          await createChatSessionRecord({
+            id: s.id,
+            name: s.name,
+            modelId: s.modelId,
+            createdAt: s.createdAt,
+            updatedAt: s.updatedAt,
+          });
+        }
+        await hydrateFromServer();
+      }
+    } catch {
+      pushToast('Invalid JSON file');
+    }
+  }, [hydrateFromServer, pushToast]);
+
+  const refreshHistory = useCallback(() => {
+    void hydrateFromServer();
+  }, [hydrateFromServer]);
+
   return (
     <div className="orch-card">
       <div className="orch-card-header">
@@ -20,37 +122,14 @@ export function TextHistoryTab({
           <button className="orch-btn xs" onClick={() => setShowFolderManager((prev: boolean) => !prev)}>
             {showFolderManager ? 'Hide Folders' : 'Folders'}
           </button>
-          <button className="orch-btn xs" onClick={async () => {
-            const { sessions } = useChatStore.getState();
-            const blob = new Blob([JSON.stringify({ sessions }, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `conversations-${new Date().toISOString().slice(0, 10)}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-          }}>
+          <button className="orch-btn xs" onClick={handleExportJson}>
             Export JSON
           </button>
           <label className="orch-btn xs" style={{ cursor: 'pointer' }}>
             Import JSON
-            <input type="file" accept=".json" style={{ display: 'none' }} onChange={async (e) => {
+            <input type="file" accept=".json" style={{ display: 'none' }} onChange={(e) => {
               const file = e.target.files?.[0];
-              if (!file) return;
-              const text = await file.text();
-              try {
-                const data = JSON.parse(text);
-                if (data.sessions && Array.isArray(data.sessions)) {
-                  for (const s of data.sessions) {
-                    await fetch('/api/chat/sessions', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ id: s.id, name: s.name, modelId: s.modelId, createdAt: s.createdAt, updatedAt: s.updatedAt }),
-                    });
-                  }
-                  useChatStore.getState().hydrateFromServer();
-                }
-              } catch { useOrchestrationStore.getState().pushToast('Invalid JSON file'); }
+              if (file) void handleImportJson(file);
               e.target.value = '';
             }} />
           </label>
@@ -65,14 +144,13 @@ export function TextHistoryTab({
           onClose={() => setShowFolderManager(false)}
           onRefresh={refreshHistory}
         />
-      )}
-      <div className="orch-history-card">
+      )}      <div className="orch-history-card">
         {sessionEntries.length === 0 && (
           <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
             No chat sessions yet. Start a new chat to begin.
           </div>
         )}
-        {sessionEntries.map(([sessionId, sessionMessages]: [string, any[]]) => {
+        {sessionEntries.map(([sessionId, sessionMessages]: [string, { content: string; timestamp: unknown }[]]) => {
           const firstMsg = sessionMessages[0];
           const preview = firstMsg
             ? firstMsg.content.slice(0, 80) + (firstMsg.content.length > 80 ? '...' : '')
@@ -81,7 +159,7 @@ export function TextHistoryTab({
           const isCurrent = sessionId === currentSessionId;
           const lastMsg = sessionMessages[sessionMessages.length - 1];
           const lastTime = lastMsg?.timestamp;
-          const timeStr = lastTime ? new Date(lastTime).toLocaleDateString() : '';
+          const timeStr = lastTime ? new Date(String(lastTime)).toLocaleDateString() : '';
           const isEditing = editingSessionId === sessionId;
 
           return (
@@ -91,14 +169,8 @@ export function TextHistoryTab({
               style={{ cursor: 'pointer' }}
               onClick={() => {
                 if (isEditing) return;
-                const current = sessions[sessionId];
-                const branchOf = (current as any)?.branchParentId;
-                if (branchOf && branchOf !== sessionId) {
-                  setCurrentSession(branchOf);
-                } else {
-                  setCurrentSession(sessionId);
-                }
-                setTab('chat');
+                setCurrentSession(sessionId);
+                onOpenChat();
               }}
             >
               <div className="orch-row-icon">
