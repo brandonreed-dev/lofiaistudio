@@ -15,11 +15,18 @@ import { getSessionByToken } from '../services/auth/index.js';
  * Resolve the text adapter that should serve a chat request for `modelId`.
  * Resolution order follows the adapter registry (built-in llama.cpp first,
  * then Ollama, ...) — this is what makes the engine "local-first".
+ *
+ * If the owning adapter isn't connected yet (e.g. connectAll() hasn't finished
+ * at startup, or the adapter was never triggered), we attempt to connect it
+ * rather than failing — otherwise models listed by GET /api/models/:modality
+ * (which calls getModels() directly with no connection gate) would be visible
+ * but unusable for chat.
  */
 async function resolveTextAdapter(adapterRegistry: AdapterRegistry, modelId: string): Promise<TextAdapter | undefined> {
   const match = await adapterRegistry.findModel(modelId);
   if (!match || match.model.modality !== 'text') return undefined;
-  if (!match.adapter.isConnected()) return undefined;
+  const connected = await adapterRegistry.ensureConnected(match.adapter);
+  if (!connected) return undefined;
   return match.adapter as TextAdapter;
 }
 

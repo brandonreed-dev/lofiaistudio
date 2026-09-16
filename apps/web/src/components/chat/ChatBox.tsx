@@ -45,6 +45,9 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
   const [streamingContent, setStreamingContent] = useState('');
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Dispose handle for the active chat stream; cleared when the stream
+  // completes/errors, the participant changes, or the component unmounts.
+  const streamDisposeRef = useRef<(() => void) | null>(null);
 
   const participantKey = participant ? `${participant.kind}:${participant.id}` : null;
   const messages = useMemo(
@@ -53,6 +56,9 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
   );
 
   useEffect(() => {
+    // Switching participants kills any in-flight stream for the previous one.
+    streamDisposeRef.current?.();
+    streamDisposeRef.current = null;
     if (!participant || !participantKey) return;
     setMessagesByParticipant((current) => {
       if (current[participantKey]?.length) return current;
@@ -70,6 +76,11 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
     setError(null);
     setStreamingContent('');
   }, [participant, participantKey]);
+
+  useEffect(() => () => {
+    streamDisposeRef.current?.();
+    streamDisposeRef.current = null;
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -113,7 +124,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
     }));
 
     // Stream the reply over the app WebSocket via the shared chat service.
-    openChatStream(
+    streamDisposeRef.current = openChatStream(
       {
         modelId: participant.model,
         agentId: participant.agentId,
@@ -133,6 +144,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           }));
           setStreamingContent('');
           setIsGenerating(false);
+          streamDisposeRef.current = null;
         },
         onError: (message) => {
           setError(message);
@@ -142,6 +154,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           }));
           setStreamingContent('');
           setIsGenerating(false);
+          streamDisposeRef.current = null;
         },
         onClose: () => {
           setIsGenerating(false);

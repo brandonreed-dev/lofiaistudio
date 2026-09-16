@@ -77,8 +77,12 @@ export const useModelStore = create<ModelState>((set, get) => ({
       }));
       const currentSelected = get().selectedModel[modality];
       if (!currentSelected && models.length > 0) {
+        // Prefer a model that is actively loaded, else the first listed —
+        // otherwise chat/other panels default to an arbitrary (often tiny)
+        // first entry while a useful model sits unused.
+        const preferred = models.find((m) => m.status === 'loaded') ?? models[0];
         set((state) => ({
-          selectedModel: { ...state.selectedModel, [modality]: models[0].id },
+          selectedModel: { ...state.selectedModel, [modality]: preferred.id },
         }));
       }
     } catch {

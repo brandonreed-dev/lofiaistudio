@@ -1,22 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Search } from 'lucide-react';
+import { searchChatMessages, type ChatSearchResult } from '@/lib/services/chatService';
 
 interface ConversationSearchProps {
   onClose: () => void;
   onNavigate: (sessionId: string, messageId: string) => void;
+  /** Needed for the "Current session" scope; falls back to all sessions. */
+  currentSessionId?: string | null;
 }
 
-interface SearchResult {
-  id: string;
-  sessionId: string;
-  content: string;
-  role: string;
-  timestamp: string;
-}
-
-export function ConversationSearch({ onClose, onNavigate }: ConversationSearchProps) {
+export function ConversationSearch({ onClose, onNavigate, currentSessionId }: ConversationSearchProps) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [results, setResults] = useState<ChatSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [scope, setScope] = useState<'all' | 'current'>('all');
 
@@ -27,21 +22,17 @@ export function ConversationSearch({ onClose, onNavigate }: ConversationSearchPr
     }
     setLoading(true);
     try {
-      const url = new URL('/api/chat/search', window.location.origin);
-      url.searchParams.set('q', q);
-      url.searchParams.set('scope', scope);
-      url.searchParams.set('limit', '50');
-      const res = await fetch(url.toString());
-      const data = await res.json();
-      if (data.success) {
-        setResults(data.data);
-      }
+      // Server contract: `sessionId` narrows the search to one session.
+      setResults(await searchChatMessages(q, {
+        sessionId: scope === 'current' ? currentSessionId : null,
+        limit: 50,
+      }));
     } catch (err) {
       console.error('Search failed:', err);
     } finally {
       setLoading(false);
     }
-  }, [scope]);
+  }, [scope, currentSessionId]);
 
   useEffect(() => {
     const timer = setTimeout(() => performSearch(query), 300);

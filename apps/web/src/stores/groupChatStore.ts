@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { GroupChatRoom, GroupChatMessage } from '@lofiaistudio/shared';
+import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import { STORAGE_KEYS } from './shared/storageKeys';
 import {
   createMultiStreamingSlice,
   addReactionToMessages,
@@ -25,10 +27,14 @@ interface GroupChatState extends MultiStreamingSlice {
   addAgentToRoom: (roomId: string, agentId: string) => void;
   removeAgentFromRoom: (roomId: string, agentId: string) => void;
   addMessage: (roomId: string, message: GroupChatMessage) => void;
-  updateLastMessage: (roomId: string, content: string, agentId?: string) => void;
+  setMessageContent: (roomId: string, messageId: string, content: string) => void;
+  removeMessage: (roomId: string, messageId: string) => void;
+  removeEmptyAssistantMessages: (roomId: string) => void;
   setIsGenerating: (generating: boolean) => void;
   addReaction: (roomId: string, messageId: string, emoji: string) => void;
   removeReaction: (roomId: string, messageId: string, emoji: string) => void;
+
+  hydrateRooms: () => void;
 
   setCurrentSpeakingAgent: (agentId: string | null) => void;
   setCurrentRound: (round: number) => void;
@@ -44,6 +50,24 @@ const ORCHESTRATOR_DEFAULTS = {
   totalRounds: 0,
   turnProgress: '',
 };
+
+const ROOMS_STORAGE_KEY = STORAGE_KEYS.groupChat.rooms;
+/** Rooms carry `Date` fields that JSON round-trips as strings — revive them. */
+function reviveRoom(room: GroupChatRoom): GroupChatRoom {
+  return {
+    ...room,
+    createdAt: new Date(room.createdAt),
+    updatedAt: new Date(room.updatedAt),
+    messages: room.messages.map((message) => ({
+      ...message,
+      timestamp: new Date(message.timestamp),
+    })),
+  };
+}
+
+function persistRooms(rooms: Record<string, GroupChatRoom>): void {
+  writeJsonStorage(ROOMS_STORAGE_KEY, rooms);
+}
 
 export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
   rooms: {},
@@ -68,6 +92,10 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
   updateRoomFromServer: (roomId, finalMessages) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
+    persistRooms({
+      ...state.rooms,
+      [roomId]: { ...room, messages: finalMessages, updatedAt: new Date() },
+    });
     return {
       rooms: {
         ...state.rooms,
@@ -88,15 +116,19 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
       updatedAt: new Date(),
       systemPrompt: '',
     };
-    set((state) => ({
-      rooms: { ...state.rooms, [roomId]: room },
-      currentRoomId: roomId,
-    }));
+    set((state) => {
+      persistRooms({ ...state.rooms, [roomId]: room });
+      return {
+        rooms: { ...state.rooms, [roomId]: room },
+        currentRoomId: roomId,
+      };
+    });
     return roomId;
   },
 
   deleteRoom: (roomId) => set((state) => {
     const { [roomId]: _, ...rest } = state.rooms;
+    persistRooms(rest);
     return {
       rooms: rest,
       currentRoomId: state.currentRoomId === roomId ? null : state.currentRoomId,
@@ -108,74 +140,108 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
   addAgentToRoom: (roomId, agentId) => set((state) => {
     const room = state.rooms[roomId];
     if (!room || room.agentIds.includes(agentId)) return state;
+    const updated = { ...room, agentIds: [...room.agentIds, agentId], updatedAt: new Date() };
+    persistRooms({ ...state.rooms, [roomId]: updated });
     return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, agentIds: [...room.agentIds, agentId], updatedAt: new Date() },
-      },
+      rooms: { ...state.rooms, [roomId]: updated },
     };
   }),
 
   removeAgentFromRoom: (roomId, agentId) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
+    const updated = { ...room, agentIds: room.agentIds.filter(id => id !== agentId), updatedAt: new Date() };
+    persistRooms({ ...state.rooms, [roomId]: updated });
     return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, agentIds: room.agentIds.filter(id => id !== agentId), updatedAt: new Date() },
-      },
+      rooms: { ...state.rooms, [roomId]: updated },
     };
   }),
 
   addMessage: (roomId, message) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
+    const updated = { ...room, messages: [...room.messages, message], updatedAt: new Date() };
+    persistRooms({ ...state.rooms, [roomId]: updated });
     return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, messages: [...room.messages, message], updatedAt: new Date() },
-      },
+      rooms: { ...state.rooms, [roomId]: updated },
     };
   }),
 
-  updateLastMessage: (roomId, content, agentId) => set((state) => {
+  setMessageContent: (roomId, messageId, content) => set((state) => {
     const room = state.rooms[roomId];
-    if (!room || room.messages.length === 0) return state;
-    const messages = [...room.messages];
-    let idx = messages.length - 1;
-    if (agentId) {
-      idx = messages.map((m, i) => m.agentId === agentId ? i : -1).filter(i => i >= 0).pop() ?? idx;
-    }
-    messages[idx] = { ...messages[idx], content };
-    return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, messages, updatedAt: new Date() },
-      },
+    if (!room) return state;
+    const updated = {
+      ...room,
+      messages: room.messages.map((msg) => (msg.id === messageId ? { ...msg, content } : msg)),
+      updatedAt: new Date(),
     };
+    persistRooms({ ...state.rooms, [roomId]: updated });
+    return { rooms: { ...state.rooms, [roomId]: updated } };
   }),
+
+  removeMessage: (roomId, messageId) => set((state) => {
+    const room = state.rooms[roomId];
+    if (!room) return state;
+    const updated = {
+      ...room,
+      messages: room.messages.filter((msg) => msg.id !== messageId),
+      updatedAt: new Date(),
+    };
+    persistRooms({ ...state.rooms, [roomId]: updated });
+    return { rooms: { ...state.rooms, [roomId]: updated } };
+  }),
+
+  removeEmptyAssistantMessages: (roomId) => set((state) => {
+    const room = state.rooms[roomId];
+    if (!room) return state;
+    const updated = {
+      ...room,
+      messages: room.messages.filter(
+        (msg) => !(msg.role === 'assistant' && !msg.content)
+      ),
+      updatedAt: new Date(),
+    };
+    persistRooms({ ...state.rooms, [roomId]: updated });
+    return { rooms: { ...state.rooms, [roomId]: updated } };
+  }),
+
+  hydrateRooms: () => {
+    const raw = readJsonStorage<Record<string, GroupChatRoom>>(ROOMS_STORAGE_KEY, {});
+    const rooms: Record<string, GroupChatRoom> = {};
+    for (const [id, room] of Object.entries(raw)) {
+      if (!room || typeof room.id !== 'string') continue;
+      rooms[id] = reviveRoom(room);
+    }
+    set((state) => ({
+      rooms: { ...state.rooms, ...rooms },
+      // Keep an existing selection; otherwise fall back to the first room.
+      currentRoomId: state.currentRoomId ?? (Object.keys(rooms)[0] ?? null),
+    }));
+  },
 
   setIsGenerating: (generating) => set({ isGenerating: generating }),
 
   addReaction: (roomId, messageId, emoji) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
-    return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, messages: addReactionToMessages(room.messages, messageId, emoji) },
-      },
+    const updated = {
+      ...room,
+      messages: addReactionToMessages(room.messages, messageId, emoji),
+      updatedAt: new Date(),
     };
+    persistRooms({ ...state.rooms, [roomId]: updated });
+    return { rooms: { ...state.rooms, [roomId]: updated } };
   }),
 
   removeReaction: (roomId, messageId, emoji) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
-    return {
-      rooms: {
-        ...state.rooms,
-        [roomId]: { ...room, messages: removeReactionFromMessages(room.messages, messageId, emoji) },
-      },
+    const updated = {
+      ...room,
+      messages: removeReactionFromMessages(room.messages, messageId, emoji),
+      updatedAt: new Date(),
     };
+    persistRooms({ ...state.rooms, [roomId]: updated });
+    return { rooms: { ...state.rooms, [roomId]: updated } };
   }),
 }));

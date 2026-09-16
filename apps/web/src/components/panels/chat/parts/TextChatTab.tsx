@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { ChatMessage } from '../../../chat/ChatMessage.js';
 import { ChatInput } from '../../../chat/ChatInput.js';
@@ -16,7 +16,10 @@ import { buildContextString } from '../../../chat/chatHelpers.js';
 export function TextChatTab() {
   const sessions = useChatStore((s) => s.sessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
-  const messages = currentSessionId ? sessions[currentSessionId] || [] : [];
+  const messages = useMemo(
+    () => (currentSessionId ? sessions[currentSessionId] || [] : []),
+    [sessions, currentSessionId]
+  );
   const input = useChatStore((s) => s.input);
   const setInput = useChatStore((s) => s.setInput);
   const replyToId = useChatStore((s) => s.replyToId);
@@ -33,9 +36,10 @@ export function TextChatTab() {
   const parameters = useChatStore((s) => s.parameters);
   const systemPrompt = useChatStore((s) => s.systemPrompt);
   const addMessage = useChatStore((s) => s.addMessage);
-  const updateLastMessage = useChatStore((s) => s.updateLastMessage);
+  const updateMessage = useChatStore((s) => s.updateMessage);
   const editMessage = useChatStore((s) => s.editMessage);
-  const removeLastMessage = useChatStore((s) => s.removeLastMessage);
+  const removeMessage = useChatStore((s) => s.removeMessage);
+  const createSession = useChatStore((s) => s.createSession);
   const addReaction = useChatStore((s) => s.addReaction);
   const removeReaction = useChatStore((s) => s.removeReaction);
   const sttModel = useChatStore((s) => s.sttModel);
@@ -48,8 +52,30 @@ export function TextChatTab() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [sessions, streamingContent]);  const handleSubmit = useCallback(async () => {
-    if (!input.trim() || isGenerating || !selectedTextModel || !currentSessionId) return;
+  }, [sessions, streamingContent]);
+
+  // Dispose any in-flight chat stream when the tab unmounts so late tokens
+  // don't hit dead state and sockets don't leak.
+  const streamDisposeRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    streamDisposeRef.current?.();
+    streamDisposeRef.current = null;
+  }, []);
+
+  const stopGeneration = useCallback(() => {
+    streamDisposeRef.current?.();
+    streamDisposeRef.current = null;
+    setIsGenerating(false);
+    clearStreamingContent();
+  }, [setIsGenerating, clearStreamingContent]);
+
+  const handleSubmit = useCallback(() => {
+    // While a stream is active the send button acts as the stop button.
+    if (isGenerating) {
+      stopGeneration();
+      return;
+    }
+    if (!input.trim() || !selectedTextModel || !currentSessionId) return;
 
     const contextStr = buildContextString(contextDocs);
     // Memory summaries are injected server-side; no client preamble is prepended.
@@ -81,7 +107,9 @@ export function TextChatTab() {
       agentAvatarUrl: mentionedAgent?.avatarImageUrl,
       agentColor: mentionedAgent ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})` : undefined,
     };
-    addMessage(currentSessionId, assistantMessage);
+    // The assistant reply is added as an *unpersisted* placeholder: the
+    // finished content is saved once the stream completes (updateMessage).
+    addMessage(currentSessionId, assistantMessage, { persist: false });
 
     // Apply memory window if enabled
     let chatMessages = [...messages, { ...userMessage, content: fullPrompt }];
@@ -89,30 +117,29 @@ export function TextChatTab() {
       chatMessages = chatMessages.slice(-memory.windowSize);
     }
 
-    openChatStream(
+    streamDisposeRef.current = openChatStream(
       {
         modelId: selectedTextModel,
         agentId: mentionedAgent?.id,
         messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
-        params: {
-          ...parameters,
-          ...(memory.enabled ? { memory: { enabled: true, mode: memory.mode, windowSize: memory.windowSize, summaryFrequency: memory.summaryFrequency } } : {}),
-        },
-        systemPrompt: systemPrompt || (memory.enabled ? `[Memory: ${memory.mode} mode, window: ${memory.windowSize}]` : undefined),
+        params: { ...parameters },
+        systemPrompt: systemPrompt || undefined,
         requestId: assistantMessage.id,
       },
       {
         onToken: (token) => appendStreamingContent(token),
         onComplete: (content) => {
-          updateLastMessage(currentSessionId, content);
+          void updateMessage(currentSessionId, assistantMessage.id, content);
           setIsGenerating(false);
           clearStreamingContent();
+          streamDisposeRef.current = null;
         },
         onError: () => {
           pushToast('Chat request failed');
-          removeLastMessage(currentSessionId);
+          removeMessage(currentSessionId, assistantMessage.id);
           setIsGenerating(false);
           clearStreamingContent();
+          streamDisposeRef.current = null;
         },
         onClose: () => {
           setIsGenerating(false);
@@ -120,17 +147,18 @@ export function TextChatTab() {
         },
       }
     );
-  }, [input, isGenerating, selectedTextModel, currentSessionId, contextDocs, agents, replyToId, messages, memory, parameters, systemPrompt, addMessage, setInput, setReplyToId, appendStreamingContent, updateLastMessage, removeLastMessage, pushToast, setIsGenerating, clearStreamingContent]);
+  }, [input, isGenerating, selectedTextModel, currentSessionId, contextDocs, agents, replyToId, messages, memory, parameters, systemPrompt, addMessage, setInput, setReplyToId, appendStreamingContent, updateMessage, removeMessage, pushToast, setIsGenerating, clearStreamingContent, stopGeneration]);
   const handleReply = useCallback((messageId: string) => {
     setReplyToId(messageId);
   }, [setReplyToId]);
 
   const handleEdit = useCallback((messageId: string, newContent: string) => {
+    // Editing rewrites the message in place (persisted by the store);
+    // the composer is left untouched.
     if (currentSessionId) {
       editMessage(currentSessionId, messageId, newContent);
-      setInput(newContent);
     }
-  }, [currentSessionId, editMessage, setInput]);
+  }, [currentSessionId, editMessage]);
 
   const handleReact = useCallback((messageId: string, emoji: string) => {
     if (currentSessionId) {
@@ -145,18 +173,23 @@ export function TextChatTab() {
   }, [currentSessionId, messages, addReaction, removeReaction]);
 
   const handleDelete = useCallback((messageId: string) => {
+    // Persisted by the store (best-effort server delete).
     if (!currentSessionId) return;
-    const updatedMessages = messages.filter((m) => m.id !== messageId);
-    const { sessions: current } = useChatStore.getState();
-    useChatStore.setState({
-      sessions: { ...current, [currentSessionId]: updatedMessages },
-    });
-  }, [currentSessionId, messages]);
+    removeMessage(currentSessionId, messageId);
+  }, [currentSessionId, removeMessage]);
 
-  const handleVoiceTranscription = useCallback((text: string) => {
-    const current = useChatStore.getState().input;
-setInput(current ? current + ' ' + text : text);
-  }, [setInput]);
+  // `/clear` starts a fresh session (the previous one and its messages stay
+  // on the server, exactly like the "New Chat" header action).
+  const handleClearConversation = useCallback(() => {
+    void createSession();
+    setInput('');
+  }, [createSession, setInput]);
+
+  // Voice transcripts are appended to the composer inside ChatInput (the
+  // component that owns the input value); appending here as well used to
+  // duplicate every transcription. This callback is kept only so the
+  // VoiceInput affordance stays enabled.
+  const handleVoiceTranscription = useCallback(() => {}, []);
 
   // The mention UI inserts @AgentName into the input; the mention is
   // resolved again at submit time.
@@ -269,6 +302,7 @@ setInput(current ? current + ' ' + text : text);
         value={input}
         onChange={setInput}
         onSubmit={handleSubmit}
+        onClearConversation={handleClearConversation}
         onFileUpload={(files: FileList) => {
           const event = { target: { files } } as unknown as ChangeEvent<HTMLInputElement>;
           handleFileUpload(event);

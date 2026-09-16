@@ -30,6 +30,9 @@ export const STORAGE_KEYS = {
     promptTemplates: 'localai-model3d-templates',
     starredIds: 'localai-model3d-starredIds',
   },
+  groupChat: {
+    rooms: 'localai-groupchat-rooms',
+  },
   code: {
     openPaths: 'localai-code-open-paths',
   },

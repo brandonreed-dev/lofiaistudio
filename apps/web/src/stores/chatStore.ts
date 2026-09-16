@@ -12,6 +12,9 @@ import {
   fetchSessionMessages,
   createChatSession,
   saveChatMessage,
+  updateChatMessage,
+  deleteChatMessage,
+  type ChatMessageUpdates,
 } from '@/lib/services/chatService';
 
 export interface ChatContextDoc {
@@ -19,6 +22,11 @@ export interface ChatContextDoc {
   name: string;
   content: string;
   type: 'txt' | 'md' | 'pdf';
+}
+
+/** Fire-and-forget persistence of message updates (edits, reactions). */
+function persistMessageUpdate(sessionId: string, messageId: string, updates: ChatMessageUpdates): void {
+  void updateChatMessage(sessionId, messageId, updates).catch(() => { /* ignore */ });
 }
 
 interface ChatState extends StreamingSlice {
@@ -52,9 +60,9 @@ interface ChatState extends StreamingSlice {
 
   createSession: () => Promise<string>;
   setCurrentSession: (sessionId: string) => void;
-  addMessage: (sessionId: string, message: ChatMessage) => Promise<void>;
-  updateLastMessage: (sessionId: string, content: string) => void;
-  removeLastMessage: (sessionId: string) => void;
+  addMessage: (sessionId: string, message: ChatMessage, options?: { persist?: boolean }) => Promise<void>;
+  updateMessage: (sessionId: string, messageId: string, content: string) => Promise<void>;
+  removeMessage: (sessionId: string, messageId: string) => void;
   setSystemPrompt: (prompt: string) => void;
   setParameters: (params: Partial<TextGenerationParams>) => void;
 
@@ -86,24 +94,40 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   hydrateFromServer: async () => {
     try {
       const sessionIds = await fetchChatSessionIds();
-      const entries: Array<[string, ChatMessage[]]> = [];
-      for (const id of sessionIds) {
-        try {
-          entries.push([id, await fetchSessionMessages(id)]);
-        } catch {
-          // Skip sessions whose messages cannot be loaded
-        }
-      }
+      // Fetch every session's messages in parallel — sessions hydrate as a
+      // batch instead of a slow sequential N+1.
+      const entries = await Promise.all(
+        sessionIds.map(async (id) => {
+          try {
+            return [id, await fetchSessionMessages(id)] as const;
+          } catch {
+            // Skip sessions whose messages cannot be loaded
+            return null;
+          }
+        })
+      );
 
       set((state) => {
         const sessions = { ...state.sessions };
-        for (const [id, msgs] of entries) {
+        for (const entry of entries) {
+          if (!entry) continue;
+          const [id, msgs] = entry;
           sessions[id] = msgs;
         }
-        return { sessions, serverLoaded: true };
+        // Select the most recent hydrated session so the chat tab has
+        // content after reload instead of spawning an empty session.
+        const firstId = sessionIds[0];
+        return {
+          sessions,
+          serverLoaded: true,
+          currentSessionId: state.currentSessionId ?? firstId ?? null,
+        };
       });
     } catch (err) {
       console.warn('Failed to hydrate chat from server:', err);
+      // Mark the hydration *attempt* as done so callers can proceed
+      // (e.g. create a fresh session while offline).
+      set({ serverLoaded: true });
     }
   },
   systemPrompt: '',
@@ -122,16 +146,20 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   addReaction: (sessionId, messageId, emoji) => set((state) => {
     const messages = state.sessions[sessionId];
     if (!messages) return state;
+    const updatedMessages = addReactionToMessages(messages, messageId, emoji);
+    persistMessageUpdate(sessionId, messageId, { reactions: updatedMessages.find((m) => m.id === messageId)?.reactions });
     return {
-      sessions: { ...state.sessions, [sessionId]: addReactionToMessages(messages, messageId, emoji) },
+      sessions: { ...state.sessions, [sessionId]: updatedMessages },
     };
   }),
 
   removeReaction: (sessionId, messageId, emoji) => set((state) => {
     const messages = state.sessions[sessionId];
     if (!messages) return state;
+    const updatedMessages = removeReactionFromMessages(messages, messageId, emoji);
+    persistMessageUpdate(sessionId, messageId, { reactions: updatedMessages.find((m) => m.id === messageId)?.reactions });
     return {
-      sessions: { ...state.sessions, [sessionId]: removeReactionFromMessages(messages, messageId, emoji) },
+      sessions: { ...state.sessions, [sessionId]: updatedMessages },
     };
   }),
 
@@ -141,6 +169,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     const updatedMessages = messages.map(msg =>
       msg.id === messageId ? { ...msg, content: newContent, edited: true } : msg
     );
+    persistMessageUpdate(sessionId, messageId, { content: newContent, edited: true });
     return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
   }),
 
@@ -180,38 +209,52 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   setCurrentSession: (sessionId) => set({ currentSessionId: sessionId }),
 
-  addMessage: async (sessionId, message) => {
+  addMessage: async (sessionId, message, options) => {
     set((state) => ({
       sessions: {
         ...state.sessions,
         [sessionId]: [...(state.sessions[sessionId] || []), message],
       },
     }));
+    if (options?.persist === false) return;
     try {
       await saveChatMessage(sessionId, message);
     } catch { /* ignore */ }
   },
 
-  updateLastMessage: (sessionId, content) => set((state) => {
-    const messages = state.sessions[sessionId] || [];
-    if (messages.length > 0) {
-      const updatedMessages = [...messages];
-      updatedMessages[updatedMessages.length - 1] = {
-        ...updatedMessages[updatedMessages.length - 1],
-        content,
-      };
-      return {
-        sessions: { ...state.sessions, [sessionId]: updatedMessages },
-      };
+  updateMessage: async (sessionId, messageId, content) => {
+    let updated: ChatMessage | undefined;
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const nextMessages = messages.map((msg) =>
+        msg.id === messageId ? { ...msg, content } : msg
+      );
+      updated = nextMessages.find((msg) => msg.id === messageId);
+      return { sessions: { ...state.sessions, [sessionId]: nextMessages } };
+    });
+    // The streamed assistant reply is added as an unpersisted placeholder
+    // (`addMessage` with `persist: false`), so the first time we persist it
+    // we POST the finished message. Persisting an *already saved* message
+    // needs a PUT endpoint — handled with the message edit/delete work.
+    if (updated) {
+      try {
+        await saveChatMessage(sessionId, updated);
+      } catch { /* ignore */ }
     }
-    return state;
-  }),
+  },
 
-  removeLastMessage: (sessionId) => set((state) => {
-    const messages = state.sessions[sessionId] || [];
-    if (messages.length === 0) return state;
+  removeMessage: (sessionId, messageId) => set((state) => {
+    const messages = state.sessions[sessionId];
+    if (!messages) return state;
+    // Best-effort persistence: unknown ids (e.g. never-persisted streaming
+    // placeholders) 404 on the server and are ignored.
+    void deleteChatMessage(sessionId, messageId).catch(() => { /* ignore */ });
     return {
-      sessions: { ...state.sessions, [sessionId]: messages.slice(0, -1) },
+      sessions: {
+        ...state.sessions,
+        [sessionId]: messages.filter((message) => message.id !== messageId),
+      },
     };
   }),
 

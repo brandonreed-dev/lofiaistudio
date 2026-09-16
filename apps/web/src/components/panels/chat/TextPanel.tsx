@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SubTab } from '@/components/ui/field.js';
 import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from 'lucide-react';
 import { GroupChatPanel } from './GroupChatPanel.js';
@@ -11,7 +11,6 @@ import { TextChatTab } from './parts/TextChatTab.js';
 import { TextParamsPanel } from './parts/TextParamsPanel.js';
 import { TextHistoryTab } from './parts/TextHistoryTab.js';
 import { TextTemplatesOverlay } from './parts/TextTemplatesOverlay.js';
-import { buildContextString } from '../../chat/chatHelpers.js';
 
 /**
  * Text panel root. Owns only the panel-level flags (tab, params, search,
@@ -36,7 +35,10 @@ export function TextPanel() {
   const fetchModels = useModelStore((s) => s.fetchModels);
   const loadCollection = useOrchestrationStore((s) => s.loadCollection);
 
-  const messages = currentSessionId ? sessions[currentSessionId] || [] : [];
+  const messages = useMemo(
+    () => (currentSessionId ? sessions[currentSessionId] || [] : []),
+    [sessions, currentSessionId]
+  );
 
   // ── Panel setup effects ─────────────────────────────────────────────
 
@@ -48,12 +50,14 @@ export function TextPanel() {
     void fetchModels('text');
   }, [fetchModels]);
 
-  // Create a session if none exists
+  // Create a session if none exists — only after hydration has settled,
+  // otherwise a fresh empty session is spawned before the hydrated one
+  // (with its history) arrives.
   useEffect(() => {
-    if (!currentSessionId) {
+    if (serverLoaded && !currentSessionId) {
       void createSession();
     }
-  }, [currentSessionId, createSession]);
+  }, [serverLoaded, currentSessionId, createSession]);
 
   // Hydrate chat sessions from the server once on mount
   useEffect(() => {
@@ -88,7 +92,6 @@ export function TextPanel() {
   }, [setCurrentSession]);
 
   const exportConversation = useCallback((format: 'txt' | 'md') => {
-    const contextStr = buildContextString(contextDocs);
     const systemStr = systemPrompt ? `System: ${systemPrompt}\n\n` : '';
     const contextHeader = contextDocs.length > 0
       ? `Context Documents: ${contextDocs.map((d) => d.name).join(', ')}\n\n`
@@ -184,6 +187,7 @@ export function TextPanel() {
         <ConversationSearch
           onClose={() => setShowSearch(false)}
           onNavigate={handleSearchNavigate}
+          currentSessionId={currentSessionId}
         />
       )}
     </div>

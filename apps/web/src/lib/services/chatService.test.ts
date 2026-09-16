@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { openChatStream, type ChatStreamRequest, type ChatStreamCallbacks } from '@/lib/services/chatService';
+import { installMemoryStorage } from '@/stores/shared/testStorage';
 
 /**
  * A controllable WebSocket double. `openChatStream` assigns `onopen/onmessage/
@@ -47,6 +48,19 @@ describe('openChatStream', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('appends the auth session token to the /ws url when one is stored', () => {
+    installMemoryStorage();
+    window.localStorage.setItem('localai-auth-token', 'secret-token');
+    try {
+      openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+      // Auth-enabled servers close tokenless /ws connections, so the token
+      // must ride along with the upgrade request.
+      expect(lastSocket().url).toBe('ws://localhost:3000/ws?token=secret-token');
+    } finally {
+      window.localStorage.removeItem('localai-auth-token');
+    }
   });
 
   it('opens a websocket to /ws and sends the chat payload on open', () => {
@@ -99,6 +113,29 @@ describe('openChatStream', () => {
     expect(callbacks.onComplete).toHaveBeenCalledWith('Hello');
     expect(callbacks.onError).not.toHaveBeenCalled();
     expect(socket.close).toHaveBeenCalled();
+  });
+
+  it('ignores token/complete events belonging to a different requestId', () => {
+    const callbacks: ChatStreamCallbacks = {
+      onToken: vi.fn(),
+      onComplete: vi.fn(),
+      onError: vi.fn(),
+    };
+    openChatStream(baseRequest, callbacks);
+    const socket = lastSocket();
+
+    // The server tags every event with the requestId it belongs to; events
+    // for other in-flight requests must not touch this stream's callbacks.
+    socket.onmessage!({ data: JSON.stringify({ type: 'token', requestId: 'other-req', token: 'nope' }) });
+    socket.onmessage!({ data: JSON.stringify({ type: 'complete', requestId: 'other-req', content: 'nope' }) });
+    socket.onmessage!({ data: JSON.stringify({ type: 'error', requestId: 'other-req', error: 'nope' }) });
+    // Matching events still go through.
+    socket.onmessage!({ data: JSON.stringify({ type: 'token', requestId: 'req-1', token: 'yes' }) });
+
+    expect(callbacks.onToken).toHaveBeenCalledTimes(1);
+    expect(callbacks.onToken).toHaveBeenCalledWith('yes');
+    expect(callbacks.onComplete).not.toHaveBeenCalled();
+    expect(callbacks.onError).not.toHaveBeenCalled();
   });
 
   it('coerces missing token/content to empty strings rather than crashing', () => {

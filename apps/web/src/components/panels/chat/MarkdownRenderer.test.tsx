@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
+import { MarkdownRenderer } from './MarkdownRenderer';
+
+function renderHtml(content: string, streaming = false): string {
+  const { container } = render(<MarkdownRenderer content={content} streaming={streaming} />);
+  return container.innerHTML;
+}
+
+describe('MarkdownRenderer', () => {
+  it('escapes raw HTML instead of injecting it (XSS)', () => {
+    const { container } = render(<MarkdownRenderer content='<img src=x onerror="alert(1)">' />);
+    // No element is created from the raw HTML…
+    expect(container.querySelector('img')).toBeNull();
+    // …and the literal markup surfaces as text instead.
+    expect(container.textContent).toContain('<img src=x onerror="alert(1)">');
+  });
+
+  it('escapes script tags in model output', () => {
+    const html = renderHtml('<script>alert(1)</script>');
+    expect(html).not.toContain('<script');
+    expect(html).toContain('&lt;script&gt;');
+  });
+
+  it('renders fenced code blocks with a language label', () => {
+    const html = renderHtml('```ts\nconst x: number = 1\n```');
+    expect(html).toContain('<pre');
+    expect(html).toContain('<code');
+    expect(html).toContain('const x: number = 1');
+  });
+
+  it('renders inline code, bold and headings', () => {
+    const html = renderHtml('# Title\n\nUse **bold** and `code` here.');
+    expect(html).toContain('<h1');
+    expect(html).toContain('<strong>bold</strong>');
+    expect(html).toContain('<code');
+  });
+
+  it('escapes quotes injected through link URLs', () => {
+    const html = renderHtml('[click](https://evil.example/x" onmouseover="alert(1))');
+    // The href attribute value must not contain a raw double quote, which
+    // would break out of the attribute and allow attribute injection.
+    expect(html).not.toContain('onmouseover="');
+    expect(html).toContain('&quot;');
+  });
+
+  it('renders nothing (null) for empty content when not streaming', () => {
+    const { container } = render(<MarkdownRenderer content="" />);
+    expect(container.innerHTML).toBe('');
+  });
+});

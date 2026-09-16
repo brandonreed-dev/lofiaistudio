@@ -1,5 +1,5 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { useModelStore, initDownloadEvents } from '@/stores';
 import type { CatalogFile, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
@@ -70,7 +70,8 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const [runtimeFilter, setRuntimeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedModel, setSelectedModel] = useState<Model | null>(null);
-  const { fetchDownloads, downloads, loadModel, unloadModel } = useModelStore();
+  const [panelError, setPanelError] = useState<string | null>(null);
+  const { fetchDownloads, downloads, loadModel, unloadModel, setSelectedModel: setAppModel } = useModelStore();
 
   useEffect(() => {
     void fetchDownloads();
@@ -102,6 +103,39 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const activeDownloadCount = downloads.filter(
     (job) => ['queued', 'downloading', 'paused'].includes(job.status)
   ).length;
+
+  // Selecting a model in the panel also makes it the active model for the
+  // rest of the app (chat's `selectedModel.text` etc.). Without this, the
+  // panel had zero effect on what other panels used.
+  const handleSelectModel = useCallback((model: Model) => {
+    const next = selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? null : model;
+    setSelectedModel(next);
+    setPanelError(null);
+    if (next) {
+      setAppModel(next.modality, next.id);
+    }
+  }, [selectedModel, setAppModel]);
+
+  const handleLoadModel = useCallback(async (model: Model) => {
+    setPanelError(null);
+    try {
+      await loadModel(model);
+      // Loading a model in the panel upgrades the app-wide selection so
+      // chat / other panels switch to the freshly loaded runtime.
+      setAppModel(model.modality, model.id);
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'Failed to load model');
+    }
+  }, [loadModel, setAppModel]);
+
+  const handleUnloadModel = useCallback(async (model: Model) => {
+    setPanelError(null);
+    try {
+      await unloadModel(model);
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'Failed to unload model');
+    }
+  }, [unloadModel]);
 
   return (
     <div className="orch-card">
@@ -147,7 +181,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
           <div
             className="orch-model"
             key={`${model.runtime}:${model.id}`}
-            onClick={() => setSelectedModel(selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? null : model)}
+            onClick={() => handleSelectModel(model)}
             style={{ cursor: 'pointer', border: selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? '1px solid var(--accent)' : undefined }}
           >
             <div className="orch-model-head">
@@ -196,14 +230,19 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
           </div>
           <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
             {selectedModel.status !== 'loaded' && (
-              <button className="orch-btn primary sm" onClick={() => void loadModel(selectedModel)}>
+              <button className="orch-btn primary sm" onClick={() => void handleLoadModel(selectedModel)}>
                 <Play size={14} /> Load
               </button>
             )}
             {selectedModel.status === 'loaded' && (
-              <button className="orch-btn ghost sm" onClick={() => void unloadModel(selectedModel)}>
+              <button className="orch-btn ghost sm" onClick={() => void handleUnloadModel(selectedModel)}>
                 <Pause size={14} /> Unload
               </button>
+            )}
+            {panelError && (
+              <span style={{ fontSize: 12, color: 'var(--red, #e74c3c)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {panelError}
+              </span>
             )}
           </div>
         </div>

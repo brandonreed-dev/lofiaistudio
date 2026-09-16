@@ -10,6 +10,7 @@ interface ChatInputProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  onClearConversation?: () => void;
   onFileUpload?: (files: FileList) => void;
   onVoiceTranscription?: (text: string) => void;
   isGenerating: boolean;
@@ -31,6 +32,7 @@ export function ChatInput({
   value,
   onChange,
   onSubmit,
+  onClearConversation,
   onFileUpload,
   onVoiceTranscription,
   isGenerating,
@@ -59,7 +61,13 @@ export function ChatInput({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (showMentions || showCommands) {
+      if (showMentions) {
+        return;
+      }
+      // Enter with the command popover open picks the highlighted command.
+      if (showCommands && commands.length > 0) {
+        const cmd = commands[Math.min(mentionIndex, commands.length - 1)];
+        selectCommand(cmd);
         return;
       }
       onSubmit();
@@ -123,6 +131,7 @@ export function ChatInput({
       setMentionIndex(0);
     } else {
       setShowMentions(false);
+      setShowCommands(false);
     }
   }, [onChange]);
 
@@ -139,11 +148,10 @@ export function ChatInput({
     inputRef.current?.focus();
   }, [value, onChange, onAgentMention]);
 
+  // Slash commands. Only commands with a real implementation are listed —
+  // stubs that did nothing (`export`, `template`, `workflow`) were removed.
   const commands: SlashCommand[] = [
-    { id: 'clear', name: 'clear', description: 'Clear the current conversation', action: () => { onChange(''); setShowCommands(false); } },
-    { id: 'export', name: 'export', description: 'Export conversation as markdown', action: () => { setShowCommands(false); } },
-    { id: 'template', name: 'template', description: 'Save current input as a template', action: () => { setShowCommands(false); } },
-    { id: 'workflow', name: 'run-workflow', description: 'Run a workflow by name', action: () => { setShowCommands(false); } },
+    { id: 'clear', name: 'clear', description: 'Start a new conversation', action: () => { onChange(''); onClearConversation?.(); } },
   ];
 
   const selectCommand = useCallback((cmd: SlashCommand) => {
@@ -243,7 +251,10 @@ export function ChatInput({
             className="orch-btn primary"
             style={{ height: 40, minWidth: 40 }}
             onClick={onSubmit}
-            disabled={!value.trim() || isGenerating || disabled}
+            title={isGenerating ? 'Stop generating' : 'Send'}
+            // While generating the button stops the stream, so it stays
+            // clickable (only the disabled prop blocks it).
+            disabled={isGenerating ? disabled : !value.trim() || disabled}
           >
             {isGenerating ? <Square size={16} /> : <Send size={16} />}
           </button>

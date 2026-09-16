@@ -1,9 +1,8 @@
 import type { WebSocket } from 'ws';
-import type { Agent, Skill, Workflow } from '@lofiaistudio/shared';
+import type { Agent } from '@lofiaistudio/shared';
 import type { GroupChatMessage, GroupChatAgentInfo } from '@lofiaistudio/shared';
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
-import { dbOperations } from './db/index.js';
 
 /**
  * Server-side group chat orchestrator.
@@ -63,17 +62,22 @@ export class GroupChatOrchestrator {
         const agent = agentMap.get(agentId);
         if (!agent) continue;
 
+        // The turn's message id is minted up-front so the client can attach
+        // streamed tokens to the right placeholder message.
+        const messageId = crypto.randomUUID();
+
         // Emit turn-started event
-        this.emitTurnEvent(agent, round, turnIdx, 'started');
+        this.emitTurnEvent(agent, round, turnIdx, 'started', messageId);
 
         // Build the turn result (assistant message)
-        const turnMessage = await this.executeAgentTurn(agent, round);
+        const turnMessage = await this.executeAgentTurn(agent, round, messageId);
 
         // Append the turn's response to the shared history
         this.messages.push(turnMessage);
 
-        // Emit turn-completed event
-        this.emitTurnEvent(agent, round, turnIdx, 'completed');
+        // Emit turn-completed event (carries the final content so the client
+        // can commit it into the placeholder immediately)
+        this.emitTurnEvent(agent, round, turnIdx, 'completed', messageId, turnMessage.content);
       }
     }
 
@@ -85,9 +89,10 @@ export class GroupChatOrchestrator {
   private async executeAgentTurn(
     agent: GroupChatAgentInfo,
     round: number,
+    messageId: string,
   ): Promise<GroupChatMessage> {
     const assistantMsg: GroupChatMessage = {
-      id: crypto.randomUUID(),
+      id: messageId,
       roomId: this.roomId,
       role: 'assistant',
       agentId: agent.id,
@@ -197,7 +202,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           onToken: (token: string) => {
             this.ws.send(JSON.stringify({
               type: 'group_token',
-              payload: { roomId: this.roomId, agentId: agent.id, token },
+              payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
             }));
           },
         });
@@ -215,7 +220,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           (token: string) => {
             this.ws.send(JSON.stringify({
               type: 'group_token',
-              payload: { roomId: this.roomId, agentId: agent.id, token },
+              payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
             }));
           },
         );
@@ -236,6 +241,8 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     round: number,
     turnIndex: number,
     status: 'started' | 'completed',
+    messageId: string,
+    content?: string,
   ): void {
     try {
       this.ws.send(JSON.stringify({
@@ -249,6 +256,8 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           turnIndex,
           totalAgents: this.agentOrder.length,
           status,
+          messageId,
+          ...(content !== undefined ? { content } : {}),
         },
       }));
     } catch {

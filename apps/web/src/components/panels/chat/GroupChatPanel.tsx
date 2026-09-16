@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useGroupChatStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Copy, Download } from 'lucide-react';
-import type { GroupChatMessage, Agent } from '@lofiaistudio/shared';
+import { openGroupChatStream } from '@/lib/services/groupChatService';
+import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X } from 'lucide-react';
+import type { GroupChatMessage } from '@lofiaistudio/shared';
 import { formatTime } from '@/lib/format';
 
 export function GroupChatPanel() {
@@ -18,8 +19,12 @@ export function GroupChatPanel() {
     isGenerating,
     setIsGenerating,
     streamingContents,
-    appendStreamingContentFor,
     clearStreamingContents,
+    setCurrentSpeakingAgent,
+    setCurrentRound,
+    setTotalRounds,
+    setTurnProgress,
+    hydrateRooms,
     conversationRounds,
     setConversationRounds,
     currentSpeakingAgentId,
@@ -35,10 +40,22 @@ export function GroupChatPanel() {
   const [showAgentSelector, setShowAgentSelector] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Dispose handle for the in-flight group orchestration stream; closed on
+  // unmount so late tokens never hit dead state.
+  const groupStreamRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    groupStreamRef.current?.();
+    groupStreamRef.current = null;
+  }, []);
 
   useEffect(() => {
     void loadCollection('agents');
   }, [loadCollection]);
+
+  // Restore persisted rooms once on mount.
+  useEffect(() => {
+    hydrateRooms();
+  }, [hydrateRooms]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -84,7 +101,7 @@ export function GroupChatPanel() {
     }
   };
 
-  const handleSend = useCallback(async () => {
+  const handleSend = useCallback(() => {
     if (!input.trim() || !currentRoomId || isGenerating) return;
 
     const userMessage: GroupChatMessage = {
@@ -98,19 +115,17 @@ export function GroupChatPanel() {
     setInput('');
     setIsGenerating(true);
     clearStreamingContents();
-    
+
     // Reset orchestrator display state
-    const store = useGroupChatStore.getState();
-    store.setCurrentSpeakingAgent(null);
-    store.setCurrentRound(0);
-    store.setTotalRounds(0);
-    store.setTurnProgress('');
+    setCurrentSpeakingAgent(null);
+    setCurrentRound(0);
+    setTotalRounds(0);
+    setTurnProgress('');
 
     // Build agent info for the orchestrator
     const room = useGroupChatStore.getState().rooms[currentRoomId];
     if (!room) return;
 
-    const roomAgents = agents.filter(a => room.agentIds.includes(a.id));
     const agentInfo = roomAgents.map(a => ({
       id: a.id,
       name: a.name,
@@ -130,101 +145,69 @@ export function GroupChatPanel() {
     const rounds = useGroupChatStore.getState().conversationRounds;
     const turnOrder = room.turnOrder?.length ? room.turnOrder : room.agentIds;
 
-    const fullHistory = room.messages;
-
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${protocol}://${window.location.host}/ws`);
-
-    ws.onopen = () => {
-      ws.send(JSON.stringify({
-        type: 'group_chat',
-        payload: {
-          roomId: currentRoomId,
-          messages: fullHistory,
-          agents: agentInfo,
-          agentOrder: turnOrder,
-          rounds,
-          systemPrompt: room.systemPrompt,
-        },
-      }));
+    const finish = () => {
+      setIsGenerating(false);
+      clearStreamingContents();
+      setCurrentSpeakingAgent(null);
+      setTurnProgress('');
     };
 
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      const store = useGroupChatStore.getState();
-      const stateRoom = store.rooms[currentRoomId];
-      if (!stateRoom) return;
-
-      if (data.type === 'group_turn') {
-        const { agentId, agentName, round, totalRounds, turnIndex, totalAgents, status } = data.payload;
-        
-        store.setCurrentSpeakingAgent(status === 'started' ? agentId : null);
-        store.setCurrentRound(round);
-        store.setTotalRounds(totalRounds);
-        store.setTurnProgress(`Round ${round} of ${totalRounds} • ${turnIndex + 1} of ${totalAgents}`);
-
-        // On turn started, add a placeholder message for the agent
-        if (status === 'started') {
-          const agent = agents.find(a => a.id === agentId);
-          const placeholderMsg: GroupChatMessage = {
-            id: crypto.randomUUID(),
-            roomId: currentRoomId,
+    groupStreamRef.current = openGroupChatStream(
+      {
+        roomId: currentRoomId,
+        messages: room.messages,
+        agents: agentInfo,
+        agentOrder: turnOrder,
+        rounds,
+        systemPrompt: room.systemPrompt,
+      },
+      {
+        onTurnStarted: (turn) => {
+          const store = useGroupChatStore.getState();
+          store.setCurrentSpeakingAgent(turn.agentId);
+          store.setCurrentRound(turn.round);
+          store.setTotalRounds(turn.totalRounds);
+          store.setTurnProgress(`Round ${turn.round} of ${turn.totalRounds} • ${turn.turnIndex + 1} of ${turn.totalAgents}`);
+          // The placeholder reuses the server-minted message id so tokens
+          // attach to exactly this message — otherwise every empty
+          // placeholder of the same agent renders the same in-flight text.
+          const agent = roomAgents.find(a => a.id === turn.agentId);
+          store.addMessage(turn.roomId, {
+            id: turn.messageId,
+            roomId: turn.roomId,
             role: 'assistant',
-            agentId,
-            agentName: agentName,
+            agentId: turn.agentId,
+            agentName: turn.agentName,
             agentColor: agent ? `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})` : undefined,
             agentAvatarUrl: agent?.avatarImageUrl,
             content: '',
             timestamp: new Date(),
-          };
-          store.addMessage(currentRoomId, placeholderMsg);
-        }
-      } else if (data.type === 'group_token') {
-        const { agentId, token } = data.payload;
-        // Find the last assistant message from this agent and update its content
-        const messages = store.rooms[currentRoomId]?.messages || [];
-        const lastAgentMsgIdx = messages.map((m, i) => 
-          m.agentId === agentId && m.role === 'assistant' ? i : -1
-        ).filter(i => i >= 0).pop();
-        
-        if (lastAgentMsgIdx !== undefined && lastAgentMsgIdx >= 0) {
-          store.appendStreamingContentFor(agentId, token);
-        }
-      } else if (data.type === 'group_finished') {
-        const { finalMessages } = data.payload;
-        store.updateRoomFromServer(currentRoomId, finalMessages);
-        store.setIsGenerating(false);
-        store.clearStreamingContents();
-        store.setCurrentSpeakingAgent(null);
-        store.setTurnProgress('');
-        ws.close();
-      } else if (data.type === 'error') {
-        console.error('[GroupChat] Orchestrator error:', data.error);
-        store.setIsGenerating(false);
-        store.clearStreamingContents();
-        store.setCurrentSpeakingAgent(null);
-        store.setTurnProgress('');
-        ws.close();
+          });
+        },
+        onToken: (tokenInfo) => {
+          useGroupChatStore.getState().appendStreamingContentFor(tokenInfo.messageId, tokenInfo.token);
+        },
+        onTurnCompleted: (turn) => {
+          const store = useGroupChatStore.getState();
+          // Commit the turn's final content into the message (server truth
+          // wins) and stop rendering the in-flight stream for it.
+          store.setMessageContent(turn.roomId, turn.messageId, turn.content ?? '');
+          store.setStreamingContentFor(turn.messageId, '');
+        },
+        onFinished: (finalMessages) => {
+          useGroupChatStore.getState().updateRoomFromServer(currentRoomId, finalMessages);
+          finish();
+        },
+        onError: (message) => {
+          console.error('[GroupChat] Orchestrator error:', message);
+          // Drop the empty placeholders so no ghost bubbles remain.
+          useGroupChatStore.getState().removeEmptyAssistantMessages(currentRoomId);
+          finish();
+        },
+        onClose: finish,
       }
-    };
-
-    ws.onerror = (err) => {
-      console.error('[GroupChat] WebSocket error:', err);
-      const store = useGroupChatStore.getState();
-      store.setIsGenerating(false);
-      store.clearStreamingContents();
-      store.setCurrentSpeakingAgent(null);
-      store.setTurnProgress('');
-    };
-
-    ws.onclose = () => {
-      const store = useGroupChatStore.getState();
-      store.setIsGenerating(false);
-      store.clearStreamingContents();
-      store.setCurrentSpeakingAgent(null);
-      store.setTurnProgress('');
-    };
-  }, [input, currentRoomId, isGenerating, agents, addMessage, setIsGenerating, clearStreamingContents, appendStreamingContentFor]);
+    );
+  }, [input, currentRoomId, isGenerating, roomAgents, addMessage, setInput, setIsGenerating, clearStreamingContents, setCurrentSpeakingAgent, setCurrentRound, setTotalRounds, setTurnProgress]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -449,7 +432,7 @@ export function GroupChatPanel() {
                         }}
                       >
                         <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                          {message.content || (message.role === 'assistant' && isGenerating ? (streamingContents[message.agentId || ''] || '...') : '')}
+                          {message.content || (message.role === 'assistant' && isGenerating ? (streamingContents[message.id] || '...') : '')}
                         </div>
                       </div>
                       <div style={{

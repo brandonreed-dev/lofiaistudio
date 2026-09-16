@@ -50,13 +50,32 @@ export class AdapterRegistry {
     }
 
     for (const adapter of this.adapters.values()) {
-      const model = (await adapter.getModels()).find((entry) => entry.id === modelId);
-      if (model) {
-        return { adapter, model };
+      try {
+        const model = (await adapter.getModels()).find((entry) => entry.id === modelId);
+        if (model) {
+          return { adapter, model };
+        }
+      } catch {
+        // A single adapter failing to list models shouldn't break resolution
+        // for models owned by other adapters. Skip and continue.
       }
     }
 
     return undefined;
+  }
+
+  /**
+   * Ensure the given adapter is connected, attempting a connection if it isn't.
+   * Returns true if the adapter is connected (or was successfully connected),
+   * false otherwise. Never throws.
+   */
+  async ensureConnected(adapter: RuntimeAdapter): Promise<boolean> {
+    if (adapter.isConnected()) return true;
+    try {
+      return await adapter.connect();
+    } catch {
+      return false;
+    }
   }
   
   // Connect to all adapters and return their statuses

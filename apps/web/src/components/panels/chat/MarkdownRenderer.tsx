@@ -7,9 +7,16 @@ interface MarkdownRendererProps {
 
 function escapeHtml(text: string): string {
   return text
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Escape a value used inside a double-quoted HTML attribute (link hrefs). */
+function escapeAttr(value: string): string {
+  return value.replace(/"/g, '&quot;');
 }
 
 export function MarkdownRenderer({ content, streaming = false }: MarkdownRendererProps) {
@@ -28,10 +35,10 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
     html = html.replace(/^### (.+)$/gm, '<h3 style="font-size:14px;font-weight:700;margin:12px 0 6px;">$1</h3>');
     html = html.replace(/^## (.+)$/gm, '<h2 style="font-size:16px;font-weight:700;margin:14px 0 6px;">$1</h2>');
     html = html.replace(/^# (.+)$/gm, '<h1 style="font-size:18px;font-weight:700;margin:16px 0 6px;">$1</h1>');
-    html = html.replace(/^[\-\*] (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
+    html = html.replace(/^[-*] (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
     html = html.replace(/^\d+\. (.+)$/gm, '<li style="margin-left:16px;list-style:decimal;">$1</li>');
     html = html.replace(/^> (.+)$/gm, '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>');
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">$1</a>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => `<a href="${escapeAttr(url)}" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">${label}</a>`);
     html = html.replace(/\n/g, '<br/>');
     return html;
   }, [content, streaming]);

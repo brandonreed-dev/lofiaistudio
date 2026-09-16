@@ -1,5 +1,6 @@
 import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { getAuthToken } from '@/lib/authToken';
 
 /**
  * Network layer for chat session persistence. Stores call these helpers
@@ -31,6 +32,51 @@ export async function saveChatMessage(sessionId: string, message: ChatMessage): 
       timestamp: message.timestamp instanceof Date ? message.timestamp.toISOString() : message.timestamp,
     }),
   });
+}
+
+export interface ChatMessageUpdates {
+  content?: string;
+  edited?: boolean;
+  reactions?: Record<string, string[]>;
+  toolCalls?: ChatMessage['toolCalls'];
+  replyToId?: string | null;
+}
+
+/** Updates an existing message (edits, reactions, tool calls). */
+export async function updateChatMessage(
+  sessionId: string,
+  messageId: string,
+  updates: ChatMessageUpdates
+): Promise<void> {
+  await api(`/api/chat/sessions/${sessionId}/messages/${messageId}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
+/** Deletes a single message. */
+export async function deleteChatMessage(sessionId: string, messageId: string): Promise<void> {
+  await api(`/api/chat/sessions/${sessionId}/messages/${messageId}`, { method: 'DELETE' });
+}
+
+export interface ChatSearchResult {
+  id: string;
+  sessionId: string;
+  role: string;
+  content: string;
+  timestamp: string;
+}
+
+/** Searches messages across all sessions or within one session. */
+export async function searchChatMessages(
+  query: string,
+  options: { sessionId?: string | null; limit?: number } = {}
+): Promise<ChatSearchResult[]> {
+  const url = new URL('/api/chat/search', window.location.origin);
+  url.searchParams.set('q', query);
+  if (options.sessionId) url.searchParams.set('sessionId', options.sessionId);
+  url.searchParams.set('limit', String(options.limit ?? 50));
+  return api<ChatSearchResult[]>(url.pathname + url.search);
 }
 
 // ─── Session CRUD beyond the store's minimal needs ───
@@ -131,15 +177,29 @@ export function openChatStream(
   callbacks: ChatStreamCallbacks
 ): () => void {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${protocol}://${window.location.host}/ws`);
-  let completed = false;
+  // Auth-enabled servers close any /ws connection without a valid session
+  // token, so the query param must ride along with the upgrade request.
+  const token = getAuthToken();
+  const query = token ? `?token=${encodeURIComponent(token)}` : '';
+  const ws = new WebSocket(`${protocol}://${window.location.host}/ws${query}`);
 
   ws.onopen = () => {
     ws.send(JSON.stringify({ type: 'chat', payload: request }));
   };
 
   ws.onmessage = (event) => {
-    const data: { type?: string; token?: unknown; content?: unknown; error?: unknown } = JSON.parse(event.data);
+    const data: {
+      type?: string;
+      requestId?: unknown;
+      token?: unknown;
+      content?: unknown;
+      error?: unknown;
+    } = JSON.parse(event.data);
+
+    // Ignore events for other in-flight requests on the shared socket.
+    if (data.requestId !== undefined && data.requestId !== request.requestId) {
+      return;
+    }
 
     if (data.type === 'token') {
       callbacks.onToken(String(data.token ?? ''));
@@ -147,21 +207,18 @@ export function openChatStream(
     }
 
     if (data.type === 'complete') {
-      completed = true;
       callbacks.onComplete(String(data.content ?? ''));
       ws.close();
       return;
     }
 
     if (data.type === 'error') {
-      completed = true;
       callbacks.onError(String(data.error ?? 'Chat request failed'));
       ws.close();
     }
   };
 
   ws.onerror = () => {
-    completed = true;
     callbacks.onError('Unable to connect to the local chat runtime.');
   };
 

@@ -14,6 +14,8 @@ import { dbOperations } from '../../db/index.js';
  *   DELETE /api/chat/sessions/:id               — delete session + messages
  *   GET    /api/chat/sessions/:id/messages      — get messages for a session
  *   POST   /api/chat/sessions/:id/messages      — add a message
+ *   PUT    /api/chat/sessions/:id/messages/:mid — update a message (edit/reactions)
+ *   DELETE /api/chat/sessions/:id/messages/:mid — delete a message
  *   GET    /api/chat/search?q=&sessionId=&limit= — search messages
  *   POST   /api/chat/sessions/:id/summarize     — generate summary via LLM
  */
@@ -148,6 +150,63 @@ export function createChatRouter(): Router {
     }
 
     res.status(201).json({ success: true, data: message });
+  });
+
+  /** Update a message (content edit, reactions, tool calls) */
+  router.put('/sessions/:id/messages/:messageId', (req, res) => {
+    const { id: sessionId, messageId } = req.params;
+    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
+    if (!existing) {
+      res.status(404).json({ success: false, error: 'Message not found' });
+      return;
+    }
+
+    const body = req.body || {};
+    const allowedFields = ['content', 'edited', 'reactions', 'toolCalls', 'replyToId'] as const;
+    const updates: Partial<ChatMessage & { sessionId: string }> = {};
+    for (const field of allowedFields) {
+      if (field in body) {
+        (updates as Record<string, unknown>)[field] = body[field];
+      }
+    }
+
+    const updated = dbOperations.updateInCollection<ChatMessage & { sessionId: string }>('chatMessages', messageId, updates);
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'Message not found' });
+      return;
+    }
+
+    // Touch the parent session so its ordering stays fresh.
+    const now = new Date().toISOString();
+    dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, { updatedAt: now } as Partial<ChatSession>);
+
+    res.json({ success: true, data: updated });
+  });
+
+  /** Delete a single message */
+  router.delete('/sessions/:id/messages/:messageId', (req, res) => {
+    const { id: sessionId, messageId } = req.params;
+    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
+    if (!existing) {
+      res.status(404).json({ success: false, error: 'Message not found' });
+      return;
+    }
+
+    dbOperations.deleteFromCollection('chatMessages', messageId);
+
+    const sessions = dbOperations.getCollection<ChatSession>('chatSessions');
+    const sessionIdx = sessions.findIndex((s) => s.id === sessionId);
+    if (sessionIdx >= 0) {
+      const now = new Date().toISOString();
+      dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, {
+        messageCount: Math.max(0, (sessions[sessionIdx].messageCount || 0) - 1),
+        updatedAt: now,
+      } as Partial<ChatSession>);
+    }
+
+    res.json({ success: true, data: true });
   });
 
   // ── Search ─────────────────────────────────────────────────────────
