@@ -82,6 +82,23 @@ describe('openChatStream', () => {
     );
   });
 
+  it('forwards the selected provider so the server can disambiguate the model', () => {
+    const callbacks: ChatStreamCallbacks = {
+      onToken: vi.fn(),
+      onComplete: vi.fn(),
+      onError: vi.fn(),
+    };
+    const request: ChatStreamRequest = { ...baseRequest, provider: 'ollama' };
+
+    openChatStream(request, callbacks);
+
+    const socket = lastSocket();
+    socket.onopen!();
+    expect(socket.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'chat', payload: { ...baseRequest, provider: 'ollama' } })
+    );
+  });
+
   it('forwards each token message to onToken', () => {
     const callbacks: ChatStreamCallbacks = {
       onToken: vi.fn(),

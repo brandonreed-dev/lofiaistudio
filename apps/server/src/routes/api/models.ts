@@ -162,15 +162,22 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
     }
   });
 
-  // Get all models for a modality.
+  // Get all models for a modality, optionally scoped to one provider/runtime.
   // NOTE: registered AFTER the literal /catalog, /repo-files, /downloads and
   // /local routes so it does not shadow them (Express matches in order).
   router.get('/:modality', async (req: Request, res: Response) => {
     try {
       const modality = req.params.modality as Modality;
+      // `provider` is the UI-facing name; `runtime` is kept as a legacy alias
+      // (several callers already send it).
+      const provider =
+        (typeof req.query.provider === 'string' && req.query.provider) ||
+        (typeof req.query.runtime === 'string' && req.query.runtime) ||
+        undefined;
       const models: Model[] = [];
 
       for (const adapter of adapterRegistry.getAll()) {
+        if (provider && adapter.type !== provider) continue;
         if (adapter.getSupportedModalities().includes(modality)) {
           const adapterModels = await adapter.getModels();
           models.push(...adapterModels.filter((model) => model.modality === modality));

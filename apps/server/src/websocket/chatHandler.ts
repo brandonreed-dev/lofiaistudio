@@ -1,9 +1,24 @@
 import { WebSocket } from 'ws';
-import type { TextAdapter } from '../adapters/base.js';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import { dbOperations } from '../db/index.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type { Agent, ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+
+/**
+ * Minimal contract `handleChatMessage` needs from a runtime.
+ *
+ * Both local `TextAdapter`s and cloud `CloudAdapter`s satisfy it, which lets
+ * the same streaming handler serve local runtimes and cloud providers without
+ * casts or wrapper objects.
+ */
+export interface ChatCapableAdapter {
+  chat(
+    modelId: string,
+    messages: ChatMessage[],
+    params: TextGenerationParams,
+    onToken?: (token: string) => void
+  ): Promise<string>;
+}
 
 interface ChatPayload {
   modelId: string;
@@ -12,12 +27,14 @@ interface ChatPayload {
   requestId: string;
   systemPrompt?: string;
   agentId?: string;
+  /** Provider chosen in the UI (local runtime id or cloud provider id). */
+  provider?: string;
 }
 
 export async function handleChatMessage(
   ws: WebSocket,
   payload: ChatPayload,
-  adapter: TextAdapter,
+  adapter: ChatCapableAdapter,
   port: string | number,
   ollamaAdapter?: OllamaAdapter
 ) {

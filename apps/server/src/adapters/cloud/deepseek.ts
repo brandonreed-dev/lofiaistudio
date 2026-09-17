@@ -1,4 +1,4 @@
-import type { CloudProvider, Modality, TextGenerationParams, ChatMessage } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
 
 export class DeepseekAdapter implements CloudAdapter {
@@ -22,6 +22,22 @@ export class DeepseekAdapter implements CloudAdapter {
     } catch {
       return false;
     }
+  }
+
+  /** Deepseek exposes an OpenAI-compatible `/models` catalog. */
+  async listModels(): Promise<CloudCatalogModel[]> {
+    const response = await fetch(`${this.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+    });
+    if (!response.ok) {
+      throw new Error(`Deepseek API error (${response.status})`);
+    }
+    const data = (await response.json()) as { data?: Array<{ id?: string }> };
+    return (data.data ?? [])
+      .map((entry) => entry.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .sort((a, b) => a.localeCompare(b))
+      .map((id) => ({ id, name: id, provider: this.provider, modality: 'text' as const }));
   }
 
   async chat(

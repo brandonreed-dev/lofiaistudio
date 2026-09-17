@@ -36,4 +36,10 @@ export const STORAGE_KEYS = {
   code: {
     openPaths: 'localai-code-open-paths',
   },
+  chat: {
+    /** Selected provider per modality (e.g. `{ text: 'ollama' }`). */
+    selectedProvider: 'localai-chat-provider',
+    /** Selected model id per modality, scoped to the selected provider. */
+    selectedModel: 'localai-chat-model',
+  },
 } as const;

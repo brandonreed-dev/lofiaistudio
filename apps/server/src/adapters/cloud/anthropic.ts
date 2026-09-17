@@ -1,4 +1,4 @@
-import type { CloudProvider, Modality, TextGenerationParams, ChatMessage } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
 
 export class AnthropicAdapter implements CloudAdapter {
@@ -33,6 +33,32 @@ export class AnthropicAdapter implements CloudAdapter {
     } catch {
       return false;
     }
+  }
+
+  /** Anthropic's `/models` endpoint requires the `x-api-key` + version headers. */
+  async listModels(): Promise<CloudCatalogModel[]> {
+    const response = await fetch(`${this.baseUrl}/models?limit=100`, {
+      headers: {
+        'x-api-key': this.apiKey,
+        'anthropic-version': this.apiVersion,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Anthropic API error (${response.status})`);
+    }
+    const data = (await response.json()) as {
+      data?: Array<{ id?: string; display_name?: string }>;
+    };
+    return (data.data ?? [])
+      .filter((entry): entry is { id: string; display_name?: string } =>
+        typeof entry.id === 'string' && entry.id.length > 0
+      )
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.display_name ?? entry.id,
+        provider: this.provider,
+        modality: 'text' as const,
+      }));
   }
 
   async chat(

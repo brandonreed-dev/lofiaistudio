@@ -1,12 +1,22 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Field } from '../../../ui/field.js';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { summarizeChatSession } from '@/lib/services/chatService';
+import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId } from '@lofiaistudio/shared';
+
+/** Small helper: is this provider descriptor a cloud provider? */
+function isCloudProvider(provider: ProviderDescriptor | null): boolean {
+  return provider?.kind === 'cloud';
+}
 
 /**
  * Parameters sidebar for the chat tab. Owns the (session-local) summary
  * state; everything else comes from the stores. Zero props.
+ *
+ * The provider selector comes *before* the model selector: a model id alone is
+ * ambiguous once the same weights exist on two runtimes (or in the cloud), so
+ * the chosen provider is sent with every chat request.
  */
 export function TextParamsPanel() {
   const parameters = useChatStore((s) => s.parameters);
@@ -21,12 +31,80 @@ export function TextParamsPanel() {
   const setTtsModel = useChatStore((s) => s.setTtsModel);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
-  const setSelectedModel = useModelStore((s) => s.setSelectedModel );
+  const setSelectedModel = useModelStore((s) => s.setSelectedModel);
   const audioModels = useModelStore((s) => s.models.audio);
   const textModels = useModelStore((s) => s.models.text);
 
+  // Provider directory + selection (chosen before the model).
+  const providers = useModelStore((s) => s.providers);
+  const providersLoading = useModelStore((s) => s.providersLoading);
+  const fetchProviders = useModelStore((s) => s.fetchProviders);
+  const selectedProvider = useModelStore((s) => s.selectedProvider.text);
+  const setSelectedProvider = useModelStore((s) => s.setSelectedProvider);
+  const cloudModels = useModelStore((s) => s.cloudModels);
+  const cloudModelsDegraded = useModelStore((s) => s.cloudModelsDegraded);
+  const cloudModelsLoading = useModelStore((s) => s.cloudModelsLoading);
+  const fetchCloudModels = useModelStore((s) => s.fetchCloudModels);
+
   const [summary, setSummary] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
+
+  useEffect(() => {
+    void fetchProviders('text');
+  }, [fetchProviders]);
+
+  const localProviders = useMemo(() => providers.filter((p) => p.kind === 'local'), [providers]);
+  const cloudProviders = useMemo(() => providers.filter((p) => p.kind === 'cloud'), [providers]);
+  const activeProvider = useMemo(
+    () => providers.find((p) => p.id === selectedProvider) ?? null,
+    [providers, selectedProvider]
+  );
+  const cloudProviderSelected = isCloudProvider(activeProvider);
+
+  // Default the provider to whatever already owns the selected model, so a
+  // previously chosen model keeps working after this feature lands.
+  useEffect(() => {
+    if (selectedProvider || providers.length === 0) return;
+    const currentModel = textModels.find((m) => m.id === selectedTextModel);
+    const fallback =
+      providers.find((p) => p.id === currentModel?.runtime) ??
+      providers.find((p) => p.kind === 'local' && p.connected && (p.modelCount ?? 0) > 0) ??
+      providers.find((p) => p.kind === 'local');
+    if (fallback) setSelectedProvider('text', fallback.id);
+  }, [selectedProvider, providers, textModels, selectedTextModel, setSelectedProvider]);
+
+  // Load the catalog the first time a cloud provider is selected.
+  useEffect(() => {
+    if (!selectedProvider || !cloudProviderSelected) return;
+    if (cloudModels[selectedProvider]) return;
+    void fetchCloudModels(selectedProvider, 'text');
+  }, [selectedProvider, cloudProviderSelected, cloudModels, fetchCloudModels]);
+
+  /** Models the selected provider can actually serve. */
+  const providerModels = useMemo(
+    () => (selectedProvider ? textModels.filter((m) => m.runtime === selectedProvider) : []),
+    [textModels, selectedProvider]
+  );
+  const cloudModelList = selectedProvider ? cloudModels[selectedProvider] ?? [] : [];
+
+  const handleProviderChange = useCallback((value: string) => {
+    const next = (value || null) as ProviderId | null;
+    setSelectedProvider('text', next);
+    // A model from the previous provider is never valid for the new one.
+    setSelectedModel('text', null);
+    if (!next) return;
+
+    const descriptor = providers.find((p) => p.id === next);
+    if (descriptor?.kind === 'cloud') {
+      void fetchCloudModels(next, 'text');
+      return;
+    }
+
+    // Local providers: preselect a usable model so chat keeps working.
+    const forProvider = textModels.filter((m) => m.runtime === next);
+    const first = forProvider.find((m) => m.status === 'loaded') ?? forProvider[0];
+    if (first) setSelectedModel('text', first.id);
+  }, [providers, textModels, setSelectedProvider, setSelectedModel, fetchCloudModels]);
 
   const handleSummarize = useCallback(async () => {
     if (!currentSessionId || summarizing) return;
@@ -43,22 +121,120 @@ export function TextParamsPanel() {
   const sttModels = audioModels.filter((m) => m.type === 'stt');
   const ttsModels = audioModels.filter((m) => m.type === 'tts');
 
+  /** Local model options, scoped to the selected provider. */
+  const modelSelect = (
+    <select
+      className="orch-select"
+      value={providerModels.some((m) => m.id === selectedTextModel) ? selectedTextModel ?? '' : ''}
+      disabled={!selectedProvider}
+      onChange={(e) => {
+        const modelId = e.target.value || null;
+        setSelectedModel('text', modelId);
+        if (!modelId) return;
+        const model = textModels.find((m) => m.id === modelId);
+        // Keep provider + model consistent when the model carries a runtime.
+        if (model) setSelectedProvider('text', model.runtime);
+      }}
+    >
+      <option value="">
+        {selectedProvider ? 'Select a model…' : 'Choose a provider first'}
+      </option>
+      {providerModels.map((m) => (
+        <option key={`${m.runtime}:${m.id}`} value={m.id}>
+          {m.name}{m.status === 'loaded' ? ' (loaded)' : ''}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <div className="orch-card orch-params-panel">
       <div className="orch-card-header">
         <div className="orch-card-title">Parameters</div>
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Field label="Model">
-          {/* <div style={{ fontSize: 12, color: 'var(--text-2)', padding: '4px 0' }}>
-            {selectedTextModel || 'No model selected'}
-          </div> */}
-          <select className="orch-select" value={selectedTextModel || ''} onChange={(e) => setSelectedModel("text", e.target.value || null)}>
-            <option value="">Default STT Model</option>
-            {textModels.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
+        <Field label="Provider">
+          <select
+            className="orch-select"
+            value={selectedProvider ?? ''}
+            onChange={(e) => handleProviderChange(e.target.value)}
+            disabled={providersLoading && providers.length === 0}
+          >
+            <option value="">Select a provider…</option>
+            {localProviders.length > 0 && (
+              <optgroup label="Local runtimes">
+                {localProviders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.connected ? '' : ' — offline'}{p.modelCount ? ` (${p.modelCount})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {cloudProviders.length > 0 && (
+              <optgroup label="Cloud providers">
+                {cloudProviders.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}{p.connected ? '' : ' — no API key'}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
+          {activeProvider && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-3)' }}>
+              <span className={`orch-chip ${activeProvider.connected ? 'green' : 'amber'}`}>
+                {activeProvider.connected ? 'Connected' : activeProvider.kind === 'cloud' ? 'No API key' : 'Offline'}
+              </span>
+              {activeProvider.kind === 'cloud'
+                ? 'Add or rotate keys in Integrations → Cloud Providers.'
+                : activeProvider.endpoint}
+            </div>
+          )}
+        </Field>
+
+        <Field label="Model">
+          {cloudProviderSelected ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  className="orch-input"
+                  list="cloud-model-options"
+                  placeholder="e.g. gpt-4o, claude-3-5-sonnet-20241022"
+                  value={selectedTextModel ?? ''}
+                  onChange={(e) => setSelectedModel('text', e.target.value || null)}
+                  style={{ flex: 1 }}
+                />
+                <button
+                  className="orch-btn xs"
+                  title="Refresh cloud models"
+                  disabled={cloudModelsLoading === selectedProvider}
+                  onClick={() => selectedProvider && void fetchCloudModels(selectedProvider, 'text')}
+                >
+                  {cloudModelsLoading === selectedProvider ? '…' : '↻'}
+                </button>
+                <datalist id="cloud-model-options">
+                  {cloudModelList.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </datalist>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                {cloudModelList.length > 0
+                  ? `${cloudModelList.length} model${cloudModelList.length === 1 ? '' : 's'} available${selectedProvider && cloudModelsDegraded[selectedProvider] ? ' (offline list — type a model id to be exact)' : ''}`
+                  : 'No catalog available — type the provider’s model id.'}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {modelSelect}
+              {selectedProvider && providerModels.length === 0 && (
+                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                  No models for this provider yet — pull/download one in Models → Catalog,
+                  or add an API key under Integrations → Cloud Providers.
+                </div>
+              )}
+            </div>
+          )}
         </Field>
 
         <Field label="Temperature">
@@ -93,7 +269,9 @@ export function TextParamsPanel() {
           <select className="orch-select" value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
             <option value="">Default STT Model</option>
             {sttModels.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+              <option key={`${m.runtime}:${m.id}`} value={m.id}>
+                {m.name} · {RUNTIME_LABELS[m.runtime] ?? m.runtime}
+              </option>
             ))}
           </select>
         </Field>
@@ -102,7 +280,9 @@ export function TextParamsPanel() {
           <select className="orch-select" value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
             <option value="">Default TTS Model</option>
             {ttsModels.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
+              <option key={`${m.runtime}:${m.id}`} value={m.id}>
+                {m.name} · {RUNTIME_LABELS[m.runtime] ?? m.runtime}
+              </option>
             ))}
           </select>
         </Field>

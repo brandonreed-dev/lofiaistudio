@@ -1,4 +1,4 @@
-import type { CloudProvider, Modality, TextGenerationParams, ChatMessage } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
 
 /**
@@ -36,6 +36,28 @@ export class OpenRouterAdapter implements CloudAdapter {
       'HTTP-Referer': 'https://lofiaistudio.com',
       'X-Title': 'LoFi AI Studio',
     };
+  }
+
+  /** OpenRouter's catalog includes display names and context lengths. */
+  async listModels(): Promise<CloudCatalogModel[]> {
+    const response = await fetch(`${this.baseUrl}/models`, { headers: this.headers() });
+    if (!response.ok) {
+      throw new Error(`OpenRouter API error (${response.status})`);
+    }
+    const data = (await response.json()) as {
+      data?: Array<{ id?: string; name?: string; context_length?: number }>;
+    };
+    return (data.data ?? [])
+      .filter((entry): entry is { id: string; name?: string; context_length?: number } =>
+        typeof entry.id === 'string' && entry.id.length > 0
+      )
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.name ?? entry.id,
+        provider: this.provider,
+        modality: 'text' as const,
+        contextLength: entry.context_length,
+      }));
   }
 
   async chat(

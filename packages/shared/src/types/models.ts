@@ -2,7 +2,7 @@
 // Model Types
 // ============================================
 
-import type { Modality } from './modality.js';
+import type { CloudProvider, Modality } from './modality.js';
 import type { RuntimeType } from './modality.js';
 
 export type ModelStatus = 'loaded' | 'unloaded' | 'loading' | 'error';
@@ -61,3 +61,31 @@ export interface Model3DModel extends BaseModel {
 }
 
 export type Model = TextModel | ImageModel | AudioModel | VideoModel | Model3DModel;
+
+/**
+ * Response body of `GET /api/cloud-providers/:id/models`.
+ *
+ * `degraded` is true when the provider's live catalog could not be fetched and
+ * a curated fallback list was returned instead.
+ */
+export interface CloudModelCatalogResponse {
+  provider: CloudProvider;
+  modality: Modality;
+  models: CloudCatalogModel[];
+  degraded: boolean;
+}
+
+/**
+ * A model offered by a cloud provider.
+ *
+ * Cloud catalogs live server-side and change without warning, so these carry
+ * no local weight/load state (`status`/`localPath`) and the UI always allows a
+ * free-form custom model id as an escape hatch.
+ */
+export interface CloudCatalogModel {
+  id: string;
+  name: string;
+  provider: CloudProvider;
+  modality: Modality;
+  contextLength?: number;
+}

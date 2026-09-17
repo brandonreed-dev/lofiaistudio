@@ -16,17 +16,42 @@ let wss: { close: () => void };
 let root: string;
 
 // Mutable registry behavior configured per test.
-let findModelImpl: (modelId: string) => Promise<unknown>;
+let findModelImpl: (modelId: string, runtime?: string) => Promise<unknown>;
 // Default "Ollama not connected" mirrors the production guard; tests that
 // stream plain chat never reach it (no agent tools configured there).
 let ollamaConnected = () => false;
+// Cloud registry double: `undefined` adapter means "provider not configured".
+let cloudGetImpl = (_provider: string): unknown => undefined;
 
 const registry = {
-  findModel: (modelId: string) => findModelImpl(modelId),
+  findModel: (modelId: string, runtime?: string) => findModelImpl(modelId, runtime),
   get: () => ({ isConnected: () => ollamaConnected() }),
   // Test adapters report isConnected: true and need no real handshake.
   ensureConnected: async (adapter: { isConnected: () => boolean }) => adapter.isConnected(),
 };
+
+// Stable proxy so each test can decide which cloud providers exist.
+const cloudRegistry = {
+  get: (provider: string) => cloudGetImpl(provider),
+};
+
+/** A cloud-style adapter: streaming `chat` + provider metadata. */
+function cloudChatAdapter(provider: string, reply = 'Hello from cloud') {
+  return {
+    provider,
+    name: provider,
+    supportedModalities: ['text'],
+    chat: async (
+      _modelId: string,
+      _messages: unknown,
+      _params: unknown,
+      onToken: (token: string) => void
+    ) => {
+      onToken(reply);
+      return reply;
+    },
+  };
+}
 
 function streamingChatAdapter() {
   return {
@@ -77,7 +102,7 @@ beforeAll(async () => {
   ({ createWebSocketServer } = await import('./index.js'));
 
   httpServer = createServer();
-  wss = createWebSocketServer(httpServer, registry as never, 3001);
+  wss = createWebSocketServer(httpServer, registry as never, 3001, cloudRegistry as never);
   await new Promise<void>((resolve) => httpServer.listen(0, resolve));
 });
 
@@ -143,5 +168,109 @@ describe('createWebSocketServer /ws router', () => {
     );
 
     expect(String(data.error)).toBe('Ollama adapter not connected');
+  });
+
+  // ── Provider-scoped resolution (provider chosen before the model) ──────
+
+  it('scopes local model resolution to the selected provider', async () => {
+    // The model only exists on Ollama, so asking for llama-cpp must not match.
+    findModelImpl = async (id: string, runtime?: string) =>
+      id === 'shared-model' && runtime === 'ollama'
+        ? { model: { id, modality: 'text' }, adapter: streamingChatAdapter() }
+        : undefined;
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'chat',
+        payload: { modelId: 'shared-model', provider: 'llama-cpp', messages: [], requestId: 'p1' },
+      }),
+      (d) => d.type === 'error' && d.requestId === 'p1'
+    );
+
+    expect(String(data.error)).toBe('No text model "shared-model" on provider "llama-cpp".');
+  });
+
+  it('streams from the provider the client selected', async () => {
+    findModelImpl = async (id: string, runtime?: string) =>
+      id === 'shared-model' && runtime === 'ollama'
+        ? { model: { id, modality: 'text' }, adapter: streamingChatAdapter() }
+        : undefined;
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'chat',
+        payload: { modelId: 'shared-model', provider: 'ollama', messages: [], requestId: 'p2' },
+      }),
+      (d) => d.type === 'complete' && d.requestId === 'p2'
+    );
+
+    expect(data.content).toBe('Hello');
+  });
+
+  it('routes to a cloud provider when one is selected and configured', async () => {
+    findModelImpl = async () => undefined;
+    cloudGetImpl = (provider: string) => (provider === 'openrouter' ? cloudChatAdapter('openrouter', 'cloud hi') : undefined);
+
+    const tokens: string[] = [];
+    const done = new Promise<Record<string, unknown>>((resolve, reject) => {
+      const ws = new WebSocket(wsUrl());
+      const timer = setTimeout(() => { ws.close(); reject(new Error('timed out waiting for complete')); }, 4000);
+      ws.on('open', () => {
+        ws.send(JSON.stringify({
+          type: 'chat',
+          payload: {
+            modelId: 'openai/gpt-4o-mini',
+            provider: 'openrouter',
+            messages: [{ role: 'user', content: 'hi' }],
+            requestId: 'cloud-1',
+          },
+        }));
+      });
+      ws.on('message', (raw) => {
+        const data = JSON.parse(String(raw)) as Record<string, unknown>;
+        if (data.type === 'token') tokens.push(String(data.token));
+        if (data.type === 'complete') {
+          clearTimeout(timer);
+          ws.close();
+          resolve(data);
+        }
+      });
+      ws.on('error', reject);
+    });
+
+    const complete = await done;
+    expect(complete).toMatchObject({ type: 'complete', requestId: 'cloud-1', content: 'cloud hi' });
+    expect(tokens).toEqual(['cloud hi']);
+  });
+
+  it('explains how to fix an unconfigured cloud provider', async () => {
+    findModelImpl = async () => undefined;
+    cloudGetImpl = () => undefined;
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'chat',
+        payload: { modelId: 'gpt-4o', provider: 'openai', messages: [], requestId: 'cloud-2' },
+      }),
+      (d) => d.type === 'error' && d.requestId === 'cloud-2'
+    );
+
+    expect(String(data.error)).toContain('not configured');
+    expect(String(data.error)).toContain('Integrations');
+  });
+
+  it('keeps the legacy no-provider path working (local-first resolution)', async () => {
+    findModelImpl = async (id: string) =>
+      id === 'gemma3' ? { model: { id, modality: 'text' }, adapter: streamingChatAdapter() } : undefined;
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'chat',
+        payload: { modelId: 'gemma3', messages: [{ role: 'user', content: 'hi' }], requestId: 'legacy-1' },
+      }),
+      (d) => d.type === 'complete' && d.requestId === 'legacy-1'
+    );
+
+    expect(data.content).toBe('Hello');
   });
 });

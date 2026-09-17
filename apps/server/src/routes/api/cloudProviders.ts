@@ -1,42 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { dbOperations } from '../../db/index.js';
-import type { CloudProviderConfig, ApiResponse } from '@lofiaistudio/shared';
-import { createCloudAdapterRegistry } from '../../adapters/cloud/index.js';
-import { createHash, randomBytes } from 'crypto';
-
-// Simple encryption for API keys at rest
-const ENCRYPTION_KEY = process.env.CLOUD_ENCRYPTION_KEY || 'lofiaistudio-default-key-change-in-production';
-
-function encrypt(text: string): string {
-  const iv = randomBytes(16);
-  const cipher = createHash('sha256').update(ENCRYPTION_KEY).digest();
-  // Simple XOR-based obfuscation (not true encryption, but prevents plaintext in DB)
-  const key = cipher.toString('hex');
-  let result = '';
-  for (let i = 0; i < text.length; i++) {
-    result += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
-  }
-  return Buffer.from(iv.toString('hex') + ':' + Buffer.from(result).toString('base64')).toString('base64');
-}
-
-function decrypt(encoded: string): string {
-  try {
-    const decoded = Buffer.from(encoded, 'base64').toString();
-    const [ivHex, encryptedB64] = decoded.split(':');
-    if (!ivHex || !encryptedB64) return '';
-    const cipher = createHash('sha256').update(ENCRYPTION_KEY).digest();
-    const key = cipher.toString('hex');
-    const encrypted = Buffer.from(encryptedB64, 'base64').toString();
-    let result = '';
-    for (let i = 0; i < encrypted.length; i++) {
-      result += String.fromCharCode(encrypted.charCodeAt(i) ^ key.charCodeAt(i % key.length));
-    }
-    return result;
-  } catch {
-    return '';
-  }
-}
+import type { CloudProviderConfig, ApiResponse, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
+import { listCloudModels } from '../../services/cloudModelCatalog.js';
+import {
+  getCloudAdapterRegistry,
+  refreshCloudAdapterRegistry,
+} from '../../services/cloudProviderRegistry.js';
+import { decrypt, encrypt } from '../../services/cloudKeys.js';
 
 export function createCloudProvidersRouter(): Router {
   const router = Router();
@@ -98,11 +69,43 @@ export function createCloudProvidersRouter(): Router {
 
     const response: ApiResponse<{ id: string }> = { success: true, data: { id } };
     res.json(response);
+
+    // Keys changed → rebuild the shared adapter registry in place so the new
+    // key is usable immediately (chat, workflows, and text routes) without a
+    // server restart.
+    refreshCloudAdapterRegistry();
+  });
+
+  // GET /api/cloud-providers/:id/models - Live model catalog for a provider
+  // (cached briefly; falls back to a curated list when the provider is down).
+  router.get('/:id/models', async (req: Request, res: Response) => {
+    try {
+      const modality = (typeof req.query.modality === 'string' ? req.query.modality : 'text') as Modality;
+      const providerId = req.params.id as CloudProviderConfig['id'];
+      const result = await listCloudModels(getCloudAdapterRegistry(), providerId, modality);
+      const response: ApiResponse<CloudModelCatalogResponse> = {
+        success: true,
+        data: {
+          provider: providerId,
+          modality,
+          models: result.models,
+          degraded: result.degraded,
+        },
+      };
+      res.json(response);
+    } catch (error) {
+      const response: ApiResponse<null> = {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to list cloud models',
+      };
+      res.status(400).json(response);
+    }
   });
 
   // DELETE /api/cloud-providers/:id - Remove a provider config
   router.delete('/:id', (req: Request, res: Response) => {
     dbOperations.deleteFromCollection('cloudProviders', req.params.id);
+    refreshCloudAdapterRegistry();
     const response: ApiResponse<{ id: string }> = { success: true, data: { id: req.params.id } };
     res.json(response);
   });
@@ -117,10 +120,8 @@ export function createCloudProvidersRouter(): Router {
         return res.status(404).json(response);
       }
 
-      const decryptedKey = decrypt(provider.apiKey);
-      const registry = createCloudAdapterRegistry({ [provider.id]: decryptedKey });
-      const adapter = registry.get(provider.id as any);
-      
+      const adapter = getCloudAdapterRegistry().get(provider.id);
+
       if (!adapter) {
         const response: ApiResponse<null> = { success: false, error: `No adapter for provider: ${provider.id}` };
         return res.status(400).json(response);
@@ -141,5 +142,5 @@ export function createCloudProvidersRouter(): Router {
   return router;
 }
 
-// Export decrypt for use by other modules
-export { decrypt };
+// Re-export for modules that previously imported the credential helpers here.
+export { decrypt, encrypt };

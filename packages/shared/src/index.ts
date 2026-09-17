@@ -1,4 +1,6 @@
 // Core types
+import type { CloudProvider, RuntimeType } from './types/index.js';
+
 export * from './types/index.js';
 export * from './converters.js';
 export * from './skillHttp.js';
@@ -86,12 +88,36 @@ export const CLOUD_PROVIDERS = {
   },
 } as const;
 
+export const RUNTIME_LABELS: Record<RuntimeType, string> = {
+  'llama-cpp': 'Built-in (llama.cpp)',
+  ollama: 'Ollama',
+  transformers: 'Built-in (transformers.js)',
+  comfyui: 'ComfyUI',
+  a1111: 'Automatic1111',
+  'qwen3-asr': 'Qwen3 ASR',
+  'qwen3-tts': 'Qwen3 TTS',
+  svd: 'Stable Video Diffusion',
+  animatediff: 'AnimateDiff',
+};
+
 export const DEFAULT_RUNTIME_ENDPOINTS = {
   ollama: 'http://localhost:11434',
   comfyui: 'http://localhost:8188',
   qwen3Audio: 'http://localhost:8001',
   a1111: 'http://localhost:7860',
 } as const;
+
+/**
+ * Last-resort cloud model ids, used when a provider's live `/models` call
+ * fails (offline machine, bad key, rate limit). Deliberately small — the UI
+ * also accepts a free-form custom model id.
+ */
+export const CLOUD_PROVIDER_FALLBACK_MODELS: Partial<Record<CloudProvider, string[]>> = {
+  openai: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+  anthropic: ['claude-3-5-sonnet-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307'],
+  deepseek: ['deepseek-chat', 'deepseek-reasoner'],
+  openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet'],
+};
 
 export const DEFAULT_TEXT_PARAMS = {
   temperature: 0.7,

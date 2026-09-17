@@ -1,6 +1,7 @@
 import type { ApiRouterContext } from './context.js';
 import { createRuntimesRouter } from './runtimes.js';
 import { createModelsRouter } from './models.js';
+import { createProvidersRouter } from './providers.js';
 import { createTextRouter } from './text.js';
 import { createImageRouter } from './image.js';
 import { createVideoRouter } from './video.js';
@@ -42,6 +43,9 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
 
   // ── Runtime & model management ──────────────────────────────────────
   router.use('/runtimes', createRuntimesRouter({ adapterRegistry }));
+  // Provider directory: one unified list of local runtimes + cloud providers,
+  // used by the panels' Provider selectors.
+  router.use('/providers', createProvidersRouter({ adapterRegistry, cloudAdapterRegistry }));
   router.use('/models', createModelsRouter({ adapterRegistry }));
 
   // ── Generation routes (text, image, video, 3D) ──────────────────────

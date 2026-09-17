@@ -20,7 +20,12 @@ vi.mock('@/lib/services/chatService', () => ({
 
 vi.mock('@/stores', () => ({
   useModelStore: (selector: (state: unknown) => unknown) =>
-    selector({ selectedModel: { text: 'gemma3' } }),
+    selector({
+      selectedModel: { text: 'gemma3' },
+      // Provider-first selection: chat sends this alongside the model id so the
+      // server can't resolve the model on the wrong runtime.
+      selectedProvider: { text: 'ollama' },
+    }),
 }));
 
 const pushToast = vi.fn();
@@ -71,6 +76,8 @@ describe('TextChatTab submit flow', () => {
     const { request, callbacks } = streamCall();
     expect(mocked.openChatStream).toHaveBeenCalledTimes(1);
     expect(request.modelId).toBe('gemma3');
+    // The chosen provider rides along so the server routes to the right runtime.
+    expect(request.provider).toBe('ollama');
     expect(request.requestId).toBeTruthy();
     expect(request.messages.at(-1)).toEqual({ role: 'user', content: 'Hello' });
     expect(request.systemPrompt).toBeUndefined();

@@ -1,4 +1,8 @@
-import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
+import { OpenAIAdapter } from './openai.js';
+import { AnthropicAdapter } from './anthropic.js';
+import { DeepseekAdapter } from './deepseek.js';
+import { OpenRouterAdapter } from './openrouter.js';
 
 // ============================================
 // Cloud Adapter Interface
@@ -11,6 +15,12 @@ export interface CloudAdapter {
 
   // Connection / validation
   validateConnection(): Promise<boolean>;
+
+  /**
+   * Live model catalog for this provider (its `/models` endpoint), when the
+   * provider exposes one. Optional: the UI falls back to a curated list.
+   */
+  listModels?(): Promise<CloudCatalogModel[]>;
 
   // Text generation
   chat(
@@ -47,6 +57,20 @@ export class CloudAdapterRegistry {
     this.adapters.set(adapter.provider, adapter);
   }
 
+  /**
+   * Replace every registered adapter in place.
+   *
+   * Used when stored API keys change: the registry instance identity stays
+   * stable so routes that captured it at startup immediately see the update
+   * (no server restart required).
+   */
+  replaceAll(adapters: CloudAdapter[]): void {
+    this.adapters.clear();
+    for (const adapter of adapters) {
+      this.register(adapter);
+    }
+  }
+
   get(provider: CloudProvider): CloudAdapter | undefined {
     return this.adapters.get(provider);
   }
@@ -64,28 +88,43 @@ export class CloudAdapterRegistry {
 // Factory
 // ============================================
 
-export function createCloudAdapterRegistry(apiKeys: Record<string, string>): CloudAdapterRegistry {
-  const registry = new CloudAdapterRegistry();
+/**
+ * Build the cloud adapters for the given (decrypted) API keys.
+ *
+ * Uses static imports — this module is ESM (`"type": "module"` /
+ * `module: NodeNext`), where `require()` is not defined, so the previous
+ * `require('./openai.js')` calls threw as soon as a key was configured.
+ */
+export function createCloudAdapters(
+  apiKeys: Record<string, string>,
+  baseUrls: Record<string, string | undefined> = {}
+): CloudAdapter[] {
+  const adapters: CloudAdapter[] = [];
 
   if (apiKeys.openai) {
-    const { OpenAIAdapter } = require('./openai.js');
-    registry.register(new OpenAIAdapter(apiKeys.openai));
+    adapters.push(new OpenAIAdapter(apiKeys.openai, baseUrls.openai));
   }
 
   if (apiKeys.anthropic) {
-    const { AnthropicAdapter } = require('./anthropic.js');
-    registry.register(new AnthropicAdapter(apiKeys.anthropic));
+    adapters.push(new AnthropicAdapter(apiKeys.anthropic, baseUrls.anthropic));
   }
 
   if (apiKeys.deepseek) {
-    const { DeepseekAdapter } = require('./deepseek.js');
-    registry.register(new DeepseekAdapter(apiKeys.deepseek));
+    adapters.push(new DeepseekAdapter(apiKeys.deepseek, baseUrls.deepseek));
   }
 
   if (apiKeys.openrouter) {
-    const { OpenRouterAdapter } = require('./openrouter.js');
-    registry.register(new OpenRouterAdapter(apiKeys.openrouter));
+    adapters.push(new OpenRouterAdapter(apiKeys.openrouter, baseUrls.openrouter));
   }
 
+  return adapters;
+}
+
+export function createCloudAdapterRegistry(
+  apiKeys: Record<string, string>,
+  baseUrls: Record<string, string | undefined> = {}
+): CloudAdapterRegistry {
+  const registry = new CloudAdapterRegistry();
+  registry.replaceAll(createCloudAdapters(apiKeys, baseUrls));
   return registry;
 }

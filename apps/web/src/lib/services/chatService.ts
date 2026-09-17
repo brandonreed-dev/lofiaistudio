@@ -152,6 +152,13 @@ export async function deleteChatFolder(id: string): Promise<void> {
 /** Payload sent to the `/ws` `chat` channel. */
 export interface ChatStreamRequest {
   modelId: string;
+  /**
+   * Provider that owns `modelId` — a local runtime id (`ollama`,
+   * `llama-cpp`, …) or a cloud provider id (`openai`, …). Without it the
+   * server falls back to local-first resolution, which is ambiguous when the
+   * same model id exists on more than one runtime.
+   */
+  provider?: string;
   agentId?: string;
   messages: Array<{ role: string; content: string }>;
   params: TextGenerationParams & { memory?: ChatMemoryConfig };

@@ -45,6 +45,7 @@ export function TextChatTab() {
   const sttModel = useChatStore((s) => s.sttModel);
   const ttsModel = useChatStore((s) => s.ttsModel);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
+  const selectedProvider = useModelStore((s) => s.selectedProvider.text);
   const agents = useOrchestrationStore((s) => s.agents);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
@@ -120,6 +121,9 @@ export function TextChatTab() {
     streamDisposeRef.current = openChatStream(
       {
         modelId: selectedTextModel,
+        // Route to the provider the user picked in the Parameters panel, so a
+        // model id shared by two runtimes can't land on the wrong one.
+        provider: selectedProvider ?? undefined,
         agentId: mentionedAgent?.id,
         messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
         params: { ...parameters },
@@ -147,7 +151,7 @@ export function TextChatTab() {
         },
       }
     );
-  }, [input, isGenerating, selectedTextModel, currentSessionId, contextDocs, agents, replyToId, messages, memory, parameters, systemPrompt, addMessage, setInput, setReplyToId, appendStreamingContent, updateMessage, removeMessage, pushToast, setIsGenerating, clearStreamingContent, stopGeneration]);
+  }, [input, isGenerating, selectedTextModel, selectedProvider, currentSessionId, contextDocs, agents, replyToId, messages, memory, parameters, systemPrompt, addMessage, setInput, setReplyToId, appendStreamingContent, updateMessage, removeMessage, pushToast, setIsGenerating, clearStreamingContent, stopGeneration]);
   const handleReply = useCallback((messageId: string) => {
     setReplyToId(messageId);
   }, [setReplyToId]);

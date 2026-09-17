@@ -12,8 +12,7 @@ import { createCodeRouter } from './api/code.js';
 import { createOrganizationsRouter } from './api/organizations.js';
 import { createUsersRouter } from './api/users.js';
 import { requireAuth, requireRole } from './api/authMiddleware.js';
-import { createCloudAdapterRegistry } from '../adapters/cloud/index.js';
-import { decrypt } from './api/cloudProviders.js';
+import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { dbOperations, CONFIG_DIR } from '../db/index.js';
 import { join } from 'path';
 import { homedir } from 'os';
@@ -36,15 +35,10 @@ function resolveComfyUIPath(): string | null {
 export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const router = Router();
 
-  // Build cloud adapter registry from stored API keys
-  const cloudProviders = dbOperations.getCollection<any>('cloudProviders');
-  const apiKeys: Record<string, string> = {};
-  for (const provider of cloudProviders) {
-    if (provider.apiKey) {
-      apiKeys[provider.id] = decrypt(provider.apiKey);
-    }
-  }
-  const cloudAdapterRegistry = createCloudAdapterRegistry(apiKeys);
+  // Build the shared cloud adapter registry from stored API keys. The
+  // instance is stable and refreshed in place when keys change, so the routes
+  // and the WebSocket server always see current credentials.
+  const cloudAdapterRegistry = getCloudAdapterRegistry();
 
   const helpers = createApiRouteHelpers(router);
   const workflowServices = createWorkflowServices(adapterRegistry, {

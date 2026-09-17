@@ -1,5 +1,23 @@
-import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
+
+/**
+ * OpenAI catalog entries that are never chat models (embeddings, audio,
+ * images, moderation, legacy completions). Keeps the chat model list focused.
+ */
+const NON_CHAT_MODEL_HINTS = [
+  'embedding',
+  'whisper',
+  'tts',
+  'dall-e',
+  'moderation',
+  'davinci',
+  'babbage',
+  'audio',
+  'realtime',
+  'image',
+  'search',
+];
 
 export class OpenAIAdapter implements CloudAdapter {
   readonly provider: CloudProvider = 'openai';
@@ -22,6 +40,26 @@ export class OpenAIAdapter implements CloudAdapter {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * OpenAI-compatible catalog. The API exposes weights/assistants alongside
+   * chat models, so only ids that look like chat completions models are kept.
+   */
+  async listModels(): Promise<CloudCatalogModel[]> {
+    const response = await fetch(`${this.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+    });
+    if (!response.ok) {
+      throw new Error(`OpenAI API error (${response.status})`);
+    }
+    const data = (await response.json()) as { data?: Array<{ id?: string }> };
+    return (data.data ?? [])
+      .map((entry) => entry.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      .filter((id) => !NON_CHAT_MODEL_HINTS.some((hint) => id.includes(hint)))
+      .sort((a, b) => a.localeCompare(b))
+      .map((id) => ({ id, name: id, provider: this.provider, modality: 'text' as const }));
   }
 
   async chat(
