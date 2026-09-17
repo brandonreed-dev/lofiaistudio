@@ -26,6 +26,7 @@ const SOURCE_DIRS: Record<string, string> = {
 
 // Also check alternate common ComfyUI locations
 const COMFYUI_ALTERNATES = [
+  join(home, 'AppData', 'Local', 'Comfy-Desktop', 'ComfyUI-Shared', 'output'),
   join(home, 'Documents', 'ComfyUI', 'output'),
   join(home, 'ComfyUI', 'output'),
   join(home, 'AppData', 'Local', 'ComfyUI', 'output'),

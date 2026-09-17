@@ -22,9 +22,10 @@ import { existsSync } from 'fs';
 function resolveComfyUIPath(): string | null {
   const home = homedir();
   const alternates = [
-    join(home, 'Documents', 'ComfyUI', 'output'),
     join(home, 'ComfyUI', 'output'),
     join(home, 'AppData', 'Local', 'ComfyUI', 'output'),
+    join(home, 'AppData', 'Local', 'Comfy-Desktop', 'ComfyUI-Shared', 'output'),
+    join(home, 'Documents', 'ComfyUI', 'output'),
   ];
   for (const p of alternates) {
     if (existsSync(p)) return p;

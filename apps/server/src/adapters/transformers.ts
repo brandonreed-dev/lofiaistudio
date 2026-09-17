@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, join, resolve } from 'path';
+import { join, resolve, basename } from 'path';
 import { homedir } from 'os';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync, existsSync } from 'fs';
 import type {
   AudioModel,
   AudioParams,

@@ -21,7 +21,9 @@ export function TextParamsPanel() {
   const setTtsModel = useChatStore((s) => s.setTtsModel);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
+  const setSelectedModel = useModelStore((s) => s.setSelectedModel );
   const audioModels = useModelStore((s) => s.models.audio);
+  const textModels = useModelStore((s) => s.models.text);
 
   const [summary, setSummary] = useState<string | null>(null);
   const [summarizing, setSummarizing] = useState(false);
@@ -48,9 +50,15 @@ export function TextParamsPanel() {
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <Field label="Model">
-          <div style={{ fontSize: 12, color: 'var(--text-2)', padding: '4px 0' }}>
+          {/* <div style={{ fontSize: 12, color: 'var(--text-2)', padding: '4px 0' }}>
             {selectedTextModel || 'No model selected'}
-          </div>
+          </div> */}
+          <select className="orch-select" value={selectedTextModel || ''} onChange={(e) => setSelectedModel("text", e.target.value || null)}>
+            <option value="">Default STT Model</option>
+            {textModels.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
         </Field>
 
         <Field label="Temperature">

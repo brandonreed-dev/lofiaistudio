@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
     "@lofiaistudio/shared": "file:../../packages/shared",
     "@types/multer": "^1.4.13",
     "cors": "^2.8.5",

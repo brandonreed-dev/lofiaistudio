@@ -5,7 +5,7 @@ export { ComfyUIAdapter } from './comfyui.js';
 export { Qwen3ASRAdapter } from './qwen3-asr.js';
 export { Qwen3TTSAdapter } from './qwen3-tts.js';
 export { LlamaCppAdapter } from './llamaCpp.js';
-// export { TransformersAudioAdapter } from './transformers.js';
+export { TransformersAudioAdapter } from './transformers.js';
 
 import type { Model, RuntimeType, RuntimeStatus } from '@lofiaistudio/shared';
 import { OllamaAdapter } from './ollama.js';
