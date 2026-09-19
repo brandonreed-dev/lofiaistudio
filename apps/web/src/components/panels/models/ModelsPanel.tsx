@@ -36,9 +36,12 @@ function percentOf(job: ModelDownloadJob): number {
 function statusChipClass(status: string): string {
   if (status === 'completed') return 'green';
   if (status === 'error') return 'red';
-  if (status === 'downloading' || status === 'queued') return 'blue';
+  if (status === 'downloading' || status === 'queued' || status === 'loading') return 'blue';
   return '';
 }
+
+/** Runtimes compiled into the app — no external service needed. */
+const BUILTIN_RUNTIMES = new Set(['llama-cpp', 'transformers']);
 
 export function ModelsPanel() {
   const { models, fetchModels } = useModelStore();
@@ -172,6 +175,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
         <select className="orch-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 100 }}>
           <option value="all">All status</option>
           <option value="loaded">Loaded</option>
+          <option value="loading">Loading</option>
           <option value="unloaded">Unloaded</option>
           <option value="error">Error</option>
         </select>
@@ -190,7 +194,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
                 <div className="orch-model-name">{model.name}</div>
                 <div className="orch-model-author">
                   {model.runtime}
-                  {model.runtime === 'llama-cpp' ? ' · Built-in' : ''}
+                  {BUILTIN_RUNTIMES.has(model.runtime) ? ' · Built-in' : ''}
                 </div>
               </div>
             </div>
@@ -198,7 +202,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               {model.modality} model {model.status === 'loaded' ? 'ready for local inference' : 'available from runtime'}
             </div>
             <div className="orch-model-stats">
-              <span className={`orch-chip ${model.status === 'loaded' ? 'green' : model.status === 'error' ? 'red' : ''}`}>{model.status}</span>
+              <span className={`orch-chip ${model.status === 'loaded' ? 'green' : model.status === 'error' ? 'red' : model.status === 'loading' ? 'blue' : ''}`}>{model.status}</span>
               <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{model.id}</span>
             </div>
           </div>
@@ -219,7 +223,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
             <div><strong>ID:</strong> {selectedModel.id}</div>
             <div><strong>Runtime:</strong> {selectedModel.runtime}</div>
             <div><strong>Modality:</strong> {selectedModel.modality}</div>
-            <div><strong>Status:</strong> <span className={`orch-chip ${selectedModel.status === 'loaded' ? 'green' : selectedModel.status === 'error' ? 'red' : ''}`}>{selectedModel.status}</span></div>
+            <div><strong>Status:</strong> <span className={`orch-chip ${selectedModel.status === 'loaded' ? 'green' : selectedModel.status === 'error' ? 'red' : selectedModel.status === 'loading' ? 'blue' : ''}`}>{selectedModel.status}</span></div>
             {('contextLength' in selectedModel) && Boolean(selectedModel.contextLength) && (
               <div><strong>Context:</strong> {Number(selectedModel.contextLength).toLocaleString()} tokens</div>
             )}
@@ -229,7 +233,12 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
             {selectedModel.source && <div><strong>Source:</strong> {selectedModel.source}</div>}
           </div>
           <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
-            {selectedModel.status !== 'loaded' && (
+            {selectedModel.status === 'loading' && (
+              <button className="orch-btn primary sm" disabled>
+                <RefreshCw size={14} className="spin" /> Loading…
+              </button>
+            )}
+            {selectedModel.status !== 'loaded' && selectedModel.status !== 'loading' && (
               <button className="orch-btn primary sm" onClick={() => void handleLoadModel(selectedModel)}>
                 <Play size={14} /> Load
               </button>
@@ -381,7 +390,7 @@ function CatalogTab() {
               </button>
               <a
                 className="orch-btn ghost xs"
-                href={`https://huggingface.co/${repo.repoId}`}
+                href={`http://huggingface.co/${repo.repoId}`}
                 target="_blank"
                 rel="noreferrer"
                 style={{ textDecoration: 'none' }}

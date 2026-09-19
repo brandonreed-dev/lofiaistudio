@@ -87,7 +87,7 @@ describe('TransformersAudioAdapter', () => {
     expect(state.pipelineCalls).toHaveLength(1);
     expect(state.pipelineCalls[0].task).toBe('automatic-speech-recognition');
     expect(state.pipelineCalls[0].model.toLowerCase()).toBe(join(dir).toLowerCase());
-    expect(state.pipelineCalls[0].options).toMatchObject({ dtype: 'q8', language: 'en' });
+            expect(state.pipelineCalls[0].options).toMatchObject({ dtype: 'q8', local_files_only: true, device: 'wasm' });
   });
 
   it('rejects transcription when the model has not been downloaded', async () => {

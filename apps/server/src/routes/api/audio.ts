@@ -28,26 +28,46 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
   router.post('/transcribe', async (req: Request, res: Response) => {
     try {
       const { modelId, audioData, params } = req.body as {
-        modelId: string;
+        modelId?: string;
         audioData: string;
         params: AudioParams;
         runtime?: RuntimeType;
       };
 
-      const match = await resolveAudioModel(adapterRegistry, modelId, (req.body as { runtime?: RuntimeType }).runtime);
+      const runtime = (req.body as { runtime?: RuntimeType }).runtime;
+      const match = await resolveAudioModel(
+        adapterRegistry,
+        modelId,
+        runtime,
+        'stt',
+      );
       if (!match) {
-        return fail(res, `Audio STT model not found: ${modelId}`, 404);
+        return fail(
+          res,
+          modelId
+            ? `Audio STT model not found: ${modelId}`
+            : 'No STT model configured — download one in Models → Catalog first',
+          404,
+        );
       }
 
       if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
-        return fail(res, `Model ${modelId} does not support speech-to-text`, 400);
+        return fail(
+          res,
+          `Model ${match.model.id} does not support speech-to-text`,
+          400,
+        );
       }
 
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.transcribe(modelId, audioData, params);
+      const result = await match.adapter.transcribe(
+        match.model.id,
+        audioData,
+        params,
+      );
       addActivity({
         type: 'runtime.audio.transcribed',
         title: 'Audio transcribed',
@@ -66,26 +86,46 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
   router.post('/synthesize', async (req: Request, res: Response) => {
     try {
       const { modelId, text, params } = req.body as {
-        modelId: string;
+        modelId?: string;
         text: string;
         params: AudioParams;
         runtime?: RuntimeType;
       };
 
-      const match = await resolveAudioModel(adapterRegistry, modelId, (req.body as { runtime?: RuntimeType }).runtime);
+      const runtime = (req.body as { runtime?: RuntimeType }).runtime;
+      const match = await resolveAudioModel(
+        adapterRegistry,
+        modelId,
+        runtime,
+        'tts',
+      );
       if (!match) {
-        return fail(res, `Audio TTS model not found: ${modelId}`, 404);
+        return fail(
+          res,
+          modelId
+            ? `Audio TTS model not found: ${modelId}`
+            : 'No TTS model configured — download one in Models → Catalog first',
+          404,
+        );
       }
 
       if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
-        return fail(res, `Model ${modelId} does not support text-to-speech`, 400);
+        return fail(
+          res,
+          `Model ${match.model.id} does not support text-to-speech`,
+          400,
+        );
       }
 
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.synthesize(modelId, text, params);
+      const result = await match.adapter.synthesize(
+        match.model.id,
+        text,
+        params,
+      );
       addActivity({
         type: 'runtime.audio.synthesized',
         title: 'Speech synthesized',
@@ -98,7 +138,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
     } catch (error) {
       fail(res, error);
     }
-    });
+  });
 
   return router;
 }
@@ -126,7 +166,7 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
         audioData?: string;
         language?: string;
       };
-      const modelId = body.model || body.modelId || 'qwen3-asr';
+      const modelId = body.model || body.modelId;
       const language = body.language || 'auto';
       let audioData = body.file || body.audio || body.audioData || '';
 
@@ -140,18 +180,36 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       }
 
       // Delegate to the same logic as /api/audio/transcribe
-      const match = await resolveAudioModel(adapterRegistry, modelId, undefined);
+      const match = await resolveAudioModel(
+        adapterRegistry,
+        modelId,
+        undefined,
+        'stt',
+      );
       if (!match) {
-        return fail(res, `Audio STT model not found: ${modelId}`, 404);
+        return fail(
+          res,
+          modelId
+            ? `Audio STT model not found: ${modelId}`
+            : 'No STT model configured — download one in Models → Catalog first',
+          404,
+        );
       }
       if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
-        return fail(res, `Model ${modelId} does not support speech-to-text`, 400);
+        return fail(
+          res,
+          `Model ${match.model.id} does not support speech-to-text`,
+          400,
+        );
       }
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.transcribe(modelId, audioData, { language, translate: false });
+      const result = await match.adapter.transcribe(match.model.id, audioData, {
+        language,
+        translate: false,
+      });
       addActivity({
         type: 'runtime.audio.transcribed',
         title: 'Audio transcribed',
@@ -176,21 +234,36 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
         speed?: number;
       };
 
-      const resolvedModelId = model || modelId || 'default';
+      const resolvedModelId = model || modelId;
 
       // Delegate to the same logic as /api/audio/synthesize
-      const match = await resolveAudioModel(adapterRegistry, resolvedModelId, undefined);
+      const match = await resolveAudioModel(
+        adapterRegistry,
+        resolvedModelId,
+        undefined,
+        'tts',
+      );
       if (!match) {
-        return fail(res, `Audio TTS model not found: ${resolvedModelId}`, 404);
+        return fail(
+          res,
+          resolvedModelId
+            ? `Audio TTS model not found: ${resolvedModelId}`
+            : 'No TTS model configured — download one in Models → Catalog first',
+          404,
+        );
       }
       if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
-        return fail(res, `Model ${resolvedModelId} does not support text-to-speech`, 400);
+        return fail(
+          res,
+          `Model ${match.model.id} does not support text-to-speech`,
+          400,
+        );
       }
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.synthesize(resolvedModelId, text, {
+      const result = await match.adapter.synthesize(match.model.id, text, {
         speed: speed || 1.0,
         pitch: 1.0,
         outputFormat: 'wav',

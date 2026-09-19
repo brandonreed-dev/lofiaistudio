@@ -34,7 +34,9 @@ export function AudioGeneratorTab({ showParams, setShowParams, showSaveConfig, s
         {errorMessage && (
           <div className="orch-card" style={{ padding: 12, border: '1px solid var(--red, #e74c3c)' }}>
             <p style={{ fontSize: 13, color: 'var(--red, #e74c3c)' }}><strong>Error:</strong> {errorMessage}</p>
-            <p style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 4 }}>Make sure the Qwen3 audio service is running on port 8001.</p>
+            <p style={{ fontSize: 11, color: 'var(--text-2)', marginTop: 4 }}>
+              Built-in speech models run via transformers.js — download an ONNX STT/TTS model in Models → Catalog, then Load it.
+            </p>
           </div>
         )}
         <ResultList />

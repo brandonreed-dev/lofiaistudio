@@ -187,7 +187,9 @@ describe('createWebSocketServer /ws router', () => {
       (d) => d.type === 'error' && d.requestId === 'p1'
     );
 
-    expect(String(data.error)).toBe('No text model "shared-model" on provider "llama-cpp".');
+    expect(String(data.error)).toBe(
+      "No text model 'shared-model' on provider 'llama-cpp'.",
+    );
   });
 
   it('streams from the provider the client selected', async () => {

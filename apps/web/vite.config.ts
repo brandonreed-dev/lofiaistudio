@@ -14,6 +14,10 @@ export default defineConfig({
     environment: 'jsdom',
     // Playwright smoke tests live under src/test/smoke and are run separately.
     exclude: ['**/node_modules/**', '**/dist/**', '**/smoke/**'],
+    // Register Testing Library's unmount-on-afterEach cleanup (see
+    // src/test/setup.ts — without it, rendered DOM leaks across tests and
+    // getByText starts matching duplicates from previous tests).
+    setupFiles: ['./src/test/setup.ts'],
     // Chat regression net thresholds. Requires `@vitest/coverage-v8`:
     //   npm i -D @vitest/coverage-v8
     // then run with `npm run test:coverage` to enforce them.

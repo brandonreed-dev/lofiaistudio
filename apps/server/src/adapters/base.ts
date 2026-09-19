@@ -32,6 +32,12 @@ export interface RuntimeAdapter {
   
   // Modality support
   getSupportedModalities(): Modality[];
+
+  /**
+   * Optional model lifecycle events (implemented by BaseRuntimeAdapter) —
+   * used by the WebSocket server to broadcast `model_status` frames.
+   */
+  onModelStatus?(listener: RuntimeModelStatusListener): () => void;
 }
 
 // Text model adapter interface
@@ -128,12 +134,35 @@ export interface Model3DAdapter extends RuntimeAdapter {
   ): Promise<{ modelFiles: string[]; seeds: number[] }>;
 }
 
+// ============================================
+// Model lifecycle status events
+// ============================================
+
+/** Lifecycle states a model can move through on a runtime. */
+export type RuntimeModelStatusState = 'loading' | 'loaded' | 'unloaded' | 'error';
+
+/**
+ * Emitted by adapters whenever a model starts/finishes loading (or fails) so
+ * clients can show progress instead of a silent multi-second/minute wait.
+ * Broadcast over `/ws` as `{ type: 'model_status', payload }`.
+ */
+export interface RuntimeModelStatusEvent {
+  runtime: string;
+  modelId: string;
+  state: RuntimeModelStatusState;
+  /** Human-readable detail (e.g. the failure reason). */
+  message?: string;
+}
+
+export type RuntimeModelStatusListener = (event: RuntimeModelStatusEvent) => void;
+
 // Abstract base class with common functionality
 export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
   abstract readonly type: RuntimeType;
   protected _endpoint: string;
   protected _connected: boolean = false;
   protected _models: Model[] = [];
+  private _statusListeners = new Set<RuntimeModelStatusListener>();
   
   constructor(endpoint: string) {
     this._endpoint = endpoint;
@@ -145,6 +174,26 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
   
   isConnected(): boolean {
     return this._connected;
+  }
+
+  /**
+   * Subscribe to model lifecycle events (loading/loaded/unloaded/error).
+   * Returns an unsubscribe function. Used by the WebSocket server to
+   * broadcast `model_status` frames so clients can show load progress.
+   */
+  onModelStatus(listener: RuntimeModelStatusListener): () => void {
+    this._statusListeners.add(listener);
+    return () => { this._statusListeners.delete(listener); };
+  }
+
+  protected emitModelStatus(event: RuntimeModelStatusEvent): void {
+    for (const listener of this._statusListeners) {
+      try {
+        listener(event);
+      } catch {
+        // A listener failing must never break model loading.
+      }
+    }
   }
   
   abstract connect(): Promise<boolean>;

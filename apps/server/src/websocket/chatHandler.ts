@@ -16,7 +16,9 @@ export interface ChatCapableAdapter {
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
+    /** Aborted when the client disconnects or the request times out. */
+    signal?: AbortSignal
   ): Promise<string>;
 }
 
@@ -36,7 +38,8 @@ export async function handleChatMessage(
   payload: ChatPayload,
   adapter: ChatCapableAdapter,
   port: string | number,
-  ollamaAdapter?: OllamaAdapter
+  ollamaAdapter?: OllamaAdapter,
+  options?: { signal?: AbortSignal }
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
   const params = rawParams ?? {};
@@ -103,7 +106,7 @@ export async function handleChatMessage(
   }
 
   try {
-    const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken);
+    const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken, options?.signal);
     sendComplete(result);
   } catch (error) {
     sendError(error instanceof Error ? error.message : 'Unknown error');

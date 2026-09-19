@@ -61,7 +61,7 @@ export function AudioPanel() {
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Audio</h1>
-          <p className="orch-view-subtitle">Speech-to-text transcription and text-to-speech synthesis with local Qwen3 models.</p>
+          <p className="orch-view-subtitle">Speech-to-text transcription and text-to-speech synthesis with built-in local models.</p>
         </div>
         <div className="orch-view-actions">
           {tab === 'generator' && (

@@ -13,7 +13,7 @@ import { ComfyUIAdapter } from './comfyui.js';
 import { Qwen3ASRAdapter } from './qwen3-asr.js';
 import { Qwen3TTSAdapter } from './qwen3-tts.js';
 import { LlamaCppAdapter } from './llamaCpp.js';
-// import { TransformersAudioAdapter } from './transformers.js';
+import { TransformersAudioAdapter } from './transformers.js';
 import type { RuntimeAdapter } from './base.js';
 
 // Adapter registry - manages all runtime adapters
@@ -138,10 +138,11 @@ export function createAdapterRegistry(config: {
   // (models downloaded through the Models panel resolve before Ollama).
   registry.register(new LlamaCppAdapter(config.llamaCppModelsDir));
 
-  // Register the built-in transformers.js audio engine (zero-setup STT/TTS
-  // from models downloaded through the Models panel; preferred over the
-  // external Qwen3 wrapper so local-first resolution wins).
-  // registry.register(new TransformersAudioAdapter());
+  // Register the built-in transformers.js audio engine BEFORE the external
+  // Qwen3 wrappers so models downloaded through the Models panel (ONNX repos
+  // under `models/audio/`) resolve locally-first; the external Qwen3 service
+  // only serves models it hosts itself.
+  registry.register(new TransformersAudioAdapter());
 
   // Register Ollama adapter (Text)
   registry.register(new OllamaAdapter(config.ollamaEndpoint));

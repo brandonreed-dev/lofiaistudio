@@ -9,6 +9,7 @@ import { handleChatMessage, type ChatCapableAdapter } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { CloudProvider, GroupChatServerRequest, RuntimeType } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS, RUNTIME_LABELS } from '@lofiaistudio/shared';
+import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
 import { getSessionByToken } from '../services/auth/index.js';
@@ -72,28 +73,28 @@ async function resolveChatTarget(
     const cloud = cloudAdapterRegistry?.get(requested as CloudProvider);
     if (cloud) {
       if (!cloud.supportedModalities.includes('text')) {
-        return { error: `Provider "${requested}" does not support text generation.` };
+        return { error: `Provider '${requested}' does not support text generation.` };
       }
       return { adapter: cloud, label: cloud.name, allowTools: false };
     }
     if (isCloudProviderId(requested)) {
       return {
-        error: `Cloud provider "${requested}" is not configured — add an API key in the Integrations panel.`,
+        error: `Cloud provider '${requested}' is not configured — add an API key in the Integrations panel.`,
       };
     }
 
     // ── Local runtime explicitly selected ───────────────────────────────
     const match = await adapterRegistry.findModel(modelId, requested as RuntimeType);
     if (!match || match.model.modality !== 'text') {
-      return { error: `No text model "${modelId}" on provider "${requested}".` };
+      return { error: `No text model '${modelId}' on provider '${requested}'.` };
     }
     const chatCapable = asChatCapable(match.adapter);
     if (!chatCapable) {
-      return { error: `Provider "${requested}" cannot serve text chat.` };
+      return { error: `Provider '${requested}' cannot serve text chat.` };
     }
     const connected = await adapterRegistry.ensureConnected(match.adapter);
     if (!connected) {
-      return { error: `Provider "${requested}" is not reachable. Start it or choose another provider.` };
+      return { error: `Provider '${requested}' is not reachable. Start it or choose another provider.` };
     }
     return {
       adapter: chatCapable,
@@ -105,7 +106,7 @@ async function resolveChatTarget(
 
   // ── Legacy path: no provider supplied ────────────────────────────────
   const match = await adapterRegistry.findModel(modelId);
-  const missingModelError = `No connected text model found for "${modelId}". Download a model in Models → Catalog, or connect Ollama and pull it.`;
+  const missingModelError = `No connected text model found for '${modelId}'. Download a model in Models → Catalog, or connect Ollama and pull it.`;
   if (!match || match.model.modality !== 'text') {
     return { error: missingModelError };
   }
@@ -141,17 +142,31 @@ export function createWebSocketServer(
 ) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
-  // Broadcast model download lifecycle events (progress / complete / error)
-  // to every connected client. The download manager throttles progress to
-  // avoid flooding clients.
-  modelDownloadManager.on('event', (event: unknown) => {
-    const payload = JSON.stringify(event);
+  /** Broadcast one pre-serialized frame to every open client socket. */
+  const broadcast = (payload: string): void => {
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
         client.send(payload);
       }
     }
+  };
+
+  // Broadcast model download lifecycle events (progress / complete / error)
+  // to every connected client. The download manager throttles progress to
+  // avoid flooding clients.
+  modelDownloadManager.on('event', (event: unknown) => {
+    broadcast(JSON.stringify(event));
   });
+
+  // Broadcast model load lifecycle events (loading/loaded/unloaded/error) so
+  // clients can show progress for slow loads (native engines like llama.cpp
+  // can take minutes on their first load instead of failing silently).
+  // Defensive: test doubles of the registry may not implement these.
+  for (const adapter of adapterRegistry.getAll?.() ?? []) {
+    adapter.onModelStatus?.((event: RuntimeModelStatusEvent) => {
+      broadcast(JSON.stringify({ type: 'model_status', payload: event }));
+    });
+  }
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     // Accounts & auth (v0.2.0): when the app is in auth-enforced mode, every
@@ -165,6 +180,12 @@ export function createWebSocketServer(
     }
 
     console.log('WebSocket client connected');
+
+    // Sends to a socket that already closed must not throw unhandled 'error'
+    // events (e.g. tokens racing a client's Stop button).
+    ws.on('error', (error) => {
+      console.warn('WebSocket client error:', error instanceof Error ? error.message : error);
+    });
 
     // Bring new clients up to speed with the current download state.
     for (const job of modelDownloadManager.listDownloads()) {
@@ -188,12 +209,24 @@ export function createWebSocketServer(
             return;
           }
 
-          // Tool-calling agent loops are Ollama-only; other providers (and
-          // cloud APIs) go straight to plain streaming chat.
-          const ollamaAdapter = target.allowTools
-            ? (adapterRegistry.get('ollama') as OllamaAdapter | undefined)
-            : undefined;
-          await handleChatMessage(ws, payload, target.adapter, port, ollamaAdapter);
+          // Closing the socket (client Stop button / navigation) aborts the
+          // in-flight generation server-side instead of letting it burn CPU
+          // and hold the runtime's evaluation lock invisibly.
+          const controller = new AbortController();
+          const abortOnClose = () => controller.abort();
+          ws.once('close', abortOnClose);
+          try {
+            // Tool-calling agent loops are Ollama-only; other providers (and
+            // cloud APIs) go straight to plain streaming chat.
+            const ollamaAdapter = target.allowTools
+              ? (adapterRegistry.get('ollama') as OllamaAdapter | undefined)
+              : undefined;
+            await handleChatMessage(ws, payload, target.adapter, port, ollamaAdapter, {
+              signal: controller.signal,
+            });
+          } finally {
+            ws.off('close', abortOnClose);
+          }
         } else if (message.type === 'group_chat') {
           const payload = message.payload as GroupChatServerRequest['payload'];
 

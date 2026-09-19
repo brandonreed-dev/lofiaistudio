@@ -73,6 +73,25 @@ export type DownloadServerEvent =
   | { type: 'download_complete'; payload: ModelDownloadJob }
   | { type: 'download_error'; payload: ModelDownloadJob };
 
+/** Lifecycle states a model moves through while a runtime loads/unloads it. */
+export type ModelStatusState = 'loading' | 'loaded' | 'unloaded' | 'error';
+
+/**
+ * Server → client WebSocket event broadcast when a runtime changes a model's
+ * load state (see `RuntimeModelStatusEvent` server-side). Lets clients show
+ * progress for slow loads instead of a silent multi-second/minute wait.
+ */
+export interface ModelStatusServerEvent {
+  type: 'model_status';
+  payload: {
+    runtime: RuntimeType;
+    modelId: string;
+    state: ModelStatusState;
+    /** Human-readable detail (e.g. the failure reason). */
+    message?: string;
+  };
+}
+
 export interface StartDownloadRequest {
   source: ModelSource;
   repoId: string;

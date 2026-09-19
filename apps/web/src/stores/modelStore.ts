@@ -100,11 +100,49 @@ function upsertDownload(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelD
 // Connection/retry logic lives in `lib/services/downloadEvents.ts`; this store
 // only knows how to merge incoming job updates into its state.
 
-/** Opens (once) a WebSocket to /ws and keeps the downloads list in sync. */
+/**
+ * Opens (once) a WebSocket to /ws and keeps the downloads list and model load
+ * status in sync.
+ *
+ * `model_status` frames patch the matching model's `status` in place so the
+ * Models panel shows live load progress; on `loaded`/`unloaded`/`error` a
+ * refetch reconciles with the server's listing (which carries richer status
+ * metadata than the event frame).
+ */
 export function initDownloadEvents(): void {
-  initDownloadEventsService((job) => {
-    useModelStore.setState((state) => ({ downloads: upsertDownload(state.downloads, job) }));
-  });
+  initDownloadEventsService(
+    (job) => {
+      useModelStore.setState((state) => ({ downloads: upsertDownload(state.downloads, job) }));
+    },
+    (event) => {
+      const { runtime, modelId, state: stateName } = event;
+      useModelStore.setState((state) => ({
+        models: {
+          ...state.models,
+          // Patch every modality that may contain this runtime/model pair
+          // (the event carries no modality).
+          ...Object.fromEntries(
+            (Object.keys(state.models) as Modality[]).map((modality) => [
+              modality,
+              state.models[modality].map((model) =>
+                model.runtime === runtime && model.id === modelId
+                  ? { ...model, status: stateName }
+                  : model,
+              ),
+            ]),
+          ),
+        },
+      }));
+      if (stateName !== 'loading') {
+        // Reconcile with the server listing (it carries richer metadata than
+        // the event frame, e.g. resolved file sizes). Loads complete once, so
+        // no debounce is needed.
+        const { fetchModels } = useModelStore.getState();
+        void fetchModels('audio');
+        void fetchModels('text');
+      }
+    },
+  );
 }
 
 export const useModelStore = create<ModelState>((set, get) => ({
