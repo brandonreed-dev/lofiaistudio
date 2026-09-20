@@ -74,6 +74,11 @@ export interface ComfyWorkflowOverrides {
   /** First/second `CLIPTextEncode` receive prompt / negativePrompt. */
   prompt?: string;
   negativePrompt?: string | null;
+  width?: number;
+  height?: number;
+  batchSize?: number;
+  /** Denoise strength for the img2img path (`KSampler.denoise` / `VAEEncode`). */
+  denoise?: number;
   /**
    * Hunyuan3D mesh density. Drives `VAEDecodeHunyuan3D.octree_resolution`
    * only — deliberately *not* `EmptyLatentHunyuan3Dv2.resolution`, which is
@@ -199,10 +204,27 @@ export function applyWorkflowOverrides(
         if (overrides.cfgScale !== undefined) node.inputs.cfg = overrides.cfgScale;
         if (overrides.sampler !== undefined) node.inputs.sampler_name = overrides.sampler;
         if (overrides.scheduler !== undefined) node.inputs.scheduler = overrides.scheduler;
+        if (overrides.denoise !== undefined) node.inputs.denoise = overrides.denoise;
         break;
       }
       case 'LoadImage': {
         if (overrides.imageFilename) node.inputs.image = overrides.imageFilename;
+        break;
+      }
+      case 'EmptyLatentImage':
+      case 'EmptySD3LatentImage':
+      case 'EmptyLatentImageSDXL': {
+        if (overrides.width !== undefined) node.inputs.width = overrides.width;
+        if (overrides.height !== undefined) node.inputs.height = overrides.height;
+        if (overrides.batchSize !== undefined) node.inputs.batch_size = overrides.batchSize;
+        break;
+      }
+      case 'VAEEncode': {
+        // `strength` lives on some VAEEncode-adjacent nodes; pass through only
+        // when the node already declares the input so custom graphs aren't polluted.
+        if (overrides.denoise !== undefined && 'strength' in node.inputs) {
+          node.inputs.strength = overrides.denoise;
+        }
         break;
       }
       case 'CLIPTextEncode':

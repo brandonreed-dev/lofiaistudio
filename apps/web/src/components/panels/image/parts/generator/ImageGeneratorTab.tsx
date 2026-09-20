@@ -1,5 +1,6 @@
-import { useImageStore } from '@/stores/imageStore';
-import { WorkflowSelector } from './WorkflowSelector';
+import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
+import { WorkflowCard } from './WorkflowCard';
+import { ModelSelectCard } from './ModelSelectCard';
 import { AspectRatioRow } from './AspectRatioRow';
 import { ModeToggle } from './ModeToggle';
 import { ReferenceImageCard } from './ReferenceImageCard';
@@ -16,23 +17,30 @@ interface ImageGeneratorTabProps {
   /** Owned by the panel: the header "Save Config" button shares it. */
   showSaveConfig: boolean;
   setShowSaveConfig: (show: boolean) => void;
+  /** Panel root: switch to the generator tab (used when loading a config). */
+  onLoadImageConfig: (image: GeneratedImage) => void;
   onGenerate: () => void;
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function ImageGeneratorTab({ showParams, setShowParams, showSaveConfig, setShowSaveConfig, onGenerate }: ImageGeneratorTabProps) {
+export function ImageGeneratorTab({ showParams, setShowParams, showSaveConfig, setShowSaveConfig, onLoadImageConfig, onGenerate }: ImageGeneratorTabProps) {
   const mode = useImageStore((s) => s.mode);
 
   return (
     <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 280px' : '1fr', gap: 14 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <WorkflowSelector />
-        <AspectRatioRow />
         <ModeToggle />
-        <PromptCard />
-        {mode === 'image-to-image' && <ReferenceImageCard />}
-        <ActionCard onGenerate={onGenerate} />
-        <ResultsGallery />
+        <div className="orch-card" style={{ padding: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <ModelSelectCard />
+            <WorkflowCard />
+            <AspectRatioRow />
+            <PromptCard />
+            {mode === 'image-to-image' && <ReferenceImageCard />}
+            <ActionCard onGenerate={onGenerate} />
+          </div>
+        </div>
+        <ResultsGallery onLoadImageConfig={onLoadImageConfig} />
       </div>
 
       {showSaveConfig && <SaveConfigDialog open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />}

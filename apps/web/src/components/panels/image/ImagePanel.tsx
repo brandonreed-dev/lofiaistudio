@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Save, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
-import { useImageStore } from '@/stores/imageStore';
+import { useImageStore, type GeneratedImage, type SavedImageConfig } from '@/stores/imageStore';
 import type { ImagePanelTab } from './types';
 import { useImageModels } from './hooks/useImageModels';
 import { useImageGeneration } from './hooks/useImageGeneration';
-import { useImageWorkflows } from './hooks/useImageWorkflows';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ImageGeneratorTab } from './parts/generator/ImageGeneratorTab';
 import { ImageHistoryTab } from './parts/history/ImageHistoryTab';
 
@@ -23,21 +25,67 @@ export function ImagePanel() {
   const [showSaveConfig, setShowSaveConfig] = useState(false);
 
   const images = useImageStore((s) => s.images);
-  const savedConfigs = useImageStore((s) => s.savedConfigs);
-  const imageWorkflows = useImageWorkflows();
+  const loadConfigIntoGenerator = useImageStore((s) => s.loadConfigIntoGenerator);
+  const addExternalImage = useImageStore((s) => s.addExternalImage);
+  const setViewMode = useImageStore((s) => s.setViewMode);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // The Storage panel deep-links images here via router state. Register the
+  // file as a history entry, focus it, then clear the state so a reload or a
+  // back-navigation doesn't re-trigger the import.
+  const handledPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    const state = location.state as { previewImageUrl?: string; previewImageName?: string } | null;
+    const url = state?.previewImageUrl;
+    if (!url || handledPreviewRef.current === url) return;
+    handledPreviewRef.current = url;
+    const name = state?.previewImageName ?? url.split('/').pop() ?? 'image.png';
+    addExternalImage(url, decodeURIComponent(name));
+    setTab('history');
+    setViewMode('single');
+    pushToast('Opened image from Storage');
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, addExternalImage, setViewMode, pushToast, navigate]);
+
+  /** Load a generated image's prompt/params into the generator and jump there. */
+  const loadImageConfig = (image: GeneratedImage) => {
+    const config: SavedImageConfig = {
+      id: image.id,
+      name: image.prompt,
+      prompt: image.prompt,
+      negativePrompt: image.negativePrompt ?? '',
+      mode: 'text-to-image',
+      params: { ...image.params },
+      createdAt: image.timestamp.toISOString(),
+    };
+    loadConfigIntoGenerator(config);
+    setTab('generator');
+    setShowParams(true);
+    setViewMode('grid');
+    pushToast('Loaded image config into generator');
+  };
 
   return (
     <div className="orch-view">
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Image</h1>
-          <p className="orch-view-subtitle">Generate images with local models. Browse history, save configs, and edit image generation workflows.</p>
+          <p className="orch-view-subtitle">Generate images with local runtimes. Browse history, save configs, and download images.</p>
         </div>
         <div className="orch-view-actions">
           {tab === 'generator' && (
             <>
-              {images.length > 0 && <button className="orch-btn" onClick={() => setShowSaveConfig(true)}>Save Config</button>}
-              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
+              {images.length > 0 && (
+                <button className="orch-btn" onClick={() => setShowSaveConfig(!showSaveConfig)}>
+                  <Save size={14} />Save Config
+                </button>
+              )}
+              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>
+                <Settings size={14} />Parameters
+              </button>
             </>
           )}
         </div>
@@ -45,22 +93,18 @@ export function ImagePanel() {
       <div className="orch-subtabs">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{images.length}</span></SubTab>
-        <SubTab active={tab === 'workflows'} onClick={() => setTab('workflows')}>Workflows <span className="count">{imageWorkflows.length + savedConfigs.length}</span></SubTab>
       </div>
-      {tab === 'generator' && (
+      {tab === 'generator' ? (
         <ImageGeneratorTab
           showParams={showParams}
           setShowParams={setShowParams}
           showSaveConfig={showSaveConfig}
           setShowSaveConfig={setShowSaveConfig}
+          onLoadImageConfig={loadImageConfig}
           onGenerate={() => void generate()}
         />
-      )}
-      {tab === 'history' && <ImageHistoryTab />}
-      {tab === 'workflows' && (
-        <div className="orch-card" style={{ padding: 48, textAlign: 'center', color: 'var(--text-2)' }}>
-          <p>Workflow editor coming soon.</p>
-        </div>
+      ) : (
+        <ImageHistoryTab onLoadImageConfig={loadImageConfig} />
       )}
     </div>
   );

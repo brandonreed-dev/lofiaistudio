@@ -27,6 +27,12 @@ export interface ImageGenerationParams {
   hiresFix?: boolean;
   hiresUpscaler?: string;
   denoisingStrength?: number;
+  /**
+   * A saved ComfyUI API-format workflow to execute instead of the runtime's
+   * built-in template (see `ComfyWorkflowLibrary` server-side). Generation
+   * params are injected into matching nodes by `class_type`.
+   */
+  workflowId?: string;
 }
 
 export interface VideoGenerationParams {

@@ -3,8 +3,8 @@ import { api } from '@/lib/api';
 
 /**
  * Image network layer for the image panel. Uses the JSON contract of the
- * server routes (`POST /api/image/text-to-image`, `POST /api/image/image-to-image`,
- * `POST /api/workflows/:id/run`) — keeps `fetch`/`api` calls out of components.
+ * server routes (`POST /api/image/text-to-image`, `POST /api/image/image-to-image`) and
+ * the ComfyUI workflow library (`GET/POST /api/image/workflows`).
  */
 
 export interface ImageGenerationResult {
@@ -17,6 +17,34 @@ export interface WorkflowImageRunResult {
     images?: string[];
     seeds?: number[];
   };
+}
+
+/** A saved ComfyUI workflow usable for image generation (server `ComfyWorkflowInfo`). */
+export interface ComfyWorkflowInfo {
+  id: string;
+  name: string;
+  source: 'studio' | 'comfyui';
+  format: 'api' | 'ui' | 'unknown';
+  nodeCount: number;
+  updatedAt: string;
+}
+
+/** Lists the saved ComfyUI workflows (Studio-managed + ComfyUI-native). */
+export async function fetchComfyWorkflows(): Promise<ComfyWorkflowInfo[]> {
+  return api<ComfyWorkflowInfo[]>('/api/image/workflows');
+}
+
+/** Imports a ComfyUI workflow (API or UI format JSON object) into the Studio library. */
+export async function importComfyWorkflow(name: string, workflow: unknown): Promise<ComfyWorkflowInfo> {
+  return api<ComfyWorkflowInfo>('/api/image/workflows', {
+    method: 'POST',
+    body: JSON.stringify({ name, workflow }),
+  });
+}
+
+/** Deletes a Studio-managed ComfyUI workflow (ComfyUI-native ones are read-only). */
+export async function deleteComfyWorkflow(id: string): Promise<void> {
+  await api(`/api/image/workflows/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** Generates images; routes to the img2img endpoint when a reference image is present. */
@@ -42,7 +70,11 @@ export async function generateImage(options: {
   });
 }
 
-/** Runs a saved workflow and returns its run record. */
+/** Runs a saved orchestration workflow and returns its run record.
+ * @deprecated The Image panel now runs ComfyUI workflows via
+ * `params.workflowId` (see `fetchComfyWorkflows`). Kept for the legacy
+ * Skills/Workflows orchestration path.
+ */
 export async function runImageWorkflow(options: {
   workflowId: string;
   trigger?: string;

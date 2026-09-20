@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Download, X, Tag as TagIcon } from 'lucide-react';
-import { useImageStore } from '@/stores/imageStore';
+import { Download, RotateCcw, X, Tag as TagIcon } from 'lucide-react';
+import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
 import { downloadImage } from '../../hooks/useImageDownloads';
 import { StarButton } from '../shared/StarButton';
 
 /** Detail sidebar for the selected history image. Owns the tag input state. */
-export function ResultDetail() {
+export function ResultDetail({ onLoadImageConfig }: { onLoadImageConfig: (image: GeneratedImage) => void }) {
   const selectedHistoryImage = useImageStore((s) => s.selectedHistoryImage);
   const setSelectedHistoryImage = useImageStore((s) => s.setSelectedHistoryImage);
   const getTags = useImageStore((s) => s.getTags);
@@ -38,6 +38,9 @@ export function ResultDetail() {
           <StarButton id={selectedHistoryImage.id} className="orch-btn xs" />
           <button className="orch-btn xs" onClick={() => void downloadImage(selectedHistoryImage.url, `image-${selectedHistoryImage.id.slice(0, 8)}.png`)}>
             <Download size={12} />Download
+          </button>
+          <button className="orch-btn xs" onClick={() => onLoadImageConfig(selectedHistoryImage)}>
+            <RotateCcw size={12} />Load Config
           </button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -17,6 +17,7 @@ import {
 } from '../services/comfyWorkflowLibrary.js';
 import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
 import { persistModel3DOutputs } from '../services/model3dOutputs.js';
+import { persistImageOutputs } from '../services/imageOutputs.js';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ComfyUINode {
@@ -334,7 +335,106 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     params: ImageGenerationParams
   ): Promise<{ images: string[]; seeds: number[] }> {
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
-    const workflow: ComfyUIWorkflow = {
+
+    const workflow = await this.buildImageWorkflow(modelId, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage: null,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 600);
+    if (outputs.images.length === 0) {
+      throw new Error('ComfyUI did not return an image file');
+    }
+
+    return {
+      images: await persistImageOutputs(outputs.images, { seed }),
+      seeds: [seed],
+    };
+  }
+
+  async imageToImage(
+    modelId: string,
+    prompt: string,
+    negativePrompt: string | null,
+    referenceImage: string,
+    params: ImageGenerationParams
+  ): Promise<{ images: string[]; seeds: number[] }> {
+    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
+    const uploadedFilename = await this.uploadImageToComfyUI(referenceImage);
+
+    const workflow = await this.buildImageWorkflow(modelId, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage: uploadedFilename,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 600);
+    if (outputs.images.length === 0) {
+      throw new Error('ComfyUI did not return an image file');
+    }
+
+    return {
+      images: await persistImageOutputs(outputs.images, { seed }),
+      seeds: [seed],
+    };
+  }
+
+  /**
+   * Builds the API-format workflow for an image generation run:
+   *  1. `params.workflowId` — a saved Studio/ComfyUI workflow (generation
+   *     values injected by node `class_type`).
+   *  2. The built-in SDXL-style template otherwise (legacy behavior).
+   */
+  private async buildImageWorkflow(
+    modelId: string,
+    params: ImageGenerationParams,
+    args: {
+      seed: number;
+      prompt: string;
+      negativePrompt: string | null;
+      uploadedImage: string | null;
+    }
+  ): Promise<ComfyUIWorkflow> {
+    if (params.workflowId) {
+      const base = comfyWorkflowLibrary.readWorkflow(params.workflowId);
+      const workflow = JSON.parse(JSON.stringify(base)) as ComfyUIWorkflow;
+      const denoise = params.strength ?? params.denoisingStrength;
+      return applyWorkflowOverrides(workflow, {
+        checkpoint: modelId,
+        imageFilename: args.uploadedImage ?? undefined,
+        seed: args.seed,
+        steps: params.steps,
+        cfgScale: params.cfgScale,
+        sampler: params.sampler,
+        scheduler: params.scheduler,
+        width: params.width,
+        height: params.height,
+        batchSize: params.batchSize,
+        denoise,
+        prompt: args.prompt,
+        negativePrompt: args.negativePrompt,
+      });
+    }
+
+    if (args.uploadedImage) {
+      return this.sdxlImageToImageTemplate(modelId, params, {
+        ...args,
+        uploadedImage: args.uploadedImage,
+      });
+    }
+    return this.sdxlTextToImageTemplate(modelId, params, args);
+  }
+
+  /** Legacy generic text-to-image template (SDXL-style checkpoint graph). */
+  private sdxlTextToImageTemplate(
+    modelId: string,
+    params: ImageGenerationParams,
+    args: { seed: number; prompt: string; negativePrompt: string | null }
+  ): ComfyUIWorkflow {
+    return {
       '1': {
         class_type: 'CheckpointLoaderSimple',
         inputs: {
@@ -344,21 +444,21 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '2': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: prompt,
+          text: args.prompt,
           clip: ['1', 1],
         },
       },
       '3': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: negativePrompt || '',
+          text: args.negativePrompt || '',
           clip: ['1', 1],
         },
       },
       '4': {
         class_type: 'KSampler',
         inputs: {
-          seed,
+          seed: args.seed,
           steps: params.steps || 20,
           cfg: params.cfgScale || 7.5,
           sampler_name: params.sampler || 'euler',
@@ -393,24 +493,15 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         },
       },
     };
-
-    const outputs = await this.executeWorkflow(workflow);
-    return {
-      images: outputs.images,
-      seeds: [seed],
-    };
   }
 
-  async imageToImage(
+  /** Legacy generic image-to-image template (reference image → VAEEncode). */
+  private sdxlImageToImageTemplate(
     modelId: string,
-    prompt: string,
-    negativePrompt: string | null,
-    referenceImage: string,
-    params: ImageGenerationParams
-  ): Promise<{ images: string[]; seeds: number[] }> {
-    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
-    const uploadedFilename = await this.uploadImageToComfyUI(referenceImage);
-    const workflow: ComfyUIWorkflow = {
+    params: ImageGenerationParams,
+    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string }
+  ): ComfyUIWorkflow {
+    return {
       '1': {
         class_type: 'CheckpointLoaderSimple',
         inputs: {
@@ -420,21 +511,21 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '2': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: prompt,
+          text: args.prompt,
           clip: ['1', 1],
         },
       },
       '3': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: negativePrompt || '',
+          text: args.negativePrompt || '',
           clip: ['1', 1],
         },
       },
       '4': {
         class_type: 'LoadImage',
         inputs: {
-          image: uploadedFilename,
+          image: args.uploadedImage,
         },
       },
       '5': {
@@ -447,12 +538,12 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '6': {
         class_type: 'KSampler',
         inputs: {
-          seed,
+          seed: args.seed,
           steps: params.steps || 20,
           cfg: params.cfgScale || 7.5,
           sampler_name: params.sampler || 'euler',
           scheduler: params.scheduler || 'normal',
-          denoise: 0.7,
+          denoise: params.strength ?? params.denoisingStrength ?? 0.7,
           model: ['1', 0],
           positive: ['2', 0],
           negative: ['3', 0],
@@ -473,12 +564,6 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           images: ['7', 0],
         },
       },
-    };
-
-    const outputs = await this.executeWorkflow(workflow);
-    return {
-      images: outputs.images,
-      seeds: [seed],
     };
   }
 

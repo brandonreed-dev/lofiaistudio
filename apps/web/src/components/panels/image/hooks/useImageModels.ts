@@ -1,15 +1,22 @@
 import { useEffect } from 'react';
 import { useModelStore } from '@/stores';
+import { useImageStore } from '@/stores/imageStore';
 
 /**
- * Panel-level image model wiring: keeps the image model catalog fresh.
- * Mount once from the panel root.
+ * Panel-level image model catalog wiring: keeps the image model list and the
+ * ComfyUI workflow library fresh.
+ * `fetchModels` auto-selects the first available model, so generation and the
+ * model selector read `selectedModel['image']` directly.
  */
 export function useImageModels() {
-  const selectedModel = useModelStore((s) => s.selectedModel);
   const fetchModels = useModelStore((s) => s.fetchModels);
+  const fetchWorkflows = useImageStore((s) => s.fetchWorkflows);
 
   useEffect(() => {
-    if (selectedModel) fetchModels('image');
-  }, [fetchModels, selectedModel]);
+    void fetchModels('image');
+  }, [fetchModels]);
+
+  useEffect(() => {
+    void fetchWorkflows();
+  }, [fetchWorkflows]);
 }

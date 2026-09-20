@@ -1,1 +1,1 @@
-export type ImagePanelTab = 'generator' | 'history' | 'workflows';
+export type ImagePanelTab = 'generator' | 'history';

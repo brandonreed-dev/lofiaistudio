@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
-import { useImageStore } from '@/stores/imageStore';
+import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { filterAndSortImages } from '../../imageHistoryFilter';
 import { HistoryToolbar } from './HistoryToolbar';
 import { HistoryRow } from './HistoryRow';
 import { ResultDetail } from './ResultDetail';
 
 /**
- * History tab layout orchestrator. Owns the selected detail image + clear-all
- * behavior; everything else comes from the store.
+ * History tab: generation history list + detail sidebar. Shared slices
+ * (star/filter/search) exist in the store already.
  */
-export function ImageHistoryTab() {
+export function ImageHistoryTab({ onLoadImageConfig }: { onLoadImageConfig: (image: GeneratedImage) => void }) {
   const images = useImageStore((s) => s.images);
   const isStarred = useImageStore((s) => s.isStarred);
   const getTags = useImageStore((s) => s.getTags);
@@ -19,6 +20,7 @@ export function ImageHistoryTab() {
   const selectedHistoryImage = useImageStore((s) => s.selectedHistoryImage);
   const setSelectedHistoryImage = useImageStore((s) => s.setSelectedHistoryImage);
   const clearImages = useImageStore((s) => s.clearImages);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const filteredAndSortedImages = useMemo(
     () => filterAndSortImages(images, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
@@ -28,6 +30,7 @@ export function ImageHistoryTab() {
   const handleClearAll = () => {
     clearImages();
     setSelectedHistoryImage(null);
+    pushToast('Image history cleared');
   };
 
   return (
@@ -49,7 +52,7 @@ export function ImageHistoryTab() {
           ))}
         </div>
       </div>
-      <ResultDetail />
+      <ResultDetail onLoadImageConfig={onLoadImageConfig} />
     </div>
   );
 }

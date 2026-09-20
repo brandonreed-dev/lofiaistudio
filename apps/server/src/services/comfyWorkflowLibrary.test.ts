@@ -46,6 +46,14 @@ describe('ComfyWorkflowLibrary', () => {
     expect(readFileSync(join(studioDir, '3d_hunyuans3d.json'), 'utf-8')).toContain('ImageOnlyCheckpointLoader');
   });
 
+  it('seeds the bundled SDXL image workflow into the Studio dir on first list', () => {
+    const library = new ComfyWorkflowLibrary({ studioDir, comfyWorkflowsDir: comfyDir });
+    const workflows = library.listWorkflows();
+
+    expect(workflows.some((w) => w.name === 'image_sdxl_base' && w.source === 'studio')).toBe(true);
+    expect(readFileSync(join(studioDir, 'image_sdxl_base.json'), 'utf-8')).toContain('EmptyLatentImage');
+  });
+
   it('lists ComfyUI-native workflows and skips unparsable files', () => {
     mkdirSync(comfyDir, { recursive: true });
     writeFileSync(join(comfyDir, 'my_workflow.json'), JSON.stringify(API_WORKFLOW));
@@ -226,5 +234,47 @@ describe('applyWorkflowOverrides', () => {
     };
     const result = applyWorkflowOverrides(workflow, { seed: 5, steps: 10 });
     expect(result['42'].inputs).toEqual({ mystery: 'keep' });
+  });
+
+  it('injects latent size, denoise, and sampler/scheduler into image graphs', () => {
+    const workflow: ComfyApiWorkflow = {
+      '4': {
+        class_type: 'KSampler',
+        inputs: { seed: 1, steps: 20, cfg: 7.5, sampler_name: 'euler', scheduler: 'normal', denoise: 1.0, model: ['1', 0] },
+      },
+      '5': { class_type: 'EmptyLatentImage', inputs: { width: 512, height: 512, batch_size: 1 } },
+      '6': { class_type: 'VAEEncode', inputs: { pixels: ['4', 0] } },
+    };
+    const result = applyWorkflowOverrides(workflow, {
+      seed: 99,
+      steps: 28,
+      cfgScale: 8,
+      sampler: 'dpmpp_2m',
+      scheduler: 'karras',
+      width: 1024,
+      height: 768,
+      batchSize: 2,
+      denoise: 0.6,
+    });
+
+    expect(result['4'].inputs.seed).toBe(99);
+    expect(result['4'].inputs.steps).toBe(28);
+    expect(result['4'].inputs.cfg).toBe(8);
+    expect(result['4'].inputs.sampler_name).toBe('dpmpp_2m');
+    expect(result['4'].inputs.scheduler).toBe('karras');
+    expect(result['4'].inputs.denoise).toBe(0.6);
+    expect(result['5'].inputs.width).toBe(1024);
+    expect(result['5'].inputs.height).toBe(768);
+    expect(result['5'].inputs.batch_size).toBe(2);
+    // `VAEEncode` has no `strength` input here, so nothing is injected.
+    expect(result['6'].inputs).toEqual({ pixels: ['4', 0] });
+  });
+
+  it('passes denoise through to VAEEncode.strength when the node declares it', () => {
+    const workflow: ComfyApiWorkflow = {
+      '6': { class_type: 'VAEEncode', inputs: { pixels: ['4', 0], strength: 1.0 } },
+    };
+    const result = applyWorkflowOverrides(workflow, { denoise: 0.55 });
+    expect(result['6'].inputs.strength).toBe(0.55);
   });
 });

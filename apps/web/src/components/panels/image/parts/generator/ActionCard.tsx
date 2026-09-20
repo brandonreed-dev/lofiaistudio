@@ -1,25 +1,55 @@
+import { useEffect, useState } from 'react';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import { useImageStore } from '@/stores/imageStore';
-import { useAppStore } from '@/stores';
+import { useModelStore, useAppStore } from '@/stores';
 
 interface ActionCardProps {
   onGenerate: () => void;
 }
 
-/** Generate button + execution mode display. */
+/** Status line (selected model + execution mode) + generate button. */
 export function ActionCard({ onGenerate }: ActionCardProps) {
-  const isGenerating = useImageStore((s) => s.isGenerating);
   const prompt = useImageStore((s) => s.prompt);
+  const isGenerating = useImageStore((s) => s.isGenerating);
+  const imageList = useModelStore((s) => s.models['image']);
+  const selectedModelId = useModelStore((s) => s.selectedModel['image']);
   const executionMode = useAppStore((s) => s.executionMode);
 
+  const selectedName = selectedModelId
+    ? imageList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId
+    : 'No model selected';
+
+  // ComfyUI image renders can take a while — show elapsed time so the wait is legible.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!isGenerating) {
+      setElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [isGenerating]);
+
   return (
-    <div className="orch-card" style={{ padding: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Mode: {executionMode}</span>
-        <button className="orch-btn primary" onClick={onGenerate} disabled={isGenerating || !prompt.trim()} style={{ minWidth: 140 }}>
-          {isGenerating ? <><RefreshCw size={16} className="animate-spin" />Generating...</> : <><Sparkles size={16} />Generate</>}
-        </button>
-      </div>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+        {selectedName} &middot; {executionMode}
+      </span>
+      <button
+        className="orch-btn primary"
+        onClick={onGenerate}
+        disabled={!prompt.trim() || isGenerating || !selectedModelId}
+      >
+        {isGenerating ? (
+          <>
+            <RefreshCw size={16} className="animate-spin" /> Generating…
+            {elapsed > 0 && ` (${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')})`}
+          </>
+        ) : (
+          <><Sparkles size={16} /> Generate</>
+        )}
+      </button>
     </div>
   );
 }

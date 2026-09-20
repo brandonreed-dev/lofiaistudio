@@ -1,12 +1,12 @@
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
-import { useImageStore } from '@/stores/imageStore';
+import { useImageStore, PRESET_CONFIGS } from '@/stores/imageStore';
 
 interface ParamsPanelProps {
   onClose: () => void;
 }
 
-/** Generation parameters. Params state lives in the store. */
+/** Generation parameters with quality presets. Params state lives in the store. */
 export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const params = useImageStore((s) => s.params);
   const setParams = useImageStore((s) => s.setParams);
@@ -14,14 +14,30 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   return (
     <div className="orch-card" style={{ height: 'fit-content' }}>
       <div className="orch-card-header">
-        <div className="orch-card-title">Parameters</div>
+        <div className="orch-card-title"><SlidersHorizontal size={14} />Parameters</div>
         <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Field label="Width">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {PRESET_CONFIGS.map((preset) => {
+            const active = params.steps === preset.params.steps && params.cfgScale === preset.params.cfgScale;
+            return (
+              <button
+                key={preset.id}
+                className={`orch-btn xs${active ? '' : ' ghost'}`}
+                onClick={() => setParams(preset.params)}
+                style={active ? { background: 'var(--accent)', color: '#fff' } : undefined}
+                title={preset.name}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+        <Field label="Width" hint="Latent size (EmptyLatentImage.width)">
           <input className="orch-input" type="number" min={64} max={2048} step={64} value={params.width || 512} onChange={(e) => setParams({ width: parseInt(e.target.value, 10) || 512 })} />
         </Field>
-        <Field label="Height">
+        <Field label="Height" hint="Latent size (EmptyLatentImage.height)">
           <input className="orch-input" type="number" min={64} max={2048} step={64} value={params.height || 512} onChange={(e) => setParams({ height: parseInt(e.target.value, 10) || 512 })} />
         </Field>
         <Field label={`Steps: ${params.steps || 20}`}>
@@ -35,8 +51,20 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             <option value="euler">Euler</option>
             <option value="euler_a">Euler Ancestral</option>
             <option value="dpmpp_2m">DPM++ 2M</option>
+            <option value="dpmpp_2m_sde">DPM++ 2M SDE</option>
             <option value="ddim">DDIM</option>
           </select>
+        </Field>
+        <Field label="Scheduler" hint="KSampler.scheduler (injected into custom workflows)">
+          <select className="orch-select" value={params.scheduler || 'normal'} onChange={(e) => setParams({ scheduler: e.target.value })}>
+            <option value="normal">Normal</option>
+            <option value="karras">Karras</option>
+            <option value="simple">Simple</option>
+            <option value="sgm_uniform">SGM Uniform</option>
+          </select>
+        </Field>
+        <Field label="Denoise Strength" hint="Image-to-image only (KSampler.denoise)">
+          <input className="orch-input" type="number" step="0.05" min={0} max={1} value={params.strength ?? 0.7} onChange={(e) => setParams({ strength: e.target.value === '' ? undefined : parseFloat(e.target.value) })} placeholder="0.7" />
         </Field>
         <Field label="Seed">
           <div style={{ display: 'flex', gap: 6 }}>

@@ -1,15 +1,14 @@
 import { useCallback } from 'react';
-import type { ImageGenerationParams } from '@lofiaistudio/shared';
 import { ApiError } from '@/lib/api';
-import { generateImage, runImageWorkflow } from '@/lib/services/imageService';
+import { generateImage } from '@/lib/services/imageService';
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
 import { useModelStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 /**
- * Image generation actions. All network I/O goes through
+ * Image generation action. All network I/O goes through
  * `lib/services/imageService` (JSON contract). `isGenerating` lives in the
- * store so the action card and gallery can read it without prop drilling.
+ * store; the selected image model comes from `useModelStore.selectedModel['image']`.
  */
 export function useImageGeneration() {
   const prompt = useImageStore((s) => s.prompt);
@@ -17,11 +16,13 @@ export function useImageGeneration() {
   const params = useImageStore((s) => s.params);
   const mode = useImageStore((s) => s.mode);
   const referenceImage = useImageStore((s) => s.referenceImage);
+  const selectedWorkflowId = useImageStore((s) => s.selectedWorkflowId);
   const isGenerating = useImageStore((s) => s.isGenerating);
   const setIsGenerating = useImageStore((s) => s.setIsGenerating);
   const addImages = useImageStore((s) => s.addImages);
-  const selectedWorkflowId = useImageStore((s) => s.selectedWorkflowId);
-  const workflowOverrides = useImageStore((s) => s.workflowOverrides);
+  const setSelectedImage = useImageStore((s) => s.setSelectedImage);
+  const setSelectedHistoryImage = useImageStore((s) => s.setSelectedHistoryImage);
+  const setViewMode = useImageStore((s) => s.setViewMode);
   const selectedImageModel = useModelStore((s) => s.selectedModel.image);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
@@ -33,35 +34,15 @@ export function useImageGeneration() {
     }
     setIsGenerating(true);
     try {
-      let urls: string[];
-      let seeds: number[];
-
-      if (selectedWorkflowId) {
-        const input: Record<string, unknown> = {
-          prompt,
-          negativePrompt: negativePrompt || null,
-          params: { ...params } as ImageGenerationParams,
-          ...workflowOverrides,
-        };
-        if (mode === 'image-to-image' && referenceImage) input.referenceImage = referenceImage;
-        const run = await runImageWorkflow({ workflowId: selectedWorkflowId, input });
-        if (!run.output?.images) {
-          pushToast('Workflow completed but produced no images');
-          return;
-        }
-        urls = run.output.images;
-        seeds = run.output.seeds ?? [];
-      } else {
-        const result = await generateImage({
-          modelId: selectedImageModel,
-          prompt,
-          negativePrompt: negativePrompt || null,
-          params,
-          referenceImage: mode === 'image-to-image' ? referenceImage : null,
-        });
-        urls = result.images;
-        seeds = result.seeds ?? [];
-      }
+      const result = await generateImage({
+        modelId: selectedImageModel,
+        prompt,
+        negativePrompt: negativePrompt || null,
+        params: { ...params, workflowId: selectedWorkflowId || undefined },
+        referenceImage: mode === 'image-to-image' ? referenceImage : null,
+      });
+      const urls = result.images;
+      const seeds = result.seeds ?? [];
 
       const newImages: GeneratedImage[] = urls.map((url, index) => ({
         id: crypto.randomUUID(),
@@ -74,6 +55,10 @@ export function useImageGeneration() {
         seed: seeds[index],
       }));
       addImages(newImages);
+      setSelectedImage(newImages[0] ?? null);
+      setSelectedHistoryImage(newImages[0] ?? null);
+      setViewMode('grid');
+      pushToast(`Generated ${newImages.length} image${newImages.length === 1 ? '' : 's'}.`);
     } catch (error) {
       console.error('Failed to generate image:', error);
       pushToast(
@@ -84,7 +69,7 @@ export function useImageGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, isGenerating, selectedImageModel, selectedWorkflowId, workflowOverrides, addImages, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }

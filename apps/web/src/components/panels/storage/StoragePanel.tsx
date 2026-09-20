@@ -117,6 +117,17 @@ export function StoragePanel() {
     });
   }, [navigate, getFileUrl]);
 
+  /**
+   * Hands a storage file over to the Image panel. Mirrors the 3D handoff —
+   * the Image panel registers the URL as a history entry on arrival.
+   */
+  const openInImagePanel = useCallback((file: StorageFileInfo) => {
+    if (file.type !== 'file') return;
+    navigate(pathForView('image'), {
+      state: { previewImageUrl: getFileUrl(file), previewImageName: file.name },
+    });
+  }, [navigate, getFileUrl]);
+
   useEffect(() => {
     loadSources();
   }, [loadSources]);
@@ -670,6 +681,15 @@ export function StoragePanel() {
                       title="Open in the 3D Models panel"
                     >
                       <Box size={12} />3D Studio
+                    </button>
+                  )}
+                  {selectedFile.mimeCategory === 'image' && (
+                    <button
+                      className="orch-btn sm"
+                      onClick={() => openInImagePanel(selectedFile)}
+                      title="Open in the Image panel"
+                    >
+                      <ImageIcon size={12} />Image Studio
                     </button>
                   )}
                   <button

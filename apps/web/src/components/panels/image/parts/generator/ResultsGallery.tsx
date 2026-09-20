@@ -1,14 +1,18 @@
-import { Download, Image as ImageIcon, Star } from 'lucide-react';
-import { useImageStore } from '@/stores/imageStore';
+import { Download, Image as ImageIcon, Star, RotateCcw } from 'lucide-react';
+import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { batchDownloadImages } from '../../hooks/useImageDownloads';
 import { StarButton } from '../shared/StarButton';
+
+interface ResultsGalleryProps {
+  onLoadImageConfig: (image: GeneratedImage) => void;
+}
 
 /**
  * Generated-images gallery (grid). Reads images + display state from the
  * store; owns nothing but the empty state.
  */
-export function ResultsGallery() {
+export function ResultsGallery({ onLoadImageConfig }: ResultsGalleryProps) {
   const images = useImageStore((s) => s.images);
   const setSelectedImage = useImageStore((s) => s.setSelectedImage);
   const isStarred = useImageStore((s) => s.isStarred);
@@ -50,8 +54,16 @@ export function ResultsGallery() {
                 onClick={() => setSelectedImage(image)}
               >
                 <img src={image.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                <div style={{ position: 'absolute', top: 6, right: 6 }}>
+                <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4 }}>
                   <StarButton id={image.id} />
+                  <button
+                    className="orch-icon-btn"
+                    title="Load prompt/params into generator"
+                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
+                    onClick={(e) => { e.stopPropagation(); onLoadImageConfig(image); }}
+                  >
+                    <RotateCcw size={12} />
+                  </button>
                 </div>
               </div>
             ))}

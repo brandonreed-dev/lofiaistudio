@@ -2,6 +2,10 @@ import { create } from 'zustand';
 import type { ImageGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
 import {
+  fetchComfyWorkflows,
+  type ComfyWorkflowInfo,
+} from '@/lib/services/imageService';
+import {
   createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
@@ -16,6 +20,25 @@ import {
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
+
+/** localStorage key for the selected ComfyUI workflow. */
+const WORKFLOW_STORAGE_KEY = 'lofiaistudio.image.workflowId';
+
+function readWorkflowIdStorage(): string {
+  try {
+    return localStorage.getItem(WORKFLOW_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeWorkflowIdStorage(id: string): void {
+  try {
+    localStorage.setItem(WORKFLOW_STORAGE_KEY, id);
+  } catch {
+    // Storage unavailable (private mode) — selection stays session-only.
+  }
+}
 
 export interface GeneratedImage {
   id: string;
@@ -124,6 +147,12 @@ interface ImageState
   // Generated images
   images: GeneratedImage[];
   addImages: (images: GeneratedImage[]) => void;
+  /**
+   * Registers an external image file (e.g. opened from the Storage panel)
+   * as a history entry so it can be inspected. Re-opening the same URL
+   * focuses the existing entry instead of duplicating it.
+   */
+  addExternalImage: (url: string, name: string) => void;
   clearImages: () => void;
 
   // Selected image for viewing
@@ -147,9 +176,16 @@ interface ImageState
   ) => void;
   loadConfigIntoGenerator: (config: SavedImageConfig) => void;
 
-  // Workflow integration
-  selectedWorkflowId: string | null;
-  setSelectedWorkflowId: (id: string | null) => void;
+  // Workflow integration (ComfyUI library — mirrors the 3D panel)
+  /** Saved workflows (Studio-managed + ComfyUI-native). */
+  workflows: ComfyWorkflowInfo[];
+  workflowsLoading: boolean;
+  workflowsError: string | null;
+  fetchWorkflows: () => Promise<void>;
+  /** The workflow to execute (empty = runtime's built-in template). */
+  selectedWorkflowId: string;
+  setSelectedWorkflowId: (id: string) => void;
+  /** @deprecated Orchestration-workflow path; ComfyUI uses `selectedWorkflowId`. */
   workflowOverrides: Record<string, unknown>;
   setWorkflowOverrides: (overrides: Record<string, unknown>) => void;
   resetWorkflowOverrides: () => void;
@@ -185,11 +221,50 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
 
+  // ComfyUI workflow library
+  workflows: [],
+  workflowsLoading: false,
+  workflowsError: null,
+  selectedWorkflowId: readWorkflowIdStorage(),
+  fetchWorkflows: async () => {
+    set({ workflowsLoading: true, workflowsError: null });
+    try {
+      const workflows = await fetchComfyWorkflows();
+      set({ workflows, workflowsLoading: false });
+    } catch (error) {
+      set({
+        workflowsError: error instanceof Error ? error.message : 'Failed to load workflows',
+        workflowsLoading: false,
+      });
+    }
+  },
+  setSelectedWorkflowId: (selectedWorkflowId) => {
+    writeWorkflowIdStorage(selectedWorkflowId);
+    set({ selectedWorkflowId });
+  },
+
   // Generated images
   images: [],
   addImages: (newImages) => set((state) => ({
     images: [...newImages, ...state.images]
   })),
+  addExternalImage: (url, name) => set((state) => {
+    const existing = state.images.find((m) => m.url === url);
+    if (existing) return { selectedImage: existing, selectedHistoryImage: existing };
+    const entry: GeneratedImage = {
+      id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      url,
+      prompt: name,
+      params: {},
+      modelId: 'storage',
+      timestamp: new Date(),
+    };
+    return {
+      images: [entry, ...state.images],
+      selectedImage: entry,
+      selectedHistoryImage: entry,
+    };
+  }),
   clearImages: () => set({ images: [], selectedImage: null }),
 
   // Selected image
@@ -231,9 +306,7 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
     });
   },
 
-  // Workflow integration
-  selectedWorkflowId: null,
-  setSelectedWorkflowId: (selectedWorkflowId) => set({ selectedWorkflowId }),
+  // Workflow integration (legacy orchestration path — deprecated)
   workflowOverrides: {},
   setWorkflowOverrides: (workflowOverrides) => set({ workflowOverrides }),
   resetWorkflowOverrides: () => set({ workflowOverrides: {} }),
