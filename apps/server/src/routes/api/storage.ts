@@ -4,6 +4,8 @@ import { readdirSync, statSync, readFileSync, existsSync, unlinkSync, mkdirSync,
 import { homedir } from 'os';
 import type { ApiResponse } from '@lofiaistudio/shared';
 import multer from 'multer';
+import { resolveComfyUIOutputDir } from '../../services/comfyuiPaths.js';
+import { isModel3DExtension } from '../../services/outputMimeTypes.js';
 
 export interface StorageFileInfo {
   name: string;
@@ -13,37 +15,25 @@ export interface StorageFileInfo {
   modifiedAt: string;
   type: 'file' | 'directory';
   extension: string;
-  mimeCategory: 'image' | 'video' | 'audio' | 'json' | 'text' | 'other';
+  mimeCategory: 'image' | 'video' | 'audio' | 'model3d' | 'json' | 'text' | 'other';
 }
 
 // Known output directories to scan — Windows paths are tried first for this user's setup
 const home = homedir();
 
 const SOURCE_DIRS: Record<string, string> = {
-  'lofiaistudio': join(home, '.lofiaistudio', 'outputs'),
-  'comfyui': join(home, 'Documents', 'ComfyUI', 'output'),
+  'lofiaistudio': join(
+    process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(home, '.lofiaistudio'),
+    'outputs',
+  ),
+  // Resolved through the shared ComfyUI helper so the Storage panel, the
+  // workflow library, and the static `/files/comfyui` mount never disagree
+  // about where ComfyUI lives.
+  'comfyui': resolveComfyUIOutputDir(),
 };
 
-// Also check alternate common ComfyUI locations
-const COMFYUI_ALTERNATES = [
-  join(home, 'AppData', 'Local', 'Comfy-Desktop', 'ComfyUI-Shared', 'output'),
-  join(home, 'Documents', 'ComfyUI', 'output'),
-  join(home, 'ComfyUI', 'output'),
-  join(home, 'AppData', 'Local', 'ComfyUI', 'output'),
-];
-
-function resolveComfyUIPath(): string {
-  for (const p of COMFYUI_ALTERNATES) {
-    if (existsSync(p)) return p;
-  }
-  // Default to Documents path
-  return SOURCE_DIRS['comfyui'];
-}
-
-// Override with detected path
-SOURCE_DIRS['comfyui'] = resolveComfyUIPath();
-
-function getMimeCategory(ext: string): StorageFileInfo['mimeCategory'] {
+/** Classifies a file extension into the categories the Storage panel filters by. */
+export function getMimeCategory(ext: string): StorageFileInfo['mimeCategory'] {
   const imageExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'];
   const videoExts = ['.mp4', '.webm', '.avi', '.mov', '.mkv'];
   const audioExts = ['.mp3', '.wav', '.ogg', '.flac', '.aac', '.m4a'];
@@ -54,6 +44,10 @@ function getMimeCategory(ext: string): StorageFileInfo['mimeCategory'] {
   if (imageExts.includes(lower)) return 'image';
   if (videoExts.includes(lower)) return 'video';
   if (audioExts.includes(lower)) return 'audio';
+  // 3D assets — glb/gltf preview in the panel, the rest offer download.
+  // Extension membership comes from the shared table so the Storage panel,
+  // the static MIME types, and the 3D output archiver never drift apart.
+  if (isModel3DExtension(lower)) return 'model3d';
   if (jsonExts.includes(lower)) return 'json';
   if (textExts.includes(lower)) return 'text';
   return 'other';

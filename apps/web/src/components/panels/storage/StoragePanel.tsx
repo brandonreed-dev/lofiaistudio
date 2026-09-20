@@ -24,8 +24,12 @@ import {
   ExternalLink,
   Eye,
   X,
+  Box,
 } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useNavigate } from 'react-router-dom';
+import { pathForView } from '@/routes/routePaths';
+import { Model3DViewer, isViewable3DFormat } from '@/components/panels/model3d/Model3DViewer';
 
 function formatFileSize(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -48,6 +52,7 @@ function getFileIcon(mimeCategory: string, extension: string) {
     case 'image': return <ImageIcon {...iconProps} style={{ color: 'var(--pink)' }} />;
     case 'video': return <VideoIcon {...iconProps} style={{ color: 'var(--accent-2)' }} />;
     case 'audio': return <Music {...iconProps} style={{ color: 'var(--cyan, #06b6d4)' }} />;
+    case 'model3d': return <Box {...iconProps} style={{ color: 'var(--accent-2)' }} />;
     case 'json': return <Code {...iconProps} style={{ color: 'var(--amber)' }} />;
     case 'text': return <FileText {...iconProps} style={{ color: 'var(--text-2)' }} />;
     default: return <File {...iconProps} style={{ color: 'var(--text-3)' }} />;
@@ -60,6 +65,7 @@ function getFileIconLarge(mimeCategory: string) {
     case 'image': return <ImageIcon {...props} style={{ opacity: 0.4 }} />;
     case 'video': return <VideoIcon {...props} style={{ opacity: 0.4 }} />;
     case 'audio': return <Music {...props} style={{ opacity: 0.4 }} />;
+    case 'model3d': return <Box {...props} style={{ opacity: 0.4 }} />;
     case 'json': return <Code {...props} style={{ opacity: 0.4 }} />;
     case 'text': return <FileText {...props} style={{ opacity: 0.4 }} />;
     default: return <File {...props} style={{ opacity: 0.4 }} />;
@@ -97,6 +103,19 @@ export function StoragePanel() {
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const dialog = useAppDialog();
+  const navigate = useNavigate();
+
+  /**
+   * Hands a storage file over to the 3D panel. The file is a plain URL, so we
+   * pass it as a router state hint; the 3D panel opens its history with the
+   * model selected when it recognises the shape.
+   */
+  const openInModel3DPanel = useCallback((file: StorageFileInfo) => {
+    if (file.type !== 'file') return;
+    navigate(pathForView('3d'), {
+      state: { previewModelUrl: getFileUrl(file), previewModelName: file.name },
+    });
+  }, [navigate, getFileUrl]);
 
   useEffect(() => {
     loadSources();
@@ -297,14 +316,14 @@ export function StoragePanel() {
         <div className="orch-card" style={{ padding: '6px 10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <div style={{ display: 'flex', gap: 1, background: 'var(--bg-3)', borderRadius: 8, padding: 2 }}>
-              {(['all', 'image', 'video', 'audio', 'json', 'text'] as const).map((f) => (
+              {(['all', 'image', 'video', 'audio', 'model3d', 'json', 'text'] as const).map((f) => (
                 <button
                   key={f}
                   className={`orch-btn xs${filter === f ? '' : ' ghost'}`}
                   onClick={() => setFilter(f)}
                   style={filter === f ? { background: 'var(--accent)', color: '#fff' } : undefined}
                 >
-                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                  {f === 'all' ? 'All' : f === 'model3d' ? '3D' : f.charAt(0).toUpperCase() + f.slice(1)}
                 </button>
               ))}
             </div>
@@ -570,6 +589,31 @@ export function StoragePanel() {
                 </div>
               )}
 
+              {/* 3D Model Preview — interactive for glb/gltf, download card otherwise */}
+              {selectedFile.mimeCategory === 'model3d' && (
+                <div style={{ padding: 12 }}>
+                  {isViewable3DFormat(selectedFile.extension.replace(/^\./, '').toLowerCase()) ? (
+                    <Model3DViewer
+                      src={getFileUrl(selectedFile)}
+                      alt={selectedFile.name}
+                      style={{ width: '100%', height: 240, borderRadius: 8, background: 'var(--bg-2)' }}
+                    />
+                  ) : (
+                    <div style={{
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                      gap: 8, padding: 24, borderRadius: 8, background: 'var(--bg-2)',
+                      border: '1px dashed var(--border-c)', textAlign: 'center',
+                    }}>
+                      <Box size={32} style={{ opacity: 0.4 }} />
+                      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                        {selectedFile.extension.toUpperCase()} can&apos;t be previewed in the browser.
+                        Download it to open in your 3D editor.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* JSON/Text Preview */}
               {(selectedFile.mimeCategory === 'json' || selectedFile.mimeCategory === 'text') && (
                 <div style={{ flex: 1, overflow: 'auto', padding: 12 }}>
@@ -615,10 +659,19 @@ export function StoragePanel() {
                 </Field>
 
                 {/* Actions */}
-                <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                   <button className="orch-btn sm primary" style={{ flex: 1 }} onClick={() => handleDownload(selectedFile)}>
                     <Download size={12} />Download
                   </button>
+                  {selectedFile.mimeCategory === 'model3d' && (
+                    <button
+                      className="orch-btn sm"
+                      onClick={() => openInModel3DPanel(selectedFile)}
+                      title="Open in the 3D Models panel"
+                    >
+                      <Box size={12} />3D Studio
+                    </button>
+                  )}
                   <button
                     className="orch-btn sm"
                     onClick={() => window.open(getFileUrl(selectedFile), '_blank')}

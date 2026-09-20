@@ -1,6 +1,7 @@
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
 import { ModeToggle } from './ModeToggle';
 import { ModelSelectCard } from './ModelSelectCard';
+import { WorkflowCard } from './WorkflowCard';
 import { PromptCard } from './PromptCard';
 import { ReferenceImageCard } from './ReferenceImageCard';
 import { ActionCard } from './ActionCard';
@@ -31,6 +32,7 @@ export function Model3DGeneratorTab({ showParams, setShowParams, showSaveConfig,
         <div className="orch-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <ModelSelectCard />
+            <WorkflowCard />
             <PromptCard />
             {mode === 'image-to-3d' && <ReferenceImageCard />}
             <ActionCard onGenerate={onGenerate} />

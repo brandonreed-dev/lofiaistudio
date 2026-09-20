@@ -82,6 +82,29 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             <option value={2048}>2048</option>
           </select>
         </Field>
+        <Field label="Octree Resolution" hint="Hunyuan3D workflows (mesh density)">
+          <select
+            className="orch-select"
+            value={params.octreeResolution ?? 256}
+            onChange={(e) => setParams({ octreeResolution: Number(e.target.value) })}
+          >
+            <option value={128}>128 — fast</option>
+            <option value={256}>256 — default</option>
+            <option value={320}>320 — detailed</option>
+            <option value={512}>512 — maximum</option>
+          </select>
+        </Field>
+        <Field label="Mesh Threshold" hint="VoxelToMesh iso-surface (higher = tighter)">
+          <select
+            className="orch-select"
+            value={params.meshThreshold ?? 0.6}
+            onChange={(e) => setParams({ meshThreshold: Number(e.target.value) })}
+          >
+            <option value={0.4}>0.4 — fuller surface</option>
+            <option value={0.6}>0.6 — default</option>
+            <option value={0.8}>0.8 — tighter surface</option>
+          </select>
+        </Field>
         <Field label="Seed">
           <input
             className="orch-input"

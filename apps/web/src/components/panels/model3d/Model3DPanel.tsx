@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Save, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
@@ -26,8 +27,29 @@ export function Model3DPanel() {
 
   const models = useModel3DStore((s) => s.models);
   const loadConfigIntoGenerator = useModel3DStore((s) => s.loadConfigIntoGenerator);
+  const addExternalModel = useModel3DStore((s) => s.addExternalModel);
   const setViewMode = useModel3DStore((s) => s.setViewMode);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // The Storage panel deep-links 3D files here via router state. Register the
+  // file as a history entry, focus it, then clear the state so a reload or a
+  // back-navigation doesn't re-trigger the import.
+  const handledPreviewRef = useRef<string | null>(null);
+  useEffect(() => {
+    const state = location.state as { previewModelUrl?: string; previewModelName?: string } | null;
+    const url = state?.previewModelUrl;
+    if (!url || handledPreviewRef.current === url) return;
+    handledPreviewRef.current = url;
+    const name = state?.previewModelName ?? url.split('/').pop() ?? 'model.glb';
+    addExternalModel(url, decodeURIComponent(name));
+    setTab('history');
+    setViewMode('single');
+    pushToast('Opened model from Storage');
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, addExternalModel, setViewMode, pushToast, navigate]);
 
   /** Load a generated model's prompt/params into the generator and jump there. */
   const loadModelConfig = (model: GeneratedModel3D) => {

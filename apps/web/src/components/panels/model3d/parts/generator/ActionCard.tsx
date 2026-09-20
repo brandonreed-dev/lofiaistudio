@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import { useModel3DStore } from '@/stores/model3dStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -18,6 +19,18 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
     ? model3DList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId
     : 'No model selected';
 
+  // ComfyUI 3D renders take minutes — show elapsed time so the wait is legible.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!isGenerating) {
+      setElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [isGenerating]);
+
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
       <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
@@ -28,7 +41,14 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
         onClick={onGenerate}
         disabled={!prompt.trim() || isGenerating || !selectedModelId}
       >
-        {isGenerating ? <><RefreshCw size={16} className="animate-spin" /> Generating...</> : <><Sparkles size={16} /> Generate</>}
+        {isGenerating ? (
+          <>
+            <RefreshCw size={16} className="animate-spin" /> Generating…
+            {elapsed > 0 && ` (${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')})`}
+          </>
+        ) : (
+          <><Sparkles size={16} /> Generate</>
+        )}
       </button>
     </div>
   );

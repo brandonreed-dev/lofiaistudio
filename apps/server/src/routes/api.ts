@@ -1,4 +1,4 @@
-import express, { Router } from 'express';
+import express, { Router, type Response } from 'express';
 import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
 import { registerApiRoutes } from './api/registerApiRoutes.js';
@@ -13,24 +13,19 @@ import { createOrganizationsRouter } from './api/organizations.js';
 import { createUsersRouter } from './api/users.js';
 import { requireAuth, requireRole } from './api/authMiddleware.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
+import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
+import { modelContentTypeFor } from '../services/outputMimeTypes.js';
 import { dbOperations, CONFIG_DIR } from '../db/index.js';
 import { join } from 'path';
-import { homedir } from 'os';
 import { existsSync } from 'fs';
 
-function resolveComfyUIPath(): string | null {
-  const home = homedir();
-  const alternates = [
-    join(home, 'ComfyUI', 'output'),
-    join(home, 'AppData', 'Local', 'ComfyUI', 'output'),
-    join(home, 'AppData', 'Local', 'Comfy-Desktop', 'ComfyUI-Shared', 'output'),
-    join(home, 'Documents', 'ComfyUI', 'output'),
-  ];
-  for (const p of alternates) {
-    if (existsSync(p)) return p;
-  }
-  return null;
-}
+/** Static options applied to both output mounts so 3D files serve correctly. */
+const outputStaticOptions = {
+  setHeaders: (res: Response, filePath: string) => {
+    const type = modelContentTypeFor(filePath);
+    if (type) res.setHeader('Content-Type', type);
+  },
+};
 
 export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const router = Router();
@@ -83,14 +78,18 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/chat/folders', createFolderRouter());
 
   // Static file serving for output directories
-  const lofiaistudioOutputs = join(homedir(), '.lofiaistudio', 'outputs');
+  const lofiaistudioOutputs = join(CONFIG_DIR, 'outputs');
   if (existsSync(lofiaistudioOutputs)) {
-    router.use('/files/lofoaistudio', express.static(lofiaistudioOutputs));
+    // `/files/lofiaistudio` matches the Storage panel's source id; the
+    // `/files/lofoaistudio` spelling is kept as an alias so previously
+    // bookmarked URLs (and cached previews) keep working.
+    router.use('/files/lofiaistudio', express.static(lofiaistudioOutputs, outputStaticOptions));
+    router.use('/files/lofoaistudio', express.static(lofiaistudioOutputs, outputStaticOptions));
   }
-  const comfyuiOutput = resolveComfyUIPath();
-  if (comfyuiOutput) {
+  const comfyuiOutput = resolveComfyUIOutputDir();
+  if (existsSync(comfyuiOutput)) {
     console.log(`Serving ComfyUI output from: ${comfyuiOutput}`);
-    router.use('/files/comfyui', express.static(comfyuiOutput));
+    router.use('/files/comfyui', express.static(comfyuiOutput, outputStaticOptions));
   } else {
     console.log('ComfyUI output directory not found at any known location');
   }

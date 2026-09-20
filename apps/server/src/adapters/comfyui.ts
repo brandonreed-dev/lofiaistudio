@@ -10,6 +10,13 @@ import type {
   VideoModel,
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type ImageAdapter, type VideoAdapter, type Model3DAdapter } from './base.js';
+import {
+  applyWorkflowOverrides,
+  comfyWorkflowLibrary,
+  type ComfyApiWorkflow,
+} from '../services/comfyWorkflowLibrary.js';
+import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
+import { persistModel3DOutputs } from '../services/model3dOutputs.js';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ComfyUINode {
@@ -44,6 +51,8 @@ interface ComfyUIHistoryResponse {
         text?: string;
         meshes?: ComfyUIAsset[];
         glbs?: ComfyUIAsset[];
+        /** Newer ComfyUI core 3D nodes report under `3d`. */
+        '3d'?: ComfyUIAsset[];
       };
     };
   };
@@ -51,6 +60,17 @@ interface ComfyUIHistoryResponse {
 
 interface CheckpointLoaderInfo {
   CheckpointLoaderSimple?: {
+    input?: {
+      required?: {
+        ckpt_name?: [string[]];
+      };
+    };
+  };
+}
+
+/** Image-only checkpoints (e.g. Hunyuan3D v2) list under their own loader. */
+interface ImageOnlyCheckpointLoaderInfo {
+  ImageOnlyCheckpointLoader?: {
     input?: {
       required?: {
         ckpt_name?: [string[]];
@@ -166,10 +186,13 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
   async getModels(): Promise<Model[]> {
     try {
-      const [checkpointInfo, unetInfo, clipInfo, vaeInfo] = await Promise.all([
+      const [checkpointInfo, imageOnlyInfo, unetInfo, clipInfo, vaeInfo] = await Promise.all([
         this.fetchObjectInfo<CheckpointLoaderInfo>('CheckpointLoaderSimple').catch(
           (): CheckpointLoaderInfo => ({})
         ),
+        this.fetchObjectInfo<ImageOnlyCheckpointLoaderInfo>(
+          'ImageOnlyCheckpointLoader'
+        ).catch((): ImageOnlyCheckpointLoaderInfo => ({})),
         this.fetchObjectInfo<LoaderInfoResponse>('UNETLoader').catch(
           (): LoaderInfoResponse => ({})
         ),
@@ -183,6 +206,9 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
       const checkpoints =
         checkpointInfo.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0] ?? [];
+      // Image-only checkpoints (Hunyuan3D v2 etc.) live under their own loader.
+      const imageOnlyCheckpoints =
+        imageOnlyInfo.ImageOnlyCheckpointLoader?.input?.required?.ckpt_name?.[0] ?? [];
       const unets = unetInfo.UNETLoader?.input?.required?.unet_name?.[0] ?? [];
       const clips = clipInfo.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
       const vaes = vaeInfo.VAELoader?.input?.required?.vae_name?.[0] ?? [];
@@ -228,22 +254,23 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
       // Discover 3D models from unets — filter for known 3D generation model names
       const model3DKeywords = ['trellis', 'hunyuan3d', 'triposr', 'instantmesh', 'crm', 'wonder3d', '3d'];
+      const matches3D = (name: string): boolean => {
+        const lower = name.toLowerCase();
+        return model3DKeywords.some((kw) => lower.includes(kw));
+      };
+      const isVideoUnet = (name: string): boolean => {
+        const lower = name.toLowerCase();
+        return lower.includes('wan') && (lower.includes('ti2v') || lower.includes('i2v') || lower.includes('video'));
+      };
       const model3DModels: Model3DModel[] = unets
-        .filter((name: string) => {
-          const lower = name.toLowerCase();
-          // Exclude video models that already matched
-          if (lower.includes('wan') && (lower.includes('ti2v') || lower.includes('i2v') || lower.includes('video'))) {
-            return false;
-          }
-          return model3DKeywords.some((kw) => lower.includes(kw));
-        })
+        .filter((name: string) => !isVideoUnet(name) && matches3D(name))
         .map((name: string) => ({
           id: name,
           name: name.replace('.safetensors', ''),
-          modality: '3d',
-          status: 'unloaded',
-          runtime: 'comfyui',
-          defaultFormat: 'glb',
+          modality: '3d' as const,
+          status: 'unloaded' as const,
+          runtime: 'comfyui' as const,
+          defaultFormat: 'glb' as const,
           supportsTexturing: true,
           supportsImageTo3D: true,
           maxBatchSize: 1,
@@ -254,7 +281,27 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           },
         }));
 
-      this._models = [...imageModels, ...videoModels, ...model3DModels];
+      // Image-only 3D checkpoints (e.g. hunyuan_3d_v2.1.safetensors) — these
+      // power the Hunyuan3D image-to-3D graph and never appear under UNETLoader.
+      const imageOnly3DModels: Model3DModel[] = imageOnlyCheckpoints
+        .filter((name: string) => matches3D(name))
+        .map((name: string) => ({
+          id: name,
+          name: name.replace('.safetensors', ''),
+          modality: '3d' as const,
+          status: 'unloaded' as const,
+          runtime: 'comfyui' as const,
+          defaultFormat: 'glb' as const,
+          supportsTexturing: true,
+          supportsImageTo3D: true,
+          maxBatchSize: 1,
+          metadata: {
+            filename: name,
+            loader: 'ImageOnlyCheckpointLoader',
+          },
+        }));
+
+      this._models = [...imageModels, ...videoModels, ...model3DModels, ...imageOnly3DModels];
       return this._models;
     } catch (error) {
       console.error('Failed to fetch ComfyUI models:', error);
@@ -572,16 +619,130 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   ): Promise<{ modelFiles: string[]; seeds: number[] }> {
     const model3D = await this.getModel3D(modelId);
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
-    const format = params.format || model3D.defaultFormat || 'glb';
+
+    const workflow = await this.build3DWorkflow(model3D, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage: null,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 900);
+    if (outputs.models.length === 0) {
+      throw new Error('ComfyUI did not return a 3D model file');
+    }
+
+    return {
+      modelFiles: await persistModel3DOutputs(outputs.models, { seed }),
+      seeds: [seed],
+    };
+  }
+
+  async imageTo3D(
+    modelId: string,
+    prompt: string,
+    negativePrompt: string | null,
+    referenceImage: string,
+    params: Model3DGenerationParams
+  ): Promise<{ modelFiles: string[]; seeds: number[] }> {
+    const model3D = await this.getModel3D(modelId);
+    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
+    const uploadedImage = await this.uploadImageToComfyUI(referenceImage);
+
+    const workflow = await this.build3DWorkflow(model3D, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 900);
+    if (outputs.models.length === 0) {
+      throw new Error('ComfyUI did not return a 3D model file');
+    }
+
+    return {
+      modelFiles: await persistModel3DOutputs(outputs.models, { seed }),
+      seeds: [seed],
+    };
+  }
+
+  /**
+   * Builds the API-format workflow for a 3D generation run:
+   *  1. `params.workflowId` — a saved Studio/ComfyUI workflow (generation
+   *     values injected by node `class_type`).
+   *  2. The bundled Hunyuan3D template for image-only checkpoints
+   *     (e.g. hunyuan_3d_v2.1.safetensors).
+   *  3. The generic Trellis-style template otherwise (legacy behavior).
+   */
+  private async build3DWorkflow(
+    model3D: Model3DModel,
+    params: Model3DGenerationParams,
+    args: {
+      seed: number;
+      prompt: string;
+      negativePrompt: string | null;
+      uploadedImage: string | null;
+    }
+  ): Promise<ComfyUIWorkflow> {
+    if (params.workflowId) {
+      const base = comfyWorkflowLibrary.readWorkflow(params.workflowId);
+      const workflow = JSON.parse(JSON.stringify(base)) as ComfyUIWorkflow;
+      return applyWorkflowOverrides(workflow, {
+        checkpoint: model3D.id,
+        imageFilename: args.uploadedImage ?? undefined,
+        seed: args.seed,
+        steps: params.steps,
+        cfgScale: params.cfgScale,
+        octreeResolution: params.octreeResolution,
+        meshThreshold: params.meshThreshold,
+        prompt: args.prompt,
+        negativePrompt: args.negativePrompt,
+      });
+    }
+
+    // Image-only checkpoints (Hunyuan3D v2) run the bundled image-to-3D graph;
+    // they cannot do text-to-3D without a saved workflow that provides one.
+    if (model3D.metadata?.loader === 'ImageOnlyCheckpointLoader') {
+      if (!args.uploadedImage) {
+        throw new Error(
+          `${model3D.id} is an image-to-3D checkpoint — switch to Image-to-3D mode (or select a workflow that supports text-to-3D).`
+        );
+      }
+      const template = DEFAULT_COMFY_WORKFLOWS.find((w) => w.name === '3d_hunyuans3d');
+      if (!template) throw new Error('Bundled Hunyuan3D workflow is missing');
+      const workflow = JSON.parse(JSON.stringify(template.workflow)) as ComfyUIWorkflow;
+      return applyWorkflowOverrides(workflow, {
+        checkpoint: model3D.id,
+        imageFilename: args.uploadedImage,
+        seed: args.seed,
+        steps: params.steps,
+        cfgScale: params.cfgScale,
+        octreeResolution: params.octreeResolution,
+        meshThreshold: params.meshThreshold,
+      });
+    }
 
     // Generic 3D generation workflow using Trellis/Hunyuan3D-style custom nodes.
     // This workflow uses the common pattern: UNETLoader → KSampler → 3D decode → Save.
     // The exact node names may vary by custom node pack; this provides a reasonable default.
-    const workflow: ComfyUIWorkflow = {
+    return args.uploadedImage
+      ? this.trellisImageTo3DTemplate(model3D, params, args)
+      : this.trellisTextTo3DTemplate(model3D, params, args);
+  }
+
+  /** Legacy generic text-to-3D template (UNETLoader → KSampler → Save3DModel). */
+  private trellisTextTo3DTemplate(
+    model3D: Model3DModel,
+    params: Model3DGenerationParams,
+    args: { seed: number; prompt: string; negativePrompt: string | null }
+  ): ComfyUIWorkflow {
+    const format = params.format || model3D.defaultFormat || 'glb';
+    return {
       '1': {
         class_type: 'UNETLoader',
         inputs: {
-          unet_name: modelId,
+          unet_name: model3D.id,
           weight_dtype: 'default',
         },
       },
@@ -596,14 +757,14 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '3': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: prompt,
+          text: args.prompt,
           clip: ['2', 0],
         },
       },
       '4': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: negativePrompt || 'low quality, blurry, distorted, incomplete',
+          text: args.negativePrompt || 'low quality, blurry, distorted, incomplete',
           clip: ['2', 0],
         },
       },
@@ -618,7 +779,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '6': {
         class_type: 'KSampler',
         inputs: {
-          seed,
+          seed: args.seed,
           steps: params.steps || 25,
           cfg: params.cfgScale || 7.5,
           sampler_name: 'dpmpp_2m',
@@ -653,35 +814,20 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         },
       },
     };
-
-    const outputs = await this.executeWorkflow(workflow, 600);
-    if (outputs.models.length === 0) {
-      throw new Error('ComfyUI did not return a 3D model file');
-    }
-
-    return {
-      modelFiles: outputs.models,
-      seeds: [seed],
-    };
   }
 
-  async imageTo3D(
-    modelId: string,
-    prompt: string,
-    negativePrompt: string | null,
-    referenceImage: string,
-    params: Model3DGenerationParams
-  ): Promise<{ modelFiles: string[]; seeds: number[] }> {
-    const model3D = await this.getModel3D(modelId);
-    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
+  /** Legacy generic image-to-3D template (reference image → VAEEncode → KSampler → Save3DModel). */
+  private trellisImageTo3DTemplate(
+    model3D: Model3DModel,
+    params: Model3DGenerationParams,
+    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string | null }
+  ): ComfyUIWorkflow {
     const format = params.format || model3D.defaultFormat || 'glb';
-    const uploadedFilename = await this.uploadImageToComfyUI(referenceImage);
-
-    const workflow: ComfyUIWorkflow = {
+    return {
       '1': {
         class_type: 'UNETLoader',
         inputs: {
-          unet_name: modelId,
+          unet_name: model3D.id,
           weight_dtype: 'default',
         },
       },
@@ -696,21 +842,21 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '3': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: prompt,
+          text: args.prompt,
           clip: ['2', 0],
         },
       },
       '4': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: negativePrompt || 'low quality, blurry, distorted, incomplete',
+          text: args.negativePrompt || 'low quality, blurry, distorted, incomplete',
           clip: ['2', 0],
         },
       },
       '5': {
         class_type: 'LoadImage',
         inputs: {
-          image: uploadedFilename,
+          image: args.uploadedImage ?? '',
         },
       },
       '6': {
@@ -723,7 +869,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '7': {
         class_type: 'KSampler',
         inputs: {
-          seed,
+          seed: args.seed,
           steps: params.steps || 25,
           cfg: params.cfgScale || 7.5,
           sampler_name: 'dpmpp_2m',
@@ -757,16 +903,6 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           texture_resolution: params.textureResolution || 1024,
         },
       },
-    };
-
-    const outputs = await this.executeWorkflow(workflow, 600);
-    if (outputs.models.length === 0) {
-      throw new Error('ComfyUI did not return a 3D model file');
-    }
-
-    return {
-      modelFiles: outputs.models,
-      seeds: [seed],
     };
   }
 
@@ -893,8 +1029,12 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
                 videos.push(...videoAssets.map((asset) => this.buildAssetUrl(asset)));
               }
 
-              // 3D model outputs — meshes and glbs
-              const modelAssets = [...(output.meshes || []), ...(output.glbs || [])];
+              // 3D model outputs — meshes, glbs, and the newer core `3d` key
+              const modelAssets = [
+                ...(output.meshes || []),
+                ...(output.glbs || []),
+                ...(output['3d'] || []),
+              ];
               if (modelAssets.length > 0) {
                 models.push(...modelAssets.map((asset) => this.buildAssetUrl(asset)));
               }

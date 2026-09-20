@@ -16,6 +16,7 @@ export function useModel3DGeneration() {
   const params = useModel3DStore((s) => s.params);
   const mode = useModel3DStore((s) => s.mode);
   const referenceImage = useModel3DStore((s) => s.referenceImage);
+  const selectedWorkflowId = useModel3DStore((s) => s.selectedWorkflowId);
   const isGenerating = useModel3DStore((s) => s.isGenerating);
   const setIsGenerating = useModel3DStore((s) => s.setIsGenerating);
   const addModels = useModel3DStore((s) => s.addModels);
@@ -32,7 +33,7 @@ export function useModel3DGeneration() {
         modelId: selectedModelId,
         prompt,
         negativePrompt: negativePrompt || null,
-        params,
+        params: { ...params, workflowId: selectedWorkflowId || undefined },
         referenceImage: mode === 'image-to-3d' ? referenceImage : null,
       });
       const newModels: GeneratedModel3D[] = result.modelFiles.map((url, index) => ({
@@ -55,7 +56,7 @@ export function useModel3DGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, isGenerating, selectedModelId, addModels, setSelectedModel, setViewMode, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedModelId, addModels, setSelectedModel, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }

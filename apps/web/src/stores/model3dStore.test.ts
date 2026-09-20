@@ -84,4 +84,66 @@ describe('useModel3DStore', () => {
     store.getState().toggleStar('x');
     expect(store.getState().isStarred('x')).toBe(false);
   });
+
+  describe('addExternalModel (Storage panel handoff)', () => {
+    it('registers the file as a history entry and selects it', () => {
+      const store = useModel3DStore;
+      store.getState().addExternalModel('http://localhost:3001/api/files/lofiaistudio/3d/a/mesh.glb', 'mesh.glb');
+
+      const [entry] = store.getState().models;
+      expect(entry.url).toContain('mesh.glb');
+      expect(entry.prompt).toBe('mesh.glb');
+      expect(entry.modelId).toBe('storage');
+      expect(store.getState().selectedModel?.id).toBe(entry.id);
+    });
+
+    it('derives the viewer format from the filename', () => {
+      const store = useModel3DStore;
+      store.getState().addExternalModel('/api/files/x/rig.ply', 'rig.ply');
+      expect(store.getState().models[0].params.format).toBe('ply');
+
+      // gltf is served by model-viewer through the same glb code path.
+      store.getState().addExternalModel('/api/files/x/scene.gltf', 'scene.gltf');
+      expect(store.getState().models[0].params.format).toBe('glb');
+
+      // Unknown/absent extensions keep the glb default rather than guessing.
+      store.getState().addExternalModel('/api/files/x/mystery', 'mystery');
+      expect(store.getState().models[0].params.format).toBe('glb');
+    });
+
+    it('focuses the existing entry instead of duplicating on re-open', () => {
+      const store = useModel3DStore;
+      const url = '/api/files/lofiaistudio/3d/b/mesh.glb';
+      store.getState().addExternalModel(url, 'mesh.glb');
+      const firstId = store.getState().models[0].id;
+
+      store.getState().addExternalModel(url, 'mesh.glb');
+
+      expect(store.getState().models).toHaveLength(1);
+      expect(store.getState().models[0].id).toBe(firstId);
+      expect(store.getState().selectedModel?.id).toBe(firstId);
+    });
+
+    it('keeps generated models alongside externally opened files', () => {
+      const store = useModel3DStore;
+      store.getState().addModels([makeModel('gen')]);
+      store.getState().addExternalModel('/api/files/x/extra.glb', 'extra.glb');
+
+      expect(store.getState().models.map((m) => m.modelId)).toEqual(['storage', 'trellis']);
+    });
+  });
+
+  describe('workflow selection', () => {
+    it('persists the selected workflow id so it survives a panel remount', () => {
+      const store = useModel3DStore;
+      store.getState().setSelectedWorkflowId('studio:3d_hunyuans3d');
+
+      expect(store.getState().selectedWorkflowId).toBe('studio:3d_hunyuans3d');
+      expect(localStorage.getItem('lofiaistudio.model3d.workflowId')).toBe('studio:3d_hunyuans3d');
+
+      // Clearing falls back to the runtime's built-in template.
+      store.getState().setSelectedWorkflowId('');
+      expect(localStorage.getItem('lofiaistudio.model3d.workflowId')).toBe('');
+    });
+  });
 });

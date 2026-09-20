@@ -9,7 +9,7 @@ export interface StorageFileInfo {
   modifiedAt: string;
   type: 'file' | 'directory';
   extension: string;
-  mimeCategory: 'image' | 'video' | 'audio' | 'json' | 'text' | 'other';
+  mimeCategory: 'image' | 'video' | 'audio' | 'model3d' | 'json' | 'text' | 'other';
 }
 
 export interface StorageSource {
@@ -19,7 +19,7 @@ export interface StorageSource {
   exists: boolean;
 }
 
-export type FileFilter = 'all' | 'image' | 'video' | 'audio' | 'json' | 'text';
+export type FileFilter = 'all' | 'image' | 'video' | 'audio' | 'model3d' | 'json' | 'text';
 
 interface StorageState {
   // Sources

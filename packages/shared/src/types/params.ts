@@ -59,5 +59,13 @@ export interface Model3DGenerationParams {
   batchSize?: number;
   guidanceScale?: number;
   octreeResolution?: number;
+  /** `VoxelToMesh.threshold` — iso-surface cutoff for Hunyuan3D meshes. */
+  meshThreshold?: number;
   denoisingStrength?: number;
+  /**
+   * A saved ComfyUI API-format workflow to execute instead of the runtime's
+   * built-in template (see `ComfyWorkflowLibrary` server-side). Generation
+   * params are injected into matching nodes by `class_type`.
+   */
+  workflowId?: string;
 }
