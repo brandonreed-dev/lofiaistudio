@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Download, X, Tag as TagIcon } from 'lucide-react';
-import { useVideoStore } from '@/stores/videoStore';
+import { Download, RotateCcw, X, Tag as TagIcon } from 'lucide-react';
+import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
 import { downloadVideo } from '../../hooks/useVideoDownloads';
 import { StarButton } from '../shared/StarButton';
 
 /** Detail sidebar for the selected history result. Owns the tag input state. */
-export function ResultDetail() {
+export function ResultDetail({ onLoadVideoConfig }: { onLoadVideoConfig: (video: GeneratedVideo) => void }) {
   const selectedResult = useVideoStore((s) => s.selectedResult);
   const setSelectedResult = useVideoStore((s) => s.setSelectedResult);
   const removeFromHistory = useVideoStore((s) => s.removeFromHistory);
@@ -35,6 +35,9 @@ export function ResultDetail() {
         <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{data.prompt}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <StarButton id={data.id} className="orch-btn xs" />
+          <button className="orch-btn xs" onClick={() => onLoadVideoConfig(data)}>
+            <RotateCcw size={12} />Reuse
+          </button>
           <button className="orch-btn xs" onClick={() => downloadVideo(data.url, `video-${data.id.slice(0, 8)}.mp4`)}>
             <Download size={12} />Download
           </button>

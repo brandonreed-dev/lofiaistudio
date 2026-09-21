@@ -239,9 +239,10 @@ export async function runStudioResponse(
     const prompt = promptFromRequest(request);
     const referenceImage = referenceImageFromRequest(request);
     const params = request.providerOptions?.localai?.video ?? {};
+    const negativePrompt = request.providerOptions?.localai?.negativePrompt ?? null;
     const result = referenceImage
-      ? await adapter.imageToVideo(match.model.id, prompt, referenceImage, params as VideoGenerationParams)
-      : await adapter.textToVideo(match.model.id, prompt, params as VideoGenerationParams);
+      ? await adapter.imageToVideo(match.model.id, prompt, negativePrompt, referenceImage, params as VideoGenerationParams)
+      : await adapter.textToVideo(match.model.id, prompt, params as VideoGenerationParams, negativePrompt);
 
     return responseBase(request, [
       {

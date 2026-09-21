@@ -1,8 +1,17 @@
-import { Film } from 'lucide-react';
-import { useVideoStore } from '@/stores/videoStore';
+import { Download, Film, RotateCcw } from 'lucide-react';
+import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
+import { downloadVideo } from '../../hooks/useVideoDownloads';
+import { StarButton } from '../shared/StarButton';
 
-/** Current-session results gallery (grid). Reads videos from the store. */
-export function ResultsGallery() {
+interface ResultsGalleryProps {
+  onLoadVideoConfig: (video: GeneratedVideo) => void;
+}
+
+/**
+ * Current-session results gallery (grid). Reads videos from the store; each
+ * tile can be starred, downloaded, or loaded back into the generator.
+ */
+export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
   const videos = useVideoStore((s) => s.videos);
   const setSelectedVideo = useVideoStore((s) => s.setSelectedVideo);
 
@@ -20,10 +29,29 @@ export function ResultsGallery() {
             {videos.map((video) => (
               <div
                 key={video.id}
-                style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-c)', cursor: 'pointer' }}
+                style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-c)', cursor: 'pointer' }}
                 onClick={() => setSelectedVideo(video)}
               >
                 <video src={video.url} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
+                <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4 }}>
+                  <StarButton id={video.id} className="orch-icon-btn" />
+                  <button
+                    className="orch-icon-btn"
+                    title="Load prompt/params into generator"
+                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
+                    onClick={(e) => { e.stopPropagation(); onLoadVideoConfig(video); }}
+                  >
+                    <RotateCcw size={12} />
+                  </button>
+                  <button
+                    className="orch-icon-btn"
+                    title="Download video"
+                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
+                    onClick={(e) => { e.stopPropagation(); downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`); }}
+                  >
+                    <Download size={12} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

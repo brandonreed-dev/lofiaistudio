@@ -15,6 +15,15 @@ import type { ComfyApiWorkflow } from './comfyWorkflowLibrary.js';
  * VAEDecode → SaveImage. Width/height/batch/seed/steps/cfg/sampler/scheduler
  * are injected by `class_type`; the image-to-image path swaps in
  * LoadImage → VAEEncode automatically at run time.
+ *
+ * `video_wan22_ti2v` is the Wan 2.2 TI2V-5B text/image-to-video graph:
+ * UNETLoader → CLIPLoader → VAELoader → ModelSamplingSD3 → CLIPTextEncode ×2 →
+ * Wan22ImageToVideoLatent → KSampler → VAEDecode → CreateVideo → SaveVideo.
+ * Width/height/frames/fps/seed/steps/cfg/sampler/scheduler/unet/clip/vae are
+ * injected by `class_type`; the image-to-video path wires `LoadImage` into
+ * `Wan22ImageToVideoLatent.start_image` at run time. The bundled unet/clip/vae
+ * names are placeholders — selecting this workflow always re-injects the
+ * chosen video model's own Wan dependencies.
  */
 export const DEFAULT_COMFY_WORKFLOWS: Array<{ name: string; workflow: ComfyApiWorkflow }> = [
   {
@@ -136,6 +145,93 @@ export const DEFAULT_COMFY_WORKFLOWS: Array<{ name: string; workflow: ComfyApiWo
         class_type: 'SaveImage',
         inputs: { filename_prefix: 'LoFi_AI_Studio', images: ['6', 0] },
         _meta: { title: 'Save Image' },
+      },
+    } as ComfyApiWorkflow,
+  },
+  {
+    name: 'video_wan22_ti2v',
+    workflow: {
+      '37': {
+        class_type: 'UNETLoader',
+        inputs: { unet_name: 'wan2.2_ti2v_5B_fp16.safetensors', weight_dtype: 'default' },
+        _meta: { title: 'Load Diffusion Model' },
+      },
+      '38': {
+        class_type: 'CLIPLoader',
+        inputs: {
+          clip_name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+          type: 'wan',
+          device: 'default',
+        },
+        _meta: { title: 'Load CLIP' },
+      },
+      '39': {
+        class_type: 'VAELoader',
+        inputs: { vae_name: 'wan_2.1_vae.safetensors' },
+        _meta: { title: 'Load VAE' },
+      },
+      '48': {
+        class_type: 'ModelSamplingSD3',
+        inputs: { shift: 8, model: ['37', 0] },
+        _meta: { title: 'ModelSamplingSD3' },
+      },
+      '6': {
+        class_type: 'CLIPTextEncode',
+        inputs: { text: 'a cinematic shot of a scenic landscape', clip: ['38', 0] },
+        _meta: { title: 'CLIP Text Encode (Prompt)' },
+      },
+      '7': {
+        class_type: 'CLIPTextEncode',
+        inputs: { text: 'blurry, low quality, static frame', clip: ['38', 0] },
+        _meta: { title: 'CLIP Text Encode (Negative)' },
+      },
+      '55': {
+        class_type: 'Wan22ImageToVideoLatent',
+        inputs: {
+          width: 768,
+          height: 512,
+          length: 81,
+          batch_size: 1,
+          vae: ['39', 0],
+        },
+        _meta: { title: 'Wan22ImageToVideoLatent' },
+      },
+      '3': {
+        class_type: 'KSampler',
+        inputs: {
+          seed: 42,
+          steps: 15,
+          cfg: 5,
+          sampler_name: 'uni_pc',
+          scheduler: 'simple',
+          denoise: 1,
+          model: ['48', 0],
+          positive: ['6', 0],
+          negative: ['7', 0],
+          latent_image: ['55', 0],
+        },
+        _meta: { title: 'KSampler' },
+      },
+      '8': {
+        class_type: 'VAEDecode',
+        inputs: { samples: ['3', 0], vae: ['39', 0] },
+        _meta: { title: 'VAE Decode' },
+      },
+      '57': {
+        class_type: 'CreateVideo',
+        inputs: { fps: 20, images: ['8', 0] },
+        _meta: { title: 'Create Video' },
+      },
+      '58': {
+        class_type: 'SaveVideo',
+        inputs: {
+          filename_prefix: 'video/LoFi_AI_Studio',
+          format: 'auto',
+          codec: 'auto',
+          'video-preview': '',
+          video: ['57', 0],
+        },
+        _meta: { title: 'Save Video' },
       },
     } as ComfyApiWorkflow,
   },

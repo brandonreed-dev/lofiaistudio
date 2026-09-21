@@ -18,6 +18,8 @@ import {
 import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
 import { persistModel3DOutputs } from '../services/model3dOutputs.js';
 import { persistImageOutputs } from '../services/imageOutputs.js';
+import { persistVideoOutputs } from '../services/videoOutputs.js';
+import { classifyComfyOutputs } from '../services/comfyOutputs.js';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ComfyUINode {
@@ -118,6 +120,13 @@ type ComfyVideoParams = VideoGenerationParams & {
   width?: number;
   height?: number;
 };
+
+/**
+ * Negative prompt the bundled Wan template falls back to when the panel sends
+ * nothing — the same guardrail list the previous hardcoded graph used.
+ */
+const WAN_DEFAULT_NEGATIVE_PROMPT =
+  'oversaturated, overexposed, static frame, blurry details, subtitles, style transfer, painting, illustration, frozen image, dull scene, worst quality, low quality, jpeg artifacts, ugly, deformed, extra fingers, bad hands, bad face, malformed limbs, fused fingers, chaotic background, duplicate people, walking backward';
 
 export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, VideoAdapter, Model3DAdapter {
   readonly type = 'comfyui' as const;
@@ -570,19 +579,153 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   async textToVideo(
     modelId: string,
     prompt: string,
+    params: VideoGenerationParams,
+    negativePrompt: string | null = null
+  ): Promise<{ videoFile: string; duration: number; frames: number }> {
+    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
+
+    const { workflow, frames, fps } = await this.buildVideoWorkflow(modelId, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage: null,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 900);
+    if (outputs.videos.length === 0) {
+      throw new Error('ComfyUI did not return a video file');
+    }
+
+    return {
+      videoFile: (await persistVideoOutputs([outputs.videos[0]], { seed }))[0],
+      duration: frames / fps,
+      frames,
+    };
+  }
+
+  async imageToVideo(
+    modelId: string,
+    prompt: string,
+    negativePrompt: string | null,
+    referenceImage: string,
     params: VideoGenerationParams
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
+    const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
+    const uploadedImage = await this.uploadImageToComfyUI(referenceImage);
+
+    const { workflow, frames, fps } = await this.buildVideoWorkflow(modelId, params, {
+      seed,
+      prompt,
+      negativePrompt,
+      uploadedImage,
+    });
+
+    const outputs = await this.executeWorkflow(workflow, 900);
+    if (outputs.videos.length === 0) {
+      throw new Error('ComfyUI did not return a video file');
+    }
+
+    return {
+      videoFile: (await persistVideoOutputs([outputs.videos[0]], { seed }))[0],
+      duration: frames / fps,
+      frames,
+    };
+  }
+
+  /**
+   * Builds the API-format workflow for a video generation run:
+   *  1. `params.workflowId` — a saved Studio/ComfyUI workflow (generation
+   *     values injected by node `class_type`).
+   *  2. The bundled Wan 2.2 TI2V template otherwise, which serves both
+   *     text-to-video and image-to-video: the reference image is wired into
+   *     `Wan22ImageToVideoLatent.start_image`.
+   */
+  private async buildVideoWorkflow(
+    modelId: string,
+    params: VideoGenerationParams,
+    args: {
+      seed: number;
+      prompt: string;
+      negativePrompt: string | null;
+      uploadedImage: string | null;
+    }
+  ): Promise<{ workflow: ComfyUIWorkflow; frames: number; fps: number }> {
     const videoParams = params as ComfyVideoParams;
     const videoModel = await this.getVideoModel(modelId);
-    const seed = videoParams.seed ?? Math.floor(Math.random() * 2147483647);
     const frames = videoParams.frames || 81;
     const fps = videoParams.fps || videoModel.defaultFps || 20;
+    const clipName = String(videoModel.metadata?.clipName || '');
+    const vaeName = String(videoModel.metadata?.vaeName || '');
 
-    const workflow: ComfyUIWorkflow = {
+    if (params.workflowId) {
+      const base = comfyWorkflowLibrary.readWorkflow(params.workflowId);
+      const workflow = JSON.parse(JSON.stringify(base)) as ComfyUIWorkflow;
+      return {
+        workflow: applyWorkflowOverrides(workflow, {
+          checkpoint: modelId,
+          imageFilename: args.uploadedImage ?? undefined,
+          seed: args.seed,
+          steps: videoParams.steps,
+          cfgScale: videoParams.cfgScale,
+          sampler: videoParams.sampler,
+          scheduler: videoParams.scheduler,
+          width: videoParams.width,
+          height: videoParams.height,
+          frames,
+          fps,
+          clipName,
+          vaeName,
+          prompt: args.prompt,
+          negativePrompt: args.negativePrompt,
+        }),
+        frames,
+        fps,
+      };
+    }
+
+    const templateArgs = {
+      seed: args.seed,
+      prompt: args.prompt,
+      negativePrompt: args.negativePrompt,
+      frames,
+      fps,
+      clipName,
+      vaeName,
+      unetName: modelId,
+    };
+    return {
+      workflow: args.uploadedImage
+        ? this.wanImageToVideoTemplate(videoParams, templateArgs, args.uploadedImage)
+        : this.wanTextToVideoTemplate(videoParams, templateArgs),
+      frames,
+      fps,
+    };
+  }
+
+  /**
+   * Legacy generic text-to-video template (Wan 2.2 TI2V-5B graph). The model's
+   * own UMT5 CLIP and Wan VAE come from the model metadata, so the selected
+   * video model only has to supply the UNET.
+   */
+  private wanTextToVideoTemplate(
+    videoParams: ComfyVideoParams,
+    args: {
+      seed: number;
+      prompt: string;
+      negativePrompt: string | null;
+      frames: number;
+      fps: number;
+      clipName: string;
+      vaeName: string;
+      /** Selected video model — becomes the `UNETLoader.unet_name`. */
+      unetName: string;
+    }
+  ): ComfyUIWorkflow {
+    return {
       '3': {
         class_type: 'KSampler',
         inputs: {
-          seed,
+          seed: args.seed,
           steps: videoParams.steps || 15,
           cfg: videoParams.cfgScale || 5,
           sampler_name: videoParams.sampler || 'uni_pc',
@@ -597,15 +740,14 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '6': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text: prompt,
+          text: args.prompt,
           clip: ['38', 0],
         },
       },
       '7': {
         class_type: 'CLIPTextEncode',
         inputs: {
-          text:
-            'oversaturated, overexposed, static frame, blurry details, subtitles, style transfer, painting, illustration, frozen image, dull scene, worst quality, low quality, jpeg artifacts, ugly, deformed, extra fingers, bad hands, bad face, malformed limbs, fused fingers, chaotic background, duplicate people, walking backward',
+          text: args.negativePrompt || WAN_DEFAULT_NEGATIVE_PROMPT,
           clip: ['38', 0],
         },
       },
@@ -619,14 +761,14 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '37': {
         class_type: 'UNETLoader',
         inputs: {
-          unet_name: modelId,
+          unet_name: args.unetName,
           weight_dtype: 'default',
         },
       },
       '38': {
         class_type: 'CLIPLoader',
         inputs: {
-          clip_name: String(videoModel.metadata?.clipName || ''),
+          clip_name: args.clipName,
           type: 'wan',
           device: 'default',
         },
@@ -634,7 +776,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '39': {
         class_type: 'VAELoader',
         inputs: {
-          vae_name: String(videoModel.metadata?.vaeName || ''),
+          vae_name: args.vaeName,
         },
       },
       '48': {
@@ -649,7 +791,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         inputs: {
           width: videoParams.width || 768,
           height: videoParams.height || 512,
-          length: frames,
+          length: args.frames,
           batch_size: 1,
           vae: ['39', 0],
         },
@@ -657,7 +799,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       '57': {
         class_type: 'CreateVideo',
         inputs: {
-          fps,
+          fps: args.fps,
           images: ['8', 0],
         },
       },
@@ -672,28 +814,41 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         },
       },
     };
-
-    const outputs = await this.executeWorkflow(workflow, 900);
-    if (outputs.videos.length === 0) {
-      throw new Error('ComfyUI did not return a video file');
-    }
-
-    return {
-      videoFile: outputs.videos[0],
-      duration: frames / fps,
-      frames,
-    };
   }
 
-  async imageToVideo(
-    _modelId: string,
-    _prompt: string,
-    _referenceImage: string,
-    _params: VideoGenerationParams
-  ): Promise<{ videoFile: string; duration: number; frames: number }> {
-    throw new Error(
-      'Image-to-video is not wired yet for the current Wan workflow. Add a validated ComfyUI reference-image graph to enable it.'
-    );
+  /**
+   * Bundled Wan 2.2 TI2V-5B graph for image-to-video. Identical to the
+   * text-to-video template except the uploaded reference image is wired into
+   * `Wan22ImageToVideoLatent.start_image`, which ComfyUI encodes into the first
+   * frames of the latent and masks as "preserve".
+   */
+  private wanImageToVideoTemplate(
+    videoParams: ComfyVideoParams,
+    args: {
+      seed: number;
+      prompt: string;
+      negativePrompt: string | null;
+      frames: number;
+      fps: number;
+      clipName: string;
+      vaeName: string;
+      /** Selected video model — becomes the `UNETLoader.unet_name`. */
+      unetName: string;
+    },
+    uploadedImage: string
+  ): ComfyUIWorkflow {
+    const workflow = this.wanTextToVideoTemplate(videoParams, args);
+    const latent = workflow['55'];
+    if (latent) {
+      // `2` is unused by the text-to-video graph, so the reference-image node
+      // can be added without renumbering anything.
+      workflow['2'] = {
+        class_type: 'LoadImage',
+        inputs: { image: uploadedImage },
+      };
+      latent.inputs.start_image = ['2', 0];
+    }
+    return workflow;
   }
 
   async textTo3D(
@@ -1100,30 +1255,14 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           const promptHistory = history[promptId];
 
           if (promptHistory?.outputs) {
-            const images: string[] = [];
-            const videos: string[] = [];
-            const models: string[] = [];
-
-            for (const output of Object.values(promptHistory.outputs)) {
-              if (output.images) {
-                images.push(...output.images.map((asset) => this.buildAssetUrl(asset)));
-              }
-
-              const videoAssets = [...(output.videos || []), ...(output.gifs || [])];
-              if (videoAssets.length > 0) {
-                videos.push(...videoAssets.map((asset) => this.buildAssetUrl(asset)));
-              }
-
-              // 3D model outputs — meshes, glbs, and the newer core `3d` key
-              const modelAssets = [
-                ...(output.meshes || []),
-                ...(output.glbs || []),
-                ...(output['3d'] || []),
-              ];
-              if (modelAssets.length > 0) {
-                models.push(...modelAssets.map((asset) => this.buildAssetUrl(asset)));
-              }
-            }
+            // Classification lives in `comfyOutputs` because ComfyUI reports
+            // core video nodes (`SaveVideo`/`SaveWEBM` → `ui.PreviewVideo`)
+            // under the `images` key with an `animated` flag, so the extension
+            // is what actually separates a clip from a still.
+            const classified = classifyComfyOutputs(Object.values(promptHistory.outputs));
+            const images = classified.images.map((asset) => this.buildAssetUrl(asset));
+            const videos = classified.videos.map((asset) => this.buildAssetUrl(asset));
+            const models = classified.models.map((asset) => this.buildAssetUrl(asset));
 
             if (images.length > 0 || videos.length > 0 || models.length > 0) {
               return { images, videos, models };

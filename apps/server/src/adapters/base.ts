@@ -102,13 +102,16 @@ export interface VideoAdapter extends RuntimeAdapter {
   textToVideo(
     modelId: string,
     prompt: string,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
+    /** Optional negative prompt; runtimes without one ignore it. */
+    negativePrompt?: string | null
   ): Promise<{ videoFile: string; duration: number; frames: number }>;
-  
+
   // Image-to-video generation
   imageToVideo(
     modelId: string,
     prompt: string,
+    negativePrompt: string | null,
     referenceImage: string,
     params: VideoGenerationParams
   ): Promise<{ videoFile: string; duration: number; frames: number }>;

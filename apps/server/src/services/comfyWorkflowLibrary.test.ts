@@ -54,6 +54,16 @@ describe('ComfyWorkflowLibrary', () => {
     expect(readFileSync(join(studioDir, 'image_sdxl_base.json'), 'utf-8')).toContain('EmptyLatentImage');
   });
 
+  it('seeds the bundled Wan 2.2 video workflow into the Studio dir on first list', () => {
+    const library = new ComfyWorkflowLibrary({ studioDir, comfyWorkflowsDir: comfyDir });
+    const workflows = library.listWorkflows();
+
+    expect(workflows.some((w) => w.name === 'video_wan22_ti2v' && w.source === 'studio')).toBe(true);
+    const seeded = readFileSync(join(studioDir, 'video_wan22_ti2v.json'), 'utf-8');
+    expect(seeded).toContain('Wan22ImageToVideoLatent');
+    expect(seeded).toContain('SaveVideo');
+  });
+
   it('lists ComfyUI-native workflows and skips unparsable files', () => {
     mkdirSync(comfyDir, { recursive: true });
     writeFileSync(join(comfyDir, 'my_workflow.json'), JSON.stringify(API_WORKFLOW));
@@ -276,5 +286,56 @@ describe('applyWorkflowOverrides', () => {
     };
     const result = applyWorkflowOverrides(workflow, { denoise: 0.55 });
     expect(result['6'].inputs.strength).toBe(0.55);
+  });
+
+  it('injects frames, size, fps, and Wan dependencies into video graphs', () => {
+    const workflow: ComfyApiWorkflow = {
+      '37': { class_type: 'UNETLoader', inputs: { unet_name: 'old.safetensors', weight_dtype: 'default' } },
+      '38': { class_type: 'CLIPLoader', inputs: { clip_name: 'old_clip.safetensors', type: 'wan', device: 'default' } },
+      '39': { class_type: 'VAELoader', inputs: { vae_name: 'old_vae.safetensors' } },
+      '48': { class_type: 'ModelSamplingSD3', inputs: { shift: 8, model: ['37', 0] } },
+      '55': { class_type: 'Wan22ImageToVideoLatent', inputs: { width: 768, height: 512, length: 81, batch_size: 1, vae: ['39', 0] } },
+      '57': { class_type: 'CreateVideo', inputs: { fps: 20, images: ['8', 0] } },
+    };
+
+    const result = applyWorkflowOverrides(workflow, {
+      checkpoint: 'wan2.2_ti2v_5B_fp16.safetensors',
+      clipName: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+      vaeName: 'wan_2.1_vae.safetensors',
+      width: 1280,
+      height: 704,
+      frames: 121,
+      fps: 24,
+      shift: 5,
+    });
+
+    expect(result['37'].inputs.unet_name).toBe('wan2.2_ti2v_5B_fp16.safetensors');
+    expect(result['38'].inputs.clip_name).toBe('umt5_xxl_fp8_e4m3fn_scaled.safetensors');
+    expect(result['39'].inputs.vae_name).toBe('wan_2.1_vae.safetensors');
+    expect(result['48'].inputs.shift).toBe(5);
+    expect(result['55'].inputs.width).toBe(1280);
+    expect(result['55'].inputs.height).toBe(704);
+    expect(result['55'].inputs.length).toBe(121);
+    expect(result['55'].inputs.batch_size).toBe(1);
+    expect(result['57'].inputs.fps).toBe(24);
+    // Linked latent inputs are left alone.
+    expect(result['55'].inputs.vae).toEqual(['39', 0]);
+  });
+
+  it('supports VHS_VideoCombine frame_rate and leaves undeclared video inputs alone', () => {
+    const workflow: ComfyApiWorkflow = {
+      '11': { class_type: 'VHS_VideoCombine', inputs: { frame_rate: 8, images: ['8', 0] } },
+      '55': { class_type: 'EmptyLatentVideo', inputs: { width: 512, height: 512, length: 25, batch_size: 1 } },
+      '90': { class_type: 'WanImageToVideo', inputs: { positive: ['6', 0], negative: ['7', 0], vae: ['39', 0] } },
+    };
+
+    const result = applyWorkflowOverrides(workflow, { fps: 30, frames: 49, width: 832, height: 480 });
+
+    expect(result['11'].inputs.frame_rate).toBe(30);
+    expect(result['11'].inputs.images).toEqual(['8', 0]);
+    expect(result['55'].inputs.length).toBe(49);
+    expect(result['55'].inputs.width).toBe(832);
+    // `WanImageToVideo` declares no width/height/length widgets here.
+    expect(result['90'].inputs).toEqual({ positive: ['6', 0], negative: ['7', 0], vae: ['39', 0] });
   });
 });

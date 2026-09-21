@@ -45,6 +45,12 @@ export interface VideoGenerationParams {
   frames?: number;
   fps?: number;
   seed?: number;
+  /**
+   * A saved ComfyUI API-format workflow to execute instead of the runtime's
+   * built-in Wan template (see `ComfyWorkflowLibrary` server-side). Generation
+   * params are injected into matching nodes by `class_type`.
+   */
+  workflowId?: string;
 }
 
 export interface AudioParams {

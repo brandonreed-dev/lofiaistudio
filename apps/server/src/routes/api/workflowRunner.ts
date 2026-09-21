@@ -206,14 +206,19 @@ export function createWorkflowServices(
             continue;
           }
           const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-          output[node.id] = await match.adapter.textToVideo(match.model.id, prompt, {
-            frames: Number(node.config.frames ?? 16),
-            fps: Number(node.config.fps ?? 20),
-            steps: Number(node.config.steps ?? 15),
-            cfgScale: Number(node.config.cfgScale ?? 5),
-            width: Number(node.config.width ?? 768),
-            height: Number(node.config.height ?? 512),
-          });
+          output[node.id] = await match.adapter.textToVideo(
+            match.model.id,
+            prompt,
+            {
+              frames: Number(node.config.frames ?? 16),
+              fps: Number(node.config.fps ?? 20),
+              steps: Number(node.config.steps ?? 15),
+              cfgScale: Number(node.config.cfgScale ?? 5),
+              width: Number(node.config.width ?? 768),
+              height: Number(node.config.height ?? 512),
+            },
+            typeof node.config.negativePrompt === 'string' ? node.config.negativePrompt : null,
+          );
         } else if (node.type === 'model.audio.tts') {
           const models: Model[] = [];
           for (const adapter of adapterRegistry.getAll()) {

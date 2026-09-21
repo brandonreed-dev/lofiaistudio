@@ -8,17 +8,21 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 /**
  * Video generation action. All network I/O goes through
  * `lib/services/videoService` (JSON contract, includes the selected video
- * model — which the previous implementation never sent). `isGenerating`
- * lives in the store.
+ * model and ComfyUI workflow). `isGenerating` lives in the store; the selected
+ * model comes from `useModelStore.selectedModel['video']`.
  */
 export function useVideoGeneration() {
   const prompt = useVideoStore((s) => s.prompt);
   const negativePrompt = useVideoStore((s) => s.negativePrompt);
   const params = useVideoStore((s) => s.params);
+  const mode = useVideoStore((s) => s.mode);
+  const referenceImage = useVideoStore((s) => s.referenceImage);
+  const selectedWorkflowId = useVideoStore((s) => s.selectedWorkflowId);
   const isGenerating = useVideoStore((s) => s.isGenerating);
   const setIsGenerating = useVideoStore((s) => s.setIsGenerating);
   const addVideo = useVideoStore((s) => s.addVideo);
   const setPrompt = useVideoStore((s) => s.setPrompt);
+  const setViewMode = useVideoStore((s) => s.setViewMode);
   const selectedVideoModel = useModelStore((s) => s.selectedModel.video);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
@@ -30,7 +34,8 @@ export function useVideoGeneration() {
         modelId: selectedVideoModel,
         prompt,
         negativePrompt: negativePrompt || null,
-        params,
+        params: { ...params, workflowId: selectedWorkflowId || undefined },
+        referenceImage: mode === 'image-to-video' ? referenceImage : null,
       });
       addVideo({
         id: crypto.randomUUID(),
@@ -43,6 +48,8 @@ export function useVideoGeneration() {
         timestamp: new Date(),
         frames: result.frames || 0,
       });
+      setViewMode('grid');
+      pushToast(`Generated a ${result.frames || 0}-frame video${result.duration ? ` (${result.duration.toFixed(1)}s)` : ''}.`);
       setPrompt('');
     } catch (error) {
       console.error('Video generation error:', error);
@@ -54,7 +61,7 @@ export function useVideoGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, isGenerating, selectedVideoModel, addVideo, setPrompt, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedVideoModel, addVideo, setPrompt, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }

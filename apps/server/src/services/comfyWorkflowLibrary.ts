@@ -5,7 +5,8 @@ import { resolveComfyUIUserWorkflowsDir } from './comfyuiPaths.js';
 import { DEFAULT_COMFY_WORKFLOWS } from './comfyDefaultWorkflows.js';
 
 /**
- * Library of saved ComfyUI workflows usable for 3D generation.
+ * Library of saved ComfyUI workflows usable for image, video, and 3D
+ * generation.
  *
  * Two sources are scanned:
  *  - Studio-managed: `<configDir>/workflows/comfyui/` — survives ComfyUI
@@ -19,8 +20,8 @@ import { DEFAULT_COMFY_WORKFLOWS } from './comfyDefaultWorkflows.js';
  * accepted — UI graphs are converted to API format on read (best effort).
  *
  * Generation params are injected into a workflow by matching node
- * `class_type` (never node ids), so any ComfyUI 3D workflow works without
- * modifications.
+ * `class_type` (never node ids), so any ComfyUI image/video/3D workflow works
+ * without modifications.
  */
 
 /** ComfyUI `/prompt` format: node id → { class_type, inputs }. */
@@ -79,6 +80,16 @@ export interface ComfyWorkflowOverrides {
   batchSize?: number;
   /** Denoise strength for the img2img path (`KSampler.denoise` / `VAEEncode`). */
   denoise?: number;
+  /** Frame count for video latent nodes (`Wan22ImageToVideoLatent.length`, …). */
+  frames?: number;
+  /** Frame rate for video output nodes (`CreateVideo.fps`, `VHS_VideoCombine.frame_rate`). */
+  fps?: number;
+  /** Text-encoder filename for `CLIPLoader` nodes (Wan's UMT5). */
+  clipName?: string;
+  /** VAE filename for `VAELoader` nodes. */
+  vaeName?: string;
+  /** Model-sampling shift for `ModelSamplingSD3`/`ModelSamplingAuraFlow` nodes. */
+  shift?: number;
   /**
    * Hunyuan3D mesh density. Drives `VAEDecodeHunyuan3D.octree_resolution`
    * only — deliberately *not* `EmptyLatentHunyuan3Dv2.resolution`, which is
@@ -180,6 +191,26 @@ const CHECKPOINT_LOADER_CLASSES = new Set([
 ]);
 
 /**
+ * Writes a generation value into a node's declared widget input.
+ *
+ * Only touches inputs the node already declares (`undefined` = not a widget for
+ * this node) and skips linked inputs (arrays) so a custom graph's own wiring
+ * survives injection. Used by the video cases, whose node packs vary far more
+ * than the image/3D ones; the older image/3D cases keep their unconditional
+ * writes for backwards compatibility.
+ */
+function setWidget(
+  node: ComfyApiWorkflow[string],
+  key: string,
+  value: number | string | undefined,
+): void {
+  if (value === undefined) return;
+  const current = node.inputs[key];
+  if (current === undefined || Array.isArray(current)) return;
+  node.inputs[key] = value;
+}
+
+/**
  * Injects generation values into an API-format workflow, matching nodes by
  * `class_type` so any ComfyUI 3D workflow works. Only known inputs are
  * touched; everything else (including unknown custom nodes) is preserved.
@@ -254,6 +285,52 @@ export function applyWorkflowOverrides(
         if (overrides.meshThreshold !== undefined) {
           node.inputs.threshold = overrides.meshThreshold;
         }
+        break;
+      }
+      // ── Video nodes (Wan / Mochi / VHS-style graphs) ──────────────────
+      case 'Wan22ImageToVideoLatent':
+      case 'WanImageToVideo':
+      case 'WanFunInpaintToVideo':
+      case 'EmptyHunyuanLatentVideo':
+      case 'EmptyLatentVideo':
+      case 'EmptyMochiLatentVideo': {
+        // `length` is the frame count for every video latent node. Width/height
+        // are injected only when the node declares them as widgets.
+        setWidget(node, 'width', overrides.width);
+        setWidget(node, 'height', overrides.height);
+        setWidget(node, 'length', overrides.frames);
+        setWidget(node, 'batch_size', overrides.batchSize);
+        break;
+      }
+      case 'CreateVideo': {
+        setWidget(node, 'fps', overrides.fps);
+        break;
+      }
+      case 'SaveWEBM': {
+        setWidget(node, 'fps', overrides.fps);
+        break;
+      }
+      case 'VHS_VideoCombine': {
+        // Frame rate is named `frame_rate` here; the frame count is optional
+        // (older versions use `frame_count`, newer ones `length`).
+        setWidget(node, 'frame_rate', overrides.fps);
+        setWidget(node, 'frame_count', overrides.frames);
+        setWidget(node, 'length', overrides.frames);
+        break;
+      }
+      case 'CLIPLoader':
+      case 'CLIPLoaderGGUF': {
+        setWidget(node, 'clip_name', overrides.clipName);
+        break;
+      }
+      case 'VAELoader': {
+        setWidget(node, 'vae_name', overrides.vaeName);
+        break;
+      }
+      case 'ModelSamplingSD3':
+      case 'ModelSamplingAuraFlow':
+      case 'ModelSamplingFlux': {
+        setWidget(node, 'shift', overrides.shift);
         break;
       }
       default: {

@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
-import { useVideoStore } from '@/stores/videoStore';
+import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { filterAndSortVideoHistory } from '../../videoHistoryFilter';
 import { HistoryToolbar } from './HistoryToolbar';
 import { HistoryRow } from './HistoryRow';
 import { ResultDetail } from './ResultDetail';
 
-/** History tab layout orchestrator. All state comes from the store or local parts. */
-export function VideoHistoryTab() {
+/** History tab: generation history list + detail sidebar. */
+export function VideoHistoryTab({ onLoadVideoConfig }: { onLoadVideoConfig: (video: GeneratedVideo) => void }) {
   const history = useVideoStore((s) => s.history);
   const isStarred = useVideoStore((s) => s.isStarred);
   const getTags = useVideoStore((s) => s.getTags);
@@ -16,6 +17,7 @@ export function VideoHistoryTab() {
   const selectedResult = useVideoStore((s) => s.selectedResult);
   const setSelectedResult = useVideoStore((s) => s.setSelectedResult);
   const clearHistory = useVideoStore((s) => s.clearHistory);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const filteredAndSortedHistory = useMemo(
     () => filterAndSortVideoHistory(history, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
@@ -25,6 +27,7 @@ export function VideoHistoryTab() {
   const handleClearAll = () => {
     clearHistory();
     setSelectedResult(null);
+    pushToast('Video history cleared');
   };
 
   return (
@@ -45,7 +48,7 @@ export function VideoHistoryTab() {
           ))}
         </div>
       </div>
-      <ResultDetail />
+      <ResultDetail onLoadVideoConfig={onLoadVideoConfig} />
     </div>
   );
 }

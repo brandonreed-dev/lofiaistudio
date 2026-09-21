@@ -128,6 +128,7 @@ export function imageToResponseRequest(input: {
 export function videoToResponseRequest(input: {
   modelId: string;
   prompt: string;
+  negativePrompt?: string | null;
   referenceImage?: string;
   params?: VideoGenerationParams;
   runtime?: RuntimeType;
@@ -154,6 +155,7 @@ export function videoToResponseRequest(input: {
         modality: 'video',
         runtime: input.runtime,
         operation: input.referenceImage ? 'image-to-video' : 'text-to-video',
+        negativePrompt: input.negativePrompt,
         referenceImage: input.referenceImage,
         video: input.params,
       },
