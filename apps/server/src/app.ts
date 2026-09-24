@@ -33,6 +33,8 @@ export function createApp() {
     // Leave undefined to use adapter defaults; only override when explicitly provided.
     ...(process.env.OLLAMA_ENDPOINT ? { ollamaEndpoint: process.env.OLLAMA_ENDPOINT } : {}),
     ...(process.env.COMFYUI_ENDPOINT ? { comfyuiEndpoint: process.env.COMFYUI_ENDPOINT } : {}),
+    ...(process.env.UNSLOTH_ENDPOINT ? { unslothEndpoint: process.env.UNSLOTH_ENDPOINT } : {}),
+    ...(process.env.UNSLOTH_API_KEY ? { unslothApiKey: process.env.UNSLOTH_API_KEY } : {}),
     ...(process.env.QWEN3_AUDIO_ENDPOINT ? { qwen3AudioEndpoint: process.env.QWEN3_AUDIO_ENDPOINT } : {}),
   });
 

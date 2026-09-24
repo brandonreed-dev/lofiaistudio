@@ -24,6 +24,7 @@ export function useImageGeneration() {
   const setSelectedHistoryImage = useImageStore((s) => s.setSelectedHistoryImage);
   const setViewMode = useImageStore((s) => s.setViewMode);
   const selectedImageModel = useModelStore((s) => s.selectedModel.image);
+  const selectedProvider = useModelStore((s) => s.selectedProvider.image);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const generate = useCallback(async () => {
@@ -34,12 +35,16 @@ export function useImageGeneration() {
     }
     setIsGenerating(true);
     try {
+      // Saved ComfyUI workflows only apply to ComfyUI; other runtimes run
+      // their own built-in graph.
+      const workflowId = selectedProvider === 'comfyui' ? selectedWorkflowId || undefined : undefined;
       const result = await generateImage({
         modelId: selectedImageModel,
         prompt,
         negativePrompt: negativePrompt || null,
-        params: { ...params, workflowId: selectedWorkflowId || undefined },
+        params: { ...params, workflowId },
         referenceImage: mode === 'image-to-image' ? referenceImage : null,
+        provider: selectedProvider,
       });
       const urls = result.images;
       const seeds = result.seeds ?? [];
@@ -64,12 +69,12 @@ export function useImageGeneration() {
       pushToast(
         error instanceof ApiError
           ? error.message
-          : 'Failed to generate image. Make sure ComfyUI is running.'
+          : `Failed to generate image. Make sure the ${selectedProvider ?? 'selected'} runtime is running.`
       );
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, selectedProvider, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }

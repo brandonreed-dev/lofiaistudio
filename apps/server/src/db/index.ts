@@ -297,6 +297,8 @@ export function initializeDatabase(): void {
     runtimes: {
       ollama: 'http://localhost:11434',
       comfyui: 'http://localhost:8188',
+      unsloth: 'http://localhost:8888',
+      unslothApiKey: '',
       qwen3Audio: 'http://localhost:8001',
       a1111: 'http://localhost:7860',
     },

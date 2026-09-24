@@ -48,14 +48,17 @@ export async function generateVideo(options: {
   negativePrompt?: string | null;
   params: VideoGenerationParams;
   referenceImage?: string | null;
+  /** Provider/runtime that owns `modelId` (e.g. 'comfyui', 'unsloth'). */
+  provider?: string | null;
 }): Promise<VideoGenerationResult> {
-  const { modelId, prompt, negativePrompt, params, referenceImage } = options;
+  const { modelId, prompt, negativePrompt, params, referenceImage, provider } = options;
   const body: Record<string, unknown> = {
     modelId,
     prompt,
     negativePrompt: negativePrompt || null,
     params,
   };
+  if (provider) body.runtime = provider;
   if (referenceImage) body.referenceImage = referenceImage;
 
   return api<VideoGenerationResult>(referenceImage ? '/api/video/image-to-video' : '/api/video/text-to-video', {

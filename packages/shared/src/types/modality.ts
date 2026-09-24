@@ -50,6 +50,7 @@ export type RuntimeType =
   | 'llama-cpp'
   | 'transformers'
   | 'comfyui'
+  | 'unsloth'
   | 'a1111'
   | 'qwen3-asr'
   | 'qwen3-tts'

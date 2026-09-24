@@ -10,7 +10,7 @@ export function SettingsPanel() {
   const { pushToast } = useOrchestrationStore();
   const { theme: appTheme, setTheme: setAppTheme } = useAppStore();
 
-  const [runtimes, setRuntimes] = useState({ ollama: '', comfyui: '', qwen3Audio: '', a1111: '' });
+  const [runtimes, setRuntimes] = useState({ ollama: '', comfyui: '', unsloth: '', unslothApiKey: '', qwen3Audio: '', a1111: '' });
   const [theme, setLocalTheme] = useState<'light' | 'dark' | 'system'>('system');
   const [textParams, setTextParams] = useState({ temperature: 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.1, maxTokens: 2048 });
   const [imageParams, setImageParams] = useState({ steps: 20, cfgScale: 7.5, sampler: 'euler', scheduler: 'normal', width: 512, height: 512, batchSize: 1 });
@@ -29,6 +29,8 @@ export function SettingsPanel() {
       setRuntimes({
         ollama: settings.runtimes?.ollama ?? 'http://localhost:11434',
         comfyui: settings.runtimes?.comfyui ?? 'http://localhost:8188',
+        unsloth: settings.runtimes?.unsloth ?? 'http://localhost:8888',
+        unslothApiKey: settings.runtimes?.unslothApiKey ?? '',
         qwen3Audio: settings.runtimes?.qwen3Audio ?? 'http://localhost:8001',
         a1111: settings.runtimes?.a1111 ?? 'http://localhost:7860',
       });
@@ -127,7 +129,13 @@ export function SettingsPanel() {
     setTesting(runtime);
     setTestResults((prev) => ({ ...prev, [runtime]: null }));
     try {
-      const res = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(5000) });
+      // Unsloth has no probe path at its root and requires its bearer key:
+      // hit the OpenAI-compatible model list instead.
+      const target = runtime === 'unsloth' ? `${url.replace(/\/+$/, '')}/v1/models` : url;
+      const headers = runtime === 'unsloth' && runtimes.unslothApiKey
+        ? { Authorization: `Bearer ${runtimes.unslothApiKey}` }
+        : undefined;
+      const res = await fetch(target, { method: 'GET', headers, signal: AbortSignal.timeout(5000) });
       setTestResults((prev) => ({ ...prev, [runtime]: res.ok }));
     } catch {
       setTestResults((prev) => ({ ...prev, [runtime]: false }));
@@ -172,9 +180,9 @@ export function SettingsPanel() {
           <div className="orch-card-title"><Server size={16} /> Runtime Endpoints</div>
         </div>
         <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {(['ollama', 'comfyui', 'qwen3Audio', 'a1111'] as const).map((rt) => (
+          {(['ollama', 'comfyui', 'unsloth', 'qwen3Audio', 'a1111'] as const).map((rt) => (
             <div key={rt} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <label style={{ ...labelStyle, width: 100, marginBottom: 0, textTransform: 'capitalize' }}>{rt === 'qwen3Audio' ? 'Qwen3 Audio' : rt === 'a1111' ? 'A1111' : rt}</label>
+              <label style={{ ...labelStyle, width: 100, marginBottom: 0, textTransform: 'capitalize' }}>{rt === 'qwen3Audio' ? 'Qwen3 Audio' : rt === 'a1111' ? 'A1111' : rt === 'unsloth' ? 'Unsloth' : rt}</label>
               <input
                 style={{ ...inputStyle, flex: 1 }}
                 value={runtimes[rt]}
@@ -192,6 +200,16 @@ export function SettingsPanel() {
               {testResults[rt] === false && <span style={{ color: 'var(--red)', fontSize: 18 }}>✗</span>}
             </div>
           ))}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <label style={{ ...labelStyle, width: 100, marginBottom: 0 }}>Unsloth key</label>
+            <input
+              style={{ ...inputStyle, flex: 1 }}
+              type="password"
+              placeholder="sk-unsloth-… (blank on keyless installs)"
+              value={runtimes.unslothApiKey}
+              onChange={(e) => setRuntimes((prev) => ({ ...prev, unslothApiKey: e.target.value }))}
+            />
+          </div>
           <div style={{ marginTop: 8 }}>
             <button className="orch-btn primary" onClick={saveRuntimes} disabled={saving === 'runtimes'}>
               {saving === 'runtimes' ? 'Saving...' : 'Save Endpoints'}

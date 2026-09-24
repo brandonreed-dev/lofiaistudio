@@ -14,6 +14,7 @@ import { createUsersRouter } from './api/users.js';
 import { requireAuth, requireRole } from './api/authMiddleware.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
+import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
 import { modelContentTypeFor } from '../services/outputMimeTypes.js';
 import { dbOperations, CONFIG_DIR } from '../db/index.js';
 import { join } from 'path';
@@ -92,6 +93,16 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
     router.use('/files/comfyui', express.static(comfyuiOutput, outputStaticOptions));
   } else {
     console.log('ComfyUI output directory not found at any known location');
+  }
+
+  // Unsloth Desktop persisted media (images/videos/audio) — backs the Storage
+  // panel's `unsloth` source and any previews served from it.
+  const unslothRoot = resolveUnslothStudioRoot();
+  if (existsSync(unslothRoot)) {
+    console.log(`Serving Unsloth output from: ${unslothRoot}`);
+    router.use('/files/unsloth', express.static(unslothRoot, outputStaticOptions));
+  } else {
+    console.log('Unsloth studio directory not found at any known location');
   }
 
   return router;

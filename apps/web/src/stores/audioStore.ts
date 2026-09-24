@@ -81,6 +81,15 @@ interface AudioState
   selectedTtsModel: string | null;
   setSelectedTtsModel: (modelId: string | null) => void;
 
+  /**
+   * Provider (runtime) chosen before the model, per mode. Kept separate from
+   * the model so switching STT→TTS keeps each side's runtime selection.
+   */
+  sttProvider: string | null;
+  setSttProvider: (provider: string | null) => void;
+  ttsProvider: string | null;
+  setTtsProvider: (provider: string | null) => void;
+
   // STT state
   audioFile: File | null;
   audioDataUrl: string | null;
@@ -150,6 +159,10 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   setSelectedSttModel: (modelId) => set({ selectedSttModel: modelId }),
   selectedTtsModel: null,
   setSelectedTtsModel: (modelId) => set({ selectedTtsModel: modelId }),
+  sttProvider: null,
+  setSttProvider: (sttProvider) => set({ sttProvider }),
+  ttsProvider: null,
+  setTtsProvider: (ttsProvider) => set({ ttsProvider }),
 
   // STT state
   audioFile: null,

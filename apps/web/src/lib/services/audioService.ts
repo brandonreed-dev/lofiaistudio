@@ -25,6 +25,8 @@ export async function transcribeAudio(options: {
   modelId?: string | null;
   audioDataUrl: string;
   params?: Partial<AudioParams>;
+  /** Provider/runtime that owns the selected STT model (e.g. 'unsloth'). */
+  runtime?: string | null;
 }): Promise<TranscribeResult> {
   return api<TranscribeResult>('/api/audio/transcribe', {
     method: 'POST',
@@ -32,6 +34,7 @@ export async function transcribeAudio(options: {
       modelId: options.modelId || 'qwen3-asr',
       audioData: options.audioDataUrl,
       params: options.params ?? { language: 'auto', translate: false },
+      ...(options.runtime ? { runtime: options.runtime } : {}),
     }),
   });
 }
@@ -41,6 +44,8 @@ export async function synthesizeSpeech(options: {
   modelId?: string | null;
   text: string;
   params?: Partial<AudioParams>;
+  /** Provider/runtime that owns the selected TTS model (e.g. 'unsloth'). */
+  runtime?: string | null;
 }): Promise<SynthesizeResult> {
   return api<SynthesizeResult>('/api/audio/synthesize', {
     method: 'POST',
@@ -48,6 +53,7 @@ export async function synthesizeSpeech(options: {
       modelId: options.modelId || 'default',
       text: options.text,
       params: options.params ?? { speed: 1.0, pitch: 1.0, outputFormat: 'wav' },
+      ...(options.runtime ? { runtime: options.runtime } : {}),
     }),
   });
 }

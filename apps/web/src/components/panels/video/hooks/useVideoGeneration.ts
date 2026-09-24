@@ -24,18 +24,23 @@ export function useVideoGeneration() {
   const setPrompt = useVideoStore((s) => s.setPrompt);
   const setViewMode = useVideoStore((s) => s.setViewMode);
   const selectedVideoModel = useModelStore((s) => s.selectedModel.video);
+  const selectedProvider = useModelStore((s) => s.selectedProvider.video);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const generate = useCallback(async () => {
     if (!prompt.trim() || isGenerating || !selectedVideoModel) return;
     setIsGenerating(true);
     try {
+      // Saved ComfyUI workflows only apply to ComfyUI; other runtimes run
+      // their own built-in graph.
+      const workflowId = selectedProvider === 'comfyui' ? selectedWorkflowId || undefined : undefined;
       const result = await generateVideo({
         modelId: selectedVideoModel,
         prompt,
         negativePrompt: negativePrompt || null,
-        params: { ...params, workflowId: selectedWorkflowId || undefined },
+        params: { ...params, workflowId },
         referenceImage: mode === 'image-to-video' ? referenceImage : null,
+        provider: selectedProvider,
       });
       addVideo({
         id: crypto.randomUUID(),

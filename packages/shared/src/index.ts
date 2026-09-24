@@ -93,6 +93,7 @@ export const RUNTIME_LABELS: Record<RuntimeType, string> = {
   ollama: 'Ollama',
   transformers: 'Built-in (transformers.js)',
   comfyui: 'ComfyUI',
+  unsloth: 'Unsloth',
   a1111: 'Automatic1111',
   'qwen3-asr': 'Qwen3 ASR',
   'qwen3-tts': 'Qwen3 TTS',
@@ -103,6 +104,7 @@ export const RUNTIME_LABELS: Record<RuntimeType, string> = {
 export const DEFAULT_RUNTIME_ENDPOINTS = {
   ollama: 'http://localhost:11434',
   comfyui: 'http://localhost:8188',
+  unsloth: 'http://localhost:8888',
   qwen3Audio: 'http://localhost:8001',
   a1111: 'http://localhost:7860',
 } as const;

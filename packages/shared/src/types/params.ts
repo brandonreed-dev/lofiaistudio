@@ -7,6 +7,8 @@ export interface TextGenerationParams {
   topP?: number;
   topK?: number;
   repeatPenalty?: number;
+  /** Min-p sampling threshold (Unsloth / llama-server extension). */
+  minP?: number;
   maxTokens?: number;
   seed?: number;
   stop?: string[];

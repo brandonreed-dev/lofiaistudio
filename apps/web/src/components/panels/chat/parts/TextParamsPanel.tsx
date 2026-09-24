@@ -3,11 +3,74 @@ import { Field } from '../../../ui/field.js';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { summarizeChatSession } from '@/lib/services/chatService';
-import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId } from '@lofiaistudio/shared';
+import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId, type TextGenerationParams } from '@lofiaistudio/shared';
+import { textParamSchema, type TextParamField } from './textRuntimeParams.js';
 
 /** Small helper: is this provider descriptor a cloud provider? */
 function isCloudProvider(provider: ProviderDescriptor | null): boolean {
   return provider?.kind === 'cloud';
+}
+
+/** Decimal places implied by a slider step (0.05 → 2, 0.1 → 1, 1 → 0). */
+function decimalsFor(step?: number): number {
+  if (!step || step >= 1) return 0;
+  const fraction = String(step).split('.')[1];
+  return fraction ? fraction.length : 1;
+}
+
+/**
+ * One schema-driven provider parameter. Only the fields the selected runtime
+ * actually honours are rendered by the parent; this component just handles the
+ * control styles (slider with live label, number input, seed with Random).
+ */
+function SchemaParamField({ field, value, onChange }: {
+  field: TextParamField;
+  value: number | undefined;
+  onChange: (value: number | undefined) => void;
+}) {
+  const shown = value ?? field.fallback;
+
+  if (field.control === 'number') {
+    const isSeed = field.key === 'seed';
+    return (
+      <Field label={field.label} hint={field.hint}>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            className="orch-input"
+            type="number"
+            min={field.min}
+            max={field.max}
+            value={shown ?? ''}
+            placeholder={isSeed ? 'Random' : undefined}
+            onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+          />
+          {isSeed && (
+            <button
+              className="orch-btn xs ghost"
+              onClick={() => onChange(Math.floor(Math.random() * 2147483647))}
+            >
+              Random
+            </button>
+          )}
+        </div>
+      </Field>
+    );
+  }
+
+  const decimals = decimalsFor(field.step);
+  return (
+    <Field label={`${field.label}: ${(shown ?? 0).toFixed(decimals)}`} hint={field.hint}>
+      <input
+        type="range"
+        min={field.min ?? 0}
+        max={field.max ?? 1}
+        step={field.step ?? 0.1}
+        value={shown ?? 0}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+        style={{ width: '100%' }}
+      />
+    </Field>
+  );
 }
 
 /**
@@ -237,28 +300,17 @@ export function TextParamsPanel() {
           )}
         </Field>
 
-        <Field label="Temperature">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="range" min="0" max="2" step="0.1" value={parameters.temperature || 0.7}
-              onChange={(e) => setParameters({ temperature: parseFloat(e.target.value) })}
-              style={{ flex: 1 }} />
-            <span style={{ fontSize: 12, minWidth: 26 }}>{(parameters.temperature || 0.7).toFixed(1)}</span>
-          </div>
-        </Field>
-
-        <Field label="Max Tokens">
-          <input className="orch-input" type="number" value={parameters.maxTokens || 2048}
-            onChange={(e) => setParameters({ maxTokens: parseInt(e.target.value) || 2048 })} />
-        </Field>
-
-        <Field label="Top P">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="range" min="0" max="1" step="0.05" value={parameters.topP || 0.9}
-              onChange={(e) => setParameters({ topP: parseFloat(e.target.value) })}
-              style={{ flex: 1 }} />
-            <span style={{ fontSize: 12, minWidth: 26 }}>{(parameters.topP || 0.9).toFixed(2)}</span>
-          </div>
-        </Field>
+        {/* Provider-specific sampling controls: switching runtimes swaps the
+            visible fields (llama.cpp/Ollama top-k + repeat penalty, Unsloth's
+            min-p extension, the OpenAI subset for cloud providers). */}
+        {textParamSchema(activeProvider).map((field) => (
+          <SchemaParamField
+            key={field.key}
+            field={field}
+            value={parameters[field.key]}
+            onChange={(value) => setParameters({ [field.key]: value } as Partial<TextGenerationParams>)}
+          />
+        ))}
 
         <Field label="System Prompt">
           <textarea className="orch-textarea" rows={4} value={systemPrompt}

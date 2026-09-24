@@ -2,6 +2,7 @@ export { BaseRuntimeAdapter } from './base.js';
 export type { RuntimeAdapter, TextAdapter, ImageAdapter, AudioAdapter, VideoAdapter, Model3DAdapter } from './base.js';
 export { OllamaAdapter } from './ollama.js';
 export { ComfyUIAdapter } from './comfyui.js';
+export { UnslothAdapter } from './unsloth.js';
 export { Qwen3ASRAdapter } from './qwen3-asr.js';
 export { Qwen3TTSAdapter } from './qwen3-tts.js';
 export { LlamaCppAdapter } from './llamaCpp.js';
@@ -10,6 +11,7 @@ export { TransformersAudioAdapter } from './transformers.js';
 import type { Model, RuntimeType, RuntimeStatus } from '@lofiaistudio/shared';
 import { OllamaAdapter } from './ollama.js';
 import { ComfyUIAdapter } from './comfyui.js';
+import { UnslothAdapter } from './unsloth.js';
 import { Qwen3ASRAdapter } from './qwen3-asr.js';
 import { Qwen3TTSAdapter } from './qwen3-tts.js';
 import { LlamaCppAdapter } from './llamaCpp.js';
@@ -128,6 +130,9 @@ export class AdapterRegistry {
 export function createAdapterRegistry(config: {
   ollamaEndpoint?: string;
   comfyuiEndpoint?: string;
+  unslothEndpoint?: string;
+  /** `sk-unsloth-…` key from the Unsloth app (optional on keyless installs). */
+  unslothApiKey?: string;
   qwen3AudioEndpoint?: string;
   /** Directory containing LoFi-managed GGUF models for the built-in engine. */
   llamaCppModelsDir?: string;
@@ -154,6 +159,11 @@ export function createAdapterRegistry(config: {
   registry.register(new Qwen3ASRAdapter(config.qwen3AudioEndpoint));
 
   registry.register(new Qwen3TTSAdapter(config.qwen3AudioEndpoint));
+
+  // Register Unsloth Desktop LAST: it is a general-purpose local server
+  // (text/image/video/audio), so it should only win when explicitly selected
+  // as the provider — existing local-first ordering stays untouched.
+  registry.register(new UnslothAdapter(config.unslothEndpoint, config.unslothApiKey));
   
   return registry;
 }

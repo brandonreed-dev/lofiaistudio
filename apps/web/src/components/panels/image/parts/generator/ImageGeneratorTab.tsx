@@ -1,6 +1,4 @@
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
-import { WorkflowCard } from './WorkflowCard';
-import { ModelSelectCard } from './ModelSelectCard';
 import { AspectRatioRow } from './AspectRatioRow';
 import { ModeToggle } from './ModeToggle';
 import { ReferenceImageCard } from './ReferenceImageCard';
@@ -8,6 +6,7 @@ import { PromptCard } from './PromptCard';
 import { ActionCard } from './ActionCard';
 import { ResultsGallery } from './ResultsGallery';
 import { SaveConfigDialog } from './SaveConfigDialog';
+import { SavedConfigsCard } from './SavedConfigsCard';
 import { ParamsPanel } from './ParamsPanel';
 
 interface ImageGeneratorTabProps {
@@ -32,8 +31,6 @@ export function ImageGeneratorTab({ showParams, setShowParams, showSaveConfig, s
         <ModeToggle />
         <div className="orch-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <ModelSelectCard />
-            <WorkflowCard />
             <AspectRatioRow />
             <PromptCard />
             {mode === 'image-to-image' && <ReferenceImageCard />}

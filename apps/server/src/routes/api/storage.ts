@@ -5,6 +5,7 @@ import { homedir } from 'os';
 import type { ApiResponse } from '@lofiaistudio/shared';
 import multer from 'multer';
 import { resolveComfyUIOutputDir } from '../../services/comfyuiPaths.js';
+import { resolveUnslothStudioRoot } from '../../services/unslothPaths.js';
 import { isModel3DExtension } from '../../services/outputMimeTypes.js';
 
 export interface StorageFileInfo {
@@ -30,6 +31,16 @@ const SOURCE_DIRS: Record<string, string> = {
   // workflow library, and the static `/files/comfyui` mount never disagree
   // about where ComfyUI lives.
   'comfyui': resolveComfyUIOutputDir(),
+  // Unsloth Desktop persists generated media under `<studio root>/images`,
+  // `/videos` and `/audio`; the studio root is browsable as one source.
+  'unsloth': resolveUnslothStudioRoot(),
+};
+
+/** Human-readable labels for the Storage panel's source picker. */
+const SOURCE_LABELS: Record<string, string> = {
+  lofiaistudio: 'LoFi AI Studio Outputs',
+  comfyui: 'ComfyUI Outputs',
+  unsloth: 'Unsloth Outputs',
 };
 
 /** Classifies a file extension into the categories the Storage panel filters by. */
@@ -98,7 +109,7 @@ export function createStorageRouter(): Router {
   router.get('/sources', (_req, res) => {
     const sources = Object.entries(SOURCE_DIRS).map(([id, path]) => ({
       id,
-      label: id === 'lofiaistudio' ? 'LoFi AI Studio Outputs' : 'ComfyUI Outputs',
+      label: SOURCE_LABELS[id] ?? id,
       path,
       exists: existsSync(path),
     }));

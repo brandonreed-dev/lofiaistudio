@@ -1,7 +1,5 @@
 import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
 import { ModeToggle } from './ModeToggle';
-import { ModelSelectCard } from './ModelSelectCard';
-import { WorkflowCard } from './WorkflowCard';
 import { PromptCard } from './PromptCard';
 import { ReferenceImageCard } from './ReferenceImageCard';
 import { ActionCard } from './ActionCard';
@@ -30,8 +28,6 @@ export function VideoGeneratorTab({ showParams, setShowParams, onLoadVideoConfig
         <ModeToggle />
         <div className="orch-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <ModelSelectCard />
-            <WorkflowCard />
             <PromptCard />
             {mode === 'image-to-video' && <ReferenceImageCard />}
             <ActionCard onGenerate={onGenerate} />

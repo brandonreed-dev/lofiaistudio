@@ -73,16 +73,18 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   // Text-to-image generation
   router.post('/text-to-image', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, params } = req.body as {
+      const { modelId, prompt, negativePrompt, params, runtime } = req.body as {
         modelId: string;
         prompt: string;
         negativePrompt: string | null;
         params: import('@lofiaistudio/shared').ImageGenerationParams;
+        /** Optional provider/runtime opt-in (e.g. 'unsloth', 'comfyui'). */
+        runtime?: import('@lofiaistudio/shared').RuntimeType;
       };
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params })
+        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime })
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({
@@ -102,17 +104,19 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   // Image-to-image transformation
   router.post('/image-to-image', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, referenceImage, params } = req.body as {
+      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = req.body as {
         modelId: string;
         prompt: string;
         negativePrompt: string | null;
         referenceImage: string;
         params: import('@lofiaistudio/shared').ImageGenerationParams;
+        /** Optional provider/runtime opt-in (e.g. 'unsloth', 'comfyui'). */
+        runtime?: import('@lofiaistudio/shared').RuntimeType;
       };
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params })
+        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime })
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({

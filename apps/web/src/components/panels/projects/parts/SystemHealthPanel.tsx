@@ -25,6 +25,7 @@ const RUNTIME_LABELS: Record<string, string> = {
   ollama: 'Ollama (LLM)',
   'llama-cpp': 'Llama.cpp',
   comfyui: 'ComfyUI (Image)',
+  unsloth: 'Unsloth',
   'qwen3-asr': 'Qwen3 ASR',
   'qwen3-tts': 'Qwen3 TTS',
   a1111: 'A1111',

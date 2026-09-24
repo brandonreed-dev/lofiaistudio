@@ -1,5 +1,6 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
 import { useRuntimeStore } from '@/stores';
+import { RUNTIME_LABELS } from '@lofiaistudio/shared';
 import { RefreshCw, Server } from 'lucide-react';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 
@@ -38,7 +39,7 @@ export function ServersPanel() {
                     <Server size={16} />
                   </div>
                   <div className="orch-model-meta">
-                    <div className="orch-model-name" style={{ textTransform: 'capitalize' }}>{rt.type}</div>
+                    <div className="orch-model-name">{RUNTIME_LABELS[rt.type] ?? rt.type}</div>
                     <div className="orch-model-author" style={{ wordBreak: 'break-all' }}>{rt.endpoint}</div>
                   </div>
                 </div>

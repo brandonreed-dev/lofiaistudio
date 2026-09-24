@@ -47,14 +47,17 @@ export async function generateImage(options: {
   negativePrompt?: string | null;
   params: ImageGenerationParams;
   referenceImage?: string | null;
+  /** Provider/runtime that owns `modelId` (e.g. 'comfyui', 'unsloth'). */
+  provider?: string | null;
 }): Promise<ImageGenerationResult> {
-  const { modelId, prompt, negativePrompt, params, referenceImage } = options;
+  const { modelId, prompt, negativePrompt, params, referenceImage, provider } = options;
   const body: Record<string, unknown> = {
     modelId,
     prompt,
     negativePrompt: negativePrompt || null,
     params,
   };
+  if (provider) body.runtime = provider;
   if (referenceImage) body.referenceImage = referenceImage;
 
   return api<ImageGenerationResult>(referenceImage ? '/api/image/image-to-image' : '/api/image/text-to-image', {

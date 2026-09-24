@@ -9,6 +9,10 @@ export interface AppSettings {
   runtimes: {
     ollama?: string;
     comfyui?: string;
+    /** Unsloth Desktop local API (OpenAI-compatible; default :8888). */
+    unsloth?: string;
+    /** `sk-unsloth-…` key created in the Unsloth app (optional on keyless installs). */
+    unslothApiKey?: string;
     qwen3Audio?: string;
     a1111?: string;
   };
