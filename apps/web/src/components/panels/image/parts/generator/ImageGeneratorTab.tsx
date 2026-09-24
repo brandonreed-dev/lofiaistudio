@@ -43,7 +43,7 @@ export function ImageGeneratorTab({ showParams, setShowParams, showSaveConfig, s
         <ResultsGallery onLoadImageConfig={onLoadImageConfig} />
       </div>
 
-      {showSaveConfig && <SaveConfigDialog open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />}
+      {showSaveConfig && <SavedConfigsCard open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />}
       {showParams && <ParamsPanel onClose={() => setShowParams(false)} />}
     </div>
   );

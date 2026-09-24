@@ -201,6 +201,11 @@ export function createWebSocketServer(
           const target = await resolveChatTarget(adapterRegistry, cloudAdapterRegistry, payload);
 
           if ('error' in target) {
+            // The console is the only server-side trace of failed chats; keep
+            // it informative (model, requested provider, reason).
+            console.warn(
+              `Chat request failed for model '${payload.modelId}' (provider '${payload.provider ?? 'auto'}'): ${target.error}`
+            );
             ws.send(JSON.stringify({
               type: 'error',
               requestId: payload.requestId,

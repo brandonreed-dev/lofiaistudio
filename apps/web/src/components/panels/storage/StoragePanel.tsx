@@ -25,6 +25,7 @@ import {
   Eye,
   X,
   Box,
+  Film,
 } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useNavigate } from 'react-router-dom';
@@ -125,6 +126,17 @@ export function StoragePanel() {
     if (file.type !== 'file') return;
     navigate(pathForView('image'), {
       state: { previewImageUrl: getFileUrl(file), previewImageName: file.name },
+    });
+  }, [navigate, getFileUrl]);
+
+  /**
+   * Hands a storage file over to the Video panel. Mirrors the image handoff —
+   * the Video panel registers the URL as a history entry on arrival.
+   */
+  const openInVideoPanel = useCallback((file: StorageFileInfo) => {
+    if (file.type !== 'file') return;
+    navigate(pathForView('video'), {
+      state: { previewVideoUrl: getFileUrl(file), previewVideoName: file.name },
     });
   }, [navigate, getFileUrl]);
 
@@ -690,6 +702,15 @@ export function StoragePanel() {
                       title="Open in the Image panel"
                     >
                       <ImageIcon size={12} />Image Studio
+                    </button>
+                  )}
+                  {selectedFile.mimeCategory === 'video' && (
+                    <button
+                      className="orch-btn sm"
+                      onClick={() => openInVideoPanel(selectedFile)}
+                      title="Open in the Video panel"
+                    >
+                      <Film size={12} />Video Studio
                     </button>
                   )}
                   <button

@@ -12,13 +12,6 @@ export interface ImageGenerationResult {
   seeds: number[];
 }
 
-export interface WorkflowImageRunResult {
-  output?: {
-    images?: string[];
-    seeds?: number[];
-  };
-}
-
 /** A saved ComfyUI workflow usable for image generation (server `ComfyWorkflowInfo`). */
 export interface ComfyWorkflowInfo {
   id: string;
@@ -67,24 +60,5 @@ export async function generateImage(options: {
   return api<ImageGenerationResult>(referenceImage ? '/api/image/image-to-image' : '/api/image/text-to-image', {
     method: 'POST',
     body: JSON.stringify(body),
-  });
-}
-
-/** Runs a saved orchestration workflow and returns its run record.
- * @deprecated The Image panel now runs ComfyUI workflows via
- * `params.workflowId` (see `fetchComfyWorkflows`). Kept for the legacy
- * Skills/Workflows orchestration path.
- */
-export async function runImageWorkflow(options: {
-  workflowId: string;
-  trigger?: string;
-  input: Record<string, unknown>;
-}): Promise<WorkflowImageRunResult> {
-  return api<WorkflowImageRunResult>(`/api/workflows/${options.workflowId}/run`, {
-    method: 'POST',
-    body: JSON.stringify({
-      trigger: options.trigger ?? 'manual',
-      input: options.input,
-    }),
   });
 }

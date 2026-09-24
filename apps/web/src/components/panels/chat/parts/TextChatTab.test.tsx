@@ -25,6 +25,8 @@ vi.mock('@/stores', () => ({
       // Provider-first selection: chat sends this alongside the model id so the
       // server can't resolve the model on the wrong runtime.
       selectedProvider: { text: 'ollama' },
+      // Load-progress indicator in the chat area reads the text model list.
+      models: { text: [] },
     }),
 }));
 
@@ -140,7 +142,8 @@ describe('TextChatTab submit flow', () => {
     // The empty assistant placeholder is gone; the user message stays.
     expect(state.sessions.s1.map((m) => m.id)).not.toContain(request.requestId);
     expect(state.sessions.s1).toHaveLength(1);
-    expect(pushToast).toHaveBeenCalledWith('Chat request failed');
+    // The server's error text is surfaced verbatim (not a generic message).
+    expect(pushToast).toHaveBeenCalledWith('model exploded');
     // The placeholder was never persisted.
     expect(mocked.saveChatMessage).toHaveBeenCalledTimes(1);
   });

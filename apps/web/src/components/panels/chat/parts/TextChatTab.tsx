@@ -46,10 +46,21 @@ export function TextChatTab() {
   const ttsModel = useChatStore((s) => s.ttsModel);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const selectedProvider = useModelStore((s) => s.selectedProvider.text);
+  const textModels = useModelStore((s) => s.models.text);
   const agents = useOrchestrationStore((s) => s.agents);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * First chat on a local runtime pays a model-load cost (seconds to minutes).
+   * `model_status` events already patch `models.text[].status` in the store,
+   * so a loading state here is enough to keep the wait from looking like a
+   * dead stream.
+   */
+  const loadingModel = isGenerating
+    ? textModels.find((m) => m.id === selectedTextModel && m.status === 'loading')
+    : undefined;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -138,8 +149,10 @@ export function TextChatTab() {
           clearStreamingContent();
           streamDisposeRef.current = null;
         },
-        onError: () => {
-          pushToast('Chat request failed');
+        onError: (error) => {
+          // Server errors carry the real reason (e.g. "Failed to load 'x' on
+          // llama.cpp: …") — surface it instead of a generic toast.
+          pushToast(error || 'Chat request failed');
           removeMessage(currentSessionId, assistantMessage.id);
           setIsGenerating(false);
           clearStreamingContent();
@@ -238,6 +251,16 @@ export function TextChatTab() {
             </span>
           )}
         </div>
+        {/* Model load progress: first generation on a local runtime waits for
+            the weights; show it explicitly so the stream doesn't look dead. */}
+        {loadingModel && (
+          <div style={{
+            padding: '6px 16px', fontSize: 12, color: 'var(--text-2)',
+            background: 'var(--bg-2)', borderBottom: '1px solid var(--border-c)',
+          }}>
+            Loading {loadingModel.name}… first load can take a minute or more.
+          </div>
+        )}
         <div className="orch-chat-messages" style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {messages.length === 0 && (
             <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 32 }}>

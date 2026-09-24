@@ -304,6 +304,8 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
       mode: config.mode,
       params: { ...config.params },
     });
+    // Restore the ComfyUI workflow the config was generated with, if any.
+    if (config.params.workflowId) get().setSelectedWorkflowId(config.params.workflowId);
   },
 
   // Workflow integration (legacy orchestration path — deprecated)
