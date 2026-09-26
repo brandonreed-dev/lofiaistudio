@@ -1,34 +1,10 @@
 import { codeToHtml } from 'shiki';
 
+// The path -> language table lives in `lib/languageIds.ts` so the Code panel's
+// CodeMirror loader can share it without pulling shiki into its bundle.
+export { langForPath } from '@/lib/languageIds';
+
 const cache = new Map<string, string>();
-
-const LANG_BY_EXT: Record<string, string> = {
-  ts: 'typescript',
-  tsx: 'typescript',
-  js: 'javascript',
-  jsx: 'javascript',
-  json: 'json',
-  css: 'css',
-  html: 'html',
-  py: 'python',
-  rs: 'rust',
-  go: 'go',
-  md: 'markdown',
-  yml: 'yaml',
-  yaml: 'yaml',
-  toml: 'toml',
-  bash: 'bash',
-  sh: 'bash',
-};
-
-/** Map a workspace file path to a Shiki language id. */
-export function langForPath(path: string): string | undefined {
-  const dot = path.lastIndexOf('.');
-  if (dot < 0) return undefined;
-  const ext = path.slice(dot + 1).toLowerCase();
-  if (ext === '') return undefined;
-  return LANG_BY_EXT[ext];
-}
 
 /** Highlight `code` with shiki (cached by lang+content). Returns the raw HTML string. */
 export async function highlight(code: string, lang: string): Promise<string> {

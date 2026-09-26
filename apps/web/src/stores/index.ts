@@ -18,7 +18,7 @@ export { useSettingsStore } from './settingsStore';
 export { useModel3DStore } from './model3dStore';
 export { useInboxStore } from './inboxStore';
 export { useCodeStore, getOpenBufferPaths } from './codeStore';
-export type { CodeStore, CodeFileNode, NeovimBuffer, NeovimMode } from './codeStore';
+export type { CodeStore, CodeFileNode, CodeBuffer } from './codeStore';
 
 // Orchestration store remains in its own file due to its complexity
 export { useOrchestrationStore } from './orchestrationStore';

@@ -1,10 +1,13 @@
 import { useAppDialog } from '@/components/ui/dialog';
 import { EmptyState, formatBytes } from '@/components/ui/feedback';
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { FileText, Folder, FolderOpen, FileInput, Save, Trash2, X, RefreshCw } from 'lucide-react';
 import { useCodeStore, getOpenBufferPaths } from '@/stores/codeStore';
 import type { CodeFileNode } from '@/stores/codeStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { CodeEditor } from './CodeEditor';
+import { languageLabelForPath } from '@/lib/editor/languages';
+import { useIsDark } from '@/lib/editor/useIsDark';
 
 function EntryRow({ entry, cwd, onDir, onFile }: {
   entry: CodeFileNode; cwd: string; onDir: () => void; onFile: () => void;
@@ -28,13 +31,12 @@ function EntryRow({ entry, cwd, onDir, onFile }: {
 
 export function CodePanel() {
   const store = useCodeStore();
-  const { connected, root, cwd, entries, buffers, activeBufferId, mode, cursor, lastError, loadWorkspace, setWorkspace, openFile, newFile, updateBuffer, saveBuffer, saveAll, closeBuffer, deleteFile, setActiveBuffer, setCursor, } = store;
+  const { connected, root, cwd, entries, buffers, activeBufferId, cursor, lastError, loadWorkspace, setWorkspace, openFile, newFile, updateBuffer, saveBuffer, saveAll, closeBuffer, deleteFile, setActiveBuffer, setCursor, } = store;
   const { pushToast } = useOrchestrationStore();
   const dialog = useAppDialog();
+  const isDark = useIsDark();
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const gutterRef = useRef<HTMLDivElement>(null);
   const activeBuffer = buffers.find((b) => b.id === activeBufferId) ?? null;
   const hasDirty = buffers.some((b) => b.modified);
 
@@ -96,45 +98,6 @@ const handleCreate = async () => {
 
   setCreating(false);
 };
-
-const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-    e.preventDefault();
-    void handleSaveActive();
-  }
-  if (e.key === 'Tab') {
-    e.preventDefault();
-    const start = e.currentTarget.selectionStart ?? 0;
-    const end = e.currentTarget.selectionEnd ?? 0;
-    if (!activeBuffer) return;
-    const next = `${activeBuffer.content.slice(0, start)} ${activeBuffer.content.slice(end)}`;
-    updateBuffer(activeBuffer.id, next);
-    const at = start + 2;
-    requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (el) el.setSelectionRange(at, at);
-    });
-  }
-};
-
-const handleCursor = () => {
-  const el = textareaRef.current;
-  if (!el || !activeBuffer) return;
-    const { selectionStart: start } = el;
-    const upTo = activeBuffer.content.slice(0, start);
-    const line = upTo === '' ? 1 : upTo.split('\n').length;
-    const column = upTo === '' ? 1 : start - upTo.lastIndexOf('\n');
-    setCursor({ line, column });
-};
-
-const syncGutter = () => {
-  if (gutterRef.current && textareaRef.current) {
-    gutterRef.current.scrollTop = textareaRef.current.scrollTop;
-    gutterRef.current.scrollLeft = textareaRef.current.scrollLeft;
-  }
-};
-
-const lines = activeBuffer ? activeBuffer.content.split('\n') : [];
 
 return (
   <div className="orch-view">
@@ -216,17 +179,18 @@ return (
                 </button>
               ))}
             </div>
-            <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-              <div ref={gutterRef} style={{padding: '8px 6px', background: 'var(--bg-3)', color: 'var(--text-3)', fontSize: 12, lineHeight: 1.5, userSelect: 'none', minWidth: 42, textAlign: 'right', borderRight: '1px solid var(--border)',}}>
-                {lines.map((_, i) => (
-                  <div key={i} style={{ lineHeight: 1.5 }}>{i + 1}</div>
-                ))}
-              </div>
-              <textarea ref={textareaRef} className="orch-textarea" value={activeBuffer.content} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => updateBuffer(activeBuffer.id, e.target.value)} onKeyDown={handleKeyDown} onSelect={handleCursor} onClick={handleCursor} onKeyUp={handleCursor} onScroll={syncGutter} style={{flex: 1, resize: 'none', border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-1)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 13, lineHeight: 1.5, padding: '8px 8px', minHeight: 0,}} spellCheck={false} />
-            </div>
+            <CodeEditor
+              bufferKey={activeBuffer.id}
+              value={activeBuffer.content}
+              path={activeBuffer.path}
+              isDark={isDark}
+              onChange={(next) => updateBuffer(activeBuffer.id, next)}
+              onCursor={(line, column) => setCursor({ line, column })}
+              onSave={() => void handleSaveActive()}
+            />
             <div className="orch-card-header" style={{padding: '4px 12px', fontSize: 11, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)',}}>
               <span>
-                {mode === 'normal' ? 'NORMAL' : mode.toUpperCase()}
+                {languageLabelForPath(activeBuffer.path)}
                 {' · '}Ln {cursor.line}, Col {cursor.column}
                 {' · '}{activeBuffer.modified ? '● Unsaved' : 'Saved'}
                 {' · '}{formatBytes(activeBuffer.content.length)}
@@ -254,4 +218,4 @@ return (
     )}
       {dialog.dialog}
   </div>
-)};
+)}

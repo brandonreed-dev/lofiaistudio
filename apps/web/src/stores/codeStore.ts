@@ -2,8 +2,6 @@ import { create } from 'zustand';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 
-export type NeovimMode = 'normal' | 'insert' | 'visual' | 'replace';
-
 export interface CodeFileNode {
   name: string;
   path: string;
@@ -12,7 +10,7 @@ export interface CodeFileNode {
   modifiedAt?: string;
 }
 
-export interface NeovimBuffer {
+export interface CodeBuffer {
   id: string;
   name: string;
   path: string;
@@ -28,7 +26,7 @@ export function getOpenBufferPaths(): string[] {
   return readJsonStorage<string[]>(OPEN_PATHS_KEY, []);
 }
 
-function persistOpenPaths(buffers: NeovimBuffer[]) {
+function persistOpenPaths(buffers: CodeBuffer[]) {
   writeJsonStorage(OPEN_PATHS_KEY, buffers.map((b) => b.path));
 }
 
@@ -37,9 +35,8 @@ export interface CodeStore {
   root: string | null;
   cwd: string;
   entries: CodeFileNode[];
-  buffers: NeovimBuffer[];
+  buffers: CodeBuffer[];
   activeBufferId: string | null;
-  mode: NeovimMode;
   cursor: { line: number; column: number };
   lastError: string | null;
 
@@ -54,7 +51,6 @@ export interface CodeStore {
     deleteFile: (path: string) => Promise<void>;
   renameFile: (oldPath: string, newPath: string) => Promise<void>;
   setActiveBuffer: (id: string | null) => void;
-  setMode: (mode: NeovimMode) => void;
   setCursor: (cursor: { line: number; column: number }) => void;
   setLastError: (error: string | null) => void;
 }
@@ -66,7 +62,6 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
   entries: [],
   buffers: [],
   activeBufferId: null,
-  mode: 'normal',
   cursor: { line: 1, column: 1 },
   lastError: null,
 
@@ -100,7 +95,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
       const data = await api<{ name: string; content: string }>(
         `/api/code/file?path=${encodeURIComponent(path)}`
       );
-      const buffer: NeovimBuffer = {
+      const buffer: CodeBuffer = {
         id: crypto.randomUUID(),
         name: data.name || basename(path),
         path,
@@ -217,7 +212,6 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
   },
 
   setActiveBuffer: (id) => set({ activeBufferId: id }),
-  setMode: (mode) => set({ mode }),
   setCursor: (cursor) => set({ cursor }),
   setLastError: (lastError) => set({ lastError }),
 }));

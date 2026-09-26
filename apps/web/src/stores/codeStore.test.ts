@@ -20,7 +20,6 @@ describe('useCodeStore (code)', () => {
       entries: [],
       buffers: [],
       activeBufferId: null,
-      mode: 'normal',
       cursor: { line: 1, column: 1 },
       lastError: null,
     });

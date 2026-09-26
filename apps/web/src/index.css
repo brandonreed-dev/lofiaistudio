@@ -1033,6 +1033,23 @@
   box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.15);
 }
 
+/* Code editor (CodeMirror) */
+.orch-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.orch-editor .cm-editor {
+  height: 100%;
+}
+.orch-editor .cm-scroller {
+  overflow: auto;
+}
+.orch-editor .cm-focused {
+  outline: none;
+}
+
 /* Filter bar */
 .orch-filter {
   display: flex;
