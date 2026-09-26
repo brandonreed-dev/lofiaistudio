@@ -1,6 +1,8 @@
 import { create } from 'zustand';
-import type { GroupChatRoom, GroupChatMessage } from '@lofiaistudio/shared';
+import type { GroupChatMode, GroupChatMessage, GroupChatRoom } from '@lofiaistudio/shared';
+import { clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import { resolveRoomConfig, type GroupChatRoomConfig } from '@/lib/groupChat/roomConfig';
 import { STORAGE_KEYS } from './shared/storageKeys';
 import {
   createMultiStreamingSlice,
@@ -8,6 +10,13 @@ import {
   removeReactionFromMessages,
   type MultiStreamingSlice,
 } from './shared';
+
+/** Last Judge decision surfaced in the progress bar (no chat bubble). */
+export interface JudgeDecisionSummary {
+  agentId: string | null;
+  agentName: string | null;
+  reason: string;
+}
 
 interface GroupChatState extends MultiStreamingSlice {
   rooms: Record<string, GroupChatRoom>;
@@ -20,12 +29,22 @@ interface GroupChatState extends MultiStreamingSlice {
   currentRound: number;
   totalRounds: number;
   turnProgress: string;
+  lastJudgeDecision: JudgeDecisionSummary | null;
 
-  createRoom: (name: string, description: string, agentIds: string[]) => string;
+  createRoom: (
+    name: string,
+    description: string,
+    agentIds: string[],
+    config?: GroupChatRoomConfig,
+  ) => string;
   deleteRoom: (roomId: string) => void;
   setCurrentRoom: (roomId: string | null) => void;
   addAgentToRoom: (roomId: string, agentId: string) => void;
   removeAgentFromRoom: (roomId: string, agentId: string) => void;
+  setRoomMode: (roomId: string, mode: GroupChatMode) => void;
+  setRoomJudge: (roomId: string, judgeAgentId: string | null) => void;
+  setRoomJury: (roomId: string, juryAgentIds: string[]) => void;
+  setRoomLimits: (roomId: string, limits: { maxRounds: number; maxTurns: number }) => void;
   addMessage: (roomId: string, message: GroupChatMessage) => void;
   setMessageContent: (roomId: string, messageId: string, content: string) => void;
   removeMessage: (roomId: string, messageId: string) => void;
@@ -40,6 +59,7 @@ interface GroupChatState extends MultiStreamingSlice {
   setCurrentRound: (round: number) => void;
   setTotalRounds: (total: number) => void;
   setTurnProgress: (progress: string) => void;
+  setJudgeDecision: (decision: JudgeDecisionSummary | null) => void;
   updateRoomFromServer: (roomId: string, finalMessages: GroupChatMessage[]) => void;
 }
 
@@ -49,13 +69,25 @@ const ORCHESTRATOR_DEFAULTS = {
   currentRound: 0,
   totalRounds: 0,
   turnProgress: '',
+  lastJudgeDecision: null as JudgeDecisionSummary | null,
 };
 
 const ROOMS_STORAGE_KEY = STORAGE_KEYS.groupChat.rooms;
-/** Rooms carry `Date` fields that JSON round-trips as strings — revive them. */
+
+/**
+ * Rooms carry `Date` fields that JSON round-trips as strings — revive them, and
+ * normalize the mode/config so rooms persisted before Judge & Jury shipped read
+ * back as round-robin with clamped budgets.
+ */
 function reviveRoom(room: GroupChatRoom): GroupChatRoom {
+  const config = resolveRoomConfig(room);
   return {
     ...room,
+    mode: config.mode,
+    judgeAgentId: config.judgeAgentId ?? undefined,
+    juryAgentIds: config.mode === 'judge-jury' ? config.juryAgentIds : undefined,
+    maxRounds: config.mode === 'judge-jury' ? config.maxRounds : undefined,
+    maxTurns: config.mode === 'judge-jury' ? config.maxTurns : undefined,
     createdAt: new Date(room.createdAt),
     updatedAt: new Date(room.updatedAt),
     messages: room.messages.map((message) => ({
@@ -67,6 +99,19 @@ function reviveRoom(room: GroupChatRoom): GroupChatRoom {
 
 function persistRooms(rooms: Record<string, GroupChatRoom>): void {
   writeJsonStorage(ROOMS_STORAGE_KEY, rooms);
+}
+
+/** Applies a patch + `updatedAt` bump to one room and persists the result. */
+function withRoomPatch(
+  state: GroupChatState,
+  roomId: string,
+  patch: Partial<GroupChatRoom>,
+): { rooms: Record<string, GroupChatRoom> } | GroupChatState {
+  const room = state.rooms[roomId];
+  if (!room) return state;
+  const updated: GroupChatRoom = { ...room, ...patch, updatedAt: new Date() };
+  persistRooms({ ...state.rooms, [roomId]: updated });
+  return { rooms: { ...state.rooms, [roomId]: updated } };
 }
 
 export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
@@ -89,6 +134,62 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
 
   setTurnProgress: (progress) => set({ turnProgress: progress }),
 
+  setJudgeDecision: (decision) => set({ lastJudgeDecision: decision }),
+
+  setRoomMode: (roomId, mode) => set((state) => {
+    const room = state.rooms[roomId];
+    if (!room) return state;
+    if (mode !== 'judge-jury') return withRoomPatch(state, roomId, { mode });
+
+    // Switching into Judge & Jury: keep an existing judge/jury when they are
+    // still valid, otherwise seed the jury with the whole roster so the room is
+    // always runnable straight away.
+    const judgeAgentId =
+      room.judgeAgentId && room.agentIds.includes(room.judgeAgentId) ? room.judgeAgentId : undefined;
+    const juryAgentIds = (room.juryAgentIds?.length ? room.juryAgentIds : room.agentIds).filter(
+      (id) => id !== judgeAgentId,
+    );
+    return withRoomPatch(state, roomId, {
+      mode,
+      judgeAgentId,
+      juryAgentIds,
+      maxRounds: clampMaxRounds(room.maxRounds),
+      maxTurns: clampMaxTurns(room.maxTurns),
+    });
+  }),
+
+  setRoomJudge: (roomId, judgeAgentId) => set((state) => {
+    const room = state.rooms[roomId];
+    if (!room) return state;
+    // The Judge must be part of the roster so it can be resolved server-side.
+    const agentIds =
+      judgeAgentId && !room.agentIds.includes(judgeAgentId)
+        ? [...room.agentIds, judgeAgentId]
+        : room.agentIds;
+    return withRoomPatch(state, roomId, {
+      agentIds,
+      judgeAgentId: judgeAgentId ?? undefined,
+      juryAgentIds: (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId),
+    });
+  }),
+
+  setRoomJury: (roomId, juryAgentIds) => set((state) => {
+    const room = state.rooms[roomId];
+    if (!room) return state;
+    const juryAgentIds2 = juryAgentIds.filter((id) => id !== room.judgeAgentId);
+    const agentIds = [...room.agentIds];
+    for (const id of juryAgentIds2) {
+      if (!agentIds.includes(id)) agentIds.push(id);
+    }
+    return withRoomPatch(state, roomId, { agentIds, juryAgentIds: juryAgentIds2 });
+  }),
+
+  setRoomLimits: (roomId, limits) => set((state) =>
+    withRoomPatch(state, roomId, {
+      maxRounds: clampMaxRounds(limits.maxRounds),
+      maxTurns: clampMaxTurns(limits.maxTurns),
+    })),
+
   updateRoomFromServer: (roomId, finalMessages) => set((state) => {
     const room = state.rooms[roomId];
     if (!room) return state;
@@ -104,13 +205,23 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
     };
   }),
 
-  createRoom: (name, description, agentIds) => {
+  createRoom: (name, description, agentIds, config) => {
     const roomId = crypto.randomUUID();
+    const mode: GroupChatMode = config?.mode === 'judge-jury' ? 'judge-jury' : 'round-robin';
+    const isJudgeJury = mode === 'judge-jury';
+    const judgeAgentId = isJudgeJury ? config?.judgeAgentId : undefined;
     const room: GroupChatRoom = {
       id: roomId,
       name,
       description,
       agentIds,
+      mode,
+      judgeAgentId,
+      juryAgentIds: isJudgeJury
+        ? (config?.juryAgentIds ?? []).filter((id) => id !== judgeAgentId)
+        : undefined,
+      maxRounds: isJudgeJury ? clampMaxRounds(config?.maxRounds) : undefined,
+      maxTurns: isJudgeJury ? clampMaxTurns(config?.maxTurns) : undefined,
       messages: [],
       createdAt: new Date(),
       updatedAt: new Date(),

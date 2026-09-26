@@ -2,9 +2,21 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useGroupChatStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { openGroupChatStream } from '@/lib/services/groupChatService';
-import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X } from 'lucide-react';
+import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Gavel, Scale } from 'lucide-react';
 import type { GroupChatMessage } from '@lofiaistudio/shared';
 import { formatTime } from '@/lib/format';
+import {
+  buildOrchestrationRequest,
+  buildTurnProgressText,
+  configForDraft,
+  resolveRoomConfig,
+  rosterForDraft,
+  type RoomDraft,
+} from '@/lib/groupChat/roomConfig';
+import { AgentAvatar, AgentPicker } from './parts/groupChat/AgentPicker';
+import { CreateRoomDialog } from './parts/groupChat/CreateRoomDialog';
+import { RoomSettingsDialog } from './parts/groupChat/RoomSettingsDialog';
+import { GROUP_CHAT_MODE_LABELS } from './parts/groupChat/RoomModeToggle';
 
 export function GroupChatPanel() {
   const {
@@ -24,9 +36,9 @@ export function GroupChatPanel() {
     setCurrentRound,
     setTotalRounds,
     setTurnProgress,
+    setJudgeDecision,
+    lastJudgeDecision,
     hydrateRooms,
-    conversationRounds,
-    setConversationRounds,
     currentSpeakingAgentId,
     turnProgress,
   } = useGroupChatStore();
@@ -34,9 +46,6 @@ export function GroupChatPanel() {
   const { agents, loadCollection } = useOrchestrationStore();
   const [input, setInput] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [newRoomName, setNewRoomName] = useState('');
-  const [newRoomDesc, setNewRoomDesc] = useState('');
-  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [showAgentSelector, setShowAgentSelector] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -67,26 +76,33 @@ export function GroupChatPanel() {
     return agents.filter(a => currentRoom.agentIds.includes(a.id));
   }, [currentRoom, agents]);
 
+  const roomConfig = useMemo(
+    () => (currentRoom ? resolveRoomConfig(currentRoom) : null),
+    [currentRoom]
+  );
+  const isJudgeJury = roomConfig?.mode === 'judge-jury';
+  const judgeAgent = useMemo(
+    () => (roomConfig?.judgeAgentId ? agents.find(a => a.id === roomConfig.judgeAgentId) ?? null : null),
+    [agents, roomConfig]
+  );
+  const juryAgents = useMemo(
+    () => (roomConfig ? roomAgents.filter(a => roomConfig.juryAgentIds.includes(a.id)) : []),
+    [roomAgents, roomConfig]
+  );
+  // The Judge presides over the bench; it is not one of its own jurors.
+  const juryPool = useMemo(
+    () => (judgeAgent ? roomAgents.filter(a => a.id !== judgeAgent.id) : roomAgents),
+    [roomAgents, judgeAgent]
+  );
+
   const availableAgents = agents.filter(
     a => !currentRoom || !currentRoom.agentIds.includes(a.id)
   );
 
-  const handleCreate = () => {
-    if (!newRoomName.trim() || selectedAgentIds.length === 0) return;
-    createRoom(newRoomName.trim(), newRoomDesc.trim(), selectedAgentIds);
-    setNewRoomName('');
-    setNewRoomDesc('');
-    setSelectedAgentIds([]);
+  const handleCreateRoom = useCallback((draft: RoomDraft) => {
+    createRoom(draft.name.trim(), draft.description.trim(), rosterForDraft(draft), configForDraft(draft));
     setShowCreate(false);
-  };
-
-  const toggleAgentSelection = (agentId: string) => {
-    setSelectedAgentIds(prev =>
-      prev.includes(agentId)
-        ? prev.filter(id => id !== agentId)
-        : [...prev, agentId]
-    );
-  };
+  }, [createRoom]);
 
   const addAgentToCurrentRoom = (agentId: string) => {
     if (currentRoomId) {
@@ -121,6 +137,7 @@ export function GroupChatPanel() {
     setCurrentRound(0);
     setTotalRounds(0);
     setTurnProgress('');
+    setJudgeDecision(null);
 
     // Build agent info for the orchestrator
     const room = useGroupChatStore.getState().rooms[currentRoomId];
@@ -142,8 +159,11 @@ export function GroupChatPanel() {
       project: a.project,
     }));
 
-    const rounds = useGroupChatStore.getState().conversationRounds;
-    const turnOrder = room.turnOrder?.length ? room.turnOrder : room.agentIds;
+    // One shared builder decides the payload for both modes (round-robin vs
+    // judge-jury with its judge/jury/budget fields).
+    const config = resolveRoomConfig(room);
+    const roundRobinRounds = useGroupChatStore.getState().conversationRounds;
+    const request = buildOrchestrationRequest(room, agentInfo, roundRobinRounds);
 
     const finish = () => {
       setIsGenerating(false);
@@ -153,21 +173,24 @@ export function GroupChatPanel() {
     };
 
     groupStreamRef.current = openGroupChatStream(
-      {
-        roomId: currentRoomId,
-        messages: room.messages,
-        agents: agentInfo,
-        agentOrder: turnOrder,
-        rounds,
-        systemPrompt: room.systemPrompt,
-      },
+      request,
       {
         onTurnStarted: (turn) => {
           const store = useGroupChatStore.getState();
+          const decision = store.lastJudgeDecision;
           store.setCurrentSpeakingAgent(turn.agentId);
           store.setCurrentRound(turn.round);
           store.setTotalRounds(turn.totalRounds);
-          store.setTurnProgress(`Round ${turn.round} of ${turn.totalRounds} • ${turn.turnIndex + 1} of ${turn.totalAgents}`);
+          store.setTurnProgress(buildTurnProgressText({
+            mode: config.mode,
+            round: turn.round,
+            totalRounds: turn.totalRounds,
+            turnIndex: turn.turnIndex,
+            totalAgents: turn.totalAgents,
+            maxTurns: config.mode === 'judge-jury' ? config.maxTurns : undefined,
+            decidedAgentName: decision?.agentName ?? undefined,
+            decisionReason: decision?.reason,
+          }));
           // The placeholder reuses the server-minted message id so tokens
           // attach to exactly this message — otherwise every empty
           // placeholder of the same agent renders the same in-flight text.
@@ -182,6 +205,14 @@ export function GroupChatPanel() {
             agentAvatarUrl: agent?.avatarImageUrl,
             content: '',
             timestamp: new Date(),
+          });
+        },
+        onJudgeDecision: (decision) => {
+          // Shown in the progress bar rather than as a chat bubble.
+          useGroupChatStore.getState().setJudgeDecision({
+            agentId: decision.decidedAgentId,
+            agentName: decision.decidedAgentName,
+            reason: decision.reason,
           });
         },
         onToken: (tokenInfo) => {
@@ -207,7 +238,7 @@ export function GroupChatPanel() {
         onClose: finish,
       }
     );
-  }, [input, currentRoomId, isGenerating, roomAgents, addMessage, setInput, setIsGenerating, clearStreamingContents, setCurrentSpeakingAgent, setCurrentRound, setTotalRounds, setTurnProgress]);
+  }, [input, currentRoomId, isGenerating, roomAgents, addMessage, setInput, setIsGenerating, clearStreamingContents, setCurrentSpeakingAgent, setCurrentRound, setTotalRounds, setTurnProgress, setJudgeDecision]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -284,9 +315,18 @@ export function GroupChatPanel() {
             <div className="orch-card" style={{ padding: '10px 14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{currentRoom.name}</div>
+                  <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {currentRoom.name}
+                    <span className={`orch-chip ${isJudgeJury ? 'purple' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10 }}>
+                      {isJudgeJury ? <Gavel size={10} /> : <Scale size={10} />}
+                      {GROUP_CHAT_MODE_LABELS[roomConfig?.mode ?? 'round-robin']}
+                    </span>
+                  </div>
                   <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
                     {currentRoom.description || 'No description'} &middot; {currentRoom.messages.length} messages
+                    {isJudgeJury && roomConfig && (
+                      <> &middot; {roomConfig.maxRounds} review cycle{roomConfig.maxRounds !== 1 ? 's' : ''} &middot; max {roomConfig.maxTurns} messages</>
+                    )}
                   </div>
                 </div>
                 <button className="orch-btn xs ghost" onClick={() => setShowSettings(!showSettings)}>
@@ -294,23 +334,60 @@ export function GroupChatPanel() {
                 </button>
               </div>
 
+              {/* Judge & Jury: the judge presides over the bench */}
+              {isJudgeJury && (
+                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)' }}>Judge</span>
+                  {judgeAgent ? (
+                    <div className="orch-chip purple" style={{ display: 'flex', alignItems: 'center', gap: 4 }} title={`${judgeAgent.name} — ${judgeAgent.role}`}>
+                      <AgentAvatar agent={judgeAgent} size={14} />
+                      <span>{judgeAgent.name}</span>
+                      <button
+                        className="orch-icon-btn"
+                        style={{ width: 14, height: 14 }}
+                        title="Remove Judge"
+                        onClick={() => removeAgentFromCurrentRoom(judgeAgent.id)}
+                      >
+                        <X size={8} />
+                      </button>
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                      none selected — room runs as round-robin
+                    </span>
+                  )}
+                  <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)', marginLeft: 4 }}>Jury</span>
+                  {juryAgents.map(agent => (
+                    <div
+                      key={agent.id}
+                      className="orch-chip purple"
+                      style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                      title={`${agent.name} - ${agent.role}`}
+                    >
+                      <AgentAvatar agent={agent} size={14} />
+                      <span>{agent.name}</span>
+                      <button
+                        className="orch-icon-btn"
+                        style={{ width: 14, height: 14 }}
+                        onClick={() => removeAgentFromCurrentRoom(agent.id)}
+                      >
+                        <X size={8} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Agent chips */}
               <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {roomAgents.map(agent => (
+                {(isJudgeJury ? juryPool : roomAgents).map(agent => (
                   <div
                     key={agent.id}
                     className="orch-chip purple"
                     style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
                     title={`${agent.name} - ${agent.role}`}
                   >
-                    <div style={{
-                      width: 14, height: 14, borderRadius: '50%',
-                      background: `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 7, fontWeight: 700, color: 'white',
-                    }}>
-                      {agent.avatar}
-                    </div>
+                    <AgentAvatar agent={agent} size={14} />
                     <span>{agent.name}</span>
                     <button
                       className="orch-icon-btn"
@@ -356,11 +433,16 @@ export function GroupChatPanel() {
                       })(),
                       animation: 'pulse 1.2s ease-in-out infinite',
                     }} />
-                    {roomAgents.find(a => a.id === currentSpeakingAgentId)?.name || 'Agent'} is speaking...
+                    {currentSpeakingAgentId === roomConfig?.judgeAgentId
+                      ? 'Judge is speaking...'
+                      : `${roomAgents.find(a => a.id === currentSpeakingAgentId)?.name || 'Agent'} is speaking...`}
                   </div>
-                  {turnProgress && (
+                  {(turnProgress || lastJudgeDecision?.reason) && (
                     <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>
                       {turnProgress}
+                      {lastJudgeDecision?.reason && isJudgeJury && (
+                        <span style={{ color: 'var(--accent-2)' }}>{turnProgress ? ' • ' : ''}{lastJudgeDecision.reason}</span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -374,7 +456,9 @@ export function GroupChatPanel() {
                   <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 32 }}>
                     <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>Start a group conversation</p>
                     <p style={{ fontSize: 13 }}>
-                      Send a message and all agents in the room will respond.
+                      {isJudgeJury
+                        ? 'Send a task — the Judge plans the work, calls the right juror for each step, and stops when it is done.'
+                        : 'Send a message and all agents in the room will respond.'}
                     </p>
                   </div>
                 )}
@@ -457,7 +541,9 @@ export function GroupChatPanel() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Send a message to all agents..."
+                  placeholder={isJudgeJury
+                    ? 'Send a task — the Judge will decide who speaks...'
+                    : 'Send a message to all agents...'}
                   style={{
                     flex: 1,
                     resize: 'none',
@@ -506,148 +592,20 @@ export function GroupChatPanel() {
 
       {/* Create Room Dialog */}
       {showCreate && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.5)',
-        }}>
-          <div className="orch-card" style={{ width: 420, maxHeight: '80vh', overflow: 'auto' }}>
-            <div className="orch-card-header">
-              <div className="orch-card-title">Create Group Room</div>
-              <button className="orch-icon-btn" onClick={() => setShowCreate(false)}><X size={16} /></button>
-            </div>
-            <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <input
-                className="orch-input"
-                type="text"
-                value={newRoomName}
-                onChange={(e) => setNewRoomName(e.target.value)}
-                placeholder="Room name..."
-              />
-              <input
-                className="orch-input"
-                type="text"
-                value={newRoomDesc}
-                onChange={(e) => setNewRoomDesc(e.target.value)}
-                placeholder="Description (optional)..."
-              />
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
-                  Select Agents ({selectedAgentIds.length} selected)
-                </label>
-                <div style={{ maxHeight: 240, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {agents.length === 0 && (
-                    <div style={{ padding: 12, textAlign: 'center', color: 'var(--text-2)', fontSize: 13 }}>
-                      No agents available. Create agents first in the Agents panel.
-                    </div>
-                  )}
-                  {agents.map(agent => (
-                    <div
-                      key={agent.id}
-                      className="orch-row"
-                      style={{
-                        cursor: 'pointer',
-                        background: selectedAgentIds.includes(agent.id) ? 'var(--bg-4)' : undefined,
-                      }}
-                      onClick={() => toggleAgentSelection(agent.id)}
-                    >
-                      <div className="orch-row-icon">
-                        <div style={{
-                          width: 22, height: 22, borderRadius: '50%',
-                          background: `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})`,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 9, fontWeight: 700, color: 'white',
-                        }}>
-                          {agent.avatar}
-                        </div>
-                      </div>
-                      <div className="orch-row-main">
-                        <div className="orch-row-title" style={{ fontSize: 13 }}>{agent.name}</div>
-                        <div className="orch-row-sub" style={{ fontSize: 11 }}>{agent.role}</div>
-                      </div>
-                      {selectedAgentIds.includes(agent.id) && (
-                        <div style={{ color: 'var(--accent)', fontSize: 14 }}>✓</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-                <button className="orch-btn" onClick={() => setShowCreate(false)}>Cancel</button>
-                <button
-                  className="orch-btn primary"
-                  onClick={handleCreate}
-                  disabled={!newRoomName.trim() || selectedAgentIds.length === 0}
-                >
-                  Create Room
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <CreateRoomDialog
+          agents={agents}
+          onCreate={handleCreateRoom}
+          onClose={() => setShowCreate(false)}
+        />
       )}
 
       {/* Room Settings Dialog */}
-      {showSettings && currentRoom && roomAgents.length > 0 && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.5)',
-        }}>
-          <div className="orch-card" style={{ width: 380 }}>
-            <div className="orch-card-header">
-              <div className="orch-card-title">
-                <Settings size={14} /> Room Settings
-              </div>
-              <button className="orch-icon-btn" onClick={() => setShowSettings(false)}><X size={16} /></button>
-            </div>
-            <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {/* Conversation Rounds */}
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 6 }}>
-                  Conversation Rounds
-                </label>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={conversationRounds}
-                    onChange={(e) => setConversationRounds(parseInt(e.target.value))}
-                    style={{ flex: 1 }}
-                  />
-                  <span style={{
-                    fontSize: 14, fontWeight: 700, color: 'var(--accent)',
-                    minWidth: 24, textAlign: 'center',
-                  }}>
-                    {conversationRounds}
-                  </span>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
-                  {conversationRounds === 1
-                    ? 'Each agent will speak once per message.'
-                    : `Each agent will speak ${conversationRounds} times per message, enabling multi-turn debate.`}
-                </div>
-              </div>
-              
-              {/* Turn Order Info */}
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 4 }}>
-                  Turn Order
-                </label>
-                <div style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                  {roomAgents.map((a, i) => (
-                    <span key={a.id}>
-                      <span style={{ color: `linear-gradient(135deg, ${a.colorA}, ${a.colorB})` === 'undefined' ? 'var(--accent)' : undefined }}>
-                        {i + 1}. {a.name}
-                      </span>
-                      {i < roomAgents.length - 1 && <span style={{ margin: '0 4px' }}>→</span>}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      {showSettings && currentRoom && (
+        <RoomSettingsDialog
+          room={currentRoom}
+          agents={agents}
+          onClose={() => setShowSettings(false)}
+        />
       )}
 
       {/* Add Agent to Room Dialog */}
@@ -661,36 +619,14 @@ export function GroupChatPanel() {
               <div className="orch-card-title">Add Agent to Room</div>
               <button className="orch-icon-btn" onClick={() => setShowAgentSelector(false)}><X size={16} /></button>
             </div>
-            <div className="orch-card-body" style={{ maxHeight: 320, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {availableAgents.length === 0 && (
-                <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-2)', fontSize: 13 }}>
-                  All agents are already in this room.
-                </div>
-              )}
-              {availableAgents.map(agent => (
-                <div
-                  key={agent.id}
-                  className="orch-row"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => addAgentToCurrentRoom(agent.id)}
-                >
-                  <div className="orch-row-icon">
-                    <div style={{
-                      width: 22, height: 22, borderRadius: '50%',
-                      background: `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: 9, fontWeight: 700, color: 'white',
-                    }}>
-                      {agent.avatar}
-                    </div>
-                  </div>
-                  <div className="orch-row-main">
-                    <div className="orch-row-title" style={{ fontSize: 13 }}>{agent.name}</div>
-                    <div className="orch-row-sub" style={{ fontSize: 11 }}>{agent.role}</div>
-                  </div>
-                  <button className="orch-btn xs primary"><Plus size={10} />Add</button>
-                </div>
-              ))}
+            <div className="orch-card-body" style={{ maxHeight: 320, overflow: 'auto' }}>
+              <AgentPicker
+                agents={availableAgents}
+                selectedIds={[]}
+                onToggle={addAgentToCurrentRoom}
+                maxHeight={300}
+                emptyMessage="All agents are already in this room."
+              />
             </div>
           </div>
         </div>

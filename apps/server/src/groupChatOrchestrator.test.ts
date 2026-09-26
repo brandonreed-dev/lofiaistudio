@@ -148,3 +148,251 @@ describe('GroupChatOrchestrator', () => {
     expect(turnEvents[0].payload.agentId).toBe('alpha');
   });
 });
+
+// ─── Judge & Jury mode ────────────────────────────────────────────────
+
+function makeJudgeAgents(): GroupChatAgentInfo[] {
+  return [
+    { id: 'judge-1', name: 'Nova', role: 'project manager', model: 'judge-model' },
+    { id: 'design-1', name: 'Pixel', role: 'designer', model: 'design-model' },
+    { id: 'dev-1', name: 'Kernel', role: 'developer', model: 'dev-model' },
+  ].map((a, i) => ({
+    ...a,
+    avatar: a.name[0]!,
+    colorA: `#${i}00`,
+    colorB: `#${i}11`,
+    skillIds: [],
+    workflowIds: [],
+    capabilities: {
+      skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false,
+      projectRead: false, projectWrite: false,
+    },
+  }));
+}
+
+/**
+ * Fake adapter for judge-jury: the judge model replays a scripted list of raw
+ * replies (last entry repeats); every other model returns plain jury text.
+ */
+function makeJudgeJury(opts: {
+  judgeReplies: string[];
+  agents?: GroupChatAgentInfo[];
+  agentOrder?: string[];
+  judgeAgentId?: string;
+  juryAgentIds?: string[];
+  maxRounds?: number;
+  maxTurns?: number;
+}) {
+  const sent: SentEvent[] = [];
+  const ws = { send: (raw: string) => sent.push(JSON.parse(raw)) } as never;
+  let judgeCalls = 0;
+
+  const adapter = {
+    isConnected: () => true,
+    chat: vi.fn(
+      async (
+        modelId: string,
+        _messages: unknown,
+        _params: unknown,
+        onToken?: (token: string) => void,
+      ) => {
+        if (modelId === 'judge-model') {
+          const raw =
+            opts.judgeReplies[Math.min(judgeCalls, opts.judgeReplies.length - 1)] ??
+            '{"action":"stop"}';
+          judgeCalls++;
+          // Decisions must never surface as tokens in the room.
+          onToken?.('LEAKED-DIRECTIVE');
+          return raw;
+        }
+        onToken?.(`${modelId}-tok `);
+        return `JURY ${modelId}`;
+      },
+    ),
+  };
+
+  const orchestrator = new GroupChatOrchestrator({
+    adapter: adapter as never,
+    ws,
+    roomId: 'room-1',
+    messages: [
+      { id: 'u1', role: 'user', content: 'build the settings screen', timestamp: new Date() },
+    ],
+    agents: opts.agents ?? makeJudgeAgents(),
+    agentOrder: opts.agentOrder ?? ['design-1', 'dev-1'],
+    rounds: 1,
+    systemPrompt: '',
+    contextWindowSize: 40,
+    mode: 'judge-jury',
+    judgeAgentId: opts.judgeAgentId ?? 'judge-1',
+    juryAgentIds: opts.juryAgentIds ?? ['design-1', 'dev-1'],
+    maxRounds: opts.maxRounds,
+    maxTurns: opts.maxTurns,
+  });
+
+  return { orchestrator, sent, adapter, judgeCalls: () => judgeCalls };
+}
+
+describe('GroupChatOrchestrator (judge-jury)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('runs plan → jury → review → jury → stop and strips directives from judge messages', async () => {
+    const { orchestrator, sent, adapter } = makeJudgeJury({
+      judgeReplies: [
+        '{"action":"speak","agentId":"design-1","reason":"needs mockups","instruction":"Wireframe it"}\nStarting with design.',
+        '{"action":"speak","agentId":"dev-1","reason":"ready to build"}\nDesign looks good, build it.',
+        '{"action":"stop","reason":"all done"}\nAll set — shipping the design.',
+      ],
+      maxRounds: 3,
+      maxTurns: 12,
+    });
+
+    const final = (await orchestrator.run()) as GroupChatMessage[];
+
+    // u1 + judge plan + design + judge review + dev + judge stop
+    expect(final).toHaveLength(6);
+    expect(final.map((m) => m.agentId)).toEqual([
+      undefined, 'judge-1', 'design-1', 'judge-1', 'dev-1', 'judge-1',
+    ]);
+
+    // The machine directive is stripped; only the visible message remains.
+    expect(final[1].content).toBe('Starting with design.');
+    expect(final[3].content).toBe('Design looks good, build it.');
+    expect(final[5].content).toBe('All set — shipping the design.');
+    for (const message of final) {
+      expect(message.content).not.toContain('agentId');
+      expect(message.content).not.toContain('"action"');
+    }
+
+    // Jury turns are real agent turns.
+    expect(final[2].content).toContain('JURY design-model');
+    expect(final[4].content).toContain('JURY dev-model');
+
+    // Judge phases are reported so the UI can label the speaker.
+    const judgeTurns = sent.filter(
+      (e) => e.type === 'group_turn' && e.payload.agentId === 'judge-1',
+    );
+    expect(judgeTurns).toHaveLength(6); // 3 judge messages × started/completed
+    expect(judgeTurns.every((e) => e.payload.phase === 'judge')).toBe(true);
+    const juryTurns = sent.filter((e) => e.type === 'group_turn' && e.payload.phase === 'jury');
+    expect(juryTurns).toHaveLength(4); // 2 jury messages × started/completed
+
+    // Decisions are reported without creating chat bubbles.
+    const decisions = sent.filter((e) => e.type === 'group_judge_decision');
+    expect(decisions.map((d) => d.payload.decidedAgentId)).toEqual(['design-1', 'dev-1', null]);
+    expect(decisions[2].payload.action).toBe('stop');
+
+    // No judge directive ever reaches the room as a token.
+    const leaked = sent.filter(
+      (e) =>
+        e.type === 'group_token' &&
+        String((e.payload as { token?: string }).token).includes('LEAKED-DIRECTIVE'),
+    );
+    expect(leaked).toHaveLength(0);
+
+    // 3 judge calls + 2 jury calls.
+    expect(adapter.chat).toHaveBeenCalledTimes(5);
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+
+  it('stops as soon as the judge says stop', async () => {
+    const { orchestrator, sent } = makeJudgeJury({
+      judgeReplies: ['{"action":"stop","reason":"nothing to do"}\nNothing to do yet.'],
+      maxRounds: 3,
+      maxTurns: 12,
+    });
+
+    const final = (await orchestrator.run()) as GroupChatMessage[];
+
+    expect(final).toHaveLength(2); // u1 + judge
+    expect(final[1].content).toBe('Nothing to do yet.');
+    expect(sent.filter((e) => e.type === 'group_turn' && e.payload.phase === 'jury')).toHaveLength(0);
+    const decisions = sent.filter((e) => e.type === 'group_judge_decision');
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0].payload.action).toBe('stop');
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+
+  it('enforces maxTurns as a hard cap on total agent messages', async () => {
+    const { orchestrator, sent, adapter } = makeJudgeJury({
+      judgeReplies: ['{"action":"speak","agentId":"design-1","reason":"keep designing"}'],
+      maxRounds: 5,
+      maxTurns: 3,
+    });
+
+    const final = (await orchestrator.run()) as GroupChatMessage[];
+
+    // judge plan + design = 2 agent messages, then the cap stops the loop.
+    expect(final).toHaveLength(4); // u1 + judge + design + judge review
+    expect(adapter.chat).toHaveBeenCalledTimes(3);
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+
+  it('falls back to roster order when the judge output is unreadable and still terminates', async () => {
+    const { orchestrator, sent, judgeCalls } = makeJudgeJury({
+      // No directive at all → every judge turn is a parse failure.
+      judgeReplies: ['I think Pixel should probably go first, honestly.'],
+      maxRounds: 10,
+      maxTurns: 20,
+    });
+
+    const final = (await orchestrator.run()) as GroupChatMessage[];
+
+    // Deterministic roster order, never stalling: design then dev.
+    const speakers = final.filter((m) => m.role === 'assistant').map((m) => m.agentId);
+    expect(speakers).toContain('design-1');
+    expect(speakers).toContain('dev-1');
+
+    // Gives up after MAX_JUDGE_PARSE_FAILURES + 1 judge turns (plus the summary).
+    expect(judgeCalls()).toBeLessThanOrEqual(5);
+    expect(final.length).toBeLessThanOrEqual(8);
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+
+  it('falls back to round-robin when the judge is missing from the roster', async () => {
+    const { orchestrator, sent } = makeJudgeJury({
+      judgeReplies: ['{"action":"stop"}'],
+      agents: makeAgents(), // alpha/beta only — no judge-1
+      judgeAgentId: 'judge-1',
+      agentOrder: ['alpha', 'beta'],
+      juryAgentIds: ['alpha', 'beta'],
+      maxRounds: 2,
+      maxTurns: 6,
+    });
+
+    const final = (await orchestrator.run()) as GroupChatMessage[];
+
+    expect(final).toHaveLength(3); // u1 + alpha + beta
+    expect(sent.filter((e) => e.type === 'group_judge_decision')).toHaveLength(0);
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+
+  it('does not start when the client already disconnected', async () => {
+    const sent: SentEvent[] = [];
+    const ws = { send: (raw: string) => sent.push(JSON.parse(raw)), readyState: 3 } as never;
+    const adapter = { isConnected: () => true, chat: vi.fn() };
+    const orchestrator = new GroupChatOrchestrator({
+      adapter: adapter as never,
+      ws,
+      roomId: 'room-1',
+      messages: [{ id: 'u1', role: 'user', content: 'hi', timestamp: new Date() }],
+      agents: makeJudgeAgents(),
+      agentOrder: ['design-1', 'dev-1'],
+      rounds: 1,
+      systemPrompt: '',
+      mode: 'judge-jury',
+      judgeAgentId: 'judge-1',
+      juryAgentIds: ['design-1', 'dev-1'],
+      maxRounds: 3,
+      maxTurns: 12,
+    });
+
+    const final = await orchestrator.run();
+
+    expect(final).toHaveLength(1); // just the user message — nothing was generated
+    expect(adapter.chat).not.toHaveBeenCalled();
+    expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+});

@@ -160,4 +160,87 @@ describe('openGroupChatStream', () => {
     dispose();
     expect(socket.close).toHaveBeenCalledTimes(1);
   });
+
+  it('forwards judge-jury payload fields untouched', () => {
+    const cbs = callbacks();
+    const request: GroupChatStreamRequest = {
+      ...baseRequest,
+      mode: 'judge-jury',
+      judgeAgentId: 'judge-1',
+      juryAgentIds: ['agent-1'],
+      agentOrder: ['agent-1'],
+      maxRounds: 4,
+      maxTurns: 9,
+    };
+
+    openGroupChatStream(request, cbs);
+    const socket = lastSocket();
+    socket.onopen!();
+
+    expect(socket.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'group_chat', payload: request })
+    );
+  });
+
+  it('preserves the turn phase on group_turn events', () => {
+    const cbs = callbacks();
+    openGroupChatStream(baseRequest, cbs);
+    const socket = lastSocket();
+
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'group_turn',
+        payload: { roomId: 'room-1', agentId: 'judge-1', agentName: 'Nova', round: 1, totalRounds: 3, turnIndex: 0, totalAgents: 1, status: 'started', messageId: 'msg-j', phase: 'judge' },
+      }),
+    });
+
+    expect(cbs.onTurnStarted).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'judge', agentId: 'judge-1' })
+    );
+  });
+
+  it('routes group_judge_decision to onJudgeDecision without creating a turn', () => {
+    const onJudgeDecision = vi.fn();
+    const cbs = callbacks({ onJudgeDecision });
+    openGroupChatStream(baseRequest, cbs);
+    const socket = lastSocket();
+
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'group_judge_decision',
+        payload: {
+          roomId: 'room-1',
+          round: 2,
+          turnIndex: 3,
+          action: 'speak',
+          decidedAgentId: 'agent-1',
+          decidedAgentName: 'Alpha',
+          reason: 'needs copy',
+        },
+      }),
+    });
+
+    expect(onJudgeDecision).toHaveBeenCalledTimes(1);
+    expect(onJudgeDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'speak', decidedAgentId: 'agent-1', reason: 'needs copy' })
+    );
+    expect(cbs.onTurnStarted).not.toHaveBeenCalled();
+    expect(cbs.onToken).not.toHaveBeenCalled();
+  });
+
+  it('ignores group_judge_decision when no handler is registered', () => {
+    const cbs = callbacks();
+    openGroupChatStream(baseRequest, cbs);
+    const socket = lastSocket();
+
+    expect(() =>
+      socket.onmessage!({
+        data: JSON.stringify({
+          type: 'group_judge_decision',
+          payload: { roomId: 'room-1', round: 1, turnIndex: 0, action: 'stop', decidedAgentId: null, decidedAgentName: null, reason: 'done' },
+        }),
+      })
+    ).not.toThrow();
+    expect(cbs.onError).not.toHaveBeenCalled();
+  });
 });

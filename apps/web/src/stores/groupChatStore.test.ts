@@ -27,6 +27,7 @@ describe('groupChatStore', () => {
       currentRound: 0,
       totalRounds: 0,
       turnProgress: '',
+      lastJudgeDecision: null,
     });
     localStorage.removeItem(STORAGE_KEYS.groupChat.rooms);
   });
@@ -145,5 +146,139 @@ describe('groupChatStore', () => {
 
     useGroupChatStore.getState().clearStreamingContents();
     expect(useGroupChatStore.getState().streamingContents).toEqual({});
+  });
+});
+
+describe('groupChatStore judge & jury', () => {
+  beforeEach(() => {
+    useGroupChatStore.setState({ rooms: {}, currentRoomId: null, lastJudgeDecision: null });
+    localStorage.removeItem(STORAGE_KEYS.groupChat.rooms);
+  });
+
+  it('keeps the legacy 3-argument createRoom working as round-robin', () => {
+    const id = useGroupChatStore.getState().createRoom('Legacy', '', ['a1', 'a2']);
+    const room = useGroupChatStore.getState().rooms[id];
+
+    expect(room.mode).toBe('round-robin');
+    expect(room.judgeAgentId).toBeUndefined();
+    expect(room.juryAgentIds).toBeUndefined();
+    expect(room.maxRounds).toBeUndefined();
+  });
+
+  it('creates a judge-jury room with its judge, jury and clamped budgets', () => {
+    const id = useGroupChatStore.getState().createRoom('Court', 'desc', ['judge-1', 'design-1'], {
+      mode: 'judge-jury',
+      judgeAgentId: 'judge-1',
+      juryAgentIds: ['judge-1', 'design-1'],
+      maxRounds: 99,
+      maxTurns: 0,
+    });
+    const room = useGroupChatStore.getState().rooms[id];
+
+    expect(room.mode).toBe('judge-jury');
+    expect(room.judgeAgentId).toBe('judge-1');
+    // The judge is never part of its own jury; budgets are clamped.
+    expect(room.juryAgentIds).toEqual(['design-1']);
+    expect(room.maxRounds).toBe(10);
+    expect(room.maxTurns).toBe(1);
+  });
+
+  it('reads pre-existing rooms back as round-robin and round-trips judge-jury rooms', () => {
+    const legacy = {
+      'legacy-1': {
+        id: 'legacy-1',
+        name: 'Old room',
+        description: '',
+        agentIds: ['a1', 'a2'],
+        messages: [],
+        createdAt: new Date('2026-01-01T00:00:00.000Z').toISOString(),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z').toISOString(),
+        systemPrompt: '',
+      },
+    };
+    localStorage.setItem(STORAGE_KEYS.groupChat.rooms, JSON.stringify(legacy));
+
+    useGroupChatStore.getState().hydrateRooms();
+    const restoredLegacy = useGroupChatStore.getState().rooms['legacy-1'];
+    expect(restoredLegacy.mode).toBe('round-robin');
+    expect(restoredLegacy.judgeAgentId).toBeUndefined();
+    expect(restoredLegacy.createdAt).toBeInstanceOf(Date);
+
+    // A judge-jury room survives a fresh boot with its config intact.
+    const id = useGroupChatStore.getState().createRoom('Court', '', ['judge-1', 'design-1'], {
+      mode: 'judge-jury',
+      judgeAgentId: 'judge-1',
+      juryAgentIds: ['design-1'],
+      maxRounds: 4,
+      maxTurns: 8,
+    });
+    useGroupChatStore.setState({ rooms: {}, currentRoomId: null });
+    useGroupChatStore.getState().hydrateRooms();
+
+    const restored = useGroupChatStore.getState().rooms[id];
+    expect(restored).toMatchObject({
+      mode: 'judge-jury',
+      judgeAgentId: 'judge-1',
+      juryAgentIds: ['design-1'],
+      maxRounds: 4,
+      maxTurns: 8,
+    });
+  });
+
+  it('switches modes and edits the judge, jury and budgets through the setters', () => {
+    const id = useGroupChatStore.getState().createRoom('Room', '', ['a1', 'a2', 'a3']);
+    const store = () => useGroupChatStore.getState();
+
+    // Switching to judge-jury seeds the jury from the roster.
+    store().setRoomMode(id, 'judge-jury');
+    expect(store().rooms[id]).toMatchObject({
+      mode: 'judge-jury',
+      juryAgentIds: ['a1', 'a2', 'a3'],
+      maxRounds: 3,
+      maxTurns: 12,
+    });
+
+    // Choosing a judge adds it to the roster and removes it from the jury.
+    store().setRoomJudge(id, 'a2');
+    expect(store().rooms[id]).toMatchObject({
+      judgeAgentId: 'a2',
+      juryAgentIds: ['a1', 'a3'],
+    });
+
+    // A judge outside the roster is added so it can be resolved server-side.
+    store().setRoomJudge(id, 'outsider');
+    expect(store().rooms[id].agentIds).toContain('outsider');
+    expect(store().rooms[id].juryAgentIds).toEqual(['a1', 'a3']);
+
+    // Jury edits keep members on the roster and never include the judge.
+    store().setRoomJury(id, ['a1', 'outsider', 'a3']);
+    expect(store().rooms[id].agentIds).toContain('outsider');
+    expect(store().rooms[id].juryAgentIds).toEqual(['a1', 'a3']);
+
+    // Budgets are clamped to the shared limits.
+    store().setRoomLimits(id, { maxRounds: 0, maxTurns: 100 });
+    expect(store().rooms[id]).toMatchObject({ maxRounds: 1, maxTurns: 50 });
+
+    // Switching back to round-robin keeps the roster but drops judge-jury fields.
+    store().setRoomMode(id, 'round-robin');
+    expect(store().rooms[id]).toMatchObject({ mode: 'round-robin', agentIds: ['a1', 'a2', 'a3', 'outsider'] });
+  });
+
+  it('tracks and clears the last judge decision', () => {
+    expect(useGroupChatStore.getState().lastJudgeDecision).toBeNull();
+
+    useGroupChatStore.getState().setJudgeDecision({
+      agentId: 'design-1',
+      agentName: 'Pixel',
+      reason: 'needs wireframes',
+    });
+    expect(useGroupChatStore.getState().lastJudgeDecision).toEqual({
+      agentId: 'design-1',
+      agentName: 'Pixel',
+      reason: 'needs wireframes',
+    });
+
+    useGroupChatStore.getState().setJudgeDecision(null);
+    expect(useGroupChatStore.getState().lastJudgeDecision).toBeNull();
   });
 });

@@ -48,7 +48,7 @@ The project is under active, ongoing development. The current release is v0.1.0;
 - **Workflows** — a visual, node-based editor; import/export compatible with ComfyUI and n8n graphs
 - **Skills** — the smallest unit of capability: an HTTP call, internal logic, or a workflow trigger
 - **Tasks** — cron-based scheduling for unattended runs, with history and an activity heatmap
-- **Group Chat** — multiple agents in one room, responding to and building on each other
+- **Group Chat** — multiple agents in one room: either they all take turns (round robin) or a Judge orchestrates a jury of specialists
 - **Marketplace** — shared skills and workflows
 
 ### Execution & Management
@@ -178,7 +178,16 @@ The current build uses the proven ComfyUI Wan text-to-video graph; image-to-vide
 ### Group Chat
 1. Create agents with different personas, skills, and models in the Agents panel
 2. Open Group Chat, create a room, and add agents to it
-3. Send a message — agents receive it, see each other's responses, and can collaborate
+3. Pick the conversation mode and send a message
+
+**Round Robin** — every agent in the room speaks once per round, in order (adjust the number of rounds in Room Settings).
+
+**Judge & Jury** — a *Judge* agent acts as the project manager for a bench of *Juror* agents:
+1. When creating the room, select **Judge & Jury**, then pick one Judge and one or more jury agents
+2. Set **Max Review Cycles** and **Max Total Messages** to bound the run
+3. Send a task — the Judge plans, delegates each step to the best-suited juror, reviews their reply, and stops when the work is done or a budget is reached
+
+The Judge speaks every turn (visible in the chat) and reports each delegation in the progress bar ("Judge → Design Agent"). Round-robin is always the fallback if a room has no Judge or no jurors.
 
 ### Agent Chat
 1. Open the Agents panel and select an agent

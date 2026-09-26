@@ -1,18 +1,44 @@
 import type { WebSocket } from 'ws';
 import type { Agent } from '@lofiaistudio/shared';
-import type { GroupChatMessage, GroupChatAgentInfo } from '@lofiaistudio/shared';
+import type {
+  GroupChatAgentInfo,
+  GroupChatMessage,
+  GroupChatMode,
+  GroupJudgeDecisionInfo,
+} from '@lofiaistudio/shared';
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
+import { chunkTextForStream } from './agentTools/utils.js';
+import {
+  MAX_JUDGE_PARSE_FAILURES,
+  buildJudgeDecisionPrompt,
+  clampMaxRounds,
+  clampMaxTurns,
+  fallbackDecision,
+  parseJudgeDirective,
+  stripJudgeDirective,
+  type JudgeDecision,
+  type JudgeDecisionContext,
+} from './groupChat/judgeDecision.js';
+
+/** Turn phase reported to the client so the UI can label the speaker. */
+type TurnPhase = 'judge' | 'jury';
 
 /**
  * Server-side group chat orchestrator.
  *
- * Takes a full conversation history + agent roster, then runs N rounds of
- * sequential agent turns. Each agent sees the complete conversation with full
- * speaker attribution so they can respond to each other naturally.
+ * Takes a full conversation history + agent roster, then runs the room.
+ * Two modes:
  *
- * Streams tokens back via `group_token` events and sends `group_turn` events
- * for UI feedback (agent X is thinking…).
+ * - `round-robin`: N rounds of sequential agent turns (legacy behavior).
+ * - `judge-jury`: a Judge agent acts as an active project manager — it posts a
+ *   visible plan, delegates to the best-suited jury member, reviews the reply,
+ *   and decides when the conversation is over. Every judge turn carries a
+ *   machine-readable JSON directive that is parsed and stripped server-side.
+ *
+ * Streams tokens back via `group_token` events, sends `group_turn` events for
+ * UI feedback (agent X is thinking…), and `group_judge_decision` when the Judge
+ * picks the next speaker.
  */
 export class GroupChatOrchestrator {
   private readonly adapter: OllamaAdapter;
@@ -24,6 +50,14 @@ export class GroupChatOrchestrator {
   private readonly systemPrompt: string;
   private readonly baseMessages: GroupChatMessage[];
   private readonly contextWindowSize: number;
+
+  private readonly mode: GroupChatMode;
+  private readonly judgeAgentId?: string;
+  private readonly juryAgentIds?: string[];
+  private readonly maxRounds: number;
+  private readonly maxTurns: number;
+  /** Aborted by the WS router when the client disconnects / hits Stop. */
+  private readonly signal?: AbortSignal;
 
   private messages: GroupChatMessage[];
 
@@ -37,6 +71,12 @@ export class GroupChatOrchestrator {
     rounds: number;
     systemPrompt: string;
     contextWindowSize?: number;
+    mode?: GroupChatMode;
+    judgeAgentId?: string;
+    juryAgentIds?: string[];
+    maxRounds?: number;
+    maxTurns?: number;
+    signal?: AbortSignal;
   }) {
     this.adapter = opts.adapter;
     this.ws = opts.ws;
@@ -47,6 +87,12 @@ export class GroupChatOrchestrator {
     this.rounds = Math.max(1, Math.min(opts.rounds, 10));
     this.systemPrompt = opts.systemPrompt;
     this.contextWindowSize = opts.contextWindowSize ?? 40;
+    this.mode = opts.mode ?? 'round-robin';
+    this.judgeAgentId = opts.judgeAgentId;
+    this.juryAgentIds = opts.juryAgentIds;
+    this.maxRounds = clampMaxRounds(opts.maxRounds);
+    this.maxTurns = clampMaxTurns(opts.maxTurns);
+    this.signal = opts.signal;
     this.messages = [...opts.messages];
   }
 
@@ -54,6 +100,17 @@ export class GroupChatOrchestrator {
    * Run the full orchestration. Returns the final message list.
    */
   async run(): Promise<GroupChatMessage[]> {
+    if (this.mode === 'judge-jury') {
+      const result = await this.runJudgeJury();
+      if (result) return result;
+      // Incomplete judge/jury configuration → degrade to round-robin rather
+      // than failing the request.
+    }
+    return this.runRoundRobin();
+  }
+
+  /** Legacy mode: every agent in `agentOrder` speaks `rounds` times. */
+  private async runRoundRobin(): Promise<GroupChatMessage[]> {
     const agentMap = new Map(this.agents.map((a) => [a.id, a]));
 
     for (let round = 1; round <= this.rounds; round++) {
@@ -86,10 +143,280 @@ export class GroupChatOrchestrator {
     return this.messages;
   }
 
+
+  /**
+   * Judge & Jury: the Judge plans, delegates, reviews and stops. Returns
+   * `null` when the room's judge/jury configuration is unusable so `run()` can
+   * degrade to round-robin.
+   */
+  private async runJudgeJury(): Promise<GroupChatMessage[] | null> {
+    const agentMap = new Map(this.agents.map((a) => [a.id, a]));
+    const judge = this.judgeAgentId ? agentMap.get(this.judgeAgentId) : undefined;
+    const jury = (this.juryAgentIds?.length ? this.juryAgentIds : this.agentOrder)
+      .filter((id) => id !== this.judgeAgentId)
+      .map((id) => agentMap.get(id))
+      .filter((a): a is GroupChatAgentInfo => Boolean(a) && a!.id !== this.judgeAgentId);
+
+    if (!judge || jury.length === 0) {
+      console.warn(
+        `[GroupChat] Room ${this.roomId} requested judge-jury but the judge/jury config is incomplete — falling back to round-robin`,
+      );
+      return null;
+    }
+
+    let turnIndex = 0; // total agent messages used (judge + jury)
+    let lastSpeakerId: string | null = null;
+    let parseFailures = 0;
+    let stoppedByJudge = false;
+    let round = 1;
+
+    while (round <= this.maxRounds && turnIndex < this.maxTurns && !this.shouldStop()) {
+      // ── 1. The Judge speaks (visible): plan on cycle 1, review afterwards.
+      const task = round === 1
+        ? 'Open the discussion: state your plan in one or two sentences, then delegate the first step.'
+        : `Review the reply from ${this.agentName(lastSpeakerId)} and decide the next step.`;
+
+      const judgeTurn = await this.runJudgeTurn(judge, {
+        round,
+        turnIndex,
+        lastSpeakerId,
+        jury,
+        task,
+        emitDecision: true,
+      });
+      turnIndex++;
+
+      if (!judgeTurn.decision.parsed) {
+        parseFailures++;
+        console.warn(
+          `[GroupChat] Judge directive not machine-readable (${parseFailures}/${MAX_JUDGE_PARSE_FAILURES}) in room ${this.roomId}`,
+        );
+        if (parseFailures > MAX_JUDGE_PARSE_FAILURES) break;
+      }
+
+      if (judgeTurn.decision.action === 'stop') {
+        stoppedByJudge = true;
+        break;
+      }
+
+      if (turnIndex >= this.maxTurns || this.shouldStop()) break;
+
+      // ── 2. The chosen jury member speaks (visible).
+      const chosen = judgeTurn.decision.agentId ? agentMap.get(judgeTurn.decision.agentId) : undefined;
+      const isValid = Boolean(
+        chosen && chosen.id !== judge.id && jury.some((a) => a.id === chosen.id),
+      );
+
+      let speaker: GroupChatAgentInfo | undefined = isValid ? chosen : undefined;
+      if (!speaker) {
+        const fb = fallbackDecision({
+          judge,
+          jury,
+          round,
+          maxRounds: this.maxRounds,
+          turnIndex,
+          maxTurns: this.maxTurns,
+          lastSpeakerId,
+          systemPrompt: this.systemPrompt,
+        });
+        speaker = fb.agentId ? agentMap.get(fb.agentId) : undefined;
+      }
+      if (!speaker) break;
+
+      await this.runTurn(speaker, {
+        round,
+        turnIndex,
+        phase: 'jury',
+        instruction: isValid ? judgeTurn.decision.instruction : '',
+      });
+      turnIndex++;
+      lastSpeakerId = speaker.id;
+      round++;
+    }
+
+    // The Judge closes with a visible synthesis — unless it already said
+    // "stop" (its stop message *is* the summary) or the client disconnected.
+    if (!stoppedByJudge && !this.shouldStop() && turnIndex < this.maxTurns) {
+      await this.runJudgeTurn(judge, {
+        round,
+        turnIndex,
+        lastSpeakerId,
+        jury,
+        task: 'Close the discussion: begin with {"action":"stop","reason":"<why>"} and then give a concise final summary and the agreed outcome.',
+        emitDecision: false,
+      });
+    }
+
+    this.emitFinished();
+    return this.messages;
+  }
+
+  /** Runs one jury turn (visible) with the Judge's optional instruction. */
+  private async runTurn(
+    agent: GroupChatAgentInfo,
+    opts: { round: number; turnIndex: number; phase: TurnPhase; instruction?: string },
+  ): Promise<GroupChatMessage> {
+    const messageId = crypto.randomUUID();
+    this.emitTurnEvent(agent, opts.round, opts.turnIndex, 'started', messageId, undefined, opts.phase);
+    const message = await this.executeAgentTurn(agent, opts.round, messageId, {
+      instruction: opts.instruction ?? '',
+    });
+    this.messages.push(message);
+    this.emitTurnEvent(
+      agent,
+      opts.round,
+      opts.turnIndex,
+      'completed',
+      messageId,
+      message.content,
+      opts.phase,
+    );
+    return message;
+  }
+
+  /**
+   * Runs one Judge turn: a visible message plus a parsed directive.
+   *
+   * The model output is buffered (no live tokens) so the JSON directive can be
+   * stripped before anything reaches the room; the visible remainder is then
+   * re-emitted in chunks so the client still animates it.
+   */
+  private async runJudgeTurn(
+    judge: GroupChatAgentInfo,
+    opts: {
+      round: number;
+      turnIndex: number;
+      lastSpeakerId: string | null;
+      jury: GroupChatAgentInfo[];
+      task: string;
+      emitDecision: boolean;
+    },
+  ): Promise<{ decision: JudgeDecision; message: GroupChatMessage }> {
+    const decisionCtx: JudgeDecisionContext = {
+      judge,
+      jury: opts.jury,
+      round: opts.round,
+      maxRounds: this.maxRounds,
+      turnIndex: opts.turnIndex,
+      maxTurns: this.maxTurns,
+      lastSpeakerId: opts.lastSpeakerId,
+      systemPrompt: this.systemPrompt,
+    };
+
+    const prompt = buildJudgeDecisionPrompt(decisionCtx, this.buildHistoryLines().join('\n'));
+    const messageId = crypto.randomUUID();
+    const assistantMsg: GroupChatMessage = {
+      id: messageId,
+      roomId: this.roomId,
+      role: 'assistant',
+      agentId: judge.id,
+      agentName: judge.name,
+      agentColor: `linear-gradient(135deg, ${judge.colorA}, ${judge.colorB})`,
+      content: '',
+      timestamp: new Date(),
+    };
+
+    this.emitTurnEvent(judge, opts.round, opts.turnIndex, 'started', messageId, undefined, 'judge');
+
+    let raw = '';
+    try {
+      raw = await this.adapter.chat(
+        judge.model,
+        [
+          { id: 'judge-system', role: 'system' as const, content: prompt.system, timestamp: new Date() },
+          {
+            id: 'judge-user',
+            role: 'user' as const,
+            content: `${prompt.user}\n\nTask: ${opts.task}`,
+            timestamp: new Date(),
+          },
+        ],
+        {},
+        // No-op token sink: buffering keeps the directive out of the room.
+        () => {},
+      );
+    } catch (error) {
+      const errMsg = error instanceof Error ? error.message : String(error);
+      console.error(`[GroupChat] Judge ${judge.name} turn error:`, errMsg);
+      const failed: GroupChatMessage = { ...assistantMsg, content: `[Error: ${errMsg}]` };
+      this.messages.push(failed);
+      this.emitTurnEvent(judge, opts.round, opts.turnIndex, 'completed', messageId, failed.content, 'judge');
+      return { decision: fallbackDecision(decisionCtx), message: failed };
+    }
+
+    const decision = parseJudgeDirective(raw, decisionCtx) ?? fallbackDecision(decisionCtx);
+    const visible = stripJudgeDirective(raw) || this.defaultJudgeText(decision, judge, opts.jury);
+
+    if (opts.emitDecision) this.emitJudgeDecision(decisionCtx, decision);
+
+    for (const chunk of chunkTextForStream(visible)) {
+      this.emitToken(judge, messageId, chunk);
+    }
+
+    assistantMsg.content = visible;
+    this.messages.push(assistantMsg);
+    this.emitTurnEvent(judge, opts.round, opts.turnIndex, 'completed', messageId, visible, 'judge');
+    return { decision, message: assistantMsg };
+  }
+
+  /** Visible text used when the Judge emitted nothing but its directive. */
+  private defaultJudgeText(
+    decision: JudgeDecision,
+    judge: GroupChatAgentInfo,
+    jury: GroupChatAgentInfo[],
+  ): string {
+    if (decision.action === 'stop') {
+      return decision.reason || `${judge.name} has concluded the discussion.`;
+    }
+    const name = jury.find((a) => a.id === decision.agentId)?.name ?? 'the jury';
+    return `Next up: ${name}${decision.reason ? ` — ${decision.reason}` : ''}.`;
+  }
+
+  private agentName(agentId: string | null): string {
+    if (!agentId) return 'the previous speaker';
+    return this.agents.find((a) => a.id === agentId)?.name ?? 'the previous speaker';
+  }
+
+  /** True when the client vanished or hit Stop — checked between turns. */
+  private shouldStop(): boolean {
+    if (this.signal?.aborted) return true;
+    const state = (this.ws as { readyState?: number }).readyState;
+    // Tests pass a minimal `{ send }` double, so a missing readyState counts as open.
+    return state !== undefined && state !== 1; // 1 = WebSocket.OPEN
+  }
+
+  /** Windowed, speaker-attributed transcript shared by both modes. */
+  private buildHistoryLines(): string[] {
+    const recentMessages = this.contextWindowSize > 0
+      ? this.messages.slice(-this.contextWindowSize)
+      : this.messages;
+
+    const lines: string[] = [];
+    for (const msg of recentMessages) {
+      if (msg.role === 'system') continue;
+      if (msg.role === 'user') {
+        lines.push(`User: ${msg.content}`);
+      } else if (msg.agentName) {
+        lines.push(`${msg.agentName}: ${msg.content}`);
+      } else {
+        lines.push(`Assistant: ${msg.content}`);
+      }
+    }
+    return lines;
+  }
+
+  /** Participant roster description, marking the speaking agent. */
+  private buildRoster(agentId: string): string {
+    return this.agents
+      .map((a) => `- ${a.name}${a.id === agentId ? ' (you)' : ''}: ${a.role}`)
+      .join('\n');
+  }
+
   private async executeAgentTurn(
     agent: GroupChatAgentInfo,
     round: number,
     messageId: string,
+    opts: { instruction?: string } = {},
   ): Promise<GroupChatMessage> {
     const assistantMsg: GroupChatMessage = {
       id: messageId,
@@ -102,44 +429,18 @@ export class GroupChatOrchestrator {
       timestamp: new Date(),
     };
 
-    // Build participant roster description
-    const roster = this.agents
-      .map((a) => {
-        const isSelf = a.id === agent.id;
-        return `- ${a.name}${isSelf ? ' (you)' : ''}: ${a.role}`;
-      })
-      .join('\n');
-
-    // Build conversation history with speaker attribution
-    const historyLines: string[] = [];
-    const recentMessages = this.contextWindowSize > 0
-      ? this.messages.slice(-this.contextWindowSize)
-      : this.messages;
-
-    for (const msg of recentMessages) {
-      if (msg.role === 'system') continue;
-      if (msg.role === 'user') {
-        historyLines.push(`User: ${msg.content}`);
-      } else if (msg.agentName) {
-        historyLines.push(`${msg.agentName}: ${msg.content}`);
-      } else {
-        historyLines.push(`Assistant: ${msg.content}`);
-      }
-    }
-
     // Construct the full prompt for this agent
-    const conversationHistory = historyLines.join('\n');
     const turnPrompt = `You are ${agent.name}.
 Your role: ${agent.role}
 
 You are participating in a group conversation with the following participants:
-${roster}
+${this.buildRoster(agent.id)}
 
 === Conversation History ===
-${conversationHistory}
+${this.buildHistoryLines().join('\n')}
 
 === Current Turn (Round ${round}) ===
-Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, responding to points made by the user or other participants if appropriate. Do NOT prefix your response with your name. Just speak as ${agent.name}.`;
+Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, responding to points made by the user or other participants if appropriate. Do NOT prefix your response with your name. Just speak as ${agent.name}.${opts.instruction ? `\n\nThe orchestrator (Judge) has instructed you to: ${opts.instruction}` : ''}`;
 
     try {
       // Determine if this agent has tools (skills/workflows)
@@ -200,10 +501,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           agent: fullAgent,
           apiBaseUrl: process.env.LOFIAI_API_SELF_ORIGIN ?? 'http://127.0.0.1:3001',
           onToken: (token: string) => {
-            this.ws.send(JSON.stringify({
-              type: 'group_token',
-              payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
-            }));
+            this.emitToken(agent, messageId, token);
           },
         });
 
@@ -218,10 +516,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           ],
           {},
           (token: string) => {
-            this.ws.send(JSON.stringify({
-              type: 'group_token',
-              payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
-            }));
+            this.emitToken(agent, messageId, token);
           },
         );
 
@@ -236,6 +531,18 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     return assistantMsg;
   }
 
+  /** One streamed token for a turn's message. */
+  private emitToken(agent: GroupChatAgentInfo, messageId: string, token: string): void {
+    try {
+      this.ws.send(JSON.stringify({
+        type: 'group_token',
+        payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
+      }));
+    } catch {
+      // WebSocket may be closed
+    }
+  }
+
   private emitTurnEvent(
     agent: GroupChatAgentInfo,
     round: number,
@@ -243,6 +550,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     status: 'started' | 'completed',
     messageId: string,
     content?: string,
+    phase: TurnPhase = 'jury',
   ): void {
     try {
       this.ws.send(JSON.stringify({
@@ -252,14 +560,37 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           agentId: agent.id,
           agentName: agent.name,
           round,
-          totalRounds: this.rounds,
+          // In judge-jury mode the cycle budget is `maxRounds`; the round-robin
+          // `rounds` value is unrelated there.
+          totalRounds: this.mode === 'judge-jury' ? this.maxRounds : this.rounds,
           turnIndex,
           totalAgents: this.agentOrder.length,
           status,
           messageId,
+          phase,
           ...(content !== undefined ? { content } : {}),
         },
       }));
+    } catch {
+      // WebSocket may be closed
+    }
+  }
+
+  /** Reports the Judge's parsed directive so the UI can show who's next. */
+  private emitJudgeDecision(ctx: JudgeDecisionContext, decision: JudgeDecision): void {
+    const payload: GroupJudgeDecisionInfo = {
+      roomId: this.roomId,
+      round: ctx.round,
+      turnIndex: ctx.turnIndex,
+      action: decision.action,
+      decidedAgentId: decision.agentId,
+      decidedAgentName: decision.agentId
+        ? ctx.jury.find((a) => a.id === decision.agentId)?.name ?? null
+        : null,
+      reason: decision.reason,
+    };
+    try {
+      this.ws.send(JSON.stringify({ type: 'group_judge_decision', payload }));
     } catch {
       // WebSocket may be closed
     }

@@ -245,7 +245,18 @@ export function createWebSocketServer(
             return;
           }
 
-          await handleGroupChatMessage(ws, payload, adapter as OllamaAdapter);
+          // Closing the socket (Stop button / navigation) ends the group loop
+          // between turns instead of letting it burn CPU invisibly.
+          const controller = new AbortController();
+          const abortOnClose = () => controller.abort();
+          ws.once('close', abortOnClose);
+          try {
+            await handleGroupChatMessage(ws, payload, adapter as OllamaAdapter, {
+              signal: controller.signal,
+            });
+          } finally {
+            ws.off('close', abortOnClose);
+          }
         }
       } catch (error) {
         console.error('WebSocket message error:', error);

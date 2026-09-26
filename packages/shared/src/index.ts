@@ -5,6 +5,7 @@ export * from './types/index.js';
 export * from './converters.js';
 export * from './skillHttp.js';
 export * from './responseConverters.js';
+export * from './groupChatLimits.js';
 
 // Constants
 export const MODALITIES = {

@@ -1,6 +1,7 @@
 import type {
   GroupChatMessage,
   GroupChatServerRequest,
+  GroupJudgeDecisionInfo,
 } from '@lofiaistudio/shared';
 import { getAuthToken } from '@/lib/authToken';
 
@@ -23,6 +24,8 @@ export interface GroupTurnInfo {
   turnIndex: number;
   totalAgents: number;
   status: 'started' | 'completed';
+  /** Which half of a Judge & Jury room the speaker belongs to. */
+  phase?: 'judge' | 'jury';
   /** Id of the placeholder message for this turn (tokens attach to it). */
   messageId: string;
   /** Final turn content — only present on `completed`. */
@@ -42,6 +45,8 @@ export interface GroupChatStreamCallbacks {
   onTurnStarted: (turn: GroupTurnInfo) => void;
   onTurnCompleted: (turn: GroupTurnInfo) => void;
   onToken: (tokenInfo: GroupTokenInfo) => void;
+  /** Judge & Jury only: the Judge picked the next speaker (or stopped). */
+  onJudgeDecision?: (decision: GroupJudgeDecisionInfo) => void;
   onFinished: (finalMessages: GroupChatMessage[]) => void;
   onError: (message: string) => void;
   /** Always invoked once the socket closes (after finish/error or drop). */
@@ -87,6 +92,11 @@ export function openGroupChatStream(
 
     if (data.type === 'group_token' && data.payload) {
       callbacks.onToken(data.payload as unknown as GroupTokenInfo);
+      return;
+    }
+
+    if (data.type === 'group_judge_decision' && data.payload) {
+      callbacks.onJudgeDecision?.(data.payload as unknown as GroupJudgeDecisionInfo);
       return;
     }
 
