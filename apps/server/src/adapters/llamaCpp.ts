@@ -30,10 +30,125 @@ import { BaseRuntimeAdapter, TextAdapter } from './base.js';
  *  - All lifecycle operations are serialized: node-llama-cpp evaluates one
  *    prompt per context sequence, and unloading mid-generation would dispose
  *    the sequence out from under a running prompt.
+ *  - Streaming goes through `onResponseChunk`, not `onTextChunk`: v3's
+ *    `onTextChunk` (like `prompt()`'s return value) carries only the *main*
+ *    response, while reasoning models (Qwen3.5/3.8, DeepSeek-R1, …) emit their
+ *    chain of thought as `thought` segments. Those were invisible to clients —
+ *    the chat panel stayed silent for the whole reasoning phase and a token
+ *    budget spent entirely on thinking produced an empty reply. See
+ *    `generate()`.
+ *  - Both a load and a generation run under watchdogs (`TEXT_LOAD_TIMEOUT_MS`,
+ *    `TEXT_GEN_TIMEOUT_MS`) so a wedged native call reports an error instead of
+ *    blocking the serialization queue — and with it every later chat — forever.
+ *    The generation watchdog measures *idle* time, so a model that keeps
+ *    producing tokens is never cut off mid-answer.
  */
 
-/** Abort a generation that has produced nothing for this long (ms). */
-const GENERATION_TIMEOUT_MS = Number(process.env.TEXT_GEN_TIMEOUT_MS ?? 5 * 60 * 1000);
+/**
+ * Abort a generation that has produced no output for this long (ms).
+ *
+ * This is an *idle* deadline, not a total one: the watchdog is reset by every
+ * generated chunk, so a model that keeps streaming is never cut off mid-answer
+ * (a large model can legitimately generate for many minutes), while a wedged
+ * evaluation still surfaces as an error instead of holding the session — and
+ * its internal evaluation lock — forever.
+ */
+function generationTimeoutMs(): number {
+  const configured = Number(process.env.TEXT_GEN_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 5 * 60 * 1000;
+}
+
+/** Message for a watchdog trip on either abort path (thrown or returned). */
+function generationTimeoutMessage(modelId: string): string {
+  return (
+    `llama.cpp generation on '${modelId}' timed out after ` +
+    `${Math.round(generationTimeoutMs() / 1000)}s without producing any output`
+  );
+}
+
+/**
+ * Give up on a model load that has not finished for this long (ms).
+ *
+ * A native load cannot be cancelled, but letting a stalled one run forever is
+ * worse: every operation is serialized, so a load that never returns keeps the
+ * queue busy and *every* later chat hangs with no tokens and no error — the
+ * "built-in models never stream, it looks like the model never loads" symptom.
+ * The watchdog releases the queue and reports what happened instead.
+ */
+function loadTimeoutMs(): number {
+  const configured = Number(process.env.TEXT_LOAD_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 10 * 60 * 1000;
+}
+
+/**
+ * Give up on a *frozen* model load after this long without progress (ms).
+ *
+ * Distinct from `loadTimeoutMs()`: this one measures time since the last
+ * `onLoadProgress` tick, so a load that is merely slow (a big model on a slow
+ * disk, or CPU inference) is never killed — while a load whose GPU driver has
+ * wedged is caught long before the total deadline.
+ */
+function loadStallMs(): number {
+  const configured = Number(process.env.TEXT_LOAD_STALL_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 90_000;
+}
+
+/**
+ * Give up on resolving the native engine after this long (ms).
+ *
+ * `getLlama()` validates a prebuilt GPU binary by **forking a helper process**
+ * before loading it. That helper's output is suppressed and its internal
+ * timeout is a hard-coded five minutes, so on systems where it never reports
+ * back the *first chat* sits at "loading…" for minutes and then quietly runs on
+ * the CPU — which looks exactly like "the built-in model never loads".
+ * Bounding the wait ourselves turns that into a quick, visible CPU fallback.
+ */
+function engineTimeoutMs(): number {
+  const configured = Number(process.env.TEXT_ENGINE_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 90_000;
+}
+
+/** How often the "still resolving the engine" notice is logged (ms). */
+const ENGINE_NOTICE_MS = 30_000;
+
+/**
+ * Backend preference for the built-in engine: `"auto"` (default — GPU when it
+ * works) or `"cpu"` to force CPU-only inference (`TEXT_LLAMA_GPU=cpu`).
+ *
+ * Worth knowing: on Windows, node-llama-cpp validates every **GPU** binary by
+ * forking a helper process before loading it (CPU builds skip that step
+ * completely), and that helper has a hard-coded five-minute timeout with its
+ * output suppressed. When it misbehaves the first chat can sit at "loading…"
+ * for minutes or silently drop to the CPU — so `TEXT_LLAMA_GPU=cpu` is the
+ * escape hatch: slower generation, but no validation fork at all.
+ */
+function preferredGpuMode(): 'auto' | 'cpu' {
+  const requested = (process.env.TEXT_LLAMA_GPU ?? '').trim().toLowerCase();
+  return ['cpu', 'false', 'none', 'off'].includes(requested) ? 'cpu' : 'auto';
+}
+
+/**
+ * Marker for "the native load stopped making progress".
+ *
+ * Used as the abort reason of the load attempt so the caller can tell a stall
+ * apart from a plain load failure and fall back to CPU-only inference.
+ */
+class LoadStallError extends Error {}
+
+function isLoadStall(error: unknown): boolean {
+  return error instanceof LoadStallError || /stalled|abort/i.test(errorMessage(error));
+}
+
+/**
+ * How long a generation may run without producing its first chunk before the
+ * adapter logs a notice (ms).
+ *
+ * The first chunk is preceded by prompt evaluation plus the engine's warm-up;
+ * with a contended GPU (or a model that had to be partially offloaded to the
+ * CPU) that can take tens of seconds during which nothing streams at all. A
+ * single log line turns that silence into something explainable.
+ */
+const FIRST_OUTPUT_NOTICE_MS = 15_000;
 
 function defaultModelsDir(): string {
   const configDir = process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
@@ -213,7 +328,17 @@ type LlamaCppModule = {
 };
 
 type LlamaInstance = {
-  loadModel(options: { modelPath: string }): Promise<LlamaModelInstance>;
+  /** Resolved backend (`'vulkan' | 'cuda' | 'metal' | 'cpu'`, …). */
+  gpu?: string;
+  loadModel(options: {
+    modelPath: string;
+    /** 0…1 load progress — used to tell a slow load apart from a frozen one. */
+    onLoadProgress?: (progress: number) => void;
+    /** Aborts the load (checked as the weights are read). */
+    loadSignal?: AbortSignal;
+  }): Promise<LlamaModelInstance>;
+  /** Free/total VRAM for the resolved backend (absent on CPU-only builds). */
+  getVramState?(): Promise<{ total: number; used: number; free: number }>;
 };
 
 type LlamaModelInstance = {
@@ -232,6 +357,35 @@ type LlamaSession = {
   resetChatHistory(): void;
   dispose(options?: { disposeSequence?: boolean }): void;
 };
+
+/**
+ * The subset of node-llama-cpp's `LlamaChatResponseChunk` the adapter reads.
+ *
+ * Chunks with `type: undefined` belong to the main response; `type: 'segment'`
+ * chunks carry reasoning (`thought`) or out-of-band commentary (`comment`) that
+ * the library deliberately keeps out of the main response text.
+ * `segmentStartTime` / `segmentEndTime` mark the first and last chunk of a
+ * segment (they can arrive on chunks with empty text).
+ */
+type LlamaChatResponseChunk = {
+  type?: 'segment';
+  segmentType?: 'thought' | 'comment';
+  text: string;
+  segmentStartTime?: unknown;
+  segmentEndTime?: unknown;
+};
+
+/**
+ * Delimiters used when relaying a model's chain of thought to the client.
+ *
+ * `<think>…</think>` is the convention these models use in their own chat
+ * templates (the Qwen 3.5 template parses the reasoning back out of assistant
+ * messages), so reasoning that ends up stored as chat history round-trips
+ * through the model's expected format instead of looking like a plain reply.
+ */
+const REASONING_OPEN = '<think>\n';
+const REASONING_CLOSE = '\n</think>';
+
 export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   readonly type = 'llama-cpp' as const;
   private readonly modelsDir: string;
@@ -239,6 +393,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   private _module: LlamaCppModule | null = null;
   /** Cached `Llama` instance — binary resolution is expensive and repeatable. */
   private _llama: LlamaInstance | null = null;
+  /**
+   * In-flight engine resolution. Shared by the startup warm-up and the first
+   * load so a slow (or forked-test-wedged) `getLlama()` runs at most once.
+   */
+  private _engine: Promise<LlamaInstance> | null = null;
   /**
    * Current GPU selection for `getLlama()`. Stays `'auto'` unless a load ran
    * out of accelerator memory, in which case the runtime falls back to
@@ -261,6 +420,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     // No external endpoint; the model files live on this machine.
     super('built-in: node-llama-cpp');
     this.modelsDir = modelsDir ?? defaultModelsDir();
+    this._gpuMode = preferredGpuMode();
+    if (this._gpuMode === 'cpu') {
+      console.log('[llama.cpp] TEXT_LLAMA_GPU requested CPU-only inference');
+    }
   }
 
   /** Runs `fn` after every previously queued lifecycle/generation step. */
@@ -279,6 +442,15 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     try {
       await this.getModels();
       this._connected = true;
+      // Warm the native engine in the background. `getLlama()` validates a
+      // prebuilt binary by forking a helper process (its output is suppressed
+      // and its internal timeout is five minutes), so doing it now keeps that
+      // wait off the user's first message.
+      void this.module()
+        .then((llamaCpp) => this.engine(llamaCpp))
+        .catch((error: unknown) => {
+          console.warn(`[llama.cpp] engine warm-up failed: ${errorMessage(error)}`);
+        });
       return true;
     } catch (error) {
       console.error('LlamaCppAdapter connect failed:', error);
@@ -292,7 +464,94 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     this._connected = false;
     // Drop the native instance too; the next load re-initializes it.
     this._llama = null;
+    this._engine = null;
     this._module = null;
+  }
+
+  /** Resolves the native engine once, sharing the work with the warm-up. */
+  private engine(llamaCpp: LlamaCppModule): Promise<LlamaInstance> {
+    if (!this._engine) {
+      this._engine = this.resolveEngine(llamaCpp).catch((error: unknown) => {
+        // Don't cache a failure: the next load may retry.
+        this._engine = null;
+        throw error;
+      });
+    }
+    return this._engine;
+  }
+
+  /**
+   * Resolves the engine, preferring the GPU but bounded by
+   * `TEXT_ENGINE_TIMEOUT_MS` and falling back to CPU-only inference.
+   *
+   * The GPU attempt can be *silently* slow: node-llama-cpp validates the
+   * prebuilt GPU binary by forking a helper process with a hard-coded five
+   * minute timeout and suppresses its output, so a helper that never reports
+   * back leaves the first chat looking hung. See `engineTimeoutMs`.
+   */
+  private async resolveEngine(llamaCpp: LlamaCppModule): Promise<LlamaInstance> {
+    const timeoutMs = engineTimeoutMs();
+
+    const attempt = (gpu: 'auto' | false): Promise<LlamaInstance> => {
+      const startedAt = Date.now();
+      const notice = setInterval(() => {
+        console.log(
+          `[llama.cpp] still resolving the engine after ${Math.round((Date.now() - startedAt) / 1000)}s ` +
+            `(gpu=${gpu === false ? 'cpu' : 'auto'}) — the first run may be validating/downloading binaries`
+        );
+      }, ENGINE_NOTICE_MS);
+      return llamaCpp
+        .getLlama({ gpu, progressLogs: true })
+        .then((engine) => {
+          console.log(
+            `[llama.cpp] engine ready in ${Date.now() - startedAt}ms ` +
+              `(backend=${engine.gpu ?? (gpu === false ? 'cpu' : 'auto')})`
+          );
+          return engine;
+        })
+        .finally(() => clearInterval(notice));
+    };
+
+    const bounded = (promise: Promise<LlamaInstance>): Promise<LlamaInstance> =>
+      Promise.race([
+        promise,
+        new Promise<never>((_resolve, reject) => {
+          const timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  `llama.cpp engine resolution exceeded ${Math.round(timeoutMs / 1000)}s ` +
+                    '(a stalled GPU binary validation or a slow first-run download)'
+                )
+              ),
+            timeoutMs
+          );
+          void promise.then(
+            () => clearTimeout(timer),
+            () => clearTimeout(timer)
+          );
+        }),
+      ]);
+
+    const candidates: Array<'auto' | false> = this._gpuMode === 'auto' ? ['auto', false] : [false];
+    let lastError: unknown = new Error('llama.cpp engine resolution failed');
+
+    for (const gpu of candidates) {
+      try {
+        this._llama = await bounded(attempt(gpu));
+        return this._llama;
+      } catch (error) {
+        lastError = error;
+        if (gpu !== false) {
+          console.warn(
+            `[llama.cpp] GPU engine unavailable (${errorMessage(error)}) — retrying with CPU-only inference`
+          );
+          this._gpuMode = 'cpu';
+        }
+      }
+    }
+
+    throw lastError;
   }
 
   async getStatus(): Promise<RuntimeStatus> {
@@ -364,9 +623,18 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
 
     this._loadingModelId = modelId;
     this.emitModelStatus({ runtime: this.type, modelId, state: 'loading' });
+    const loadStartedAt = Date.now();
+    // Log both ends of the load: the terminal is the only server-side trace, so
+    // without this a slow (or wedged) load is indistinguishable from a chat
+    // request that never arrived.
+    console.log(`[llama.cpp] loading '${modelId}'…`);
     try {
+      const moduleStartedAt = Date.now();
       const llamaCpp = await this.module();
-      const { model, context } = await this.loadRuntime(llamaCpp, modelId, target);
+      console.log(`[llama.cpp] native engine module imported in ${Date.now() - moduleStartedAt}ms`);
+      const { model, context } = await this.loadWithWatchdog(modelId, () =>
+        this.loadRuntime(llamaCpp, modelId, target)
+      );
       const session = new llamaCpp.LlamaChatSession({ contextSequence: context.getSequence() });
 
       this._session = session;
@@ -374,6 +642,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       this._context = context;
       this._activeModelId = modelId;
       this._connected = true;
+      console.log(
+        `[llama.cpp] loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` +
+          `(${this._gpuMode === 'cpu' ? 'CPU-only' : 'GPU'})`
+      );
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
       return true;
     } catch (error) {
@@ -395,26 +667,111 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   }
 
   /**
-   * Loads the model and creates its context, retrying once on CPU when the
-   * accelerator runs out of memory (e.g. Vulkan "unable to allocate buffer").
-   * The CPU fallback is sticky: the next load reuses the CPU-only instance
-   * instead of failing the same way again.
+   * Runs a model load under a watchdog so a stalled native call cannot wedge the
+   * whole adapter (see `runExclusive`: a load that never returns also blocks
+   * every later chat). The native work cannot be cancelled, so if it completes
+   * *after* the watchdog fired, its weights are disposed instead of leaking for
+   * the rest of the process lifetime.
+   */
+  private async loadWithWatchdog(
+    modelId: string,
+    load: () => Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }>
+  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
+    const timeoutMs = loadTimeoutMs();
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pending = load();
+    const watchdog = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        reject(
+          new Error(
+            `llama.cpp stalled while loading '${modelId}' (no result after ` +
+              `${Math.round(timeoutMs / 1000)}s) — the GPU may be out of memory or its driver wedged. ` +
+              'Free VRAM or pick a smaller model and retry (TEXT_LOAD_TIMEOUT_MS tunes this limit)'
+          )
+        );
+      }, timeoutMs);
+    });
+
+    try {
+      return await Promise.race([pending, watchdog]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      if (timedOut) {
+        void pending.then(
+          async (late) => {
+            try {
+              await late.context.dispose();
+            } catch {
+              // Context may already be gone.
+            }
+            try {
+              await late.model.dispose();
+            } catch {
+              // Model may already be gone.
+            }
+          },
+          () => undefined
+        );
+      }
+    }
+  }
+
+  /**
+   * Loads the model and creates its context, retrying once on CPU-only
+   * inference when the accelerator can't serve the load — either because it ran
+   * out of memory (e.g. Vulkan "unable to allocate buffer") or because the load
+   * *froze* (no progress for `TEXT_LOAD_STALL_MS`). Both were observed in the
+   * wild, and both used to leave the panel waiting forever with no tokens.
+   * The CPU fallback is sticky: later loads reuse it instead of failing again.
    */
   private async loadRuntime(
     llamaCpp: LlamaCppModule,
     modelId: string,
     modelPath: string
   ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
+    /** One attempt, watched for stalls (progress-based, see `loadStallMs`). */
+    const attempt = async (): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> => {
+      const controller = new AbortController();
+      const stallMs = loadStallMs();
+      let lastProgressAt = Date.now();
+      const stallTimer = setInterval(() => {
+        if (Date.now() - lastProgressAt < stallMs) return;
+        clearInterval(stallTimer);
+        console.warn(
+          `[llama.cpp] '${modelId}': no load progress for ${Math.round(stallMs / 1000)}s — aborting this attempt`
+        );
+        controller.abort(new LoadStallError(`llama.cpp load of '${modelId}' stalled`));
+      }, 1000);
+
+      try {
+        return await this.initContext(llamaCpp, modelId, modelPath, {
+          signal: controller.signal,
+          onProgress: () => {
+            lastProgressAt = Date.now();
+          },
+        });
+      } finally {
+        clearInterval(stallTimer);
+      }
+    };
+
     try {
-      return await this.initContext(llamaCpp, modelPath);
+      return await attempt();
     } catch (error) {
-      if (this._gpuMode === 'auto' && isMemoryError(error)) {
+      if (this._gpuMode === 'auto' && (isMemoryError(error) || isLoadStall(error))) {
         console.warn(
           `[llama.cpp] '${modelId}' could not be loaded on the GPU (${errorMessage(error)}) — retrying with CPU-only inference`
         );
         this._gpuMode = 'cpu';
+        // Drop the GPU engine *and* its cached resolution so the retry builds a
+        // CPU-only instance (`engine()` resolves with `gpu: false`).
         this._llama = null;
-        return this.initContext(llamaCpp, modelPath);
+        this._engine = null;
+        // A stalled GPU attempt is a *frozen* native call: it cannot be joined,
+        // so the CPU retry runs alongside it and is expected to finish first.
+        return attempt();
       }
       throw error;
     }
@@ -423,16 +780,37 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   /** Single attempt: resolve/initialize the runtime, load model, create context. */
   private async initContext(
     llamaCpp: LlamaCppModule,
-    modelPath: string
+    modelId: string,
+    modelPath: string,
+    watch: { signal: AbortSignal; onProgress: () => void }
   ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
     if (!this._llama) {
-      // First call resolves/validates (and may download) the native binary —
-      // this is the slow step that used to look like a silent hang.
-      this._llama = await llamaCpp.getLlama({ gpu: this._gpuMode === 'cpu' ? false : 'auto', progressLogs: true });
+      // First call resolves/validates (and may download) the native binary and
+      // is shared with the startup warm-up — see `engine()`.
+      this._llama = await this.engine(llamaCpp);
+      // GPU pressure is the usual reason a load is slow or has to fall back to
+      // the CPU, so surface it before the weights are touched.
+      try {
+        const vram = await this._llama.getVramState?.();
+        if (vram) {
+          const mib = (bytes: number) => Math.round(bytes / 1048576);
+          console.log(`[llama.cpp] VRAM free ${mib(vram.free)} MiB of ${mib(vram.total)} MiB`);
+        }
+      } catch {
+        // Not available on every backend.
+      }
     }
-    const model = await this._llama.loadModel({ modelPath });
+    const weightsStartedAt = Date.now();
+    const model = await this._llama.loadModel({
+      modelPath,
+      onLoadProgress: watch.onProgress,
+      loadSignal: watch.signal,
+    });
+    console.log(`[llama.cpp] weights for '${modelId}' loaded in ${Date.now() - weightsStartedAt}ms`);
     try {
+      const contextStartedAt = Date.now();
       const context = await model.createContext({ contextSize: 4096 });
+      console.log(`[llama.cpp] context ready in ${Date.now() - contextStartedAt}ms`);
       return { model, context };
     } catch (error) {
       // Context creation can fail after the weights are resident; dispose the
@@ -573,19 +951,114 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     // node-llama-cpp v3 spells stop strings `customStopTriggers`
     // (`stopSequences` does not exist and was silently ignored).
     if (params.stop && params.stop.length > 0) generationOptions.customStopTriggers = params.stop;
-    if (onToken) generationOptions.onTextChunk = onToken;
 
-    // Combine the caller's signal (client disconnect / stop) with a timeout so
-    // a wedged generation surfaces as an error instead of holding the session
-    // (and its internal evaluation lock) forever.
+    // Reason-over-`onTextChunk`: v3 reports the *main* response (and only that)
+    // through `onTextChunk`/`prompt()`. Reasoning models emit their chain of
+    // thought as `thought` segments, so watching the main response alone left
+    // the chat panel silent for the entire reasoning phase — and when the token
+    // budget ran out mid-thought, `prompt()` resolved to "" and the client got
+    // an empty reply. `onResponseChunk` sees every generated chunk, so the
+    // client always streams what the model is actually producing.
+    let mainText = '';
+    let reasoning = '';
+    let commentary = '';
+    let reasoningOpen = false;
+    // Assigned below, once the watchdog timer exists; every chunk pushes the
+    // idle deadline out so only *silent* generations are killed.
+    let resetIdleWatchdog: () => void = () => {};
+    const startedAt = Date.now();
+    let firstOutputAt = 0;
+
+    console.log(
+      `[llama.cpp] '${modelId}': generating from ${mapped.length} message(s)` +
+        (params.maxTokens !== undefined ? `, maxTokens=${params.maxTokens}` : '')
+    );
+
+    generationOptions.onResponseChunk = (chunk: LlamaChatResponseChunk): void => {
+      const text = chunk.text ?? '';
+      resetIdleWatchdog();
+      if (text && !firstOutputAt) firstOutputAt = Date.now() - startedAt;
+
+      if (chunk.type !== 'segment') {
+        // A segment that ends without a `segmentEndTime` (aborted generation,
+        // template quirks) would otherwise leave the block unclosed.
+        if (reasoningOpen) {
+          reasoningOpen = false;
+          onToken?.(REASONING_CLOSE);
+        }
+        if (text) {
+          mainText += text;
+          onToken?.(text);
+        }
+        return;
+      }
+
+      if (chunk.segmentType !== 'thought') {
+        // Comments are generated text too (gpt-oss-style models emit them
+        // outside the main response) — stream them so the panel stays alive,
+        // but keep them out of the reply unless nothing else was produced.
+        if (text) {
+          commentary += text;
+          onToken?.(text);
+        }
+        return;
+      }
+
+      if (!reasoningOpen && (chunk.segmentStartTime !== undefined || text)) {
+        reasoningOpen = true;
+        onToken?.(REASONING_OPEN);
+      }
+      if (text) {
+        reasoning += text;
+        onToken?.(text);
+      }
+      if (reasoningOpen && chunk.segmentEndTime !== undefined) {
+        reasoningOpen = false;
+        onToken?.(REASONING_CLOSE);
+      }
+    };
+
+    // Combine the caller's signal (client disconnect / stop) with the idle
+    // watchdog above, so a wedged generation surfaces as an error instead of
+    // holding the session (and its internal evaluation lock) forever.
     const controller = new AbortController();
     const abort = () => controller.abort();
-    signal?.addEventListener('abort', abort, { once: true });
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
+    // Chat requests are queued, so the caller's signal can already be aborted
+    // by the time generation starts (client disconnect / Stop button while a
+    // previous request was still running). `addEventListener` does not fire for
+    // an already-aborted signal, so check it explicitly — otherwise the aborted
+    // request would still run to completion, burning CPU invisibly.
+    if (signal?.aborted) {
       controller.abort();
-    }, GENERATION_TIMEOUT_MS);
+    } else {
+      signal?.addEventListener('abort', abort, { once: true });
+    }
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // One-shot notice for a slow first chunk; cleared by the first chunk below.
+    let noticeTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
+      noticeTimer = undefined;
+      console.log(
+        `[llama.cpp] '${modelId}': still evaluating — no output after ` +
+          `${FIRST_OUTPUT_NOTICE_MS / 1000}s (a contended GPU, a partially offloaded model, ` +
+          'or a long prompt can delay the first token)'
+      );
+    }, FIRST_OUTPUT_NOTICE_MS);
+    const armWatchdog = () => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, generationTimeoutMs());
+    };
+    resetIdleWatchdog = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      if (noticeTimer !== undefined) {
+        clearTimeout(noticeTimer);
+        noticeTimer = undefined;
+      }
+      armWatchdog();
+    };
+    armWatchdog();
 
     try {
       const result = await session.prompt(mapped[lastUserIndex].content, {
@@ -594,24 +1067,70 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
         stopOnAbortSignal: true,
       });
       if (timedOut) {
-        throw new Error(
-          `llama.cpp generation timed out after ${Math.round(GENERATION_TIMEOUT_MS / 1000)}s on '${modelId}'`
-        );
+        throw new Error(generationTimeoutMessage(modelId));
       }
-      // A healthy generation streams tokens; an empty result with no tokens
-      // usually means the context came up broken (e.g. llama.cpp "recovered"
-      // from a VRAM allocation failure into a non-functional context) or the
-      // GGUF itself is defective. Log loudly — this previously looked like a
-      // silent chat hang on the client.
-      if (!result && !onToken) {
+      // One line per request: answering "is anything happening?" from the
+      // terminal beats guessing, and it makes an empty reply self-explanatory
+      // (reply=0 with reasoning=n means the budget went to thinking).
+      console.log(
+        `[llama.cpp] '${modelId}': first output after ` +
+          `${firstOutputAt ? `${firstOutputAt}ms` : 'never'} — reply=${result.length} chars, ` +
+          `reasoning=${reasoning.length} chars, finished in ${Date.now() - startedAt}ms`
+      );
+      // A healthy generation streams tokens; an empty reply means the model
+      // produced nothing usable, which used to look like a silent client-side
+      // hang. `prompt()` only returns the main response, so fall back to the
+      // text we actually saw streaming before giving up.
+      const reply = result.trim() ? result : mainText.trim() ? mainText : '';
+      if (reply) {
+        return reply;
+      }
+
+      // Reasoning models can spend the whole token budget thinking and never
+      // reach a main response. Hand back the reasoning so the panel shows what
+      // happened instead of an empty bubble (the budget is the user's knob).
+      if (reasoning.trim()) {
         console.warn(
-          `[llama.cpp] generation on '${modelId}' produced no output — ` +
-            'the model file may be defective or the runtime context is degraded; try unloading/reloading or another model'
+          `[llama.cpp] '${modelId}' produced no reply text — the token budget went entirely to reasoning; ` +
+            'returning the reasoning (raise Max Tokens for a final answer)'
         );
+        return `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}`;
       }
-      return result;
+
+      // Same idea for wrappers that only produced out-of-band commentary
+      // (gpt-oss / Harmony models) — the client already saw it stream, so it
+      // must not end as an error.
+      if (commentary.trim()) {
+        return commentary.trim();
+      }
+
+      // The caller stopped the generation (client disconnect / Stop button), so
+      // an empty partial reply is a legitimate outcome rather than a failure.
+      if (controller.signal.aborted) {
+        return result;
+      }
+
+      // Nothing was generated at all: a defective GGUF, a context that came up
+      // broken (llama.cpp sometimes "recovers" from a VRAM allocation failure
+      // into a non-functional context), or a chat template that closes the turn
+      // immediately. Fail loudly — silently completing with "" is what made
+      // this look like a hung request on the client.
+      throw new Error(
+        `llama.cpp produced no output for '${modelId}' — the model file may be defective, ` +
+          'the runtime context may be degraded, or the model was given no room to reply ' +
+          '(try unloading/reloading the model, raising Max Tokens, or another model)'
+      );
+    } catch (error) {
+      // A wedged evaluation aborts out of `prompt()` (nothing had streamed, so
+      // there is no partial response to return) — report the watchdog rather
+      // than a raw AbortError.
+      if (timedOut) {
+        throw new Error(generationTimeoutMessage(modelId));
+      }
+      throw error;
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
+      if (noticeTimer !== undefined) clearTimeout(noticeTimer);
       signal?.removeEventListener('abort', abort);
     }
   }

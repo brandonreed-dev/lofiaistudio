@@ -129,7 +129,10 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
       temperature: 0.5,
       maxTokens: 64,
       customStopTriggers: ['END'],
-      onTextChunk: expect.any(Function),
+      // Reasoning models stream their chain of thought as segments, so the
+      // adapter hooks the chunk-level callback rather than `onTextChunk`
+      // (which only ever carries the main response).
+      onResponseChunk: expect.any(Function),
       stopOnAbortSignal: true,
     });
 
@@ -147,6 +150,212 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     const [, options] = mocks.mockSession.prompt.mock.calls[0];
     expect(options.customStopTriggers).toEqual(['END', 'STOP']);
+
+    await adapter.unloadModel();
+  });
+
+  it('streams reasoning segments instead of going silent, and returns the main reply', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    const tokens: string[] = [];
+
+    mocks.mockSession.prompt.mockImplementationOnce(
+      async (_prompt: string, options: Record<string, unknown>) => {
+        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+        // A reasoning model: the whole chain of thought arrives first…
+        onChunk({ type: 'segment', segmentType: 'thought', text: '', segmentStartTime: new Date() });
+        onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking' });
+        onChunk({
+          type: 'segment',
+          segmentType: 'thought',
+          text: ' Process: hmm…',
+          segmentEndTime: new Date(),
+        });
+        // …then the actual reply.
+        onChunk({ text: 'Hello' });
+        onChunk({ text: ' there' });
+        return 'Hello there';
+      },
+    );
+
+    const reply = await adapter.chat(
+      FILE,
+      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+      {},
+      (t) => tokens.push(t),
+    );
+
+    expect(reply).toBe('Hello there');
+    // The reasoning is relayed (wrapped in the models' own `<think>` markers)
+    // rather than swallowed, so the panel streams during the thinking phase too.
+    expect(tokens.join('')).toBe('<think>\nThinking Process: hmm…\n</think>Hello there');
+    await adapter.unloadModel();
+  });
+
+  it('never completes with an empty reply — falls back to the reasoning when the budget ran out mid-thought', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    const tokens: string[] = [];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    mocks.mockSession.prompt.mockImplementationOnce(
+      async (_prompt: string, options: Record<string, unknown>) => {
+        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+        onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking', segmentStartTime: new Date() });
+        onChunk({ type: 'segment', segmentType: 'thought', text: ' Process: still going…' });
+        // Token budget exhausted while thinking: no main response at all.
+        return '';
+      },
+    );
+
+    const reply = await adapter.chat(
+      FILE,
+      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+      { maxTokens: 32 } as TextGenerationParams,
+      (t) => tokens.push(t),
+    );
+
+    expect(tokens.join('')).toBe('<think>\nThinking Process: still going…');
+    expect(reply).toBe('<think>\nThinking Process: still going…\n</think>');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no reply text'));
+
+    warn.mockRestore();
+    await adapter.unloadModel();
+  });
+
+  it('returns out-of-band commentary rather than erroring when that is all the model produced', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    const tokens: string[] = [];
+
+    mocks.mockSession.prompt.mockImplementationOnce(
+      async (_prompt: string, options: Record<string, unknown>) => {
+        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+        // gpt-oss / Harmony-style models emit the `comment` channel — it is
+        // outside the main response but it is still text the client saw.
+        onChunk({ type: 'segment', segmentType: 'comment', text: 'Just a moment…' });
+        return '';
+      },
+    );
+
+    const reply = await adapter.chat(
+      FILE,
+      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+      {},
+      (t) => tokens.push(t),
+    );
+
+    expect(tokens.join('')).toBe('Just a moment…');
+    expect(reply).toBe('Just a moment…');
+    await adapter.unloadModel();
+  });
+
+  it('aborts a generation that produces no output for the watchdog window', async () => {
+    vi.stubEnv('TEXT_GEN_TIMEOUT_MS', '40');
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.mockSession.prompt.mockImplementationOnce(
+      (_prompt: string, options: Record<string, unknown>) =>
+        new Promise<string>((resolve) => {
+          // Wedged evaluation: nothing is produced until the adapter aborts.
+          (options.signal as AbortSignal).addEventListener('abort', () => resolve(''), {
+            once: true,
+          });
+        }),
+    );
+
+    try {
+      await expect(
+        adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
+      ).rejects.toThrow(/timed out after/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('reports the watchdog rather than a raw AbortError when the evaluation aborts', async () => {
+    vi.stubEnv('TEXT_GEN_TIMEOUT_MS', '40');
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.mockSession.prompt.mockImplementationOnce(
+      (_prompt: string, options: Record<string, unknown>) =>
+        new Promise<string>((_resolve, reject) => {
+          (options.signal as AbortSignal).addEventListener(
+            'abort',
+            () => reject(new Error('This operation was aborted')),
+            { once: true },
+          );
+        }),
+    );
+
+    try {
+      await expect(
+        adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
+      ).rejects.toThrow(/timed out after/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('keeps a long generation alive — the watchdog measures idle time, not total time', async () => {
+    vi.stubEnv('TEXT_GEN_TIMEOUT_MS', '100');
+    const adapter = new LlamaCppAdapter(dir);
+    const tokens: string[] = [];
+
+    mocks.mockSession.prompt.mockImplementationOnce(
+      async (_prompt: string, options: Record<string, unknown>) => {
+        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+        // ~200ms of steady output against a 100ms idle deadline: without the
+        // per-chunk reset this generation would have been killed mid-answer.
+        for (let i = 0; i < 8; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          onChunk({ text: 'x' });
+        }
+        return 'xxxxxxxx';
+      },
+    );
+
+    try {
+      const reply = await adapter.chat(
+        FILE,
+        [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+        {},
+        (t) => tokens.push(t),
+      );
+      expect(reply).toBe('xxxxxxxx');
+      expect(tokens.join('')).toBe('xxxxxxxx');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('surfaces a descriptive error when the model generated nothing at all', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.mockSession.prompt.mockResolvedValueOnce('');
+
+    await expect(
+      adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
+    ).rejects.toThrow(/produced no output for/);
+
+    await adapter.unloadModel();
+  });
+
+  it('treats an already-aborted request as a clean stop instead of failing', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.mockSession.prompt.mockResolvedValueOnce('');
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      adapter.chat(
+        FILE,
+        [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+        {},
+        undefined,
+        controller.signal,
+      ),
+    ).resolves.toBe('');
 
     await adapter.unloadModel();
   });
@@ -296,6 +505,108 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     await expect(adapter.loadModel(FILE)).rejects.toThrow(/Failed to load '.*' on llama.cpp/);
     expect(mocks.getLlama).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the queue with a clear error when the engine cannot be resolved', async () => {
+    vi.stubEnv('TEXT_ENGINE_TIMEOUT_MS', '40');
+    const adapter = new LlamaCppAdapter(dir);
+    const workingGetLlama = mocks.getLlama.getMockImplementation();
+    // A wedged engine: `getLlama` never resolves for the GPU *or* CPU attempt.
+    mocks.getLlama.mockImplementation(() => new Promise(() => {}) as never);
+
+    try {
+      await expect(adapter.loadModel(FILE)).rejects.toThrow(/engine resolution exceeded/);
+      // The queue must be usable again — otherwise every later chat would hang
+      // with no tokens and no error.
+      mocks.getLlama.mockImplementation(workingGetLlama as never);
+      await expect(adapter.loadModel(FILE)).resolves.toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('disposes weights that arrive after a load watchdog trip', async () => {
+    vi.stubEnv('TEXT_LOAD_TIMEOUT_MS', '40');
+    const adapter = new LlamaCppAdapter(dir);
+    const lateContext = { getSequence: vi.fn(() => 'late-seq'), dispose: vi.fn(async () => {}) };
+    const lateModel = {
+      createContext: vi.fn(async () => lateContext),
+      dispose: vi.fn(async () => {}),
+    };
+    let releaseLoad: () => void = () => {};
+    mocks.getLlama.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseLoad = () => resolve({ loadModel: async () => lateModel });
+        }) as never,
+    );
+
+    try {
+      await expect(adapter.loadModel(FILE)).rejects.toThrow(/stalled while loading/);
+      // Let the stranded native load finish — its weights must be cleaned up.
+      releaseLoad();
+      await vi.waitFor(() => {
+        expect(lateModel.dispose).toHaveBeenCalledTimes(1);
+      });
+      expect(lateContext.dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('falls back to CPU-only when the GPU engine resolution stalls', async () => {
+    // node-llama-cpp validates a prebuilt GPU binary by forking a helper with a
+    // hard-coded 5-minute timeout; a helper that never reports back used to hold
+    // the first chat for minutes. The adapter bounds that wait itself.
+    vi.stubEnv('TEXT_ENGINE_TIMEOUT_MS', '60');
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.getLlama.mockImplementationOnce(() => new Promise(() => {}) as never);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await expect(adapter.loadModel(FILE)).resolves.toBe(true);
+      expect(mocks.getLlama).toHaveBeenCalledTimes(2);
+      expect(mocks.getLlama.mock.calls[0][0]).toMatchObject({ gpu: 'auto' });
+      expect(mocks.getLlama.mock.calls[1][0]).toMatchObject({ gpu: false });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('GPU engine unavailable'));
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('honours TEXT_LLAMA_GPU=cpu by resolving a CPU-only engine', async () => {
+    vi.stubEnv('TEXT_LLAMA_GPU', 'cpu');
+    const adapter = new LlamaCppAdapter(dir);
+
+    try {
+      await expect(adapter.loadModel(FILE)).resolves.toBe(true);
+      expect(mocks.getLlama).toHaveBeenCalledTimes(1);
+      expect(mocks.getLlama.mock.calls[0][0]).toMatchObject({ gpu: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    await adapter.unloadModel();
+  });
+
+  it('warms the engine during connect so the first chat does not pay for it', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+
+    await expect(adapter.connect()).resolves.toBe(true);
+    await vi.waitFor(() => {
+      expect(mocks.getLlama).toHaveBeenCalledTimes(1);
+    });
+
+    // The warmed engine is reused: the first load must not resolve it again.
+    await expect(adapter.loadModel(FILE)).resolves.toBe(true);
+    expect(mocks.getLlama).toHaveBeenCalledTimes(1);
+
+    await adapter.unloadModel();
   });
 
   describe('model discovery filtering (mmproj / MTP draft heads)', () => {

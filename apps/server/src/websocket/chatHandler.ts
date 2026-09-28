@@ -58,6 +58,9 @@ export async function handleChatMessage(
     ws.send(JSON.stringify({ type: 'token', requestId, token }));
   };
   const sendError = (error: string) => {
+    // The console is the only server-side trace of a failed chat (a client
+    // toast is easy to miss), so failures are logged with their model.
+    console.warn(`Chat request failed for model '${modelId}': ${error}`);
     ws.send(JSON.stringify({ type: 'error', requestId, error }));
   };
   const sendComplete = (content: string) => {
