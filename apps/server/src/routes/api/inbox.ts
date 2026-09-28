@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { oauthProviderForEmailProvider } from '@lofiaistudio/shared';
 import type {
-  ActivityEvent,
   EmailAccountConfig,
-  EmailAISummary,
   EmailClassification,
+  EmailOAuthProviderId,
+  EmailOAuthTenant,
   InboxMessage,
   SmartReplyOption,
   WritingStyle,
   EmailThreadTurn,
 } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
-import { emailSyncService, emailSendService, emailAIService } from '../../services/email/index.js';
+import { emailSyncService, emailSendService, emailAIService, emailWatcher, restartAccountSync, stopAccountSync } from '../../services/email/index.js';
+import { EmailOAuthError, emailOAuthService } from '../../services/email/emailOAuth.js';
 import { createApiRouteHelpers } from './context.js';
 
 /**
@@ -21,6 +23,89 @@ import { createApiRouteHelpers } from './context.js';
  * messages, compose, schedule, and the AI assistant endpoints). Email services
  * are imported directly; their internals are mocked in tests.
  */
+
+/**
+ * Normalize an account payload from the UI into a stored `EmailAccountConfig`.
+ *
+ * Keeps Modern Auth fields (they used to be dropped by the old inline whitelist,
+ * which silently discarded OAuth tokens) and defaults password accounts to
+ * `authMethod: 'password'`.
+ *
+ * The auth fields are also reconciled with provider policy: `oauth2` is only
+ * kept for a provider that actually has an OAuth path, with the matching
+ * `oauthProvider` filled in from that policy. A client can therefore never store
+ * an `oauth2` account with no provider/token to refresh from (which is what used
+ * to happen when the modal offered "Sign in with Microsoft" on Gmail or a plain
+ * IMAP account).
+ */
+function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountConfig {
+  const text = (value: unknown): string | undefined => (typeof value === 'string' && value.length > 0 ? value : undefined);
+  const provider = (config.provider as EmailAccountConfig['provider']) || 'email';
+  const supportedOAuthProvider = oauthProviderForEmailProvider(provider);
+  const oauthAccessToken = text(config.oauthAccessToken);
+  const requestedAuthMethod = config.authMethod as EmailAccountConfig['authMethod'] | undefined;
+  const wantsOAuth =
+    requestedAuthMethod === 'oauth2' || (requestedAuthMethod === undefined && Boolean(oauthAccessToken));
+  const authMethod: EmailAccountConfig['authMethod'] = wantsOAuth && supportedOAuthProvider ? 'oauth2' : 'password';
+  const usesOAuth = authMethod === 'oauth2';
+
+  return {
+    id: text(config.id) ?? uuidv4(),
+    provider,
+    label: (config.label as string) || 'Email Account',
+    email: (config.email as string) || '',
+    imapHost: (config.imapHost as string) || '',
+    imapPort: (config.imapPort as number) || 993,
+    imapSecurity: (config.imapSecurity as EmailAccountConfig['imapSecurity']) || 'ssl',
+    imapUsername: (config.imapUsername as string) || (config.email as string) || '',
+    imapPassword: usesOAuth ? undefined : text(config.imapPassword),
+    allowInvalidCert: config.allowInvalidCert === true,
+    smtpHost: (config.smtpHost as string) || '',
+    smtpPort: (config.smtpPort as number) || 587,
+    smtpSecurity: (config.smtpSecurity as EmailAccountConfig['smtpSecurity']) || 'starttls',
+    smtpUsername: (config.smtpUsername as string) || (config.email as string) || '',
+    smtpPassword: usesOAuth ? undefined : text(config.smtpPassword),
+    authMethod,
+    oauthProvider: usesOAuth ? supportedOAuthProvider ?? undefined : undefined,
+    oauthClientId: usesOAuth ? text(config.oauthClientId) : undefined,
+    oauthTenant: usesOAuth ? (config.oauthTenant as EmailAccountConfig['oauthTenant']) : undefined,
+    oauthScopes: usesOAuth && Array.isArray(config.oauthScopes) ? (config.oauthScopes as string[]) : undefined,
+    oauthAccessToken: usesOAuth ? oauthAccessToken : undefined,
+    oauthRefreshToken: usesOAuth ? text(config.oauthRefreshToken) : undefined,
+    oauthTokenExpiry: usesOAuth ? text(config.oauthTokenExpiry) : undefined,
+    syncEnabled: config.syncEnabled !== false,
+    syncIntervalMinutes: (config.syncIntervalMinutes as number) || 5,
+    status: 'disconnected' as const,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Final guard for an account about to be persisted (used after an OAuth session
+ * has been applied, and on updates): an `oauth2` account for a provider with no
+ * OAuth path is downgraded to a password account and its orphaned token fields
+ * are dropped, so nothing unrefreshable is ever written.
+ */
+function reconcileAuthMethod(account: EmailAccountConfig): EmailAccountConfig {
+  if (account.authMethod !== 'oauth2') return account;
+
+  const supportedOAuthProvider = oauthProviderForEmailProvider(account.provider);
+  if (!supportedOAuthProvider) {
+    return {
+      ...account,
+      authMethod: 'password',
+      oauthProvider: undefined,
+      oauthScopes: undefined,
+      oauthAccessToken: undefined,
+      oauthRefreshToken: undefined,
+      oauthTokenExpiry: undefined,
+    };
+  }
+
+  // Trust the policy over the client for the provider id itself.
+  return { ...account, oauthProvider: supportedOAuthProvider };
+}
 
 export function createInboxRouter(): Router {
   const router = Router();
@@ -125,7 +210,13 @@ export function createInboxRouter(): Router {
     router.post('/accounts/test', async (req, res) => {
     try {
       const config = req.body as Record<string, unknown>;
-      const result = await emailSyncService.testConnection(config);
+      // A candidate account can be tested straight after "Sign in with Microsoft"
+      // by referencing the in-flight OAuth session.
+      const withTokens = emailOAuthService.applySession(
+        typeof config.oauthSessionId === 'string' ? config.oauthSessionId : undefined,
+        config as unknown as EmailAccountConfig
+      );
+      const result = await emailSyncService.testConnection(withTokens);
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -136,28 +227,15 @@ export function createInboxRouter(): Router {
   router.post('/accounts', async (req, res) => {
     try {
       const config = req.body as Record<string, unknown>;
-      const account: EmailAccountConfig = {
-        id: (config.id as string) || uuidv4(),
-        provider: (config.provider as EmailAccountConfig['provider']) || 'email',
-        label: (config.label as string) || 'Email Account',
-        email: (config.email as string) || '',
-        imapHost: (config.imapHost as string) || '',
-        imapPort: (config.imapPort as number) || 993,
-        imapSecurity: (config.imapSecurity as EmailAccountConfig['imapSecurity']) || 'ssl',
-        imapUsername: (config.imapUsername as string) || (config.email as string) || '',
-        imapPassword: (config.imapPassword as string) || '',
-        smtpHost: (config.smtpHost as string) || '',
-        smtpPort: (config.smtpPort as number) || 587,
-        smtpSecurity: (config.smtpSecurity as EmailAccountConfig['smtpSecurity']) || 'starttls',
-        smtpUsername: (config.smtpUsername as string) || (config.email as string) || '',
-        smtpPassword: (config.smtpPassword as string) || '',
-        syncEnabled: config.syncEnabled !== false,
-        syncIntervalMinutes: (config.syncIntervalMinutes as number) || 5,
-        status: 'disconnected' as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-            emailSyncService.saveEmailAccount(account);
+      const sessionId = typeof config.oauthSessionId === 'string' ? config.oauthSessionId : undefined;
+      const account = reconcileAuthMethod(
+        emailOAuthService.applySession(sessionId, normalizeAccountPayload(config))
+      );
+      emailSyncService.saveEmailAccount(account);
+      // Tokens now live with the account; the sign-in session is done.
+      emailOAuthService.releaseSession(sessionId);
+      // Start live updates (plus the polling fallback) for the new mailbox.
+      restartAccountSync(account);
       respond(res, account, 201);
     } catch (error) {
       fail(res, error);
@@ -169,8 +247,19 @@ export function createInboxRouter(): Router {
     try {
       const existing = emailSyncService.getEmailAccount(req.params.id);
       if (!existing) return fail(res, 'Account not found', 404);
-      const updated = { ...existing, ...req.body, id: req.params.id, updatedAt: new Date().toISOString() };
+      const { oauthSessionId, ...updates } = req.body as Record<string, unknown>;
+      const merged = emailOAuthService.applySession(
+        typeof oauthSessionId === 'string' ? oauthSessionId : undefined,
+        { ...existing, ...updates, id: req.params.id } as EmailAccountConfig
+      );
+      const updated: EmailAccountConfig = reconcileAuthMethod({
+        ...merged,
+        updatedAt: new Date().toISOString(),
+      });
       emailSyncService.saveEmailAccount(updated);
+      if (typeof oauthSessionId === 'string') emailOAuthService.releaseSession(oauthSessionId);
+      // Settings may have changed (interval, sync disabled, new token): re-apply.
+      restartAccountSync(updated);
       respond(res, updated);
     } catch (error) {
       fail(res, error);
@@ -184,7 +273,18 @@ export function createInboxRouter(): Router {
       const filtered = accounts.filter((a) => a.id !== req.params.id);
       if (filtered.length === accounts.length) return fail(res, 'Account not found', 404);
       dbOperations.setCollection('inboxAccounts', filtered);
+      // Drop the live connection and the poll for the removed mailbox.
+      stopAccountSync(req.params.id);
       respond(res, { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Live-sync state per account (IMAP IDLE watch vs. polling fallback)
+  router.get('/watchers', async (_req, res) => {
+    try {
+      respond(res, emailWatcher.statuses());
     } catch (error) {
       fail(res, error);
     }
@@ -195,6 +295,64 @@ export function createInboxRouter(): Router {
     try {
       const result = await emailSyncService.syncAccount(req.params.id);
       respond(res, result);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // ============================================
+  // OAuth2 / Modern Auth (device-code sign-in)
+  // ============================================
+
+  // Begin a device-code sign-in. The response never contains tokens.
+  router.post('/oauth/:provider/device/start', async (req, res) => {
+    try {
+      const body = (req.body ?? {}) as { clientId?: string; tenant?: string };
+      const challenge = await emailOAuthService.startDeviceCode({
+        provider: req.params.provider as EmailOAuthProviderId,
+        clientId: body.clientId ?? '',
+        tenant: body.tenant as EmailOAuthTenant | undefined,
+      });
+      respond(res, challenge);
+    } catch (error) {
+      const status = error instanceof EmailOAuthError ? 400 : 500;
+      fail(res, error, status);
+    }
+  });
+
+  // Poll an in-flight sign-in until the user finishes entering the code.
+  router.post('/oauth/:provider/device/poll', async (req, res) => {
+    try {
+      const { sessionId } = (req.body ?? {}) as { sessionId?: string };
+      if (!sessionId) return fail(res, 'A sessionId is required', 400);
+      respond(res, await emailOAuthService.pollDeviceCode(sessionId));
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Abandon an in-flight sign-in.
+  router.delete('/oauth/sessions/:sessionId', async (req, res) => {
+    try {
+      emailOAuthService.releaseSession(req.params.sessionId);
+      respond(res, { success: true });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Force a token refresh for a saved account (e.g. after a sign-in error).
+  router.post('/accounts/:id/oauth/refresh', async (req, res) => {
+    try {
+      const account = emailSyncService.getEmailAccount(req.params.id);
+      if (!account) return fail(res, 'Account not found', 404);
+      const { account: refreshed, refreshed: didRefresh } = await emailOAuthService.ensureFreshToken({
+        ...account,
+        oauthAccessToken: undefined,
+        oauthTokenExpiry: undefined,
+      });
+      if (didRefresh) emailSyncService.saveEmailAccount(refreshed);
+      respond(res, { refreshed: didRefresh, expiresAt: refreshed.oauthTokenExpiry, error: refreshed.lastError });
     } catch (error) {
       fail(res, error);
     }

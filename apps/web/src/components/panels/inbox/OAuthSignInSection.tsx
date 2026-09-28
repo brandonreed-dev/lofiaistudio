@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle, ExternalLink, Info, Loader2 } from 'lucide-react';
+import { EMAIL_OAUTH_PROVIDER_LABELS } from '@lofiaistudio/shared';
+import type { EmailOAuthDeviceCodeChallenge, EmailOAuthProviderId, EmailOAuthTenant } from '@lofiaistudio/shared';
+import { useInboxStore } from '@/stores/inboxStore';
+
+/**
+ * Where the user registers the app that performs the device-code sign-in.
+ * Kept per provider so the copy never tells a Gmail user to open Entra ID.
+ */
+const PROVIDER_HELP: Record<EmailOAuthProviderId, string> = {
+  microsoft:
+    'Register an app in Microsoft Entra ID (public client with device code enabled), then paste its application (client) ID here.',
+  google:
+    'Create an OAuth client in the Google Cloud console (TV and limited-input device type), then paste its client ID here.',
+};
+
+/**
+ * Device-code sign-in for providers that require Modern Auth (Microsoft 365 /
+ * Outlook.com today). The server holds the tokens; this component only shows the
+ * user code, polls for completion, and hands the opaque session id back to the
+ * modal.
+ */
+export interface OAuthSignInSectionProps {
+  provider: EmailOAuthProviderId;
+  clientId: string;
+  tenant: EmailOAuthTenant;
+  signedInEmail?: string;
+  disabled?: boolean;
+  onClientIdChange: (value: string) => void;
+  onTenantChange: (value: EmailOAuthTenant) => void;
+  onSignedIn: (input: { sessionId: string; email?: string }) => void;
+  onSignOut: () => void;
+}
+
+type SignInState =
+  | { phase: 'idle' }
+  | { phase: 'starting' }
+  | { phase: 'waiting'; challenge: EmailOAuthDeviceCodeChallenge }
+  | { phase: 'complete'; email?: string }
+  | { phase: 'error'; error: string };
+
+export function OAuthSignInSection({
+  provider,
+  clientId,
+  tenant,
+  signedInEmail,
+  disabled,
+  onClientIdChange,
+  onTenantChange,
+  onSignedIn,
+  onSignOut,
+}: OAuthSignInSectionProps) {
+  const startEmailSignIn = useInboxStore((state) => state.startEmailSignIn);
+  const pollEmailSignIn = useInboxStore((state) => state.pollEmailSignIn);
+  const cancelEmailSignIn = useInboxStore((state) => state.cancelEmailSignIn);
+
+  const [state, setState] = useState<SignInState>(
+    signedInEmail ? { phase: 'complete', email: signedInEmail } : { phase: 'idle' }
+  );
+
+  const begin = useCallback(async () => {
+    setState({ phase: 'starting' });
+    try {
+      const challenge = await startEmailSignIn(provider, { clientId, tenant });
+      setState({ phase: 'waiting', challenge });
+    } catch (error) {
+      setState({ phase: 'error', error: (error as Error).message });
+    }
+  }, [clientId, provider, startEmailSignIn, tenant]);
+
+  const cancel = useCallback(() => {
+    if (state.phase === 'waiting') void cancelEmailSignIn(state.challenge.sessionId);
+    setState({ phase: 'idle' });
+  }, [cancelEmailSignIn, state]);
+
+  // Poll while a sign-in is outstanding; stop as soon as it settles.
+  useEffect(() => {
+    if (state.phase !== 'waiting') return;
+
+    const { challenge } = state;
+    const interval = Math.max(challenge.intervalSeconds, 2) * 1000;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tick = async () => {
+      if (cancelled) return;
+      const result = await pollEmailSignIn(provider, challenge.sessionId);
+      if (cancelled) return;
+
+      if (result.status === 'complete') {
+        setState({ phase: 'complete', email: result.account?.email });
+        onSignedIn({ sessionId: challenge.sessionId, email: result.account?.email });
+        return;
+      }
+      if (result.status === 'pending' || result.status === 'slow_down') {
+        timer = setTimeout(() => void tick(), interval);
+        return;
+      }
+      setState({ phase: 'error', error: result.error ?? 'Sign-in did not complete.' });
+    };
+
+    timer = setTimeout(() => void tick(), interval);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [onSignedIn, pollEmailSignIn, provider, state]);
+
+  if (state.phase === 'complete') {
+    const email = state.email ?? signedInEmail;
+    return (
+      <div className="space-y-2">
+        <div className="p-3 rounded text-xs bg-green-900/20 text-green-400 flex items-center gap-2">
+          <CheckCircle size={14} className="shrink-0" />
+          Signed in{email ? ` as ${email}` : ''}. Tokens stay on the server.
+        </div>
+        <button
+          type="button"
+          className="orch-btn ghost text-xs"
+          onClick={() => {
+            onSignOut();
+            setState({ phase: 'idle' });
+          }}
+        >
+          Use a different account
+        </button>
+      </div>
+    );
+  }
+
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-medium mb-1">Application (client) ID</label>
+          <input
+            className="orch-input"
+            placeholder="00000000-0000-0000-0000-000000000000"
+            value={clientId}
+            disabled={disabled || state.phase === 'waiting'}
+            onChange={(event) => onClientIdChange(event.target.value)}
+            data-testid="oauth-client-id"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium mb-1">Account type</label>
+          <select
+            className="orch-input"
+            value={tenant}
+            disabled={disabled || state.phase === 'waiting'}
+            onChange={(event) => onTenantChange(event.target.value as EmailOAuthTenant)}
+          >
+            <option value="common">Work + personal</option>
+            <option value="organizations">Work or school only</option>
+            <option value="consumers">Personal only</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="flex items-start gap-2 text-[11px] text-[var(--text-3)]">
+        <Info size={12} className="mt-[2px] shrink-0" />
+        <span>{PROVIDER_HELP[provider]}</span>
+      </div>
+
+      {state.phase === 'waiting' && (
+        <div className="p-3 rounded text-xs bg-[var(--bg-3)] space-y-2">
+          <div>
+            Enter the code <strong data-testid="oauth-user-code">{state.challenge.userCode}</strong> at{' '}
+            {state.challenge.verificationUri ? (
+              <a className="underline" href={state.challenge.verificationUri} target="_blank" rel="noreferrer">
+                {state.challenge.verificationUri}
+                <ExternalLink size={11} className="inline ml-1" />
+              </a>
+            ) : (
+              `the ${EMAIL_OAUTH_PROVIDER_LABELS[provider]} sign-in page`
+            )}
+          </div>
+          <div className="flex items-center gap-2 text-[var(--text-3)]">
+            <Loader2 size={12} className="spin" />
+            Waiting for you to approve the sign-in…
+          </div>
+        </div>
+      )}
+
+      {state.phase === 'error' && (
+        <div className="p-3 rounded text-xs bg-red-900/20 text-red-400 flex items-center gap-2">
+          <AlertCircle size={14} className="shrink-0" />
+          {state.error}
+        </div>
+      )}
+
+      {state.phase === 'waiting' ? (
+        <button type="button" className="orch-btn text-xs" onClick={cancel}>
+          Cancel sign-in
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="orch-btn primary text-xs"
+          disabled={disabled || state.phase === 'starting' || !clientId.trim()}
+          onClick={() => void begin()}
+          data-testid="oauth-sign-in"
+        >
+          {state.phase === 'starting' ? 'Starting…' : `Sign in with ${EMAIL_OAUTH_PROVIDER_LABELS[provider]}`}
+        </button>
+      )}
+    </div>
+  );
+}
+

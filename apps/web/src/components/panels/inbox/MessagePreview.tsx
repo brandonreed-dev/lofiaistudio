@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Inbox, Mail, Download, FileText, Calendar, Brain } from 'lucide-react';
+import { Download, FileText, Calendar, Brain } from 'lucide-react';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
 import { parseEmailThread } from '@/lib/emailThreadParser';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';

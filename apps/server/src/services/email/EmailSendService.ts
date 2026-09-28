@@ -9,6 +9,7 @@ import nodemailer from 'nodemailer';
 import type { EmailAccountConfig, ComposeEmailRequest, ScheduledEmail } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
 import { v4 as uuidv4 } from 'uuid';
+import { buildSmtpTransportConfig } from './emailAuth.js';
 
 type CollectionName = 'inboxAccounts' | 'inboxMessages' | 'scheduledEmails' | 'emailTags';
 
@@ -28,16 +29,7 @@ class EmailSendService {
    */
   async sendEmail(account: EmailAccountConfig, request: ComposeEmailRequest): Promise<SendResult> {
     try {
-      const transporter = nodemailer.createTransport({
-        host: account.smtpHost,
-        port: account.smtpPort,
-        secure: account.smtpSecurity === 'ssl',
-        auth: {
-          user: account.smtpUsername || account.email,
-          pass: account.smtpPassword || '',
-        },
-        tls: account.smtpSecurity === 'none' ? { rejectUnauthorized: false } : undefined,
-      });
+      const transporter = nodemailer.createTransport(buildSmtpTransportConfig(account));
 
       const info = await transporter.sendMail({
         from: account.email,
@@ -140,21 +132,12 @@ class EmailSendService {
   }
 
   /**
-   * Verify SMTP connection for an account.
+   * Verify SMTP connectivity/credentials for an account (or a candidate config
+   * that has not been saved yet — used by the "Test connection" flow).
    */
-  async verifySmtpConnection(account: EmailAccountConfig): Promise<{ success: boolean; error?: string }> {
+  async verifySmtpConnection(account: Partial<EmailAccountConfig>): Promise<{ success: boolean; error?: string }> {
     try {
-      const transporter = nodemailer.createTransport({
-        host: account.smtpHost,
-        port: account.smtpPort,
-        secure: account.smtpSecurity === 'ssl',
-        auth: {
-          user: account.smtpUsername || account.email,
-          pass: account.smtpPassword || '',
-        },
-        tls: account.smtpSecurity === 'none' ? { rejectUnauthorized: false } : undefined,
-      });
-
+      const transporter = nodemailer.createTransport(buildSmtpTransportConfig(account));
       await transporter.verify();
       return { success: true };
     } catch (error) {

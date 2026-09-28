@@ -1,0 +1,261 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { InboxPanel } from './InboxPanel';
+import type { EmailAccountConfig, EmailClassification, EmailWatchStatus, InboxAccount, InboxMessage, InboxSummary, ScheduledEmail } from '@lofiaistudio/shared';
+
+/**
+ * Harness for the Inbox panel.
+ *
+ * The zustand stores and the app dialog are stubbed so these tests cover the
+ * panel wiring: the horizontal folder strip, the accounts rail, and that an
+ * Outlook account/message renders instead of crashing on missing provider
+ * metadata (the two regressions this suite was added for).
+ */
+const h = vi.hoisted(() => {
+  const store = {
+    accounts: [] as InboxAccount[],
+    emailAccounts: [] as EmailAccountConfig[],
+    messages: {} as Record<string, InboxMessage[]>,
+    selectedAccountId: null as string | null,
+    folder: 'inbox' as string,
+    searchQuery: '',
+    isLoading: false,
+    summary: null as InboxSummary | null,
+    syncStatus: {} as Record<string, { syncing: boolean; lastResult?: string }>,
+    watchStatus: {} as Record<string, EmailWatchStatus>,
+    scheduledEmails: [] as ScheduledEmail[],
+    aiTags: {} as Record<string, EmailClassification>,
+    loadAccounts: vi.fn(async () => {}),
+    loadMessages: vi.fn(async () => {}),
+    loadEmailAccounts: vi.fn(async () => {}),
+    saveEmailAccount: vi.fn(async () => {}),
+    deleteEmailAccount: vi.fn(async () => {}),
+    syncAccount: vi.fn(async () => ({ added: 0, updated: 0, errors: [] as string[] })),
+    syncAllAccounts: vi.fn(async () => {}),
+    sendEmail: vi.fn(async () => ({ success: true })),
+    scheduleEmail: vi.fn(async () => {}),
+    loadScheduledEmails: vi.fn(async () => {}),
+    cancelScheduledEmail: vi.fn(async () => {}),
+    setSelectedAccount: vi.fn(),
+    setFolder: vi.fn(),
+    setSearchQuery: vi.fn(),
+    markRead: vi.fn(async () => {}),
+    toggleStar: vi.fn(async () => {}),
+    moveMessage: vi.fn(async () => {}),
+    loadSummary: vi.fn(async () => {}),
+    loadWatchStatus: vi.fn(async () => {}),
+    summarizeMessage: vi.fn(async () => null),
+    generateSmartReplies: vi.fn(async () => []),
+    translateMessage: vi.fn(async () => ''),
+    parseThread: vi.fn(async () => []),
+    getCachedSummary: vi.fn(() => null),
+  };
+  return { store, pushToast: vi.fn() };
+});
+
+vi.mock('@/stores/inboxStore', () => ({
+  useInboxStore: Object.assign(
+    (selector?: (state: unknown) => unknown) => (selector ? selector(h.store) : h.store),
+    { getState: () => h.store }
+  ),
+}));
+
+vi.mock('@/stores/orchestrationStore', () => ({
+  useOrchestrationStore: (selector?: (state: { pushToast: typeof h.pushToast }) => unknown) =>
+    selector ? selector({ pushToast: h.pushToast }) : { pushToast: h.pushToast },
+}));
+
+vi.mock('@/components/ui/dialog', () => ({
+  useAppDialog: () => ({ dialog: null, info: vi.fn(), prompt: vi.fn(), confirm: vi.fn() }),
+}));
+
+const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccountConfig => ({
+  id: 'acc-outlook',
+  provider: 'outlook',
+  label: 'Work Mail',
+  email: 'brandon@contoso.com',
+  imapHost: 'outlook.office365.com',
+  imapPort: 993,
+  imapSecurity: 'ssl',
+  imapUsername: 'brandon@contoso.com',
+  smtpHost: 'smtp.office365.com',
+  smtpPort: 587,
+  smtpSecurity: 'starttls',
+  smtpUsername: 'brandon@contoso.com',
+  syncEnabled: true,
+  syncIntervalMinutes: 5,
+  status: 'disconnected',
+  lastError: 'Provided authentication mechanism is not supported',
+  createdAt: '2024-01-15T12:00:00.000Z',
+  updatedAt: '2024-01-15T12:00:00.000Z',
+  ...overrides,
+});
+
+const inboxMessage = (overrides: Partial<InboxMessage> = {}): InboxMessage => ({
+  id: 'msg-1',
+  accountId: 'acc-outlook',
+  provider: 'outlook',
+  folder: 'inbox',
+  from: 'Alice <alice@example.com>',
+  subject: 'Quarterly report',
+  snippet: 'Numbers attached',
+  body: 'Full body text',
+  read: false,
+  starred: false,
+  flagged: false,
+  answered: false,
+  createdAt: '2024-01-15T12:00:00.000Z',
+  updatedAt: '2024-01-15T12:00:00.000Z',
+  ...overrides,
+});
+
+const summary: InboxSummary = {
+  totalUnread: 5,
+  totalStarred: 1,
+  accounts: [{ accountId: 'acc-outlook', label: 'Work Mail', provider: 'outlook', unread: 3 }],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.store.accounts = [];
+  h.store.emailAccounts = [outlookAccount()];
+  h.store.messages = { all: [inboxMessage()] };
+  h.store.selectedAccountId = null;
+  h.store.folder = 'inbox';
+  h.store.searchQuery = '';
+  h.store.isLoading = false;
+  h.store.summary = summary;
+  h.store.syncStatus = {};
+  h.store.watchStatus = {};
+  h.store.scheduledEmails = [];
+  h.store.aiTags = {};
+});
+
+const folderStrip = () => screen.getByTestId('folder-strip');
+
+describe('folder navigation', () => {
+  it('renders the folders side by side in a strip rather than a stacked list', () => {
+    render(<InboxPanel />);
+
+    const strip = folderStrip();
+    expect(strip.className).toContain('orch-folder-strip');
+
+    const labels = ['Inbox', 'Sent', 'Drafts', 'Starred', 'Archive', 'Trash'];
+    const tabs = labels.map((label) => within(strip).getByRole('button', { name: new RegExp(label) }));
+    expect(tabs).toHaveLength(6);
+    for (const tab of tabs) {
+      expect(tab.className).toContain('orch-folder-tab');
+      // the regression rendered folders as vertical `.orch-row` list items
+      expect(tab.className).not.toContain('orch-row');
+    }
+    expect(strip.closest('.orch-list')).toBeNull();
+  });
+
+  it('marks the active folder and switches folder on click', () => {
+    render(<InboxPanel />);
+
+    const inboxTab = within(folderStrip()).getByRole('button', { name: /Inbox/ });
+    const sentTab = within(folderStrip()).getByRole('button', { name: /Sent/ });
+
+    expect(inboxTab.getAttribute('aria-pressed')).toBe('true');
+    expect(sentTab.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(sentTab);
+    expect(h.store.setFolder).toHaveBeenCalledWith('sent');
+  });
+
+  it('shows unread badges from the server summary for both scopes', () => {
+    render(<InboxPanel />);
+
+    expect(within(within(folderStrip()).getByRole('button', { name: /Inbox/ })).getByText('5')).toBeTruthy();
+    const accountRow = screen.getByTitle('Provided authentication mechanism is not supported');
+    expect(within(accountRow).getByText('3')).toBeTruthy();
+  });
+});
+
+describe('account rail', () => {
+  it('shows a Live badge while a mailbox watch is connected', () => {
+    h.store.watchStatus = { 'acc-outlook': { accountId: 'acc-outlook', phase: 'watching', attempts: 0, mailbox: 'INBOX' } };
+    render(<InboxPanel />);
+
+    expect(screen.getByTestId('watch-live').textContent).toBe('Live');
+  });
+
+  it('shows a reconnecting badge with the reason when the watch is down', () => {
+    h.store.watchStatus = {
+      'acc-outlook': { accountId: 'acc-outlook', phase: 'retrying', attempts: 3, lastError: 'Authentication failed' },
+    };
+    render(<InboxPanel />);
+
+    const badge = screen.getByTestId('watch-retrying');
+    expect(badge.textContent).toBe('Reconnecting');
+    expect(badge.getAttribute('title')).toMatch(/attempt 3/);
+    expect(badge.getAttribute('title')).toMatch(/Authentication failed/);
+  });
+
+  it('shows no live badge when the server reports no watch', () => {
+    render(<InboxPanel />);
+
+    expect(screen.queryByTestId('watch-live')).toBeNull();
+    expect(screen.queryByTestId('watch-retrying')).toBeNull();
+  });
+
+  it('surfaces the provider auth error instead of hiding it behind a sync summary', () => {
+    h.store.syncStatus = { 'acc-outlook': { syncing: false, lastResult: '+0 new, ~0 updated' } };
+    render(<InboxPanel />);
+
+    expect(screen.getByText('Provided authentication mechanism is not supported')).toBeTruthy();
+  });
+
+  it('renders an in-flight sync state', () => {
+    h.store.syncStatus = { 'acc-outlook': { syncing: true } };
+    render(<InboxPanel />);
+
+    expect(screen.getByText('Syncing…')).toBeTruthy();
+    expect(document.querySelector('[data-tone="syncing"]')).not.toBeNull();
+  });
+
+  it('disables the per-account sync button while a sync is running', () => {
+    h.store.syncStatus = { 'acc-outlook': { syncing: true } };
+    render(<InboxPanel />);
+
+    expect((screen.getByTitle('Sync') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('message list', () => {
+  it('renders an Outlook message without crashing on unresolvable provider branding', () => {
+    render(<InboxPanel />);
+
+    expect(screen.getByText('Alice <alice@example.com>')).toBeTruthy();
+    expect(screen.getByText('Quarterly report')).toBeTruthy();
+
+    const dot = document.querySelector('.orch-row-icon span') as HTMLElement | null;
+    expect(dot).not.toBeNull();
+    expect(dot?.getAttribute('style')).toMatch(/0f6cbd|rgb\(15,\s*108,\s*189\)/);
+  });
+
+  it('routes search input into the store query', () => {
+    render(<InboxPanel />);
+
+    fireEvent.change(screen.getByPlaceholderText('Search messages...'), { target: { value: 'nothing matches' } });
+
+    expect(h.store.setSearchQuery).toHaveBeenCalledWith('nothing matches');
+  });
+
+  it('shows the empty state when the filtered search has no results', () => {
+    h.store.searchQuery = 'nothing matches';
+    render(<InboxPanel />);
+
+    expect(screen.getByText('No messages.')).toBeTruthy();
+  });
+
+  it('opens the compose modal', () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Compose'));
+
+    expect(screen.getByRole('heading', { name: 'Compose' })).toBeTruthy();
+  });
+});
+

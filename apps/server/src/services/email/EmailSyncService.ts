@@ -6,31 +6,50 @@
  * into the LocalAI Studio inbox message format.
  */
 
-import Imap from 'node-imap';
 import { simpleParser } from 'mailparser';
 import { v4 as uuidv4 } from 'uuid';
-import type { EmailAccountConfig, InboxMessage, InboxFolder } from '@lofiaistudio/shared';
+import { isEmailProvider } from '@lofiaistudio/shared';
+import type {
+  EmailAccountConfig,
+  EmailConnectionTestResult,
+  EmailImapDiagnostics,
+  InboxMessage,
+  InboxFolder,
+} from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { dbOperations, saveDatabase } from '../../db/index.js';
+import { dbOperations } from '../../db/index.js';
+import { emailSendService } from './EmailSendService.js';
+import { emailOAuthService, inspectAccessToken, validateMailToken } from './emailOAuth.js';
+import {
+  DEFAULT_IMAP_SSL_PORT,
+  hasOAuthToken,
+  normalizeEmailError,
+  validateEmailAccountConfig,
+} from './emailAuth.js';
+import {
+  IMAP_SYNC_TIMEOUT_MS,
+  IMAP_TEST_TIMEOUT_MS,
+  buildImapClientOptions,
+  createImapSession,
+  describeCapabilities,
+} from './imapClient.js';
+import type { ImapAccountFields, ImapFetchedMessage } from './imapClient.js';
 
 type CollectionName = 'inboxAccounts' | 'inboxMessages' | 'scheduledEmails' | 'emailTags';
 
 // ── Types ──
-
-interface ImapConnectionConfig {
-  host: string;
-  port: number;
-  user: string;
-  password: string;
-  tls: boolean;
-  tlsOptions?: { rejectUnauthorized: boolean };
-}
 
 interface SyncResult {
   added: number;
   updated: number;
   errors: string[];
   lastSyncAt: string;
+  /** Non-secret diagnostics for the last IMAP attempt. */
+  diagnostics?: EmailImapDiagnostics;
+  /** Set when the attempt failed on credentials, so the caller can retry once. */
+  authFailure?: boolean;
+  /** 1 for a normal attempt, 2 when a token refresh + retry was needed. */
+  attempts?: number;
 }
 
 interface RawEmailMessage {
@@ -57,10 +76,46 @@ interface RawEmailMessage {
   references: string[];
 }
 
+// ── Failure reporting ──
+
+/**
+ * Extract the most useful text from an error thrown by imapflow.
+ *
+ * imapflow keeps the server's own reply separate from its own message
+ * (`responseText` / `response`, plus the decoded SASL `oauthError`), and the
+ * server's wording is what the error rules match on — e.g. Exchange's
+ * "User is authenticated but not connected." never appears in the generic
+ * message the client throws.
+ */
+export function describeImapFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+
+  const enriched = error as Error & {
+    responseText?: string;
+    response?: string | false;
+    oauthError?: unknown;
+  };
+  const serverText =
+    typeof enriched.responseText === 'string' && enriched.responseText
+      ? enriched.responseText
+      : typeof enriched.response === 'string'
+        ? enriched.response
+        : undefined;
+
+  const parts = [error.message];
+  if (serverText && !error.message.includes(serverText)) parts.push(serverText);
+  if (enriched.oauthError) parts.push(`oauth: ${JSON.stringify(enriched.oauthError)}`);
+  return parts.join(' — ');
+}
+
+/** Message of an unknown thrown value, for log/`errors[]` lines. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 // ── Service ──
 
 export class EmailSyncService {
-  private connections: Map<string, Imap> = new Map();
   private syncTimers: Map<string, NodeJS.Timeout> = new Map();
   private adapterRegistry: AdapterRegistry | null = null;
   private defaultModelId: string | null = null;
@@ -74,7 +129,7 @@ export class EmailSyncService {
   getEmailAccounts(): EmailAccountConfig[] {
     const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
     return accounts
-      .filter((a: Record<string, unknown>) => this.isEmailProvider(a.provider as string))
+      .filter((a: Record<string, unknown>) => isEmailProvider(a.provider as string))
       .map((a: Record<string, unknown>) => a as unknown as EmailAccountConfig);
   }
 
@@ -94,112 +149,223 @@ export class EmailSyncService {
     this.persist('inboxAccounts');
   }
 
-  async testConnection(config: Partial<EmailAccountConfig>): Promise<{ success: boolean; error?: string; folders?: string[] }> {
-    return new Promise((resolve) => {
-      const imapConfig: ImapConnectionConfig = {
-        host: config.imapHost || '',
-        port: config.imapPort || 993,
-        user: config.imapUsername || config.email || '',
-        password: config.imapPassword || '',
-        tls: config.imapSecurity === 'ssl',
-        tlsOptions: { rejectUnauthorized: false },
-      };
-      const imap = new Imap(imapConfig);
-      const timeout = setTimeout(() => { imap.end(); resolve({ success: false, error: 'Connection timed out' }); }, 15000);
-      imap.once('ready', () => {
-        const folders: string[] = [];
-        imap.getBoxes((err, boxes) => {
-          if (err) { clearTimeout(timeout); imap.end(); resolve({ success: false, error: err.message }); return; }
-          this.collectBoxes(boxes, folders);
-          clearTimeout(timeout); imap.end();
-          resolve({ success: true, folders });
-        });
-      });
-      imap.once('error', (err: Error) => { clearTimeout(timeout); resolve({ success: false, error: err.message }); });
-      imap.connect();
-    });
+  async testConnection(config: Partial<EmailAccountConfig>): Promise<EmailConnectionTestResult> {
+    const warnings = validateEmailAccountConfig(config);
+
+    // A Graph-audience token (or one missing the IMAP scope) can never work, so
+    // report that before burning a connection attempt on it.
+    if (config.oauthAccessToken && config.oauthProvider) {
+      const validation = validateMailToken(config.oauthAccessToken, config.oauthProvider);
+      if (!validation.ok) {
+        return {
+          success: false,
+          imap: { success: false, error: validation.error, diagnostics: this.describeImapAttempt(config) },
+          smtp: null,
+          hint: validation.error,
+          warnings: warnings.length > 0 ? warnings : undefined,
+        };
+      }
+    }
+
+    const imap = await this.testImapConnection(config);
+    // SMTP is only checked when configured, so IMAP-only accounts still verify.
+    const smtp = config.smtpHost ? await emailSendService.verifySmtpConnection(config) : null;
+
+    const success = imap.success && (smtp?.success ?? true);
+    // Diagnose both legs independently: an SMTP AUTH policy is an admin setting
+    // that would otherwise be hidden behind the IMAP message when both fail.
+    const imapHint = imap.success ? undefined : normalizeEmailError(imap.error, config.provider);
+    const smtpHint = smtp && !smtp.success ? normalizeEmailError(smtp.error, config.provider) : undefined;
+
+    return {
+      success,
+      imap,
+      smtp,
+      hint: success ? undefined : imapHint?.message ?? smtpHint?.message,
+      smtpHint: success ? undefined : smtpHint?.message,
+      warnings: warnings.length > 0 ? warnings : undefined,
+    };
   }
 
-  private collectBoxes(boxes: Record<string, { delimiter?: string; children?: Record<string, unknown> }> | undefined, result: string[], prefix = ''): void {
-    if (!boxes) return;
-    for (const [name, box] of Object.entries(boxes)) {
-      const fullName = prefix ? `${prefix}${box.delimiter || '/'}${name}` : name;
-      result.push(fullName);
-      if (box.children) this.collectBoxes(boxes, result, fullName);
+  /** Connect, list the mailbox hierarchy and disconnect. */
+  private async testImapConnection(
+    config: Partial<ImapAccountFields>
+  ): Promise<{ success: boolean; error?: string; folders?: string[]; diagnostics: EmailImapDiagnostics }> {
+    const session = createImapSession(config, { timeoutMs: IMAP_TEST_TIMEOUT_MS });
+
+    try {
+      await session.connect();
+      const folders = await session.list();
+      return {
+        success: true,
+        folders: folders.map((mailbox) => mailbox.path),
+        diagnostics: this.describeImapAttempt(config, session.capabilities()),
+      };
+    } catch (error) {
+      const message = describeImapFailure(error);
+      return {
+        success: false,
+        error: message,
+        // The capability list is most useful precisely when authentication (or
+        // the mailbox itself) was refused.
+        diagnostics: { ...this.describeImapAttempt(config, session.capabilities()), rawError: message },
+      };
+    } finally {
+      await session.close();
     }
+  }
+
+  /** Everything we can report about an attempt without touching the token itself. */
+  private describeImapAttempt(
+    config: Partial<ImapAccountFields>,
+    capabilities?: string[]
+  ): EmailImapDiagnostics {
+    // Derived from the same options the client actually connects with, so the
+    // diagnostics can never disagree with the attempt.
+    const options = buildImapClientOptions(config);
+    const usesOAuth = hasOAuthToken(config);
+
+    return {
+      host: options.host ?? '',
+      port: options.port ?? DEFAULT_IMAP_SSL_PORT,
+      tls: options.secure === true,
+      starttls: options.doSTARTTLS === true && options.secure !== true,
+      authMechanism: usesOAuth ? 'XOAUTH2' : 'LOGIN',
+      token: usesOAuth ? inspectAccessToken(config.oauthAccessToken as string) : undefined,
+      ...describeCapabilities(capabilities),
+    };
   }
 
   async syncAccount(accountId: string, folder: string = 'INBOX', limit: number = 100): Promise<SyncResult> {
-    const account = this.getEmailAccount(accountId);
-    if (!account) {
+    const found = this.getEmailAccount(accountId);
+    if (!found) {
       return { added: 0, updated: 0, errors: ['Account not found'], lastSyncAt: new Date().toISOString() };
     }
-    return new Promise((resolve) => {
-      const errors: string[] = [];
-      let added = 0;
-      let updated = 0;
-      const imapConfig: ImapConnectionConfig = {
-        host: account.imapHost, port: account.imapPort,
-        user: account.imapUsername || account.email, password: account.imapPassword || '',
-        tls: account.imapSecurity === 'ssl', tlsOptions: { rejectUnauthorized: false },
-      };
-      const imap = new Imap(imapConfig);
-      const timeout = setTimeout(() => { imap.end(); errors.push('Sync timed out'); resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() }); }, 60000);
 
-      imap.once('ready', () => {
-        imap.openBox(folder, false, (err) => {
-          if (err) { clearTimeout(timeout); imap.end(); errors.push(`Open folder: ${err.message}`); resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() }); return; }
-          imap.search(['ALL'], (err, results) => {
-            if (err) { clearTimeout(timeout); imap.end(); errors.push(`Search: ${err.message}`); resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() }); return; }
-            if (!results || results.length === 0) { clearTimeout(timeout); imap.end(); this.updateLastSync(accountId); resolve({ added: 0, updated: 0, errors: [], lastSyncAt: new Date().toISOString() }); return; }
-            const uids = results.slice(-limit);
-            const fetch = imap.seq.fetch(uids.join(','), { bodies: '', struct: true, markSeen: false });
-            const messages: RawEmailMessage[] = [];
-            const pending = new Set<string>();
-            fetch.on('message', (msg, seqno) => {
-              const uid = seqno.toString();
-              pending.add(uid);
-              let raw = '';
-              msg.on('body', (stream) => { stream.on('data', (chunk) => { raw += chunk.toString('utf8'); }); });
-              msg.once('attributes', (attrs) => { (msg as unknown as { _attrs: unknown })._attrs = attrs; });
-              msg.once('end', () => {
-                simpleParser(raw).then((parsed) => {
-                  const attrs = (msg as unknown as { _attrs?: { uid?: number; flags?: string[]; date?: Date } })._attrs || {};
-                  messages.push({
-                    uid: String(attrs.uid || uid), messageId: parsed.messageId || uuidv4(),
-                    from: this.formatAddress(parsed.from), to: this.formatAddress(parsed.to),
-                    cc: parsed.cc ? this.formatAddress(parsed.cc) : undefined,
-                    subject: parsed.subject || '(no subject)',
-                    date: (attrs.date || parsed.date || new Date()).toISOString(),
-                    body: parsed.text || '', bodyHtml: parsed.html || undefined, text: parsed.text || '',
-                    flags: attrs.flags || [], threadId: parsed.inReplyTo || undefined,
-                    attachments: (parsed.attachments || []).map((att) => ({
-                      filename: att.filename || 'unnamed', size: att.size, mimeType: att.contentType,
-                      contentId: att.contentId, inline: !!att.contentId,
-                    })),
-                    inReplyTo: Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : (parsed.inReplyTo || undefined), references: Array.isArray(parsed.references) ? parsed.references : (parsed.references ? [parsed.references] : []),
-                  });
-                  pending.delete(uid);
-                  if (pending.size === 0) {
-                    const result = this.processFetchedMessages(accountId, folder, messages);
-                    added = result.added; updated = result.updated;
-                    clearTimeout(timeout); imap.end(); this.updateLastSync(accountId);
-                    resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() });
-                  }
-                }).catch((parseErr) => {
-                  errors.push(`Parse: ${parseErr.message}`); pending.delete(uid);
-                  if (pending.size === 0) { clearTimeout(timeout); imap.end(); resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() }); }
-                });
-              });
-            });
-            fetch.once('error', (fetchErr) => { errors.push(`Fetch: ${fetchErr.message}`); });
-            fetch.once('end', () => { if (messages.length === 0 && pending.size === 0) { clearTimeout(timeout); imap.end(); this.updateLastSync(accountId); resolve({ added: 0, updated: 0, errors, lastSyncAt: new Date().toISOString() }); } });
-          });
-        });
+    // Modern Auth tokens expire; refresh before touching the socket so a sync
+    // never fails on a stale bearer token.
+    const { account, refreshed } = await emailOAuthService.ensureFreshToken(found);
+    if (refreshed) this.saveEmailAccount(account);
+    if (account.lastError && account.status === 'needs_auth') {
+      return { added: 0, updated: 0, errors: [account.lastError], lastSyncAt: new Date().toISOString() };
+    }
+
+    const first = await this.runImapSync(accountId, account, folder, limit);
+
+    // An auth refusal is often just a stale or rotated token: refresh once and
+    // retry before reporting a failure the user cannot act on.
+    if (first.authFailure && account.authMethod === 'oauth2' && account.oauthRefreshToken) {
+      const forced = await emailOAuthService.ensureFreshToken({
+        ...account,
+        oauthAccessToken: undefined,
+        oauthTokenExpiry: undefined,
       });
-      imap.once('error', (err: Error) => { clearTimeout(timeout); errors.push(`IMAP: ${err.message}`); this.updateAccountError(accountId, err.message); resolve({ added, updated, errors, lastSyncAt: new Date().toISOString() }); });
-      imap.connect();
-    });
+      if (forced.refreshed) {
+        this.saveEmailAccount(forced.account);
+        const retry = await this.runImapSync(accountId, forced.account, folder, limit);
+        return { ...retry, attempts: 2 };
+      }
+      if (forced.account.lastError) {
+        return { ...first, errors: [forced.account.lastError, ...first.errors] };
+      }
+    }
+
+    return { ...first, attempts: 1 };
+  }
+
+  /**
+   * A single IMAP pass: connect, select the mailbox, fetch the newest `limit`
+   * messages and normalise them. Never retries (the caller handles that).
+   *
+   * Note the fetch loop only does local work (parsing) — imapflow deadlocks if
+   * another IMAP command is issued while `fetch()` is still streaming.
+   */
+  private async runImapSync(
+    accountId: string,
+    account: EmailAccountConfig,
+    folder: string,
+    limit: number
+  ): Promise<SyncResult> {
+    const errors: string[] = [];
+    const session = createImapSession(account, { timeoutMs: IMAP_SYNC_TIMEOUT_MS });
+    let lock: { release(): void } | undefined;
+
+    try {
+      await session.connect();
+      lock = await session.getMailboxLock(folder);
+
+      const total = session.mailboxExists();
+      if (total === 0) {
+        this.updateLastSync(accountId);
+        return { added: 0, updated: 0, errors, lastSyncAt: new Date().toISOString() };
+      }
+
+      // Newest `limit` messages by sequence number, as before.
+      const start = Math.max(1, total - limit + 1);
+      const messages: RawEmailMessage[] = [];
+      for await (const message of session.fetch(`${start}:*`, {
+        uid: true,
+        source: true,
+        flags: true,
+        internalDate: true,
+      })) {
+        try {
+          messages.push(await this.toRawMessage(message));
+        } catch (parseError) {
+          errors.push(`Parse: ${errorMessage(parseError)}`);
+        }
+      }
+
+      const result = this.processFetchedMessages(accountId, folder, messages);
+      this.updateLastSync(accountId);
+      return { added: result.added, updated: result.updated, errors, lastSyncAt: new Date().toISOString() };
+    } catch (error) {
+      const raw = describeImapFailure(error);
+      const info = normalizeEmailError(raw, account.provider);
+      errors.push(info.message);
+      this.updateAccountError(accountId, info.message);
+      return {
+        added: 0,
+        updated: 0,
+        errors,
+        lastSyncAt: new Date().toISOString(),
+        // Only a credential refusal is worth a refresh+retry: a refused mailbox
+        // or a retired basic-auth path is not fixed by a fresh token.
+        authFailure: info.code === 'invalid-credentials' || info.code === 'modern-auth-required',
+        diagnostics: { ...this.describeImapAttempt(account, session.capabilities()), rawError: raw },
+      };
+    } finally {
+      lock?.release();
+      await session.close();
+    }
+  }
+
+  /** Parse one fetched message into the shape the rest of the service expects. */
+  private async toRawMessage(message: ImapFetchedMessage): Promise<RawEmailMessage> {
+    const parsed = await simpleParser(message.source ?? Buffer.alloc(0));
+    return {
+      uid: String(message.uid),
+      messageId: parsed.messageId || uuidv4(),
+      from: this.formatAddress(parsed.from),
+      to: this.formatAddress(parsed.to),
+      cc: parsed.cc ? this.formatAddress(parsed.cc) : undefined,
+      subject: parsed.subject || '(no subject)',
+      date: (message.internalDate || parsed.date || new Date()).toISOString(),
+      body: parsed.text || '',
+      bodyHtml: parsed.html || undefined,
+      text: parsed.text || '',
+      flags: [...(message.flags ?? [])],
+      threadId: parsed.inReplyTo || undefined,
+      attachments: (parsed.attachments || []).map((att) => ({
+        filename: att.filename || 'unnamed',
+        size: att.size,
+        mimeType: att.contentType,
+        contentId: att.contentId,
+        inline: !!att.contentId,
+      })),
+      inReplyTo: Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : (parsed.inReplyTo || undefined),
+      references: Array.isArray(parsed.references) ? parsed.references : (parsed.references ? [parsed.references] : []),
+    };
   }
 
   async syncAllAccounts(): Promise<Map<string, SyncResult>> {
@@ -218,6 +384,8 @@ export class EmailSyncService {
     this.stopPeriodicSync(accountId);
     const intervalMs = (account.syncIntervalMinutes || 5) * 60 * 1000;
     const timer = setInterval(() => { this.syncAccount(accountId).catch(() => {}); }, intervalMs);
+    // The poll is a fallback, not a reason to keep the process alive.
+    timer.unref?.();
     this.syncTimers.set(accountId, timer);
   }
 
@@ -232,10 +400,6 @@ export class EmailSyncService {
   }
 
   // ── Private Helpers ──
-
-  private isEmailProvider(provider: string): boolean {
-    return ['email', 'gmail', 'apple-mail'].includes(provider);
-  }
 
   private formatAddress(addr: unknown): string {
     if (!addr) return '';

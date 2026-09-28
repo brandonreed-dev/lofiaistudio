@@ -3,47 +3,22 @@ import { EmptyState, LoadingState } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import type { ComposeEmailRequest, InboxFolder, EmailAccountConfig } from '@lofiaistudio/shared';
-import { Mail, MessageSquare, Rss, RefreshCw, Star, Search, Inbox, Send, FileText, Trash2, Archive, Plus, Download, Brain, Lightbulb, Bot, Reply, Clock } from 'lucide-react';
+import type { ComposeEmailRequest, EmailAccountConfig } from '@lofiaistudio/shared';
+import { Mail, RefreshCw, Star, Search, Archive, Trash2, Plus, Download, Brain, Lightbulb, Bot, Reply, Clock, Send } from 'lucide-react';
 import { EmailAccountModal } from './EmailAccountModal';
 import { MessagePreview } from './MessagePreview';
 import { ComposeEmailModal } from './ComposeEmailModal';
-
-const PROVIDER_META: Record<string, { icon: typeof Mail; label: string; color: string }> = {
-  email: { icon: Mail, label: 'Email', color: '#6366f1' },
-  gmail: { icon: Mail, label: 'Gmail', color: '#ea4335' },
-  'apple-mail': { icon: Mail, label: 'Apple Mail', color: '#a2aaad' },
-  reddit: { icon: Rss, label: 'Reddit', color: '#ff4500' },
-  x: { icon: MessageSquare, label: 'X', color: '#1da1f2' },
-  youtube: { icon: MessageSquare, label: 'YouTube', color: '#ff0000' },
-  slack: { icon: MessageSquare, label: 'Slack', color: '#4a154b' },
-  discord: { icon: MessageSquare, label: 'Discord', color: '#5865f2' },
-  telegram: { icon: MessageSquare, label: 'Telegram', color: '#26a5e4' },
-};
-
-const FOLDER_META: Record<string, { icon: typeof Inbox; label: string }> = {
-  inbox: { icon: Inbox, label: 'Inbox' },
-  sent: { icon: Send, label: 'Sent' },
-  drafts: { icon: FileText, label: 'Drafts' },
-  starred: { icon: Star, label: 'Starred' },
-  archive: { icon: Archive, label: 'Archive' },
-  trash: { icon: Trash2, label: 'Trash' },
-};
-
-function messageTags(message: { aiTags?: string[] | string }): string[] {
-  if (!message.aiTags) return [];
-  if (Array.isArray(message.aiTags)) return message.aiTags;
-  try {
-    const parsed = JSON.parse(message.aiTags);
-    return Array.isArray(parsed) ? parsed.filter((tag): tag is string => typeof tag === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-}
+import {
+  FOLDER_META,
+  FOLDER_ORDER,
+  accountStatusMeta,
+  filterMessages,
+  isEditableTarget,
+  messageTags,
+  resolveProviderMeta,
+  unreadCount,
+  unreadForAccount,
+} from './inboxHelpers';
 
 export function InboxPanel() {
   const {
@@ -81,6 +56,8 @@ export function InboxPanel() {
     getCachedSummary,
     aiTags,
     scheduledEmails,
+    watchStatus,
+    loadWatchStatus,
   } = useInboxStore();
   const pushToast = useOrchestrationStore((state) => state.pushToast);
 
@@ -95,29 +72,30 @@ export function InboxPanel() {
     loadEmailAccounts();
     loadSummary();
     loadScheduledEmails();
-  }, [loadAccounts, loadEmailAccounts, loadSummary, loadScheduledEmails]);
+    loadWatchStatus();
+  }, [loadAccounts, loadEmailAccounts, loadSummary, loadScheduledEmails, loadWatchStatus]);
 
   useEffect(() => {
     loadMessages();
   }, [selectedAccountId, folder, loadMessages]);
 
-  const handleSaveAccount = async (config: EmailAccountConfig) => {
-    await saveEmailAccount(config);
+  const handleSaveAccount = async (config: EmailAccountConfig, oauthSessionId?: string) => {
+    await saveEmailAccount(config, oauthSessionId);
     // Auto-sync after saving
     const accounts = useInboxStore.getState().emailAccounts;
     const saved = accounts.find((a) => a.email === config.email);
     if (saved?.id) await syncAccount(saved.id);
   };
 
-  const visibleMessages = useMemo(() => {
-    const list = selectedAccountId ? messages[selectedAccountId] ?? [] : messages['all'] ?? [];
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((m) => {
-      const hay = [m.from, m.subject, m.snippet, m.body].filter(Boolean).join(' ').toLowerCase();
-      return hay.includes(q);
-    });
-  }, [messages, selectedAccountId, searchQuery]);
+  const loadedMessages = useMemo(
+    () => (selectedAccountId ? messages[selectedAccountId] ?? [] : messages['all'] ?? []),
+    [messages, selectedAccountId]
+  );
+
+  const visibleMessages = useMemo(
+    () => filterMessages(loadedMessages, searchQuery),
+    [loadedMessages, searchQuery]
+  );
 
   const selectedMessage = useMemo(
     () => visibleMessages.find((m) => m.id === selectedMessageId) ?? null,
@@ -129,8 +107,7 @@ export function InboxPanel() {
     [replyToMessageId, visibleMessages]
   );
 
-  const unreadForAccount = (accountId?: string) =>
-    (accountId ? messages[accountId] ?? [] : messages['all'] ?? []).filter((m) => !m.read).length;
+  const allUnread = summary ? summary.totalUnread : unreadCount(loadedMessages);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -236,6 +213,7 @@ export function InboxPanel() {
               loadAccounts();
               loadEmailAccounts();
               loadSummary();
+              loadWatchStatus();
             }}
             className="orch-btn"
             title="Refresh"
@@ -245,35 +223,30 @@ export function InboxPanel() {
         </div>
       </div>
 
-      <div className="orch-grid orch-grid-3-1">
-        {/* Sidebar */}
+      {/* Folders render side by side above the message area. */}
+      <div className="orch-folder-strip" data-testid="folder-strip">
+        {FOLDER_ORDER.map((key) => {
+          const FolderIcon = FOLDER_META[key].icon;
+          const count = key === 'inbox' ? unreadForAccount(summary, selectedAccountId) : 0;
+          return (
+            <button
+              key={key}
+              onClick={() => setFolder(key)}
+              aria-pressed={folder === key}
+              className={`orch-folder-tab${folder === key ? ' active' : ''}`}
+            >
+              <FolderIcon size={14} />
+              <span>{FOLDER_META[key].label}</span>
+              {count > 0 && <span className="count">{count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="orch-grid orch-grid-inbox">
+        {/* Accounts rail */}
         <div className="orch-card">
           <div className="orch-card-header">
-            <div className="orch-card-title">Folders</div>
-          </div>
-          <div className="orch-list">
-            {Object.entries(FOLDER_META).map(([key, meta]) => {
-              const Icon = meta.icon;
-              const count = key === 'inbox' ? summary?.totalUnread ?? 0 : undefined;
-              return (
-                <button
-                  key={key}
-                  onClick={() => setFolder(key as InboxFolder)}
-                  className={`orch-row w-full${folder === key ? ' active' : ''}`}
-                >
-                  <div className="orch-row-icon"><Icon size={14} /></div>
-                  <div className="orch-row-main">
-                    <div className="orch-row-title">{meta.label}</div>
-                  </div>
-                  {typeof count === 'number' && count > 0 && (
-                    <span className="orch-chip blue">{count}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="orch-card-header" style={{ borderBottom: 'none' }}>
             <div className="orch-card-title" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-3)' }}>Email Accounts</div>
             <button onClick={() => setShowAccountModal(true)} className="orch-btn xs ghost" title="Add account"><Plus size={12} /></button>
           </div>
@@ -284,25 +257,55 @@ export function InboxPanel() {
             >
               <Mail size={14} />
               <div className="orch-row-main">All</div>
-              <span className="orch-chip blue">{summary?.totalUnread ?? 0}</span>
+              {allUnread > 0 && <span className="orch-chip blue">{allUnread}</span>}
             </button>
             {emailAccounts.map((account) => {
               const status = syncStatus[account.id];
-              const isSyncing = status?.syncing;
+              const statusMeta = accountStatusMeta(account, status);
+              const unread = unreadForAccount(summary, account.id);
+              const watch = watchStatus[account.id];
               return (
-                <div key={account.id} className={`orch-row w-full${selectedAccountId === account.id ? ' active' : ''}`} onClick={() => setSelectedAccount(account.id)}>
-                  <span className="w-2 h-2 rounded-full" style={{ background: account.status === 'connected' ? '#22c55e' : '#ef4444', marginRight: 8 }} />
+                <div
+                  key={account.id}
+                  className={`orch-row w-full${selectedAccountId === account.id ? ' active' : ''}`}
+                  onClick={() => setSelectedAccount(account.id)}
+                  title={statusMeta.title}
+                >
+                  <span className="w-2 h-2 rounded-full" style={{ background: statusMeta.dotColor, marginRight: 8 }} data-tone={statusMeta.tone} />
                   <div className="orch-row-main" style={{ flex: 1 }}>
-                    <div className="orch-row-title">{account.label || account.email}</div>
-                    {status?.lastResult && <div className="text-[10px] text-[var(--text-3)]">{status.lastResult}</div>}
+                    <div className="orch-row-title">
+                      {account.label || account.email}
+                      {unread > 0 && <span className="orch-chip blue">{unread}</span>}
+                      {watch?.phase === 'watching' && (
+                        <span
+                          className="orch-chip green"
+                          data-testid="watch-live"
+                          title={`Live: watching ${watch.mailbox ?? 'INBOX'}${watch.lastMailAt ? ` — last mail ${new Date(watch.lastMailAt).toLocaleTimeString()}` : ''}`}
+                          style={{ fontSize: 9, height: 14, padding: '0 5px' }}
+                        >
+                          Live
+                        </span>
+                      )}
+                      {watch?.phase === 'retrying' && (
+                        <span
+                          className="orch-chip amber"
+                          data-testid="watch-retrying"
+                          title={`Live updates reconnecting (attempt ${watch.attempts})${watch.lastError ? `: ${watch.lastError}` : ''}`}
+                          style={{ fontSize: 9, height: 14, padding: '0 5px' }}
+                        >
+                          Reconnecting
+                        </span>
+                      )}
+                    </div>
+                    {statusMeta.detail && <div className="text-[10px] text-[var(--text-3)]">{statusMeta.detail}</div>}
                   </div>
                   <button
                     onClick={(e) => { e.stopPropagation(); syncAccount(account.id); }}
-                    disabled={isSyncing}
+                    disabled={status?.syncing}
                     className="orch-btn xs ghost"
                     title="Sync"
                   >
-                    <RefreshCw size={10} className={isSyncing ? 'spin' : ''} />
+                    <RefreshCw size={10} className={status?.syncing ? 'spin' : ''} />
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteEmailAccount(account.id); }}
@@ -364,15 +367,17 @@ export function InboxPanel() {
                 style={{ flex: 1 }}
               />
             </div>
-            <div className="orch-list" style={{ maxHeight: 500, overflowY: 'auto' }}>
+            <div className="orch-list orch-inbox-messages">
               {isLoading ? (
                 <LoadingState />
               ) : visibleMessages.length === 0 ? (
                 <EmptyState title="No messages." />
               ) : (
                 visibleMessages.map((message) => {
-                  const account = accounts.find((a) => a.id === message.accountId);
-                  const meta = account ? PROVIDER_META[account.provider] : PROVIDER_META['email'];
+                  const account =
+                    emailAccounts.find((a) => a.id === message.accountId) ??
+                    accounts.find((a) => a.id === message.accountId);
+                  const meta = resolveProviderMeta(account?.provider);
                   return (
                     <div
                       key={message.id}

@@ -1,33 +1,30 @@
 import { defineConfig } from 'vitest/config';
-import { resolve } from 'path';
 
+/**
+ * Monorepo test entry point.
+ *
+ * Each workspace owns its own test config because they need different
+ * environments:
+ *
+ * - `apps/web` — jsdom, Testing Library teardown (`src/test/setup.ts`), `@` alias
+ * - `apps/server` — node environment
+ * - `packages/shared` — node environment, no DOM
+ *
+ * `npm test` at the root runs each workspace's own script (from that
+ * workspace's directory, which is what vite/vitest expect), so the workspaces
+ * can also be run individually:
+ *
+ *   npm test -w @lofiaistudio/web -- src/components/panels/inbox
+ *
+ * This aggregator exists for editors/tools that look for a root config; it
+ * points at the very same per-workspace configs so the two can never drift.
+ */
 export default defineConfig({
   test: {
-        globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./vitest.setup.ts'],
-    include: [
-      'apps/**/*.{test,spec}.{ts,tsx}',
-      'apps/**/src/**/*.{test,spec}.{ts,tsx}',
-      'packages/**/*.{test,spec}.ts'
+    projects: [
+      'apps/web/vite.config.ts',
+      'apps/server/vitest.config.ts',
+      'packages/shared/vitest.config.ts',
     ],
-        exclude: [
-      '**/dist/**',
-      '**/node_modules/**',
-      // Playwright E2E smoke tests live under src/test/smoke and use the
-      // @playwright/test runner, not vitest. Exclude them so `npm test`
-      // stays green; run these separately with Playwright.
-      '**/test/smoke/**',
-    ],
-    coverage: {
-      reporter: ['text', 'json', 'html'],
-      exclude: ['node_modules/', 'apps/**/test/**'],
-    },
-  },
-  resolve: {
-    alias: {
-      '@': resolve(__dirname, 'apps/web/src'),
-      '@lofiaistudio/shared': resolve(__dirname, 'packages/shared/src/index.ts'),
-    },
   },
 });

@@ -2,18 +2,79 @@
 // Inbox Types
 // ============================================
 
-export type InboxProvider =
-  | 'email'
-  | 'gmail'
-  | 'apple-mail'
-  | 'reddit'
-  | 'x'
-  | 'youtube'
-  | 'slack'
-  | 'discord'
-  | 'telegram';
+import type { EmailOAuthProviderId, InboxProvider } from '../emailProviders.js';
+
+export type {
+  InboxProvider,
+  EmailOAuthProviderId,
+  EmailSignInMethod,
+  EmailSignInOption,
+} from '../emailProviders.js';
 
 export type InboxFolder = 'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'trash';
+
+// ── Authentication ──
+
+/**
+ * How an email account authenticates against its provider.
+ *
+ * `app-password` is a legacy alias for a password the provider generated: the
+ * UI and storage use `password` for both, because the servers treat them
+ * identically (only `oauth2` changes the IMAP/SMTP handshake).
+ */
+export type EmailAuthMethod = 'password' | 'app-password' | 'oauth2';
+
+/** Microsoft Entra authority segment; `common` covers work and personal accounts. */
+export type EmailOAuthTenant = 'common' | 'organizations' | 'consumers';
+
+/**
+ * Device-code sign-in challenge. The browser only ever receives the user code
+ * and a session id — access and refresh tokens stay on the server.
+ */
+export interface EmailOAuthDeviceCodeChallenge {
+  /** Opaque id for the in-flight sign-in, used to poll and to attach tokens on save. */
+  sessionId: string;
+  provider: EmailOAuthProviderId;
+  userCode: string;
+  verificationUri: string;
+  message: string;
+  expiresAt: string;
+  intervalSeconds: number;
+}
+
+export type EmailOAuthDeviceCodeStatus =
+  | 'pending'
+  | 'slow_down'
+  | 'complete'
+  | 'expired'
+  | 'denied'
+  | 'error';
+
+/**
+ * Non-secret facts about the token an account holds, decoded server-side for
+ * troubleshooting (a mailbox can be signed in yet still refuse IMAP if the
+ * token's audience/scope belong to a different API).
+ */
+export interface EmailTokenDiagnostics {
+  /** True when the token is a JWT we could read; opaque tokens are reported as-is. */
+  decodable: boolean;
+  /** Token audience, e.g. `https://outlook.office.com` (the mail resource) or `https://graph.microsoft.com`. */
+  audience?: string;
+  /** Granted scopes (`scp`) or app roles (`roles`). */
+  scopes: string[];
+  tenantId?: string;
+  username?: string;
+  expiresAt?: string;
+}
+
+export interface EmailOAuthDeviceCodePollResult {
+  status: EmailOAuthDeviceCodeStatus;
+  /** Present once the user finishes signing in. */
+  account?: { email: string; expiresAt?: string };
+  error?: string;
+  /** Populated when the sign-in failed for a token-shaped reason. */
+  diagnostics?: EmailTokenDiagnostics;
+}
 
 export interface InboxAccount {
   id: string;
@@ -44,14 +105,23 @@ export interface EmailAccountConfig {
   imapSecurity: 'ssl' | 'starttls' | 'none';
   imapUsername: string;
   imapPassword?: string;
+  /** Opt-in for self-hosted servers with self-signed certificates (defaults to strict validation). */
+  allowInvalidCert?: boolean;
   // SMTP settings
   smtpHost: string;
   smtpPort: number;
   smtpSecurity: 'ssl' | 'starttls' | 'none';
   smtpUsername: string;
   smtpPassword?: string;
-  // OAuth
-  oauthProvider?: 'google';
+  /** How the account authenticates. Defaults to `password` when omitted. */
+  authMethod?: EmailAuthMethod;
+  // OAuth2 (Modern Auth). Tokens are held server-side and never returned to the UI.
+  oauthProvider?: EmailOAuthProviderId;
+  oauthClientId?: string;
+  oauthTenant?: EmailOAuthTenant;
+  oauthScopes?: string[];
+  /** Audience of the stored access token (e.g. `https://outlook.office.com`); decoded server-side. */
+  oauthAudience?: string;
   oauthAccessToken?: string;
   oauthRefreshToken?: string;
   oauthTokenExpiry?: string;
@@ -100,6 +170,83 @@ export interface InboxMessage {
   // Timestamps
   createdAt: string;
   updatedAt: string;
+}
+
+/** Non-secret diagnostics for one IMAP attempt, surfaced to the account modal. */
+export interface EmailImapDiagnostics {
+  host: string;
+  port: number;
+  tls: boolean;
+  starttls: boolean;
+  /**
+   * Mechanism this client will use for the account: `XOAUTH2` when a bearer
+   * token is configured, otherwise a password mechanism. Derived from the
+   * configuration — `authAttempted` records what the exchange actually reached.
+   */
+  authMechanism: 'XOAUTH2' | 'CRAM-MD5' | 'LOGIN' | 'none';
+  /**
+   * Capability list the server advertised, verbatim. This is what settles
+   * "which authentication is even possible here" questions — e.g. a Microsoft
+   * 365 mailbox answering `… AUTH=PLAIN AUTH=XOAUTH2 … LOGINDISABLED`.
+   */
+  capabilities?: string[];
+  /** True when the server advertises `LOGINDISABLED` (plaintext `LOGIN` refused). */
+  logindisabledAdvertised?: boolean;
+  /** Whether the server advertised AUTH=XOAUTH2 in its capability list. */
+  serverSupportsXoauth2?: boolean;
+  /** Claims of the bearer token used, when the account is on OAuth2. */
+  token?: EmailTokenDiagnostics;
+  /** The server's own error text, verbatim, so nothing is lost in translation. */
+  rawError?: string;
+}
+
+/** Result of one protocol leg of an account connection test. */
+export interface EmailConnectionTestLeg {
+  success: boolean;
+  error?: string;
+  diagnostics?: EmailImapDiagnostics;
+}
+
+/** Result of `POST /api/inbox/accounts/test` — one entry per checked protocol. */
+export interface EmailConnectionTestResult {
+  /** True only when every checked protocol succeeded. */
+  success: boolean;
+  imap: EmailConnectionTestLeg & { folders?: string[] };
+  /** Null when no SMTP host was supplied, so IMAP-only accounts still verify. */
+  smtp: EmailConnectionTestLeg | null;
+  /** Actionable, provider-aware guidance when `success` is false. */
+  hint?: string;
+  /**
+   * Guidance for the SMTP leg when it has its own diagnosis. Kept separately so
+   * an SMTP AUTH policy (an admin setting) is never hidden behind the IMAP
+   * message when both legs fail.
+   */
+  smtpHint?: string;
+  /** Non-fatal configuration warnings (e.g. OAuth requested over an unencrypted socket). */
+  warnings?: string[];
+}
+
+/**
+ * Live-sync state of an account: one long-lived IMAP connection per mailbox
+ * (IMAP IDLE) so new mail is fetched as it arrives, with the periodic poll as
+ * the fallback whenever that connection cannot be held.
+ */
+export type EmailWatchPhase = 'connecting' | 'watching' | 'retrying' | 'stopped';
+
+export interface EmailWatchStatus {
+  accountId: string;
+  phase: EmailWatchPhase;
+  /** Consecutive failed connection attempts (reset once a watch is established). */
+  attempts: number;
+  /** Mailbox being watched, e.g. `INBOX`. */
+  mailbox?: string;
+  lastError?: string;
+  /** When the current IDLE connection was established. */
+  watchingSince?: string;
+  /** When the last "new mail" notification arrived. */
+  lastMailAt?: string;
+  /** When the next reconnect attempt is due (phase `retrying`). */
+  nextRetryAt?: string;
 }
 
 export interface InboxSummary {

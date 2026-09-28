@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { InboxAccount, InboxMessage, InboxFolder, InboxSummary, EmailAccountConfig, ComposeEmailRequest, ScheduledEmail, EmailAISummary, EmailClassification, SmartReplyOption, WritingStyle, EmailThreadTurn } from '@lofiaistudio/shared';
+import { isEmailProvider } from '@lofiaistudio/shared';
+import type { InboxAccount, InboxMessage, InboxFolder, InboxSummary, EmailAccountConfig, EmailConnectionTestResult, EmailOAuthDeviceCodeChallenge, EmailOAuthDeviceCodePollResult, EmailOAuthProviderId, EmailOAuthTenant, EmailWatchStatus, ComposeEmailRequest, ScheduledEmail, EmailAISummary, EmailClassification, SmartReplyOption, WritingStyle, EmailThreadTurn } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
-type InboxAccountMap = Record<string, InboxAccount>;
 type InboxMessageMap = Record<string, InboxMessage[]>;
 
 interface InboxState {
@@ -16,6 +16,8 @@ interface InboxState {
   summary: InboxSummary | null;
   scheduledEmails: ScheduledEmail[];
   syncStatus: Record<string, { syncing: boolean; lastResult?: string }>;
+  /** Live-sync (IMAP IDLE) state per account, keyed by account id. */
+  watchStatus: Record<string, EmailWatchStatus>;
 
   loadAccounts: () => Promise<void>;
   loadMessages: (accountId?: string, folder?: InboxFolder) => Promise<void>;
@@ -28,9 +30,15 @@ interface InboxState {
   loadSummary: () => Promise<void>;
   // Email sync actions
   loadEmailAccounts: () => Promise<void>;
-  saveEmailAccount: (config: EmailAccountConfig) => Promise<void>;
+  /** Live-sync phases (IDLE watch vs. polling) for the account rail. */
+  loadWatchStatus: () => Promise<void>;
+  saveEmailAccount: (config: EmailAccountConfig, oauthSessionId?: string) => Promise<void>;
   deleteEmailAccount: (accountId: string) => Promise<void>;
-  testEmailConnection: (config: Partial<EmailAccountConfig>) => Promise<{ success: boolean; error?: string; folders?: string[] }>;
+  testEmailConnection: (config: Partial<EmailAccountConfig>) => Promise<EmailConnectionTestResult>;
+  // OAuth2 / Modern Auth (device-code sign-in)
+  startEmailSignIn: (provider: EmailOAuthProviderId, input: { clientId: string; tenant?: EmailOAuthTenant }) => Promise<EmailOAuthDeviceCodeChallenge>;
+  pollEmailSignIn: (provider: EmailOAuthProviderId, sessionId: string) => Promise<EmailOAuthDeviceCodePollResult>;
+  cancelEmailSignIn: (sessionId: string) => Promise<void>;
   syncAccount: (accountId: string) => Promise<{ added: number; updated: number; errors: string[] }>;
   syncAllAccounts: () => Promise<void>;
     // Compose actions
@@ -63,6 +71,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   summary: null,
     scheduledEmails: [],
   syncStatus: {},
+  watchStatus: {},
   aiSummaries: {},
   aiReplies: {},
   aiTags: {},
@@ -161,14 +170,29 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   loadEmailAccounts: async () => {
     try {
       const accounts = await api<EmailAccountConfig[]>('/api/inbox/accounts');
-      set({ emailAccounts: accounts.filter((a) => ['email', 'gmail', 'apple-mail'].includes(a.provider)) });
+      set({ emailAccounts: accounts.filter((a) => isEmailProvider(a.provider)) });
     } catch {
       // ignore
     }
   },
 
-  saveEmailAccount: async (config) => {
-    await api('/api/inbox/accounts', { method: 'POST', body: JSON.stringify(config) });
+  loadWatchStatus: async () => {
+    try {
+      const statuses = await api<EmailWatchStatus[]>('/api/inbox/watchers');
+      set({
+        watchStatus: Object.fromEntries(statuses.map((status) => [status.accountId, status])),
+      });
+    } catch {
+      // No live state to show (older server, or the request failed): the panel
+      // simply renders no live indicator instead of an error.
+    }
+  },
+
+  saveEmailAccount: async (config, oauthSessionId) => {
+    await api('/api/inbox/accounts', {
+      method: 'POST',
+      body: JSON.stringify(oauthSessionId ? { ...config, oauthSessionId } : config),
+    });
     await get().loadEmailAccounts();
   },
 
@@ -179,13 +203,37 @@ export const useInboxStore = create<InboxState>((set, get) => ({
 
   testEmailConnection: async (config) => {
     try {
-      const result = await api<{ success: boolean; error?: string; folders?: string[] }>('/api/inbox/accounts/test', {
+      return await api<EmailConnectionTestResult>('/api/inbox/accounts/test', {
         method: 'POST',
         body: JSON.stringify(config),
       });
-      return result;
+    } catch (err) {
+      const error = (err as Error).message;
+      return { success: false, imap: { success: false, error }, smtp: null, hint: error };
+    }
+  },
+
+  // ── OAuth2 / Modern Auth ──
+
+  startEmailSignIn: async (provider, input) => {
+    return await api<EmailOAuthDeviceCodeChallenge>(`/api/inbox/oauth/${provider}/device/start`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  pollEmailSignIn: async (provider, sessionId) => {
+    return await api<EmailOAuthDeviceCodePollResult>(`/api/inbox/oauth/${provider}/device/poll`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId }),
+    });
+  },
+
+  cancelEmailSignIn: async (sessionId) => {
+    try {
+      await api(`/api/inbox/oauth/sessions/${sessionId}`, { method: 'DELETE' });
     } catch {
-      return { success: false, error: 'Connection failed' };
+      // The session may already have expired server-side; nothing to undo.
     }
   },
 
@@ -193,12 +241,17 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: true } } }));
     try {
       const result = await api<{ added: number; updated: number; errors: string[] }>(`/api/inbox/accounts/${accountId}/sync`, { method: 'POST' });
-      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult: `+${result.added} new, ~${result.updated} updated` } } }));
+      // A sync that returned errors must not masquerade as "+0 new, ~0 updated".
+      const lastResult = result.errors.length > 0
+        ? result.errors[0]
+        : `+${result.added} new, ~${result.updated} updated`;
+      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult } } }));
       await get().loadMessages();
       await get().loadSummary();
+      await get().loadEmailAccounts();
       return result;
     } catch (err) {
-      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult: 'Sync failed' } } }));
+      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult: (err as Error).message || 'Sync failed' } } }));
       return { added: 0, updated: 0, errors: [(err as Error).message] };
     }
   },

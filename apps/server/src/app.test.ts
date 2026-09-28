@@ -10,7 +10,12 @@ process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 import { vi } from 'vitest';
 
 // Mock the shared package for tests to avoid requiring the built package during test discovery
-vi.mock('@lofiaistudio/shared', () => ({
+vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
+  // Keep the real package (constants, provider policy, types) and stub only the
+  // response converters this suite drives through the routes. Spreading the
+  // original means a new export in `@lofiaistudio/shared` can never break this
+  // file with "No <name> export is defined on the mock".
+  ...(await importOriginal<typeof import('@lofiaistudio/shared')>()),
   audioSpeechToRequest: () => ({}),
   audioTranscriptionToRequest: () => ({}),
   chatToResponseRequest: () => ({}),

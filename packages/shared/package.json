@@ -17,8 +17,8 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "check:responses": "npm run build && node check-response-converters.mjs",
-    "test": "vitest run --dir src",
-    "test:watch": "vitest --dir src",
+    "test": "node ../../scripts/vitest.mjs run",
+    "test:watch": "node ../../scripts/vitest.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

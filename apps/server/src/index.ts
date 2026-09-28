@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { createWebSocketServer } from './websocket/index.js';
 import { startTaskScheduler } from './scheduler/index.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
+import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
 
 const PORT = process.env.PORT || 3001;
 
@@ -25,6 +26,10 @@ server.listen(PORT, () => {
   console.log(`API: http://localhost:${PORT}/api`);
   console.log(`WebSocket: ws://localhost:${PORT}/ws`);
 
+  // Live mail: one IMAP IDLE connection per account, with scheduled polling as
+  // the fallback. Runs after listen() so a slow mailbox cannot delay the API.
+  startAllAccountSync();
+
   // Attempt to connect to runtimes on startup
   adapterRegistry.connectAll().then(statuses => {
     console.log('Runtime statuses:');
@@ -34,14 +39,19 @@ server.listen(PORT, () => {
   });
 });
 
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully...');
+// Graceful shutdown: drop the sync timers and the IMAP sockets they hold,
+// otherwise an IDLE connection keeps the event loop (and the port) alive.
+function shutdown(signal: string) {
+  console.log(`${signal} received, shutting down gracefully...`);
+  stopAllAccountSync();
   stopScheduler();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
   });
-});
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 export { app, server, adapterRegistry };

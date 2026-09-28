@@ -1,7 +1,10 @@
 import { vi } from 'vitest';
 
 // Mock the shared helpers used by /api/text handlers so dynamic imports resolve reliably in tests
-vi.mock('@lofiaistudio/shared', () => ({
+vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
+  // Real exports first, then the converters this suite asserts on. Adding an
+  // export to `@lofiaistudio/shared` must not break a partially mocked package.
+  ...(await importOriginal<typeof import('@lofiaistudio/shared')>()),
   completionToResponseRequest: ({ modelId, prompt, params }: any) => ({
     model: modelId,
     input: prompt,

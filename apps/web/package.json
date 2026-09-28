@@ -10,8 +10,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --report-unused-disable-directives --max-warnings 0",
-    "test": "vitest run --dir src",
-    "test:watch": "vitest --dir src",
+    "test": "node ../../scripts/vitest.mjs run",
+    "test:watch": "node ../../scripts/vitest.mjs",
+    "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

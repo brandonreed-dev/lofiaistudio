@@ -15,9 +15,9 @@
     "dev:server": "npm run dev --workspace=@lofiaistudio/server",
     "build": "npm run build --workspaces",
     "lint": "eslint \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\"",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test": "node scripts/test-all.mjs run",
+    "test:watch": "node scripts/test-all.mjs",
+    "test:coverage": "node scripts/test-all.mjs run --coverage",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
@@ -36,7 +36,7 @@
     "vitest": "^4.1.10"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "author": "Brandon Reed",
   "license": "MIT",

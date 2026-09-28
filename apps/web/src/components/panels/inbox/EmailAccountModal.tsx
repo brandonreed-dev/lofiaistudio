@@ -1,11 +1,18 @@
 import { useState } from 'react';
-import { X, Mail, RefreshCw, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
-import type { EmailAccountConfig } from '@lofiaistudio/shared';
+import { X, Mail, RefreshCw, CheckCircle, AlertCircle, Eye, EyeOff, Info, KeyRound } from 'lucide-react';
+import {
+  defaultEmailSignInMethod,
+  emailAuthGuidance,
+  emailSignInOptions,
+} from '@lofiaistudio/shared';
+import type { EmailAccountConfig, EmailConnectionTestResult, EmailOAuthTenant, EmailProviderId, EmailSignInMethod } from '@lofiaistudio/shared';
+import { useInboxStore } from '@/stores/inboxStore';
+import { OAuthSignInSection } from './OAuthSignInSection';
 
 interface EmailAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (config: EmailAccountConfig) => void;
+  onSave: (config: EmailAccountConfig, oauthSessionId?: string) => void;
   initialConfig?: Partial<EmailAccountConfig>;
 }
 
@@ -33,58 +40,154 @@ const DEFAULT_CONFIG: EmailAccountConfig = {
 
 const PRESETS: Record<string, Partial<EmailAccountConfig>> = {
   gmail: {
+    provider: 'gmail',
     imapHost: 'imap.gmail.com', imapPort: 993, imapSecurity: 'ssl',
     smtpHost: 'smtp.gmail.com', smtpPort: 587, smtpSecurity: 'starttls',
   },
   outlook: {
+    provider: 'outlook',
     imapHost: 'outlook.office365.com', imapPort: 993, imapSecurity: 'ssl',
     smtpHost: 'smtp.office365.com', smtpPort: 587, smtpSecurity: 'starttls',
   },
   yahoo: {
+    provider: 'yahoo',
     imapHost: 'imap.mail.yahoo.com', imapPort: 993, imapSecurity: 'ssl',
     smtpHost: 'smtp.mail.yahoo.com', smtpPort: 587, smtpSecurity: 'starttls',
+  },
+  icloud: {
+    provider: 'icloud',
+    imapHost: 'imap.mail.me.com', imapPort: 993, imapSecurity: 'ssl',
+    smtpHost: 'smtp.mail.me.com', smtpPort: 587, smtpSecurity: 'starttls',
   },
 };
 
 export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: EmailAccountModalProps) {
+  const testEmailConnection = useInboxStore((state) => state.testEmailConnection);
   const [config, setConfig] = useState<EmailAccountConfig>({ ...DEFAULT_CONFIG, ...initialConfig, provider: (initialConfig?.provider as EmailAccountConfig['provider']) || 'email' });
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; error?: string } | null>(null);
+  const [testResult, setTestResult] = useState<EmailConnectionTestResult | null>(null);
   const [showImapPassword, setShowImapPassword] = useState(false);
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<'imap' | 'smtp' | 'settings'>('imap');
+  /**
+   * The sign-in method the user asked for. It is only a *request*: `authMode`
+   * below clamps it to a method the selected provider actually supports, so
+   * switching presets can never leave the previous provider's flow on screen.
+   */
+  const [requestedMethod, setRequestedMethod] = useState<EmailSignInMethod>(
+    initialConfig?.authMethod === 'oauth2' ? 'oauth2' : 'password'
+  );
+  const [oauthClientId, setOauthClientId] = useState(initialConfig?.oauthClientId ?? '');
+  const [oauthTenant, setOauthTenant] = useState<EmailOAuthTenant>(initialConfig?.oauthTenant ?? 'common');
+  const [oauthSessionId, setOauthSessionId] = useState<string | undefined>();
+  const [oauthSignedInEmail, setOauthSignedInEmail] = useState<string | undefined>();
 
   if (!isOpen) return null;
+
+  const guidance = emailAuthGuidance(config.provider);
+  /** Every sign-in method this provider can actually use, in display order. */
+  const signInOptions = emailSignInOptions(config.provider);
+  /**
+   * The one selected method. Providers with a single method (Outlook → OAuth,
+   * everyone else → password) never render a toggle at all; this simply is that
+   * method, so the modal cannot show a flow the provider would refuse.
+   */
+  const selectedOption = signInOptions.find((option) => option.method === requestedMethod) ?? signInOptions[0]!;
+  const authMode = selectedOption.method;
+  const usesOAuth = authMode === 'oauth2';
+  const signedIn = usesOAuth && Boolean(oauthSessionId);
+  // A completed sign-in knows the mailbox address even if the user never typed it.
+  const effectiveEmail = config.email || oauthSignedInEmail || '';
+  const canTest = Boolean(config.imapHost) && Boolean(effectiveEmail) && (!usesOAuth || signedIn);
+  const canSave = canTest && Boolean(config.smtpHost);
+
+  const blockedReason = canTest
+    ? undefined
+    : usesOAuth && !signedIn
+      ? `${selectedOption.label} to enable testing and saving.`
+      : !config.imapHost
+        ? 'Choose a provider preset or enter the IMAP server address.'
+        : !effectiveEmail
+          ? 'Enter the mailbox address.'
+          : !config.smtpHost
+            ? 'Enter the SMTP server address to save the account.'
+            : undefined;
+
+  /** The config as it will be sent to the server (auth fields included). */
+  const outgoingConfig: EmailAccountConfig = {
+    ...config,
+    email: effectiveEmail,
+    imapUsername: config.imapUsername || effectiveEmail,
+    smtpUsername: config.smtpUsername || effectiveEmail,
+    authMethod: authMode,
+    // Taken from the selected option, which only exists when the provider has an
+    // OAuth path — an account can never be stored as `oauth2` without a provider.
+    oauthProvider: usesOAuth ? selectedOption.oauthProvider : undefined,
+    oauthClientId: usesOAuth ? oauthClientId.trim() || undefined : undefined,
+    oauthTenant: usesOAuth ? oauthTenant : undefined,
+    // Modern Auth replaces passwords; never send empty password fields along.
+    imapPassword: usesOAuth ? undefined : config.imapPassword,
+    smtpPassword: usesOAuth ? undefined : config.smtpPassword,
+  };
+
+  const clearSignIn = () => {
+    setOauthSessionId(undefined);
+    setOauthSignedInEmail(undefined);
+  };
 
   const updateConfig = (updates: Partial<EmailAccountConfig>) => {
     setConfig((prev) => ({ ...prev, ...updates }));
     setTestResult(null);
   };
 
+  /** Apply a quick setup and snap the sign-in method to that provider's reality. */
   const applyPreset = (preset: string) => {
     const presetConfig = PRESETS[preset];
-    if (presetConfig) updateConfig({ ...presetConfig, provider: preset as EmailAccountConfig['provider'] });
+    if (!presetConfig) return;
+    const provider = preset as EmailProviderId;
+    clearSignIn();
+    updateConfig({ ...presetConfig, provider });
+    setRequestedMethod(defaultEmailSignInMethod(provider));
+  };
+
+  /**
+   * Return to a plain IMAP/SMTP setup (no preset, password only). Without this a
+   * user who picked a preset has no way back to a classic server config.
+   */
+  const applyCustomImap = () => {
+    clearSignIn();
+    updateConfig({ provider: 'email' });
+    setRequestedMethod('password');
+  };
+
+  const switchAuthMode = (mode: EmailSignInMethod) => {
+    // Only methods this provider supports are selectable, which also blocks a
+    // programmatic click on a method that is not on screen.
+    if (!signInOptions.some((option) => option.method === mode)) return;
+    setRequestedMethod(mode);
+    setTestResult(null);
+    if (mode !== 'oauth2') clearSignIn();
   };
 
   const testConnection = async () => {
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await fetch('/api/inbox/accounts/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config),
-      });
-      const json = await res.json();
-      setTestResult(json.data || { success: false, error: 'Unknown error' });
+      const result = await testEmailConnection({ ...outgoingConfig, ...(oauthSessionId ? { oauthSessionId } : {}) } as Partial<EmailAccountConfig>);
+      setTestResult(result);
     } catch (err) {
-      setTestResult({ success: false, error: (err as Error).message });
+      setTestResult({
+        success: false,
+        imap: { success: false, error: (err as Error).message },
+        smtp: null,
+        hint: (err as Error).message,
+      });
     } finally {
       setTesting(false);
     }
   };
 
-  const handleSave = () => { onSave(config); onClose(); };
+  const handleSave = () => { void onSave(outgoingConfig, oauthSessionId); onClose(); };
   const ic = 'orch-input';
   const lb = 'block text-xs font-medium mb-1';
 
@@ -97,8 +200,44 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
         </div>
         <div className="p-4 border-b border-[var(--border-c)]">
           <label className={lb}>Quick Setup</label>
-          <div className="flex gap-2">
-            {Object.keys(PRESETS).map((p) => <button key={p} onClick={() => applyPreset(p)} className="px-3 py-1.5 text-xs rounded border border-[var(--border-c)] hover:bg-[var(--bg-3)] capitalize">{p}</button>)}
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(PRESETS).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                aria-pressed={config.provider === preset}
+                className={`px-3 py-1.5 text-xs rounded border capitalize ${
+                  config.provider === preset
+                    ? 'border-[var(--accent)] text-[var(--accent)]'
+                    : 'border-[var(--border-c)] hover:bg-[var(--bg-3)]'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={applyCustomImap}
+              aria-pressed={config.provider === 'email'}
+              title="Set up any IMAP/SMTP mailbox (no OAuth)"
+              className={`px-3 py-1.5 text-xs rounded border ${
+                config.provider === 'email'
+                  ? 'border-[var(--accent)] text-[var(--accent)]'
+                  : 'border-[var(--border-c)] hover:bg-[var(--bg-3)]'
+              }`}
+            >
+              Custom IMAP
+            </button>
+          </div>
+          <div className="mt-3 flex items-start gap-2 text-[11px] text-[var(--text-3)]">
+            <Info size={12} className="mt-[2px] shrink-0" />
+            <span>
+              <strong className="text-[var(--text-2)]">{guidance.label}:</strong> {guidance.summary}
+              {guidance.helpUrl && (
+                <a className="underline ml-1" href={guidance.helpUrl} target="_blank" rel="noreferrer">Learn more</a>
+              )}
+            </span>
           </div>
         </div>
         <div className="flex border-b border-[var(--border-c)]">
@@ -109,6 +248,60 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
           ))}
         </div>
         <div className="p-4">
+          <div className="mb-4">
+            {signInOptions.length > 1 ? (
+              <>
+                <label className={lb}>Sign-in method</label>
+                <div className="orch-segmented" data-testid="auth-mode">
+                  {signInOptions.map((option) => (
+                    <button
+                      key={option.method}
+                      type="button"
+                      onClick={() => switchAuthMode(option.method)}
+                      className={authMode === option.method ? 'active' : ''}
+                      aria-pressed={authMode === option.method}
+                      data-testid={`auth-mode-${option.method}`}
+                    >
+                      {option.method === 'oauth2' ? <KeyRound size={12} /> : null}
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              /*
+               * One method means there is nothing to choose: the provider either
+               * retired passwords (Microsoft) or has no OAuth path at all. Showing
+               * a toggle here is what used to offer "Sign in with Microsoft" on
+               * Gmail and an OAuth flow on a classic IMAP account.
+               */
+              <div className="flex items-center gap-1.5 text-xs text-[var(--text-2)]" data-testid="auth-method-fixed">
+                {authMode === 'oauth2' ? <KeyRound size={12} /> : null}
+                <span className="font-medium">{selectedOption.label}</span>
+              </div>
+            )}
+            <p className="text-[10px] text-[var(--text-3)] mt-1.5" data-testid="auth-mode-hint">
+              {selectedOption.note}
+            </p>
+          </div>
+
+          {usesOAuth && selectedOption.oauthProvider ? (
+            <OAuthSignInSection
+              provider={selectedOption.oauthProvider}
+              clientId={oauthClientId}
+              tenant={oauthTenant}
+              signedInEmail={oauthSignedInEmail}
+              onClientIdChange={setOauthClientId}
+              onTenantChange={setOauthTenant}
+              onSignedIn={({ sessionId, email }) => {
+                setOauthSessionId(sessionId);
+                setOauthSignedInEmail(email);
+                if (email) updateConfig({ email, imapUsername: email, smtpUsername: email });
+              }}
+              onSignOut={clearSignIn}
+            />
+          ) : null}
+
           {activeTab === 'imap' && (
             <div className="space-y-3">
               <div><label className={lb}>Email Address</label><input className={ic} type="email" placeholder="you@example.com" value={config.email} onChange={(e) => updateConfig({ email: e.target.value, imapUsername: e.target.value })} /></div>
@@ -120,13 +313,26 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div><label className={lb}>Security</label><select className={ic} value={config.imapSecurity} onChange={(e) => updateConfig({ imapSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}><option value="ssl">SSL/TLS</option><option value="starttls">STARTTLS</option><option value="none">None</option></select></div>
                 <div><label className={lb}>Username</label><input className={ic} placeholder={config.email || 'username'} value={config.imapUsername} onChange={(e) => updateConfig({ imapUsername: e.target.value })} /></div>
               </div>
-              <div>
-                <label className={lb}>Password</label>
-                <div className="relative">
-                  <input className={ic} type={showImapPassword ? 'text' : 'password'} placeholder="App password" value={config.imapPassword} onChange={(e) => updateConfig({ imapPassword: e.target.value })} />
-                  <button onClick={() => setShowImapPassword(!showImapPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]">{showImapPassword ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+              {!usesOAuth && (
+                <div>
+                  <label className={lb}>{guidance.passwordLabel}</label>
+                  <div className="relative">
+                    <input className={ic} type={showImapPassword ? 'text' : 'password'} placeholder={guidance.passwordLabel} value={config.imapPassword} onChange={(e) => updateConfig({ imapPassword: e.target.value })} />
+                    <button onClick={() => setShowImapPassword(!showImapPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]">{showImapPassword ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+                  </div>
+                  <p className="text-[10px] text-[var(--text-3)] mt-1">
+                    {guidance.passwordLabel === 'App password'
+                      ? `Create an app password with ${guidance.label} — your account password will be refused.`
+                      : 'Use your mailbox password.'}
+                  </p>
                 </div>
-                <p className="text-[10px] text-[var(--text-3)] mt-1">For Gmail, use an App Password</p>
+              )}
+              <div className="flex items-center gap-3">
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" checked={config.allowInvalidCert === true} onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })} className="sr-only peer" />
+                  <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
+                </label>
+                <span className="text-xs">Allow invalid TLS certificate (self-hosted servers only)</span>
               </div>
             </div>
           )}
@@ -140,13 +346,18 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div><label className={lb}>Security</label><select className={ic} value={config.smtpSecurity} onChange={(e) => updateConfig({ smtpSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None</option></select></div>
                 <div><label className={lb}>Username</label><input className={ic} placeholder={config.email || 'username'} value={config.smtpUsername} onChange={(e) => updateConfig({ smtpUsername: e.target.value })} /></div>
               </div>
-              <div>
-                <label className={lb}>Password</label>
-                <div className="relative">
-                  <input className={ic} type={showSmtpPassword ? 'text' : 'password'} placeholder="App password" value={config.smtpPassword} onChange={(e) => updateConfig({ smtpPassword: e.target.value })} />
-                  <button onClick={() => setShowSmtpPassword(!showSmtpPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]">{showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+              {!usesOAuth && (
+                <div>
+                  <label className={lb}>{guidance.passwordLabel}</label>
+                  <div className="relative">
+                    <input className={ic} type={showSmtpPassword ? 'text' : 'password'} placeholder={guidance.passwordLabel} value={config.smtpPassword} onChange={(e) => updateConfig({ smtpPassword: e.target.value })} />
+                    <button onClick={() => setShowSmtpPassword(!showSmtpPassword)} className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]">{showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+                  </div>
                 </div>
-              </div>
+              )}
+              {usesOAuth && (
+                <p className="text-[11px] text-[var(--text-3)]">Sending uses the same token sign-in (SMTP XOAUTH2) — no password is stored.</p>
+              )}
             </div>
           )}
           {activeTab === 'settings' && (
@@ -166,19 +377,75 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
           )}
         </div>
         {testResult && (
-          <div className={`mx-4 mb-3 p-3 rounded text-xs flex items-center gap-2 ${testResult.success ? 'bg-green-900/20 text-green-400' : 'bg-red-900/20 text-red-400'}`}>
-            {testResult.success ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
-            {testResult.success ? 'Connection successful!' : testResult.error}
+          <div className="mx-4 mb-3 space-y-2">
+            <div className={`p-3 rounded text-xs flex items-start gap-2 ${testResult.success ? 'bg-green-900/20 text-green-400' : 'bg-red-900/20 text-red-400'}`}>
+              {testResult.success ? <CheckCircle size={14} className="shrink-0 mt-[1px]" /> : <AlertCircle size={14} className="shrink-0 mt-[1px]" />}
+              <span className="whitespace-pre-line">
+                {testResult.success
+                  ? `Connection successful${testResult.smtp ? ' — IMAP and SMTP both work.' : ' — IMAP works.'}`
+                  : testResult.hint ?? 'Connection failed'}
+              </span>
+            </div>
+            {!testResult.success && testResult.smtpHint && testResult.smtpHint !== testResult.hint && (
+              <div className="p-3 rounded text-xs bg-amber-900/20 text-amber-300 flex items-start gap-2" data-testid="smtp-hint">
+                <AlertCircle size={14} className="shrink-0 mt-[1px]" />
+                <span className="whitespace-pre-line">{testResult.smtpHint}</span>
+              </div>
+            )}
+            <div className="text-[11px] text-[var(--text-3)] space-y-1">
+              <div>
+                {testResult.imap.success ? '✓' : '✕'} IMAP
+                {testResult.imap.success && testResult.imap.folders?.length ? ` — ${testResult.imap.folders.length} folders found` : ''}
+                {testResult.imap.error ? ` — ${testResult.imap.error}` : ''}
+              </div>
+              {testResult.smtp && (
+                <div>
+                  {testResult.smtp.success ? '✓' : '✕'} SMTP
+                  {testResult.smtp.error ? ` — ${testResult.smtp.error}` : ''}
+                </div>
+              )}
+            </div>
+            {testResult.imap.diagnostics && (
+              <div className="text-[10px] text-[var(--text-3)] font-mono space-y-0.5 break-words" data-testid="imap-diagnostics">
+                <div>
+                  {testResult.imap.diagnostics.authMechanism} · {testResult.imap.diagnostics.host}:{testResult.imap.diagnostics.port}
+                  {testResult.imap.diagnostics.tls ? ' (TLS)' : testResult.imap.diagnostics.starttls ? ' (STARTTLS)' : ''}
+                </div>
+                {(testResult.imap.diagnostics.serverSupportsXoauth2 !== undefined ||
+                  testResult.imap.diagnostics.logindisabledAdvertised !== undefined) && (
+                  <div data-testid="imap-capabilities">
+                    server advertised: {testResult.imap.diagnostics.serverSupportsXoauth2 ? 'AUTH=XOAUTH2' : 'no AUTH=XOAUTH2'}
+                    {testResult.imap.diagnostics.logindisabledAdvertised ? ' · LOGINDISABLED' : ''}
+                  </div>
+                )}
+                {testResult.imap.diagnostics.token?.audience && (
+                  <div>token audience: {testResult.imap.diagnostics.token.audience}</div>
+                )}
+                {testResult.imap.diagnostics.token?.scopes?.length ? (
+                  <div>token scopes: {testResult.imap.diagnostics.token.scopes.join(' ')}</div>
+                ) : null}
+                {testResult.imap.diagnostics.rawError && <div>server said: {testResult.imap.diagnostics.rawError}</div>}
+              </div>
+            )}
+            {testResult.warnings?.map((warning) => (
+              <div key={warning} className="text-[11px] text-amber-400 flex items-start gap-2">
+                <Info size={12} className="mt-[2px] shrink-0" />
+                {warning}
+              </div>
+            ))}
           </div>
         )}
-        <div className="flex items-center justify-between p-4 border-t border-[var(--border-c)]">
-          <button onClick={testConnection} disabled={testing || !config.imapHost || !config.email} className="orch-btn ghost text-xs flex items-center gap-1">
-            <RefreshCw size={12} className={testing ? 'spin' : ''} />
-            {testing ? 'Testing...' : 'Test Connection'}
-          </button>
-          <div className="flex gap-2">
+        <div className="flex items-center justify-between gap-3 p-4 border-t border-[var(--border-c)]">
+          <div className="min-w-0">
+            <button onClick={testConnection} disabled={testing || !canTest} className="orch-btn ghost text-xs flex items-center gap-1">
+              <RefreshCw size={12} className={testing ? 'spin' : ''} />
+              {testing ? 'Testing...' : 'Test Connection'}
+            </button>
+            {blockedReason && <p className="text-[10px] text-amber-400 mt-1" data-testid="blocked-reason">{blockedReason}</p>}
+          </div>
+          <div className="flex gap-2 shrink-0">
             <button onClick={onClose} className="orch-btn ghost text-xs">Cancel</button>
-            <button onClick={handleSave} disabled={!config.imapHost || !config.email || !config.smtpHost} className="orch-btn primary text-xs">Save Account</button>
+            <button onClick={handleSave} disabled={!canSave} className="orch-btn primary text-xs">Save Account</button>
           </div>
         </div>
       </div>

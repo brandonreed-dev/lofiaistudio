@@ -806,6 +806,70 @@
   }
 }
 
+/* Inbox: horizontal folder strip + accounts rail / message pane shell */
+.orch-folder-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.orch-folder-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm-orch);
+  border: 1px solid var(--border-c);
+  background: var(--bg-1);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+.orch-folder-tab:hover {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+.orch-folder-tab.active {
+  background: var(--bg-3);
+  border-color: var(--border-strong);
+  color: var(--text-0);
+}
+.orch-folder-tab svg {
+  width: 14px;
+  height: 14px;
+}
+.orch-folder-tab .count {
+  background: var(--bg-3);
+  color: var(--text-2);
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.orch-folder-tab.active .count {
+  background: var(--accent);
+  color: #ffffff;
+}
+/* Accounts rail is the first child, so it takes the fixed column and the
+   message area absorbs the remaining width. */
+.orch-grid-inbox {
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.orch-inbox-messages {
+  max-height: min(60vh, 620px);
+  overflow-y: auto;
+}
+@media (max-width: 1100px) {
+  .orch-grid-inbox {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Stat cards */
 .orch-stat {
   background: var(--bg-1);

@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_PROVIDER_META,
+  FOLDER_META,
+  FOLDER_ORDER,
+  accountStatusMeta,
+  filterMessages,
+  isEditableTarget,
+  messageTags,
+  resolveProviderMeta,
+  unreadCount,
+  unreadForAccount,
+} from './inboxHelpers';
+import type { InboxFolder, InboxMessage, InboxSummary } from '@lofiaistudio/shared';
+
+const message = (overrides: Partial<InboxMessage> = {}): InboxMessage => ({
+  id: 'm1',
+  accountId: 'a1',
+  provider: 'outlook',
+  folder: 'inbox',
+  from: 'Alice <alice@example.com>',
+  subject: 'Quarterly report',
+  snippet: 'Numbers attached',
+  body: 'Full body text',
+  read: false,
+  starred: false,
+  flagged: false,
+  answered: false,
+  createdAt: '2024-01-15T12:00:00.000Z',
+  updatedAt: '2024-01-15T12:00:00.000Z',
+  ...overrides,
+});
+
+describe('resolveProviderMeta', () => {
+  it('returns bespoke branding for known providers', () => {
+    expect(resolveProviderMeta('gmail').color).toBe('#ea4335');
+    expect(resolveProviderMeta('outlook').label).toBe('Outlook');
+    expect(resolveProviderMeta('yahoo').label).toBe('Yahoo Mail');
+    expect(resolveProviderMeta('icloud').label).toBe('iCloud Mail');
+  });
+
+  it('falls back instead of returning undefined for unknown providers', () => {
+    expect(resolveProviderMeta('some-future-provider')).toBe(DEFAULT_PROVIDER_META);
+    expect(resolveProviderMeta(undefined)).toBe(DEFAULT_PROVIDER_META);
+    expect(resolveProviderMeta(null)).toBe(DEFAULT_PROVIDER_META);
+  });
+});
+
+describe('folder metadata', () => {
+  it('covers every folder exactly once, in display order', () => {
+    expect(FOLDER_ORDER).toEqual(['inbox', 'sent', 'drafts', 'starred', 'archive', 'trash']);
+    expect(Object.keys(FOLDER_META).sort()).toEqual([...FOLDER_ORDER].sort());
+    for (const folder of FOLDER_ORDER) {
+      expect(FOLDER_META[folder as InboxFolder].label).toBeTruthy();
+    }
+  });
+});
+
+describe('filterMessages', () => {
+  const messages = [
+    message({ id: '1', from: 'Alice', subject: 'Quarterly report' }),
+    message({ id: '2', from: 'Bob', subject: 'Lunch', snippet: 'pizza plans' }),
+    message({ id: '3', from: 'carol', subject: 'Invoices', snippet: 'monthly', body: 'BUDGET review' }),
+  ];
+
+  it('returns the same array when the query is blank', () => {
+    expect(filterMessages(messages, '   ')).toBe(messages);
+  });
+
+  it('matches sender, subject, snippet and body case-insensitively', () => {
+    expect(filterMessages(messages, 'alice').map((m) => m.id)).toEqual(['1']);
+    expect(filterMessages(messages, 'REPORT').map((m) => m.id)).toEqual(['1']);
+    expect(filterMessages(messages, 'pizza').map((m) => m.id)).toEqual(['2']);
+    expect(filterMessages(messages, 'budget').map((m) => m.id)).toEqual(['3']);
+  });
+
+  it('returns an empty list when nothing matches', () => {
+    expect(filterMessages(messages, 'nonexistent')).toEqual([]);
+  });
+});
+
+describe('messageTags', () => {
+  it('handles missing, array and JSON-text tags', () => {
+    expect(messageTags({})).toEqual([]);
+    expect(messageTags({ aiTags: ['work', 'urgent'] })).toEqual(['work', 'urgent']);
+    expect(messageTags({ aiTags: '["work","urgent"]' })).toEqual(['work', 'urgent']);
+  });
+
+  it('ignores malformed or non-string payloads', () => {
+    expect(messageTags({ aiTags: 'not json' })).toEqual([]);
+    expect(messageTags({ aiTags: '{"a":1}' })).toEqual([]);
+    expect(messageTags({ aiTags: '["ok",5,null]' as unknown as string })).toEqual(['ok']);
+  });
+});
+
+describe('unreadCount', () => {
+  it('counts only unread messages', () => {
+    expect(unreadCount([{ read: false }, { read: true }, {}])).toBe(2);
+    expect(unreadCount([])).toBe(0);
+  });
+});
+
+describe('unreadForAccount', () => {
+  const summary: InboxSummary = {
+    totalUnread: 7,
+    totalStarred: 1,
+    accounts: [
+      { accountId: 'a1', label: 'Work', provider: 'outlook', unread: 3 },
+      { accountId: 'a2', label: 'Personal', provider: 'gmail', unread: 4 },
+    ],
+  };
+
+  it('reads the per-account unread count from the server summary', () => {
+    expect(unreadForAccount(summary, 'a1')).toBe(3);
+    expect(unreadForAccount(summary, 'a2')).toBe(4);
+  });
+
+  it('returns the aggregate for the "All accounts" row', () => {
+    expect(unreadForAccount(summary, null)).toBe(7);
+  });
+
+  it('degrades to zero without a summary or for unknown accounts', () => {
+    expect(unreadForAccount(null, 'a1')).toBe(0);
+    expect(unreadForAccount(summary, 'missing')).toBe(0);
+  });
+});
+
+describe('accountStatusMeta', () => {
+  const base = { status: 'connected' as const, lastError: undefined, lastSyncAt: undefined };
+
+  it('prioritises an in-flight sync', () => {
+    const meta = accountStatusMeta(base, { syncing: true });
+    expect(meta.tone).toBe('syncing');
+    expect(meta.dotColor).toBe('#f59e0b');
+  });
+
+  it('flags accounts that need signing in again', () => {
+    const meta = accountStatusMeta({ ...base, status: 'needs_auth', lastError: 'AUTHENTICATE failed' });
+    expect(meta.tone).toBe('auth');
+    expect(meta.title).toBe('AUTHENTICATE failed');
+  });
+
+  it('surfaces the last sync result for a connected account', () => {
+    const meta = accountStatusMeta(base, { syncing: false, lastResult: '+3 new, ~1 updated' });
+    expect(meta.tone).toBe('ok');
+    expect(meta.dotColor).toBe('#22c55e');
+    expect(meta.detail).toBe('+3 new, ~1 updated');
+  });
+
+  it('never hides a disconnect error behind a sync summary', () => {
+    const meta = accountStatusMeta({
+      ...base,
+      status: 'disconnected',
+      lastError: 'Provided authentication mechanism is not supported',
+    });
+    expect(meta.tone).toBe('error');
+    expect(meta.title).toBe('Provided authentication mechanism is not supported');
+    expect(meta.detail).toBe('Provided authentication mechanism is not supported');
+  });
+});
+
+describe('isEditableTarget', () => {
+  it('rejects null and non-element targets', () => {
+    expect(isEditableTarget(null)).toBe(false);
+    expect(isEditableTarget(document.createElement('div'))).toBe(false);
+  });
+
+  it('accepts form fields', () => {
+    for (const tag of ['input', 'textarea', 'select']) {
+      expect(isEditableTarget(document.createElement(tag))).toBe(true);
+    }
+  });
+
+  it('accepts contenteditable hosts', () => {
+    const host = document.createElement('div');
+    Object.defineProperty(host, 'isContentEditable', { value: true });
+    expect(isEditableTarget(host)).toBe(true);
+  });
+});
+
+
