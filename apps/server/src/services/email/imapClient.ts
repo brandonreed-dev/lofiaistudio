@@ -23,6 +23,7 @@ import { ImapFlow } from 'imapflow';
 import type { ImapFlowOptions } from 'imapflow';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
 import { DEFAULT_IMAP_SSL_PORT, DEFAULT_IMAP_STARTTLS_PORT, hasOAuthToken, tlsOptionsFor } from './emailAuth.js';
+import type { ImapMailboxRef } from './imapFolders.js';
 
 /** Subset of the account config needed to open an IMAP connection. */
 export type ImapAccountFields = Pick<
@@ -111,6 +112,9 @@ export interface ImapFetchedMessage {
   source?: Buffer;
 }
 
+/** A mailbox as `list()` reports it (defined with the folder mapping it feeds). */
+export type { ImapMailboxRef } from './imapFolders.js';
+
 /**
  * The slice of imapflow the services use. Kept as a narrow interface so the
  * sync/test code can be driven by a fake in tests (see
@@ -120,15 +124,29 @@ export interface ImapSession {
   /** Connect and authenticate. */
   connect(): Promise<void>;
   /** Mailbox list — the connection test's proof that the account really works. */
-  list(): Promise<Array<{ path: string }>>;
+  list(): Promise<ImapMailboxRef[]>;
   /** Select a mailbox and hold it; release the lock when done. */
   getMailboxLock(path: string): Promise<{ release(): void }>;
   /** Message count in the currently selected mailbox. */
   mailboxExists(): number;
   /** Stream messages for a sequence range such as `1:*`. */
   fetch(range: string, options: Record<string, unknown>): AsyncIterable<ImapFetchedMessage>;
+  /** Fetch a single message by UID from the selected mailbox (attachment download). */
+  fetchByUid(uid: number, options: Record<string, unknown>): Promise<ImapFetchedMessage | undefined>;
+  /** Add flags such as `\Seen` / `\Flagged` to one message. */
+  messageFlagsAdd(uid: number, flags: string[]): Promise<boolean>;
+  /** Remove flags from one message. */
+  messageFlagsRemove(uid: number, flags: string[]): Promise<boolean>;
+  /** Move one message to another mailbox (MOVE). */
+  messageMove(uid: number, destination: string): Promise<boolean>;
+  /** Copy one message to another mailbox (the fallback for servers without MOVE). */
+  messageCopy(uid: number, destination: string): Promise<boolean>;
+  /** Delete one message from the selected mailbox. */
+  messageDelete(uid: number): Promise<boolean>;
   /** Capabilities the server advertised, as far as we know them by now. */
   capabilities(): string[];
+  /** True when the server advertised a capability. */
+  hasCapability(name: string): boolean;
   /** Log out and drop the socket; never throws. */
   close(): Promise<void>;
 }
@@ -139,15 +157,27 @@ export function createImapSession(
   input: BuildImapOptionsInput = {}
 ): ImapSession {
   const client = new ImapFlow(buildImapClientOptions(config, input));
+  const byUid = { uid: true } as const;
 
   return {
     connect: () => client.connect(),
-    list: async () => (await client.list()).map((mailbox) => ({ path: mailbox.path })),
+    list: async () =>
+      (await client.list()).map((mailbox) => ({ path: mailbox.path, specialUse: mailbox.specialUse })),
     getMailboxLock: (path) => client.getMailboxLock(path),
     mailboxExists: () => (typeof client.mailbox === 'object' && client.mailbox ? client.mailbox.exists : 0),
     fetch: (range, options) =>
       client.fetch(range, options as never) as unknown as AsyncIterable<ImapFetchedMessage>,
+    fetchByUid: async (uid, options) => {
+      const message = await client.fetchOne(uid, options as never, byUid);
+      return (message || undefined) as ImapFetchedMessage | undefined;
+    },
+    messageFlagsAdd: (uid, flags) => client.messageFlagsAdd(uid, flags, byUid),
+    messageFlagsRemove: (uid, flags) => client.messageFlagsRemove(uid, flags, byUid),
+    messageMove: async (uid, destination) => Boolean(await client.messageMove(uid, destination, byUid)),
+    messageCopy: async (uid, destination) => Boolean(await client.messageCopy(uid, destination, byUid)),
+    messageDelete: (uid) => client.messageDelete(uid, byUid),
     capabilities: () => [...(client.capabilities?.keys() ?? [])],
+    hasCapability: (name) => client.capabilities?.has(name) === true,
     close: async () => {
       try {
         await client.logout();
@@ -161,6 +191,36 @@ export function createImapSession(
       }
     },
   };
+}
+
+/**
+ * Extract the most useful text from an error thrown by imapflow.
+ *
+ * imapflow keeps the server's own reply separate from its own message
+ * (`responseText` / `response`, plus the decoded SASL `oauthError`), and the
+ * server's wording is what the error rules match on — e.g. Exchange's
+ * "User is authenticated but not connected." never appears in the generic
+ * message the client throws.
+ */
+export function describeImapFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+
+  const enriched = error as Error & {
+    responseText?: string;
+    response?: string | false;
+    oauthError?: unknown;
+  };
+  const serverText =
+    typeof enriched.responseText === 'string' && enriched.responseText
+      ? enriched.responseText
+      : typeof enriched.response === 'string'
+        ? enriched.response
+        : undefined;
+
+  const parts = [error.message];
+  if (serverText && !error.message.includes(serverText)) parts.push(serverText);
+  if (enriched.oauthError) parts.push(`oauth: ${JSON.stringify(enriched.oauthError)}`);
+  return parts.join(' — ');
 }
 
 /**

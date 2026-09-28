@@ -129,6 +129,46 @@ XOAUTH2 · outlook.office365.com:993 (TLS)
 server advertised: AUTH=XOAUTH2 · LOGINDISABLED
 ```
 
+## Mailbox folders, flags and actions
+
+A sync pass visits the inbox first and then the special folders as the server
+names them (Exchange "Sent Items"/"Deleted Items", Gmail "[Gmail]/Sent Mail").
+Which mailbox means what comes from the server's SPECIAL-USE attributes
+(RFC 6154) when it advertises them and falls back to name matching otherwise
+(`apps/server/src/services/email/imapFolders.ts`), so a localized server still
+lands in the right tab.
+
+Two rules keep the stored data honest:
+
+- **`starred` is a flag, not a folder.** Outlook has no Starred mailbox at all,
+  so the Starred tab asks the server for `starred=true` and the sync writes
+  IMAP `\Flagged` into the message's `starred`/`flagged` fields.
+- **Mirrors are skipped.** `\All` ("[Gmail]/All Mail") holds a copy of every
+  message in every other mailbox, so syncing it would store the whole account
+  twice. Messages are matched by `Message-ID` (falling back to mailbox + UID,
+  because a UID is only unique inside one mailbox), and a duplicate found under a
+  different folder only adopts that folder when the same pass did *not* see it
+  where it lives — which is how a message filed into Archive moves, while one
+  that is legitimately in two mailboxes stays where it was.
+
+Actions write back to the mailbox (`apps/server/src/services/email/imapActions.ts`).
+Marking read (`\Seen`), starring (`\Flagged`) and moving (`MOVE`, or
+copy-then-delete when the server has no MOVE extension) all address the exact
+`providerFolder` + `providerUid` the sync stored, with a freshly refreshed
+token. The local copy is updated first and kept: a mailbox that refuses the
+change returns `{ applied: false, warning }` and the UI reports the reason
+instead of letting the next sync silently revert the click.
+
+Attachment bytes are never cached — `GET /api/inbox/messages/:id/attachments/:i`
+re-fetches the message over IMAP, parses it and streams the one file, so the
+local database does not grow with every PDF anybody sends.
+
+"Scheduled" mail is a queue with a sender: `POST /api/inbox/schedule` stores it,
+`PUT /api/inbox/scheduled/:id` changes the time or the wording while it is still
+pending, `DELETE` cancels it, and `startEmailScheduler()` (30s tick, unref'd)
+actually sends what is due — including anything that came due while the server
+was off.
+
 ## Live updates (IMAP IDLE)
 
 New mail no longer waits for the next poll. Each account gets **one long-lived
@@ -315,9 +355,13 @@ back to the access token's own `upn` / `preferred_username` claims — a missing
 | Provider sign-in policy (`emailSignInOptions`) | `packages/shared/src/emailProviders.test.ts` |
 | IMAP client options + capability reporting | `apps/server/src/services/email/imapClient.test.ts` |
 | Live watch: debounce, overlap, backoff, teardown | `apps/server/src/services/email/imapWatcher.test.ts` |
+| Folder mapping, SPECIAL-USE roles, sync planner | `apps/server/src/services/email/imapFolders.test.ts` |
 | Connection builders + error mapping | `apps/server/src/services/email/emailAuth.test.ts` |
 | OAuth device-code service | `apps/server/src/services/email/emailOAuth.test.ts` |
-| Inbox routes (accounts, test, compose, OAuth) | `apps/server/src/integration/inbox.integration.test.ts` |
+| Inbox routes with a fake mailbox (sync, flags, move, attachments, scheduled) | `apps/server/src/integration/inbox.integration.test.ts` |
+| Panel wiring, split parts, rail/list/detail actions | `apps/web/src/components/panels/inbox/InboxPanel.test.tsx` |
+| Add/edit/repair account modal | `apps/web/src/components/panels/inbox/EmailAccountModal.test.tsx` |
+| Attachment download URL + error handling | `apps/web/src/lib/emailAttachments.test.ts` |
 | Panel + helpers | `apps/web/src/components/panels/inbox/{inboxHelpers,InboxPanel,EmailAccountModal}.test.tsx` |
 
 Run everything with `npm test`, or one workspace / one file directly (always from

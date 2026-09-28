@@ -6,6 +6,7 @@ import type {
   EmailClassification,
   EmailOAuthProviderId,
   EmailOAuthTenant,
+  InboxFolder,
   InboxMessage,
   SmartReplyOption,
   WritingStyle,
@@ -13,8 +14,23 @@ import type {
 } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
 import { emailSyncService, emailSendService, emailAIService, emailWatcher, restartAccountSync, stopAccountSync } from '../../services/email/index.js';
+import {
+  applyMessageFlags,
+  fetchMessageAttachment,
+  moveMessageToFolder,
+} from '../../services/email/imapActions.js';
+import type { ActionTarget, MailboxActionOutcome } from '../../services/email/imapActions.js';
 import { EmailOAuthError, emailOAuthService } from '../../services/email/emailOAuth.js';
 import { createApiRouteHelpers } from './context.js';
+
+/** Folders a message can be moved into — `starred` is a flag, not a mailbox. */
+const MOVABLE_FOLDERS: InboxFolder[] = ['inbox', 'sent', 'drafts', 'archive', 'trash'];
+
+/** A stored row: `updateInCollection` needs the id, the rest is open-ended. */
+type StoredMessage = Record<string, unknown> & { id: string };
+
+/** What a mailbox action reports back, including where a move landed. */
+type MailboxOutcome = MailboxActionOutcome & { destinationPath?: string };
 
 /**
  * Inbox & email-assistant routes.
@@ -111,6 +127,22 @@ export function createInboxRouter(): Router {
   const router = Router();
   const { respond, fail, now } = createApiRouteHelpers(router);
 
+  /**
+   * Push a change to the mailbox a stored message came from.
+   *
+   * The local copy is updated first and always kept: a server that refuses the
+   * change (no MOVE support, folder renamed, offline) must not cost the user
+   * their click, so the outcome travels back with the message instead.
+   */
+  const pushToMailbox = async (
+    message: Record<string, unknown>,
+    run: (account: EmailAccountConfig, target: ActionTarget) => Promise<MailboxOutcome>
+  ): Promise<MailboxOutcome> => {
+    const account = emailSyncService.getEmailAccount(message.accountId as string);
+    if (!account) return { applied: false, warning: 'The account for this message is no longer connected.' };
+    return run(account, message as unknown as ActionTarget);
+  };
+
   // List email accounts
   router.get('/accounts', async (_req, res) => {
     try {
@@ -126,41 +158,63 @@ export function createInboxRouter(): Router {
     try {
       const accountId = req.query.accountId as string | undefined;
       const folder = req.query.folder as string | undefined;
+      const starredOnly = req.query.starred === 'true';
+      const unreadOnly = req.query.unread === 'true';
+      const limit = Number(req.query.limit) || 0;
+
       let messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
       if (accountId) messages = messages.filter((m) => m.accountId === accountId);
-      if (folder) messages = messages.filter((m) => m.folder === folder);
-      messages = messages.sort((a, b) =>
-        ((a.createdAt as string) > (b.createdAt as string) ? -1 : 1)
-      );
+      // Starred is a *flag*, not a folder: most servers (Outlook included) have
+      // no Starred mailbox, so the Starred tab asks for flagged mail wherever it
+      // lives instead of for a folder that would always be empty.
+      if (folder && folder !== 'starred') messages = messages.filter((m) => m.folder === folder);
+      if (folder === 'starred' || starredOnly) messages = messages.filter((m) => m.starred === true);
+      if (unreadOnly) messages = messages.filter((m) => m.read !== true);
+
+      messages = messages.sort((a, b) => ((a.createdAt as string) > (b.createdAt as string) ? -1 : 1));
+      if (limit > 0) messages = messages.slice(0, limit);
       respond(res, messages);
     } catch (error) {
       fail(res, error);
     }
   });
 
-  // Mark a message read/unread
+  // Mark a message read/unread (locally, and in the mailbox it came from)
   router.post('/messages/:id/read', async (req, res) => {
     try {
       const { read } = req.body as { read: boolean };
-      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
         read,
         updatedAt: now(),
       });
-      respond(res, updated ?? { success: true });
+      if (!updated) return fail(res, 'Message not found', 404);
+
+      const mailbox = await pushToMailbox(updated, (account, target) =>
+        applyMessageFlags(account, target, read ? { add: ['\\Seen'] } : { remove: ['\\Seen'] })
+      );
+      respond(res, { ...updated, mailbox });
     } catch (error) {
       fail(res, error);
     }
   });
 
-  // Star/unstar a message
+  // Star/unstar a message (IMAP `\Flagged`)
   router.post('/messages/:id/star', async (req, res) => {
     try {
       const { starred } = req.body as { starred: boolean };
-      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
         starred,
+        // `flagged` is the same IMAP flag under the old field name; keeping both
+        // in step is what stops a star from reappearing after the next sync.
+        flagged: starred,
         updatedAt: now(),
       });
-      respond(res, updated ?? { success: true });
+      if (!updated) return fail(res, 'Message not found', 404);
+
+      const mailbox = await pushToMailbox(updated, (account, target) =>
+        applyMessageFlags(account, target, starred ? { add: ['\\Flagged'] } : { remove: ['\\Flagged'] })
+      );
+      respond(res, { ...updated, mailbox });
     } catch (error) {
       fail(res, error);
     }
@@ -169,12 +223,58 @@ export function createInboxRouter(): Router {
   // Move a message to another folder
   router.post('/messages/:id/move', async (req, res) => {
     try {
-      const { folder } = req.body as { folder: string };
-      const updated = dbOperations.updateInCollection<any>('inboxMessages', req.params.id, {
+      const { folder } = req.body as { folder: InboxFolder };
+      if (!MOVABLE_FOLDERS.includes(folder)) {
+        return fail(res, `Cannot move a message to "${folder}" — star it instead.`, 400);
+      }
+      const existing = dbOperations
+        .getCollection<Record<string, unknown>>('inboxMessages')
+        .find((m) => m.id === req.params.id);
+      if (!existing) return fail(res, 'Message not found', 404);
+
+      const outcome = await pushToMailbox(existing, (account, target) =>
+        moveMessageToFolder(account, target, folder)
+      );
+      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
         folder,
+        // Remember the mailbox the message now lives in, so the next star or
+        // move addresses it instead of the folder it came from.
+        providerFolder: outcome.applied ? outcome.destinationPath ?? existing.providerFolder : existing.providerFolder,
         updatedAt: now(),
       });
-      respond(res, updated ?? { success: true });
+      respond(res, { ...(updated ?? existing), mailbox: outcome });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Download one attachment (fetched from the mailbox on demand, never cached)
+  router.get('/messages/:id/attachments/:index', async (req, res) => {
+    try {
+      const message = dbOperations
+        .getCollection<Record<string, unknown>>('inboxMessages')
+        .find((m) => m.id === req.params.id);
+      if (!message) return fail(res, 'Message not found', 404);
+
+      const account = emailSyncService.getEmailAccount(message.accountId as string);
+      if (!account) return fail(res, 'Account not found', 404);
+
+      const result = await fetchMessageAttachment(
+        account,
+        message as unknown as ActionTarget,
+        Number(req.params.index)
+      );
+      if (!result.attachment) return fail(res, result.warning ?? 'Attachment not available', 404);
+
+      const { filename, mimeType, content } = result.attachment;
+      const fallbackName = filename.replace(/["\\\r\n]/g, '_');
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+      );
+      res.setHeader('Content-Length', String(content.length));
+      res.send(content);
     } catch (error) {
       fail(res, error);
     }
@@ -413,6 +513,30 @@ export function createInboxRouter(): Router {
     try {
       const scheduled = emailSendService.getScheduledEmails();
       respond(res, scheduled);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  // Reschedule (or edit) an email that has not gone out yet
+  router.put('/scheduled/:id', async (req, res) => {
+    try {
+      const scheduled = emailSendService.getScheduledEmails().find((email) => email.id === req.params.id);
+      if (!scheduled) return fail(res, 'Scheduled email not found', 404);
+      if (scheduled.status !== 'pending') {
+        return fail(res, `That email was already ${scheduled.status}, so it cannot be changed.`, 400);
+      }
+
+      const { scheduledAt, ...composeRequest } = req.body as { scheduledAt?: string } & Record<string, unknown>;
+      const when = scheduledAt ?? scheduled.scheduledAt;
+      if (Number.isNaN(Date.parse(when))) return fail(res, 'A valid scheduledAt time is required', 400);
+
+      const updated = emailSendService.updateScheduledEmail(req.params.id, {
+        scheduledAt: when,
+        composeRequest: { ...scheduled.composeRequest, ...composeRequest, accountId: scheduled.accountId },
+      });
+      if (!updated) return fail(res, 'Scheduled email is no longer pending', 409);
+      respond(res, updated);
     } catch (error) {
       fail(res, error);
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, FileText, Calendar, Brain } from 'lucide-react';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
 import { parseEmailThread } from '@/lib/emailThreadParser';
+import { downloadAttachment } from '@/lib/emailAttachments';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
@@ -17,6 +18,7 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
   const pushToast = useOrchestrationStore((state) => state.pushToast);
 
   const [showThread, setShowThread] = useState(false);
+  const [downloading, setDownloading] = useState<number | null>(null);
 
   useEffect(() => {
     if (!showThread) return;
@@ -33,9 +35,16 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
     };
   }, [showThread, message.id, message.bodyHtml, message.body, parseThread]);
 
-  const handleDownloadAttachment = (filename: string) => {
-    pushToast(`Downloading ${filename}…`);
-    // TODO: wire to the attachment download API endpoint once exposed by the server.
+  /**
+   * Attachments are streamed from the mailbox on demand, so this is also where
+   * "the file is gone from the server" surfaces.
+   */
+  const handleDownloadAttachment = async (index: number, filename: string) => {
+    setDownloading(index);
+    const result = await downloadAttachment(message.id, index, filename);
+    setDownloading(null);
+    if (result.ok) pushToast(`Downloaded ${filename}`);
+    else pushToast(result.error ?? 'Could not download the attachment');
   };
 
   return (
@@ -97,8 +106,13 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
                 <FileText size={12} />
                 <span>{att.filename || 'attachment_' + i}</span>
                 <span style={{ fontSize: 10, color: 'var(--text-3)' }}>{Math.round(att.size / 1024)}KB</span>
-                <button onClick={() => handleDownloadAttachment(att.filename || 'attachment_' + i)} className="orch-btn xs ghost">
-                  <Download size={10} />
+                <button
+                  onClick={() => void handleDownloadAttachment(i, att.filename || `attachment_${i}`)}
+                  disabled={downloading === i}
+                  className="orch-btn xs ghost"
+                  title={downloading === i ? 'Downloading…' : `Download ${att.filename || 'attachment'}`}
+                >
+                  <Download size={10} className={downloading === i ? 'spin' : ''} />
                 </button>
               </div>
             ))}

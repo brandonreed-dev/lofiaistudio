@@ -14,7 +14,6 @@ import type {
   EmailConnectionTestResult,
   EmailImapDiagnostics,
   InboxMessage,
-  InboxFolder,
 } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { dbOperations } from '../../db/index.js';
@@ -32,8 +31,10 @@ import {
   buildImapClientOptions,
   createImapSession,
   describeCapabilities,
+  describeImapFailure,
 } from './imapClient.js';
 import type { ImapAccountFields, ImapFetchedMessage } from './imapClient.js';
+import { DEFAULT_INBOX_LIMIT, mapImapFolder, planSyncFolders } from './imapFolders.js';
 
 type CollectionName = 'inboxAccounts' | 'inboxMessages' | 'scheduledEmails' | 'emailTags';
 
@@ -44,6 +45,8 @@ interface SyncResult {
   updated: number;
   errors: string[];
   lastSyncAt: string;
+  /** Mailboxes actually read during this pass, in the order they were read. */
+  folders?: string[];
   /** Non-secret diagnostics for the last IMAP attempt. */
   diagnostics?: EmailImapDiagnostics;
   /** Set when the attempt failed on credentials, so the caller can retry once. */
@@ -54,6 +57,8 @@ interface SyncResult {
 
 interface RawEmailMessage {
   uid: string;
+  /** Mailbox this message was fetched from (UIDs are only unique per mailbox). */
+  folderPath: string;
   messageId: string;
   from: string;
   to: string;
@@ -78,35 +83,6 @@ interface RawEmailMessage {
 
 // ── Failure reporting ──
 
-/**
- * Extract the most useful text from an error thrown by imapflow.
- *
- * imapflow keeps the server's own reply separate from its own message
- * (`responseText` / `response`, plus the decoded SASL `oauthError`), and the
- * server's wording is what the error rules match on — e.g. Exchange's
- * "User is authenticated but not connected." never appears in the generic
- * message the client throws.
- */
-export function describeImapFailure(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-
-  const enriched = error as Error & {
-    responseText?: string;
-    response?: string | false;
-    oauthError?: unknown;
-  };
-  const serverText =
-    typeof enriched.responseText === 'string' && enriched.responseText
-      ? enriched.responseText
-      : typeof enriched.response === 'string'
-        ? enriched.response
-        : undefined;
-
-  const parts = [error.message];
-  if (serverText && !error.message.includes(serverText)) parts.push(serverText);
-  if (enriched.oauthError) parts.push(`oauth: ${JSON.stringify(enriched.oauthError)}`);
-  return parts.join(' — ');
-}
 
 /** Message of an unknown thrown value, for log/`errors[]` lines. */
 function errorMessage(error: unknown): string {
@@ -119,6 +95,12 @@ export class EmailSyncService {
   private syncTimers: Map<string, NodeJS.Timeout> = new Map();
   private adapterRegistry: AdapterRegistry | null = null;
   private defaultModelId: string | null = null;
+  /**
+   * Stamp identifying the sync pass in flight. Every message fetched during a
+   * pass records it as `lastSeenAt`, which is how a second mailbox is told
+   * apart from a folder move (see `processFetchedMessages`).
+   */
+  private passStartedAt = '';
 
   /** Set the AI adapter registry for AI-powered sync enhancements (classification, tagging). */
   setAdapterRegistry(registry: AdapterRegistry, defaultModelId?: string): void {
@@ -236,7 +218,15 @@ export class EmailSyncService {
     };
   }
 
-  async syncAccount(accountId: string, folder: string = 'INBOX', limit: number = 100): Promise<SyncResult> {
+  /**
+   * Sync one account.
+   *
+   * With no `folder` every mailbox worth having is pulled — the inbox first,
+   * then Sent/Drafts/Archive/Trash under whatever names this server uses — so
+   * the panel's folder tabs have something to show. Passing a `folder` syncs
+   * just that mailbox (the explicit "sync this one" path used by tests).
+   */
+  async syncAccount(accountId: string, folder?: string, limit?: number): Promise<SyncResult> {
     const found = this.getEmailAccount(accountId);
     if (!found) {
       return { added: 0, updated: 0, errors: ['Account not found'], lastSyncAt: new Date().toISOString() };
@@ -274,8 +264,15 @@ export class EmailSyncService {
   }
 
   /**
-   * A single IMAP pass: connect, select the mailbox, fetch the newest `limit`
-   * messages and normalise them. Never retries (the caller handles that).
+   * A single IMAP pass: connect, then walk the mailboxes worth having and
+   * normalise the newest messages of each. Never retries (the caller does).
+   *
+   * Two failure levels are on purpose:
+   * - connect/list/auth problems are fatal (they are reported with diagnostics
+   *   and can trigger the refresh-and-retry),
+   * - one unreadable mailbox (renamed mid-flight, locked, missing) only adds a
+   *   line to `errors[]`, because losing the inbox because "Archive" misbehaved
+   *   would be worse than not syncing Archive.
    *
    * Note the fetch loop only does local work (parsing) — imapflow deadlocks if
    * another IMAP command is issued while `fetch()` is still streaming.
@@ -283,8 +280,8 @@ export class EmailSyncService {
   private async runImapSync(
     accountId: string,
     account: EmailAccountConfig,
-    folder: string,
-    limit: number
+    folder?: string,
+    limit?: number
   ): Promise<SyncResult> {
     const errors: string[] = [];
     const session = createImapSession(account, { timeoutMs: IMAP_SYNC_TIMEOUT_MS });
@@ -292,33 +289,72 @@ export class EmailSyncService {
 
     try {
       await session.connect();
-      lock = await session.getMailboxLock(folder);
+      // One stamp for the whole pass: every message it touches carries it, so a
+      // later mailbox can tell "already seen in another folder" from "moved".
+      this.passStartedAt = new Date().toISOString();
 
-      const total = session.mailboxExists();
-      if (total === 0) {
-        this.updateLastSync(accountId);
-        return { added: 0, updated: 0, errors, lastSyncAt: new Date().toISOString() };
-      }
+      const targets = folder
+        ? [{ path: folder, folder: mapImapFolder(folder), limit: limit ?? DEFAULT_INBOX_LIMIT }]
+        : planSyncFolders(await session.list(), { inbox: limit ?? DEFAULT_INBOX_LIMIT });
 
-      // Newest `limit` messages by sequence number, as before.
-      const start = Math.max(1, total - limit + 1);
-      const messages: RawEmailMessage[] = [];
-      for await (const message of session.fetch(`${start}:*`, {
-        uid: true,
-        source: true,
-        flags: true,
-        internalDate: true,
-      })) {
+      let added = 0;
+      let updated = 0;
+      const syncedFolders: string[] = [];
+      let inboxFailure: unknown;
+
+      for (const target of targets) {
         try {
-          messages.push(await this.toRawMessage(message));
-        } catch (parseError) {
-          errors.push(`Parse: ${errorMessage(parseError)}`);
+          lock = await session.getMailboxLock(target.path);
+          const total = session.mailboxExists();
+          if (total > 0) {
+            const start = Math.max(1, total - target.limit + 1);
+            const messages: RawEmailMessage[] = [];
+            for await (const message of session.fetch(`${start}:*`, {
+              uid: true,
+              source: true,
+              flags: true,
+              internalDate: true,
+            })) {
+              try {
+                messages.push(await this.toRawMessage(message, target.path));
+              } catch (parseError) {
+                errors.push(`Parse: ${errorMessage(parseError)}`);
+              }
+            }
+
+            const result = this.processFetchedMessages(accountId, account.provider, target.path, messages);
+            added += result.added;
+            updated += result.updated;
+          }
+          syncedFolders.push(target.path);
+        } catch (error) {
+          if (target.folder === 'inbox') inboxFailure = error;
+          errors.push(`${target.path}: ${this.describeFolderFailure(error, account)}`);
+        } finally {
+          lock?.release();
+          lock = undefined;
         }
       }
 
-      const result = this.processFetchedMessages(accountId, folder, messages);
+      if (inboxFailure) {
+        // The one mailbox the user is looking at failed: report it the way a
+        // failed sync has always been reported (status + diagnostics + retry).
+        const raw = describeImapFailure(inboxFailure);
+        const info = normalizeEmailError(raw, account.provider);
+        this.updateAccountError(accountId, info.message);
+        return {
+          added,
+          updated,
+          errors,
+          lastSyncAt: new Date().toISOString(),
+          folders: syncedFolders,
+          authFailure: info.code === 'invalid-credentials' || info.code === 'modern-auth-required',
+          diagnostics: { ...this.describeImapAttempt(account, session.capabilities()), rawError: raw },
+        };
+      }
+
       this.updateLastSync(accountId);
-      return { added: result.added, updated: result.updated, errors, lastSyncAt: new Date().toISOString() };
+      return { added, updated, errors, lastSyncAt: new Date().toISOString(), folders: syncedFolders };
     } catch (error) {
       const raw = describeImapFailure(error);
       const info = normalizeEmailError(raw, account.provider);
@@ -340,11 +376,18 @@ export class EmailSyncService {
     }
   }
 
+  /** One mailbox failing to be read is a warning, not a failed sync. */
+  private describeFolderFailure(error: unknown, account: EmailAccountConfig): string {
+    const info = normalizeEmailError(describeImapFailure(error), account.provider);
+    return info.message;
+  }
+
   /** Parse one fetched message into the shape the rest of the service expects. */
-  private async toRawMessage(message: ImapFetchedMessage): Promise<RawEmailMessage> {
+  private async toRawMessage(message: ImapFetchedMessage, folderPath: string): Promise<RawEmailMessage> {
     const parsed = await simpleParser(message.source ?? Buffer.alloc(0));
     return {
       uid: String(message.uid),
+      folderPath,
       messageId: parsed.messageId || uuidv4(),
       from: this.formatAddress(parsed.from),
       to: this.formatAddress(parsed.to),
@@ -411,26 +454,74 @@ export class EmailSyncService {
     return String(addr);
   }
 
-  private processFetchedMessages(accountId: string, folder: string, messages: RawEmailMessage[]): { added: number; updated: number } {
+  /**
+   * Store one mailbox's fetched messages.
+   *
+   * Messages are matched by Message-ID first and UID second: UIDs are only
+   * unique inside a mailbox, so the same message in Sent *and* Inbox would
+   * otherwise be stored twice.
+   *
+   * When a duplicate turns up under a different folder, the folder is only
+   * adopted if this pass has not already seen the message where it currently
+   * lives — that is what tells a message filed into Archive (gone from the
+   * inbox, found in the archive) apart from one that legitimately lives in two
+   * mailboxes (found in both during the same pass, e.g. a message you sent
+   * yourself). Without that check, filing into Archive would leave a copy in
+   * the inbox forever.
+   */
+  private processFetchedMessages(
+    accountId: string,
+    provider: InboxMessage['provider'],
+    folderPath: string,
+    messages: RawEmailMessage[]
+  ): { added: number; updated: number } {
     const existingMessages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+    const folder = mapImapFolder(folderPath);
+    const now = new Date().toISOString();
     let added = 0;
     let updated = 0;
+
     for (const raw of messages) {
-      const existingIdx = existingMessages.findIndex((m: Record<string, unknown>) => m.providerUid === raw.uid && m.accountId === accountId);
+      const existingIdx = existingMessages.findIndex((m: Record<string, unknown>) =>
+        m.accountId === accountId && this.isSameMessage(m, raw)
+      );
+      const existing = existingMessages[existingIdx] as unknown as InboxMessage | undefined;
+      const seenInThisPass = Boolean(existing?.lastSeenAt && existing.lastSeenAt === this.passStartedAt);
+      const keepsFolder = seenInThisPass && existing?.providerFolder !== folderPath;
+
       const inboxMsg: InboxMessage = {
-        id: (existingMessages[existingIdx]?.id as string) || uuidv4(),
-        accountId, provider: 'email', folder: this.mapImapFolder(folder),
-        from: raw.from, to: raw.to, cc: raw.cc,
-        subject: raw.subject, snippet: raw.text.slice(0, 200),
-        body: raw.text, bodyHtml: raw.bodyHtml, threadId: raw.threadId,
-        read: raw.flags.includes('\\Seen'), starred: raw.flags.includes('\\Flagged'),
-        flagged: raw.flags.includes('\\Flagged'), answered: raw.flags.includes('\\Answered'),
+        id: existing?.id ?? uuidv4(),
+        accountId,
+        provider,
+        folder: keepsFolder ? (existing as InboxMessage).folder : folder,
+        from: raw.from,
+        to: raw.to,
+        cc: raw.cc,
+        subject: raw.subject,
+        snippet: raw.text.slice(0, 200),
+        body: raw.text,
+        bodyHtml: raw.bodyHtml,
+        threadId: raw.threadId,
+        read: raw.flags.includes('\\Seen'),
+        starred: raw.flags.includes('\\Flagged'),
+        flagged: raw.flags.includes('\\Flagged'),
+        answered: raw.flags.includes('\\Answered'),
         attachments: raw.attachments.length > 0 ? raw.attachments : undefined,
-        providerMessageId: raw.messageId, providerUid: raw.uid,
-        createdAt: raw.date, updatedAt: new Date().toISOString(),
+        providerMessageId: raw.messageId,
+        providerUid: raw.uid,
+        providerFolder: keepsFolder ? existing?.providerFolder : folderPath,
+        lastSeenAt: this.passStartedAt,
+        createdAt: existing?.createdAt ?? raw.date,
+        updatedAt: now,
       };
-            if (existingIdx >= 0) { existingMessages[existingIdx] = inboxMsg as unknown as Record<string, unknown>; updated++; }
-      else { existingMessages.push(inboxMsg as unknown as Record<string, unknown>); added++; }
+
+      if (existingIdx >= 0) {
+        existingMessages[existingIdx] = inboxMsg as unknown as Record<string, unknown>;
+        updated++;
+      } else {
+        existingMessages.push(inboxMsg as unknown as Record<string, unknown>);
+        added++;
+      }
     }
     this.persist('inboxMessages');
 
@@ -442,6 +533,20 @@ export class EmailSyncService {
     }
 
     return { added, updated };
+  }
+
+  /**
+   * Do two records describe the same message?
+   *
+   * The Message-ID header is the real identity; `providerUid` is only unique
+   * inside one mailbox, so it is the fallback for messages without one.
+   */
+  private isSameMessage(existing: Record<string, unknown>, raw: RawEmailMessage): boolean {
+    const sameMailbox = existing.providerUid === raw.uid && existing.providerFolder === raw.folderPath;
+    if (existing.providerMessageId && raw.messageId) {
+      return existing.providerMessageId === raw.messageId;
+    }
+    return sameMailbox;
   }
 
   /** Background classify newly synced messages with AI (tags, urgency, spam score). */
@@ -464,17 +569,6 @@ export class EmailSyncService {
       }
     }
     this.persist('inboxMessages');
-  }
-
-  private mapImapFolder(imapFolder: string): InboxFolder {
-    const lower = imapFolder.toLowerCase();
-    if (lower.includes('sent')) return 'sent';
-    if (lower.includes('draft')) return 'drafts';
-    if (lower.includes('trash') || lower.includes('bin')) return 'trash';
-    if (lower.includes('archive') || lower.includes('all mail')) return 'archive';
-    if (lower.includes('spam') || lower.includes('junk')) return 'trash';
-    if (lower.includes('starred') || lower.includes('flagged')) return 'starred';
-    return 'inbox';
   }
 
   private updateLastSync(accountId: string): void {

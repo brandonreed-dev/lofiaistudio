@@ -24,20 +24,40 @@ const h = vi.hoisted(() => ({
   imapConnects: 0,
   lastImapOptions: undefined as Record<string, unknown> | undefined,
   lastWatchedMailbox: undefined as string | undefined,
+  /** Mailboxes `list()` reports, with the roles the server would advertise. */
+  mailboxes: [
+    { path: 'INBOX', specialUse: '\\Inbox' },
+    { path: 'Sent Items', specialUse: '\\Sent' },
+    { path: 'Archive', specialUse: '\\Archive' },
+    { path: 'Deleted Items', specialUse: '\\Trash' },
+  ] as Array<{ path: string; specialUse?: string }>,
+  /** Every write the fake mailbox saw, in order, for the action assertions. */
+  messageActions: [] as string[],
+  /** Source of the message `fetchOne` returns (null = gone / not fetchable). */
+  fetchedSource: null as Buffer | null,
+  /** Whether the fake server advertises the MOVE extension. */
+  hasMove: true,
+  /** Messages reported by `mailbox.exists` / streamed by `fetch`. */
+  messageCount: 0,
+  /** RFC 822 source of those messages. */
+  mailboxSource: null as Buffer | null,
 }));
 
 vi.mock('imapflow', () => {
   class FakeImapFlow {
-    /** What Exchange advertises: SASL OAuth *and* the plaintext-login block. */
+    /** What Exchange advertises: SASL OAuth, the plaintext-login block, and MOVE. */
     capabilities = new Map<string, boolean | number>([
       ['IMAP4rev1', true],
       ['AUTH=PLAIN', true],
       ['AUTH=XOAUTH2', true],
       ['SASL-IR', true],
       ['LOGINDISABLED', true],
+      ...(h.hasMove ? ([['MOVE', true]] as Array<[string, boolean]>) : []),
     ]);
-    /** No messages in these tests: sync only needs the empty-mailbox path. */
-    mailbox: { exists: number } | false = { exists: 0 };
+    /** Mailboxes hold `h.messageCount` messages (0 in most tests). */
+    get mailbox(): { exists: number } | false {
+      return { exists: h.messageCount };
+    }
 
     /**
      * Live watches keep the socket (auto-IDLE) and one-shot syncs do not. Only
@@ -62,12 +82,13 @@ vi.mock('imapflow', () => {
       }
     }
 
-    async list(): Promise<Array<{ path: string }>> {
-      return [{ path: 'INBOX' }, { path: 'Sent' }, { path: 'Sent/Sub Folder' }];
+    async list(): Promise<Array<{ path: string; specialUse?: string }>> {
+      return h.mailboxes;
     }
 
-    async getMailboxLock(): Promise<{ release(): void }> {
-      return { release: () => {} };
+    async getMailboxLock(path: string): Promise<{ release(): void }> {
+      h.messageActions.push(`lock:${path}`);
+      return { release: () => h.messageActions.push(`release:${path}`) };
     }
 
     /** Live watching selects a mailbox and subscribes to change events. */
@@ -80,8 +101,51 @@ vi.mock('imapflow', () => {
       /* the watcher's exists/close/error handlers are never fired by the fake */
     }
 
-    async *fetch(): AsyncIterable<never> {
-      /* nothing to stream */
+    /**
+     * Stream the mailbox contents: `h.messageCount` copies of `h.mailboxSource`,
+     * flagged `\Seen` so the stored `read` state can be asserted.
+     */
+    async *fetch(): AsyncIterable<{ uid: number; source: Buffer; flags: Set<string>; internalDate: Date }> {
+      if (!h.mailboxSource || h.messageCount === 0) return;
+      for (let uid = 1; uid <= h.messageCount; uid++) {
+        yield {
+          uid,
+          source: h.mailboxSource,
+          flags: new Set(['\\Seen']),
+          internalDate: new Date('2024-01-15T12:00:00.000Z'),
+        };
+      }
+    }
+    // ── Message actions (see imapActions.ts) ──
+
+    async fetchOne(uid: number): Promise<{ uid: number; source: Buffer } | false> {
+      h.messageActions.push(`fetch:${uid}`);
+      return h.fetchedSource ? { uid, source: h.fetchedSource } : false;
+    }
+
+    async messageFlagsAdd(uid: number, flags: string[]): Promise<boolean> {
+      h.messageActions.push(`add:${uid}:${flags.join(',')}`);
+      return true;
+    }
+
+    async messageFlagsRemove(uid: number, flags: string[]): Promise<boolean> {
+      h.messageActions.push(`remove:${uid}:${flags.join(',')}`);
+      return true;
+    }
+
+    async messageMove(uid: number, destination: string): Promise<boolean> {
+      h.messageActions.push(`move:${uid}:${destination}`);
+      return true;
+    }
+
+    async messageCopy(uid: number, destination: string): Promise<boolean> {
+      h.messageActions.push(`copy:${uid}:${destination}`);
+      return true;
+    }
+
+    async messageDelete(uid: number): Promise<boolean> {
+      h.messageActions.push(`delete:${uid}`);
+      return true;
     }
 
     async logout(): Promise<void> {}
@@ -119,6 +183,7 @@ vi.mock('nodemailer', () => ({
 
 const { createInboxRouter } = await import('../routes/api/inbox.js');
 const { stopAllAccountSync } = await import('../services/email/imapWatcher.js');
+const { dbOperations } = await import('../db/index.js');
 
 /**
  * Live watches from an earlier test must not leak into the next one: they would
@@ -226,8 +291,10 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
       .expect(200);
 
     expect(res.body.data.success).toBe(true);
-    expect(res.body.data.imap.folders).toEqual(expect.arrayContaining(['INBOX', 'Sent']));
-    expect(res.body.data.imap.folders).toContain('Sent/Sub Folder');
+    // The hierarchy as the server names it, roles included.
+    expect(res.body.data.imap.folders).toEqual(
+      expect.arrayContaining(['INBOX', 'Sent Items', 'Archive', 'Deleted Items'])
+    );
     expect(res.body.data.smtp).toBeNull();
   });
 
@@ -321,6 +388,269 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 });
 
+
+describe('Inbox message actions (read, star, move, attachments)', () => {
+  let accountId = '';
+
+  /** A MIME message with one text attachment, as `fetchOne` would return it. */
+  const mimeWithAttachment = () =>
+    Buffer.from(
+      [
+        'From: Alice <alice@example.com>',
+        'To: brandon@contoso.com',
+        'Subject: Report',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="BOUND"',
+        '',
+        '--BOUND',
+        'Content-Type: text/plain; charset="utf-8"',
+        '',
+        'See attached.',
+        '--BOUND',
+        'Content-Type: text/plain; name="notes.txt"',
+        'Content-Disposition: attachment; filename="notes.txt"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        Buffer.from('hello attachment').toString('base64'),
+        '--BOUND--',
+        '',
+      ].join('\r\n')
+    );
+
+  beforeEach(async () => {
+    h.imapMode = 'success';
+    h.messageActions = [];
+    h.fetchedSource = null;
+
+    const created = await request(app)
+      .post('/api/inbox/accounts')
+      .send({ ...outlookAccount, label: 'Actions' })
+      .expect(201);
+    accountId = created.body.data.id;
+
+    // One message, stored the way a sync would have stored it.
+    dbOperations.setCollection('inboxMessages', [
+      {
+        id: 'msg-1',
+        accountId,
+        provider: 'outlook',
+        folder: 'inbox',
+        from: 'Alice <alice@example.com>',
+        subject: 'Quarterly report',
+        snippet: 'Numbers attached',
+        body: 'Numbers attached',
+        read: false,
+        starred: false,
+        flagged: false,
+        answered: false,
+        providerMessageId: '<msg-1@example.com>',
+        providerUid: '7',
+        providerFolder: 'INBOX',
+        attachments: [{ filename: 'notes.txt', size: 16, mimeType: 'text/plain', inline: false }],
+        createdAt: '2024-01-15T12:00:00.000Z',
+        updatedAt: '2024-01-15T12:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('marks a message read on the server, not only in the local copy', async () => {
+    const res = await request(app).post('/api/inbox/messages/msg-1/read').send({ read: true }).expect(200);
+
+    expect(res.body.data.read).toBe(true);
+    expect(res.body.data.mailbox).toEqual({ applied: true });
+    // The flag went to the mailbox the message came from.
+    expect(h.messageActions).toContain('lock:INBOX');
+    expect(h.messageActions).toContain('add:7:\\Seen');
+    expect(h.messageActions).toContain('release:INBOX');
+  });
+
+  it('un-reads a message by clearing the flag', async () => {
+    await request(app).post('/api/inbox/messages/msg-1/read').send({ read: false }).expect(200);
+
+    expect(h.messageActions).toContain('remove:7:\\Seen');
+  });
+
+  it('stars a message as the IMAP `Flagged` flag', async () => {
+    const res = await request(app).post('/api/inbox/messages/msg-1/star').send({ starred: true }).expect(200);
+
+    expect(res.body.data.starred).toBe(true);
+    // `starred` and `flagged` are one flag: both must move, or the next sync
+    // would put the star back the way the server has it.
+    expect(res.body.data.flagged).toBe(true);
+    expect(h.messageActions).toContain('add:7:\\Flagged');
+  });
+
+  it('moves a message into the mailbox that maps to the folder', async () => {
+    const res = await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'archive' }).expect(200);
+
+    expect(res.body.data.folder).toBe('archive');
+    expect(res.body.data.mailbox).toMatchObject({ applied: true, destinationPath: 'Archive' });
+    // Remembered, so the next star/move addresses the mailbox it now lives in.
+    expect(res.body.data.providerFolder).toBe('Archive');
+    expect(h.messageActions).toContain('move:7:Archive');
+  });
+
+  it('falls back to copy-then-delete when the server has no MOVE extension', async () => {
+    h.hasMove = false;
+
+    const res = await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'trash' }).expect(200);
+
+    expect(res.body.data.mailbox).toMatchObject({ applied: true, destinationPath: 'Deleted Items' });
+    expect(h.messageActions).toContain('copy:7:Deleted Items');
+    expect(h.messageActions).toContain('delete:7');
+    expect(h.messageActions).not.toContain('move:7:Deleted Items');
+  });
+
+  it('refuses to "move" a message to the starred folder', async () => {
+    await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'starred' }).expect(400);
+    expect(h.messageActions).toEqual([]);
+  });
+
+  it('syncs every mailbox worth having and stores the real provider and folder', async () => {
+    h.imapMode = 'success';
+    h.messageCount = 1;
+    h.mailboxSource = Buffer.from(
+      [
+        'From: Alice <alice@example.com>',
+        'To: brandon@contoso.com',
+        'Subject: Synced message',
+        'Message-ID: <synced-1@example.com>',
+        'Date: Mon, 15 Jan 2024 12:00:00 +0000',
+        'Content-Type: text/plain; charset="utf-8"',
+        '',
+        'Body text',
+        '',
+      ].join('\r\n')
+    );
+
+    const created = await request(app)
+      .post('/api/inbox/accounts')
+      .send({ ...outlookAccount, label: 'Multi folder' })
+      .expect(201);
+    const syncedId = created.body.data.id as string;
+
+    const result = await request(app).post(`/api/inbox/accounts/${syncedId}/sync`).expect(200);
+
+    // Inbox first, then the special folders under the names this server uses.
+    expect(result.body.data.folders).toEqual(['INBOX', 'Sent Items', 'Archive', 'Deleted Items']);
+    expect(result.body.data.added).toBe(1);
+
+    const stored = (await request(app).get(`/api/inbox/messages?accountId=${syncedId}`).expect(200)).body.data;
+    // The same message is in every mailbox the fake serves, and it must be
+    // stored once — under the real provider, not the legacy 'email' placeholder.
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      provider: 'outlook',
+      folder: 'inbox',
+      providerFolder: 'INBOX',
+      read: true,
+      starred: false,
+      providerMessageId: '<synced-1@example.com>',
+    });
+  });
+
+  it('filters the Starred view by flag, since Outlook has no Starred mailbox', async () => {
+    h.imapMode = 'success';
+    const created = await request(app)
+      .post('/api/inbox/accounts')
+      .send({ ...outlookAccount, label: 'Flags' })
+      .expect(201);
+    const flaggedId = created.body.data.id as string;
+
+    dbOperations.setCollection('inboxMessages', [
+      { id: 'flag-1', accountId: flaggedId, folder: 'inbox', starred: true, read: false, createdAt: '2024-01-02T00:00:00.000Z' },
+      { id: 'flag-2', accountId: flaggedId, folder: 'inbox', starred: false, read: false, createdAt: '2024-01-01T00:00:00.000Z' },
+    ]);
+
+    const starred = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&folder=starred`).expect(200)).body.data;
+    expect(starred.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
+
+    const unread = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&unread=true`).expect(200)).body.data;
+    expect(unread.map((m: { id: string }) => m.id)).toEqual(['flag-1', 'flag-2']);
+
+    const limited = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&limit=1`).expect(200)).body.data;
+    expect(limited.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
+  });
+
+  it('reports an unknown message instead of pretending it worked', async () => {
+    await request(app).post('/api/inbox/messages/nope/read').send({ read: true }).expect(404);
+    await request(app).post('/api/inbox/messages/nope/move').send({ folder: 'trash' }).expect(404);
+  });
+
+  it('downloads an attachment by re-fetching the message from the mailbox', async () => {
+    h.fetchedSource = mimeWithAttachment();
+
+    const res = await request(app).get('/api/inbox/messages/msg-1/attachments/0').expect(200);
+
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.headers['content-disposition']).toContain('notes.txt');
+    expect(res.text).toBe('hello attachment');
+    expect(h.messageActions).toContain('fetch:7');
+  });
+
+  it('explains why an attachment cannot be downloaded', async () => {
+    // The message is gone from the server…
+    const gone = await request(app).get('/api/inbox/messages/msg-1/attachments/0').expect(404);
+    expect(gone.body.error).toMatch(/no longer on the server/);
+
+    // …or simply has no such attachment.
+    h.fetchedSource = mimeWithAttachment();
+    const missing = await request(app).get('/api/inbox/messages/msg-1/attachments/5').expect(404);
+    expect(missing.body.error).toMatch(/no attachment #6/);
+  });
+});
+
+describe('Scheduled email management', () => {
+  let accountId = '';
+
+  beforeEach(async () => {
+    h.imapMode = 'success';
+    const created = await request(app)
+      .post('/api/inbox/accounts')
+      .send({ ...outlookAccount, label: 'Scheduler' })
+      .expect(201);
+    accountId = created.body.data.id as string;
+  });
+
+  it('queues, reschedules and cancels a scheduled email', async () => {
+    const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
+    const created = await request(app)
+      .post('/api/inbox/schedule')
+      .send({ accountId, scheduledAt, to: ['alice@example.com'], subject: 'Later', body: 'Body' })
+      .expect(201);
+    const scheduledId = created.body.data.id as string;
+    expect(created.body.data.status).toBe('pending');
+
+    const later = new Date(Date.now() + 7_200_000).toISOString();
+    const updated = await request(app)
+      .put(`/api/inbox/scheduled/${scheduledId}`)
+      .send({ scheduledAt: later, subject: 'Later still' })
+      .expect(200);
+
+    expect(updated.body.data.scheduledAt).toBe(later);
+    // The compose request is merged, not replaced, so the recipients survive.
+    expect(updated.body.data.composeRequest.subject).toBe('Later still');
+    expect(updated.body.data.composeRequest.to).toEqual(['alice@example.com']);
+
+    await request(app).delete(`/api/inbox/scheduled/${scheduledId}`).expect(200);
+    const listed = await request(app).get('/api/inbox/scheduled').expect(200);
+    expect(listed.body.data).toEqual([]);
+  });
+
+  it('rejects a reschedule with no usable time, and an unknown id', async () => {
+    const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
+    const created = await request(app)
+      .post('/api/inbox/schedule')
+      .send({ accountId, scheduledAt, to: ['alice@example.com'], subject: 'Later', body: 'Body' })
+      .expect(201);
+
+    await request(app)
+      .put(`/api/inbox/scheduled/${created.body.data.id}`)
+      .send({ scheduledAt: 'not-a-date' })
+      .expect(400);
+    await request(app).put('/api/inbox/scheduled/nope').send({ scheduledAt }).expect(404);
+  });
+});
 
 describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   const jsonResponse = (payload: unknown, status = 200) =>

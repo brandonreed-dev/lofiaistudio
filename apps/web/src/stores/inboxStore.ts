@@ -1,12 +1,11 @@
 import { create } from 'zustand';
 import { isEmailProvider } from '@lofiaistudio/shared';
-import type { InboxAccount, InboxMessage, InboxFolder, InboxSummary, EmailAccountConfig, EmailConnectionTestResult, EmailOAuthDeviceCodeChallenge, EmailOAuthDeviceCodePollResult, EmailOAuthProviderId, EmailOAuthTenant, EmailWatchStatus, ComposeEmailRequest, ScheduledEmail, EmailAISummary, EmailClassification, SmartReplyOption, WritingStyle, EmailThreadTurn } from '@lofiaistudio/shared';
+import type { InboxMessage, InboxFolder, InboxSummary, EmailAccountConfig, EmailConnectionTestResult, EmailOAuthDeviceCodeChallenge, EmailOAuthDeviceCodePollResult, EmailOAuthProviderId, EmailOAuthTenant, EmailWatchStatus, ComposeEmailRequest, ScheduledEmail, EmailAISummary, EmailClassification, SmartReplyOption, WritingStyle, EmailThreadTurn } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 type InboxMessageMap = Record<string, InboxMessage[]>;
 
 interface InboxState {
-  accounts: InboxAccount[];
   emailAccounts: EmailAccountConfig[];
   messages: InboxMessageMap;
   selectedAccountId: string | null;
@@ -18,8 +17,9 @@ interface InboxState {
   syncStatus: Record<string, { syncing: boolean; lastResult?: string }>;
   /** Live-sync (IMAP IDLE) state per account, keyed by account id. */
   watchStatus: Record<string, EmailWatchStatus>;
+  /** Why the last AI request failed, so the panel can say so out loud. */
+  aiError: string | null;
 
-  loadAccounts: () => Promise<void>;
   loadMessages: (accountId?: string, folder?: InboxFolder) => Promise<void>;
   setSelectedAccount: (accountId: string | null) => void;
   setFolder: (folder: InboxFolder) => void;
@@ -45,6 +45,8 @@ interface InboxState {
   sendEmail: (request: ComposeEmailRequest) => Promise<{ success: boolean; error?: string }>;
   scheduleEmail: (accountId: string, request: ComposeEmailRequest, scheduledAt: string) => Promise<void>;
   loadScheduledEmails: () => Promise<void>;
+  /** Change the time (or wording) of a queued email that has not gone out. */
+  updateScheduledEmail: (id: string, updates: { scheduledAt?: string; subject?: string; body?: string }) => Promise<void>;
   cancelScheduledEmail: (id: string) => Promise<void>;
   // AI actions
   summarizeMessage: (messageId: string) => Promise<EmailAISummary | null>;
@@ -61,7 +63,6 @@ interface InboxState {
 }
 
 export const useInboxStore = create<InboxState>((set, get) => ({
-  accounts: [],
   emailAccounts: [],
   messages: {},
   selectedAccountId: null,
@@ -75,16 +76,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   aiSummaries: {},
   aiReplies: {},
   aiTags: {},
-
-  loadAccounts: async () => {
-    set({ isLoading: true });
-    try {
-      const accounts = await api<InboxAccount[]>('/api/inbox/accounts');
-      set({ accounts, isLoading: false });
-    } catch {
-      set({ isLoading: false });
-    }
-  },
+  aiError: null,
 
   loadMessages: async (accountId, folder) => {
     set({ isLoading: true });
@@ -93,6 +85,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       const targetFolder = folder ?? get().folder;
       const qs = new URLSearchParams();
       if (targetAccount) qs.set('accountId', targetAccount);
+      // The Starred tab is served as a flag query by the server (there is no
+      // Starred mailbox on most servers), so the folder is sent as-is.
       qs.set('folder', targetFolder);
       const messages = await api<InboxMessage[]>(`/api/inbox/messages?${qs.toString()}`);
       const key = targetAccount ?? 'all';
@@ -296,7 +290,12 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     }
   },
 
-    cancelScheduledEmail: async (id) => {
+  updateScheduledEmail: async (id, updates) => {
+    await api(`/api/inbox/scheduled/${id}`, { method: 'PUT', body: JSON.stringify(updates) });
+    await get().loadScheduledEmails();
+  },
+
+  cancelScheduledEmail: async (id) => {
     await api(`/api/inbox/scheduled/${id}`, { method: 'DELETE' });
     await get().loadScheduledEmails();
   },
@@ -306,9 +305,12 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   summarizeMessage: async (messageId) => {
     try {
       const summary = await api<EmailAISummary>(`/api/inbox/messages/${messageId}/summarize`, { method: 'POST' });
-      set((state) => ({ aiSummaries: { ...state.aiSummaries, [messageId]: summary } }));
+      set((state) => ({ aiSummaries: { ...state.aiSummaries, [messageId]: summary }, aiError: null }));
       return summary;
-    } catch {
+    } catch (err) {
+      // Reported instead of swallowed: a silent `null` made "no model is
+      // configured" look exactly like an empty summary.
+      set({ aiError: (err as Error).message || 'The AI request failed.' });
       return null;
     }
   },
@@ -319,9 +321,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         method: 'POST',
         body: JSON.stringify({ style }),
       });
-      set((state) => ({ aiReplies: { ...state.aiReplies, [messageId]: replies } }));
+      set((state) => ({ aiReplies: { ...state.aiReplies, [messageId]: replies }, aiError: null }));
       return replies;
-    } catch {
+    } catch (err) {
+      set({ aiError: (err as Error).message || 'The AI request failed.' });
       return [];
     }
   },
@@ -329,9 +332,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   classifyMessage: async (messageId) => {
     try {
       const classification = await api<EmailClassification>(`/api/inbox/messages/${messageId}/classify`, { method: 'POST' });
-      set((state) => ({ aiTags: { ...state.aiTags, [messageId]: classification } }));
+      set((state) => ({ aiTags: { ...state.aiTags, [messageId]: classification }, aiError: null }));
       return classification;
-    } catch {
+    } catch (err) {
+      set({ aiError: (err as Error).message || 'The AI request failed.' });
       return null;
     }
   },
@@ -345,11 +349,17 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   translateMessage: async (messageId, targetLanguage) => {
-    const result = await api<{ translated: string }>(`/api/inbox/messages/${messageId}/translate`, {
-      method: 'POST',
-      body: JSON.stringify({ targetLanguage }),
-    });
-    return result.translated || '';
+    try {
+      const result = await api<{ translated: string }>(`/api/inbox/messages/${messageId}/translate`, {
+        method: 'POST',
+        body: JSON.stringify({ targetLanguage }),
+      });
+      set({ aiError: null });
+      return result.translated || '';
+    } catch (err) {
+      set({ aiError: (err as Error).message || 'The AI request failed.' });
+      return '';
+    }
   },
 
   parseThread: async (messageId) => {

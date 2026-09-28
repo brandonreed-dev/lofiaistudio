@@ -162,6 +162,14 @@ export interface InboxMessage {
   }>;
   providerMessageId?: string;
   providerUid?: string;
+  /** Mailbox the message was fetched from, so flag/move actions can address it exactly. */
+  providerFolder?: string;
+  /**
+   * Last sync pass that saw this message in `providerFolder`. Used to tell a
+   * message that lives in two mailboxes (Sent + Inbox) from one that has been
+   * moved out of the folder it was last filed under.
+   */
+  lastSeenAt?: string;
   // AI features
   aiSummary?: string;
   aiTags?: string[];

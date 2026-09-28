@@ -2,7 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EmailAccountModal } from './EmailAccountModal';
 import { EMAIL_AUTH_GUIDANCE } from '@lofiaistudio/shared';
-import type { EmailConnectionTestResult } from '@lofiaistudio/shared';
+import type { EmailAccountConfig, EmailConnectionTestResult } from '@lofiaistudio/shared';
 
 /**
  * Harness for the account modal.
@@ -60,6 +60,40 @@ vi.mock('@/stores/inboxStore', () => {
 });
 
 const renderModal = () => render(<EmailAccountModal isOpen onClose={h.onClose} onSave={h.onSave} />);
+
+/** The same form, opened on an account that already exists. */
+const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccountConfig => ({
+  id: 'acc-1',
+  provider: 'outlook',
+  label: 'Work Mail',
+  email: 'brandon@contoso.com',
+  imapHost: 'outlook.office365.com',
+  imapPort: 993,
+  imapSecurity: 'ssl',
+  imapUsername: 'brandon@contoso.com',
+  smtpHost: 'smtp.office365.com',
+  smtpPort: 587,
+  smtpSecurity: 'starttls',
+  smtpUsername: 'brandon@contoso.com',
+  authMethod: 'oauth2',
+  oauthProvider: 'microsoft',
+  oauthClientId: 'client-1',
+  oauthRefreshToken: 'refresh-1',
+  status: 'connected',
+  createdAt: '2024-01-15T12:00:00.000Z',
+  updatedAt: '2024-01-15T12:00:00.000Z',
+  ...overrides,
+});
+
+const renderEditModal = (overrides: Partial<EmailAccountConfig> = {}) =>
+  render(
+    <EmailAccountModal
+      isOpen
+      initialConfig={outlookAccount(overrides)}
+      onClose={h.onClose}
+      onSave={h.onSave}
+    />
+  );
 
 const imapHostInput = () => screen.getByPlaceholderText('imap.example.com') as HTMLInputElement;
 const emailInput = () => screen.getByPlaceholderText('you@example.com') as HTMLInputElement;
@@ -442,6 +476,39 @@ describe('Modern Auth (Microsoft) sign-in', () => {
     // The segment does not exist at all — there is nothing to click, disabled or not.
     expect(screen.queryByTestId('auth-mode-password')).toBeNull();
     expect(screen.queryByPlaceholderText('App password')).toBeNull();
+    expect(screen.getByTestId('oauth-sign-in')).toBeTruthy();
+  });
+});
+
+describe('EmailAccountModal editing an existing account', () => {
+  const saveChangesButton = () => screen.getByText('Save Changes').closest('button') as HTMLButtonElement;
+
+  it('lets the account be edited without signing in again', () => {
+    renderEditModal();
+
+    expect(screen.getByRole('heading', { name: 'Edit Email Account' })).toBeTruthy();
+    // The tokens are already stored server-side, so a fresh sign-in is not
+    // required just to rename the account or change its interval.
+    expect(saveChangesButton().disabled).toBe(false);
+    expect(screen.queryByTestId('needs-auth-banner')).toBeNull();
+    expect((screen.getByDisplayValue('outlook.office365.com') as HTMLInputElement).value).toBe('outlook.office365.com');
+  });
+
+  it('saves the edit through the same callback, with no sign-in session attached', () => {
+    renderEditModal();
+
+    fireEvent.click(saveChangesButton());
+
+    const [savedConfig, sessionId] = h.onSave.mock.calls[0] as [Record<string, unknown>, string | undefined];
+    expect(savedConfig.id).toBe('acc-1');
+    expect(sessionId).toBeUndefined();
+    expect(h.onClose).toHaveBeenCalled();
+  });
+
+  it('explains that a refused sign-in has to be repaired, not just re-saved', () => {
+    renderEditModal({ status: 'needs_auth', lastError: 'The saved sign-in is no longer valid.' });
+
+    expect(screen.getByTestId('needs-auth-banner').textContent).toContain('The saved sign-in is no longer valid.');
     expect(screen.getByTestId('oauth-sign-in')).toBeTruthy();
   });
 });

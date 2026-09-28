@@ -169,6 +169,38 @@ export function accountStatusMeta(
   };
 }
 
+// ── Scheduled mail ──
+
+/**
+ * The queued emails worth showing: pending only, soonest first. Sent and failed
+ * ones are history — the panel counts them, it does not offer to edit them.
+ */
+export function pendingScheduledEmails<T extends { status: string; scheduledAt: string }>(emails: T[]): T[] {
+  return emails
+    .filter((email) => email.status === 'pending')
+    .sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1));
+}
+
+/**
+ * Row subtitle for a queued email: when it goes out, and how far away that is —
+ * "in 2 minutes" is far more useful than an ISO timestamp.
+ */
+export function describeScheduledEmail(
+  email: { scheduledAt: string; status?: string; error?: string },
+  now: Date = new Date()
+): string {
+  const when = new Date(email.scheduledAt);
+  if (Number.isNaN(when.getTime())) return 'Unknown send time';
+
+  const minutes = Math.round((when.getTime() - now.getTime()) / 60_000);
+  const relative =
+    minutes <= 0 ? 'any moment' : minutes < 60 ? `in ${minutes} min` : minutes < 1440 ? `in ${Math.round(minutes / 60)} h` : `in ${Math.round(minutes / 1440)} d`;
+
+  const label = `${when.toLocaleString()} (${relative})`;
+  if (email.status === 'failed') return `${label} — failed: ${email.error ?? 'unknown error'}`;
+  return label;
+}
+
 // ── Keyboard ──
 
 /** True when a keystroke belongs to a text field rather than the panel. */

@@ -1,8 +1,21 @@
 # Panel Refactor Pattern
 
-The Audio, Text, Image, Video, and Model3D panels were refactored away from
+The Audio, Text, Image, Video, Model3D and Inbox panels were refactored away from
 a "god hook + prop drilling" structure. This is the repeatable recipe used
 across the panel set.
+
+## Worked example: the Inbox
+
+`InboxPanel.tsx` was 557 lines that did everything — accounts, folders, the
+message list, the reading pane, scheduled mail, the compose modal and the AI
+buttons. It is now a ~240-line orchestrator and four focused parts:
+`parts/AccountRail.tsx` (accounts, live badge, edit/repair/delete),
+`parts/MessageList.tsx` (search + rows, which owns the "load messages for this
+account/folder" effect), `parts/MessageDetail.tsx` (the reading pane and its
+actions) and `parts/ScheduledEmails.tsx` (queued mail), plus
+`hooks/useInboxHotkeys.ts` for the keydown table. The only state left at the root
+is what is genuinely cross-component: the selected message, the two modals, and
+the folder/account selection the parts read from the store.
 
 ## The problem
 

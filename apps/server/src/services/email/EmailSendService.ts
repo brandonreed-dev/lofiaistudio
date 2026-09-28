@@ -82,6 +82,35 @@ class EmailSendService {
   }
 
   /**
+   * Change the wording or the send time of an email that has not gone out yet.
+   *
+   * Returns `null` for an unknown id and for anything already sent or failed —
+   * a queued message is the only one it makes sense to edit.
+   */
+  updateScheduledEmail(
+    scheduledId: string,
+    updates: { scheduledAt?: string; composeRequest?: ComposeEmailRequest }
+  ): ScheduledEmail | null {
+    const scheduledEmails = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails' as CollectionName);
+    const index = scheduledEmails.findIndex((e: Record<string, unknown>) => e.id === scheduledId);
+    if (index === -1) return null;
+
+    const existing = scheduledEmails[index] as unknown as ScheduledEmail;
+    if (existing.status !== 'pending') return null;
+
+    const updated: ScheduledEmail = {
+      ...existing,
+      ...updates,
+      composeRequest: updates.composeRequest
+        ? { ...existing.composeRequest, ...updates.composeRequest }
+        : existing.composeRequest,
+    };
+    scheduledEmails[index] = updated as unknown as Record<string, unknown>;
+    dbOperations.setCollection('scheduledEmails' as CollectionName, dbOperations.getCollection('scheduledEmails' as CollectionName));
+    return updated;
+  }
+
+  /**
    * Cancel a scheduled email.
    */
   cancelScheduledEmail(scheduledId: string): boolean {

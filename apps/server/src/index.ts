@@ -2,6 +2,7 @@ import { createServer } from 'http';
 import { createApp } from './app.js';
 import { createWebSocketServer } from './websocket/index.js';
 import { startTaskScheduler } from './scheduler/index.js';
+import { startEmailScheduler } from './scheduler/emailScheduler.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
 import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
 
@@ -19,6 +20,8 @@ createWebSocketServer(server, adapterRegistry, PORT, getCloudAdapterRegistry());
 
 // Start task scheduler
 const stopScheduler = startTaskScheduler(PORT);
+// Send "Send later" email when its time comes.
+const stopEmailScheduler = startEmailScheduler();
 
 // Start server
 server.listen(PORT, () => {
@@ -45,6 +48,7 @@ function shutdown(signal: string) {
   console.log(`${signal} received, shutting down gracefully...`);
   stopAllAccountSync();
   stopScheduler();
+  stopEmailScheduler();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);

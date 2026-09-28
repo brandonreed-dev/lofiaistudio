@@ -1,12 +1,15 @@
+import type { ScheduledEmail } from '@lofiaistudio/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PROVIDER_META,
   FOLDER_META,
   FOLDER_ORDER,
   accountStatusMeta,
+  describeScheduledEmail,
   filterMessages,
   isEditableTarget,
   messageTags,
+  pendingScheduledEmails,
   resolveProviderMeta,
   unreadCount,
   unreadForAccount,
@@ -175,6 +178,55 @@ describe('isEditableTarget', () => {
     const host = document.createElement('div');
     Object.defineProperty(host, 'isContentEditable', { value: true });
     expect(isEditableTarget(host)).toBe(true);
+  });
+});
+
+/** Build a scheduled email without spelling out every field. */
+const scheduledEmail = (overrides: Partial<ScheduledEmail> = {}): ScheduledEmail => ({
+  id: 'sched-1',
+  accountId: 'acc-outlook',
+  composeRequest: { accountId: 'acc-outlook', to: ['alice@example.com'], subject: 'Later', body: 'Body' },
+  scheduledAt: new Date(Date.now() + 60_000).toISOString(),
+  status: 'pending',
+  createdAt: new Date().toISOString(),
+  ...overrides,
+});
+
+describe('pendingScheduledEmails', () => {
+  it('keeps only queued mail, soonest first', () => {
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    const later = new Date(Date.now() + 600_000).toISOString();
+    const queued = pendingScheduledEmails([
+      scheduledEmail({ id: 'later', scheduledAt: later }),
+      scheduledEmail({ id: 'sent', status: 'sent' }),
+      scheduledEmail({ id: 'soon', scheduledAt: soon }),
+      scheduledEmail({ id: 'failed', status: 'failed' }),
+    ]);
+
+    expect(queued.map((email) => email.id)).toEqual(['soon', 'later']);
+  });
+});
+
+describe('describeScheduledEmail', () => {
+  it('says how far away the send time is', () => {
+    const now = new Date('2024-01-15T12:00:00.000Z');
+
+    expect(describeScheduledEmail({ scheduledAt: '2024-01-15T12:30:00.000Z' }, now)).toContain('in 30 min');
+    expect(describeScheduledEmail({ scheduledAt: '2024-01-15T15:00:00.000Z' }, now)).toContain('in 3 h');
+    expect(describeScheduledEmail({ scheduledAt: '2024-01-17T12:00:00.000Z' }, now)).toContain('in 2 d');
+  });
+
+  it('describes a time that has already passed as imminent', () => {
+    const now = new Date('2024-01-15T12:00:00.000Z');
+
+    expect(describeScheduledEmail({ scheduledAt: '2024-01-15T11:59:00.000Z' }, now)).toContain('any moment');
+  });
+
+  it('includes the failure when the send failed, and copes with a bad date', () => {
+    const failed = describeScheduledEmail({ scheduledAt: '2024-01-15T12:30:00.000Z', status: 'failed', error: 'SMTP said no' });
+    expect(failed).toContain('failed: SMTP said no');
+
+    expect(describeScheduledEmail({ scheduledAt: 'not-a-date' })).toBe('Unknown send time');
   });
 });
 

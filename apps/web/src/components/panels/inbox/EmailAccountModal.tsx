@@ -95,11 +95,18 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
   const selectedOption = signInOptions.find((option) => option.method === requestedMethod) ?? signInOptions[0]!;
   const authMode = selectedOption.method;
   const usesOAuth = authMode === 'oauth2';
-  const signedIn = usesOAuth && Boolean(oauthSessionId);
+  /**
+   * Editing an account that was already saved: its tokens live on the server, so
+   * a fresh sign-in is only needed to *replace* them (repairing a refused
+   * sign-in, or switching mailbox) — not to change a label.
+   */
+  const isEditing = Boolean(initialConfig?.id);
+  const hasStoredSignIn = isEditing && initialConfig?.authMethod === 'oauth2' && Boolean(initialConfig?.oauthRefreshToken || initialConfig?.oauthAccessToken);
+  const signedIn = usesOAuth && (Boolean(oauthSessionId) || hasStoredSignIn);
   // A completed sign-in knows the mailbox address even if the user never typed it.
   const effectiveEmail = config.email || oauthSignedInEmail || '';
   const canTest = Boolean(config.imapHost) && Boolean(effectiveEmail) && (!usesOAuth || signedIn);
-  const canSave = canTest && Boolean(config.smtpHost);
+  const canSave = canTest && (isEditing || Boolean(config.smtpHost));
 
   const blockedReason = canTest
     ? undefined
@@ -195,9 +202,19 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
       <div className="bg-[var(--bg-2)] border border-[var(--border-c)] rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
-          <div className="flex items-center gap-2"><Mail size={18} /><h2 className="text-base font-semibold">Connect Email Account</h2></div>
+          <div className="flex items-center gap-2">
+            <Mail size={18} />
+            <h2 className="text-base font-semibold">
+              {isEditing ? 'Edit Email Account' : 'Connect Email Account'}
+            </h2>
+          </div>
           <button onClick={onClose} className="p-1 hover:bg-[var(--bg-3)] rounded"><X size={18} /></button>
         </div>
+        {initialConfig?.status === 'needs_auth' && (
+          <div className="p-3 mx-4 mt-4 rounded border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-300" data-testid="needs-auth-banner">
+            {initialConfig.lastError ?? 'This account needs a new sign-in.'} Sign in again below to repair it.
+          </div>
+        )}
         <div className="p-4 border-b border-[var(--border-c)]">
           <label className={lb}>Quick Setup</label>
           <div className="flex flex-wrap gap-2">
@@ -445,7 +462,9 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
           </div>
           <div className="flex gap-2 shrink-0">
             <button onClick={onClose} className="orch-btn ghost text-xs">Cancel</button>
-            <button onClick={handleSave} disabled={!canSave} className="orch-btn primary text-xs">Save Account</button>
+            <button onClick={handleSave} disabled={!canSave} className="orch-btn primary text-xs">
+              {isEditing ? 'Save Changes' : 'Save Account'}
+            </button>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InboxPanel } from './InboxPanel';
-import type { EmailAccountConfig, EmailClassification, EmailWatchStatus, InboxAccount, InboxMessage, InboxSummary, ScheduledEmail } from '@lofiaistudio/shared';
+import type { EmailAccountConfig, EmailClassification, EmailWatchStatus, InboxMessage, InboxSummary, ScheduledEmail } from '@lofiaistudio/shared';
 
 /**
  * Harness for the Inbox panel.
@@ -13,7 +13,6 @@ import type { EmailAccountConfig, EmailClassification, EmailWatchStatus, InboxAc
  */
 const h = vi.hoisted(() => {
   const store = {
-    accounts: [] as InboxAccount[],
     emailAccounts: [] as EmailAccountConfig[],
     messages: {} as Record<string, InboxMessage[]>,
     selectedAccountId: null as string | null,
@@ -23,9 +22,9 @@ const h = vi.hoisted(() => {
     summary: null as InboxSummary | null,
     syncStatus: {} as Record<string, { syncing: boolean; lastResult?: string }>,
     watchStatus: {} as Record<string, EmailWatchStatus>,
+    aiError: null as string | null,
     scheduledEmails: [] as ScheduledEmail[],
     aiTags: {} as Record<string, EmailClassification>,
-    loadAccounts: vi.fn(async () => {}),
     loadMessages: vi.fn(async () => {}),
     loadEmailAccounts: vi.fn(async () => {}),
     saveEmailAccount: vi.fn(async () => {}),
@@ -44,13 +43,21 @@ const h = vi.hoisted(() => {
     moveMessage: vi.fn(async () => {}),
     loadSummary: vi.fn(async () => {}),
     loadWatchStatus: vi.fn(async () => {}),
+    updateScheduledEmail: vi.fn(async () => {}),
+    classifyMessage: vi.fn(async () => null),
     summarizeMessage: vi.fn(async () => null),
     generateSmartReplies: vi.fn(async () => []),
     translateMessage: vi.fn(async () => ''),
     parseThread: vi.fn(async () => []),
     getCachedSummary: vi.fn(() => null),
   };
-  return { store, pushToast: vi.fn() };
+  return {
+    store,
+    pushToast: vi.fn(),
+    info: vi.fn(async () => {}),
+    prompt: vi.fn(async () => null as string | null),
+    confirm: vi.fn(async () => false),
+  };
 });
 
 vi.mock('@/stores/inboxStore', () => ({
@@ -66,7 +73,7 @@ vi.mock('@/stores/orchestrationStore', () => ({
 }));
 
 vi.mock('@/components/ui/dialog', () => ({
-  useAppDialog: () => ({ dialog: null, info: vi.fn(), prompt: vi.fn(), confirm: vi.fn() }),
+  useAppDialog: () => ({ dialog: null, info: h.info, prompt: h.prompt, confirm: h.confirm }),
 }));
 
 const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccountConfig => ({
@@ -220,6 +227,128 @@ describe('account rail', () => {
     render(<InboxPanel />);
 
     expect((screen.getByTitle('Sync') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('opens the same form for editing, prefilled with the account', () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Edit account'));
+
+    expect(screen.getByRole('heading', { name: 'Edit Email Account' })).toBeTruthy();
+    // The form opens with the saved account in it, not an empty one.
+    expect((screen.getByDisplayValue('outlook.office365.com') as HTMLInputElement).value).toBe('outlook.office365.com');
+  });
+
+  it('offers "sign in again" for an account whose sign-in was refused', () => {
+    h.store.emailAccounts = [outlookAccount({ status: 'needs_auth', authMethod: 'oauth2', lastError: 'Sign-in required' })];
+    render(<InboxPanel />);
+
+    // The rail names the repair action, and the form explains it.
+    expect(screen.getByTitle('Sign in again')).toBeTruthy();
+    fireEvent.click(screen.getByTitle('Sign in again'));
+    expect(screen.getByTestId('needs-auth-banner')).toBeTruthy();
+  });
+
+  it('asks before removing an account, and does nothing when refused', async () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Remove'));
+    await waitFor(() => expect(h.confirm).toHaveBeenCalled());
+
+    expect(h.store.deleteEmailAccount).not.toHaveBeenCalled();
+  });
+
+  it('removes the account once the removal is confirmed', async () => {
+    h.confirm.mockResolvedValueOnce(true);
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Remove'));
+
+    await waitFor(() => expect(h.store.deleteEmailAccount).toHaveBeenCalledWith('acc-outlook'));
+  });
+});
+
+describe('scheduled mail', () => {
+  const queued = (overrides: Partial<ScheduledEmail> = {}): ScheduledEmail => ({
+    id: 'sched-1',
+    accountId: 'acc-outlook',
+    composeRequest: { accountId: 'acc-outlook', to: ['alice@example.com'], subject: 'Weekly report', body: 'Body' },
+    scheduledAt: new Date(Date.now() + 3_600_000).toISOString(),
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  });
+
+  it('lists queued mail with its recipients and send time', () => {
+    h.store.scheduledEmails = [queued()];
+    render(<InboxPanel />);
+
+    expect(screen.getByText('Weekly report')).toBeTruthy();
+    expect(screen.getByText(/in 1 h/)).toBeTruthy();
+  });
+
+  it('reschedules a queued email from the prompt', async () => {
+    h.store.scheduledEmails = [queued()];
+    h.prompt.mockResolvedValueOnce('2030-01-01 09:00');
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Reschedule'));
+
+    await waitFor(() =>
+      expect(h.store.updateScheduledEmail).toHaveBeenCalledWith('sched-1', {
+        scheduledAt: new Date('2030-01-01T09:00').toISOString(),
+      })
+    );
+  });
+
+  it('refuses a reschedule it cannot parse', async () => {
+    h.store.scheduledEmails = [queued()];
+    h.prompt.mockResolvedValueOnce('sometime next week');
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByTitle('Reschedule'));
+
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith('That is not a valid date and time'));
+    expect(h.store.updateScheduledEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('reading pane actions', () => {
+  it('marks a read message unread again', async () => {
+    h.store.messages = { all: [inboxMessage({ read: true })] };
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    fireEvent.click(screen.getByTitle('Mark unread'));
+
+    await waitFor(() => expect(h.store.markRead).toHaveBeenCalledWith('msg-1', false));
+  });
+
+  it('tags a message on demand and reports what came back', async () => {
+    h.store.classifyMessage.mockResolvedValueOnce({
+      spam: false,
+      spamScore: 0,
+      urgency: 'high',
+      tags: ['invoice'],
+    });
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    fireEvent.click(screen.getByTitle('AI Tag this message'));
+
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('invoice')));
+  });
+
+  it('surfaces why an AI action failed instead of going quiet', async () => {
+    h.store.aiError = 'No text model is configured';
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    fireEvent.click(screen.getByTitle('AI Summarize'));
+
+    await waitFor(() =>
+      expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('No text model is configured'))
+    );
   });
 });
 
