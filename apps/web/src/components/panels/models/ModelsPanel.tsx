@@ -1,8 +1,10 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
+import { useAppDialog } from '@/components/ui/dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import { useModelStore, initDownloadEvents } from '@/stores';
-import type { CatalogFile, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
+import { Download, DownloadCloud, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { useModelStore, initDownloadEvents, repoFilesKey } from '@/stores';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import type { CatalogFile, CatalogModel, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
 
 type PanelTab = 'installed' | 'catalog' | 'downloads';
 
@@ -43,6 +45,16 @@ function statusChipClass(status: string): string {
 /** Runtimes compiled into the app — no external service needed. */
 const BUILTIN_RUNTIMES = new Set(['llama-cpp', 'transformers']);
 
+/**
+ * True when Studio owns the model's weights on disk
+ * (`~/.lofiaistudio/models/<modality>/`), i.e. when this panel may delete them.
+ * Third-party runtimes (Ollama, Unsloth, ComfyUI…) manage their own stores, so
+ * their models are never deleted from here.
+ */
+function isStudioManagedModel(model: Model): boolean {
+  return BUILTIN_RUNTIMES.has(model.runtime);
+}
+
 export function ModelsPanel() {
   const { models, fetchModels } = useModelStore();
 
@@ -74,7 +86,11 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedModel, setSelectedModel] = useState<Model | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
-  const { fetchDownloads, downloads, loadModel, unloadModel, setSelectedModel: setAppModel } = useModelStore();
+  const {
+    fetchDownloads, downloads, unloadModel, fetchModels,
+    deleteLocalModel, setSelectedModel: setAppModel,
+  } = useModelStore();
+  const dialog = useAppDialog();
 
   useEffect(() => {
     void fetchDownloads();
@@ -119,17 +135,32 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
     }
   }, [selectedModel, setAppModel]);
 
-  const handleLoadModel = useCallback(async (model: Model) => {
+  /**
+   * Deletes a Studio-managed model from disk. There is deliberately no Load
+   * button next to it — runtimes load weights on first use — but a loaded model
+   * holds its file handle open, so deleting is only offered once it is unloaded.
+   */
+  const handleDeleteModel = useCallback(async (model: Model) => {
     setPanelError(null);
+    if (!isStudioManagedModel(model)) return;
+    const confirmed = await dialog.confirm({
+      title: 'Delete model',
+      message: `Delete "${model.name}" from local storage?\n\nThis removes the weights from ~/.lofiaistudio/models/${model.modality}/ and cannot be undone.`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
-      await loadModel(model);
-      // Loading a model in the panel upgrades the app-wide selection so
-      // chat / other panels switch to the freshly loaded runtime.
-      setAppModel(model.modality, model.id);
+      await deleteLocalModel(model.modality, model.id);
+      // Clear the app-wide selection so the refetch below auto-selects a model
+      // that still exists instead of chat pointing at deleted weights.
+      setAppModel(model.modality, null);
+      setSelectedModel(null);
+      await fetchModels(model.modality);
     } catch (error) {
-      setPanelError(error instanceof Error ? error.message : 'Failed to load model');
+      setPanelError(error instanceof Error ? error.message : 'Failed to delete model');
     }
-  }, [loadModel, setAppModel]);
+  }, [deleteLocalModel, dialog, fetchModels, setAppModel]);
 
   const handleUnloadModel = useCallback(async (model: Model) => {
     setPanelError(null);
@@ -238,14 +269,27 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
                 <RefreshCw size={14} className="spin" /> Loading…
               </button>
             )}
-            {selectedModel.status !== 'loaded' && selectedModel.status !== 'loading' && (
-              <button className="orch-btn primary sm" onClick={() => void handleLoadModel(selectedModel)}>
-                <Play size={14} /> Load
-              </button>
-            )}
             {selectedModel.status === 'loaded' && (
               <button className="orch-btn ghost sm" onClick={() => void handleUnloadModel(selectedModel)}>
                 <Pause size={14} /> Unload
+              </button>
+            )}
+            {/* Only Studio-managed weights live in ~/.lofiaistudio/models/, so
+                only those can be deleted from here. Ollama, Unsloth and the
+                other third-party runtimes own their own model stores. */}
+            {isStudioManagedModel(selectedModel) && (
+              <button
+                className="orch-btn sm"
+                style={{ color: 'var(--red, #e74c3c)' }}
+                disabled={selectedModel.status === 'loaded' || selectedModel.status === 'loading'}
+                title={
+                  selectedModel.status === 'loaded'
+                    ? 'Unload the model before deleting it'
+                    : `Delete ${selectedModel.name} from local storage`
+                }
+                onClick={() => void handleDeleteModel(selectedModel)}
+              >
+                <Trash2 size={14} /> Delete
               </button>
             )}
             {panelError && (
@@ -261,6 +305,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
 
       {tab === 'catalog' && <CatalogTab />}
       {tab === 'downloads' && <DownloadsTab />}
+      {dialog.dialog}
     </div>
   );
 }
@@ -276,8 +321,13 @@ function CatalogTab() {
   } = useModelStore();
   const [query, setQuery] = useState('qwen');
   const [modality, setModality] = useState<'all' | Modality>('all');
+  /** Cache key of the repo whose file list is expanded (see `repoFilesKey`). */
   const [expanded, setExpanded] = useState<string | null>(null);
   const [starting, setStarting] = useState<string | null>(null);
+  /** Repo id whose "Download all" is running (list fetch → confirm → queue). */
+  const [bulkStarting, setBulkStarting] = useState<string | null>(null);
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+  const dialog = useAppDialog();
   const [ollamaTag, setOllamaTag] = useState('');
   const [ollamaPulling, setOllamaPulling] = useState(false);
 
@@ -285,9 +335,15 @@ function CatalogTab() {
     void searchCatalog(query, modality);
   };
 
-  const toggleRepo = (repoId: string) => {
-    setExpanded((prev) => (prev === repoId ? null : repoId));
-    if (!repoFiles[repoId]) void fetchRepoFiles(repoId);
+  const filesKey = (repo: CatalogModel) => repoFilesKey(repo.modality, repo.repoId);
+  const filesFor = (repo: CatalogModel) => repoFiles[filesKey(repo)] ?? [];
+
+  const toggleRepo = (repo: CatalogModel) => {
+    const key = filesKey(repo);
+    setExpanded((prev) => (prev === key ? null : key));
+    // Audio repos ship ONNX/transformers.js assets, so the modality has to be
+    // sent along — without it the API filters for GGUF and lists nothing.
+    if (!repoFiles[key]) void fetchRepoFiles(repo.repoId, repo.modality);
   };
 
   const handleDownload = async (repo: { repoId: string; modality: Modality }, file: CatalogFile) => {
@@ -303,6 +359,64 @@ function CatalogTab() {
       });
     } finally {
       setStarting(null);
+    }
+  };
+
+  /**
+   * Queues every file in a repo. Audio (transformers.js) models only load once
+   * their config/tokenizer files *and* the ONNX weights are all on disk, so this
+   * saves clicking "Get" on each row of a browsed repo. The confirmation spells
+   * out the file count and total size — GGUF repos often hold many quantization
+   * variants (hundreds of GB), so it must stay an explicit choice.
+   */
+  const handleDownloadAll = async (repo: CatalogModel) => {
+    const key = filesKey(repo);
+    setBulkStarting(repo.repoId);
+    try {
+      // Reuse the browsed list when there is one, otherwise ask the API (the
+      // server decides which assets a modality has: GGUF vs ONNX).
+      const files = repoFiles[key] ?? (await fetchRepoFiles(repo.repoId, repo.modality));
+      if (files.length === 0) {
+        pushToast(`No downloadable files found in ${repo.repoId}`);
+        return;
+      }
+      const totalBytes = files.reduce((sum, file) => sum + (file.size || 0), 0);
+      const confirmed = await dialog.confirm({
+        title: 'Download all files',
+        message:
+          `Queue all ${files.length} file(s) from ${repo.repoId}?` +
+          (totalBytes > 0 ? `\n\nTotal size: ${formatBytes(totalBytes)}.` : ''),
+        confirmLabel: 'Download all',
+      });
+      if (!confirmed) return;
+
+      // One job per file (the server runs a couple at a time); per-file rows
+      // then show up in the Downloads tab with their own progress.
+      const results = await Promise.allSettled(
+        files.map((file) =>
+          startDownload({
+            source: 'huggingface',
+            repoId: repo.repoId,
+            fileId: file.path,
+            fileName: file.fileName,
+            size: file.size,
+            modality: repo.modality,
+          })
+        )
+      );
+      const failed = results.filter(
+        (result): result is PromiseRejectedResult => result.status === 'rejected'
+      );
+      if (failed.length === 0) {
+        pushToast(`Queued ${results.length} file(s) from ${repo.repoId}`);
+        return;
+      }
+      const reason = failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason);
+      pushToast(
+        `Queued ${results.length - failed.length} of ${results.length} files — ${failed.length} failed: ${reason}`
+      );
+    } finally {
+      setBulkStarting(null);
     }
   };
 
@@ -329,7 +443,7 @@ function CatalogTab() {
       <div className="orch-filter" style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-c)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input
           className="orch-input"
-          placeholder="Search HuggingFace (GGUF)…"
+          placeholder={modality === 'audio' ? 'Search HuggingFace (ONNX)…' : 'Search HuggingFace (GGUF)…'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -367,7 +481,8 @@ function CatalogTab() {
         <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{catalogError}</div>
       )}
 
-      <div className="orch-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, padding: 12 }}>
+      {/* 4 cards per row (`orch-grid-4` collapses to 2 / 1 on narrower viewports). */}
+      <div className="orch-grid orch-grid-4" style={{ gap: 10, padding: 12 }}>
         {catalog.map((repo) => (
           <div className="orch-model" key={repo.repoId} style={{ cursor: 'default' }}>
             <div className="orch-model-head">
@@ -384,9 +499,17 @@ function CatalogTab() {
                 <span style={{ fontSize: 11, color: 'var(--text-3)' }}>↓ {repo.downloads.toLocaleString()}</span>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 8, padding: '8px 12px 12px' }}>
-              <button className="orch-btn ghost xs" onClick={() => toggleRepo(repo.repoId)}>
-                <Download size={13} /> {expanded === repo.repoId ? 'Hide files' : 'Browse files'}
+            <div style={{ display: 'flex', gap: 8, padding: '8px 12px 12px', flexWrap: 'wrap' }}>
+              <button className="orch-btn ghost xs" onClick={() => toggleRepo(repo)}>
+                <Download size={13} /> {expanded === filesKey(repo) ? 'Hide files' : 'Browse files'}
+              </button>
+              <button
+                className="orch-btn primary xs"
+                disabled={bulkStarting === repo.repoId}
+                title={`Queue every file in ${repo.repoId}`}
+                onClick={() => void handleDownloadAll(repo)}
+              >
+                <DownloadCloud size={13} /> Download all
               </button>
               <a
                 className="orch-btn ghost xs"
@@ -398,15 +521,17 @@ function CatalogTab() {
                 Open on HF
               </a>
             </div>
-            {expanded === repo.repoId && (
+            {expanded === filesKey(repo) && (
               <div style={{ borderTop: '1px solid var(--border-c)', maxHeight: 260, overflowY: 'auto' }}>
-                {repoFilesLoading === repo.repoId && (
+                {repoFilesLoading === filesKey(repo) && (
                   <div style={{ padding: 12, fontSize: 12, color: 'var(--text-2)' }}>Loading files…</div>
                 )}
-                {(repoFiles[repo.repoId] ?? []).length === 0 && repoFilesLoading !== repo.repoId && (
-                  <div style={{ padding: 12, fontSize: 12, color: 'var(--text-2)' }}>No GGUF files found.</div>
+                {filesFor(repo).length === 0 && repoFilesLoading !== filesKey(repo) && (
+                  <div style={{ padding: 12, fontSize: 12, color: 'var(--text-2)' }}>
+                    {repo.modality === 'audio' ? 'No ONNX files found.' : 'No GGUF files found.'}
+                  </div>
                 )}
-                {(repoFiles[repo.repoId] ?? []).map((file) => (
+                {filesFor(repo).map((file) => (
                   <div
                     key={file.path}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border-c)' }}
@@ -436,6 +561,7 @@ function CatalogTab() {
           </div>
         )}
       </div>
+      {dialog.dialog}
     </div>
   );
 }

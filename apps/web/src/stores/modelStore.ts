@@ -75,7 +75,8 @@ interface ModelState {
   downloadsLoading: boolean;
 
   searchCatalog: (query: string, modality?: Modality | 'all') => Promise<void>;
-  fetchRepoFiles: (repoId: string) => Promise<void>;
+  /** Lists a repo's downloadable files and resolves with them (audio repos ship ONNX, not GGUF). */
+  fetchRepoFiles: (repoId: string, modality?: Modality) => Promise<CatalogFile[]>;
   fetchDownloads: () => Promise<void>;
   startDownload: (request: StartDownloadRequest) => Promise<void>;
   pauseDownload: (id: string) => Promise<void>;
@@ -84,6 +85,15 @@ interface ModelState {
   deleteLocalModel: (modality: Modality, fileName: string) => Promise<void>;
   loadModel: (model: Model) => Promise<void>;
   unloadModel: (model: Model) => Promise<void>;
+}
+
+/**
+ * Cache key for one repo's file list. The downloadable assets depend on the
+ * modality being browsed (text → GGUF weights, audio → ONNX/transformers.js
+ * assets), so the same repo id can legitimately hold two different lists.
+ */
+export function repoFilesKey(modality: Modality | undefined, repoId: string): string {
+  return `${modality ?? 'all'}:${repoId}`;
 }
 
 function upsertDownload(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelDownloadJob[] {
@@ -278,19 +288,28 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
   },
 
-  fetchRepoFiles: async (repoId) => {
-    set({ repoFilesLoading: repoId });
+  fetchRepoFiles: async (repoId, modality) => {
+    const key = repoFilesKey(modality, repoId);
+    set({ repoFilesLoading: key });
     try {
-      const files = await api<CatalogFile[]>(`/api/models/repo-files?repoId=${encodeURIComponent(repoId)}`);
+      // The modality is what makes the API list ONNX/transformers.js assets
+      // instead of GGUF weights (or vice versa).
+      const params = new URLSearchParams({ repoId });
+      if (modality) params.set('modality', modality);
+      const files = await api<CatalogFile[]>(`/api/models/repo-files?${params.toString()}`);
       set((state) => ({
-        repoFiles: { ...state.repoFiles, [repoId]: files },
+        repoFiles: { ...state.repoFiles, [key]: files },
         repoFilesLoading: null,
       }));
+      // Callers that need to act on the list right away (the catalog's
+      // "Download all") can use the return value instead of re-reading state.
+      return files;
     } catch {
       set((state) => ({
-        repoFiles: { ...state.repoFiles, [repoId]: [] },
+        repoFiles: { ...state.repoFiles, [key]: [] },
         repoFilesLoading: null,
       }));
+      return [];
     }
   },
 

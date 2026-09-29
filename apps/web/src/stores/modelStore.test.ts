@@ -34,6 +34,8 @@ describe('modelStore (models used by chat and other panels)', () => {
       cloudModelsDegraded: {},
       cloudModelsLoading: null,
       isLoading: false,
+      repoFiles: {},
+      repoFilesLoading: null,
     });
   });
 
@@ -109,5 +111,49 @@ describe('modelStore (models used by chat and other panels)', () => {
 
     await expect(useModelStore.getState().loadModel(textModel())).rejects.toThrow('node-llama-cpp failed');
     expect(useModelStore.getState().isLoading).toBe(false);
+  });
+
+  it('fetchRepoFiles sends the modality so audio repos list ONNX assets', async () => {
+    mockApi.mockResolvedValue([
+      { path: 'onnx/encoder_model.onnx', fileName: 'encoder_model.onnx', size: 30_000_000 },
+    ]);
+
+    const files = await useModelStore.getState().fetchRepoFiles('Xenova/whisper-tiny', 'audio');
+
+    // Without `modality` the API filters for GGUF and audio repos come back empty.
+    expect(mockApi).toHaveBeenCalledWith(
+      '/api/models/repo-files?repoId=Xenova%2Fwhisper-tiny&modality=audio'
+    );
+    // Resolving with the list lets the catalog's "Download all" queue it without
+    // having to re-read state.
+    expect(files).toHaveLength(1);
+    // Cached under a modality-scoped key so a repo's GGUF and ONNX lists cannot
+    // overwrite each other.
+    expect(useModelStore.getState().repoFiles['audio:Xenova/whisper-tiny']).toHaveLength(1);
+    expect(useModelStore.getState().repoFilesLoading).toBeNull();
+  });
+
+  it('fetchRepoFiles resolves with an empty list when the repo cannot be listed', async () => {
+    mockApi.mockRejectedValueOnce(new Error('HTTP 404'));
+
+    const files = await useModelStore.getState().fetchRepoFiles('missing/repo', 'audio');
+
+    expect(files).toEqual([]);
+    expect(useModelStore.getState().repoFiles['audio:missing/repo']).toEqual([]);
+    expect(useModelStore.getState().repoFilesLoading).toBeNull();
+  });
+
+  it('deleteLocalModel deletes the weights from disk and refreshes the downloads list', async () => {
+    mockApi.mockResolvedValueOnce(true).mockResolvedValueOnce([]);
+
+    await useModelStore.getState().deleteLocalModel('audio', 'Xenova_whisper-tiny');
+
+    // Audio models are repo directories under ~/.lofiaistudio/models/audio/.
+    expect(mockApi).toHaveBeenNthCalledWith(
+      1,
+      '/api/models/local/audio/Xenova_whisper-tiny',
+      { method: 'DELETE' }
+    );
+    expect(mockApi).toHaveBeenNthCalledWith(2, '/api/models/downloads');
   });
 });

@@ -102,6 +102,32 @@ describe('ModelDownloadManager.searchCatalog', () => {
     });
   });
 
+  it('lists ONNX/transformers.js assets for audio repos instead of GGUF weights', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
+      { path: 'config.json', size: 800 },
+      { path: 'onnx/encoder_model.onnx', size: 100, lfs: { size: 30_000_000 } },
+      { path: 'onnx/decoder_model_merged.onnx_data', size: 200 },
+      { path: 'README.md', size: 42 },
+      { path: 'pytorch_model.bin', size: 400 },
+    ]));
+    const manager = new ModelDownloadManager({ fetchImpl });
+
+    const files = await manager.getRepoFiles('Xenova/whisper-tiny', 'audio');
+
+    // Audio repos nest their weights, so the tree has to be listed recursively.
+    expect(fetchImpl.mock.calls[0][0]).toContain('/models/Xenova/whisper-tiny/tree/main?recursive=true');
+    expect(files.map((file) => file.path)).toEqual([
+      'config.json',
+      'onnx/encoder_model.onnx',
+      'onnx/decoder_model_merged.onnx_data',
+    ]);
+    expect(files[1]).toMatchObject({
+      fileName: 'encoder_model.onnx',
+      size: 30_000_000,
+      quantization: undefined,
+    });
+  });
+
   it('passes the repoId as a literal path to the Hub (no %2F encoding)', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([{ path: 'model.gguf', size: 5, lfs: { size: 10 } }]));
     const manager = new ModelDownloadManager({ fetchImpl });

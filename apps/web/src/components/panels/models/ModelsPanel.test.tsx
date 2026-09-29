@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ModelsPanel } from './ModelsPanel';
-import type { Model } from '@lofiaistudio/shared';
+import type { CatalogFile, CatalogModel, Model } from '@lofiaistudio/shared';
 
 /**
  * Harness for the `@/stores` barrel: the panel + its sub-tabs read the whole
@@ -23,10 +23,10 @@ const storeState = vi.hoisted(() => ({
   setSelectedModel: vi.fn(),
   isLoading: false,
   fetchModels: vi.fn(),
-  catalog: [],
+  catalog: [] as CatalogModel[],
   catalogLoading: false,
   catalogError: null,
-  repoFiles: {},
+  repoFiles: {} as Record<string, CatalogFile[]>,
   repoFilesLoading: null,
   downloads: [],
   downloadsLoading: false,
@@ -46,10 +46,33 @@ vi.mock('@/stores', () => ({
   useModelStore: (selector: ((state: unknown) => unknown) | undefined) =>
     selector ? selector(storeState) : storeState,
   initDownloadEvents: vi.fn(),
+  // Mirrors `repoFilesKey` in the store: file lists are cached per modality +
+  // repo, because audio repos hold ONNX assets while text repos hold GGUF ones.
+  repoFilesKey: (modality: string | undefined, repoId: string) => `${modality ?? 'all'}:${repoId}`,
+}));
+
+/** In-app dialog harness — `useAppDialog().confirm` gates destructive actions. */
+const dialogHarness = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
+
+vi.mock('@/components/ui/dialog', () => ({
+  useAppDialog: () => ({ dialog: null, confirm: dialogHarness.confirm }),
+}));
+
+/** Toast harness — bulk actions report their outcome through `pushToast`. */
+const toastHarness = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@/stores/orchestrationStore', () => ({
+  useOrchestrationStore: (selector?: (state: { pushToast: typeof toastHarness.pushToast }) => unknown) =>
+    selector ? selector({ pushToast: toastHarness.pushToast }) : { pushToast: toastHarness.pushToast },
 }));
 
 const setSelectedModel = vi.mocked(storeState.setSelectedModel);
-const loadModel = vi.mocked(storeState.loadModel);
+const deleteLocalModel = vi.mocked(storeState.deleteLocalModel);
+const fetchModels = vi.mocked(storeState.fetchModels);
+const fetchRepoFiles = vi.mocked(storeState.fetchRepoFiles);
+const startDownload = vi.mocked(storeState.startDownload);
+const confirmDialog = vi.mocked(dialogHarness.confirm);
+const pushToast = vi.mocked(toastHarness.pushToast);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,10 +81,12 @@ beforeEach(() => {
     { id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M', modality: 'text', status: 'unloaded', runtime: 'llama-cpp', supportsStreaming: true, source: 'huggingface' },
     { id: 'llama3.2-1b', name: 'llama3.2:1b', modality: 'text', status: 'loaded', runtime: 'ollama', supportsStreaming: true },
   ] as unknown as Model[];
-  loadModel.mockResolvedValue(undefined);
+  storeState.catalog = [];
+  storeState.repoFiles = {};
+  confirmDialog.mockResolvedValue(true);
 });
 
-describe('ModelsPanel — model selection & loading for the rest of the project', () => {
+describe('ModelsPanel — model selection for the rest of the project', () => {
   it('renders the installed text models with their statuses', () => {
     render(<ModelsPanel />);
     expect(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M')).toBeTruthy();
@@ -89,32 +114,179 @@ describe('ModelsPanel — model selection & loading for the rest of the project'
     expect(setSelectedModel).toHaveBeenCalledTimes(1);
   });
 
-  it('Load loads the model and upgrades the app-wide selection', async () => {
+  it('no longer offers a Load button (runtimes load weights on first use)', () => {
     render(<ModelsPanel />);
 
-    // Select the unloaded built-in model first (opens the action bar).
     fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
-    const loadButton = screen.getByRole('button', { name: /Load/ });
-    fireEvent.click(loadButton);
+
+    expect(screen.queryByRole('button', { name: 'Load' })).toBeNull();
+  });
+});
+
+describe('ModelsPanel — deleting installed models from local storage', () => {
+  it('deletes a Studio-managed model after confirmation and refetches the list', async () => {
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => {
-      expect(loadModel).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', runtime: 'llama-cpp' })
-      );
+      // The GGUF lives at ~/.lofiaistudio/models/text/<fileName>, so the file
+      // name (the model id) is what the delete endpoint takes.
+      expect(deleteLocalModel).toHaveBeenCalledWith('text', 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
     });
-    // Loading also makes this the model the app uses.
-    expect(setSelectedModel).toHaveBeenCalledWith('text', 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
+    expect(confirmDialog).toHaveBeenCalled();
+    // One 'text' fetch on mount, a second one to drop the deleted model.
+    await waitFor(() => {
+      expect(fetchModels.mock.calls.filter((call) => call[0] === 'text')).toHaveLength(2);
+    });
   });
 
-  it('surfaces load failures so the user knows the model could not be used', async () => {
-    loadModel.mockRejectedValue(new Error('node-llama-cpp failed to load the GGUF'));
+  it('aborts the delete when the confirmation is dismissed', async () => {
+    confirmDialog.mockResolvedValueOnce(false);
     render(<ModelsPanel />);
 
     fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
-    fireEvent.click(screen.getByRole('button', { name: /Load/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(confirmDialog).toHaveBeenCalled());
+    expect(deleteLocalModel).not.toHaveBeenCalled();
+  });
+
+  it('surfaces delete failures so the user knows the file is still on disk', async () => {
+    deleteLocalModel.mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => {
-      expect(screen.getByText(/node-llama-cpp failed to load the GGUF/)).toBeTruthy();
+      expect(screen.getByText(/EBUSY: resource busy or locked/)).toBeTruthy();
     });
+  });
+
+  it('never offers Delete for a third-party runtime model (Ollama)', () => {
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByText('llama3.2:1b'));
+
+    // Ollama owns its own model store — Studio only unloads from memory.
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Unload' })).toBeTruthy();
+  });
+
+  it('keeps Delete disabled while the model is loaded (the runtime holds the file open)', () => {
+    storeState.models.text[0].status = 'loaded';
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
+
+    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('ModelsPanel — catalog file browsing', () => {
+  const audioRepo: CatalogModel = {
+    repoId: 'Xenova/whisper-tiny',
+    author: 'Xenova',
+    name: 'whisper-tiny',
+    modality: 'audio',
+    source: 'huggingface',
+  };
+
+  it('browses an audio repo with its modality so ONNX assets are listed', () => {
+    storeState.catalog = [audioRepo];
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
+
+    // Without the modality the API filters for GGUF and answers "No GGUF files found".
+    expect(fetchRepoFiles).toHaveBeenCalledWith('Xenova/whisper-tiny', 'audio');
+  });
+
+  it('renders the ONNX files of an audio repo instead of the GGUF empty state', () => {
+    storeState.catalog = [audioRepo];
+    storeState.repoFiles = {
+      'audio:Xenova/whisper-tiny': [
+        { path: 'onnx/encoder_model.onnx', fileName: 'encoder_model.onnx', size: 30_000_000 },
+      ],
+    };
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
+
+    expect(screen.getByText('encoder_model.onnx')).toBeTruthy();
+    expect(screen.queryByText('No GGUF files found.')).toBeNull();
+    expect(screen.queryByText('No ONNX files found.')).toBeNull();
+  });
+
+  it('queues every file of a repo with Download all', async () => {
+    storeState.catalog = [audioRepo];
+    storeState.repoFiles = {
+      'audio:Xenova/whisper-tiny': [
+        { path: 'config.json', fileName: 'config.json', size: 800 },
+        { path: 'onnx/encoder_model.onnx', fileName: 'encoder_model.onnx', size: 30_000_000 },
+      ],
+    };
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+
+    await waitFor(() => expect(startDownload).toHaveBeenCalledTimes(2));
+    expect(confirmDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Download all files' })
+    );
+    expect(startDownload).toHaveBeenCalledWith(
+      expect.objectContaining({ repoId: 'Xenova/whisper-tiny', fileId: 'onnx/encoder_model.onnx', modality: 'audio' })
+    );
+    expect(pushToast).toHaveBeenCalledWith('Queued 2 file(s) from Xenova/whisper-tiny');
+  });
+
+  it('fetches the file list first when Download all is used before browsing', async () => {
+    storeState.catalog = [audioRepo];
+    fetchRepoFiles.mockResolvedValueOnce([
+      { path: 'onnx/model.onnx', fileName: 'model.onnx', size: 10 },
+    ]);
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+
+    await waitFor(() => expect(fetchRepoFiles).toHaveBeenCalledWith('Xenova/whisper-tiny', 'audio'));
+    await waitFor(() => {
+      expect(startDownload).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'onnx/model.onnx' }));
+    });
+  });
+
+  it('aborts Download all when the confirmation is dismissed', async () => {
+    storeState.catalog = [audioRepo];
+    storeState.repoFiles = {
+      'audio:Xenova/whisper-tiny': [{ path: 'config.json', fileName: 'config.json', size: 800 }],
+    };
+    confirmDialog.mockResolvedValueOnce(false);
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+
+    await waitFor(() => expect(confirmDialog).toHaveBeenCalled());
+    expect(startDownload).not.toHaveBeenCalled();
+  });
+
+  it('reports a repo with nothing to download instead of queueing', async () => {
+    storeState.catalog = [audioRepo];
+    fetchRepoFiles.mockResolvedValueOnce([]);
+    render(<ModelsPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+
+    await waitFor(() =>
+      expect(pushToast).toHaveBeenCalledWith('No downloadable files found in Xenova/whisper-tiny')
+    );
+    expect(startDownload).not.toHaveBeenCalled();
   });
 });

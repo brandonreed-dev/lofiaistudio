@@ -7,7 +7,7 @@ export { VIEW_LABELS } from '@/routes/viewTypes';
 
 export { useRuntimeStore } from './runtimeStore';
 
-export { useModelStore, initDownloadEvents } from './modelStore';
+export { useModelStore, initDownloadEvents, repoFilesKey } from './modelStore';
 
 export { useChatStore } from './chatStore';
 
