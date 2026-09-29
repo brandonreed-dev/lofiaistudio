@@ -2,9 +2,10 @@ import { useMemo } from 'react';
 import { X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useAudioStore } from '@/stores/audioStore';
+import { useModelStore } from '@/stores';
 import { ProviderSelect } from '../../../shared/ProviderSelect';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
-import type { ProviderId } from '@lofiaistudio/shared';
+import { RUNTIME_LABELS, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -15,8 +16,9 @@ interface ParamsPanelProps {
  *
  * Provider comes first (per mode — STT and TTS keep independent choices), the
  * model list is scoped to it, and the visible parameters follow the runtime:
- * the built-in/Qwen3 engines expose speed/pitch/translate, while Unsloth only
- * honours language (STT) and always returns WAV (TTS).
+ * the built-in/Qwen3 engines expose speed/pitch/translate, Unsloth only honours
+ * language (STT) and always returns WAV (TTS), and the built-in transformers.js
+ * engine additionally exposes its ONNX compute device.
  */
 export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const mode = useAudioStore((s) => s.mode);
@@ -31,6 +33,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const setSttProvider = useAudioStore((s) => s.setSttProvider);
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
   const setTtsProvider = useAudioStore((s) => s.setTtsProvider);
+  const providers = useModelStore((s) => s.providers);
 
   const isStt = mode === 'stt';
   const kindModels = isStt ? sttModels : ttsModels;
@@ -44,10 +47,17 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const effectiveProvider =
     provider ?? kindModels.find((model) => model.id === selectedModel)?.runtime ?? null;
   const isUnsloth = effectiveProvider === 'unsloth';
+  const isTransformers = effectiveProvider === 'transformers';
 
-  // Only runtimes that actually advertise a model of this kind are offered.
+  // Only runtimes that advertise a model of this kind are offered — plus the
+  // built-in transformers.js engine, which is compiled into the app and
+  // downloads its ONNX models on demand. Without it a fresh install could never
+  // select the built-in engine for text-to-speech (it has no model yet).
   const availableProviders = useMemo(
-    () => Array.from(new Set(kindModels.map((model) => model.runtime))) as ProviderId[],
+    () =>
+      Array.from(
+        new Set<string>([...kindModels.map((model) => model.runtime), 'transformers']),
+      ) as ProviderId[],
     [kindModels],
   );
 
@@ -56,6 +66,17 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const visibleModels = effectiveProvider
     ? kindModels.filter((model) => model.runtime === effectiveProvider)
     : kindModels;
+
+  /**
+   * Runtimes that cannot serve a request right now, for the model option labels.
+   * `providers` is loaded for the audio modality by the ProviderSelect above, so
+   * an offline wrapper (Qwen3 audio with its service down) is visible *before* a
+   * request fails — otherwise every model looks equally usable in this list.
+   */
+  const offlineRuntimes = useMemo(
+    () => new Set(providers.filter((entry) => !entry.connected).map((entry) => entry.id)),
+    [providers],
+  );
 
   const handleProviderChange = (next: ProviderId | null) => {
     setProvider(next);
@@ -89,10 +110,36 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             {visibleModels.length === 0
               ? <option value="">No {isStt ? 'STT' : 'TTS'} models available</option>
               : visibleModels.map((model) => (
-                <option key={`${model.runtime}:${model.id}`} value={model.id}>{model.name}</option>
+                <option key={`${model.runtime}:${model.id}`} value={model.id}>
+                  {model.name} · {RUNTIME_LABELS[model.runtime] ?? model.runtime}
+                  {offlineRuntimes.has(model.runtime) ? ' — offline' : ''}
+                </option>
               ))}
           </select>
         </Field>
+        {visibleModels.length === 0 && effectiveProvider && (
+          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+            {isTransformers
+              ? `No ${isStt ? 'speech-to-text' : 'text-to-speech'} ONNX model is installed yet — download one in Models → Catalog → Audio and it shows up here.`
+              : 'No models for this provider yet.'}
+          </span>
+        )}
+        {isTransformers && (
+          <Field
+            label="Compute Device"
+            hint="Where the ONNX sessions run. GPU uses the platform accelerator (DirectML / WebGPU / CUDA) and falls back to CPU when it is unavailable."
+          >
+            <select
+              className="orch-select"
+              value={params.device || 'cpu'}
+              onChange={(e) => setParams({ device: e.target.value as AudioDevice })}
+            >
+              <option value="cpu">CPU — most compatible (default)</option>
+              <option value="gpu">GPU — use the accelerator</option>
+              <option value="auto">Auto — prefer GPU, fall back to CPU</option>
+            </select>
+          </Field>
+        )}
         {isStt ? (
           <>
             <Field label="Language" hint={isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined}>
@@ -134,19 +181,23 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
                     style={{ width: '100%' }}
                   />
                 </Field>
-                <Field label={`Pitch: ${params.pitch || 1.0}x`}>
-                  <input
-                    type="range" min="0.5" max="2" step="0.1"
-                    value={params.pitch || 1.0}
-                    onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
-                    style={{ width: '100%' }}
-                  />
-                </Field>
+                {!isTransformers && (
+                  <Field label={`Pitch: ${params.pitch || 1.0}x`}>
+                    <input
+                      type="range" min="0.5" max="2" step="0.1"
+                      value={params.pitch || 1.0}
+                      onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
+                      style={{ width: '100%' }}
+                    />
+                  </Field>
+                )}
               </>
             )}
-            {isUnsloth ? (
+            {isUnsloth || isTransformers ? (
               <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                Unsloth TTS always returns WAV and manages pacing internally.
+                {isUnsloth
+                  ? 'Unsloth TTS always returns WAV and manages pacing internally.'
+                  : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
               </span>
             ) : (
               <Field label="Output Format">

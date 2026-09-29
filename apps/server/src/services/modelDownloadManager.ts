@@ -158,6 +158,59 @@ export function quantizationForFileName(fileName: string): string | undefined {
 }
 
 /**
+ * Pipeline tags the audio catalog searches, one per speech direction. These are
+ * the ONNX repos the built-in transformers.js engine runs, and HuggingFace keeps
+ * them under separate tags — so a catalog that only queried transcription could
+ * never surface a text-to-speech model. Keep in sync with `classifyModelDir`.
+ */
+const AUDIO_PIPELINE_TAGS = [
+  { tag: 'automatic-speech-recognition', defaultQuery: 'whisper' },
+  { tag: 'text-to-speech', defaultQuery: 'tts' },
+] as const;
+
+/** Maps raw HuggingFace search entries to catalog models. */
+function toCatalogModels(
+  items: Array<Record<string, unknown>>,
+  audioSearch: boolean,
+): CatalogModel[] {
+  return items.map((item) => {
+    const repoId = String(item.id ?? item.modelId ?? '');
+    const pipelineTag = typeof item.pipeline_tag === 'string' ? item.pipeline_tag : undefined;
+    const tags = Array.isArray(item.tags) ? (item.tags as string[]) : [];
+    const license = tags.find((t) => t.startsWith('license:'))?.slice('license:'.length);
+    return {
+      repoId,
+      author: repoId.includes('/') ? repoId.split('/')[0] : '',
+      name: repoId.includes('/') ? repoId.split('/').slice(1).join('/') : repoId,
+      modality: audioSearch ? 'audio' : modalityForPipelineTag(pipelineTag),
+      source: 'huggingface' as const,
+      downloads: typeof item.downloads === 'number' ? item.downloads : undefined,
+      likes: typeof item.likes === 'number' ? item.likes : undefined,
+      license,
+      pipelineTag,
+      quantizations: tags.filter((t) => /^(IQ|Q)\d/i.test(t)),
+    };
+  });
+}
+
+/**
+ * Merges catalog pages (one per pipeline tag) into a single list: most
+ * downloaded first, one entry per repo even when a repo carries both tags.
+ */
+function mergeCatalogPages(pages: CatalogModel[][]): CatalogModel[] {
+  const byRepo = new Map<string, CatalogModel>();
+  for (const page of pages) {
+    for (const model of page) {
+      const existing = byRepo.get(model.repoId);
+      if (!existing || (model.downloads ?? 0) > (existing.downloads ?? 0)) {
+        byRepo.set(model.repoId, model);
+      }
+    }
+  }
+  return [...byRepo.values()].sort((a, b) => (b.downloads ?? 0) - (a.downloads ?? 0));
+}
+
+/**
  * transformers.js repos (audio) need their config/tokenizer files AND the
  * `onnx/` weights, with sub-directory structure preserved on disk. This
  * whitelist keeps downloads small (no .bin/.safetensors full-precision weights).
@@ -176,9 +229,18 @@ const AUDIO_REPO_BASENAMES = new Set([
   'normalizer.json',
 ]);
 
+/**
+ * Directories holding voice/speaker packs. Voice-capable TTS families (e.g.
+ * the Supertonic pipeline) load a speaker embedding from `voices/*.bin`, so
+ * those files must come along with the weights; matching the directory keeps
+ * the *model* `.bin` weights (pytorch_model.bin) out of the download set.
+ */
+const AUDIO_VOICE_ASSET_DIRS = /(^|\/)(voices|spkemb|speaker_embeddings)\//;
+
 function isAudioRepoFile(path: string): boolean {
   const lower = path.toLowerCase();
   if (lower.endsWith('.onnx') || lower.endsWith('.onnx_data')) return true;
+  if (AUDIO_VOICE_ASSET_DIRS.test(lower) && lower.endsWith('.bin')) return true;
   const base = basename(lower);
   return AUDIO_REPO_BASENAMES.has(base);
 }
@@ -303,50 +365,57 @@ export class ModelDownloadManager extends EventEmitter {
 
   async searchCatalog(query: string, modality?: Modality): Promise<CatalogModel[]> {
     // Audio catalogs use pipeline-tag search (ONNX/transformers.js repos are
-    // not `library: gguf`, so the default text search would miss them).
-    const audioSearch = modality === 'audio';
-    const params = audioSearch
-      ? new URLSearchParams({
-          search: query || 'whisper',
-          pipeline_tag: 'automatic-speech-recognition',
-          library: 'transformers.js',
-          sort: 'downloads',
-          direction: '-1',
-          limit: '24',
-        })
-      : new URLSearchParams({
+    // not `library: gguf`, so the default text search would miss them). Speech
+    // directions live under *separate* tags, so both are queried and merged —
+    // without that, the text-to-speech side of the Audio panel could never get
+    // a downloadable ONNX model.
+    if (modality === 'audio') {
+      const pages = await Promise.all(
+        AUDIO_PIPELINE_TAGS.map(async ({ tag, defaultQuery }) =>
+          toCatalogModels(
+            await this.searchHubModels(
+              new URLSearchParams({
+                search: query || defaultQuery,
+                pipeline_tag: tag,
+                library: 'transformers.js',
+                sort: 'downloads',
+                direction: '-1',
+                limit: '24',
+              }),
+            ),
+            true,
+          ),
+        ),
+      );
+      return mergeCatalogPages(pages);
+    }
+
+    const models = toCatalogModels(
+      await this.searchHubModels(
+        new URLSearchParams({
           search: query || 'gguf',
           library: 'gguf',
           sort: 'downloads',
           direction: '-1',
           limit: '24',
-        });
+        }),
+      ),
+      false,
+    );
+    return modality ? models.filter((model) => model.modality === modality) : models;
+  }
+
+  /** One HuggingFace model-search page (raw API entries). */
+  private async searchHubModels(
+    params: URLSearchParams,
+  ): Promise<Array<Record<string, unknown>>> {
     const response = await this.fetchImpl(`${HF_API_BASE}/models?${params.toString()}`, {
       headers: this.hfHeaders(),
     });
     if (!response.ok) {
       throw new Error(`HuggingFace search failed: HTTP ${response.status}`);
     }
-    const items = (await response.json()) as Array<Record<string, unknown>>;
-    const results: CatalogModel[] = items.map((item) => {
-      const repoId = String(item.id ?? item.modelId ?? '');
-      const pipelineTag = typeof item.pipeline_tag === 'string' ? item.pipeline_tag : undefined;
-      const tags = Array.isArray(item.tags) ? (item.tags as string[]) : [];
-      const license = tags.find((t) => t.startsWith('license:'))?.slice('license:'.length);
-      return {
-        repoId,
-        author: repoId.includes('/') ? repoId.split('/')[0] : '',
-        name: repoId.includes('/') ? repoId.split('/').slice(1).join('/') : repoId,
-        modality: audioSearch ? 'audio' : modalityForPipelineTag(pipelineTag),
-        source: 'huggingface' as const,
-        downloads: typeof item.downloads === 'number' ? item.downloads : undefined,
-        likes: typeof item.likes === 'number' ? item.likes : undefined,
-        license,
-        pipelineTag,
-        quantizations: tags.filter((t) => /^(IQ|Q)\d/i.test(t)),
-      };
-    });
-    return modality ? results.filter((m) => m.modality === modality) : results;
+    return (await response.json()) as Array<Record<string, unknown>>;
   }
 
   async getRepoFiles(repoId: string, modality?: Modality): Promise<CatalogFile[]> {

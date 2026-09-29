@@ -136,7 +136,16 @@ export function audioDataToBuffer(audioData: string): Buffer {
   return Buffer.from(payload, 'base64');
 }
 
-/** Infer whether a downloaded model directory is speech-to-text or text-to-speech. */
+/**
+ * Infer whether a downloaded model directory is speech-to-text or text-to-speech.
+ *
+ * Families are the ones the installed transformers.js release can actually run
+ * for each pipeline task: `automatic-speech-recognition` (whisper, moonshine,
+ * wav2vec2, …) and `text-to-speech` (vits — the MMS-TTS family, speecht5,
+ * supertonic — plus the audio-only musicgen). An unrecognised directory is
+ * skipped by the adapter rather than offered in the Audio panel as a model that
+ * cannot load.
+ */
 export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined {
   try {
     const config = JSON.parse(configJson) as Record<string, unknown>;
@@ -145,7 +154,7 @@ export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined 
       : '';
     const haystack = `${architectures} ${String(config.model_type ?? '')}`.toLowerCase();
     if (haystack.includes('whisper') || haystack.includes('moonshine') || haystack.includes('wav2vec')) return 'stt';
-    if (haystack.includes('kokoro') || haystack.includes('speecht5') || haystack.includes('vits') || haystack.includes('text-to-audio') || haystack.includes('musicgen')) return 'tts';
+    if (haystack.includes('kokoro') || haystack.includes('vits') || haystack.includes('speecht5') || haystack.includes('supertonic') || haystack.includes('text-to-audio') || haystack.includes('musicgen')) return 'tts';
     return undefined;
   } catch {
     return undefined;

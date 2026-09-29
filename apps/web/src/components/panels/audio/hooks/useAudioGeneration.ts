@@ -28,12 +28,21 @@ export function useAudioGeneration() {
   const setErrorMessage = useAudioStore((s) => s.setErrorMessage);
 
   /**
-   * Provider for a request: the explicit pick, else the runtime that owns the
-   * selected model (keeps sessions saved before providers existed working).
+   * Runtime that serves a request, paired with the model the request names.
+   *
+   * The picked provider wins only while it owns that model. A stale id from
+   * another runtime (e.g. a Qwen3 model left selected after the panel switched
+   * to the built-in engine) would otherwise be looked up on the wrong runtime and
+   * fail as "model not found", so the model's own runtime is used instead — the
+   * only pairing the server can resolve.
    */
   const runtimeFor = useCallback(
-    (provider: string | null, modelId: string | null) =>
-      provider ?? audioModels.find((model) => model.id === modelId)?.runtime ?? null,
+    (provider: string | null, modelId: string | null) => {
+      const owner =
+        audioModels.find((model) => model.id === modelId)?.runtime ?? null;
+      if (provider && owner && owner !== provider) return owner;
+      return provider ?? owner;
+    },
     [audioModels],
   );
 
@@ -42,11 +51,18 @@ export function useAudioGeneration() {
     setIsProcessing(true);
     setErrorMessage(null);
     try {
+      const runtime = runtimeFor(sttProvider, selectedSttModel);
       const result = await transcribeAudio({
         modelId: selectedSttModel,
         audioDataUrl,
-        params: { language: params.language || 'auto', translate: params.translate || false },
-        runtime: runtimeFor(sttProvider, selectedSttModel),
+        params: {
+          language: params.language || 'auto',
+          translate: params.translate || false,
+          // Only the built-in transformers.js engine runs ONNX locally, so it is
+          // the only runtime that reads `device`.
+          ...(runtime === 'transformers' ? { device: params.device } : {}),
+        },
+        runtime,
       });
       addTranscription({
         id: crypto.randomUUID(),
@@ -64,13 +80,14 @@ export function useAudioGeneration() {
     } finally {
       setIsProcessing(false);
     }
-  }, [audioDataUrl, audioFile, selectedSttModel, sttProvider, runtimeFor, params.language, params.translate, addTranscription, setAudioFile, setAudioDataUrl, setIsProcessing, setErrorMessage]);
+  }, [audioDataUrl, audioFile, selectedSttModel, sttProvider, runtimeFor, params.language, params.translate, params.device, addTranscription, setAudioFile, setAudioDataUrl, setIsProcessing, setErrorMessage]);
 
   const synthesize = useCallback(async () => {
     if (!text.trim() || !selectedTtsModel) return;
     setIsProcessing(true);
     setErrorMessage(null);
     try {
+      const runtime = runtimeFor(ttsProvider, selectedTtsModel);
       const result = await synthesizeSpeech({
         modelId: selectedTtsModel,
         text,
@@ -78,8 +95,11 @@ export function useAudioGeneration() {
           speed: params.speed || 1.0,
           pitch: params.pitch || 1.0,
           outputFormat: params.outputFormat || 'wav',
+          // Only the built-in transformers.js engine runs ONNX locally, so it is
+          // the only runtime that reads `device`.
+          ...(runtime === 'transformers' ? { device: params.device } : {}),
         },
-        runtime: runtimeFor(ttsProvider, selectedTtsModel),
+        runtime,
       });
       addSynthesis({
         id: crypto.randomUUID(),
@@ -96,7 +116,7 @@ export function useAudioGeneration() {
     } finally {
       setIsProcessing(false);
     }
-  }, [text, selectedTtsModel, ttsProvider, runtimeFor, params.speed, params.pitch, params.outputFormat, addSynthesis, setText, setIsProcessing, setErrorMessage]);
+  }, [text, selectedTtsModel, ttsProvider, runtimeFor, params.speed, params.pitch, params.outputFormat, params.device, addSynthesis, setText, setIsProcessing, setErrorMessage]);
 
   return { transcribe, synthesize };
 }

@@ -55,6 +55,18 @@ export interface VideoGenerationParams {
   workflowId?: string;
 }
 
+/**
+ * Compute device for local ONNX speech engines (the built-in transformers.js
+ * runtime, see `TransformersAudioAdapter`).
+ *
+ * `cpu` always works, `gpu` asks for an accelerator (DirectML / CUDA / CoreML /
+ * WebGPU) and falls back to CPU when the platform cannot provide one, and
+ * `auto` lets the runtime prefer an accelerator while keeping CPU available.
+ * Values the runtime cannot honour are ignored server-side instead of failing
+ * the request, so a stale value can never break speech generation.
+ */
+export type AudioDevice = 'auto' | 'gpu' | 'cpu' | 'webgpu' | 'dml' | 'cuda' | 'coreml';
+
 export interface AudioParams {
   language?: string;
   translate?: boolean;
@@ -62,6 +74,8 @@ export interface AudioParams {
   speed?: number;
   pitch?: number;
   outputFormat?: 'mp3' | 'wav' | 'ogg';
+  /** ONNX session device; only the built-in transformers.js engine reads it. */
+  device?: AudioDevice;
 }
 
 export interface Model3DGenerationParams {

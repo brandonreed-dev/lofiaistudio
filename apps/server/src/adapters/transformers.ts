@@ -36,6 +36,129 @@ function defaultModelsDir(): string {
   return join(configDir, 'models', 'audio');
 }
 
+/**
+ * ONNX execution providers `onnxruntime-node` exposes on this platform, most
+ * capable first.
+ *
+ * There is deliberately no `wasm` entry: that provider only ships in the
+ * browser build (`onnxruntime-web`), so asking for it here fails every session
+ * with `Unsupported device: "wasm". Should be one of: dml, webgpu, cpu.`
+ */
+function nodeDevices(): string[] {
+  switch (process.platform) {
+    case 'win32': // Windows x64/arm64 → DirectML
+      return ['dml', 'webgpu', 'cpu'];
+    case 'darwin': // macOS x64/arm64 → CoreML
+      return ['coreml', 'webgpu', 'cpu'];
+    case 'linux':
+      return process.arch === 'x64'
+        ? ['cuda', 'webgpu', 'cpu']
+        : ['webgpu', 'cpu'];
+    default:
+      return ['webgpu', 'cpu'];
+  }
+}
+
+/**
+ * Compute device for ONNX sessions in the server process.
+ *
+ * `cpu` is the only provider `onnxruntime-node` compiles on every platform, so
+ * it is the default — accelerators stay opt-in, per request through the audio
+ * panel's Compute Device parameter or process-wide through
+ * `LOFIAISTUDIO_AUDIO_DEVICE` (`cpu`, `dml`, `cuda`, `coreml`, `webgpu`,
+ * `auto` or `gpu`). Anything onnxruntime cannot run here (notably the
+ * browser-only `wasm`) is ignored with a warning instead of failing the
+ * request, so a stale value never breaks transcription/synthesis again.
+ */
+function defaultDevice(): string {
+  const configured = process.env.LOFIAISTUDIO_AUDIO_DEVICE?.trim().toLowerCase();
+  if (!configured) return 'cpu';
+  if (configured === 'auto' || configured === 'gpu') return configured;
+  if (nodeDevices().includes(configured)) return configured;
+  console.warn(
+    `[transformers] Ignoring LOFIAISTUDIO_AUDIO_DEVICE="${configured}" — onnxruntime-node cannot run it on this platform ` +
+      `(supported: auto, gpu, ${nodeDevices().join(', ')}); using cpu`,
+  );
+  return 'cpu';
+}
+
+/**
+ * Validate the device one request asked for (`AudioParams.device`).
+ *
+ * `auto`/`gpu` are transformers.js selectors, and a concrete name must be one
+ * `onnxruntime-node` exposes on this platform. Anything else (including the
+ * browser-only `wasm`) returns `cpu` with a warning rather than failing the
+ * request. `undefined` means "no preference" — the process default applies.
+ */
+function normalizeDevice(requested: string | undefined): string | undefined {
+  const value = requested?.trim().toLowerCase();
+  if (!value) return undefined;
+  if (value === 'auto' || value === 'gpu') return value;
+  if (nodeDevices().includes(value)) return value;
+  console.warn(
+    `[transformers] Ignoring requested device "${requested}" — onnxruntime-node cannot run it on this platform ` +
+      `(supported: auto, gpu, ${nodeDevices().join(', ')}); using cpu`,
+  );
+  return 'cpu';
+}
+
+/**
+ * Explicit ONNX execution-provider list for a resolved device, or `undefined`
+ * to let transformers.js decide (plain CPU requests).
+ *
+ * The list is pinned for accelerator requests because the library's own `gpu`
+ * list omits the CPU EP (DirectML then refuses the session with "DML EP can only
+ * be used with CPU EPs") and its `auto` list interleaves WebGPU between DML and
+ * CPU, which DirectML rejects the same way. Keeping the accelerator first and
+ * CPU last is accepted and lets onnxruntime fall back per node. Measured here
+ * (Windows/DirectML, whisper-tiny, 10s clip): ~900ms on CPU vs ~180ms on DML.
+ * Node's WebGPU provider measured far slower, so it is only used when it is the
+ * platform's sole accelerator.
+ */
+function deviceExecutionProviders(device: string): string[] | undefined {
+  const accelerators = nodeDevices().filter((entry) => entry !== 'cpu');
+  const native = accelerators.filter((entry) => entry !== 'webgpu');
+  const preferred = native.length > 0 ? native : accelerators;
+  if (device === 'auto' || device === 'gpu') return [...preferred, 'cpu'];
+  return accelerators.includes(device) ? [device, 'cpu'] : undefined;
+}
+
+/**
+ * Pipeline/session options for one load.
+ *
+ * Weights were downloaded by the Models panel, so loading is strictly from disk
+ * (`local_files_only`) — a hub round-trip would fail offline and silently change
+ * which weights are used. Accelerator devices also pin the execution-provider
+ * list (see {@link deviceExecutionProviders}).
+ */
+function pipelineOptions(device: string): Record<string, unknown> {
+  const executionProviders = deviceExecutionProviders(device);
+  return {
+    dtype: 'q8',
+    local_files_only: true,
+    device,
+    ...(executionProviders ? { session_options: { executionProviders } } : {}),
+  };
+}
+
+/** Human-readable message for an unknown error value. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Matches failures where onnxruntime cannot honour the requested compute
+ * device — `Unsupported device: "…"`, an accelerator execution provider the
+ * installed `onnxruntime-node` build was not compiled with, a provider list it
+ * refuses ("DML EP can only be used with CPU EPs"), or a platform where no
+ * requested backend is available.
+ */
+function isDeviceError(error: unknown): boolean {
+  return /unsupported device|execution provider|no available backend|provider .*not (found|available)|ep can only be used/i.test(
+    errorMessage(error),
+  );
+}
+
 interface TransformersPipelineLike {
   (input: unknown, options?: Record<string, unknown>): Promise<unknown>;
   /** Optional in v4; disposed defensively on unload when present. */
@@ -68,6 +191,14 @@ export class TransformersAudioAdapter
   private _loadingModelId: string | null = null;
   private _module: TransformersModuleLike | null = null;
   private _pipelines = new Map<string, TransformersPipelineLike>();
+  /** ONNX device for this process when a request does not name one. */
+  private _device: string | null = null;
+  /**
+   * Devices onnxruntime rejected for this process. Requests for them go
+   * straight to CPU, so an unusable accelerator costs one failed load, not one
+   * per request.
+   */
+  private _unusableDevices = new Set<string>();
 
   constructor(modelsDir?: string) {
     // No external endpoint; the model files live on this machine.
@@ -153,8 +284,9 @@ export class TransformersAudioAdapter
     if (!model) return false;
 
     // Create the pipeline eagerly: it is the expensive part (ONNX weights +
-    // WASM backend init), and `loadModel` is what the UI's Load button calls.
-    // First use then responds immediately instead of appearing to hang.
+    // session init on the resolved device), and `loadModel` is what the UI's
+    // Load button calls. First use then responds immediately instead of
+    // appearing to hang.
     this._activeModelId = modelId;
     this._loadingModelId = modelId;
     this.emitModelStatus({ runtime: this.type, modelId, state: 'loading' });
@@ -211,8 +343,10 @@ export class TransformersAudioAdapter
   private async pipelineFor(
     modelId: string,
     task: 'automatic-speech-recognition' | 'text-to-speech',
+    requestedDevice?: string,
   ): Promise<TransformersPipelineLike> {
-    const cacheKey = `${task}:${modelId}`;
+    const device = this.deviceForRequest(requestedDevice);
+    const cacheKey = `${task}:${device}:${modelId}`;
     const cached = this._pipelines.get(cacheKey);
     if (cached) return cached;
     const localPath = resolve(this.modelsDir, modelId);
@@ -222,17 +356,64 @@ export class TransformersAudioAdapter
       );
     }
     const mod = await this.module();
-    // Weights were downloaded by the Models panel, so load strictly from disk
-    // (`local_files_only`) — a hub round-trip would fail offline and silently
-    // change which weights are used.
-    const pipe = await mod.pipeline(task, localPath, {
-      dtype: 'q8',
-      local_files_only: true,
-      device: 'wasm',
-    });
-    this._pipelines.set(cacheKey, pipe);
+    const loaded = await this.createPipeline(mod, task, localPath, modelId, device);
+    // Cache under the device that actually served the load: after a CPU
+    // fallback the session is reusable by every later request.
+    this._pipelines.set(`${task}:${loaded.device}:${modelId}`, loaded.pipe);
     this._activeModelId = modelId;
-    return pipe;
+    return loaded.pipe;
+  }
+
+  /**
+   * Creates the ONNX pipeline for `localPath` on `device`.
+   *
+   * Weights were downloaded by the Models panel, so loading is strictly from
+   * disk (`local_files_only`) — a hub round-trip would fail offline and
+   * silently change which weights are used. When onnxruntime rejects the device
+   * (an accelerator the installed build cannot run), the load is retried on CPU
+   * and that device is remembered as unusable for the rest of the process.
+   */
+  private async createPipeline(
+    mod: TransformersModuleLike,
+    task: 'automatic-speech-recognition' | 'text-to-speech',
+    localPath: string,
+    modelId: string,
+    device: string,
+  ): Promise<{ pipe: TransformersPipelineLike; device: string }> {
+    const startedAt = Date.now();
+    try {
+      const pipe = await mod.pipeline(task, localPath, pipelineOptions(device));
+      console.log(
+        `[transformers] '${modelId}' ${task} ready in ${Date.now() - startedAt}ms (device=${device}, dtype=q8)`,
+      );
+      return { pipe, device };
+    } catch (error) {
+      if (device === 'cpu' || !isDeviceError(error)) throw error;
+      console.warn(
+        `[transformers] device '${device}' unusable (${errorMessage(error)}) — retrying '${modelId}' on cpu`,
+      );
+      this._unusableDevices.add(device);
+      this._device = 'cpu';
+      // Rebuilt from scratch so the failed device's execution providers are not
+      // carried into the CPU session.
+      const pipe = await mod.pipeline(task, localPath, pipelineOptions('cpu'));
+      return { pipe, device: 'cpu' };
+    }
+  }
+
+  /**
+   * Device for one load: the request's choice when it names a usable one, else
+   * the process default (see {@link defaultDevice}).
+   */
+  private deviceForRequest(requested?: string): string {
+    const resolved = normalizeDevice(requested) ?? this.processDevice();
+    return this._unusableDevices.has(resolved) ? 'cpu' : resolved;
+  }
+
+  /** Process-wide default device: `LOFIAISTUDIO_AUDIO_DEVICE`, else cpu. */
+  private processDevice(): string {
+    this._device ??= defaultDevice();
+    return this._device;
   }
 
   async transcribe(
@@ -251,6 +432,7 @@ export class TransformersAudioAdapter
     const pipe = await this.pipelineFor(
       modelId,
       'automatic-speech-recognition',
+      params.device,
     );
     const options: Record<string, unknown> = { return_timestamps: false };
     const language =
@@ -269,8 +451,12 @@ export class TransformersAudioAdapter
     text: string,
     params: AudioParams,
   ): Promise<{ audioFile: string; duration: number }> {
-    const pipe = await this.pipelineFor(modelId, 'text-to-speech');
-    const result = (await pipe(text, {})) as {
+    const pipe = await this.pipelineFor(modelId, 'text-to-speech', params.device);
+    // Voice-capable families (SpeechT5, Supertonic, …) read a speaker embedding
+    // from this option — a repo file path or URL; VITS-family models ignore it.
+    const options: Record<string, unknown> = {};
+    if (params.voice?.trim()) options.speaker_embeddings = params.voice.trim();
+    const result = (await pipe(text, options)) as {
       audio?: Float32Array;
       sampling_rate?: number;
     };

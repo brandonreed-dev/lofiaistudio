@@ -103,6 +103,14 @@ describe('classifyModelDir', () => {
     expect(classifyModelDir(config)).toBe('tts');
   });
 
+  it('classifies the text-to-speech families the built-in engine can run', () => {
+    // MMS-TTS repos (e.g. Xenova/mms-tts-eng) declare `vits`; Supertonic repos
+    // ship `voices/*.bin` speaker packs alongside their ONNX weights.
+    expect(classifyModelDir(JSON.stringify({ model_type: 'vits' }))).toBe('tts');
+    expect(classifyModelDir(JSON.stringify({ model_type: 'speecht5' }))).toBe('tts');
+    expect(classifyModelDir(JSON.stringify({ model_type: 'supertonic' }))).toBe('tts');
+  });
+
   it('returns undefined for unknown or invalid configs', () => {
     expect(classifyModelDir(JSON.stringify({ model_type: 'bert' }))).toBeUndefined();
     expect(classifyModelDir('not json at all')).toBeUndefined();

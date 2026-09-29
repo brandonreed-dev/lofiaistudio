@@ -1,0 +1,130 @@
+import express from 'express';
+import request from 'supertest';
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Express } from 'express';
+import type { AudioParams } from '@lofiaistudio/shared';
+
+/**
+ * `POST /api/audio/synthesize` + `/transcribe` resolution.
+ *
+ * The panels keep the provider and the model in separate selections, so a model
+ * left over from another runtime can be sent alongside a freshly picked
+ * provider. These tests pin the diagnostics for that case (a bare "not found"
+ * reads like the download failed) and the happy path, including the compute
+ * device parameter the built-in engine consumes.
+ */
+let createAudioRouter: typeof import('./audio.js').createAudioRouter;
+let app: Express;
+let root: string;
+let receivedParams: AudioParams | null;
+
+const transformersAdapter = {
+  type: 'transformers',
+  endpoint: 'built-in: transformers.js',
+  isConnected: () => true,
+  getSupportedModalities: () => ['audio'],
+  getModels: async () => [
+    { id: 'mms-tts-eng', name: 'mms-tts-eng', modality: 'audio', type: 'tts', status: 'unloaded', runtime: 'transformers' },
+  ],
+  transcribe: async () => ({ text: 'hello', duration: 1 }),
+  synthesize: async (_modelId: string, _text: string, params: AudioParams) => {
+    receivedParams = params;
+    return { audioFile: 'data:audio/wav;base64,UklG', duration: 1.5 };
+  },
+};
+
+/** Offline wrapper that still advertises its default model id. */
+const qwenTtsAdapter = {
+  type: 'qwen3-tts',
+  endpoint: 'http://localhost:8001',
+  isConnected: () => false,
+  getSupportedModalities: () => ['audio'],
+  getModels: async () => [
+    { id: 'qwen3-tts', name: 'Qwen3 TTS', modality: 'audio', type: 'tts', status: 'loaded', runtime: 'qwen3-tts' },
+  ],
+  transcribe: async () => ({ text: '', duration: 0 }),
+  synthesize: async () => ({ audioFile: 'data:audio/wav;base64,UklG', duration: 1 }),
+};
+
+const adapters = [transformersAdapter, qwenTtsAdapter];
+
+/** Mirrors `AdapterRegistry.findModel`: scoped to a runtime when one is given. */
+const adapterRegistry = {
+  getAll: () => adapters,
+  findModel: async (modelId: string, runtime?: string) => {
+    for (const adapter of adapters) {
+      if (runtime && adapter.type !== runtime) continue;
+      const model = (await adapter.getModels()).find((entry) => entry.id === modelId);
+      if (model) return { adapter, model };
+    }
+    return undefined;
+  },
+};
+
+beforeAll(async () => {
+  // The router writes activity rows; point the DB at a throwaway config dir
+  // *before* importing (the db module resolves its path at import time).
+  root = mkdtempSync(join(tmpdir(), 'lofi-audio-test-'));
+  process.env.LOFIAISTUDIO_CONFIG_DIR = root;
+  ({ createAudioRouter } = await import('./audio.js'));
+
+  app = express();
+  app.use(express.json({ limit: '5mb' }));
+  app.use('/api/audio', createAudioRouter({ adapterRegistry: adapterRegistry as never }));
+});
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('POST /api/audio/synthesize', () => {
+  it('names the runtime that owns the model when the request names another one', async () => {
+    const res = await request(app)
+      .post('/api/audio/synthesize')
+      .send({ modelId: 'qwen3-tts', text: 'Hi', runtime: 'transformers' })
+      .expect(404);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toContain("Audio TTS model 'qwen3-tts' is provided by the qwen3-tts runtime, not transformers");
+  });
+
+  it('reports a plain not-found for an id no runtime serves', async () => {
+    const res = await request(app)
+      .post('/api/audio/synthesize')
+      .send({ modelId: 'never-downloaded', text: 'Hi', runtime: 'transformers' })
+      .expect(404);
+
+    expect(res.body.error).toBe('Audio TTS model not found: never-downloaded');
+  });
+
+  it('synthesizes through the built-in engine and forwards the compute device', async () => {
+    receivedParams = null;
+    const res = await request(app)
+      .post('/api/audio/synthesize')
+      .send({
+        modelId: 'mms-tts-eng',
+        text: 'Hello there',
+        runtime: 'transformers',
+        params: { speed: 1, outputFormat: 'wav', device: 'gpu' },
+      })
+      .expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.audioFile).toMatch(/^data:audio\/wav;base64,/);
+    expect(receivedParams).toMatchObject({ speed: 1, device: 'gpu' });
+  });
+});
+
+describe('POST /api/audio/transcribe', () => {
+  it('asks for a download when no speech-to-text model exists at all', async () => {
+    const res = await request(app)
+      .post('/api/audio/transcribe')
+      .send({ audioData: 'data:audio/wav;base64,UklG' })
+      .expect(404);
+
+    expect(res.body.error).toContain('No STT model configured');
+  });
+});

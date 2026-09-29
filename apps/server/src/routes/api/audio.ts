@@ -19,6 +19,34 @@ export interface AudioRouterDeps {
   adapterRegistry: AdapterRegistry;
 }
 
+/**
+ * Message for a failed model lookup.
+ *
+ * When the id exists on a *different* runtime than the one the request named,
+ * the UI was showing a provider/model mismatch (a model left selected from
+ * before the provider was switched), which happens because the audio Parameters
+ * panel keeps the provider and the model in separate pieces of state. Naming the
+ * runtime that does own the model turns a bare "not found" — which reads like
+ * the download failed — into something actionable.
+ */
+async function audioModelNotFoundMessage(
+  adapterRegistry: AdapterRegistry,
+  kind: 'STT' | 'TTS',
+  modelId?: string,
+  runtime?: RuntimeType,
+): Promise<string> {
+  if (!modelId) {
+    return `No ${kind} model configured — download one in Models → Catalog first`;
+  }
+  if (runtime) {
+    const owner = (await adapterRegistry.findModel(modelId))?.model.runtime;
+    if (owner && owner !== runtime) {
+      return `Audio ${kind} model '${modelId}' is provided by the ${owner} runtime, not ${runtime} — pick a ${runtime} model in the audio Parameters panel`;
+    }
+  }
+  return `Audio ${kind} model not found: ${modelId}`;
+}
+
 export function createAudioRouter(deps: AudioRouterDeps): Router {
   const router = Router();
   const { adapterRegistry } = deps;
@@ -44,9 +72,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       if (!match) {
         return fail(
           res,
-          modelId
-            ? `Audio STT model not found: ${modelId}`
-            : 'No STT model configured — download one in Models → Catalog first',
+          await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId, runtime),
           404,
         );
       }
@@ -102,9 +128,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       if (!match) {
         return fail(
           res,
-          modelId
-            ? `Audio TTS model not found: ${modelId}`
-            : 'No TTS model configured — download one in Models → Catalog first',
+          await audioModelNotFoundMessage(adapterRegistry, 'TTS', modelId, runtime),
           404,
         );
       }
@@ -189,9 +213,7 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       if (!match) {
         return fail(
           res,
-          modelId
-            ? `Audio STT model not found: ${modelId}`
-            : 'No STT model configured — download one in Models → Catalog first',
+          await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId),
           404,
         );
       }
@@ -246,9 +268,7 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       if (!match) {
         return fail(
           res,
-          resolvedModelId
-            ? `Audio TTS model not found: ${resolvedModelId}`
-            : 'No TTS model configured — download one in Models → Catalog first',
+          await audioModelNotFoundMessage(adapterRegistry, 'TTS', resolvedModelId),
           404,
         );
       }

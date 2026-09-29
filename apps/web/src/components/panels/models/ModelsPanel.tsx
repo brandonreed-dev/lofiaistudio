@@ -494,6 +494,14 @@ function CatalogTab() {
             </div>
             <div className="orch-model-stats" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <span className="orch-chip">{repo.modality}</span>
+              {/* Audio catalogs are searched by pipeline tag, so show which
+                  speech direction a repo serves (transcription vs synthesis). */}
+              {repo.pipelineTag === 'automatic-speech-recognition' && (
+                <span className="orch-chip">speech-to-text</span>
+              )}
+              {repo.pipelineTag === 'text-to-speech' && (
+                <span className="orch-chip">text-to-speech</span>
+              )}
               {repo.license && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{repo.license}</span>}
               {typeof repo.downloads === 'number' && (
                 <span style={{ fontSize: 11, color: 'var(--text-3)' }}>↓ {repo.downloads.toLocaleString()}</span>

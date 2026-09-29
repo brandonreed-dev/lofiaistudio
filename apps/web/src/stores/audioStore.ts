@@ -181,6 +181,10 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
     speed: 1.0,
     pitch: 1.0,
     outputFormat: 'wav',
+    // Compute device for the built-in transformers.js engine: CPU is the most
+    // compatible default and the Parameters panel exposes the override. Other
+    // runtimes ignore the field (only this engine runs ONNX locally).
+    device: 'cpu',
   },
   setParams: (newParams) => set((state) => ({
     params: { ...state.params, ...newParams },

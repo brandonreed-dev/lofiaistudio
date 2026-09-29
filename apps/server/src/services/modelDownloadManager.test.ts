@@ -86,6 +86,31 @@ describe('ModelDownloadManager.searchCatalog', () => {
     await expect(manager.searchCatalog('qwen')).rejects.toThrow('HTTP 500');
   });
 
+  it('searches both speech directions for the audio modality', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([
+        { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
+      ]))
+      .mockResolvedValueOnce(jsonResponse([
+        { id: 'Xenova/mms-tts-eng', pipeline_tag: 'text-to-speech', downloads: 50, tags: [] },
+        // A repo returned by both pages must appear once.
+        { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
+      ]));
+    const manager = new ModelDownloadManager({ fetchImpl });
+
+    const audio = await manager.searchCatalog('mms', 'audio');
+
+    // Without the second tag the text-to-speech side of the Audio panel could
+    // never get a downloadable ONNX model.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const urls = fetchImpl.mock.calls.map((call) => String(call[0]));
+    expect(urls[0]).toContain('pipeline_tag=automatic-speech-recognition');
+    expect(urls[1]).toContain('pipeline_tag=text-to-speech');
+    expect(audio.map((model) => model.repoId)).toEqual(['Xenova/whisper-tiny', 'Xenova/mms-tts-eng']);
+    expect(audio.every((model) => model.modality === 'audio')).toBe(true);
+  });
+
   it('maps GGUF tree entries to catalog files with quantization', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
       { path: 'sub/Qwen2.5-Q4_K_M.gguf', size: 100, lfs: { size: 398_000_000 } },
@@ -126,6 +151,25 @@ describe('ModelDownloadManager.searchCatalog', () => {
       size: 30_000_000,
       quantization: undefined,
     });
+  });
+
+  it('includes voice packs for voice-capable TTS repos', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
+      { path: 'config.json', size: 800 },
+      { path: 'onnx/model_quantized.onnx', size: 100, lfs: { size: 38_000_000 } },
+      { path: 'voices/F1.bin', size: 522_240, lfs: { size: 522_240 } },
+      // Full-precision *model* weights stay out: only the voices/ packs come in.
+      { path: 'pytorch_model.bin', size: 400 },
+    ]));
+    const manager = new ModelDownloadManager({ fetchImpl });
+
+    const files = await manager.getRepoFiles('onnx-community/Supertonic-TTS-ONNX', 'audio');
+
+    expect(files.map((file) => file.path)).toEqual([
+      'config.json',
+      'onnx/model_quantized.onnx',
+      'voices/F1.bin',
+    ]);
   });
 
   it('passes the repoId as a literal path to the Hub (no %2F encoding)', async () => {
