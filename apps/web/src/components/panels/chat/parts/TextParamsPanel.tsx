@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Save } from 'lucide-react';
 import { Field } from '../../../ui/field.js';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
-import { summarizeChatSession } from '@/lib/services/chatService';
 import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId, type TextGenerationParams } from '@lofiaistudio/shared';
 import { textParamSchema, type TextParamField } from './textRuntimeParams.js';
+import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types.js';
+import { TextTemplateSaveDialog } from './TextTemplateSaveDialog.js';
 
 /** Small helper: is this provider descriptor a cloud provider? */
 function isCloudProvider(provider: ProviderDescriptor | null): boolean {
@@ -74,8 +76,8 @@ function SchemaParamField({ field, value, onChange }: {
 }
 
 /**
- * Parameters sidebar for the chat tab. Owns the (session-local) summary
- * state; everything else comes from the stores. Zero props.
+ * Parameters sidebar for the chat tab. Owns the save-template dialog and the
+ * session summary format placeholder; everything else comes from the stores.
  *
  * The provider selector comes *before* the model selector: a model id alone is
  * ambiguous once the same weights exist on two runtimes (or in the cloud), so
@@ -92,7 +94,10 @@ export function TextParamsPanel() {
   const setSttModel = useChatStore((s) => s.setSttModel);
   const ttsModel = useChatStore((s) => s.ttsModel);
   const setTtsModel = useChatStore((s) => s.setTtsModel);
-  const currentSessionId = useChatStore((s) => s.currentSessionId);
+  const sessionSummaryFormat = useChatStore((s) => s.sessionSummaryFormat);
+  const setSessionSummaryFormat = useChatStore((s) => s.setSessionSummaryFormat);
+  const templates = useChatStore((s) => s.templates);
+  const applyTemplate = useChatStore((s) => s.applyTemplate);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
   const audioModels = useModelStore((s) => s.models.audio);
@@ -109,8 +114,8 @@ export function TextParamsPanel() {
   const cloudModelsLoading = useModelStore((s) => s.cloudModelsLoading);
   const fetchCloudModels = useModelStore((s) => s.fetchCloudModels);
 
-  const [summary, setSummary] = useState<string | null>(null);
-  const [summarizing, setSummarizing] = useState(false);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
   useEffect(() => {
     void fetchProviders('text');
@@ -169,17 +174,12 @@ export function TextParamsPanel() {
     if (first) setSelectedModel('text', first.id);
   }, [providers, textModels, setSelectedProvider, setSelectedModel, fetchCloudModels]);
 
-  const handleSummarize = useCallback(async () => {
-    if (!currentSessionId || summarizing) return;
-    setSummarizing(true);
-    setSummary(null);
-    try {
-      setSummary(await summarizeChatSession(currentSessionId));
-    } catch {
-      // ignore — the summary simply stays empty
-    }
-    setSummarizing(false);
-  }, [currentSessionId, summarizing]);
+  const handleTemplateChange = (id: string) => {
+    if (!id) return;
+    const template = templates.find((t) => t.id === id);
+    if (template) applyTemplate(template);
+    setSelectedTemplateId('');
+  };
 
   const sttModels = audioModels.filter((m) => m.type === 'stt');
   const ttsModels = audioModels.filter((m) => m.type === 'tts');
@@ -216,6 +216,22 @@ export function TextParamsPanel() {
         <div className="orch-card-title">Parameters</div>
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Field label="Templates">
+          <select
+            className="orch-select"
+            value={selectedTemplateId}
+            onChange={(e) => handleTemplateChange(e.target.value)}
+            disabled={templates.length === 0}
+          >
+            <option value="">
+              {templates.length === 0 ? 'No saved templates' : 'Select a template…'}
+            </option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </Field>
+
         <Field label="Provider">
           <select
             className="orch-select"
@@ -339,22 +355,18 @@ export function TextParamsPanel() {
           </select>
         </Field>
 
-        {/* Summarization */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Session Summary</span>
-            <button className="orch-btn xs" onClick={handleSummarize}>
-              {summarizing ? 'Summarizing...' : 'Summarize'}
-            </button>
-          </div>
-          {summary && (
-            <div style={{
-              fontSize: 11, color: 'var(--text-2)', background: 'var(--bg-2)',
-              border: '1px solid var(--border-c)', borderRadius: 6, padding: '6px 8px',
-              lineHeight: 1.4,
-            }}>{summary}</div>
-          )}
-        </div>        <div className="orch-memory-section">
+        <Field label="Session Summary">
+          <select
+            className="orch-select"
+            value={sessionSummaryFormat}
+            onChange={(e) => setSessionSummaryFormat(e.target.value as SessionSummaryFormat)}
+          >
+            {SESSION_SUMMARY_FORMATS.map((f) => (
+              <option key={f.value} value={f.value}>{f.label}</option>
+            ))}
+          </select>
+        </Field>
+        <div className="orch-memory-section">
           <div className="orch-memory-section-title">Chat Memory</div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -419,6 +431,16 @@ export function TextParamsPanel() {
             </div>
           )}
         </div>
+
+        <button
+          className="orch-btn primary"
+          onClick={() => setShowSaveTemplate(true)}
+          style={{ marginTop: 4 }}
+        >
+          <Save size={14} />Save Template
+        </button>
+
+        <TextTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
       </div>
     </div>
   );

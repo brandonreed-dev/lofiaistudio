@@ -41,5 +41,7 @@ export const STORAGE_KEYS = {
     selectedProvider: 'localai-chat-provider',
     /** Selected model id per modality, scoped to the selected provider. */
     selectedModel: 'localai-chat-model',
+    /** User-saved chat parameter templates. */
+    templates: 'localai-chat-templates',
   },
 } as const;

@@ -10,7 +10,7 @@ import type { TextPanelTab } from './types.js';
 import { TextChatTab } from './parts/TextChatTab.js';
 import { TextParamsPanel } from './parts/TextParamsPanel.js';
 import { TextHistoryTab } from './parts/TextHistoryTab.js';
-import { TextTemplatesOverlay } from './parts/TextTemplatesOverlay.js';
+import { TextTemplatesTab } from './parts/TextTemplatesTab.js';
 
 /**
  * Text panel root. Owns only the panel-level flags (tab, params, search,
@@ -21,11 +21,11 @@ export function TextPanel() {
   const [tab, setTab] = useState<TextPanelTab>('chat');
   const [showParams, setShowParams] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
-  const [showTemplates, setShowTemplates] = useState(false);
 
   const sessions = useChatStore((s) => s.sessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessionCount = useChatStore((s) => Object.keys(s.sessions).length);
+  const templateCount = useChatStore((s) => s.templates.length);
   const createSession = useChatStore((s) => s.createSession);
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
   const systemPrompt = useChatStore((s) => s.systemPrompt);
@@ -138,9 +138,6 @@ export function TextPanel() {
           )}
           {tab === 'chat' && currentSessionId && (
             <>
-              <button className="orch-btn" onClick={() => setShowTemplates(!showTemplates)}>
-                <FileText size={14} />Templates
-              </button>
               {messages.length > 0 && (
                 <button className="orch-btn" onClick={() => exportConversation('md')}>
                   <Download size={14} />Export
@@ -164,6 +161,9 @@ export function TextPanel() {
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
           History <span className="count">{sessionCount}</span>
         </SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>
+          <FileText size={13} />Templates <span className="count">{templateCount}</span>
+        </SubTab>
       </div>
 
       {tab === 'chat' && (
@@ -181,7 +181,9 @@ export function TextPanel() {
         <TextHistoryTab onOpenChat={openChat} />
       )}
 
-      <TextTemplatesOverlay open={showTemplates} onClose={() => setShowTemplates(false)} />
+      {tab === 'templates' && (
+        <TextTemplatesTab onOpenChat={openChat} />
+      )}
 
       {showSearch && (
         <ConversationSearch

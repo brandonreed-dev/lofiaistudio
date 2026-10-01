@@ -6,7 +6,10 @@ import type {
   ToolCallInfo,
 } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
-import { createStreamingSlice, addReactionToMessages, removeReactionFromMessages, type StreamingSlice } from './shared';
+import { createStreamingSlice, addReactionToMessages, removeReactionFromMessages, STORAGE_KEYS, type StreamingSlice } from './shared';
+import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import { useModelStore } from './modelStore';
+import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types.js';
 import {
   fetchChatSessionIds,
   fetchSessionMessages,
@@ -42,6 +45,14 @@ interface ChatState extends StreamingSlice {
   setSttModel: (model: string | null) => void;
   ttsModel: string | null;
   setTtsModel: (model: string | null) => void;
+
+  sessionSummaryFormat: SessionSummaryFormat;
+  setSessionSummaryFormat: (format: SessionSummaryFormat) => void;
+
+  templates: TextTemplate[];
+  saveTemplate: (name: string, description?: string) => TextTemplate;
+  applyTemplate: (template: TextTemplate) => void;
+  deleteTemplate: (id: string) => void;
 
   addReaction: (sessionId: string, messageId: string, emoji: string) => void;
   removeReaction: (sessionId: string, messageId: string, emoji: string) => void;
@@ -142,6 +153,48 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   setSttModel: (model) => set({ sttModel: model }),
   ttsModel: null,
   setTtsModel: (model) => set({ ttsModel: model }),
+
+  sessionSummaryFormat: 'none',
+  setSessionSummaryFormat: (format) => set({ sessionSummaryFormat: format }),
+
+  templates: readJsonStorage<TextTemplate[]>(STORAGE_KEYS.chat.templates, []),
+  saveTemplate: (name, description) => {
+    const modelState = useModelStore.getState();
+    const template: TextTemplate = {
+      id: crypto.randomUUID(),
+      name,
+      description: description?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+      provider: modelState.selectedProvider.text,
+      model: modelState.selectedModel.text,
+      parameters: { ...get().parameters },
+      systemPrompt: get().systemPrompt,
+      sttModel: get().sttModel,
+      ttsModel: get().ttsModel,
+      sessionSummaryFormat: get().sessionSummaryFormat,
+      memory: { ...get().memory },
+    };
+    set((state) => ({ templates: [template, ...state.templates] }));
+    writeJsonStorage(STORAGE_KEYS.chat.templates, get().templates);
+    return template;
+  },
+  applyTemplate: (template) => {
+    const modelState = useModelStore.getState();
+    modelState.setSelectedProvider('text', template.provider);
+    modelState.setSelectedModel('text', template.model);
+    set({
+      parameters: { ...template.parameters },
+      systemPrompt: template.systemPrompt,
+      sttModel: template.sttModel,
+      ttsModel: template.ttsModel,
+      sessionSummaryFormat: template.sessionSummaryFormat,
+      memory: { ...template.memory },
+    });
+  },
+  deleteTemplate: (id) => {
+    set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
+    writeJsonStorage(STORAGE_KEYS.chat.templates, get().templates);
+  },
 
   addReaction: (sessionId, messageId, emoji) => set((state) => {
     const messages = state.sessions[sessionId];
