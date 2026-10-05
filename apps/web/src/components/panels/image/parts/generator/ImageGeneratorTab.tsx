@@ -1,46 +1,35 @@
-import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
-import { AspectRatioRow } from './AspectRatioRow';
-import { ModeToggle } from './ModeToggle';
+import type { GeneratedImage } from '@/stores/imageStore';
 import { ReferenceImageCard } from './ReferenceImageCard';
 import { PromptCard } from './PromptCard';
 import { ActionCard } from './ActionCard';
 import { ResultsGallery } from './ResultsGallery';
-import { SaveConfigDialog } from './SaveConfigDialog';
-import { SavedConfigsCard } from './SavedConfigsCard';
 import { ParamsPanel } from './ParamsPanel';
 
 interface ImageGeneratorTabProps {
   /** Owned by the panel: the header "Parameters" button shares it. */
   showParams: boolean;
   setShowParams: (show: boolean) => void;
-  /** Owned by the panel: the header "Save Config" button shares it. */
-  showSaveConfig: boolean;
-  setShowSaveConfig: (show: boolean) => void;
   /** Panel root: switch to the generator tab (used when loading a config). */
   onLoadImageConfig: (image: GeneratedImage) => void;
   onGenerate: () => void;
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function ImageGeneratorTab({ showParams, setShowParams, showSaveConfig, setShowSaveConfig, onLoadImageConfig, onGenerate }: ImageGeneratorTabProps) {
-  const mode = useImageStore((s) => s.mode);
+export function ImageGeneratorTab({ showParams, setShowParams, onLoadImageConfig, onGenerate }: ImageGeneratorTabProps) {
 
   return (
     <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 280px' : '1fr', gap: 14 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <ModeToggle />
         <div className="orch-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <AspectRatioRow />
             <PromptCard />
-            {mode === 'image-to-image' && <ReferenceImageCard />}
+            <ReferenceImageCard />
             <ActionCard onGenerate={onGenerate} />
           </div>
         </div>
         <ResultsGallery onLoadImageConfig={onLoadImageConfig} />
       </div>
 
-      {showSaveConfig && <SavedConfigsCard open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />}
       {showParams && <ParamsPanel onClose={() => setShowParams(false)} />}
     </div>
   );

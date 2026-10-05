@@ -41,7 +41,7 @@ export function ReferenceImageCard() {
                 <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleReferenceImageUpload} />
                 <span className="orch-btn sm"><Upload size={14} />Choose File</span>
               </label>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Used as the base for image-to-image transformation</span>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Optional — if set, runs image-to-image; otherwise text-to-image</span>
             </div>
           )}
         </div>

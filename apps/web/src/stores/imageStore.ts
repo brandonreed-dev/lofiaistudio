@@ -54,9 +54,9 @@ export interface GeneratedImage {
 export interface SavedImageConfig {
   id: string;
   name: string;
+  description?: string;
   prompt: string;
   negativePrompt: string;
-  mode: 'text-to-image' | 'image-to-image';
   params: ImageGenerationParams;
   createdAt: string;
 }
@@ -68,21 +68,6 @@ export interface PromptTemplate {
   negativePrompt?: string;
   createdAt: string;
 }
-
-export interface AspectRatioPreset {
-  label: string;
-  width: number;
-  height: number;
-}
-
-export const ASPECT_RATIO_PRESETS: AspectRatioPreset[] = [
-  { label: '1:1', width: 1024, height: 1024 },
-  { label: '16:9', width: 1344, height: 768 },
-  { label: '9:16', width: 768, height: 1344 },
-  { label: '4:3', width: 1152, height: 896 },
-  { label: '3:2', width: 1216, height: 832 },
-  { label: '21:9', width: 1536, height: 640 },
-];
 
 export interface PresetConfig {
   id: string;
@@ -130,11 +115,7 @@ interface ImageState
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
 
-  // Mode
-  mode: 'text-to-image' | 'image-to-image';
-  setMode: (mode: 'text-to-image' | 'image-to-image') => void;
-
-  // Reference image for img2img
+  // Reference image (present → image-to-image; absent → text-to-image)
   referenceImage: string | null;
   setReferenceImage: (image: string | null) => void;
   referenceImageFile: File | null;
@@ -171,8 +152,8 @@ interface ImageState
     name: string,
     prompt: string,
     negativePrompt: string,
-    mode: 'text-to-image' | 'image-to-image',
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
+    description?: string
   ) => void;
   loadConfigIntoGenerator: (config: SavedImageConfig) => void;
 
@@ -206,10 +187,6 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   setPrompt: (prompt) => set({ prompt }),
   negativePrompt: '',
   setNegativePrompt: (negativePrompt) => set({ negativePrompt }),
-
-  // Mode
-  mode: 'text-to-image',
-  setMode: (mode) => set({ mode }),
 
   // Reference image
   referenceImage: null,
@@ -294,14 +271,19 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   addPromptTemplate: (template) => {
     get().addTemplate(template);
   },
-  saveConfig: (name, prompt, negativePrompt, mode, params) => {
-    get().addSavedConfig({ name, prompt, negativePrompt, mode, params: { ...params } });
+  saveConfig: (name, prompt, negativePrompt, params, description) => {
+    get().addSavedConfig({
+      name,
+      prompt,
+      negativePrompt,
+      params: { ...params },
+      ...(description ? { description } : {}),
+    });
   },
   loadConfigIntoGenerator: (config) => {
     set({
       prompt: config.prompt,
       negativePrompt: config.negativePrompt,
-      mode: config.mode,
       params: { ...config.params },
     });
     // Restore the ComfyUI workflow the config was generated with, if any.

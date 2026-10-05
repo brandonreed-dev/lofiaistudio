@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Save, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useImageStore, type GeneratedImage, type SavedImageConfig } from '@/stores/imageStore';
 import type { ImagePanelTab } from './types';
@@ -9,6 +9,7 @@ import { useImageGeneration } from './hooks/useImageGeneration';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ImageGeneratorTab } from './parts/generator/ImageGeneratorTab';
 import { ImageHistoryTab } from './parts/history/ImageHistoryTab';
+import { ImageTemplatesTab } from './parts/templates/ImageTemplatesTab';
 
 /**
  * Image panel root. Composes the focused hooks (models, generation) and owns
@@ -22,9 +23,9 @@ export function ImagePanel() {
 
   const [tab, setTab] = useState<ImagePanelTab>('generator');
   const [showParams, setShowParams] = useState(false);
-  const [showSaveConfig, setShowSaveConfig] = useState(false);
 
   const images = useImageStore((s) => s.images);
+  const templateCount = useImageStore((s) => s.savedConfigs.length);
   const loadConfigIntoGenerator = useImageStore((s) => s.loadConfigIntoGenerator);
   const addExternalImage = useImageStore((s) => s.addExternalImage);
   const setViewMode = useImageStore((s) => s.setViewMode);
@@ -57,7 +58,6 @@ export function ImagePanel() {
       name: image.prompt,
       prompt: image.prompt,
       negativePrompt: image.negativePrompt ?? '',
-      mode: 'text-to-image',
       params: { ...image.params },
       createdAt: image.timestamp.toISOString(),
     };
@@ -78,11 +78,6 @@ export function ImagePanel() {
         <div className="orch-view-actions">
           {tab === 'generator' && (
             <>
-              {images.length > 0 && (
-                <button className="orch-btn" onClick={() => setShowSaveConfig(!showSaveConfig)}>
-                  <Save size={14} />Save Config
-                </button>
-              )}
               <button className="orch-btn" onClick={() => setShowParams(!showParams)}>
                 <Settings size={14} />Parameters
               </button>
@@ -93,18 +88,21 @@ export function ImagePanel() {
       <div className="orch-subtabs">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{images.length}</span></SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>Templates <span className="count">{templateCount}</span></SubTab>
       </div>
-      {tab === 'generator' ? (
+      {tab === 'generator' && (
         <ImageGeneratorTab
           showParams={showParams}
           setShowParams={setShowParams}
-          showSaveConfig={showSaveConfig}
-          setShowSaveConfig={setShowSaveConfig}
           onLoadImageConfig={loadImageConfig}
           onGenerate={() => void generate()}
         />
-      ) : (
+      )}
+      {tab === 'history' && (
         <ImageHistoryTab onLoadImageConfig={loadImageConfig} />
+      )}
+      {tab === 'templates' && (
+        <ImageTemplatesTab onLoadConfig={() => setTab('generator')} />
       )}
     </div>
   );

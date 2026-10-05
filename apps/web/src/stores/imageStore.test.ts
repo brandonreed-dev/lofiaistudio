@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useImageStore } from './imageStore';
+import { installMemoryStorage } from './shared/testStorage';
+
+installMemoryStorage();
 
 function makeImage(id: string) {
   return {
@@ -84,6 +87,56 @@ describe('useImageStore (ComfyUI parity)', () => {
       // Clearing falls back to the runtime's built-in template.
       store.getState().setSelectedWorkflowId('');
       expect(localStorage.getItem('lofiaistudio.image.workflowId')).toBe('');
+    });
+  });
+
+  describe('config templates', () => {
+    beforeEach(() => {
+      useImageStore.setState({ savedConfigs: [], selectedWorkflowId: '' });
+    });
+
+    it('saveConfig captures prompt, negativePrompt and params without a mode field', () => {
+      useImageStore.getState().saveConfig('My Template', 'a red fox', 'blurry', { steps: 30, cfgScale: 8 });
+
+      const [config] = useImageStore.getState().savedConfigs;
+      expect(config).toMatchObject({
+        name: 'My Template',
+        prompt: 'a red fox',
+        negativePrompt: 'blurry',
+        params: { steps: 30, cfgScale: 8 },
+      });
+      expect(config).not.toHaveProperty('mode');
+      expect(config.description).toBeUndefined();
+    });
+
+    it('saveConfig stores an optional description', () => {
+      useImageStore.getState().saveConfig('T', 'p', '', {}, 'my setup');
+      expect(useImageStore.getState().savedConfigs[0].description).toBe('my setup');
+    });
+
+    it('loadConfigIntoGenerator restores prompt, negativePrompt, params and workflow', () => {
+      useImageStore.getState().loadConfigIntoGenerator({
+        id: 'cfg-1',
+        name: 'T',
+        prompt: 'a castle',
+        negativePrompt: 'watermark',
+        params: { steps: 40, workflowId: 'studio:x' },
+        createdAt: new Date().toISOString(),
+      });
+
+      const s = useImageStore.getState();
+      expect(s.prompt).toBe('a castle');
+      expect(s.negativePrompt).toBe('watermark');
+      expect(s.params.steps).toBe(40);
+      expect(s.selectedWorkflowId).toBe('studio:x');
+    });
+
+    it('loadConfigIntoGenerator keeps the current workflow when the config has none', () => {
+      useImageStore.getState().setSelectedWorkflowId('studio:keep');
+      useImageStore.getState().loadConfigIntoGenerator({
+        id: 'cfg-2', name: 'T', prompt: 'x', negativePrompt: '', params: {}, createdAt: '',
+      });
+      expect(useImageStore.getState().selectedWorkflowId).toBe('studio:keep');
     });
   });
 });

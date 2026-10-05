@@ -14,7 +14,6 @@ export function useImageGeneration() {
   const prompt = useImageStore((s) => s.prompt);
   const negativePrompt = useImageStore((s) => s.negativePrompt);
   const params = useImageStore((s) => s.params);
-  const mode = useImageStore((s) => s.mode);
   const referenceImage = useImageStore((s) => s.referenceImage);
   const selectedWorkflowId = useImageStore((s) => s.selectedWorkflowId);
   const isGenerating = useImageStore((s) => s.isGenerating);
@@ -29,10 +28,6 @@ export function useImageGeneration() {
 
   const generate = useCallback(async () => {
     if (!prompt.trim() || isGenerating || !selectedImageModel) return;
-    if (mode === 'image-to-image' && !referenceImage) {
-      pushToast('Please upload a reference image for image-to-image mode');
-      return;
-    }
     setIsGenerating(true);
     try {
       // Saved ComfyUI workflows only apply to ComfyUI; other runtimes run
@@ -43,7 +38,7 @@ export function useImageGeneration() {
         prompt,
         negativePrompt: negativePrompt || null,
         params: { ...params, workflowId },
-        referenceImage: mode === 'image-to-image' ? referenceImage : null,
+        referenceImage,
         provider: selectedProvider,
       });
       const urls = result.images;
@@ -74,7 +69,7 @@ export function useImageGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, selectedProvider, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, selectedProvider, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }
