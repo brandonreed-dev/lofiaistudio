@@ -1,9 +1,12 @@
-import { SlidersHorizontal, X } from 'lucide-react';
+import { useState } from 'react';
+import { SlidersHorizontal, Save, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useVideoStore } from '@/stores/videoStore';
 import { ProviderSelect, usePanelProvider } from '../../../shared/ProviderSelect';
 import { ModelSelectCard } from './ModelSelectCard';
 import { WorkflowCard } from './WorkflowCard';
+import { VideoTemplateSaveDialog } from '../templates/VideoTemplateSaveDialog';
+import { applyVideoTemplate } from '../templates/applyVideoTemplate';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -20,10 +23,20 @@ interface ParamsPanelProps {
 export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const params = useVideoStore((s) => s.params);
   const setParams = useVideoStore((s) => s.setParams);
+  const savedConfigs = useVideoStore((s) => s.savedConfigs);
   const { effectiveProvider, changeProvider } = usePanelProvider('video');
 
   const isComfy = effectiveProvider === 'comfyui';
   const isUnsloth = effectiveProvider === 'unsloth';
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+
+  const handleTemplateChange = (id: string) => {
+    if (!id) return;
+    const config = savedConfigs.find((c) => c.id === id);
+    if (config) applyVideoTemplate(config);
+    setSelectedTemplateId('');
+  };
 
   return (
     <div className="orch-card" style={{ height: 'fit-content' }}>
@@ -32,6 +45,22 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Field label="Templates">
+          <select
+            className="orch-select"
+            value={selectedTemplateId}
+            onChange={(e) => handleTemplateChange(e.target.value)}
+            disabled={savedConfigs.length === 0}
+          >
+            <option value="">
+              {savedConfigs.length === 0 ? 'No saved templates' : 'Select a template…'}
+            </option>
+            {savedConfigs.map((config) => (
+              <option key={config.id} value={config.id}>{config.name}</option>
+            ))}
+          </select>
+        </Field>
+
         <ProviderSelect modality="video" value={effectiveProvider} onChange={changeProvider} />
         <ModelSelectCard />
         {isComfy && <WorkflowCard />}
@@ -96,6 +125,16 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             <button className="orch-btn xs ghost" onClick={() => setParams({ seed: Math.floor(Math.random() * 2147483647) })}>Random</button>
           </div>
         </Field>
+
+        <button
+          className="orch-btn primary"
+          onClick={() => setShowSaveTemplate(true)}
+          style={{ marginTop: 4 }}
+        >
+          <Save size={14} />Save Template
+        </button>
+
+        <VideoTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
-import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
-import { ModeToggle } from './ModeToggle';
+import type { GeneratedVideo } from '@/stores/videoStore';
 import { PromptCard } from './PromptCard';
 import { ReferenceImageCard } from './ReferenceImageCard';
 import { ActionCard } from './ActionCard';
@@ -17,19 +16,17 @@ interface VideoGeneratorTabProps {
 
 /**
  * Generator tab layout orchestrator. Model/workflow/params selection all live
- * in the stores; the parts only render them.
+ * in the stores; the parts only render them. The reference image is optional —
+ * adding one flips the flow to image-to-video (see `videoModeFor`).
  */
 export function VideoGeneratorTab({ showParams, setShowParams, onLoadVideoConfig, onGenerate }: VideoGeneratorTabProps) {
-  const mode = useVideoStore((s) => s.mode);
-
   return (
     <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 280px' : '1fr', gap: 14 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <ModeToggle />
         <div className="orch-card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <PromptCard />
-            {mode === 'image-to-video' && <ReferenceImageCard />}
+            <ReferenceImageCard />
             <ActionCard onGenerate={onGenerate} />
           </div>
         </div>

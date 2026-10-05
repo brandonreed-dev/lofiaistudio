@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, RefreshCw } from 'lucide-react';
-import { useVideoStore } from '@/stores/videoStore';
+import { useVideoStore, videoModeFor } from '@/stores/videoStore';
 import { useModelStore, useAppStore } from '@/stores';
 
 interface ActionCardProps {
   onGenerate: () => void;
 }
 
-/** Status line (model + mode + execution mode) + generate button. */
+/** Status line (model + flow + execution mode) + generate button. */
 export function ActionCard({ onGenerate }: ActionCardProps) {
   const prompt = useVideoStore((s) => s.prompt);
   const isGenerating = useVideoStore((s) => s.isGenerating);
-  const mode = useVideoStore((s) => s.mode);
   const referenceImage = useVideoStore((s) => s.referenceImage);
   const videoList = useModelStore((s) => s.models['video']);
   const selectedModelId = useModelStore((s) => s.selectedModel['video']);
@@ -20,7 +19,7 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
   const selectedName = selectedModelId
     ? videoList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId
     : 'No model selected';
-  const missingReference = mode === 'image-to-video' && !referenceImage;
+  const mode = videoModeFor(referenceImage);
 
   // Wan renders are minutes long — show elapsed time so the wait is legible.
   const [elapsed, setElapsed] = useState(0);
@@ -38,12 +37,11 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
         {selectedName} &middot; {mode} &middot; {executionMode}
-        {missingReference && ' — add a reference image'}
       </span>
       <button
         className="orch-btn primary"
         onClick={onGenerate}
-        disabled={!prompt.trim() || isGenerating || !selectedModelId || missingReference}
+        disabled={!prompt.trim() || isGenerating || !selectedModelId}
       >
         {isGenerating ? (
           <>

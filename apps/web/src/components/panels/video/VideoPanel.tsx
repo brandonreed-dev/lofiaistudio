@@ -7,7 +7,7 @@ import { useVideoModels } from './hooks/useVideoModels';
 import { useVideoGeneration } from './hooks/useVideoGeneration';
 import { VideoGeneratorTab } from './parts/generator/VideoGeneratorTab';
 import { VideoHistoryTab } from './parts/history/VideoHistoryTab';
-import { VideoConfigsTab } from './parts/configs/VideoConfigsTab';
+import { VideoTemplatesTab } from './parts/templates/VideoTemplatesTab';
 
 /**
  * Video panel root. Composes the focused hooks (models, generation) and owns
@@ -22,7 +22,6 @@ export function VideoPanel() {
   const [tab, setTab] = useState<VideoPanelTab>('generator');
   const [showParams, setShowParams] = useState(false);
 
-  const videos = useVideoStore((s) => s.videos);
   const history = useVideoStore((s) => s.history);
   const savedConfigs = useVideoStore((s) => s.savedConfigs);
   const loadConfigIntoGenerator = useVideoStore((s) => s.loadConfigIntoGenerator);
@@ -51,21 +50,18 @@ export function VideoPanel() {
       <div className="orch-view-header">
         <div>
           <h1 className="orch-view-title">Video</h1>
-          <p className="orch-view-subtitle">Generate videos with local models. Browse history, save configs, and manage prompt templates.</p>
+          <p className="orch-view-subtitle">Generate videos with local models. Browse history, save templates, and reuse setups.</p>
         </div>
         <div className="orch-view-actions">
           {tab === 'generator' && (
-            <>
-              {videos.length > 0 && <button className="orch-btn" onClick={() => setTab('configs')}>Save Config</button>}
-              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
-            </>
+            <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
           )}
         </div>
       </div>
       <div className="orch-subtabs">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{history.length}</span></SubTab>
-        <SubTab active={tab === 'configs'} onClick={() => setTab('configs')}>Configs <span className="count">{savedConfigs.length}</span></SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>Templates <span className="count">{savedConfigs.length}</span></SubTab>
       </div>
       {tab === 'generator' && (
         <VideoGeneratorTab
@@ -76,7 +72,7 @@ export function VideoPanel() {
         />
       )}
       {tab === 'history' && <VideoHistoryTab onLoadVideoConfig={loadVideoConfig} />}
-      {tab === 'configs' && <VideoConfigsTab onLoadConfig={() => setTab('generator')} />}
+      {tab === 'templates' && <VideoTemplatesTab onLoadConfig={() => setTab('generator')} />}
     </div>
   );
 }

@@ -15,7 +15,6 @@ export function useVideoGeneration() {
   const prompt = useVideoStore((s) => s.prompt);
   const negativePrompt = useVideoStore((s) => s.negativePrompt);
   const params = useVideoStore((s) => s.params);
-  const mode = useVideoStore((s) => s.mode);
   const referenceImage = useVideoStore((s) => s.referenceImage);
   const selectedWorkflowId = useVideoStore((s) => s.selectedWorkflowId);
   const isGenerating = useVideoStore((s) => s.isGenerating);
@@ -39,7 +38,7 @@ export function useVideoGeneration() {
         prompt,
         negativePrompt: negativePrompt || null,
         params: { ...params, workflowId },
-        referenceImage: mode === 'image-to-video' ? referenceImage : null,
+        referenceImage,
         provider: selectedProvider,
       });
       addVideo({
@@ -66,7 +65,7 @@ export function useVideoGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedVideoModel, addVideo, setPrompt, setViewMode, setIsGenerating, pushToast]);
+  }, [prompt, negativePrompt, params, referenceImage, selectedWorkflowId, isGenerating, selectedVideoModel, addVideo, setPrompt, setViewMode, setIsGenerating, pushToast]);
 
   return { generate };
 }

@@ -40,6 +40,15 @@ export interface GeneratedVideo {
 /** Text-to-video vs image-to-video. */
 export type VideoMode = 'text-to-video' | 'image-to-video';
 
+/**
+ * The generation flow is derived from the reference image (mirrors the image
+ * panel): a reference image means image-to-video, otherwise text-to-video.
+ * There is no independent mode state to keep in sync.
+ */
+export function videoModeFor(referenceImage: string | null): VideoMode {
+  return referenceImage ? 'image-to-video' : 'text-to-video';
+}
+
 /** Persisted history cap — shared by `addVideo` and the external-file handoff. */
 const VIDEO_HISTORY_LIMIT = 200;
 
@@ -67,6 +76,7 @@ export type VideoResult = { type: 'video'; data: GeneratedVideo };
 export interface SavedVideoConfig {
   id: string;
   name: string;
+  description?: string;
   prompt: string;
   negativePrompt?: string;
   params: VideoGenerationParams;
@@ -116,9 +126,7 @@ interface VideoState
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
 
-  // Mode + reference image (image-to-video)
-  mode: VideoMode;
-  setMode: (mode: VideoMode) => void;
+  // Reference image (present → image-to-video; absent → text-to-video)
   referenceImage: string | null;
   setReferenceImage: (image: string | null) => void;
   referenceImageFile: File | null;
@@ -154,7 +162,8 @@ interface VideoState
     negativePrompt: string | undefined,
     params: VideoGenerationParams,
     modelId: string,
-    mode?: VideoMode
+    mode?: VideoMode,
+    description?: string
   ) => void;
   loadConfigIntoGenerator: (config: SavedVideoConfig) => void;
 
@@ -185,9 +194,7 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
 
-  // Mode + reference image
-  mode: 'text-to-video',
-  setMode: (mode) => set({ mode }),
+  // Reference image (present → image-to-video; absent → text-to-video)
   referenceImage: null,
   setReferenceImage: (referenceImage) => set({ referenceImage }),
   referenceImageFile: null,
@@ -279,14 +286,15 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   })(set, get, api),
 
   // Legacy public aliases over the shared slices
-  saveConfig: (name, prompt, negativePrompt, params, modelId, mode) => {
+  saveConfig: (name, prompt, negativePrompt, params, modelId, mode, description) => {
     get().addSavedConfig({
       name,
       prompt,
       negativePrompt,
       params: { ...params },
       modelId,
-      mode,
+      ...(mode ? { mode } : {}),
+      ...(description ? { description } : {}),
     });
   },
   loadConfigIntoGenerator: (config) => {
@@ -294,9 +302,9 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
       prompt: config.prompt,
       negativePrompt: config.negativePrompt || '',
       params: { ...config.params },
-      // Older configs predate image-to-video; default them to text-to-video.
-      mode: config.mode ?? 'text-to-video',
     });
+    // Restore the ComfyUI workflow the config was saved with, if any.
+    if (config.params.workflowId) get().setSelectedWorkflowId(config.params.workflowId);
   },
   addPromptTemplate: (name, prompt, negativePrompt) => {
     get().addTemplate({ name, prompt, negativePrompt });

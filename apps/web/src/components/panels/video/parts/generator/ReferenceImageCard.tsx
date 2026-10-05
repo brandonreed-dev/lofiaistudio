@@ -41,7 +41,7 @@ export function ReferenceImageCard() {
                 <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleReferenceImageUpload} />
                 <span className="orch-btn sm"><Upload size={14} />Choose File</span>
               </label>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Animated from the first frame of the video</span>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Optional — if set, runs image-to-video; otherwise text-to-video</span>
             </div>
           )}
         </div>

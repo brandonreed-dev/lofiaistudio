@@ -127,6 +127,35 @@ describe('UnslothAdapter', () => {
     expect(models.some((m) => m.modality === 'audio' && m.id === 'default')).toBe(false);
   });
 
+  it('surfaces downloaded video models from /v1/models even when none is loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/v1/models')) {
+        return jsonResponse({ data: [
+          { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
+          { id: 'unsloth/Wan2.2-T2V-A14B-GGUF', object: 'model', task: 'text-to-video', loaded: false, quant: 'Q8_0' },
+        ] });
+      }
+      if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
+      if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
+      if (url.includes('/api/inference/audio/stt/status')) {
+        return jsonResponse({ available: true, loaded_model: null, default_model: 'whisper-large-v3' });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const adapter = new UnslothAdapter('http://localhost:8888');
+    await adapter.connect();
+    const models = await adapter.getModels();
+
+    // A downloaded-but-unloaded video model is reported (status 'unloaded')...
+    expect(models).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'unsloth/Wan2.2-T2V-A14B-GGUF', modality: 'video', status: 'unloaded' }),
+    ]));
+    // ...and never leaks into the text list.
+    expect(models.filter((m) => m.modality === 'text').map((m) => m.id)).toEqual(['unsloth/Qwen3-4B-GGUF']);
+  });
+
   it('sends the API key as a bearer token when one is configured', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse({ data: [] }));
     vi.stubGlobal('fetch', fetchMock);

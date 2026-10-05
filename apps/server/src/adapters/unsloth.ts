@@ -148,6 +148,7 @@ const MEDIA_TASKS = new Set([
   'text-to-speech',
   'text-to-image',
   'text-to-video',
+  'image-to-video',
 ]);
 
 /** True when a `/v1/models` entry is a media model rather than a chat LLM. */
@@ -298,7 +299,44 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     }];
   }
 
+  /**
+   * Video models the app can serve.
+   *
+   * The OpenAI-compatible `/v1/models` list is the authoritative source: video
+   * entries carry a `task` (`text-to-video` / `image-to-video`) and a `loaded`
+   * flag, and it reports exactly the models the user downloaded. When the list
+   * advertises no video models (older Unsloth builds), fall back to the video
+   * status endpoint's single resident entry so the panel still offers one.
+   */
   private async fetchVideoModels(): Promise<VideoModel[]> {
+    const fromCatalog = await this.fetchVideoModelsFromCatalog().catch((): VideoModel[] => []);
+    if (fromCatalog.length > 0) return fromCatalog;
+    return this.fetchVideoModelsFromStatus();
+  }
+
+  /** Video models derived from `/v1/models` task tags (see {@link fetchVideoModels}). */
+  private async fetchVideoModelsFromCatalog(): Promise<VideoModel[]> {
+    const response = await this.requestJson<UnslothModelListResponse>('/v1/models');
+    const videos: VideoModel[] = [];
+    for (const entry of response.data ?? []) {
+      if (entry.task !== 'text-to-video' && entry.task !== 'image-to-video') continue;
+      videos.push({
+        id: entry.id,
+        name: entry.display_name ?? this.friendlyName(entry.id),
+        modality: 'video',
+        status: entry.loaded ? 'loaded' : 'unloaded',
+        runtime: 'unsloth',
+        metadata: {
+          quant: entry.quant,
+          task: entry.task,
+        },
+      });
+    }
+    return videos;
+  }
+
+  /** Legacy fallback: the video status endpoint's single resident entry. */
+  private async fetchVideoModelsFromStatus(): Promise<VideoModel[]> {
     const status = await this.requestJson<UnslothVideoStatus>('/api/inference/video/status');
     if (!status.loaded || !status.repo_id) return [];
 

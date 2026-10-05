@@ -1,2 +1,2 @@
-export type VideoPanelTab = 'generator' | 'history' | 'configs';
+export type VideoPanelTab = 'generator' | 'history' | 'templates';
 
