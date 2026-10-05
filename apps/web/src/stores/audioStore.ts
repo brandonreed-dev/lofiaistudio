@@ -56,6 +56,8 @@ export interface SavedAudioConfig {
   sttModelId?: string | null;
   ttsModelId?: string | null;
   text?: string;
+  /** Optional free-text note shown alongside the template (mirrors image configs). */
+  description?: string;
   createdAt: string;
 }
 
@@ -128,7 +130,8 @@ interface AudioState
     params: AudioParams,
     sttModelId?: string | null,
     ttsModelId?: string | null,
-    text?: string
+    text?: string,
+    description?: string
   ) => void;
   loadConfigIntoGenerator: (config: SavedAudioConfig) => void;
 
@@ -232,8 +235,8 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   })(set, get, api),
 
   // Legacy public aliases over the shared slices
-  saveConfig: (name, mode, params, sttModelId, ttsModelId, text) => {
-    get().addSavedConfig({ name, mode, params: { ...params }, sttModelId, ttsModelId, text });
+  saveConfig: (name, mode, params, sttModelId, ttsModelId, text, description) => {
+    get().addSavedConfig({ name, mode, params: { ...params }, sttModelId, ttsModelId, text, description });
   },
   loadConfigIntoGenerator: (config) => {
     set({

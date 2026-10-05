@@ -45,11 +45,16 @@ export function SttInputCard() {
                 <>
                   <Upload size={24} style={{ color: 'var(--text-3)' }} />
                   <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Drop an audio file here or</span>
-                  <label style={{ cursor: 'pointer' }}>
-                    <input ref={fileInputRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={handleFileUpload} />
-                    <span className="orch-btn sm"><Upload size={14} />Choose File</span>
-                  </label>
-                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>or click Record to capture microphone</span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <label style={{ cursor: 'pointer' }}>
+                      <input ref={fileInputRef} type="file" accept="audio/*" style={{ display: 'none' }} onChange={handleFileUpload} />
+                      <span className="orch-btn sm"><Upload size={14} />Choose File</span>
+                    </label>
+                    <button className="orch-btn sm ghost" onClick={startRecording} title="Record from your microphone">
+                      <Mic size={14} />Click to Record
+                    </button>
+                  </div>
+                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Recording captures your microphone and converts the clip to WAV automatically.</span>
                 </>
               )}
             </div>

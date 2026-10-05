@@ -1,1 +1,1 @@
-export type AudioPanelTab = 'generator' | 'history' | 'workflows';
+export type AudioPanelTab = 'generator' | 'history' | 'templates';

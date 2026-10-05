@@ -4,25 +4,22 @@ import { SttInputCard } from './SttInputCard';
 import { TtsInputCard } from './TtsInputCard';
 import { ActionCard } from './ActionCard';
 import { ResultList } from './ResultList';
-import { SaveConfigDialog } from './SaveConfigDialog';
-import { SavedConfigsCard } from './SavedConfigsCard';
 import { ParamsPanel } from './ParamsPanel';
 
 interface AudioGeneratorTabProps {
   /** Owned by the panel: the header "Parameters" button and Ctrl+Enter/Esc hotkeys share it. */
   showParams: boolean;
   setShowParams: (show: boolean) => void;
-  /** Owned by the panel: the header "Save Config" button and Ctrl+S share it. */
-  showSaveConfig: boolean;
-  setShowSaveConfig: (show: boolean) => void;
+  /** Owned by the panel: the Parameters "Save Template" button and Ctrl+S share it. */
+  showSaveTemplate: boolean;
+  setShowSaveTemplate: (show: boolean) => void;
   onTranscribe: () => void;
   onSynthesize: () => void;
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function AudioGeneratorTab({ showParams, setShowParams, showSaveConfig, setShowSaveConfig, onTranscribe, onSynthesize }: AudioGeneratorTabProps) {
+export function AudioGeneratorTab({ showParams, setShowParams, showSaveTemplate, setShowSaveTemplate, onTranscribe, onSynthesize }: AudioGeneratorTabProps) {
   const mode = useAudioStore((s) => s.mode);
-  const isProcessing = useAudioStore((s) => s.isProcessing);
   const errorMessage = useAudioStore((s) => s.errorMessage);
 
   return (
@@ -39,9 +36,13 @@ export function AudioGeneratorTab({ showParams, setShowParams, showSaveConfig, s
         <ResultList />
       </div>
 
-      {showSaveConfig && <SaveConfigDialog open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />}
-      <SavedConfigsCard />
-      {showParams && <ParamsPanel onClose={() => setShowParams(false)} />}
+      {showParams && (
+        <ParamsPanel
+          onClose={() => setShowParams(false)}
+          showSaveTemplate={showSaveTemplate}
+          setShowSaveTemplate={setShowSaveTemplate}
+        />
+      )}
     </div>
   );
 }

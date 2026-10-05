@@ -9,15 +9,15 @@ export interface AudioHotkeysOptions {
   hasResults: boolean;
   /** Ctrl/Cmd+Enter — run transcription or synthesis for the active mode. */
   onRun: () => void;
-  /** Ctrl/Cmd+S — open the save-config dialog (generator tab only). */
-  onSaveConfig: () => void;
+  /** Ctrl/Cmd+S — open the Save Template dialog (generator tab only). */
+  onSaveTemplate: () => void;
   /** Escape — close the topmost overlay (handled by the panel). */
   onEscape: () => void;
   setTab: (tab: AudioPanelTab) => void;
 }
 
 /** Panel-level keyboard shortcuts. Mount once from the panel root. */
-export function useAudioHotkeys({ tab, mode, isProcessing, hasResults, onRun, onSaveConfig, onEscape, setTab }: AudioHotkeysOptions) {
+export function useAudioHotkeys({ tab, mode, isProcessing, hasResults, onRun, onSaveTemplate, onEscape, setTab }: AudioHotkeysOptions) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const isMod = e.ctrlKey || e.metaKey;
@@ -31,7 +31,7 @@ export function useAudioHotkeys({ tab, mode, isProcessing, hasResults, onRun, on
         if (tab === 'generator' && !isProcessing) onRun();
       } else if (e.key === 's') {
         e.preventDefault();
-        if (tab === 'generator' && hasResults) onSaveConfig();
+        if (tab === 'generator' && hasResults) onSaveTemplate();
       } else if (e.key === '1') {
         e.preventDefault();
         setTab('generator');
@@ -40,10 +40,10 @@ export function useAudioHotkeys({ tab, mode, isProcessing, hasResults, onRun, on
         setTab('history');
       } else if (e.key === '3') {
         e.preventDefault();
-        setTab('workflows');
+        setTab('templates');
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [tab, mode, isProcessing, hasResults, onRun, onSaveConfig, onEscape, setTab]);
+  }, [tab, mode, isProcessing, hasResults, onRun, onSaveTemplate, onEscape, setTab]);
 }

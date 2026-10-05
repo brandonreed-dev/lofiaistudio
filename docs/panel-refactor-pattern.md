@@ -35,7 +35,7 @@ domain zustand store, so the threading was pure overhead.
    *inside that component*, not in a shared hook.
 3. **Only true cross-component state stays at the panel root.** In the audio
    panel that is: the active tab, and the two generator flags shared by the
-   header buttons + hotkeys (`showParams`, `showSaveConfig`). The panel root
+   header button + hotkeys (`showParams`, `showSaveTemplate`). The panel root
    passes these down as ≤6 small, fully-typed props. If this count grows,
    consider a context or a UI store slice (see `orchestrationUi.ts`).
 4. **Shared behavior becomes one focused hook** (`hooks/`), called once from

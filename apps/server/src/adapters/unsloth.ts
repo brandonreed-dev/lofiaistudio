@@ -46,6 +46,19 @@ interface UnslothModelEntry {
   id: string;
   object?: string;
   owned_by?: string;
+  /**
+   * Pipeline task. Plain chat LLMs omit it; audio/image/video models carry one
+   * (`automatic-speech-recognition`, `text-to-speech`, `text-to-image`,
+   * `text-to-video`) — this is the only place Unsloth advertises its audio
+   * models, and it is how the downloaded STT/TTS models surface.
+   */
+  task?: string;
+  /** Whether the model is currently resident/loaded. */
+  loaded?: boolean;
+  /** Quantisation label, when the server reports one (e.g. `Q8_0`). */
+  quant?: string;
+  /** Human-readable label, when the server reports one. */
+  display_name?: string;
 }
 
 interface UnslothModelListResponse {
@@ -129,6 +142,36 @@ interface UnslothChatChunk {
 
 const DEFAULT_UNSLOTH_ENDPOINT = 'http://localhost:8888';
 
+/** Tasks `/v1/models` tags non-chat models with (each routed to its own modality). */
+const MEDIA_TASKS = new Set([
+  'automatic-speech-recognition',
+  'text-to-speech',
+  'text-to-image',
+  'text-to-video',
+]);
+
+/** True when a `/v1/models` entry is a media model rather than a chat LLM. */
+function isMediaTask(task: string | undefined): boolean {
+  return task !== undefined && MEDIA_TASKS.has(task);
+}
+
+/**
+ * Readable label for an audio model from `/v1/models`.
+ * `qwen3-asr-0.6b` → `Qwen3-ASR 0.6B`, `unsloth/Spark-TTS-0.5B` → `Spark-TTS 0.5B`.
+ */
+function audioFriendlyName(entry: UnslothModelEntry): string {
+  if (entry.display_name) return entry.display_name;
+  const [owner, ...rest] = entry.id.split('/');
+  const repo = rest.length > 0 ? rest.join('/') : owner;
+  return repo
+    .replace(/-(\d+(?:\.\d+)?)b$/i, ' $1B')
+    .replace(/(^|[-\s])qwen(\d)/i, (_m, sep: string, digit: string) => `${sep}Qwen${digit}`)
+    .replace(
+      /(^|[-\s])(asr|tts|llm|vlm|gguf|fp8)\b/gi,
+      (_m, sep: string, word: string) => `${sep}${word.toUpperCase()}`,
+    );
+}
+
 export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, ImageAdapter, VideoAdapter, AudioAdapter {
   readonly type = 'unsloth' as const;
   private _apiKey: string;
@@ -208,19 +251,27 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     return this._models;
   }
 
+  /**
+   * Chat LLMs as advertised by `/v1/models`. Media models (audio/image/video)
+   * also appear in that list but carry a `task`; they are routed to their own
+   * modality below, so they are filtered out here instead of being misreported
+   * as text models.
+   */
   private async fetchTextModels(): Promise<TextModel[]> {
     const response = await this.requestJson<UnslothModelListResponse>('/v1/models');
-    return (response.data ?? []).map((entry): TextModel => ({
-      id: entry.id,
-      name: entry.id,
-      modality: 'text',
-      status: 'loaded',
-      runtime: 'unsloth',
-      supportsStreaming: true,
-      metadata: {
-        ownedBy: entry.owned_by,
-      },
-    }));
+    return (response.data ?? [])
+      .filter((entry) => !isMediaTask(entry.task))
+      .map((entry): TextModel => ({
+        id: entry.id,
+        name: entry.display_name ?? entry.id,
+        modality: 'text',
+        status: 'loaded',
+        runtime: 'unsloth',
+        supportsStreaming: true,
+        metadata: {
+          ownedBy: entry.owned_by,
+        },
+      }));
   }
 
   private async fetchImageModels(): Promise<ImageModel[]> {
@@ -266,7 +317,55 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     }];
   }
 
+  /**
+   * STT and TTS models the app can serve.
+   *
+   * The OpenAI-compatible `/v1/models` list is the authoritative source: audio
+   * entries carry a `task` (`automatic-speech-recognition` for STT,
+   * `text-to-speech` for TTS) and a `loaded` flag, and it reports exactly the
+   * models the user downloaded (e.g. `qwen3-asr-0.6b`, `unsloth/Spark-TTS-0.5B`).
+   * TTS models *only* surface here — Unsloth has no TTS status endpoint.
+   *
+   * When the list advertises no audio models (older Unsloth builds), fall back
+   * to the STT status endpoint's single synthesized entry so the panel still
+   * offers something to select.
+   */
   private async fetchAudioModels(): Promise<AudioModel[]> {
+    const fromCatalog = await this.fetchAudioModelsFromCatalog().catch((): AudioModel[] => []);
+    if (fromCatalog.length > 0) return fromCatalog;
+    return this.fetchAudioModelsFromSttStatus();
+  }
+
+  /** Audio models derived from `/v1/models` task tags (see {@link fetchAudioModels}). */
+  private async fetchAudioModelsFromCatalog(): Promise<AudioModel[]> {
+    const response = await this.requestJson<UnslothModelListResponse>('/v1/models');
+    const audio: AudioModel[] = [];
+    for (const entry of response.data ?? []) {
+      const type =
+        entry.task === 'automatic-speech-recognition'
+          ? 'stt'
+          : entry.task === 'text-to-speech'
+            ? 'tts'
+            : null;
+      if (!type) continue;
+      audio.push({
+        id: entry.id,
+        name: audioFriendlyName(entry),
+        modality: 'audio',
+        type,
+        status: entry.loaded ? 'loaded' : 'unloaded',
+        runtime: 'unsloth',
+        metadata: {
+          quant: entry.quant,
+          task: entry.task,
+        },
+      });
+    }
+    return audio;
+  }
+
+  /** Legacy fallback: the STT status endpoint's single whisper/resident entry. */
+  private async fetchAudioModelsFromSttStatus(): Promise<AudioModel[]> {
     const status = await this.requestJson<UnslothSttStatus>('/api/inference/audio/stt/status');
     const sttId = status.loaded_model || status.default_model || 'whisper-1';
 

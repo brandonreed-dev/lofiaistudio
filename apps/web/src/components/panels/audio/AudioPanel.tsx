@@ -7,12 +7,13 @@ import { useAudioGeneration } from './hooks/useAudioGeneration';
 import { useAudioHotkeys } from './hooks/useAudioHotkeys';
 import { AudioGeneratorTab } from './parts/generator/AudioGeneratorTab';
 import { AudioHistoryTab } from './parts/history/AudioHistoryTab';
+import { AudioTemplatesTab } from './parts/templates/AudioTemplatesTab';
 
 /**
  * Audio panel root. Composes the focused hooks (models, generation, hotkeys)
- * and owns only the state that is truly cross-component: the active tab and
- * the two generator flags the header buttons + hotkeys share. Everything else
- * lives in `useAudioStore` or in the part that renders it.
+ * and owns only the state that is truly cross-component: the active tab and the
+ * two generator flags the header button + hotkeys share. Everything else lives
+ * in `useAudioStore` or in the part that renders it.
  */
 export function AudioPanel() {
   useAudioModels();
@@ -20,7 +21,7 @@ export function AudioPanel() {
 
   const [tab, setTab] = useState<AudioPanelTab>('generator');
   const [showParams, setShowParams] = useState(false);
-  const [showSaveConfig, setShowSaveConfig] = useState(false);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
 
   const mode = useAudioStore((s) => s.mode);
   const isProcessing = useAudioStore((s) => s.isProcessing);
@@ -36,12 +37,17 @@ export function AudioPanel() {
     else void synthesize();
   }, [mode, transcribe, synthesize]);
 
-  const handleOpenSaveConfig = useCallback(() => setShowSaveConfig(true), []);
+  // The Save Template dialog lives in the Parameters panel; the Ctrl/Cmd+S
+  // hotkey opens Parameters too so the dialog is reachable while it is closed.
+  const handleOpenSaveTemplate = useCallback(() => {
+    setShowParams(true);
+    setShowSaveTemplate(true);
+  }, []);
 
   const handleEscape = useCallback(() => {
-    if (selectedResult) setSelectedResult(null);
-    else if (showSaveConfig) setShowSaveConfig(false);
-  }, [selectedResult, showSaveConfig, setSelectedResult]);
+    if (showSaveTemplate) setShowSaveTemplate(false);
+    else if (selectedResult) setSelectedResult(null);
+  }, [showSaveTemplate, selectedResult, setSelectedResult]);
 
   useAudioHotkeys({
     tab,
@@ -49,12 +55,10 @@ export function AudioPanel() {
     isProcessing,
     hasResults: transcriptions.length > 0 || syntheses.length > 0,
     onRun: handleRun,
-    onSaveConfig: handleOpenSaveConfig,
+    onSaveTemplate: handleOpenSaveTemplate,
     onEscape: handleEscape,
     setTab,
   });
-
-  const hasSessionResults = transcriptions.length > 0 || syntheses.length > 0;
 
   return (
     <div className="orch-view">
@@ -65,34 +69,27 @@ export function AudioPanel() {
         </div>
         <div className="orch-view-actions">
           {tab === 'generator' && (
-            <>
-              {hasSessionResults && <button className="orch-btn" onClick={handleOpenSaveConfig}>Save Config</button>}
-              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
-            </>
+            <button className="orch-btn" onClick={() => setShowParams(!showParams)}>Parameters</button>
           )}
         </div>
       </div>
       <div className="orch-subtabs">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="count">{history.length}</span></SubTab>
-        <SubTab active={tab === 'workflows'} onClick={() => setTab('workflows')}>Workflows <span className="count">{savedConfigs.length}</span></SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>Templates <span className="count">{savedConfigs.length}</span></SubTab>
       </div>
       {tab === 'generator' && (
         <AudioGeneratorTab
           showParams={showParams}
           setShowParams={setShowParams}
-          showSaveConfig={showSaveConfig}
-          setShowSaveConfig={setShowSaveConfig}
+          showSaveTemplate={showSaveTemplate}
+          setShowSaveTemplate={setShowSaveTemplate}
           onTranscribe={() => void transcribe()}
           onSynthesize={() => void synthesize()}
         />
       )}
       {tab === 'history' && <AudioHistoryTab />}
-      {tab === 'workflows' && (
-        <div className="orch-card" style={{ padding: 48, textAlign: 'center', color: 'var(--text-2)' }}>
-          <p>Workflow integrations coming soon.</p>
-        </div>
-      )}
+      {tab === 'templates' && <AudioTemplatesTab onLoadConfig={() => setTab('generator')} />}
     </div>
   );
 }

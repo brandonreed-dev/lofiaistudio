@@ -1,14 +1,19 @@
-import { useMemo } from 'react';
-import { X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Save, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useAudioStore } from '@/stores/audioStore';
 import { useModelStore } from '@/stores';
 import { ProviderSelect } from '../../../shared/ProviderSelect';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
+import { AudioTemplateSaveDialog } from '../templates/AudioTemplateSaveDialog';
+import { audioTemplatesForMode } from '../templates/templateSummary';
 import { RUNTIME_LABELS, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 
 interface ParamsPanelProps {
   onClose: () => void;
+  /** Owned by the panel so the Ctrl/Cmd+S hotkey can open the save dialog too. */
+  showSaveTemplate: boolean;
+  setShowSaveTemplate: (show: boolean) => void;
 }
 
 /**
@@ -20,7 +25,7 @@ interface ParamsPanelProps {
  * language (STT) and always returns WAV (TTS), and the built-in transformers.js
  * engine additionally exposes its ONNX compute device.
  */
-export function ParamsPanel({ onClose }: ParamsPanelProps) {
+export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: ParamsPanelProps) {
   const mode = useAudioStore((s) => s.mode);
   const params = useAudioStore((s) => s.params);
   const setParams = useAudioStore((s) => s.setParams);
@@ -34,8 +39,25 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
   const setTtsProvider = useAudioStore((s) => s.setTtsProvider);
   const providers = useModelStore((s) => s.providers);
+  const savedConfigs = useAudioStore((s) => s.savedConfigs);
+  const loadConfigIntoGenerator = useAudioStore((s) => s.loadConfigIntoGenerator);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
 
   const isStt = mode === 'stt';
+
+  // Only the current direction's templates are offered — an STT template's
+  // params/models are meaningless for TTS (and vice-versa).
+  const templates = useMemo(
+    () => audioTemplatesForMode(savedConfigs, mode),
+    [savedConfigs, mode],
+  );
+
+  const handleTemplateChange = (id: string) => {
+    if (!id) return;
+    const config = savedConfigs.find((c) => c.id === id);
+    if (config) loadConfigIntoGenerator(config);
+    setSelectedTemplateId('');
+  };
   const kindModels = isStt ? sttModels : ttsModels;
   const selectedModel = isStt ? selectedSttModel : selectedTtsModel;
   const setSelectedModel = isStt ? setSelectedSttModel : setSelectedTtsModel;
@@ -93,6 +115,23 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>
       </div>
       <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Field label="Templates">
+          <select
+            className="orch-select"
+            value={selectedTemplateId}
+            onChange={(e) => handleTemplateChange(e.target.value)}
+            disabled={templates.length === 0}
+          >
+            <option value="">
+              {templates.length === 0
+                ? `No saved ${isStt ? 'STT' : 'TTS'} templates`
+                : 'Select a template…'}
+            </option>
+            {templates.map((config) => (
+              <option key={config.id} value={config.id}>{config.name}</option>
+            ))}
+          </select>
+        </Field>
         <ProviderSelect
           modality="audio"
           label={isStt ? 'STT Provider' : 'TTS Provider'}
@@ -214,6 +253,16 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             )}
           </>
         )}
+        <button
+          className="orch-btn primary"
+          onClick={() => setShowSaveTemplate(true)}
+          style={{ marginTop: 4 }}
+        >
+          <Save size={14} />Save Template
+        </button>
+
+        <AudioTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
+
       </div>
     </div>
   );

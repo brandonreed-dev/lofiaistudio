@@ -96,6 +96,37 @@ describe('UnslothAdapter', () => {
     ]));
   });
 
+  it('routes /v1/models media tasks to STT/TTS audio models instead of text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/v1/models')) {
+        return jsonResponse({ data: [
+          { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
+          { id: 'unsloth/Spark-TTS-0.5B', object: 'model', task: 'text-to-speech', loaded: true },
+          { id: 'qwen3-asr-0.6b', object: 'model', task: 'automatic-speech-recognition', loaded: false, quant: 'Q8_0' },
+          { id: 'unsloth/Qwen-Image-2.1-GGUF', object: 'model', task: 'text-to-image' },
+        ] });
+      }
+      if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
+      if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    const adapter = new UnslothAdapter('http://localhost:8888');
+    await adapter.connect();
+    const models = await adapter.getModels();
+
+    // Media models never leak into the text list.
+    expect(models.filter((m) => m.modality === 'text').map((m) => m.id)).toEqual(['unsloth/Qwen3-4B-GGUF']);
+
+    // The downloaded STT/TTS models surface with readable names, not a synthesized default.
+    expect(models).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'qwen3-asr-0.6b', modality: 'audio', type: 'stt', status: 'unloaded', name: 'Qwen3-ASR 0.6B' }),
+      expect.objectContaining({ id: 'unsloth/Spark-TTS-0.5B', modality: 'audio', type: 'tts', status: 'loaded', name: 'Spark-TTS 0.5B' }),
+    ]));
+    expect(models.some((m) => m.modality === 'audio' && m.id === 'default')).toBe(false);
+  });
+
   it('sends the API key as a bearer token when one is configured', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse({ data: [] }));
     vi.stubGlobal('fetch', fetchMock);
