@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useModel3DStore } from './model3dStore';
+import { installMemoryStorage } from './shared/testStorage';
+
+installMemoryStorage();
 
 function makeModel(id: string) {
   return {

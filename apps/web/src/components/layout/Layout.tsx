@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
-import { useAppStore, VIEW_LABELS, type View } from '@/stores';
+import { useAppStore, useRuntimeStore, VIEW_LABELS, type View } from '@/stores';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
@@ -21,6 +21,7 @@ function PanelLoading() {
 export function Layout() {
   const navigate = useNavigate();
   const { executionMode } = useAppStore();
+  const { connectRuntimes } = useRuntimeStore();
   const { user, logout } = useAuthStore();
   const {
     agents,
@@ -39,6 +40,14 @@ export function Layout() {
   } = useOrchestrationStore();
   const [collapsed, setCollapsed] = useState(false);
   const { theme, setTheme } = useAppStore();
+
+  // Hydrate the global stores once when the app shell mounts. The sidebar
+  // badges and the Servers/Projects panels all read from these stores, so they
+  // must be populated up front rather than lazily on each panel's first visit.
+  useEffect(() => {
+    void connectRuntimes();
+    void loadAll();
+  }, [connectRuntimes, loadAll]);
 
   useEffect(() => {
     const root = document.documentElement;

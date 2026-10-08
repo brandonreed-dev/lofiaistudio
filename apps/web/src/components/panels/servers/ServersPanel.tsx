@@ -11,7 +11,6 @@ export function ServersPanel() {
       <PageHeader
         title="Servers"
         subtitle="Runtime connections and status"
-        actions={<button className="orch-btn primary" onClick={connectRuntimes}>Refresh runtimes</button>}
       />
       <div className="orch-card">
       <div className="orch-card-header">
