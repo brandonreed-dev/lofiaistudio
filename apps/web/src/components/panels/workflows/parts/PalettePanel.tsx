@@ -107,77 +107,50 @@ export function PalettePanel({
   };
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-      <div className="orch-card-header"><div className="orch-card-title"><Workflow size={14} /> Node palette</div></div>
-      <div style={{ padding: 8 }} ref={dropdownRef}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Workflow size={14} /> Node palette</div></div>
+      <div className="p-2" ref={dropdownRef}>
         <select
-          className="orch-select"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2"
           value={selectedId}
           onChange={(e) => onSelect(e.target.value)}
-          style={{ marginBottom: 8 }}
         >
           {workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
 
         {categoryButtons.map((btn) => (
-          <div key={btn.label} style={{ position: 'relative', marginBottom: 4 }}>
+          <div key={btn.label} className="relative mb-1">
             <button
-              className="orch-btn"
+              className="inline-flex h-8 w-full cursor-pointer items-center justify-start gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-semibold text-[var(--text-1)] transition-colors"
               style={{
-                width: '100%',
-                justifyContent: 'flex-start',
-                gap: 8,
-                padding: '6px 10px',
-                fontSize: 12.5,
                 border: `1px solid ${btn.color}44`,
                 background: `${btn.color}11`,
-                color: 'var(--text-1)',
-                textAlign: 'left',
               }}
               onClick={() => setOpenDropdown(openDropdown === btn.label ? null : btn.label)}
             >
               <span style={{ color: btn.color }}>{btn.icon}</span>
               <span>+ Add {btn.label} Node</span>
-              <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-3)' }}>{btn.items.length}</span>
+              <span className="ml-auto text-[10px] text-[var(--text-3)]">{btn.items.length}</span>
             </button>
 
             {openDropdown === btn.label && (
               <div
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  right: 0,
-                  zIndex: 100,
-                  background: 'var(--bg-2)',
-                  border: '1px solid var(--border-c)',
-                  borderRadius: 6,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                  maxHeight: 200,
-                  overflowY: 'auto',
-                }}
+                className="absolute left-0 right-0 top-full z-[100] max-h-[200px] overflow-y-auto rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
               >
                 {btn.items.map((item) => (
                   <div
                     key={item.type + item.label}
-                    className="orch-row"
-                    style={{
-                      padding: '6px 10px',
-                      border: 'none',
-                      borderRadius: 0,
-                      cursor: 'pointer',
-                      fontSize: 12,
-                    }}
+                    className="flex cursor-pointer items-center gap-3 rounded-none border-none px-2.5 py-1.5 text-xs"
                     onClick={() => handleSelectItem(btn.label, item)}
                   >
                     <div
-                      className="orch-row-icon"
-                      style={{ width: 22, height: 22, background: `${btn.color}22`, color: btn.color, fontSize: 11 }}
+                      className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-lg text-[11px]"
+                      style={{ background: `${btn.color}22`, color: btn.color }}
                     >
                       {btn.icon}
                     </div>
-                    <div className="orch-row-main">
-                      <div className="orch-row-title" style={{ fontSize: 12 }}>{item.label}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-xs font-semibold">{item.label}</div>
                     </div>
                   </div>
                 ))}

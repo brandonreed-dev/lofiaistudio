@@ -70,23 +70,23 @@ export function InspectorPanel({
   }, [selectedNodeId, onNodesChange]);
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title">Inspector</div>
-        <span className="orch-chip purple">{workflow.name}</span>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">{workflow.name}</span>
       </div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="flex flex-col gap-3 p-4">
         {selectedNode ? (
           <>
             <Field label="Node label">
               <input
-                className="orch-input"
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                 value={selectedNode.data.label as string}
                 onChange={(e) => updateNodeLabel(e.target.value)}
               />
             </Field>
             <Field label="Type">
-              <input className="orch-input" value={selectedNode.data.nodeType as string} readOnly />
+              <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={selectedNode.data.nodeType as string} readOnly />
             </Field>
             {renderConfigFields({
               nodeType,
@@ -100,16 +100,16 @@ export function InspectorPanel({
             })}
           </>
         ) : (
-          <div style={{ color: 'var(--text-2)', fontSize: 13, textAlign: 'center', padding: 16 }}>
+          <div className="p-4 text-center text-[13px] text-[var(--text-2)]">
             Select a node to inspect its properties
           </div>
         )}
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="orch-btn primary" style={{ flex: 1 }} onClick={onRun}><Play />Run</button>
-          <button className="orch-btn" onClick={onSave} disabled={saving}><Save size={14} />{saving ? 'Saving...' : 'Save'}</button>
-          <button className="orch-btn" onClick={onExport}><Download size={14} />Export</button>
+        <div className="flex gap-1.5">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] flex-1" onClick={onRun}><Play />Run</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onSave} disabled={saving}><Save size={14} />{saving ? 'Saving...' : 'Save'}</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onExport}><Download size={14} />Export</button>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-3)', textAlign: 'center' }}>
+        <div className="text-center text-[11px] text-[var(--text-3)]">
           {nodes.length} nodes · {edges.length} connections
         </div>
       </div>
