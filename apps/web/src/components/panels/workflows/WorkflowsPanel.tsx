@@ -24,10 +24,6 @@ import { TriggersView } from './TriggersView';
 import { VersionsView } from './VersionsView';
 import { MarketplaceWorkflowsList, WorkflowCategoriesView, AllWorkflowsList } from './WorkflowListsView';
 import { WorkflowEditorView } from './parts/WorkflowEditorView';
-import { PalettePanel } from './parts/PalettePanel';
-import { InspectorPanel } from './parts/InspectorPanel';
-import { nodeTypes } from './palette';
-
 
 export function WorkflowsPanel() {
   const { openDrawer, pushToast } = useOrchestrationStore();

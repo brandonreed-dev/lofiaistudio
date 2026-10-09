@@ -1,5 +1,5 @@
-import { Image as ImageIcon, Search, ArrowUpDown, Download, Star, Trash2 } from 'lucide-react';
-import { useImageStore, type ImageSortOption } from '@/stores/imageStore';
+import { Image as ImageIcon, Search, Download, Star, Trash2 } from 'lucide-react';
+import { useImageStore } from '@/stores/imageStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { batchDownloadImages } from '../../hooks/useImageDownloads';
 

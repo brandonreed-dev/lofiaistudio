@@ -1,5 +1,5 @@
 import { useRef, useState, useMemo, useEffect, useCallback } from 'react';
-import { ReactFlow, ReactFlowProvider, addEdge, Connection, useNodesState, useEdgesState, ReactFlowInstance, Controls, MiniMap, type Node, type Edge } from '@xyflow/react';
+import { ReactFlow, addEdge, Connection, useNodesState, useEdgesState, ReactFlowInstance, Controls, MiniMap, type Node, type Edge } from '@xyflow/react';
 import { MousePointer, Trash2, Maximize2, Save, Play } from 'lucide-react';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { generateId, workflowToFlow } from '../workflowHelpers';

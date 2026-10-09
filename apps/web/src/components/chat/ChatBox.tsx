@@ -218,10 +218,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
         <div ref={messagesEndRef} />
       </div>
 
-        <div className="flex gap-2 border-t border-[var(--border-c)] p-2.5">
-        {/* <div className="mb-1.5 px-0.5 text-[10px] text-[var(--text-3)]">
-          Agent skills run via the model&apos;s tool API (Ollama). Use a tool-capable model for real Reddit/API results.
-        </div> */}
+      <div className="flex gap-2 border-t border-[var(--border-c)] p-2.5">
         <textarea
           className="max-h-[90px] min-h-[38px] flex-1 resize-y rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[var(--text-0)] outline-none"
           value={draft}

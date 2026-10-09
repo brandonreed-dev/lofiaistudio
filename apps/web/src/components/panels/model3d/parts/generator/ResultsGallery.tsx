@@ -20,14 +20,11 @@ interface ResultsGalleryProps {
 /** Generated-models gallery: density menu, grid/single views, clear all. */
 export function ResultsGallery({ onLoadModelConfig }: ResultsGalleryProps) {
   const models = useModel3DStore((s) => s.models);
-  const selectedModel = useModel3DStore((s) => s.selectedModel);
-  const setSelectedModel = useModel3DStore((s) => s.setSelectedModel);
   const viewMode = useModel3DStore((s) => s.viewMode);
   const setViewMode = useModel3DStore((s) => s.setViewMode);
   const density = useModel3DStore((s) => s.density);
   const setDensity = useModel3DStore((s) => s.setDensity);
   const clearModels = useModel3DStore((s) => s.clearModels);
-  const isStarred = useModel3DStore((s) => s.isStarred);
   const [showDensity, setShowDensity] = useState(false);
 
   return (

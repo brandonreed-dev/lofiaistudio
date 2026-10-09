@@ -6,7 +6,7 @@ interface ProjectGraphEditorProps { [key: string]: any; }
 
 export function ProjectGraphEditor(props: ProjectGraphEditorProps) {
   const {
-    reactFlowWrapper, reactFlowInstance, setReactFlowInstance,
+    reactFlowWrapper, setReactFlowInstance,
     nodes, edges, onNodesChange, onEdgesChange,
     onConnect, onNodeClick, onPaneClick, onDragOver, onDrop,
     deleteSelectedNode, handleSave, handleExport, handleAddNode, handleAutoLayout,

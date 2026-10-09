@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { View } from '@/stores';
-import { Activity, Boxes, PlugIcon, Box, Receipt, Clock, Code, CreditCard, Database, FolderKanban, Globe, Image as ImageIcon, KeyRound, LayoutDashboard, Mail, MessageSquare, Music, Server, Settings, Users, Video, Workflow, Wrench, Building2, Shield } from 'lucide-react';
+import { Activity, Boxes, Box, Clock, Code, CreditCard, Database, FolderKanban, Image as ImageIcon, KeyRound, LayoutDashboard, Mail, MessageSquare, Music, Server, Settings, Users, Video, Workflow, Wrench } from 'lucide-react';
 
 export type NavItem = {
   view: View;
@@ -19,17 +19,8 @@ export const NAV: NavGroup[] = [
     items: [
       { view: 'dashboard', icon: LayoutDashboard },
       { view: 'activity', icon: Activity },
-      // { view: 'reports', icon: Receipt },
     ],
   },
-  // {
-  //   title: 'Socials',
-  //   items: [
-      // { view: 'inbox', icon: Mail },
-      // { view: 'posts', icon: Mail },
-      // { view: 'issues', icon: Mail },
-  //   ]
-  // },
   {
     title: 'Tools',
     items: [
@@ -39,7 +30,7 @@ export const NAV: NavGroup[] = [
       { view: 'audio', icon: Music },
       { view: 'video', icon: Video },
       { view: '3d', icon: Box },
-      { view: 'code', icon: Code},
+      { view: 'code', icon: Code },
     ],
   },
   {
@@ -51,10 +42,9 @@ export const NAV: NavGroup[] = [
       { view: 'tasks', icon: Clock, badge: '0' },
       { view: 'projects', icon: FolderKanban },
       { view: 'servers', icon: Server },
-      { view: 'models', icon: Boxes, },
-      { view: 'storage', icon: Database, },
-      { view: 'integrations', icon: KeyRound, },
-      // { view: 'plugins', icon: PlugIcon},
+      { view: 'models', icon: Boxes },
+      { view: 'storage', icon: Database },
+      { view: 'integrations', icon: KeyRound },
     ],
   },
   {

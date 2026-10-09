@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+
 import { useCollection } from '@/lib/queries/collections';
 import { createEntity, updateEntity } from '@/lib/queries/collections';
 import { useAllModels } from '@/lib/queries/models';
@@ -19,7 +19,6 @@ export function QuickDrawer() {
   const { data: tasks = [] } = useCollection('tasks');
   const { data: projects = [] } = useCollection('projects');
   const { data: integrations = [] } = useCollection('integrations');
-
 
   const collections = {
     agent: 'agents',

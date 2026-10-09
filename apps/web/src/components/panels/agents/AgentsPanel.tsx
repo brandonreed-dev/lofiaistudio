@@ -4,7 +4,7 @@ import { useAgentListPrefs } from '@/stores/listPrefsStore';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Agent, Skill } from '@lofiaistudio/shared';
-import { Bot, Cpu, Image as ImageIcon, LayoutGrid, List as ListIcon, Mic, MoreHorizontal, Play, Plus, Volume2, Star, ArrowUpDown, Tag as TagIcon, Trash2 } from 'lucide-react';
+import { Bot, Cpu, Image as ImageIcon, LayoutGrid, List as ListIcon, Mic, Play, Plus, Volume2, Star, Tag as TagIcon } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 
 type Tab = 'all' | 'active' | 'idle' | 'disabled';
@@ -19,10 +19,7 @@ export function AgentsPanel() {
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState<SortOption>('name');
   const [showStarsOnly, setShowStarsOnly] = useState(false);
-  const [tagInput, setTagInput] = useState('');
-  const [taggingAgentId, setTaggingAgentId] = useState<string | null>(null);
 
-  
   const { toggleStar, isStarred, addTag, removeTag, getTags } = useAgentListPrefs();
 
   const counts = useMemo(
@@ -72,9 +69,6 @@ export function AgentsPanel() {
           const first = visible[0];
           updateEntity('agents', first.id, { status: 'busy', runCount: first.runCount + 1 });
         }
-      } else if (e.key === 'Escape') {
-        setTaggingAgentId(null);
-        setTagInput('');
       }
     };
     document.addEventListener('keydown', handler);

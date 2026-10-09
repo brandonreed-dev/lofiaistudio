@@ -1,4 +1,4 @@
-import type { Node, Edge } from "@xyflow/react";
+import type { Node } from "@xyflow/react";
 import type { Skill, Workflow as WorkflowType } from "@lofiaistudio/shared";
 import { Field } from "@/components/ui/field";
 

@@ -8,7 +8,6 @@ import { StarButton } from '../shared/StarButton';
 export function ResultDetail({ onLoadVideoConfig }: { onLoadVideoConfig: (video: GeneratedVideo) => void }) {
   const selectedResult = useVideoStore((s) => s.selectedResult);
   const setSelectedResult = useVideoStore((s) => s.setSelectedResult);
-  const removeFromHistory = useVideoStore((s) => s.removeFromHistory);
   const getTags = useVideoStore((s) => s.getTags);
   const addTag = useVideoStore((s) => s.addTag);
   const removeTag = useVideoStore((s) => s.removeTag);

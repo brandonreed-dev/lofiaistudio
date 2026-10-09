@@ -1,6 +1,6 @@
 import { EmptyState, PageHeader, relativeTime } from '@/components/ui/feedback';
 import { useCollection, useWorkflowRuns, runTask } from '@/lib/queries/collections';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Clock, MoreHorizontal, Play, Plus } from 'lucide-react';

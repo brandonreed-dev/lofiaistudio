@@ -23,7 +23,6 @@ export function PalettePanel({
   onAddNode: (type: string, label: string, config?: Record<string, unknown>) => void;
 }) {
   const { data: skills = [] } = useCollection('skills');
-  const { data: allWf = [] } = useCollection('workflows');
   const { data: agents = [] } = useCollection('agents');
   const enabledSkills = skills.filter((s) => s.enabled);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -101,7 +100,7 @@ export function PalettePanel({
     },
   ], [enabledSkills, agents]);
 
-  const handleSelectItem = (buttonKey: string, item: { type: string; label: string; preset?: Record<string, unknown> }) => {
+  const handleSelectItem = (item: { type: string; label: string; preset?: Record<string, unknown> }) => {
     setOpenDropdown(null);
     onAddNode(item.type, item.label, item.preset ?? {});
   };
@@ -141,7 +140,7 @@ export function PalettePanel({
                   <div
                     key={item.type + item.label}
                     className="flex cursor-pointer items-center gap-3 rounded-none border-none px-2.5 py-1.5 text-xs"
-                    onClick={() => handleSelectItem(btn.label, item)}
+                    onClick={() => handleSelectItem(item)}
                   >
                     <div
                       className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-lg text-[11px]"

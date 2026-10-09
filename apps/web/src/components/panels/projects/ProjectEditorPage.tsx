@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+
 import { useCollection } from '@/lib/queries/collections';
 import { useParams } from 'react-router-dom';
 import { ProjectEditor } from './ProjectEditor';
@@ -12,7 +12,6 @@ export function ProjectEditorPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { data: projects = [] } = useCollection('projects');
   const project = projects.find((p) => p.id === projectId);
-
 
   if (!project) {
     return (

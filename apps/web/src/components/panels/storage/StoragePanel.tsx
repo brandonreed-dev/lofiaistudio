@@ -47,7 +47,7 @@ function formatDate(iso: string): string {
   }
 }
 
-function getFileIcon(mimeCategory: string, extension: string) {
+function getFileIcon(mimeCategory: string) {
   const iconProps = { size: 16 };
   switch (mimeCategory) {
     case 'image': return <ImageIcon {...iconProps} className="text-[var(--pink)]" />;
@@ -291,7 +291,7 @@ export function StoragePanel() {
                 className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                 onClick={() => { setActiveSource(activeSourceId!); }}
                 title="Root"
-                
+
               >
                 <Home size={12} />
               </button>
@@ -300,7 +300,7 @@ export function StoragePanel() {
                   className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   onClick={navigateUp}
                   title="Up one level"
-                  
+
                 >
                   <ArrowUp size={12} />
                 </button>
@@ -313,7 +313,7 @@ export function StoragePanel() {
                   <button
                     className="breadcrumb-link bg-none border-none text-[var(--accent)] cursor-pointer p-0 text-[13px]"
                     onClick={() => navigateToDir(crumb.path)}
-                    
+
                   >
                     {crumb.label}
                   </button>
@@ -442,7 +442,7 @@ export function StoragePanel() {
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
                         {file.type === 'directory'
                           ? <Folder size={16} className="text-[var(--accent-2)]" />
-                          : getFileIcon(file.mimeCategory, file.extension)}
+                          : getFileIcon(file.mimeCategory)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-[13px] font-semibold">
@@ -472,7 +472,7 @@ export function StoragePanel() {
                           <button
                             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-[var(--red)]"
                             title="Delete"
-                            
+
                             onClick={(e) => { e.stopPropagation(); setConfirmDelete(file.path); }}
                           >
                             <Trash2 size={12} />
@@ -635,7 +635,8 @@ export function StoragePanel() {
               )}
 
               {/* File metadata */}
-<div className="p-4 flex flex-col gap-2 border-t border-[var(--border-c)] pt-3">
+              {/* File metadata */}
+              <div className="flex flex-col gap-2 border-t border-[var(--border-c)] p-4 pt-3">
                 <Field label="Name">
                   <div className="text-[12px] text-[var(--text-1)] break-all">{selectedFile.name}</div>
                 </Field>

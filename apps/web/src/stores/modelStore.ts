@@ -1,13 +1,5 @@
 import { create } from 'zustand';
-import type {
-  Modality,
-  Model,
-  CatalogModel,
-  CatalogFile,
-  CloudCatalogModel,
-  CloudModelCatalogResponse,
-  ProviderId,
-} from '@lofiaistudio/shared';
+import type { Modality, CatalogModel, CatalogFile, CloudCatalogModel, CloudModelCatalogResponse, ProviderId } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { STORAGE_KEYS } from './shared/storageKeys';
@@ -88,7 +80,7 @@ export function repoFilesKey(modality: Modality | undefined, repoId: string): st
  * refetch reconciles with the server's listing (which carries richer status
  * metadata than the event frame).
  */
-export const useModelStore = create<ModelState>((set, get) => ({
+export const useModelStore = create<ModelState>((set) => ({
   // Selections are persisted so chat reopens on the same provider + model.
   selectedModel: readJsonStorage<Record<Modality, string | null>>(
     STORAGE_KEYS.chat.selectedModel,

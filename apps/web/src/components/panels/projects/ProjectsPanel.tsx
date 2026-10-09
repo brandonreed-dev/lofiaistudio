@@ -1,29 +1,23 @@
 import { useMemo, useState } from 'react';
 import { createEntity } from '@/lib/queries/collections';
-import { useCollection, useUsers, updateEntity, deleteEntity } from '@/lib/queries/collections';
-import { Activity, Archive, CheckCircle, Globe, Grid3X3, List as ListIcon, Package, PauseCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useCollection, updateEntity, deleteEntity } from '@/lib/queries/collections';
+import { Archive, CheckCircle, Grid3X3, List as ListIcon, Package, PauseCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 import { useNavigate } from 'react-router-dom';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 export function ProjectsPanel() {
 
-
   const { openDrawer, pushToast } = useOrchestrationStore();
   const { data: projects = [] } = useCollection('projects');
-  const { data: integrations = [] } = useCollection('integrations');
-  const { data: users = [] } = useUsers();
-  const { data: agents = [] } = useCollection('agents');
-  const { data: workflows = [] } = useCollection('workflows');
 
-  const [selectedProject, setSelectedProject] = useState<string>('all');
   const [projectTab, setProjectTab] = useState<'grid' | 'list'>('grid');
   const [projectFilter, setProjectFilter] = useState('');
   const [projectStatusFilter, setProjectStatusFilter] = useState<string>('all');
   const [projectEnvFilter, setProjectEnvFilter] = useState<string>('all');
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
 
-   const visibleProjects = useMemo(() => {
+  const visibleProjects = useMemo(() => {
     let list = projects;
     if (projectStatusFilter !== 'all') list = list.filter((p) => p.status === projectStatusFilter);
     if (projectEnvFilter !== 'all') list = list.filter((p) => p.environment === projectEnvFilter);
@@ -33,7 +27,7 @@ export function ProjectsPanel() {
     }
     return list;
   }, [projects, projectStatusFilter, projectEnvFilter, projectFilter]);
-  
+
   const projectStats = useMemo(() => ({
     total: projects.length,
     active: projects.filter((p) => p.status === 'active').length,
@@ -41,7 +35,6 @@ export function ProjectsPanel() {
     archived: projects.filter((p) => p.status === 'archived').length,
   }), [projects]);
 
-  
   const toggleProjectSelection = (id: string) => {
     setSelectedProjectIds((prev) => {
       const next = new Set(prev);
@@ -81,7 +74,6 @@ export function ProjectsPanel() {
     });
     pushToast(`Duplicated project: ${project.name}`);
   };
-
 
   const navigate = useNavigate();
 

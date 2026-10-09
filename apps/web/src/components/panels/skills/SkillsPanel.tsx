@@ -5,7 +5,7 @@ import { useSkillListPrefs } from '@/stores/listPrefsStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill } from '@lofiaistudio/shared';
-import { Code2, Cpu, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as TagIcon, Trash2, Upload, Wrench } from 'lucide-react';
+import { Code2, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as TagIcon, Trash2, Upload, Wrench } from 'lucide-react';
 
 type Tab = 'installed' | 'custom' | 'marketplace' | 'categories';
 
@@ -21,7 +21,6 @@ export function SkillsPanel() {
   const [showStarsOnly, setShowStarsOnly] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  
   const { toggleStar, isStarred, addTag, removeTag, getTags } = useSkillListPrefs();
   const dialog = useAppDialog();
 
@@ -483,7 +482,6 @@ function SkillDetailPanel({ skill, workflows, tags, isStarred, onToggleStar, onA
   onDelete: () => void;
 }) {
   const linkedWorkflow = skill.workflowId ? workflows.find((w) => w.id === skill.workflowId) : null;
-  const [showTagInput, setShowTagInput] = useState(false);
   const [tagInput, setTagInput] = useState('');
 
   return (

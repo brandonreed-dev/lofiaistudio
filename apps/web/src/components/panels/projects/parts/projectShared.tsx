@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+
 import type { ProjectNode, ProjectNodeType } from '@lofiaistudio/shared';
 import type { Node, NodeProps, NodeTypes } from '@xyflow/react';
 import { Handle, Position } from '@xyflow/react';

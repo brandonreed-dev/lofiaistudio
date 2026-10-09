@@ -18,7 +18,7 @@ export function ProjectEditorPanel({ project, projects, onSelect, onSave, saving
   const t = useProjectEditor({ project, onSave, saving });
   const {
     agents, workflows, nodes, setNodes, edges, selectedNode,
-    handleSave, envCount, containerCount, resourceCount,
+    handleSave,
   } = t;
 
   return (

@@ -539,7 +539,7 @@ return (
                 </div>
               </div>
             )}
-{selectedOrg && tab === 'workers' && (
+            {selectedOrg && tab === 'workers' && (
               <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
                 <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Workers</div></div>
                 <div className="p-4">

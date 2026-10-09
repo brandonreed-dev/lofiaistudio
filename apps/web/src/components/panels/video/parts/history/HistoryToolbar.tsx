@@ -1,4 +1,4 @@
-import { Film, Search, ArrowUpDown, Download, Star, Trash2 } from 'lucide-react';
+import { Film, Search, Download, Star, Trash2 } from 'lucide-react';
 import { useVideoStore } from '@/stores/videoStore';
 import { batchDownloadVideos } from '../../hooks/useVideoDownloads';
 

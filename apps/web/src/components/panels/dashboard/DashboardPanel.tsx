@@ -4,25 +4,7 @@ import { useAppStore } from '@/stores';
 import { useConnectRuntimes, useRuntimes } from '@/lib/queries/runtimes';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useDashboardSummary } from '@/lib/queries/orchestration';
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronsRight,
-  Clock,
-  Cloud,
-  Cpu,
-  Image as ImageIcon,
-  MessageSquare,
-  PlayCircle,
-  Plus,
-  RefreshCw,
-  Users,
-  Video,
-  Workflow,
-  Wrench,
-  Zap,
-} from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, ChevronsRight, Clock, Cloud, Cpu, Image as ImageIcon, MessageSquare, PlayCircle, RefreshCw, Users, Video, Workflow, Wrench, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { pathForView } from '@/routes/routePaths';
 
