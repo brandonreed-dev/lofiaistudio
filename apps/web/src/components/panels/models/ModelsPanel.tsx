@@ -51,11 +51,17 @@ function percentOf(job: ModelDownloadJob): number {
   return Math.min(100, job.progressPercent ?? 0);
 }
 
+const CHIP = 'inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold';
+const CHIP_BLUE = `${CHIP} border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]`;
+const CHIP_GREEN = `${CHIP} border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]`;
+const CHIP_RED = `${CHIP} border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]`;
+const CHIP_NEUTRAL = `${CHIP} border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]`;
+
 function statusChipClass(status: string): string {
-  if (status === 'completed') return 'green';
-  if (status === 'error') return 'red';
-  if (status === 'downloading' || status === 'queued' || status === 'loading') return 'blue';
-  return '';
+  if (status === 'completed') return 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]';
+  if (status === 'error') return 'border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]';
+  if (status === 'downloading' || status === 'queued' || status === 'loading') return 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]';
+  return 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]';
 }
 
 /** Runtimes compiled into the app — no external service needed. */
@@ -80,7 +86,7 @@ export function ModelsPanel() {
   );
 
   return (
-    <div className="orch-view">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
       <PageHeader title="Models" subtitle="Available AI models across runtimes" />
       <ModelsPanelContent allModels={allModels} />
     </div>
@@ -181,21 +187,21 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   }, [unloadModel]);
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title">Models</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{stats.total} total · {stats.loaded} loaded</span>
-          <div className="orch-segmented">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Models</div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-[var(--text-2)]">{stats.total} total · {stats.loaded} loaded</span>
+          <div className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5">
             {TABS.map((entry) => (
               <button
                 key={entry.id}
-                className={tab === entry.id ? 'active' : ''}
+                className={`cursor-pointer rounded border-0 px-3 py-[5px] text-[12.5px] font-medium transition-colors ${tab === entry.id ? 'bg-[var(--bg-4)] text-[var(--text-0)]' : 'text-[var(--text-2)]'}`}
                 onClick={() => setTab(entry.id)}
               >
                 {entry.label}
                 {entry.id === 'downloads' && activeDownloadCount > 0 && (
-                  <span className="badge">{activeDownloadCount}</span>
+                  <span className="ml-1 rounded-[10px] bg-[var(--bg-3)] px-1.5 py-0.5 text-[10px] font-bold">{activeDownloadCount}</span>
                 )}
               </button>
             ))}
@@ -204,15 +210,15 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
       </div>
       {tab === 'installed' && (
         <>
-      <div className="orch-filter" style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-c)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input className="orch-input" placeholder="Search models..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ flex: 1, minWidth: 120 }} />
-        <select className="orch-select" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)} style={{ width: 100 }}>
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
+        <input placeholder="Search models..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-[120px] flex-1" />
+        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
           {modalities.map((m) => <option key={m} value={m}>{m === 'all' ? 'All' : m}</option>)}
         </select>
-        <select className="orch-select" value={runtimeFilter} onChange={(e) => setRuntimeFilter(e.target.value)} style={{ width: 120 }}>
+        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[120px]" value={runtimeFilter} onChange={(e) => setRuntimeFilter(e.target.value)}>
           {runtimes.map((r) => <option key={r} value={r}>{r === 'all' ? 'All runtimes' : r}</option>)}
         </select>
-        <select className="orch-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 100 }}>
+        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="all">All status</option>
           <option value="loaded">Loaded</option>
           <option value="loading">Loading</option>
@@ -220,50 +226,49 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
           <option value="error">Error</option>
         </select>
       </div>
-      <div className="orch-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, padding: 12 }}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-3">
         {filtered.map((model) => (
           <div
-            className="orch-model"
+            className={`flex flex-col gap-2.5 rounded-[10px] border bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-pointer ${selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
             key={`${model.runtime}:${model.id}`}
             onClick={() => handleSelectModel(model)}
-            style={{ cursor: 'pointer', border: selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? '1px solid var(--accent)' : undefined }}
           >
-            <div className="orch-model-head">
-              <div className="orch-model-logo">{model.modality[0].toUpperCase()}</div>
-              <div className="orch-model-meta">
-                <div className="orch-model-name">{model.name}</div>
-                <div className="orch-model-author">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">{model.modality[0].toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13.5px] font-semibold">{model.name}</div>
+                <div className="text-[11.5px] text-[var(--text-2)]">
                   {model.runtime}
                   {BUILTIN_RUNTIMES.has(model.runtime) ? ' · Built-in' : ''}
                 </div>
               </div>
             </div>
-            <div className="orch-model-desc">
+            <div className="min-h-9 text-[12.5px] leading-[1.45] text-[var(--text-1)]">
               {model.modality} model {model.status === 'loaded' ? 'ready for local inference' : 'available from runtime'}
             </div>
-            <div className="orch-model-stats">
-              <span className={`orch-chip ${model.status === 'loaded' ? 'green' : model.status === 'error' ? 'red' : model.status === 'loading' ? 'blue' : ''}`}>{model.status}</span>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{model.id}</span>
+            <div className="flex gap-3 border-t border-[var(--border-c)] pt-2.5 text-[11.5px] text-[var(--text-2)] [&>span]:flex [&>span]:items-center [&>span]:gap-1">
+              <span className={`${CHIP} ${model.status === 'loaded' ? CHIP_GREEN : model.status === 'error' ? CHIP_RED : model.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}>{model.status}</span>
+              <span className="text-[11px] text-[var(--text-3)]">{model.id}</span>
             </div>
           </div>
         ))}
         {filtered.length === 0 && (
-          <div style={{ gridColumn: '1 / -1' }}>
+          <div className="col-span-full">
             <EmptyState title="No models match your filters." />
           </div>
         )}
       </div>
       {selectedModel && (
-        <div className="orch-card" style={{ margin: '0 12px 12px', border: '1px solid var(--border-c)' }}>
-          <div className="orch-card-header">
-            <div className="orch-card-title">{selectedModel.name}</div>
-            <button className="orch-icon-btn" onClick={() => setSelectedModel(null)}>✕</button>
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mx-3 mb-3">
+          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+            <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">{selectedModel.name}</div>
+            <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => setSelectedModel(null)}>✕</button>
           </div>
-          <div className="orch-card-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13 }}>
+          <div className="grid grid-cols-2 gap-2 p-4 text-[13px]">
             <div><strong>ID:</strong> {selectedModel.id}</div>
             <div><strong>Runtime:</strong> {selectedModel.runtime}</div>
             <div><strong>Modality:</strong> {selectedModel.modality}</div>
-            <div><strong>Status:</strong> <span className={`orch-chip ${selectedModel.status === 'loaded' ? 'green' : selectedModel.status === 'error' ? 'red' : selectedModel.status === 'loading' ? 'blue' : ''}`}>{selectedModel.status}</span></div>
+            <div><strong>Status:</strong> <span className={`${CHIP} ${selectedModel.status === 'loaded' ? CHIP_GREEN : selectedModel.status === 'error' ? CHIP_RED : selectedModel.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}>{selectedModel.status}</span></div>
             {('contextLength' in selectedModel) && Boolean(selectedModel.contextLength) && (
               <div><strong>Context:</strong> {Number(selectedModel.contextLength).toLocaleString()} tokens</div>
             )}
@@ -272,14 +277,14 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
             {Boolean(selectedModel.metadata?.family) && <div><strong>Family:</strong> {String(selectedModel.metadata?.family)}</div>}
             {selectedModel.source && <div><strong>Source:</strong> {selectedModel.source}</div>}
           </div>
-          <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
+          <div className="flex gap-2 px-4 pb-3.5">
             {selectedModel.status === 'loading' && (
-              <button className="orch-btn primary sm" disabled>
+              <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" disabled>
                 <RefreshCw size={14} className="spin" /> Loading…
               </button>
             )}
             {selectedModel.status === 'loaded' && (
-              <button className="orch-btn ghost sm" onClick={() => void handleUnloadModel(selectedModel)}>
+              <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void handleUnloadModel(selectedModel)}>
                 <Pause size={14} /> Unload
               </button>
             )}
@@ -288,8 +293,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
                 other third-party runtimes own their own model stores. */}
             {isStudioManagedModel(selectedModel) && (
               <button
-                className="orch-btn sm"
-                style={{ color: 'var(--red, #e74c3c)' }}
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors text-[var(--red,#e74c3c)]"
                 disabled={selectedModel.status === 'loaded' || selectedModel.status === 'loading'}
                 title={
                   selectedModel.status === 'loaded'
@@ -302,7 +306,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               </button>
             )}
             {panelError && (
-              <span style={{ fontSize: 12, color: 'var(--red, #e74c3c)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span className="min-w-0 flex-1 truncate text-xs text-[var(--red,#e74c3c)]">
                 {panelError}
               </span>
             )}
@@ -450,79 +454,77 @@ function CatalogTab() {
 
   return (
     <div>
-      <div className="orch-filter" style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-c)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
         <input
-          className="orch-input"
           placeholder={modality === 'audio' ? 'Search HuggingFace (ONNX)…' : 'Search HuggingFace (GGUF)…'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-          style={{ flex: 1, minWidth: 160 }}
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-40 flex-1"
         />
-        <select className="orch-select" value={modality} onChange={(e) => setModality(e.target.value as 'all' | Modality)} style={{ width: 110 }}>
+        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[110px]" value={modality} onChange={(e) => setModality(e.target.value as 'all' | Modality)}>
           <option value="all">All</option>
           <option value="text">Text</option>
           <option value="image">Image</option>
           <option value="audio">Audio</option>
           <option value="video">Video</option>
         </select>
-        <button className="orch-btn primary sm" onClick={handleSearch} disabled={catalogLoading}>
+        <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSearch} disabled={catalogLoading}>
           <Search size={14} /> {catalogLoading ? 'Searching…' : 'Search'}
         </button>
       </div>
 
-      <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-c)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--text-3)' }}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-c)] px-4 py-2 text-xs text-[var(--text-3)]">
         <span>Ollama registry:</span>
         <input
-          className="orch-input"
           placeholder="e.g. llama3.2:1b"
           value={ollamaTag}
           onChange={(e) => setOllamaTag(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void handleOllamaPull()}
-          style={{ width: 180 }}
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[180px]"
         />
-        <button className="orch-btn ghost xs" onClick={() => void handleOllamaPull()} disabled={ollamaPulling || !ollamaTag.trim()}>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void handleOllamaPull()} disabled={ollamaPulling || !ollamaTag.trim()}>
           {ollamaPulling ? 'Pulling…' : 'Pull'}
         </button>
         <span>Models are managed by Ollama and need the Ollama runtime.</span>
       </div>
 
       {catalogError && (
-        <div style={{ padding: 16, fontSize: 13, color: 'var(--red)' }}>{catalogError}</div>
+        <div className="p-4 text-[13px] text-[var(--red)]">{catalogError}</div>
       )}
 
-      {/* 4 cards per row (`orch-grid-4` collapses to 2 / 1 on narrower viewports). */}
-      <div className="orch-grid orch-grid-4" style={{ gap: 10, padding: 12 }}>
+      {/* 4 cards per row (collapses to 2 / 1 on narrower viewports). */}
+      <div className="grid grid-cols-4 gap-2.5 p-3 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
         {catalog.map((repo) => (
-          <div className="orch-model" key={repo.repoId} style={{ cursor: 'default' }}>
-            <div className="orch-model-head">
-              <div className="orch-model-logo">{repo.modality[0].toUpperCase()}</div>
-              <div className="orch-model-meta">
-                <div className="orch-model-name">{repo.name}</div>
-                <div className="orch-model-author">{repo.author || 'huggingface'}</div>
+          <div className="flex flex-col gap-2.5 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-default" key={repo.repoId}>
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">{repo.modality[0].toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13.5px] font-semibold">{repo.name}</div>
+                <div className="text-[11.5px] text-[var(--text-2)]">{repo.author || 'huggingface'}</div>
               </div>
             </div>
-            <div className="orch-model-stats" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <span className="orch-chip">{repo.modality}</span>
+            <div className="flex flex-wrap gap-1.5 border-t border-[var(--border-c)] pt-2.5 text-[11.5px] text-[var(--text-2)] [&>span]:flex [&>span]:items-center [&>span]:gap-1">
+              <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">{repo.modality}</span>
               {/* Audio catalogs are searched by pipeline tag, so show which
                   speech direction a repo serves (transcription vs synthesis). */}
               {repo.pipelineTag === 'automatic-speech-recognition' && (
-                <span className="orch-chip">speech-to-text</span>
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">speech-to-text</span>
               )}
               {repo.pipelineTag === 'text-to-speech' && (
-                <span className="orch-chip">text-to-speech</span>
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">text-to-speech</span>
               )}
-              {repo.license && <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{repo.license}</span>}
+              {repo.license && <span className="text-[11px] text-[var(--text-3)]">{repo.license}</span>}
               {typeof repo.downloads === 'number' && (
-                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>↓ {repo.downloads.toLocaleString()}</span>
+                <span className="text-[11px] text-[var(--text-3)]">↓ {repo.downloads.toLocaleString()}</span>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 8, padding: '8px 12px 12px', flexWrap: 'wrap' }}>
-              <button className="orch-btn ghost xs" onClick={() => toggleRepo(repo)}>
+            <div className="flex flex-wrap gap-2 px-3 pb-3 pt-2">
+              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => toggleRepo(repo)}>
                 <Download size={13} /> {expanded === filesKey(repo) ? 'Hide files' : 'Browse files'}
               </button>
               <button
-                className="orch-btn primary xs"
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
                 disabled={bulkStarting === repo.repoId}
                 title={`Queue every file in ${repo.repoId}`}
                 onClick={() => void handleDownloadAll(repo)}
@@ -530,38 +532,37 @@ function CatalogTab() {
                 <DownloadCloud size={13} /> Download all
               </button>
               <a
-                className="orch-btn ghost xs"
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] no-underline"
                 href={`http://huggingface.co/${repo.repoId}`}
                 target="_blank"
                 rel="noreferrer"
-                style={{ textDecoration: 'none' }}
               >
                 Open on HF
               </a>
             </div>
             {expanded === filesKey(repo) && (
-              <div style={{ borderTop: '1px solid var(--border-c)', maxHeight: 260, overflowY: 'auto' }}>
+              <div className="max-h-[260px] overflow-y-auto border-t border-[var(--border-c)]">
                 {repoFilesLoading === filesKey(repo) && (
-                  <div style={{ padding: 12, fontSize: 12, color: 'var(--text-2)' }}>Loading files…</div>
+                  <div className="p-3 text-xs text-[var(--text-2)]">Loading files…</div>
                 )}
                 {filesFor(repo).length === 0 && repoFilesLoading !== filesKey(repo) && (
-                  <div style={{ padding: 12, fontSize: 12, color: 'var(--text-2)' }}>
+                  <div className="p-3 text-xs text-[var(--text-2)]">
                     {repo.modality === 'audio' ? 'No ONNX files found.' : 'No GGUF files found.'}
                   </div>
                 )}
                 {filesFor(repo).map((file) => (
                   <div
                     key={file.path}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border-c)' }}
+                    className="flex items-center gap-2 border-b border-[var(--border-c)] px-3 py-2"
                   >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.fileName}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs">{file.fileName}</div>
+                      <div className="text-[11px] text-[var(--text-3)]">
                         {formatBytes(file.size)}{file.quantization ? ` · ${file.quantization}` : ''}
                       </div>
                     </div>
                     <button
-                      className="orch-btn primary xs"
+                      className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
                       disabled={starting === file.path}
                       onClick={() => void handleDownload(repo, file)}
                     >
@@ -574,7 +575,7 @@ function CatalogTab() {
           </div>
         ))}
         {!catalogLoading && catalog.length === 0 && !catalogError && (
-          <div style={{ gridColumn: '1 / -1' }}>
+          <div className="col-span-full">
             <EmptyState title="Search the catalog to discover models." subtitle="Enter a query above and press Search." />
           </div>
         )}
@@ -600,49 +601,45 @@ function DownloadsTab() {
   });
 
   return (
-    <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div className="flex flex-col gap-2.5 p-3">
       {ordered.map((job) => {
         const pct = percentOf(job);
         const isActive = ['queued', 'downloading', 'paused'].includes(job.status);
         return (
-          <div key={job.id} className="orch-card" style={{ border: '1px solid var(--border-c)', padding: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <strong style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div key={job.id} className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3">
+            <div className="mb-2 flex items-center gap-2.5">
+              <strong className="min-w-0 flex-1 truncate text-[13px]">
                 {job.fileName}
               </strong>
-              <span className={`orch-chip ${statusChipClass(job.status)}`}>{job.status}</span>
-              {job.source === 'ollama-registry' && <span className="orch-chip">ollama</span>}
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              <span className={`${CHIP} ${statusChipClass(job.status)}`}>{job.status}</span>
+              {job.source === 'ollama-registry' && <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">ollama</span>}
+              <span className="text-[11px] text-[var(--text-3)]">
                 {formatBytes(job.bytesDone)} / {formatBytes(job.bytesTotal)}
                 {job.status === 'downloading' && ` · ${formatSpeed(job.speedBps)}`}
               </span>
             </div>
-            <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 8 }}>
+            <div className="mb-2 h-1.5 overflow-hidden rounded-[3px] bg-[rgba(255,255,255,0.08)]">
               <div
-                style={{
-                  width: `${pct}%`,
-                  height: '100%',
-                  background: job.status === 'error' ? 'var(--red)' : 'var(--accent)',
-                  transition: 'width 300ms ease',
-                }}
+                className={`h-full transition-[width] duration-300 ${job.status === 'error' ? 'bg-[var(--red)]' : 'bg-[var(--accent)]'}`}
+                style={{ width: `${pct}%` }}
               />
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: 11, color: 'var(--text-3)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-3)]">
                 {job.error ?? job.repoId}
               </span>
               {job.status === 'downloading' && (
-                <button className="orch-btn ghost xs" onClick={() => void pauseDownload.mutate(job.id)}><Pause size={12} /> Pause</button>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void pauseDownload.mutate(job.id)}><Pause size={12} /> Pause</button>
               )}
               {job.status === 'paused' && (
-                <button className="orch-btn primary xs" onClick={() => void resumeDownload.mutate(job.id)}><Play size={12} /> Resume</button>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => void resumeDownload.mutate(job.id)}><Play size={12} /> Resume</button>
               )}
               {isActive && (
-                <button className="orch-btn ghost xs" onClick={() => void cancelDownload.mutate(job.id)}><X size={12} /> Cancel</button>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void cancelDownload.mutate(job.id)}><X size={12} /> Cancel</button>
               )}
               {job.status === 'completed' && (
                 <button
-                  className="orch-btn ghost xs"
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                   onClick={() => void deleteLocalModel.mutate({ modality: job.modality, fileName: job.fileName })}
                   title={`Delete ${job.fileName}`}
                 >
@@ -659,7 +656,7 @@ function DownloadsTab() {
           subtitle="Browse the Catalog tab and pick a model to download."
         />
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-3)', padding: '4px 2px' }}>
+      <div className="flex items-center gap-1.5 px-0.5 py-1 text-[11px] text-[var(--text-3)]">
         <HardDrive size={12} /> Downloads are stored under ~/.lofiaistudio/models/&lt;modality&gt;/ and survive server restarts (partial downloads resume).
       </div>
     </div>
