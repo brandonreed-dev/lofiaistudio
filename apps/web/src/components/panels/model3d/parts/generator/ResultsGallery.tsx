@@ -31,31 +31,26 @@ export function ResultsGallery({ onLoadModelConfig }: ResultsGalleryProps) {
   const [showDensity, setShowDensity] = useState(false);
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title">Generated Models ({models.length})</div>
-        <div className="orch-card-actions">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Generated Models ({models.length})</div>
+        <div className="flex gap-1">
           {models.length > 0 && (
-            <div style={{ position: 'relative' }}>
+            <div className="relative">
               <button
-                className={`orch-icon-btn${showDensity ? ' active' : ''}`}
+                className={showDensity ? 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-[var(--bg-3)] text-[var(--text-0)] transition-colors' : 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]'}
                 title="Gallery density"
                 onClick={() => setShowDensity(!showDensity)}
               >
                 <Grid3X3 size={14} />
               </button>
               {showDensity && (
-                <div style={{
-                  position: 'absolute', top: '100%', right: 0, zIndex: 10, minWidth: 140,
-                  background: 'var(--bg-1)', border: '1px solid var(--border-c)', borderRadius: 8,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.2)', padding: 4,
-                }}>
+                <div className="absolute right-0 top-full z-10 min-w-[140px] rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
                   {(['compact', 'comfortable', 'spacious'] as Model3DDensity[]).map((d) => (
                     <button
                       key={d}
-                      className={`orch-btn xs${density === d ? '' : ' ghost'}`}
+                      className={density === d ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2 text-xs font-semibold text-white transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
                       onClick={() => { setDensity(d); setShowDensity(false); }}
-                      style={density === d ? { background: 'var(--accent)', color: '#fff' } : undefined}
                     >
                       {d === 'compact' ? 'Small' : d === 'spacious' ? 'Large' : 'Medium'}
                     </button>
@@ -67,20 +62,20 @@ export function ResultsGallery({ onLoadModelConfig }: ResultsGalleryProps) {
           {models.length > 0 && (
             <>
               <button
-                className={`orch-icon-btn${viewMode === 'single' ? ' active' : ''}`}
+                className={viewMode === 'single' ? 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-[var(--bg-3)] text-[var(--text-0)] transition-colors' : 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]'}
                 title="Single view"
                 onClick={() => setViewMode('single')}
               >
                 <ZoomIn size={14} />
               </button>
-              <button className="orch-icon-btn" title="Clear all" onClick={clearModels}>
+              <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Clear all" onClick={clearModels}>
                 <Trash2 size={14} />
               </button>
             </>
           )}
         </div>
       </div>
-      <div className="orch-card-body">
+      <div className="p-4">
         <GalleryBody onLoadModelConfig={onLoadModelConfig} />
       </div>
     </div>
@@ -121,34 +116,30 @@ function GalleryBody({ onLoadModelConfig }: { onLoadModelConfig: (model: Generat
   }
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: DENSITY_COLS[density], gap: 12 }}>
+    <div className="grid gap-3" style={{ gridTemplateColumns: DENSITY_COLS[density] }}>
       {models.map((model) => {
         const viewable = isViewable(model);
         return (
-          <div key={model.id} style={{ border: '1px solid var(--border-c)', borderRadius: 8, overflow: 'hidden', background: 'var(--bg-3)' }}>
+          <div key={model.id} className="overflow-hidden rounded-lg border border-[var(--border-c)] bg-[var(--bg-3)]">
             <div
-              style={{ aspectRatio: '1', cursor: 'pointer', position: 'relative' }}
+              className="relative aspect-square cursor-pointer"
               onClick={() => { setSelectedModel(model); setViewMode('single'); }}
             >
               {viewable ? (
                 <Model3DViewer src={model.url} className="w-full h-full" />
               ) : (
-                <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="flex h-full w-full items-center justify-center">
                   <Box size={40} />
                 </div>
               )}
               <div
-                style={{
-                  position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  opacity: 0, transition: 'opacity 0.15s',
-                }}
+                className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity"
                 onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.opacity = '1'; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.opacity = '0'; }}
               >
                 <StarButton id={model.id} size={14} />
                 <button
-                  className="orch-icon-btn"
+                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   onClick={(e) => { e.stopPropagation(); setSelectedModel(model); setViewMode('single'); }}
                 >
                   <ZoomIn size={14} />
@@ -158,18 +149,18 @@ function GalleryBody({ onLoadModelConfig }: { onLoadModelConfig: (model: Generat
                   download
                   target="_blank"
                   rel="noreferrer"
-                  className="orch-icon-btn"
+                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Download size={14} />
                 </a>
               </div>
             </div>
-            <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-1)' }}>{model.prompt}</span>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span className="orch-chip">{formatFor(model)}</span>
-                {isStarred(model.id) && <span className="orch-chip amber">★</span>}
+            <div className="flex flex-col gap-1 p-2">
+              <span className="text-xs text-[var(--text-1)]">{model.prompt}</span>
+              <div className="flex justify-between">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-1)]">{formatFor(model)}</span>
+                {isStarred(model.id) && <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]">★</span>}
               </div>
             </div>
           </div>

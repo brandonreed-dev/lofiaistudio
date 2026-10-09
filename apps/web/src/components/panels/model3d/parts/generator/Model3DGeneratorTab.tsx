@@ -26,11 +26,11 @@ export function Model3DGeneratorTab({ showParams, setShowParams, showSaveConfig,
   const mode = useModel3DStore((s) => s.mode);
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 300px' : '1fr', gap: 14 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_300px]' : ''}`}>
+      <div className="flex flex-col gap-3.5">
         <ModeToggle />
-        <div className="orch-card" style={{ padding: 14 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
+          <div className="flex flex-col gap-3">
             <ModelSelectCard />
             <WorkflowCard />
             <PromptCard />

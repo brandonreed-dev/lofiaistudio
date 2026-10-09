@@ -34,26 +34,26 @@ export function SavedConfigsCard({ open, onClose }: SavedConfigsCardProps) {
   };
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title">Saved Configs</div>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Saved Configs</div>
         {open && (
-          <button className="orch-btn xs ghost" onClick={() => { setConfigName(''); onClose(); }}>
+          <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => { setConfigName(''); onClose(); }}>
             <X size={12} />Close
           </button>
         )}
       </div>
-      <div className="orch-card-body">
+      <div className="p-4">
         {open && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+          <div className="mb-2.5 flex gap-2">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={configName}
               onChange={(e) => setConfigName(e.target.value)}
               placeholder="Config name"
               onKeyDown={(e) => { if (e.key === 'Enter') handleSaveConfig(); }}
             />
-            <button className="orch-btn primary" onClick={handleSaveConfig}>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSaveConfig}>
               <Save size={14} />Save
             </button>
           </div>
@@ -61,19 +61,19 @@ export function SavedConfigsCard({ open, onClose }: SavedConfigsCardProps) {
         {savedConfigs.length === 0 ? (
           <EmptyState title="No saved configs" subtitle="Save the current prompt and parameters for reuse." />
         ) : (
-          <div className="orch-list">
+          <div className="flex flex-col">
             {savedConfigs.map((config) => (
-              <div key={config.id} className="orch-row" onClick={() => { loadConfigIntoGenerator(config); onClose(); }}>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">
+              <div key={config.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" onClick={() => { loadConfigIntoGenerator(config); onClose(); }}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                     {config.name}
-                    <span className="orch-chip blue">{config.mode}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{config.mode}</span>
                   </div>
-                  <div className="orch-row-sub">{config.prompt}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{config.prompt}</div>
                 </div>
-                <div className="orch-row-actions">
+                <div className="flex items-center gap-1">
                   <button
-                    className="orch-btn xs ghost"
+                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                     onClick={(e) => { e.stopPropagation(); deleteConfig(config.id); }}
                   >
                     <Trash2 size={12} />

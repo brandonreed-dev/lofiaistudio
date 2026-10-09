@@ -15,21 +15,20 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   const setParams = useModel3DStore((s) => s.setParams);
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title"><SlidersHorizontal size={14} />Parameters</div>
-        <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><SlidersHorizontal size={14} />Parameters</div>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}><X size={12} />Close</button>
       </div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      <div className="flex flex-col gap-3.5 p-4">
+        <div className="flex flex-wrap gap-1">
           {MODEL3D_PRESET_CONFIGS.map((preset) => {
             const active = params.steps === preset.params.steps && params.cfgScale === preset.params.cfgScale;
             return (
               <button
                 key={preset.id}
-                className={`orch-btn xs${active ? '' : ' ghost'}`}
+                className={active ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2 text-xs font-semibold text-white transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
                 onClick={() => setParams(preset.params)}
-                style={active ? { background: 'var(--accent)', color: '#fff' } : undefined}
                 title={preset.name}
               >
                 {preset.label}
@@ -40,7 +39,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
 
         <Field label="Steps">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="number"
             min={1}
             max={100}
@@ -50,7 +49,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="CFG Scale">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="number"
             step="0.5"
             min={1}
@@ -61,7 +60,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Format">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={params.format ?? 'glb'}
             onChange={(e) => setParams({ format: e.target.value as Model3DFormat })}
           >
@@ -73,7 +72,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Texture Resolution">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={params.textureResolution ?? 1024}
             onChange={(e) => setParams({ textureResolution: Number(e.target.value) })}
           >
@@ -84,7 +83,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Octree Resolution" hint="Hunyuan3D workflows (mesh density)">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={params.octreeResolution ?? 256}
             onChange={(e) => setParams({ octreeResolution: Number(e.target.value) })}
           >
@@ -96,7 +95,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Mesh Threshold" hint="VoxelToMesh iso-surface (higher = tighter)">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={params.meshThreshold ?? 0.6}
             onChange={(e) => setParams({ meshThreshold: Number(e.target.value) })}
           >
@@ -107,7 +106,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Seed">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="number"
             value={params.seed ?? ''}
             onChange={(e) => setParams({ seed: e.target.value === '' ? undefined : Number(e.target.value) })}

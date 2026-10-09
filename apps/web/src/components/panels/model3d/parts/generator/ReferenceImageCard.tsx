@@ -10,20 +10,20 @@ export function ReferenceImageCard() {
 
   return (
     <Field label="Reference Image">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="flex items-center gap-2.5">
         {referenceImage ? (
           <>
             <img
               src={referenceImage}
               alt="Reference"
-              style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-c)' }}
+              className="h-16 w-16 rounded-lg border border-[var(--border-c)] object-cover"
             />
-            <button className="orch-btn" onClick={removeReferenceImage}>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={removeReferenceImage}>
               <X size={14} />Remove
             </button>
           </>
         ) : (
-          <button className="orch-btn" onClick={() => fileInputRef.current?.click()}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => fileInputRef.current?.click()}>
             <Upload size={14} />Upload Image
           </button>
         )}
