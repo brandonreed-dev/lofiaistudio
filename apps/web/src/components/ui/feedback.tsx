@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from './button';
 
 /**
  * Standard page header: title, subtitle, and optional action buttons.
@@ -6,12 +7,12 @@ import type { ReactNode } from 'react';
  */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="orch-view-header">
+    <div className="mb-[22px] flex items-start justify-between gap-4">
       <div>
-        <h1 className="orch-view-title">{title}</h1>
-        {subtitle && <p className="orch-view-subtitle">{subtitle}</p>}
+        <h1 className="text-[22px] font-bold tracking-[-0.015em]">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">{subtitle}</p>}
       </div>
-      {actions && <div className="orch-view-actions">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -19,10 +20,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 /** Shared empty state shown when a list/collection has no content. */
 export function EmptyState({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
-      <div style={{ fontSize: 14, marginBottom: 6 }}>{title}</div>
-      {subtitle && <div style={{ fontSize: 12 }}>{subtitle}</div>}
-      {action && <div style={{ marginTop: 12 }}>{action}</div>}
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-8 text-center text-[var(--text-2)]">
+      <div className="mb-1.5 text-sm">{title}</div>
+      {subtitle && <div className="text-xs">{subtitle}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
@@ -30,9 +31,9 @@ export function EmptyState({ title, subtitle, action }: { title: string; subtitl
 /** Shared loading placeholder. */
 export function LoadingState() {
   return (
-    <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
-      <div style={{ fontSize: 14, marginBottom: 6 }}>Loading...</div>
-      <div style={{ fontSize: 12 }}>Fetching data from server</div>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-8 text-center text-[var(--text-2)]">
+      <div className="mb-1.5 text-sm">Loading...</div>
+      <div className="text-xs">Fetching data from server</div>
     </div>
   );
 }
@@ -40,13 +41,13 @@ export function LoadingState() {
 /** Shared error state with optional retry action. */
 export function ErrorState({ title, message, onRetry }: { title: string; message?: string; onRetry?: () => void }) {
   return (
-    <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--red)' }}>
-      <div style={{ fontSize: 14, marginBottom: 6 }}>{title}</div>
-      {message && <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{message}</div>}
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-8 text-center text-[var(--red)]">
+      <div className="mb-1.5 text-sm">{title}</div>
+      {message && <div className="text-xs text-[var(--text-2)]">{message}</div>}
       {onRetry && (
-        <button className="orch-btn primary" style={{ marginTop: 12 }} onClick={onRetry}>
+        <Button className="mt-3" onClick={onRetry}>
           Retry
-        </button>
+        </Button>
       )}
     </div>
   );
