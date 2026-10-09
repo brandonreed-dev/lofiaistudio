@@ -35,6 +35,9 @@ import {
 import type { ImapAccountFields, ImapFetchedMessage } from './imapClient.js';
 import { DEFAULT_INBOX_LIMIT, mapImapFolder, planSyncFolders } from './imapFolders.js';
 import { inboxAccountRepository, inboxMessageRepository } from '../repositories/index.js';
+import { createLogger } from '../../services/logger.js';
+
+const log = createLogger('email-sync');
 
 // ── Types ──
 
@@ -525,7 +528,7 @@ export class EmailSyncService {
     // Fire-and-forget AI classification for newly added messages
     if (this.adapterRegistry && added > 0) {
       this.classifyNewMessages(accountId, messages).catch((e: unknown) => {
-        console.warn('AI classification failed during sync:', e);
+        log.warn({ err: e }, 'AI classification failed during sync:');
       });
     }
 

@@ -85,7 +85,10 @@ export const emailTagRepository = collectionRepository<Record<string, unknown>>(
 
 // ── Accounts ──
 
-export const userRepository = collectionRepository<User>('users');
+/** A stored user record: the wire shape plus local-auth credentials. */
+export type StoredUser = User & { passwordHash?: string };
+
+export const userRepository = collectionRepository<StoredUser>('users');
 export const sessionRepository = collectionRepository<UserSession>('sessions');
 export const organizationRepository = collectionRepository<Organization>('organizations');
 export const organizationMemberRepository = collectionRepository<OrganizationMember>('organizationMembers');

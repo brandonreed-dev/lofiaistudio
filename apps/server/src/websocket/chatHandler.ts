@@ -4,6 +4,9 @@ import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } f
 import type { ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { agentRepository } from '../services/repositories/index.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('chat');
 
 /**
  * Minimal contract `handleChatMessage` needs from a runtime.
@@ -61,7 +64,7 @@ export async function handleChatMessage(
   const sendError = (error: string) => {
     // The console is the only server-side trace of a failed chat (a client
     // toast is easy to miss), so failures are logged with their model.
-    console.warn(`Chat request failed for model '${modelId}': ${error}`);
+    log.warn(`Chat request failed for model '${modelId}': ${error}`);
     ws.send(JSON.stringify({ type: 'error', requestId, error }));
   };
   const sendComplete = (content: string) => {
@@ -98,7 +101,7 @@ export async function handleChatMessage(
 
       sendComplete(result);
     } catch (toolErr) {
-      console.warn('Tool-based agent chat failed, falling back to plain chat:', toolErr);
+      log.warn({ detail: toolErr }, 'Tool-based agent chat failed, falling back to plain chat:');
       try {
         const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken);
         sendComplete(result);

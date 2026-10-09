@@ -15,7 +15,6 @@ describe('persistImageOutputs', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'lofiaistudio-images-'));
     process.env.LOFIAISTUDIO_CONFIG_DIR = root;
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {

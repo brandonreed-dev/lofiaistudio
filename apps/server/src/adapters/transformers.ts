@@ -17,6 +17,9 @@ import {
   encodeWav,
   resampleTo,
 } from './wav.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('transformers');
 
 /**
  * The built-in, LoFi-managed local audio engine (zero-setup inference).
@@ -69,8 +72,8 @@ function defaultDevice(): string {
   if (!configured) return 'cpu';
   if (configured === 'auto' || configured === 'gpu') return configured;
   if (nodeDevices().includes(configured)) return configured;
-  console.warn(
-    `[transformers] Ignoring LOFIAISTUDIO_AUDIO_DEVICE="${configured}" — onnxruntime-node cannot run it on this platform ` +
+  log.warn(
+    `Ignoring LOFIAISTUDIO_AUDIO_DEVICE="${configured}" — onnxruntime-node cannot run it on this platform ` +
       `(supported: auto, gpu, ${nodeDevices().join(', ')}); using cpu`,
   );
   return 'cpu';
@@ -89,8 +92,8 @@ function normalizeDevice(requested: string | undefined): string | undefined {
   if (!value) return undefined;
   if (value === 'auto' || value === 'gpu') return value;
   if (nodeDevices().includes(value)) return value;
-  console.warn(
-    `[transformers] Ignoring requested device "${requested}" — onnxruntime-node cannot run it on this platform ` +
+  log.warn(
+    `Ignoring requested device "${requested}" — onnxruntime-node cannot run it on this platform ` +
       `(supported: auto, gpu, ${nodeDevices().join(', ')}); using cpu`,
   );
   return 'cpu';
@@ -210,7 +213,7 @@ export class TransformersAudioAdapter
       this._connected = true;
       return true;
     } catch (error) {
-      console.error('TransformersAudioAdapter connect failed:', error);
+      log.error({ err: error }, 'TransformersAudioAdapter connect failed:');
       this._connected = false;
       return false;
     }
@@ -377,14 +380,14 @@ export class TransformersAudioAdapter
     const startedAt = Date.now();
     try {
       const pipe = await mod.pipeline(task, localPath, pipelineOptions(device));
-      console.log(
-        `[transformers] '${modelId}' ${task} ready in ${Date.now() - startedAt}ms (device=${device}, dtype=q8)`,
+      log.info(
+        `'${modelId}' ${task} ready in ${Date.now() - startedAt}ms (device=${device}, dtype=q8)`,
       );
       return { pipe, device };
     } catch (error) {
       if (device === 'cpu' || !isDeviceError(error)) throw error;
-      console.warn(
-        `[transformers] device '${device}' unusable (${errorMessage(error)}) — retrying '${modelId}' on cpu`,
+      log.warn(
+        `device '${device}' unusable (${errorMessage(error)}) — retrying '${modelId}' on cpu`,
       );
       this._unusableDevices.add(device);
       this._device = 'cpu';

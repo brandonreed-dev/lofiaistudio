@@ -13,21 +13,18 @@ import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '../../service
 import { createSession, getSessionByToken, revokeAllSessions, revokeSession } from '../../services/auth/index.js';
 import { isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
 import { bearerTokenFrom, requireAuth, type AuthenticatedRequest } from './authMiddleware.js';
-import { userRepository } from '../../services/repositories/index.js';
+import { userRepository, type StoredUser } from '../../services/repositories/index.js';
+import { authRateLimit } from '../../services/rateLimit.js';
 
-const PUBLIC_USER_FIELDS = [
-  'id', 'email', 'name', 'role', 'status', 'title', 'avatarUrl', 'hasPassword',
-  'lastActive', 'provider', 'organizationId', 'createdAt', 'updatedAt',
-] as const;
-
-/** Strip auth internals (password hashes, etc.) before returning a user to a client. */
-export function toPublicUser(user: User): User {
-  const clean: Record<string, unknown> = {};
-  for (const field of PUBLIC_USER_FIELDS) {
-    const value = (user as unknown as Record<string, unknown>)[field];
-    if (value !== undefined) clean[field] = value;
-  }
-  return clean as unknown as User;
+/**
+ * Strip credentials before a user leaves the server.
+ *
+ * Destructuring rather than an allowlist: the type says what is public, so a new
+ * credential field on `StoredUser` cannot silently start being serialized.
+ */
+export function toPublicUser(user: StoredUser): User {
+  const { passwordHash: _passwordHash, ...publicUser } = user;
+  return publicUser;
 }
 
 function now(): string {
@@ -59,7 +56,7 @@ export function createAuthRouter(): Router {
 
   // POST /api/auth/register — bootstrap owner on empty installs, otherwise
   // requires an owner/admin session so strangers can't create accounts.
-  router.post('/register', (req: Request, res: Response) => {
+  router.post('/register', authRateLimit(), (req: Request, res: Response) => {
     try {
       const { name, email, password } = (req.body ?? {}) as Partial<RegisterRequest>;
       const users = userRepository.list();
@@ -90,7 +87,7 @@ export function createAuthRouter(): Router {
       }
 
       const isFirstAccount = users.length === 0;
-      const user: User = {
+      const user: StoredUser = {
         id: uuidv4(),
         email: normalizedEmail,
         name: displayName,
@@ -116,7 +113,7 @@ export function createAuthRouter(): Router {
   });
 
   // POST /api/auth/login
-  router.post('/login', (req: Request, res: Response) => {
+  router.post('/login', authRateLimit(), (req: Request, res: Response) => {
     try {
       const { email, password } = (req.body ?? {}) as Partial<LoginRequest>;
       const normalizedEmail = String(email ?? '').trim().toLowerCase();
@@ -131,7 +128,7 @@ export function createAuthRouter(): Router {
       userRepository.update(user.id, {
         lastActive: now(),
         updatedAt: now(),
-      } as Partial<User>);
+      } as Partial<StoredUser>);
       const created = createSession(user.id);
       const response: AuthResponse = { user: toPublicUser(user), token: created.token };
       respond(res, response);
@@ -173,7 +170,7 @@ export function createAuthRouter(): Router {
         passwordHash: hashPassword(newPassword),
         hasPassword: true,
         updatedAt: now(),
-      } as Partial<User>);
+      } as Partial<StoredUser>);
       revokeAllSessions(user.id);
       respond(res, { ok: true });
     } catch (error) {

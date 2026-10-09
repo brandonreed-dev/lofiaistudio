@@ -1,6 +1,9 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { basename, extname, join } from 'path';
 import { homedir } from 'os';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('image-outputs');
 
 /**
  * Archives ComfyUI-produced images into the Studio outputs directory.
@@ -108,7 +111,7 @@ export async function persistImageOutputs(
         `${STUDIO_OUTPUT_URL_PREFIX}/images/${encodeURIComponent(folder)}/${encodeURIComponent(filename)}`,
       );
     } catch (error) {
-      console.warn(`Failed to archive image output ${url}:`, error);
+      log.warn({ err: error }, `Failed to archive image output ${url}:`);
       persisted.push(url);
     }
   }

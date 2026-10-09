@@ -3,6 +3,10 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Webhook, Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { webhookRepository, workflowRepository } from '../../services/repositories/index.js';
+import { createLogger } from '../../services/logger.js';
+import { webhookRateLimit } from '../../services/rateLimit.js';
+
+const log = createLogger('webhooks');
 
 /**
  * Webhook CRUD + the public trigger endpoint.
@@ -27,7 +31,10 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
   createCrudRoutes<Webhook>('/', 'webhooks');
 
   // Webhook trigger endpoint: POST /api/webhooks/trigger/:token
-  router.post('/trigger/:token', async (req, res) => {
+  //
+  // The only endpoint meant to be called by other tools, and the only one with a
+  // rate limit that is about courtesy rather than guessing.
+  router.post('/trigger/:token', webhookRateLimit(), async (req, res) => {
     try {
       const webhooks = webhookRepository.list();
       const webhook = webhooks.find((w) => w.token === req.params.token && w.enabled);
@@ -39,7 +46,7 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
 
       // Fire-and-forget: run the workflow in the background
       runWorkflow(workflow, 'task', req.body).catch((err) =>
-        console.error(`Webhook run failed: ${err}`)
+        log.error({ err }, 'Webhook run failed')
       );
 
       // Update last triggered timestamp

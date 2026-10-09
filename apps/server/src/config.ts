@@ -71,6 +71,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
 
 export const env = loadEnv();
 
+/**
+ * True under the test runner.
+ *
+ * Read once at import — `NODE_ENV`/`VITEST` do not change during a run. Used to
+ * keep suite output quiet (see `services/logger.ts`) and to leave rate limiting off,
+ * since a suite makes hundreds of requests from a single address.
+ */
+export const isTestEnv = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+
 export const config = {
   port: env.PORT ?? DEFAULT_PORT,
   frontendUrl: env.FRONTEND_URL ?? DEFAULT_FRONTEND_URL,

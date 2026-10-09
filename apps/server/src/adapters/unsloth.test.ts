@@ -49,8 +49,6 @@ describe('UnslothAdapter', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'lofiaistudio-unsloth-'));
     process.env.LOFIAISTUDIO_CONFIG_DIR = root;
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {

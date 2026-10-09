@@ -3,6 +3,9 @@ import { join, relative, sep } from 'path';
 import { homedir } from 'os';
 import { resolveComfyUIUserWorkflowsDir } from './comfyuiPaths.js';
 import { DEFAULT_COMFY_WORKFLOWS } from './comfyDefaultWorkflows.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('comfyui-workflows');
 
 /**
  * Library of saved ComfyUI workflows usable for image, video, and 3D
@@ -431,7 +434,7 @@ export class ComfyWorkflowLibrary {
       this.seeded = true;
     } catch (error) {
       // Seeding is best-effort; listing still works without it.
-      console.warn('Failed to seed default ComfyUI workflows:', error);
+      log.warn({ err: error }, 'Failed to seed default ComfyUI workflows:');
     }
   }
 

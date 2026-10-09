@@ -22,6 +22,9 @@ import {
 import { persistImageOutputs } from '../services/imageOutputs.js';
 import { persistVideoOutputs } from '../services/videoOutputs.js';
 import { persistAudioOutput } from '../services/audioOutputs.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('unsloth');
 
 /**
  * Unsloth Desktop (a.k.a. Unsloth Studio) adapter.
@@ -198,7 +201,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
         return true;
       }
     } catch (error) {
-      console.error('Failed to connect to Unsloth:', error);
+      log.error({ err: error }, 'Failed to connect to Unsloth:');
     }
 
     this._connected = false;
@@ -224,7 +227,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
         };
       }
     } catch (error) {
-      console.error('Failed to get Unsloth status:', error);
+      log.error({ err: error }, 'Failed to get Unsloth status:');
     }
 
     return {
@@ -457,7 +460,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
       return true;
     } catch (error) {
-      console.error(`Failed to load Unsloth model ${modelId}:`, error);
+      log.error({ err: error }, `Failed to load Unsloth model ${modelId}:`);
       this.emitModelStatus({
         runtime: this.type,
         modelId,
@@ -482,7 +485,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
       this.emitModelStatus({ runtime: this.type, modelId, state: 'unloaded' });
       return true;
     } catch (error) {
-      console.error(`Failed to unload Unsloth model ${modelId}:`, error);
+      log.error({ err: error }, `Failed to unload Unsloth model ${modelId}:`);
       return false;
     }
   }

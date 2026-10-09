@@ -1,5 +1,8 @@
 import { Router, Request, Response } from 'express';
 import type { Workflow } from '@lofiaistudio/shared';
+import { createLogger } from '../../services/logger.js';
+
+const log = createLogger('workflows');
 
 export interface ParameterManifestEntry {
   nodeId: string;
@@ -131,7 +134,7 @@ export function createWorkflowComfyUIRouter(): Router {
         },
       });
     } catch (error) {
-      console.error('Failed to build ComfyUI workflow manifest:', error);
+      log.error({ err: error }, 'Failed to build ComfyUI workflow manifest:');
       return res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to build workflow manifest',

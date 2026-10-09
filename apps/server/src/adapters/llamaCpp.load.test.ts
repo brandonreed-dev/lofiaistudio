@@ -12,6 +12,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { LlamaCppAdapter } from './llamaCpp.js';
 import type { TextGenerationParams } from '@lofiaistudio/shared';
+import { captureLogs } from '../test-utils/logCapture.js';
 
 // Fake node-llama-cpp surface. The adapter imports the module lazily, so
 // substituting it lets us exercise the full load -> chat -> unload lifecycle
@@ -194,7 +195,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   it('never completes with an empty reply — falls back to the reasoning when the budget ran out mid-thought', async () => {
     const adapter = new LlamaCppAdapter(dir);
     const tokens: string[] = [];
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
 
     mocks.mockSession.prompt.mockImplementationOnce(
       async (_prompt: string, options: Record<string, unknown>) => {
@@ -215,9 +216,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     expect(tokens.join('')).toBe('<think>\nThinking Process: still going…');
     expect(reply).toBe('<think>\nThinking Process: still going…\n</think>');
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no reply text'));
+    expect(logs.messages()).toContain('no reply text');
 
-    warn.mockRestore();
+    logs.restore();
     await adapter.unloadModel();
   });
 
@@ -563,16 +564,16 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     vi.stubEnv('TEXT_ENGINE_TIMEOUT_MS', '60');
     const adapter = new LlamaCppAdapter(dir);
     mocks.getLlama.mockImplementationOnce(() => new Promise(() => {}) as never);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
 
     try {
       await expect(adapter.loadModel(FILE)).resolves.toBe(true);
       expect(mocks.getLlama).toHaveBeenCalledTimes(2);
       expect(mocks.getLlama.mock.calls[0][0]).toMatchObject({ gpu: 'auto' });
       expect(mocks.getLlama.mock.calls[1][0]).toMatchObject({ gpu: false });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('GPU engine unavailable'));
+      expect(logs.messages()).toContain('GPU engine unavailable');
     } finally {
-      warn.mockRestore();
+      logs.restore();
       vi.unstubAllEnvs();
     }
 

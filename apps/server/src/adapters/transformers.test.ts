@@ -4,6 +4,7 @@ import { join } from 'path';
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { TransformersAudioAdapter } from './transformers.js';
 import { encodeWav } from './wav.js';
+import { captureLogs } from '../test-utils/logCapture.js';
 
 // The adapter lazily `await import`s '@huggingface/transformers'; the mock
 // intercepts that dynamic import so tests never load onnxruntime.
@@ -106,15 +107,15 @@ describe('TransformersAudioAdapter', () => {
     makeModelDir('whisper-tiny', WHISPER_CONFIG);
     state.pipelineImpl = async () => ({ text: 'ok' });
     process.env.LOFIAISTUDIO_AUDIO_DEVICE = 'wasm';
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
 
     const adapter = new TransformersAudioAdapter(modelsDir);
     const wav = `data:audio/wav;base64,${encodeWav(new Float32Array(1600), 16000).toString('base64')}`;
     await adapter.transcribe('whisper-tiny', wav, {});
 
     expect(state.pipelineCalls[0].options).toMatchObject({ device: 'cpu' });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Ignoring LOFIAISTUDIO_AUDIO_DEVICE="wasm"'));
-    warn.mockRestore();
+    expect(logs.messages()).toContain('Ignoring LOFIAISTUDIO_AUDIO_DEVICE="wasm"');
+    logs.restore();
   });
 
   it('honours a supported device override and falls back to cpu when it is rejected', async () => {
@@ -124,7 +125,7 @@ describe('TransformersAudioAdapter', () => {
     // turn every transcription into a hard failure.
     process.env.LOFIAISTUDIO_AUDIO_DEVICE = process.platform === 'win32' ? 'dml' : 'cpu';
     state.pipelineFailsFor = 'dml';
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
 
     const adapter = new TransformersAudioAdapter(modelsDir);
     const wav = `data:audio/wav;base64,${encodeWav(new Float32Array(1600), 16000).toString('base64')}`;
@@ -134,7 +135,7 @@ describe('TransformersAudioAdapter', () => {
     expect(state.pipelineCalls.map((call) => call.options?.device)).toEqual(
       process.platform === 'win32' ? ['dml', 'cpu'] : ['cpu'],
     );
-    warn.mockRestore();
+    logs.restore();
   });
 
   it('runs on the device the request asks for and caches one session per device', async () => {
@@ -156,7 +157,7 @@ describe('TransformersAudioAdapter', () => {
     makeModelDir('whisper-tiny', WHISPER_CONFIG);
     state.pipelineImpl = async () => ({ text: 'ok' });
     state.pipelineFailsFor = 'gpu';
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
     const adapter = new TransformersAudioAdapter(modelsDir);
     const wav = `data:audio/wav;base64,${encodeWav(new Float32Array(1600), 16000).toString('base64')}`;
 
@@ -165,8 +166,8 @@ describe('TransformersAudioAdapter', () => {
 
     expect(second.text).toBe('ok');
     expect(state.pipelineCalls.map((call) => call.options?.device)).toEqual(['gpu', 'cpu']);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("device 'gpu' unusable"));
-    warn.mockRestore();
+    expect(logs.messages()).toContain("device 'gpu' unusable");
+    logs.restore();
   });
 
   it('pins execution providers for accelerator devices so the CPU EP stays available', async () => {
@@ -190,15 +191,15 @@ describe('TransformersAudioAdapter', () => {
   it('ignores an unsupported requested device (wasm) and uses cpu', async () => {
     makeModelDir('whisper-tiny', WHISPER_CONFIG);
     state.pipelineImpl = async () => ({ text: 'ok' });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logs = captureLogs();
     const adapter = new TransformersAudioAdapter(modelsDir);
     const wav = `data:audio/wav;base64,${encodeWav(new Float32Array(1600), 16000).toString('base64')}`;
 
     await adapter.transcribe('whisper-tiny', wav, { device: 'wasm' as never });
 
     expect(state.pipelineCalls[0].options).toMatchObject({ device: 'cpu' });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Ignoring requested device "wasm"'));
-    warn.mockRestore();
+    expect(logs.messages()).toContain('Ignoring requested device "wasm"');
+    logs.restore();
   });
 
   it('passes a requested voice through as speaker embeddings for TTS', async () => {

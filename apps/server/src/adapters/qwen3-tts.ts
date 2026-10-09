@@ -6,6 +6,9 @@ import type {
   RuntimeStatus,
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type AudioAdapter } from './base.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('qwen3-tts');
 
 interface Qwen3AudioModelResponse {
   models?: Array<{
@@ -59,7 +62,7 @@ export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements AudioAdapter 
         return true;
       }
     } catch (error) {
-      console.error('Failed to connect to Qwen3 TTS service:', error);
+      log.error({ err: error }, 'Failed to connect to Qwen3 TTS service:');
     }
 
     this._connected = false;
@@ -83,7 +86,7 @@ export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements AudioAdapter 
         };
       }
     } catch (error) {
-      console.error('Failed to get Qwen3 TTS status:', error);
+      log.error({ err: error }, 'Failed to get Qwen3 TTS status:');
     }
 
     return {
@@ -105,7 +108,7 @@ export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements AudioAdapter 
       this._models = this.normalizeModels(data);
       return this._models;
     } catch (error) {
-      console.error('Failed to fetch Qwen3 TTS models:', error);
+      log.error({ err: error }, 'Failed to fetch Qwen3 TTS models:');
       this._models = this.getDefaultModels();
       return this._models;
     }

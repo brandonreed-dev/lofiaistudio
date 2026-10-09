@@ -9,6 +9,9 @@ import {
   ensureDir,
   isLocationOverridden,
 } from './paths.js';
+import { createLogger } from '../services/logger.js';
+
+const logger = createLogger('store-migration');
 
 /**
  * One-time relocation of the store out of `~/.lofiaistudio` into the
@@ -69,7 +72,7 @@ export function migrateLegacyStore(options: MigrateOptions = {}): MigrationResul
   const sourceDir = options.sourceDir ?? defaultDataDir();
   const targetDir = options.targetDir ?? databaseDir();
   const overridden = options.overridden ?? isLocationOverridden();
-  const log = options.log ?? ((message: string) => console.log(message));
+  const log = options.log ?? ((message: string) => logger.info(message));
 
   const base = { from: sourceDir, to: targetDir, files: [] as string[] };
   const skip = (skippedReason: string): MigrationResult => ({ ...base, migrated: false, skippedReason });

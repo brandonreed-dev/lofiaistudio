@@ -18,6 +18,9 @@ import {
   TRANSPORT_TOKEN_HEADER,
   TRANSPORT_TOKEN_QUERY,
 } from '../services/transportSecurity.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('websocket');
 
 /** True when `id` names a cloud provider (as opposed to a local runtime). */
 function isCloudProviderId(id: string): id is CloudProvider {
@@ -207,12 +210,12 @@ export function createWebSocketServer(
       }
     }
 
-    console.log('WebSocket client connected');
+    log.info('WebSocket client connected');
 
     // Sends to a socket that already closed must not throw unhandled 'error'
     // events (e.g. tokens racing a client's Stop button).
     ws.on('error', (error) => {
-      console.warn('WebSocket client error:', error instanceof Error ? error.message : error);
+      log.warn({ err: error }, 'WebSocket client error');
     });
 
     // Bring new clients up to speed with the current download state.
@@ -231,7 +234,7 @@ export function createWebSocketServer(
           if ('error' in target) {
             // The console is the only server-side trace of failed chats; keep
             // it informative (model, requested provider, reason).
-            console.warn(
+            log.warn(
               `Chat request failed for model '${payload.modelId}' (provider '${payload.provider ?? 'auto'}'): ${target.error}`
             );
             ws.send(JSON.stringify({
@@ -287,12 +290,12 @@ export function createWebSocketServer(
           }
         }
       } catch (error) {
-        console.error('WebSocket message error:', error);
+        log.error({ err: error }, 'WebSocket message error:');
       }
     });
 
     ws.on('close', () => {
-      console.log('WebSocket client disconnected');
+      log.info('WebSocket client disconnected');
     });
   });
 

@@ -9,6 +9,9 @@ import { dbPath, ensureDir, legacyStorePath, outputsDir } from '../services/path
 import { migrateLegacyStore } from '../services/storeMigration.js';
 import { collections, runtimeConnections, settings } from './schema.js';
 import { applyMigrations } from './migrations.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('db');
 
 /**
  * The Studio store: SQLite via `drizzle-orm/node-sqlite` on Node's built-in
@@ -73,7 +76,7 @@ function openStore(): DatabaseSync {
 }
 
 const sqlite = openStore();
-applyMigrations(sqlite, (message) => console.log(message));
+applyMigrations(sqlite, (message) => log.info(message));
 
 const db = drizzle({ client: sqlite });
 
@@ -207,7 +210,7 @@ function importLegacyStore(): void {
 
   const archivePath = `${legacyPath}.imported-${now().replace(/[:.]/g, '-')}`;
   renameSync(legacyPath, archivePath);
-  console.log(`Imported ${rows} rows from ${legacyPath}; the original is kept as ${archivePath}.`);
+  log.info(`Imported ${rows} rows from ${legacyPath}; the original is kept as ${archivePath}.`);
 }
 
 importLegacyStore();
@@ -525,7 +528,7 @@ export function initializeDatabase(): void {
       ...projects,
       createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>,
     ]);
-    console.log('Seeded Lofi AI Studio self-referential project.');
+    log.info('Seeded Lofi AI Studio self-referential project.');
   } else if (!existingLsProject.nodes || !Array.isArray(existingLsProject.nodes) || existingLsProject.nodes.length === 0) {
     // Migration: backfill nodes/edges for upgraded databases that had the old empty project
     const fresh = createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>;
@@ -543,7 +546,7 @@ export function initializeDatabase(): void {
   const outputDir = defaultSettings.outputDir;
   ensureDir(outputDir);
 
-  console.log(`Database initialized at: ${DB_PATH}`);
+  log.info(`Database initialized at: ${DB_PATH}`);
 }
 
 /** Delete every row of a collection. */

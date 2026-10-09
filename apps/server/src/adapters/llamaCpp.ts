@@ -10,6 +10,9 @@ import type {
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('llama-cpp');
 
 /**
  * The built-in, LoFi-managed local text engine.
@@ -417,7 +420,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     this.modelsDir = modelsDir ?? defaultModelsDir('text');
     this._gpuMode = preferredGpuMode();
     if (this._gpuMode === 'cpu') {
-      console.log('[llama.cpp] TEXT_LLAMA_GPU requested CPU-only inference');
+      log.info('TEXT_LLAMA_GPU requested CPU-only inference');
     }
   }
 
@@ -444,11 +447,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       void this.module()
         .then((llamaCpp) => this.engine(llamaCpp))
         .catch((error: unknown) => {
-          console.warn(`[llama.cpp] engine warm-up failed: ${errorMessage(error)}`);
+          log.warn(`engine warm-up failed: ${errorMessage(error)}`);
         });
       return true;
     } catch (error) {
-      console.error('LlamaCppAdapter connect failed:', error);
+      log.error({ err: error }, 'LlamaCppAdapter connect failed:');
       this._connected = false;
       return false;
     }
@@ -490,16 +493,16 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     const attempt = (gpu: 'auto' | false): Promise<LlamaInstance> => {
       const startedAt = Date.now();
       const notice = setInterval(() => {
-        console.log(
-          `[llama.cpp] still resolving the engine after ${Math.round((Date.now() - startedAt) / 1000)}s ` +
+        log.info(
+          `still resolving the engine after ${Math.round((Date.now() - startedAt) / 1000)}s ` +
             `(gpu=${gpu === false ? 'cpu' : 'auto'}) — the first run may be validating/downloading binaries`
         );
       }, ENGINE_NOTICE_MS);
       return llamaCpp
         .getLlama({ gpu, progressLogs: true })
         .then((engine) => {
-          console.log(
-            `[llama.cpp] engine ready in ${Date.now() - startedAt}ms ` +
+          log.info(
+            `engine ready in ${Date.now() - startedAt}ms ` +
               `(backend=${engine.gpu ?? (gpu === false ? 'cpu' : 'auto')})`
           );
           return engine;
@@ -538,8 +541,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       } catch (error) {
         lastError = error;
         if (gpu !== false) {
-          console.warn(
-            `[llama.cpp] GPU engine unavailable (${errorMessage(error)}) — retrying with CPU-only inference`
+          log.warn(
+            `GPU engine unavailable (${errorMessage(error)}) — retrying with CPU-only inference`
           );
           this._gpuMode = 'cpu';
         }
@@ -622,11 +625,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     // Log both ends of the load: the terminal is the only server-side trace, so
     // without this a slow (or wedged) load is indistinguishable from a chat
     // request that never arrived.
-    console.log(`[llama.cpp] loading '${modelId}'…`);
+    log.info(`loading '${modelId}'…`);
     try {
       const moduleStartedAt = Date.now();
       const llamaCpp = await this.module();
-      console.log(`[llama.cpp] native engine module imported in ${Date.now() - moduleStartedAt}ms`);
+      log.info(`native engine module imported in ${Date.now() - moduleStartedAt}ms`);
       const { model, context } = await this.loadWithWatchdog(modelId, () =>
         this.loadRuntime(llamaCpp, modelId, target)
       );
@@ -637,8 +640,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       this._context = context;
       this._activeModelId = modelId;
       this._connected = true;
-      console.log(
-        `[llama.cpp] loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` +
+      log.info(
+        `loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` +
           `(${this._gpuMode === 'cpu' ? 'CPU-only' : 'GPU'})`
       );
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
@@ -734,8 +737,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       const stallTimer = setInterval(() => {
         if (Date.now() - lastProgressAt < stallMs) return;
         clearInterval(stallTimer);
-        console.warn(
-          `[llama.cpp] '${modelId}': no load progress for ${Math.round(stallMs / 1000)}s — aborting this attempt`
+        log.warn(
+          `'${modelId}': no load progress for ${Math.round(stallMs / 1000)}s — aborting this attempt`
         );
         controller.abort(new LoadStallError(`llama.cpp load of '${modelId}' stalled`));
       }, 1000);
@@ -756,8 +759,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       return await attempt();
     } catch (error) {
       if (this._gpuMode === 'auto' && (isMemoryError(error) || isLoadStall(error))) {
-        console.warn(
-          `[llama.cpp] '${modelId}' could not be loaded on the GPU (${errorMessage(error)}) — retrying with CPU-only inference`
+        log.warn(
+          `'${modelId}' could not be loaded on the GPU (${errorMessage(error)}) — retrying with CPU-only inference`
         );
         this._gpuMode = 'cpu';
         // Drop the GPU engine *and* its cached resolution so the retry builds a
@@ -789,7 +792,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
         const vram = await this._llama.getVramState?.();
         if (vram) {
           const mib = (bytes: number) => Math.round(bytes / 1048576);
-          console.log(`[llama.cpp] VRAM free ${mib(vram.free)} MiB of ${mib(vram.total)} MiB`);
+          log.info(`VRAM free ${mib(vram.free)} MiB of ${mib(vram.total)} MiB`);
         }
       } catch {
         // Not available on every backend.
@@ -801,11 +804,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       onLoadProgress: watch.onProgress,
       loadSignal: watch.signal,
     });
-    console.log(`[llama.cpp] weights for '${modelId}' loaded in ${Date.now() - weightsStartedAt}ms`);
+    log.info(`weights for '${modelId}' loaded in ${Date.now() - weightsStartedAt}ms`);
     try {
       const contextStartedAt = Date.now();
       const context = await model.createContext({ contextSize: 4096 });
-      console.log(`[llama.cpp] context ready in ${Date.now() - contextStartedAt}ms`);
+      log.info(`context ready in ${Date.now() - contextStartedAt}ms`);
       return { model, context };
     } catch (error) {
       // Context creation can fail after the weights are resident; dispose the
@@ -964,8 +967,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     const startedAt = Date.now();
     let firstOutputAt = 0;
 
-    console.log(
-      `[llama.cpp] '${modelId}': generating from ${mapped.length} message(s)` +
+    log.info(
+      `'${modelId}': generating from ${mapped.length} message(s)` +
         (params.maxTokens !== undefined ? `, maxTokens=${params.maxTokens}` : '')
     );
 
@@ -1033,8 +1036,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     // One-shot notice for a slow first chunk; cleared by the first chunk below.
     let noticeTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
       noticeTimer = undefined;
-      console.log(
-        `[llama.cpp] '${modelId}': still evaluating — no output after ` +
+      log.info(
+        `'${modelId}': still evaluating — no output after ` +
           `${FIRST_OUTPUT_NOTICE_MS / 1000}s (a contended GPU, a partially offloaded model, ` +
           'or a long prompt can delay the first token)'
       );
@@ -1067,8 +1070,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       // One line per request: answering "is anything happening?" from the
       // terminal beats guessing, and it makes an empty reply self-explanatory
       // (reply=0 with reasoning=n means the budget went to thinking).
-      console.log(
-        `[llama.cpp] '${modelId}': first output after ` +
+      log.info(
+        `'${modelId}': first output after ` +
           `${firstOutputAt ? `${firstOutputAt}ms` : 'never'} — reply=${result.length} chars, ` +
           `reasoning=${reasoning.length} chars, finished in ${Date.now() - startedAt}ms`
       );
@@ -1085,8 +1088,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       // reach a main response. Hand back the reasoning so the panel shows what
       // happened instead of an empty bubble (the budget is the user's knob).
       if (reasoning.trim()) {
-        console.warn(
-          `[llama.cpp] '${modelId}' produced no reply text — the token budget went entirely to reasoning; ` +
+        log.warn(
+          `'${modelId}' produced no reply text — the token budget went entirely to reasoning; ` +
             'returning the reasoning (raise Max Tokens for a final answer)'
         );
         return `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}`;

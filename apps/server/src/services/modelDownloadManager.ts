@@ -16,6 +16,9 @@ import type {
 } from '@lofiaistudio/shared';
 import { modelsRoot } from './modelsDir.js';
 import { downloadRepository, settingsRepository } from './repositories/index.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('model-downloads');
 
 const HF_API_BASE = 'https://huggingface.co/api';
 const HF_RESOLVE_BASE = 'https://huggingface.co';
@@ -604,7 +607,7 @@ export class ModelDownloadManager extends EventEmitter {
       const job = this.queue.shift();
       if (!job) break;
       void this.runJob(job).catch((error) => {
-        console.error(`Download ${job.id} failed unexpectedly:`, error);
+        log.error({ err: error }, `Download ${job.id} failed unexpectedly:`);
       });
     }
   }

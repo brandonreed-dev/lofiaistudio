@@ -2,6 +2,9 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { basename, extname, join } from 'path';
 import { homedir } from 'os';
 import { MODEL_3D_EXTENSIONS } from './outputMimeTypes.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('model3d-outputs');
 
 /**
  * Archives ComfyUI-produced 3D assets into the Studio outputs directory.
@@ -103,7 +106,7 @@ export async function persistModel3DOutputs(
         `${STUDIO_OUTPUT_URL_PREFIX}/3d/${encodeURIComponent(folder)}/${encodeURIComponent(filename)}`,
       );
     } catch (error) {
-      console.warn(`Failed to archive 3D output ${url}:`, error);
+      log.warn({ err: error }, `Failed to archive 3D output ${url}:`);
       persisted.push(url);
     }
   }

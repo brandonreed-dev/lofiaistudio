@@ -13,6 +13,9 @@ import {
   launchTokenIsConfigured,
   TRANSPORT_TOKEN_HEADER,
 } from './services/transportSecurity.js';
+import { createLogger } from './services/logger.js';
+
+const log = createLogger('server');
 
 const PORT = config.port;
 const HOST = bindHost();
@@ -35,12 +38,12 @@ const stopEmailScheduler = startEmailScheduler();
 // Start server. Loopback only unless LAN mode was opted into — see
 // services/transportSecurity.ts; this bind address is a boundary, not a preference.
 server.listen(PORT, HOST, () => {
-  console.log(`LoFi AI Studio server running on ${HOST}:${PORT}`);
-  console.log(`API: http://localhost:${PORT}/api`);
-  console.log(`WebSocket: ws://localhost:${PORT}/ws`);
+  log.info(`LoFi AI Studio server running on ${HOST}:${PORT}`);
+  log.info(`API: http://localhost:${PORT}/api`);
+  log.info(`WebSocket: ws://localhost:${PORT}/ws`);
 
   if (lanModeEnabled()) {
-    console.warn(
+    log.warn(
       'LAN mode is ON: bound to 0.0.0.0 and the host/origin allowlists are relaxed. ' +
         'The launch token is the only boundary — only enable this on a trusted network.'
     );
@@ -49,6 +52,10 @@ server.listen(PORT, HOST, () => {
   // The launcher normally sets LOFIAISTUDIO_LAUNCH_TOKEN and hands the same value
   // to the browser. It is printed only when this process generated its own, so a
   // `curl` user can reach the API without having to guess the token.
+  //
+  // Deliberately `console.log` rather than the logger: this is a terminal hint for
+  // whoever started the server, and a secret in the JSON log stream would be
+  // shipped to whatever collector the logs end up in.
   if (!launchTokenIsConfigured()) {
     console.log(`Launch token (generated for this run): ${launchToken()}`);
     console.log(`  send it as the ${TRANSPORT_TOKEN_HEADER} header, or ?launchToken= on /ws`);
@@ -60,9 +67,9 @@ server.listen(PORT, HOST, () => {
 
   // Attempt to connect to runtimes on startup
   adapterRegistry.connectAll().then(statuses => {
-    console.log('Runtime statuses:');
+    log.info('Runtime statuses:');
     statuses.forEach(status => {
-      console.log(`  - ${status.type}: ${status.connected ? 'connected' : 'disconnected'} (${status.models.length} models)`);
+      log.info(`  - ${status.type}: ${status.connected ? 'connected' : 'disconnected'} (${status.models.length} models)`);
     });
   });
 });
@@ -70,12 +77,12 @@ server.listen(PORT, HOST, () => {
 // Graceful shutdown: drop the sync timers and the IMAP sockets they hold,
 // otherwise an IDLE connection keeps the event loop (and the port) alive.
 function shutdown(signal: string) {
-  console.log(`${signal} received, shutting down gracefully...`);
+  log.info(`${signal} received, shutting down gracefully...`);
   stopAllAccountSync();
   stopScheduler();
   stopEmailScheduler();
   server.close(() => {
-    console.log('Server closed');
+    log.info('Server closed');
     process.exit(0);
   });
 }

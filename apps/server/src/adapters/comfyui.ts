@@ -21,6 +21,9 @@ import { persistImageOutputs } from '../services/imageOutputs.js';
 import { persistVideoOutputs } from '../services/videoOutputs.js';
 import { classifyComfyOutputs } from '../services/comfyOutputs.js';
 import { v4 as uuidv4 } from 'uuid';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('comfyui');
 
 interface ComfyUINode {
   class_type: string;
@@ -150,7 +153,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         return true;
       }
     } catch (error) {
-      console.error('Failed to connect to ComfyUI:', error);
+      log.error({ err: error }, 'Failed to connect to ComfyUI:');
     }
 
     this._connected = false;
@@ -183,7 +186,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
         };
       }
     } catch (error) {
-      console.error('Failed to get ComfyUI status:', error);
+      log.error({ err: error }, 'Failed to get ComfyUI status:');
     }
 
     return {
@@ -314,7 +317,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       this._models = [...imageModels, ...videoModels, ...model3DModels, ...imageOnly3DModels];
       return this._models;
     } catch (error) {
-      console.error('Failed to fetch ComfyUI models:', error);
+      log.error({ err: error }, 'Failed to fetch ComfyUI models:');
       return [];
     }
   }
@@ -1270,7 +1273,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           }
         }
       } catch (error) {
-        console.error('Error checking ComfyUI history:', error);
+        log.error({ err: error }, 'Error checking ComfyUI history:');
       }
 
       await new Promise((resolve) => setTimeout(resolve, 1000));

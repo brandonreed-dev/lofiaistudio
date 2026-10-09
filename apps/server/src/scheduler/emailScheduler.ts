@@ -11,6 +11,9 @@
  */
 
 import { emailSendService, emailSyncService } from '../services/email/index.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('scheduler');
 
 /** Checked every 30s: fine-grained enough for a human-selected send time. */
 const TICK_MS = 30_000;
@@ -22,10 +25,10 @@ export function startEmailScheduler(): () => void {
       const sent = await emailSendService.processDueScheduledEmails((accountId) =>
         emailSyncService.getEmailAccount(accountId)
       );
-      if (sent > 0) console.log(`Scheduled email sent: ${sent}`);
+      if (sent > 0) log.info(`Scheduled email sent: ${sent}`);
     } catch (error) {
       // A failed tick must not kill the interval: the next one retries.
-      console.error('Scheduled email tick failed:', error);
+      log.error({ err: error }, 'Scheduled email tick failed:');
     }
   };
 

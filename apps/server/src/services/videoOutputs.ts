@@ -2,6 +2,9 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { basename, extname, join } from 'path';
 import { homedir } from 'os';
 import { VIDEO_ASSET_EXTENSIONS } from './comfyOutputs.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('video-outputs');
 
 /**
  * Archives ComfyUI-produced videos into the Studio outputs directory.
@@ -109,7 +112,7 @@ export async function persistVideoOutputs(
         `${STUDIO_OUTPUT_URL_PREFIX}/videos/${encodeURIComponent(folder)}/${encodeURIComponent(filename)}`,
       );
     } catch (error) {
-      console.warn(`Failed to archive video output ${url}:`, error);
+      log.warn({ err: error }, `Failed to archive video output ${url}:`);
       persisted.push(url);
     }
   }

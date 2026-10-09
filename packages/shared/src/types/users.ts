@@ -4,6 +4,14 @@
 
 import type { Role } from './auth.js';
 
+/**
+ * A user as the API exchanges it — the wire contract.
+ *
+ * Credential material is deliberately absent: the local password hash lives in the
+ * server's `StoredUser` (see `apps/server/src/services/repositories/index.ts`), so a
+ * route cannot return it by accident. `hasPassword` is the only thing a client needs
+ * to know about local auth.
+ */
 export interface User {
   id: string;
   email: string;
@@ -14,8 +22,6 @@ export interface User {
   provider?: 'clerk' | 'local' | 'oauth';
   /** True once this account has a locally-set password (local auth onboarding). */
   hasPassword?: boolean;
-  /** scrypt hash of the local password — internal only, never serialized by the API. */
-  passwordHash?: string;
   externalId?: string;
   emailVerified?: boolean;
   organizationId?: string;

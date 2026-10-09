@@ -7,6 +7,9 @@ import type {
   ChatMessage 
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('ollama');
 
 // Ollama API types
 interface OllamaModel {
@@ -92,7 +95,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         return true;
       }
     } catch (error) {
-      console.error('Failed to connect to Ollama:', error);
+      log.error({ err: error }, 'Failed to connect to Ollama:');
     }
     this._connected = false;
     return false;
@@ -140,7 +143,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       
       return this._models;
     } catch (error) {
-      console.error('Failed to fetch Ollama models:', error);
+      log.error({ err: error }, 'Failed to fetch Ollama models:');
       return [];
     }
   }
@@ -156,7 +159,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       
       return response.ok;
     } catch (error) {
-      console.error('Failed to load Ollama model:', error);
+      log.error({ err: error }, 'Failed to load Ollama model:');
       return false;
     }
   }
@@ -171,7 +174,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       
       return response.ok;
     } catch (error) {
-      console.error('Failed to unload Ollama model:', error);
+      log.error({ err: error }, 'Failed to unload Ollama model:');
       return false;
     }
   }

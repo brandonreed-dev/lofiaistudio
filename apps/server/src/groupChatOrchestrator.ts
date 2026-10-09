@@ -21,6 +21,9 @@ import {
   type JudgeDecision,
   type JudgeDecisionContext,
 } from './groupChat/judgeDecision.js';
+import { createLogger } from './services/logger.js';
+
+const log = createLogger('group-chat');
 
 /** Turn phase reported to the client so the UI can label the speaker. */
 type TurnPhase = 'judge' | 'jury';
@@ -159,8 +162,8 @@ export class GroupChatOrchestrator {
       .filter((a): a is GroupChatAgentInfo => Boolean(a) && a!.id !== this.judgeAgentId);
 
     if (!judge || jury.length === 0) {
-      console.warn(
-        `[GroupChat] Room ${this.roomId} requested judge-jury but the judge/jury config is incomplete — falling back to round-robin`,
+      log.warn(
+        `Room ${this.roomId} requested judge-jury but the judge/jury config is incomplete — falling back to round-robin`,
       );
       return null;
     }
@@ -189,8 +192,8 @@ export class GroupChatOrchestrator {
 
       if (!judgeTurn.decision.parsed) {
         parseFailures++;
-        console.warn(
-          `[GroupChat] Judge directive not machine-readable (${parseFailures}/${MAX_JUDGE_PARSE_FAILURES}) in room ${this.roomId}`,
+        log.warn(
+          `Judge directive not machine-readable (${parseFailures}/${MAX_JUDGE_PARSE_FAILURES}) in room ${this.roomId}`,
         );
         if (parseFailures > MAX_JUDGE_PARSE_FAILURES) break;
       }
@@ -338,7 +341,7 @@ export class GroupChatOrchestrator {
       );
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
-      console.error(`[GroupChat] Judge ${judge.name} turn error:`, errMsg);
+      log.error({ detail: errMsg }, `Judge ${judge.name} turn error:`);
       const failed: GroupChatMessage = { ...assistantMsg, content: `[Error: ${errMsg}]` };
       this.messages.push(failed);
       this.emitTurnEvent(judge, opts.round, opts.turnIndex, 'completed', messageId, failed.content, 'judge');
@@ -525,7 +528,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       }
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
-      console.error(`[GroupChat] Agent ${agent.name} turn error:`, errMsg);
+      log.error({ detail: errMsg }, `Agent ${agent.name} turn error:`);
       assistantMsg.content = `[Error: ${errMsg}]`;
     }
 

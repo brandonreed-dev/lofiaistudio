@@ -15,7 +15,6 @@ describe('persistVideoOutputs', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'lofiaistudio-videos-'));
     process.env.LOFIAISTUDIO_CONFIG_DIR = root;
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {

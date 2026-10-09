@@ -2,6 +2,9 @@ import { WebSocket } from 'ws';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import { GroupChatOrchestrator } from '../groupChatOrchestrator.js';
 import type { GroupChatServerRequest } from '@lofiaistudio/shared';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('group-chat');
 
 export async function handleGroupChatMessage(
   ws: WebSocket,
@@ -14,8 +17,8 @@ export async function handleGroupChatMessage(
   const rounds = payload.rounds || 1;
   const mode = payload.mode ?? 'round-robin';
 
-  console.log(
-    `[GroupChat] Starting ${mode} orchestration for room ${payload.roomId} with ${resolvedAgents.length} agents, ${rounds} round(s)` +
+  log.info(
+    `Starting ${mode} orchestration for room ${payload.roomId} with ${resolvedAgents.length} agents, ${rounds} round(s)` +
       (mode === 'judge-jury'
         ? `, judge=${payload.judgeAgentId ?? 'missing'}, jury=${(payload.juryAgentIds ?? agentOrder).length}, maxRounds=${payload.maxRounds ?? 3}, maxTurns=${payload.maxTurns ?? 12}`
         : ''),
@@ -41,9 +44,9 @@ export async function handleGroupChatMessage(
 
   try {
     await orchestrator.run();
-    console.log(`[GroupChat] Finished orchestration for room ${payload.roomId}`);
+    log.info(`Finished orchestration for room ${payload.roomId}`);
   } catch (err) {
-    console.error(`[GroupChat] Orchestration failed for room ${payload.roomId}:`, err);
+    log.error({ err: err }, `Orchestration failed for room ${payload.roomId}:`);
     ws.send(JSON.stringify({
       type: 'error',
       requestId: payload.roomId,

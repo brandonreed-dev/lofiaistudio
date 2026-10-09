@@ -7,6 +7,9 @@ import { handleUserMgmtIntent, safeBuildManagementTools } from './managementTool
 import { safeBuildProjectTools } from './projectTools.js';
 import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('agent-tools');
 
 export async function runAgentToolChat(options: {
   adapter: OllamaAdapter;
@@ -79,7 +82,7 @@ export async function runAgentToolChat(options: {
     if (mgmtResult) {
       // Management intent detected and handled. Inject the result and let the model
       // generate a natural-language response based on the real outcome.
-      console.log(`[runAgentToolChat] Intercepted management intent: ${mgmtResult.toolName}`);
+      log.info(`[runAgentToolChat] Intercepted management intent: ${mgmtResult.toolName}`);
 
       // Pre-seed the conversation with the tool call and its result
       ollamaMessages.push({

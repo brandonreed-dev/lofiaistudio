@@ -2,6 +2,9 @@ import type { TaskSchedule } from '@lofiaistudio/shared';
 import { computeNextRunAt } from './cronParser.js';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { taskRepository } from '../services/repositories/index.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('scheduler');
 
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
@@ -23,7 +26,7 @@ export function startTaskScheduler(port: string | number) {
           body: JSON.stringify({ input: { scheduled: true } }),
         });
       } catch (error) {
-        console.error(`Scheduled task failed: ${task.name}`, error);
+        log.error({ err: error }, `Scheduled task failed: ${task.name}`);
       }
     }
   };

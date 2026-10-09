@@ -153,6 +153,19 @@ Runtime endpoints can be configured via environment variables:
 - `COMFYUI_ENDPOINT` — ComfyUI API endpoint (default: `http://localhost:8188`)
 - `QWEN3_AUDIO_ENDPOINT` — Qwen3 audio wrapper endpoint (default: `http://localhost:8001`)
 
+### Logs
+
+Every line is JSON with a `component` field, so `npm run dev | grep '"component":"llama-cpp"'`
+is the new version of the old `[llama.cpp]` prefixes. Set `LOG_LEVEL=debug` (or `trace`)
+for more; the default is `info`, and `silent` under the test runner. Credentials are
+redacted and request bodies are never logged — request lines carry the method, path and
+status only, so the launch and session tokens (which travel in a header and a query
+string) cannot reach a log file.
+
+Sign-in, register and the webhook trigger are rate limited (10 attempts per address per
+15 minutes for auth; 120/minute for webhooks). `LOFIAISTUDIO_DISABLE_RATE_LIMIT=1` turns
+that off.
+
 ### Localhost security
 
 The server binds to `127.0.0.1` only, and every `/api` request and `/ws` upgrade

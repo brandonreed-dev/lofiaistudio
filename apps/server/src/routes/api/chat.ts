@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
 import { chatFolderRepository, chatMessageRepository, chatSessionRepository } from '../../services/repositories/index.js';
+import { createLogger } from '../../services/logger.js';
+
+const log = createLogger('chat');
 
 /**
  * Chat session & message CRUD + search + summarization API.
@@ -294,7 +297,7 @@ export function createChatRouter(): Router {
 
       res.json({ success: true, data: { summary } });
     } catch (error) {
-      console.error('Failed to summarize session:', error);
+      log.error({ err: error }, 'Failed to summarize session:');
       res.status(500).json({ success: false, error: 'Failed to generate summary' });
     }
   });

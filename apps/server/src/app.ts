@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { createApiRouter } from './routes/api.js';
 import { createAdapterRegistry } from './adapters/index.js';
 import { initializeDatabase } from './db/index.js';
@@ -7,6 +8,7 @@ import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
 import { modelsDirFor } from './services/modelsDir.js';
 import { transportSecurity } from './services/transportSecurity.js';
+import { httpLogger } from './services/logger.js';
 
 import { emailAIService } from './services/email/index.js';
 import { emailSyncService } from './services/email/index.js';
@@ -24,10 +26,32 @@ export function createApp() {
 
   // Middleware
   //
+  // Request logging comes first so a rejected request is still recorded: a flood of
+  // 401s from a page guessing the port is exactly what an operator wants to see.
+  // The `req` serializer logs method, path and address only — never headers or the
+  // query string, where the launch and session tokens travel.
+  app.use(httpLogger());
+
   // Host + Origin allowlists for every route, before anything else can run. The
   // launch token is enforced where the API is mounted (`routes/api.ts`), which is
   // also where the integration tests mount it — see services/transportSecurity.ts.
   app.use(transportSecurity({ requireToken: false }));
+
+  // Security headers. Two departures from the defaults, both because this process
+  // serves JSON and media rather than documents:
+  //  - no CSP: there is no HTML here for a policy to protect (the web app owns its
+  //    own, in dev and in a packaged build), and a default policy on media responses
+  //    is noise;
+  //  - `cross-origin` resource policy: images and video are fetched cross-origin by
+  //    design (the dev server on :5173, or an Electron window), and the default
+  //    `same-origin` would block every preview.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
   app.use(cors({
     origin: config.frontendUrl,
     credentials: true,

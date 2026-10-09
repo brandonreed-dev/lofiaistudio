@@ -17,6 +17,9 @@ import { Qwen3TTSAdapter } from './qwen3-tts.js';
 import { LlamaCppAdapter } from './llamaCpp.js';
 import { TransformersAudioAdapter } from './transformers.js';
 import type { RuntimeAdapter } from './base.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('adapters');
 
 // Adapter registry - manages all runtime adapters
 export class AdapterRegistry {
@@ -90,7 +93,7 @@ export class AdapterRegistry {
         const status = await adapter.getStatus();
         statuses.push(status);
       } catch (error) {
-        console.error(`Failed to connect to ${adapter.type}:`, error);
+        log.error({ err: error }, `Failed to connect to ${adapter.type}:`);
         statuses.push({
           type: adapter.type,
           connected: false,
@@ -112,7 +115,7 @@ export class AdapterRegistry {
         const status = await adapter.getStatus();
         statuses.push(status);
       } catch (error) {
-        console.error(`Failed to get status for ${adapter.type}:`, error);
+        log.error({ err: error }, `Failed to get status for ${adapter.type}:`);
         statuses.push({
           type: adapter.type,
           connected: false,

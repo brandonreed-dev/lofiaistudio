@@ -16,7 +16,6 @@ describe('persistModel3DOutputs', () => {
     root = mkdtempSync(join(tmpdir(), 'lofiaistudio-3d-'));
     process.env.LOFIAISTUDIO_CONFIG_DIR = root;
     // Several cases deliberately fail a download; the archiver warns about it.
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {

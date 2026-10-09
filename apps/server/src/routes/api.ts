@@ -20,6 +20,9 @@ import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
 import { settingsRepository } from '../services/repositories/index.js';
 import { transportSecurity } from '../services/transportSecurity.js';
+import { createLogger } from '../services/logger.js';
+
+const log = createLogger('api');
 
 /** Static options applied to both output mounts so 3D files serve correctly. */
 const outputStaticOptions = {
@@ -96,20 +99,20 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   }
   const comfyuiOutput = resolveComfyUIOutputDir();
   if (existsSync(comfyuiOutput)) {
-    console.log(`Serving ComfyUI output from: ${comfyuiOutput}`);
+    log.info(`Serving ComfyUI output from: ${comfyuiOutput}`);
     router.use('/files/comfyui', express.static(comfyuiOutput, outputStaticOptions));
   } else {
-    console.log('ComfyUI output directory not found at any known location');
+    log.info('ComfyUI output directory not found at any known location');
   }
 
   // Unsloth Desktop persisted media (images/videos/audio) — backs the Storage
   // panel's `unsloth` source and any previews served from it.
   const unslothRoot = resolveUnslothStudioRoot();
   if (existsSync(unslothRoot)) {
-    console.log(`Serving Unsloth output from: ${unslothRoot}`);
+    log.info(`Serving Unsloth output from: ${unslothRoot}`);
     router.use('/files/unsloth', express.static(unslothRoot, outputStaticOptions));
   } else {
-    console.log('Unsloth studio directory not found at any known location');
+    log.info('Unsloth studio directory not found at any known location');
   }
 
   return router;
