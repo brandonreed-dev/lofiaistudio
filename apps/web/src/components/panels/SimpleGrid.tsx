@@ -6,16 +6,16 @@ export function SimpleGrid({
   items: { id: string; title: string; body: string; meta: string; icon: React.ReactNode }[];
 }) {
   return (
-    <div className="orch-grid orch-grid-3">
+    <div className="grid grid-cols-3 gap-3.5">
       {items.map((item) => (
-        <div className="orch-card" key={item.id}>
-          <div className="orch-card-body" style={{ display: 'flex', gap: 12 }}>
-            <div className="orch-row-icon">{item.icon}</div>
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors" key={item.id}>
+          <div className="flex gap-3 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">{item.icon}</div>
             <div>
-              <div className="orch-row-title">{item.title}</div>
-              <div className="orch-row-sub">{item.body}</div>
-              <div style={{ marginTop: 10 }}>
-                <span className="orch-chip blue">{item.meta}</span>
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold">{item.title}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{item.body}</div>
+              <div className="mt-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{item.meta}</span>
               </div>
             </div>
           </div>

@@ -69,23 +69,23 @@ export function Model3DPanel() {
   };
 
   return (
-    <div className="orch-view">
-      <div className="orch-view-header">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">3D Models</h1>
-          <p className="orch-view-subtitle">
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">3D Models</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
             Generate 3D models with local runtimes. Browse history, save configs, and download models.
           </p>
         </div>
-        <div className="orch-view-actions">
+        <div className="flex shrink-0 items-center gap-2">
           {tab === 'generator' && (
             <>
               {models.length > 0 && (
-                <button className="orch-btn" onClick={() => setShowSaveConfig(!showSaveConfig)}>
+                <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowSaveConfig(!showSaveConfig)}>
                   <Save size={14} />Save Config
                 </button>
               )}
-              <button className="orch-btn" onClick={() => setShowParams(!showParams)}>
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowParams(!showParams)}>
                 <Settings size={14} />Parameters
               </button>
             </>
@@ -93,10 +93,10 @@ export function Model3DPanel() {
         </div>
       </div>
 
-      <div className="orch-subtabs">
+      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
         <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
-          History <span className="count">{models.length}</span>
+          History <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{models.length}</span>
         </SubTab>
       </div>
 
