@@ -22,13 +22,13 @@ vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
 }));
 
 import express from 'express';
-import request from 'supertest';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Router } from 'express';
 import { createApiRouteHelpers } from '../routes/api/context.js';
 import { registerApiRoutes } from '../routes/api/registerApiRoutes.js';
 
 import { makeFakeTextAdapter, makeFakeAdapterRegistry } from '../test-utils/sharedTestLoaders.js';
+import { apiRequest } from '../test-utils/transportAuth.js';
 
 describe('API integration (models, runtimes, text endpoints)', () => {
   let app: express.Express;
@@ -69,14 +69,14 @@ describe('API integration (models, runtimes, text endpoints)', () => {
   });
 
   it('GET /api/models/text returns text models from adapters', async () => {
-    const res = await request(app).get('/api/models/text').expect(200);
+    const res = await apiRequest(app).get('/api/models/text').expect(200);
     expect(res.body.success).toBe(true);
     const models = res.body.data as any[];
     expect(models.some((m) => m.modality === 'text')).toBe(true);
   });
 
   it('GET /api/runtimes returns adapter statuses', async () => {
-    const res = await request(app).get('/api/runtimes').expect(200);
+    const res = await apiRequest(app).get('/api/runtimes').expect(200);
     expect(res.body.success).toBe(true);
     const statuses = res.body.data as any[];
     expect(Array.isArray(statuses)).toBe(true);
@@ -84,7 +84,7 @@ describe('API integration (models, runtimes, text endpoints)', () => {
   });
 
   it('POST /api/runtimes/connect triggers connectAll and returns statuses', async () => {
-    const res = await request(app).post('/api/runtimes/connect').expect(200);
+    const res = await apiRequest(app).post('/api/runtimes/connect').expect(200);
     expect(res.body.success).toBe(true);
     const statuses = res.body.data as any[];
     expect(statuses[0].connected).toBe(true);
@@ -92,7 +92,7 @@ describe('API integration (models, runtimes, text endpoints)', () => {
 
   it('POST /api/text/complete returns completion text', async () => {
     const payload = { modelId: 'fake-text-model', prompt: 'say hi', params: {} };
-    const res = await request(app).post('/api/text/complete').send(payload);
+    const res = await apiRequest(app).post('/api/text/complete').send(payload);
     if (res.status !== 200) console.error('debug /api/text/complete response:', res.body);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -101,7 +101,7 @@ describe('API integration (models, runtimes, text endpoints)', () => {
 
   it('POST /api/text/chat returns chat text output', async () => {
     const payload = { modelId: 'fake-text-model', messages: [{ role: 'user', content: 'how are you?' }], params: {} };
-    const res = await request(app).post('/api/text/chat').send(payload);
+    const res = await apiRequest(app).post('/api/text/chat').send(payload);
     if (res.status !== 200) console.error('debug /api/text/chat response:', res.body);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);

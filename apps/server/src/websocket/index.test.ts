@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
+import { TEST_LAUNCH_TOKEN } from '../test-utils/transportAuth.js';
 
 /**
  * End-to-end checks for the /ws router: model resolution, chat streaming,
@@ -94,6 +95,14 @@ function roundTrip(
 
 const wsUrl = () => {
   const port = (httpServer.address() as AddressInfo).port;
+  // The transport guard closes any /ws connection without the launcher's token, so
+  // every client here has to present it (see services/transportSecurity.ts).
+  return `ws://127.0.0.1:${port}/ws?launchToken=${TEST_LAUNCH_TOKEN}`;
+};
+
+/** The same endpoint without the token, for the guard test below. */
+const wsUrlWithoutToken = () => {
+  const port = (httpServer.address() as AddressInfo).port;
   return `ws://127.0.0.1:${port}/ws`;
 };
 
@@ -114,6 +123,16 @@ afterAll(async () => {
 });
 
 describe('createWebSocketServer /ws router', () => {
+  it('closes a socket that does not present the launch token', async () => {
+    const closed = new Promise<number>((resolve) => {
+      const ws = new WebSocket(wsUrlWithoutToken());
+      ws.on('close', (code) => resolve(code));
+    });
+
+    // 1008 = policy violation, the same code the session-token guard uses.
+    await expect(closed).resolves.toBe(1008);
+  });
+
   it('responds with a typed error when the requested text model has no adapter', async () => {
     findModelImpl = async () => undefined;
 

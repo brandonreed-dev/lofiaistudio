@@ -1,6 +1,6 @@
 import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
-import { getAuthToken } from '@/lib/authToken';
+import { webSocketUrl } from '@/lib/services/wsUrl';
 
 /**
  * Network layer for chat session persistence. Stores call these helpers
@@ -183,12 +183,7 @@ export function openChatStream(
   request: ChatStreamRequest,
   callbacks: ChatStreamCallbacks
 ): () => void {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  // Auth-enabled servers close any /ws connection without a valid session
-  // token, so the query param must ride along with the upgrade request.
-  const token = getAuthToken();
-  const query = token ? `?token=${encodeURIComponent(token)}` : '';
-  const ws = new WebSocket(`${protocol}://${window.location.host}/ws${query}`);
+  const ws = new WebSocket(webSocketUrl());
 
   ws.onopen = () => {
     ws.send(JSON.stringify({ type: 'chat', payload: request }));

@@ -2,12 +2,12 @@
 // `db/index.ts`) resolves any path. See test-utils/isolatedStore.ts.
 import '../test-utils/isolatedStore.js';
 import express from 'express';
-import request from 'supertest';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Router } from 'express';
 import { createApiRouteHelpers } from '../routes/api/context.js';
 import { registerApiRoutes } from '../routes/api/registerApiRoutes.js';
 import { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } from '../test-utils/sharedTestLoaders.js';
+import { apiRequest } from '../test-utils/transportAuth.js';
 
 // Fake image adapter extends text adapter with image methods
 function makeFakeImageAdapter() {
@@ -54,7 +54,7 @@ describe('API integration (image modality)', () => {
       providerOptions: { localai: { modality: 'image' } },
     };
 
-    const res = await request(app).post('/api/responses').send(payload).expect(200);
+    const res = await apiRequest(app).post('/api/responses').send(payload).expect(200);
     expect(res.body.success).toBe(true);
     const images = res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
     expect(images.length).toBeGreaterThan(0);
@@ -67,7 +67,7 @@ describe('API integration (image modality)', () => {
       providerOptions: { localai: { modality: 'image', referenceImage: 'ref-123' } },
     };
 
-    const res = await request(app).post('/api/responses').send(payload).expect(200);
+    const res = await apiRequest(app).post('/api/responses').send(payload).expect(200);
     expect(res.body.success).toBe(true);
     const images = res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
     expect(images.length).toBeGreaterThan(0);
@@ -82,7 +82,7 @@ describe('API integration (image modality)', () => {
       providerOptions: { localai: { modality: 'image' } },
     };
 
-    const res = await request(app).post('/api/responses').send(payload);
+    const res = await apiRequest(app).post('/api/responses').send(payload);
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 });

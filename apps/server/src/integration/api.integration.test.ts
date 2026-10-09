@@ -2,13 +2,13 @@
 // `db/index.ts`) resolves any path. See test-utils/isolatedStore.ts.
 import { isolatedStoreDir } from '../test-utils/isolatedStore.js';
 import express from 'express';
-import request from 'supertest';
 import { join } from 'path';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Router } from 'express';
 import { createApiRouteHelpers } from '../routes/api/context.js';
 import { registerApiRoutes } from '../routes/api/registerApiRoutes.js';
 import { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } from '../test-utils/sharedTestLoaders.js';
+import { apiRequest } from '../test-utils/transportAuth.js';
 
 // Minimal fake adapter to exercise runStudioResponse for text modality is supplied by sharedTestLoaders
 
@@ -46,13 +46,13 @@ describe('API integration (registerApiRoutes)', () => {
   });
 
   it('GET /api/settings returns app settings', async () => {
-    const res = await request(app).get('/api/settings').expect(200);
+    const res = await apiRequest(app).get('/api/settings').expect(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data).toBeDefined();
   });
 
   it('GET /api/settings/storage-paths reports the resolved media and store roots', async () => {
-    const res = await request(app).get('/api/settings/storage-paths').expect(200);
+    const res = await apiRequest(app).get('/api/settings/storage-paths').expect(200);
     expect(res.body.success).toBe(true);
 
     const data = res.body.data;
@@ -73,20 +73,20 @@ describe('API integration (registerApiRoutes)', () => {
   });
 
   it('PUT /api/settings rejects a relative modelsDir but accepts an absolute one', async () => {
-    const rejected = await request(app).put('/api/settings').send({ modelsDir: 'relative/models' }).expect(400);
+    const rejected = await apiRequest(app).put('/api/settings').send({ modelsDir: 'relative/models' }).expect(400);
     expect(rejected.body.success).toBe(false);
     expect(rejected.body.error).toMatch(/absolute path/);
 
     const absolute = join(isolatedStoreDir, 'custom-models');
-    const accepted = await request(app).put('/api/settings').send({ modelsDir: absolute }).expect(200);
+    const accepted = await apiRequest(app).put('/api/settings').send({ modelsDir: absolute }).expect(200);
     expect(accepted.body.data.modelsDir).toBe(absolute);
 
     // The reported models root follows the setting without a restart.
-    const after = await request(app).get('/api/settings/storage-paths').expect(200);
+    const after = await apiRequest(app).get('/api/settings/storage-paths').expect(200);
     expect(after.body.data.modelsDir).toBe(absolute);
 
     // An empty string resets to the default.
-    const reset = await request(app).put('/api/settings').send({ modelsDir: '' }).expect(200);
+    const reset = await apiRequest(app).put('/api/settings').send({ modelsDir: '' }).expect(200);
     expect(reset.body.data.modelsDir).toBeUndefined();
   });
 
@@ -97,7 +97,7 @@ describe('API integration (registerApiRoutes)', () => {
       providerOptions: { localai: { modality: 'text' } },
     };
 
-    const res = await request(app).post('/api/responses').send(payload).expect(200);
+    const res = await apiRequest(app).post('/api/responses').send(payload).expect(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data).toHaveProperty('output');
     const outputText = res.body.data.outputText as string;
@@ -111,18 +111,18 @@ describe('API integration (registerApiRoutes)', () => {
    */
   describe('request validation', () => {
     it('rejects a completion with no prompt, naming the field', async () => {
-      const res = await request(app).post('/api/text/complete').send({ modelId: 'm' }).expect(400);
+      const res = await apiRequest(app).post('/api/text/complete').send({ modelId: 'm' }).expect(400);
       expect(res.body.success).toBe(false);
       expect(res.body.error).toMatch(/prompt/);
     });
 
     it('rejects a chat request with an empty message list', async () => {
-      const res = await request(app).post('/api/text/chat').send({ modelId: 'm', messages: [] }).expect(400);
+      const res = await apiRequest(app).post('/api/text/chat').send({ modelId: 'm', messages: [] }).expect(400);
       expect(res.body.error).toMatch(/messages/);
     });
 
     it('rejects a generation param of the wrong type', async () => {
-      const res = await request(app)
+      const res = await apiRequest(app)
         .post('/api/image/text-to-image')
         .send({ modelId: 'm', prompt: 'p', params: { steps: 'twenty' } })
         .expect(400);
@@ -130,12 +130,12 @@ describe('API integration (registerApiRoutes)', () => {
     });
 
     it('rejects a Studio response with no model', async () => {
-      const res = await request(app).post('/api/responses').send({ input: 'hello' }).expect(400);
+      const res = await apiRequest(app).post('/api/responses').send({ input: 'hello' }).expect(400);
       expect(res.body.error).toMatch(/model/);
     });
 
     it('rejects an image-to-image request with no reference image', async () => {
-      const res = await request(app)
+      const res = await apiRequest(app)
         .post('/api/image/image-to-image')
         .send({ modelId: 'm', prompt: 'p' })
         .expect(400);
@@ -143,15 +143,15 @@ describe('API integration (registerApiRoutes)', () => {
     });
 
     it('rejects a CRUD create with no name and a non-object body', async () => {
-      const noName = await request(app).post('/api/agents').send({ role: 'helper' }).expect(400);
+      const noName = await apiRequest(app).post('/api/agents').send({ role: 'helper' }).expect(400);
       expect(noName.body.error).toMatch(/name/);
 
-      const arrayBody = await request(app).post('/api/agents').send([{ name: 'x' }]).expect(400);
+      const arrayBody = await apiRequest(app).post('/api/agents').send([{ name: 'x' }]).expect(400);
       expect(arrayBody.body.error).toMatch(/Invalid request body/);
     });
 
     it('accepts a well-formed CRUD create and keeps fields the schema does not model', async () => {
-      const res = await request(app)
+      const res = await apiRequest(app)
         .post('/api/agents')
         .send({ name: 'Validation Agent', systemPrompt: 'hi', customField: 'kept' })
         .expect(201);
@@ -161,7 +161,7 @@ describe('API integration (registerApiRoutes)', () => {
       // Loose schema: unknown keys are preserved rather than stripped.
       expect(res.body.data.customField).toBe('kept');
 
-      const updated = await request(app)
+      const updated = await apiRequest(app)
         .put(`/api/agents/${res.body.data.id}`)
         .send({ description: 'changed' })
         .expect(200);

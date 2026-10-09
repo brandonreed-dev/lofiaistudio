@@ -153,6 +153,27 @@ Runtime endpoints can be configured via environment variables:
 - `COMFYUI_ENDPOINT` — ComfyUI API endpoint (default: `http://localhost:8188`)
 - `QWEN3_AUDIO_ENDPOINT` — Qwen3 audio wrapper endpoint (default: `http://localhost:8001`)
 
+### Localhost security
+
+The server binds to `127.0.0.1` only, and every `/api` request and `/ws` upgrade
+must present a **per-launch token** in `X-LoFi-Studio-Token` (or `?launchToken=`
+for WebSocket, where browsers cannot set headers). `npm run dev` generates one,
+hands it to both the server and the browser, and prints it. This is what keeps any
+web page you happen to have open from driving the API — a loopback port is not a
+boundary by itself. `/health` and media under `/api/files/**` are exempt so
+supervisors and `<img>`/`<video>` keep working.
+
+`Host` and `Origin` are also allowlisted (`127.0.0.1`, `localhost`, and the app's
+own origins) to defeat DNS rebinding and cross-site requests. Outbound HTTP skills
+go through an SSRF guard that refuses loopback, private, link-local and metadata
+addresses, including on redirects.
+
+Relevant variables (all optional; see `.env.example`):
+- `LOFIAISTUDIO_LAUNCH_TOKEN` — pin the token (otherwise one is generated per launch)
+- `LOFIAISTUDIO_LAN=1` — bind `0.0.0.0` and relax the host/origin allowlists, leaving
+  the token as the only boundary. Only on a network you trust.
+- `LOFIAISTUDIO_ALLOWED_HOSTS` — extra hostnames accepted in `Host`, comma separated
+
 ## Usage
 
 ### Text Chat

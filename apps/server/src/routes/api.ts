@@ -19,6 +19,7 @@ import { modelContentTypeFor } from '../services/outputMimeTypes.js';
 import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
 import { settingsRepository } from '../services/repositories/index.js';
+import { transportSecurity } from '../services/transportSecurity.js';
 
 /** Static options applied to both output mounts so 3D files serve correctly. */
 const outputStaticOptions = {
@@ -30,6 +31,12 @@ const outputStaticOptions = {
 
 export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const router = Router();
+
+  // Localhost transport security: every /api request must carry the launcher's
+  // token, and its Host/Origin must be allowlisted (media under /api/files and
+  // /health are exempt — see services/transportSecurity.ts). Enforced here rather
+  // than in `app.ts` so it also covers the routers the integration tests mount.
+  router.use(transportSecurity());
 
   // Build the shared cloud adapter registry from stored API keys. The
   // instance is stable and refreshed in place when keys change, so the routes

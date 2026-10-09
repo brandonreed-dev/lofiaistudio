@@ -13,6 +13,11 @@ import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
 import { getSessionByToken } from '../services/auth/index.js';
+import {
+  tokenMatches,
+  TRANSPORT_TOKEN_HEADER,
+  TRANSPORT_TOKEN_QUERY,
+} from '../services/transportSecurity.js';
 
 /** True when `id` names a cloud provider (as opposed to a local runtime). */
 function isCloudProviderId(id: string): id is CloudProvider {
@@ -134,6 +139,21 @@ function tokenFromRequest(req: IncomingMessage): string | undefined {
   return params.get('token') ?? undefined;
 }
 
+/**
+ * The launcher's transport token from the upgrade request: the header when a
+ * non-browser client sends one, otherwise the query parameter (a browser cannot
+ * set headers on a WebSocket — see `services/transportSecurity.ts`).
+ */
+function launchTokenFromRequest(req: IncomingMessage): string | undefined {
+  const header = req.headers[TRANSPORT_TOKEN_HEADER];
+  if (typeof header === 'string' && header) return header;
+  const url = req.url ?? '';
+  const queryIndex = url.indexOf('?');
+  if (queryIndex === -1) return undefined;
+  return new URLSearchParams(url.slice(queryIndex + 1)).get(TRANSPORT_TOKEN_QUERY) ?? undefined;
+}
+
+
 export function createWebSocketServer(
   server: ReturnType<typeof createServer>,
   adapterRegistry: AdapterRegistry,
@@ -169,6 +189,14 @@ export function createWebSocketServer(
   }
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    // Transport guard (Step 6): the launcher's per-launch token, which is what
+    // keeps any web page that knows the port from opening a socket. Independent of
+    // the user session below — one is the process's secret, the other the user's.
+    if (!tokenMatches(launchTokenFromRequest(req))) {
+      ws.close(1008, 'Unauthorized: missing or invalid launch token');
+      return;
+    }
+
     // Accounts & auth (v0.2.0): when the app is in auth-enforced mode, every
     // WebSocket client must present a valid session token via `?token=`.
     if (isAuthEnabled()) {

@@ -1,5 +1,4 @@
 import express from 'express';
-import request from 'supertest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { ProviderDescriptor } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { apiRequest } from '../../test-utils/transportAuth.js';
 
 /**
  * `GET /api/providers` is the single source of truth for the panels' Provider
@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 async function fetchProviders(query = ''): Promise<ProviderDescriptor[]> {
-  const res = await request(app).get(`/api/providers${query}`).expect(200);
+  const res = await apiRequest(app).get(`/api/providers${query}`).expect(200);
   expect(res.body.success).toBe(true);
   return res.body.data as ProviderDescriptor[];
 }

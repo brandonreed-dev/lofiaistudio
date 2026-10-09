@@ -1,7 +1,6 @@
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const configDir = mkdtempSync(join(tmpdir(), 'lofi-studio-test-'));
@@ -9,6 +8,7 @@ process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
 import { vi } from 'vitest';
 import { cleanupIsolatedStore } from './test-utils/cleanupStore.js';
+import { apiRequest } from './test-utils/transportAuth.js';
 
 // Mock the shared package for tests to avoid requiring the built package during test discovery
 vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
@@ -38,11 +38,11 @@ describe('createApp', () => {
   it('serves health and settings without touching the user config dir', async () => {
     const { app } = createApp();
 
-    await request(app).get('/health').expect(200).expect((res) => {
+    await apiRequest(app).get('/health').expect(200).expect((res) => {
       expect(res.body.status).toBe('ok');
     });
 
-    await request(app).get('/api/settings').expect(200).expect((res) => {
+    await apiRequest(app).get('/api/settings').expect(200).expect((res) => {
       expect(res.body.success).toBe(true);
     });
   });

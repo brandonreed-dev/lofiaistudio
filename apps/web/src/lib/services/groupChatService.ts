@@ -3,7 +3,7 @@ import type {
   GroupChatServerRequest,
   GroupJudgeDecisionInfo,
 } from '@lofiaistudio/shared';
-import { getAuthToken } from '@/lib/authToken';
+import { webSocketUrl } from '@/lib/services/wsUrl';
 
 /**
  * Network layer for multi-agent group chat. `GroupChatPanel` calls
@@ -61,11 +61,7 @@ export function openGroupChatStream(
   request: GroupChatStreamRequest,
   callbacks: GroupChatStreamCallbacks
 ): () => void {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  // Auth-enabled servers close tokenless /ws connections (same as chat).
-  const token = getAuthToken();
-  const query = token ? `?token=${encodeURIComponent(token)}` : '';
-  const ws = new WebSocket(`${protocol}://${window.location.host}/ws${query}`);
+  const ws = new WebSocket(webSocketUrl());
   let settled = false;
 
   ws.onopen = () => {

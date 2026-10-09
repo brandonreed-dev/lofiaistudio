@@ -14,7 +14,10 @@ import { z } from 'zod';
  *
  * Deliberately *not* here (they own their own lazy, call-time env reads):
  *  - `LOFIAI_API_SELF_ORIGIN` -> `services/selfOrigin.ts` (tests mutate it),
- *  - `LOFIAISTUDIO_CONFIG_DIR` -> `services/paths.ts` (must stay re-readable).
+ *  - `LOFIAISTUDIO_CONFIG_DIR` -> `services/paths.ts` (must stay re-readable),
+ *  - `LOFIAISTUDIO_LAUNCH_TOKEN` / `LOFIAISTUDIO_LAN` / `LOFIAISTUDIO_ALLOWED_HOSTS`
+ *    -> `services/transportSecurity.ts` (read per request, so a test that sets the
+ *    token after this module was imported still agrees with the server about it).
  */
 
 /** Treat `KEY=` and `KEY="   "` as unset, matching the old `|| default` behavior. */

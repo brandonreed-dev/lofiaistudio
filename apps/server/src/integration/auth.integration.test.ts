@@ -1,11 +1,11 @@
 import express from 'express';
-import request from 'supertest';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Router } from 'express';
 import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
+import { apiRequest } from '../test-utils/transportAuth.js';
 
 // Isolated config dir — set before the dynamic db import so the module captures it.
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-auth-integration-'));
@@ -59,7 +59,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
     const token = (globalThis as any).__authToken as string | undefined;
     for (const id of createdUserIds) {
       try {
-        await request(app).delete(`/api/users/${id}`).set('Authorization', `Bearer ${token}`);
+        await apiRequest(app).delete(`/api/users/${id}`).set('Authorization', `Bearer ${token}`);
       } catch {
         // ignore cleanup failures
       }
@@ -68,7 +68,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
   it('reports auth disabled and registration open on a fresh install', async () => {
-    const res = await request(app).get('/api/auth/status').expect(200);
+    const res = await apiRequest(app).get('/api/auth/status').expect(200);
     expect(res.body.data).toEqual({
       enabled: false,
       hasUsers: false,
@@ -77,13 +77,13 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
   it('validates password length and email shape on a fresh install', async () => {
-    const short = await request(app)
+    const short = await apiRequest(app)
       .post('/api/auth/register')
       .send({ name: 'Short', email: 'short@example.com', password: 'x' })
       .expect(400);
     expect(short.body.error).toMatch(/at least/);
 
-    const badEmail = await request(app)
+    const badEmail = await apiRequest(app)
       .post('/api/auth/register')
       .send({ name: 'Bad', email: 'not-an-email', password: 'password123' })
       .expect(400);
@@ -91,7 +91,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
   it('bootstraps the first account as the owner and returns a bearer token', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/auth/register')
       .send({ name: 'Ada Founder', email: 'ada@example.com', password: 'password123' })
       .expect(201);
@@ -103,13 +103,13 @@ describe('Auth API integration (register + login + enforcement)', () => {
     createdUserIds.push(res.body.data.user.id);
     (globalThis as any).__authToken = res.body.data.token;
 
-    const status = await request(app).get('/api/auth/status').expect(200);
+    const status = await apiRequest(app).get('/api/auth/status').expect(200);
     expect(status.body.data.enabled).toBe(true);
     expect(status.body.data.registrationOpen).toBe(false);
   });
 
   it('rejects duplicate registrations (even for an owner)', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/auth/register')
       .set('Authorization', `Bearer ${(globalThis as any).__authToken}`)
       .send({ name: 'Dup', email: 'ada@example.com', password: 'password123' })
@@ -118,7 +118,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
   it('rejects registrations without an owner session once auth is on', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/auth/register')
       .send({ name: 'Stray', email: 'stray@example.com', password: 'password123' })
       .expect(403);
@@ -127,14 +127,14 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
   it('an owner can register additional members', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/auth/register')
       .set('Authorization', `Bearer ${(globalThis as any).__authToken}`)
       .send({ name: 'Rosie Member', email: 'rosie@example.com', password: 'password123' })
       .expect(201);
     expect(res.body.data.user.role).toBe('member');
     createdUserIds.push(res.body.data.user.id);
-    const users = await request(app)
+    const users = await apiRequest(app)
       .get('/api/users')
       .set('Authorization', `Bearer ${(globalThis as any).__authToken}`)
       .expect(200);
@@ -142,7 +142,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
   });
 
 it('logs in with correct credentials and returns a fresh token', async () => {
-    const ok = await request(app)
+    const ok = await apiRequest(app)
       .post('/api/auth/login')
       .send({ email: 'ADA@example.com', password: 'password123' })
       .expect(200);
@@ -150,18 +150,18 @@ it('logs in with correct credentials and returns a fresh token', async () => {
     expect(ok.body.data.user.email).toBe('ada@example.com');
     (globalThis as any).__secondToken = ok.body.data.token;
 
-    await request(app)
+    await apiRequest(app)
       .post('/api/auth/login')
       .send({ email: 'ada@example.com', password: 'wrong-password' })
       .expect(401);
-    await request(app)
+    await apiRequest(app)
       .post('/api/auth/login')
       .send({ email: 'nobody@example.com', password: 'password123' })
       .expect(401);
   });
 
   it('resolves the current user from /me', async () => {
-    const me = await request(app)
+    const me = await apiRequest(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${(globalThis as any).__authToken}`)
       .expect(200);
@@ -171,7 +171,7 @@ it('logs in with correct credentials and returns a fresh token', async () => {
 
   it('password change revokes all previous sessions', async () => {
     const oldToken = (globalThis as any).__secondToken;
-    const changed = await request(app)
+    const changed = await apiRequest(app)
       .put('/api/auth/password')
       .set('Authorization', `Bearer ${oldToken}`)
       .send({ currentPassword: 'password123', newPassword: 'a-new-password' })
@@ -179,13 +179,13 @@ it('logs in with correct credentials and returns a fresh token', async () => {
     expect(changed.body.success).toBe(true);
 
     // The old token is dead after the change.
-    await request(app)
+    await apiRequest(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${oldToken}`)
       .expect(401);
 
     // The new password works.
-    const login = await request(app)
+    const login = await apiRequest(app)
       .post('/api/auth/login')
       .send({ email: 'ada@example.com', password: 'a-new-password' })
       .expect(200);
@@ -194,19 +194,19 @@ it('logs in with correct credentials and returns a fresh token', async () => {
 
   it('logout invalidates the current token', async () => {
     const token = (globalThis as any).__authToken;
-    await request(app)
+    await apiRequest(app)
       .post('/api/auth/logout')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    await request(app)
+    await apiRequest(app)
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${token}`)
       .expect(401);
   });
 
   it('gates admin surfaces (users/orgs) behind auth and role', async () => {
-    await request(app).get('/api/users').expect(401);
-    await request(app).get('/api/organizations').expect(401);
-    await request(app).get('/api/users').set('Authorization', 'Bearer garbage-token').expect(401);
+    await apiRequest(app).get('/api/users').expect(401);
+    await apiRequest(app).get('/api/organizations').expect(401);
+    await apiRequest(app).get('/api/users').set('Authorization', 'Bearer garbage-token').expect(401);
   });
 });

@@ -1,5 +1,6 @@
 import type { Skill } from '@lofiaistudio/shared';
 import { selfOrigin } from './services/selfOrigin.js';
+import { safeFetch } from './services/ssrfGuard.js';
 // runtime helpers from shared are imported dynamically inside the function to avoid top-level module resolution during tests
 
 const EXTERNAL_HTTP_USER_AGENT = 'LoFiAIStudio/1.0 (+https://github.com/lofiaistudio)';
@@ -55,7 +56,10 @@ export async function executeHttpSkillRequest(
     init.body = JSON.stringify(merged);
   }
 
-  const res = await fetch(url, init);
+  // Guarded fetch: a skill endpoint is operator- (or imported-workflow-) supplied,
+  // so it must not be able to reach loopback, private or metadata addresses, and
+  // redirects are validated hop by hop. See services/ssrfGuard.ts.
+  const res = await safeFetch(url, init);
   const body = await res.text();
   let json: unknown;
   try {

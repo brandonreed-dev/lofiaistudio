@@ -6,6 +6,7 @@ import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
 import { modelsDirFor } from './services/modelsDir.js';
+import { transportSecurity } from './services/transportSecurity.js';
 
 import { emailAIService } from './services/email/index.js';
 import { emailSyncService } from './services/email/index.js';
@@ -22,6 +23,11 @@ export function createApp() {
   const app = express();
 
   // Middleware
+  //
+  // Host + Origin allowlists for every route, before anything else can run. The
+  // launch token is enforced where the API is mounted (`routes/api.ts`), which is
+  // also where the integration tests mount it — see services/transportSecurity.ts.
+  app.use(transportSecurity({ requireToken: false }));
   app.use(cors({
     origin: config.frontendUrl,
     credentials: true,

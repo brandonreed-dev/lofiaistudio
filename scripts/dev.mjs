@@ -12,6 +12,7 @@
  * Usage: `npm run dev` (see the root package.json).
  */
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 /** `[label, npm script]` pairs, started together. */
 const TARGETS = [
@@ -19,11 +20,23 @@ const TARGETS = [
   ['web', 'dev:web'],
 ];
 
+/**
+ * Per-launch transport token.
+ *
+ * The server requires it on `/api` and `/ws`, and the browser needs the same
+ * value, so it is generated once here and handed to both children: the API reads
+ * `LOFIAISTUDIO_LAUNCH_TOKEN`, and the web dev server inlines it for the client
+ * via the Vite `define` in `apps/web/vite.config.ts`. A new token every launch
+ * means a stale tab cannot keep talking to a restarted server.
+ */
+const launchToken = process.env.LOFIAISTUDIO_LAUNCH_TOKEN?.trim() || randomBytes(32).toString('base64url');
+console.log(`[launch] transport token: ${launchToken}`);
+
 const children = TARGETS.map(([label, script]) => {
   const child = spawn('npm', ['run', script], {
     stdio: 'inherit',
     shell: true,
-    env: process.env,
+    env: { ...process.env, LOFIAISTUDIO_LAUNCH_TOKEN: launchToken },
   });
   child.on('exit', (code, signal) => {
     console.log(`[${label}] exited (code=${code ?? 'null'}${signal ? `, signal=${signal}` : ''})`);

@@ -1,10 +1,10 @@
 import express from 'express';
-import request from 'supertest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
+import { apiRequest } from '../test-utils/transportAuth.js';
 
 // Isolated config dir — set before the dynamic db import so the module captures it.
 const configDir = mkdtempSync(join(tmpdir(), 'localai-inbox-test-'));
@@ -249,20 +249,20 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 
   it('saves an Outlook account so the email services can find it again', async () => {
-    const created = await request(app).post('/api/inbox/accounts').send(outlookAccount).expect(201);
+    const created = await apiRequest(app).post('/api/inbox/accounts').send(outlookAccount).expect(201);
 
     accountId = created.body.data.id;
     expect(accountId).toBeTruthy();
     expect(created.body.data.provider).toBe('outlook');
 
-    const listed = await request(app).get('/api/inbox/accounts').expect(200);
+    const listed = await apiRequest(app).get('/api/inbox/accounts').expect(200);
     const saved = listed.body.data.find((account: { id: string }) => account.id === accountId);
     expect(saved).toBeTruthy();
     expect(saved.email).toBe('brandon@contoso.com');
   });
 
   it('reports the Microsoft Modern Auth requirement when basic auth is refused', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, provider: 'outlook' })
       .expect(200);
@@ -280,7 +280,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     h.imapMode = 'success';
     h.smtpMode = 'disabled';
 
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, provider: 'outlook' })
       .expect(200);
@@ -295,7 +295,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   it('lists the mailbox hierarchy it discovered and skips SMTP when unset', async () => {
     h.imapMode = 'success';
 
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, smtpHost: '' })
       .expect(200);
@@ -309,7 +309,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 
   it('warns about incomplete configurations before contacting the server', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ provider: 'gmail', imapHost: 'imap.gmail.com', imapPort: 993, imapSecurity: 'ssl' })
       .expect(200);
@@ -320,7 +320,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 
   it('uses STARTTLS for starttls accounts instead of a plaintext login', async () => {
-    await request(app)
+    await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, imapSecurity: 'starttls', imapPort: undefined })
       .expect(200);
@@ -329,7 +329,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 
   it('sends mail through an Outlook account (the account is resolvable)', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/compose')
       .send({ accountId, to: ['alice@example.com'], subject: 'Hi', body: 'Hello there' })
       .expect(200);
@@ -338,34 +338,34 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
   });
 
   it('rejects compose for an unknown account', async () => {
-    await request(app)
+    await apiRequest(app)
       .post('/api/inbox/compose')
       .send({ accountId: 'nope', to: ['alice@example.com'], subject: 'Hi', body: 'x' })
       .expect(404);
   });
 
   it('updates and deletes accounts', async () => {
-    await request(app).put(`/api/inbox/accounts/${accountId}`).send({ label: 'Renamed' }).expect(200);
+    await apiRequest(app).put(`/api/inbox/accounts/${accountId}`).send({ label: 'Renamed' }).expect(200);
 
-    const listed = await request(app).get('/api/inbox/accounts').expect(200);
+    const listed = await apiRequest(app).get('/api/inbox/accounts').expect(200);
     expect(listed.body.data.find((a: { id: string }) => a.id === accountId).label).toBe('Renamed');
 
-    await request(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
-    const after = await request(app).get('/api/inbox/accounts').expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
+    const after = await apiRequest(app).get('/api/inbox/accounts').expect(200);
     expect(after.body.data.find((a: { id: string }) => a.id === accountId)).toBeUndefined();
   });
 
   it('watches a saved mailbox live and reports the phase', async () => {
     h.imapMode = 'success';
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Watched' })
       .expect(201);
     const watchedId = created.body.data.id as string;
     await flushWatcher();
 
-    const status = (await request(app).get('/api/inbox/watchers').expect(200)).body.data.find(
+    const status = (await apiRequest(app).get('/api/inbox/watchers').expect(200)).body.data.find(
       (entry: { accountId: string }) => entry.accountId === watchedId
     );
     expect(status).toMatchObject({ phase: 'watching', mailbox: 'INBOX', attempts: 0 });
@@ -373,28 +373,28 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     expect(h.lastWatchedMailbox).toBe('INBOX');
 
     // Deleting the account tears the watch down again.
-    await request(app).delete(`/api/inbox/accounts/${watchedId}`).expect(200);
-    const after = (await request(app).get('/api/inbox/watchers').expect(200)).body.data;
+    await apiRequest(app).delete(`/api/inbox/accounts/${watchedId}`).expect(200);
+    const after = (await apiRequest(app).get('/api/inbox/watchers').expect(200)).body.data;
     expect(after.find((entry: { accountId: string }) => entry.accountId === watchedId)).toBeUndefined();
   });
 
   it('reports a retrying phase when a mailbox cannot be reached for live updates', async () => {
     h.imapMode = 'auth-error';
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Unreachable' })
       .expect(201);
     const failingId = created.body.data.id as string;
     await flushWatcher();
 
-    const status = (await request(app).get('/api/inbox/watchers').expect(200)).body.data.find(
+    const status = (await apiRequest(app).get('/api/inbox/watchers').expect(200)).body.data.find(
       (entry: { accountId: string }) => entry.accountId === failingId
     );
     expect(status).toMatchObject({ phase: 'retrying', attempts: 1 });
     expect(status.nextRetryAt).toBeTruthy();
 
-    await request(app).delete(`/api/inbox/accounts/${failingId}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${failingId}`).expect(200);
   });
 });
 
@@ -432,7 +432,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
     h.messageActions = [];
     h.fetchedSource = null;
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Actions' })
       .expect(201);
@@ -464,7 +464,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
   });
 
   it('marks a message read on the server, not only in the local copy', async () => {
-    const res = await request(app).post('/api/inbox/messages/msg-1/read').send({ read: true }).expect(200);
+    const res = await apiRequest(app).post('/api/inbox/messages/msg-1/read').send({ read: true }).expect(200);
 
     expect(res.body.data.read).toBe(true);
     expect(res.body.data.mailbox).toEqual({ applied: true });
@@ -475,13 +475,13 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
   });
 
   it('un-reads a message by clearing the flag', async () => {
-    await request(app).post('/api/inbox/messages/msg-1/read').send({ read: false }).expect(200);
+    await apiRequest(app).post('/api/inbox/messages/msg-1/read').send({ read: false }).expect(200);
 
     expect(h.messageActions).toContain('remove:7:\\Seen');
   });
 
   it('stars a message as the IMAP `Flagged` flag', async () => {
-    const res = await request(app).post('/api/inbox/messages/msg-1/star').send({ starred: true }).expect(200);
+    const res = await apiRequest(app).post('/api/inbox/messages/msg-1/star').send({ starred: true }).expect(200);
 
     expect(res.body.data.starred).toBe(true);
     // `starred` and `flagged` are one flag: both must move, or the next sync
@@ -491,7 +491,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
   });
 
   it('moves a message into the mailbox that maps to the folder', async () => {
-    const res = await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'archive' }).expect(200);
+    const res = await apiRequest(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'archive' }).expect(200);
 
     expect(res.body.data.folder).toBe('archive');
     expect(res.body.data.mailbox).toMatchObject({ applied: true, destinationPath: 'Archive' });
@@ -503,7 +503,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
   it('falls back to copy-then-delete when the server has no MOVE extension', async () => {
     h.hasMove = false;
 
-    const res = await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'trash' }).expect(200);
+    const res = await apiRequest(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'trash' }).expect(200);
 
     expect(res.body.data.mailbox).toMatchObject({ applied: true, destinationPath: 'Deleted Items' });
     expect(h.messageActions).toContain('copy:7:Deleted Items');
@@ -512,7 +512,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
   });
 
   it('refuses to "move" a message to the starred folder', async () => {
-    await request(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'starred' }).expect(400);
+    await apiRequest(app).post('/api/inbox/messages/msg-1/move').send({ folder: 'starred' }).expect(400);
     expect(h.messageActions).toEqual([]);
   });
 
@@ -533,19 +533,19 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
       ].join('\r\n')
     );
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Multi folder' })
       .expect(201);
     const syncedId = created.body.data.id as string;
 
-    const result = await request(app).post(`/api/inbox/accounts/${syncedId}/sync`).expect(200);
+    const result = await apiRequest(app).post(`/api/inbox/accounts/${syncedId}/sync`).expect(200);
 
     // Inbox first, then the special folders under the names this server uses.
     expect(result.body.data.folders).toEqual(['INBOX', 'Sent Items', 'Archive', 'Deleted Items']);
     expect(result.body.data.added).toBe(1);
 
-    const stored = (await request(app).get(`/api/inbox/messages?accountId=${syncedId}`).expect(200)).body.data;
+    const stored = (await apiRequest(app).get(`/api/inbox/messages?accountId=${syncedId}`).expect(200)).body.data;
     // The same message is in every mailbox the fake serves, and it must be
     // stored once — under the real provider, not the legacy 'email' placeholder.
     expect(stored).toHaveLength(1);
@@ -561,7 +561,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
 
   it('filters the Starred view by flag, since Outlook has no Starred mailbox', async () => {
     h.imapMode = 'success';
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Flags' })
       .expect(201);
@@ -572,25 +572,25 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
       { id: 'flag-2', accountId: flaggedId, folder: 'inbox', starred: false, read: false, createdAt: '2024-01-01T00:00:00.000Z' },
     ]);
 
-    const starred = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&folder=starred`).expect(200)).body.data;
+    const starred = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&folder=starred`).expect(200)).body.data;
     expect(starred.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
 
-    const unread = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&unread=true`).expect(200)).body.data;
+    const unread = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&unread=true`).expect(200)).body.data;
     expect(unread.map((m: { id: string }) => m.id)).toEqual(['flag-1', 'flag-2']);
 
-    const limited = (await request(app).get(`/api/inbox/messages?accountId=${flaggedId}&limit=1`).expect(200)).body.data;
+    const limited = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&limit=1`).expect(200)).body.data;
     expect(limited.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
   });
 
   it('reports an unknown message instead of pretending it worked', async () => {
-    await request(app).post('/api/inbox/messages/nope/read').send({ read: true }).expect(404);
-    await request(app).post('/api/inbox/messages/nope/move').send({ folder: 'trash' }).expect(404);
+    await apiRequest(app).post('/api/inbox/messages/nope/read').send({ read: true }).expect(404);
+    await apiRequest(app).post('/api/inbox/messages/nope/move').send({ folder: 'trash' }).expect(404);
   });
 
   it('downloads an attachment by re-fetching the message from the mailbox', async () => {
     h.fetchedSource = mimeWithAttachment();
 
-    const res = await request(app).get('/api/inbox/messages/msg-1/attachments/0').expect(200);
+    const res = await apiRequest(app).get('/api/inbox/messages/msg-1/attachments/0').expect(200);
 
     expect(res.headers['content-type']).toContain('text/plain');
     expect(res.headers['content-disposition']).toContain('notes.txt');
@@ -600,12 +600,12 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
 
   it('explains why an attachment cannot be downloaded', async () => {
     // The message is gone from the server…
-    const gone = await request(app).get('/api/inbox/messages/msg-1/attachments/0').expect(404);
+    const gone = await apiRequest(app).get('/api/inbox/messages/msg-1/attachments/0').expect(404);
     expect(gone.body.error).toMatch(/no longer on the server/);
 
     // …or simply has no such attachment.
     h.fetchedSource = mimeWithAttachment();
-    const missing = await request(app).get('/api/inbox/messages/msg-1/attachments/5').expect(404);
+    const missing = await apiRequest(app).get('/api/inbox/messages/msg-1/attachments/5').expect(404);
     expect(missing.body.error).toMatch(/no attachment #6/);
   });
 });
@@ -615,7 +615,7 @@ describe('Scheduled email management', () => {
 
   beforeEach(async () => {
     h.imapMode = 'success';
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, label: 'Scheduler' })
       .expect(201);
@@ -624,7 +624,7 @@ describe('Scheduled email management', () => {
 
   it('queues, reschedules and cancels a scheduled email', async () => {
     const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/schedule')
       .send({ accountId, scheduledAt, to: ['alice@example.com'], subject: 'Later', body: 'Body' })
       .expect(201);
@@ -632,7 +632,7 @@ describe('Scheduled email management', () => {
     expect(created.body.data.status).toBe('pending');
 
     const later = new Date(Date.now() + 7_200_000).toISOString();
-    const updated = await request(app)
+    const updated = await apiRequest(app)
       .put(`/api/inbox/scheduled/${scheduledId}`)
       .send({ scheduledAt: later, subject: 'Later still' })
       .expect(200);
@@ -642,23 +642,23 @@ describe('Scheduled email management', () => {
     expect(updated.body.data.composeRequest.subject).toBe('Later still');
     expect(updated.body.data.composeRequest.to).toEqual(['alice@example.com']);
 
-    await request(app).delete(`/api/inbox/scheduled/${scheduledId}`).expect(200);
-    const listed = await request(app).get('/api/inbox/scheduled').expect(200);
+    await apiRequest(app).delete(`/api/inbox/scheduled/${scheduledId}`).expect(200);
+    const listed = await apiRequest(app).get('/api/inbox/scheduled').expect(200);
     expect(listed.body.data).toEqual([]);
   });
 
   it('rejects a reschedule with no usable time, and an unknown id', async () => {
     const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/schedule')
       .send({ accountId, scheduledAt, to: ['alice@example.com'], subject: 'Later', body: 'Body' })
       .expect(201);
 
-    await request(app)
+    await apiRequest(app)
       .put(`/api/inbox/scheduled/${created.body.data.id}`)
       .send({ scheduledAt: 'not-a-date' })
       .expect(400);
-    await request(app).put('/api/inbox/scheduled/nope').send({ scheduledAt }).expect(404);
+    await apiRequest(app).put('/api/inbox/scheduled/nope').send({ scheduledAt }).expect(404);
   });
 });
 
@@ -688,7 +688,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ device_code: 'dc-1', user_code: 'CODE-1', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 5 })
     );
-    const start = await request(app)
+    const start = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/start')
       .send({ clientId: 'client-1' })
       .expect(200);
@@ -699,7 +699,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ access_token: 'secret-access', refresh_token: 'secret-refresh', expires_in: 3600, id_token: idToken })
     );
-    const done = await request(app)
+    const done = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/poll')
       .send({ sessionId })
       .expect(200);
@@ -712,13 +712,13 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
 
   it('reports pending while the user has not entered the code', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ device_code: 'dc-p', user_code: 'CODE-P', expires_in: 900, interval: 5 }));
-    const start = await request(app)
+    const start = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/start')
       .send({ clientId: 'client-1' })
       .expect(200);
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'authorization_pending' }, 400));
-    const pending = await request(app)
+    const pending = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/poll')
       .send({ sessionId: start.body.data.sessionId })
       .expect(200);
@@ -729,7 +729,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   it('tests a candidate account with the signed-in token (XOAUTH2, no password)', async () => {
     const sessionId = await completeSignIn();
 
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, imapPassword: undefined, smtpPassword: undefined, oauthSessionId: sessionId })
       .expect(200);
@@ -744,7 +744,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   });
 
   it('reports the capabilities that decide whether XOAUTH2 is even possible', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({ ...outlookAccount, oauthAccessToken: 'secret-access' })
       .expect(200);
@@ -762,7 +762,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     h.imapMode = 'auth-error';
     h.smtpMode = 'disabled';
 
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send(outlookAccount)
       .expect(200);
@@ -779,7 +779,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   it('persists the signed-in account as oauth2 and spends the session', async () => {
     const sessionId = await completeSignIn();
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, imapPassword: undefined, smtpPassword: undefined, oauthSessionId: sessionId })
       .expect(201);
@@ -793,13 +793,13 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     expect(saved.smtpPassword).toBeUndefined();
 
     // The session is single-use: it cannot hand the tokens out a second time.
-    const again = await request(app)
+    const again = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/poll')
       .send({ sessionId })
       .expect(200);
     expect(again.body.data.status).toBe('expired');
 
-    await request(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
   });
 
   /**
@@ -809,7 +809,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
    * The server now repairs that instead of storing a broken account.
    */
   it('never stores an oauth2 account for a provider with no OAuth path', async () => {
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({
         provider: 'gmail',
@@ -836,13 +836,13 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     expect(saved.imapPassword).toBe('app-password');
     expect(saved.smtpPassword).toBe('app-password');
 
-    await request(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
   });
 
   it('ignores a client-supplied oauthProvider that contradicts provider policy', async () => {
     const sessionId = await completeSignIn();
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({
         ...outlookAccount,
@@ -860,33 +860,33 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     expect(saved.oauthProvider).toBe('microsoft');
     expect(saved.oauthAccessToken).toBe('secret-access');
 
-    await request(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
   });
 
   it('refreshes an expired token for a saved account', async () => {
     const sessionId = await completeSignIn();
 
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({ ...outlookAccount, imapPassword: undefined, smtpPassword: undefined, oauthSessionId: sessionId })
       .expect(201);
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: 'newer-token', expires_in: 3600 }));
-    const refreshed = await request(app)
+    const refreshed = await apiRequest(app)
       .post(`/api/inbox/accounts/${created.body.data.id}/oauth/refresh`)
       .expect(200);
 
     expect(refreshed.body.data.refreshed).toBe(true);
 
-    const listed = await request(app).get('/api/inbox/accounts').expect(200);
+    const listed = await apiRequest(app).get('/api/inbox/accounts').expect(200);
     const stored = listed.body.data.find((a: { id: string }) => a.id === created.body.data.id);
     expect(stored.oauthAccessToken).toBe('newer-token');
 
-    await request(app).delete(`/api/inbox/accounts/${created.body.data.id}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${created.body.data.id}`).expect(200);
   });
 
   it('rejects a sign-in without a client id', async () => {
-    const res = await request(app).post('/api/inbox/oauth/microsoft/device/start').send({}).expect(400);
+    const res = await apiRequest(app).post('/api/inbox/oauth/microsoft/device/start').send({}).expect(400);
     expect(res.body.error).toMatch(/client.+ID is required/i);
   });
 });
@@ -904,7 +904,7 @@ describe('Modern Auth diagnostics and recovery', () => {
 
   /** Persist an OAuth account directly (the device-code path is covered above). */
   async function createOAuthAccount(overrides: Record<string, unknown> = {}): Promise<string> {
-    const created = await request(app)
+    const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({
         ...outlookAccount,
@@ -936,7 +936,7 @@ describe('Modern Auth diagnostics and recovery', () => {
   });
 
   it('refuses a Graph-audience token before connecting, naming the fix', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({
         ...outlookAccount,
@@ -956,7 +956,7 @@ describe('Modern Auth diagnostics and recovery', () => {
   it('explains a real auth refusal with mechanism, audience and the raw server error', async () => {
     h.imapMode = 'auth-error';
 
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/inbox/accounts/test')
       .send({
         ...outlookAccount,
@@ -980,14 +980,14 @@ describe('Modern Auth diagnostics and recovery', () => {
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: mailToken, refresh_token: 'refresh-2', expires_in: 3600 }));
 
-    const res = await request(app).post(`/api/inbox/accounts/${accountId}/sync`).expect(200);
+    const res = await apiRequest(app).post(`/api/inbox/accounts/${accountId}/sync`).expect(200);
 
     expect(res.body.data.attempts).toBe(2);
     expect(res.body.data.errors).toEqual([]);
     expect(h.imapConnects).toBe(2);
     expect(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)).toContain('grant_type=refresh_token');
 
-    await request(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
   });
 
   it('reports the refusal with diagnostics when the refresh cannot fix it', async () => {
@@ -995,14 +995,14 @@ describe('Modern Auth diagnostics and recovery', () => {
     h.imapFailures = 5;
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'invalid_grant', error_description: 'expired' }, 400));
 
-    const res = await request(app).post(`/api/inbox/accounts/${accountId}/sync`).expect(200);
+    const res = await apiRequest(app).post(`/api/inbox/accounts/${accountId}/sync`).expect(200);
 
     expect(res.body.data.added).toBe(0);
     expect(res.body.data.errors.join(' ')).toMatch(/Connect the account again/);
     expect(res.body.data.diagnostics.rawError).toMatch(/NO AUTHENTICATE failed/);
     expect(res.body.data.diagnostics.token.audience).toBe('https://outlook.office.com');
 
-    await request(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
+    await apiRequest(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
   });
 });
 

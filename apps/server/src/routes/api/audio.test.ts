@@ -1,5 +1,4 @@
 import express from 'express';
-import request from 'supertest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { AudioParams } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { apiRequest } from '../../test-utils/transportAuth.js';
 
 /**
  * `POST /api/audio/synthesize` + `/transcribe` resolution.
@@ -83,7 +83,7 @@ afterAll(async () => {
 
 describe('POST /api/audio/synthesize', () => {
   it('names the runtime that owns the model when the request names another one', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/audio/synthesize')
       .send({ modelId: 'qwen3-tts', text: 'Hi', runtime: 'transformers' })
       .expect(404);
@@ -93,7 +93,7 @@ describe('POST /api/audio/synthesize', () => {
   });
 
   it('reports a plain not-found for an id no runtime serves', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/audio/synthesize')
       .send({ modelId: 'never-downloaded', text: 'Hi', runtime: 'transformers' })
       .expect(404);
@@ -103,7 +103,7 @@ describe('POST /api/audio/synthesize', () => {
 
   it('synthesizes through the built-in engine and forwards the compute device', async () => {
     receivedParams = null;
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/audio/synthesize')
       .send({
         modelId: 'mms-tts-eng',
@@ -121,7 +121,7 @@ describe('POST /api/audio/synthesize', () => {
 
 describe('POST /api/audio/transcribe', () => {
   it('asks for a download when no speech-to-text model exists at all', async () => {
-    const res = await request(app)
+    const res = await apiRequest(app)
       .post('/api/audio/transcribe')
       .send({ audioData: 'data:audio/wav;base64,UklG' })
       .expect(404);
