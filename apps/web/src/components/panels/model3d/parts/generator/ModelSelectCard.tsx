@@ -1,10 +1,10 @@
 import { Field } from '@/components/ui/field';
-import { useModel3DStore } from '@/stores/model3dStore';
 import { useModelStore } from '@/stores';
+import { useModels } from '@/lib/queries/models';
 
 /** 3D model selector. Selection lives in `useModelStore.selectedModel['3d']`. */
 export function ModelSelectCard() {
-  const model3DList = useModelStore((s) => s.models['3d']);
+  const { data: model3DList = [] } = useModels('3d');
   const selectedModelId = useModelStore((s) => s.selectedModel['3d']);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
 

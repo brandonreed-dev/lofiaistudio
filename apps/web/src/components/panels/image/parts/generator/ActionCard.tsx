@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import { useImageStore } from '@/stores/imageStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -11,7 +12,7 @@ interface ActionCardProps {
 export function ActionCard({ onGenerate }: ActionCardProps) {
   const prompt = useImageStore((s) => s.prompt);
   const isGenerating = useImageStore((s) => s.isGenerating);
-  const imageList = useModelStore((s) => s.models['image']);
+  const { data: imageList = [] } = useModels('image');
   const selectedModelId = useModelStore((s) => s.selectedModel['image']);
   const executionMode = useAppStore((s) => s.executionMode);
 

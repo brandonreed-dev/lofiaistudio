@@ -1,8 +1,15 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
+import {
+  applyModelStatusEvent,
+  modelKeys,
+  useAllModels,
+  useUnloadModel,
+} from '@/lib/queries/models';
+import { queryClient } from '@/lib/queryClient';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, DownloadCloud, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import { applyModelStatusEvent, useModelStore, repoFilesKey } from '@/stores';
+import { useModelStore, repoFilesKey } from '@/stores';
 import {
   initDownloadEvents,
   useCancelDownload,
@@ -65,14 +72,7 @@ function isStudioManagedModel(model: Model): boolean {
 }
 
 export function ModelsPanel() {
-  const { models, fetchModels } = useModelStore();
-
-  useEffect(() => {
-    fetchModels('text');
-    fetchModels('image');
-    fetchModels('audio');
-    fetchModels('video');
-  }, [fetchModels]);
+  const models = useAllModels();
 
   const allModels = useMemo(
     () => [...models.text, ...models.image, ...models.audio, ...models.video],
@@ -88,6 +88,7 @@ export function ModelsPanel() {
 }
 
 function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
+  const unloadModel = useUnloadModel();
   const [tab, setTab] = useState<PanelTab>('installed');
   const [search, setSearch] = useState('');
   const [modalityFilter, setModalityFilter] = useState<string>('all');
@@ -95,7 +96,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedModel, setSelectedModel] = useState<Model | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
-  const { unloadModel, fetchModels, setSelectedModel: setAppModel } = useModelStore();
+  const { setSelectedModel: setAppModel } = useModelStore();
   const { data: downloads = [] } = useDownloads();
   const deleteLocalModel = useDeleteLocalModel();
   const dialog = useAppDialog();
@@ -164,16 +165,16 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
       // that still exists instead of chat pointing at deleted weights.
       setAppModel(model.modality, null);
       setSelectedModel(null);
-      await fetchModels(model.modality);
+      await queryClient.invalidateQueries({ queryKey: modelKeys.forModality(model.modality) });
     } catch (error) {
       setPanelError(error instanceof Error ? error.message : 'Failed to delete model');
     }
-  }, [deleteLocalModel, dialog, fetchModels, setAppModel]);
+  }, [deleteLocalModel, dialog, queryClient, setAppModel]);
 
   const handleUnloadModel = useCallback(async (model: Model) => {
     setPanelError(null);
     try {
-      await unloadModel(model);
+      await unloadModel.mutateAsync(model);
     } catch (error) {
       setPanelError(error instanceof Error ? error.message : 'Failed to unload model');
     }

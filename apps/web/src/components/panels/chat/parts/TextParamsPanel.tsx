@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { Save } from 'lucide-react';
 import { Field } from '../../../ui/field.js';
 import { useChatStore } from '@/stores/chatStore';
@@ -101,8 +102,8 @@ export function TextParamsPanel() {
   const applyTemplate = useChatStore((s) => s.applyTemplate);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
-  const audioModels = useModelStore((s) => s.models.audio);
-  const textModels = useModelStore((s) => s.models.text);
+  const { data: audioModels = [] } = useModels('audio');
+  const { data: textModels = [] } = useModels('text');
 
   // Provider directory + selection (chosen before the model).
   const { data: providers = [], isLoading: providersLoading } = useProviders('text');

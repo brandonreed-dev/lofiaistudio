@@ -22,7 +22,6 @@ const storeState = vi.hoisted(() => ({
   selectedModel: { text: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', image: null, audio: null, video: null, '3d': null },
   setSelectedModel: vi.fn(),
   isLoading: false,
-  fetchModels: vi.fn(),
   catalog: [] as CatalogModel[],
   catalogLoading: false,
   catalogError: null,
@@ -30,8 +29,6 @@ const storeState = vi.hoisted(() => ({
   repoFilesLoading: null,
   searchCatalog: vi.fn(),
   fetchRepoFiles: vi.fn(),
-  loadModel: vi.fn(),
-  unloadModel: vi.fn(),
 }));
 
 /** Download list + actions, now hooks: the panel calls `mutate`/`mutateAsync`. */
@@ -42,6 +39,14 @@ const downloadActions = vi.hoisted(() => ({
   cancelDownload: { mutate: vi.fn() },
   deleteLocalModel: { mutate: vi.fn(), mutateAsync: vi.fn(async () => undefined) },
   initDownloadEvents: vi.fn(),
+}));
+
+vi.mock('@/lib/queries/models', () => ({
+  useAllModels: () => storeState.models,
+  useModels: () => ({ data: [] }),
+  useUnloadModel: () => ({ mutateAsync: vi.fn(async () => undefined) }),
+  applyModelStatusEvent: vi.fn(),
+  modelKeys: { forModality: (m: string) => ['models', m] },
 }));
 
 vi.mock('@/lib/queries/downloads', () => ({
@@ -82,7 +87,6 @@ vi.mock('@/stores/orchestrationStore', () => ({
 
 const setSelectedModel = vi.mocked(storeState.setSelectedModel);
 const deleteLocalModel = downloadActions.deleteLocalModel;
-const fetchModels = vi.mocked(storeState.fetchModels);
 const fetchRepoFiles = vi.mocked(storeState.fetchRepoFiles);
 const startDownload = downloadActions.startDownload;
 const confirmDialog = vi.mocked(dialogHarness.confirm);
@@ -153,10 +157,6 @@ describe('ModelsPanel — deleting installed models from local storage', () => {
       });
     });
     expect(confirmDialog).toHaveBeenCalled();
-    // One 'text' fetch on mount, a second one to drop the deleted model.
-    await waitFor(() => {
-      expect(fetchModels.mock.calls.filter((call) => call[0] === 'text')).toHaveLength(2);
-    });
   });
 
   it('aborts the delete when the confirmation is dismissed', async () => {

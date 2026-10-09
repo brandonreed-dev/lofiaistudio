@@ -1,4 +1,5 @@
 import { useModelStore } from '@/stores';
+import { useModels } from '@/lib/queries/models';
 import { Button } from '../ui/button';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -10,15 +11,15 @@ interface ModelSelectorProps {
 }
 
 export function ModelSelector({ modality: propModality }: ModelSelectorProps) {
-  const { models, selectedModel, setSelectedModel, fetchModels, isLoading } = useModelStore();
-  
   const modality = propModality ?? 'text';
-  const modalityModels = models[modality];
+  const { data: modalityModels = [], isLoading, refetch } = useModels(modality);
+  const selectedModel = useModelStore((s) => s.selectedModel);
+  const setSelectedModel = useModelStore((s) => s.setSelectedModel);
   const currentModel = selectedModel[modality];
   const [isOpen, setIsOpen] = useState(false);
-  
+
   const handleRefresh = () => {
-    fetchModels(modality);
+    void refetch();
   };
   
   const selectedModelData = modalityModels.find(m => m.id === currentModel);

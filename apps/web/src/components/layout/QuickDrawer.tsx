@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
+import { useAllModels } from '@/lib/queries/models';
 import { X } from 'lucide-react';
-import { useModelStore } from '@/stores';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
 import type { Agent, Integration, Project, Skill, TaskSchedule, Workflow as WorkflowEntity } from '@lofiaistudio/shared';
 import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
@@ -9,16 +9,15 @@ type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Proj
 
 export function QuickDrawer() {
   const store = useOrchestrationStore();
-  const { models, fetchModels } = useModelStore();
+  const models = useAllModels();
   const { drawerKind, drawerEntityId, closeDrawer, createEntity, updateEntity, loadCollection } = store;
 
   useEffect(() => {
     if (drawerKind === 'agent' || drawerKind === 'quick-create') {
-      void fetchModels('text');
       void loadCollection('skills');
       void loadCollection('workflows');
     }
-  }, [drawerKind, fetchModels, loadCollection]);
+  }, [drawerKind, loadCollection]);
 
   const collections = {
     agent: 'agents',

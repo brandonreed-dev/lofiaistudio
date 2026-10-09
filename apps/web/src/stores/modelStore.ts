@@ -7,7 +7,6 @@ import type {
   CloudCatalogModel,
   CloudModelCatalogResponse,
   ProviderId,
-  ModelStatusServerEvent,
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
@@ -30,15 +29,9 @@ const EMPTY_PROVIDER_SELECTION: Record<Modality, ProviderId | null> = {
 };
 
 interface ModelState {
-  models: Record<Modality, Model[]>;
-  setModels: (modality: Modality, models: Model[]) => void;
+  // The model lists are server state — see `lib/queries/models.ts`.
   selectedModel: Record<Modality, string | null>;
   setSelectedModel: (modality: Modality, modelId: string | null) => void;
-  isLoading: boolean;
-  setIsLoading: (loading: boolean) => void;
-
-  fetchModels: (modality: Modality) => Promise<void>;
-
   // ── Providers (local runtime adapters + cloud providers) ──────────────
   // The provider directory is server state: see `lib/queries/providers.ts`, which keys
   // it per modality. One shared array let the audio and chat panels clobber each other.
@@ -69,8 +62,6 @@ interface ModelState {
   searchCatalog: (query: string, modality?: Modality | 'all') => Promise<void>;
   /** Lists a repo's downloadable files and resolves with them (audio repos ship ONNX, not GGUF). */
   fetchRepoFiles: (repoId: string, modality?: Modality) => Promise<CatalogFile[]>;
-  loadModel: (model: Model) => Promise<void>;
-  unloadModel: (model: Model) => Promise<void>;
 }
 
 /**
@@ -97,46 +88,7 @@ export function repoFilesKey(modality: Modality | undefined, repoId: string): st
  * refetch reconciles with the server's listing (which carries richer status
  * metadata than the event frame).
  */
-/**
- * Apply a `/ws` model-status frame to the model lists.
- *
- * The socket is wired in `lib/queries/downloads.ts`; this half stays here because the
- * model lists are store state.
- */
-export function applyModelStatusEvent(event: ModelStatusServerEvent['payload']): void {
-  const { runtime, modelId, state: stateName } = event;
-  useModelStore.setState((state) => ({
-    models: {
-      ...state.models,
-      // Patch every modality that may contain this runtime/model pair (the event
-      // carries no modality).
-      ...Object.fromEntries(
-        (Object.keys(state.models) as Modality[]).map((modality) => [
-          modality,
-          state.models[modality].map((model) =>
-            model.runtime === runtime && model.id === modelId
-              ? { ...model, status: stateName }
-              : model,
-          ),
-        ]),
-      ),
-    },
-  }));
-
-  if (stateName !== 'loading') {
-    // Reconcile with the server listing: it carries richer metadata than the event
-    // frame (e.g. resolved file sizes). Loads complete once, so no debounce is needed.
-    const { fetchModels } = useModelStore.getState();
-    void fetchModels('audio');
-    void fetchModels('text');
-  }
-}
-
 export const useModelStore = create<ModelState>((set, get) => ({
-  models: { text: [], image: [], audio: [], video: [], '3d': [] },
-  setModels: (modality, models) => set((state) => ({
-    models: { ...state.models, [modality]: models },
-  })),
   // Selections are persisted so chat reopens on the same provider + model.
   selectedModel: readJsonStorage<Record<Modality, string | null>>(
     STORAGE_KEYS.chat.selectedModel,
@@ -147,8 +99,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
     writeJsonStorage(STORAGE_KEYS.chat.selectedModel, selectedModel);
     return { selectedModel };
   }),
-  isLoading: false,
-  setIsLoading: (loading) => set({ isLoading: loading }),
 
   // ── Providers ────────────────────────────────────────────────────────
   selectedProvider: readJsonStorage<Record<Modality, ProviderId | null>>(
@@ -192,37 +142,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
         cloudModels: { ...state.cloudModels, [provider]: [] },
         cloudModelsLoading: null,
       }));
-    }
-  },
-
-  fetchModels: async (modality) => {
-    set({ isLoading: true });
-    try {
-      const models = await api<Model[]>(`/api/models/${modality}`);
-      set((state) => ({
-        models: { ...state.models, [modality]: models },
-        isLoading: false,
-      }));
-      const currentSelected = get().selectedModel[modality];
-      if (!currentSelected && models.length > 0) {
-        // Prefer a model from the selected provider, then an actively loaded
-        // model, else the first listed — otherwise chat/other panels default to
-        // an arbitrary (often tiny) first entry while a useful model sits unused.
-        const provider = get().selectedProvider[modality];
-        const forProvider = provider ? models.filter((m) => m.runtime === provider) : [];
-        const pool = forProvider.length > 0 ? forProvider : models;
-        const preferred = pool.find((m) => m.status === 'loaded') ?? pool[0];
-        set((state) => ({
-          selectedModel: { ...state.selectedModel, [modality]: preferred.id },
-          // Adopt the auto-selected model's runtime as the provider when the
-          // user hasn't chosen one yet, so the selector is never blank.
-          selectedProvider: state.selectedProvider[modality]
-            ? state.selectedProvider
-            : { ...state.selectedProvider, [modality]: preferred.runtime },
-        }));
-      }
-    } catch {
-      set({ isLoading: false });
     }
   },
 
@@ -276,13 +195,4 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
   },
 
-  loadModel: async (model) => {
-    await api(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/load`, { method: 'POST' });
-    await get().fetchModels(model.modality);
-  },
-
-  unloadModel: async (model) => {
-    await api(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/unload`, { method: 'POST' });
-    await get().fetchModels(model.modality);
-  },
 }));

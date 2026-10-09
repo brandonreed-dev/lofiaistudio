@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { transcribeAudio, synthesizeSpeech } from '@/lib/services/audioService';
 import { useAudioStore } from '@/stores/audioStore';
-import { useModelStore } from '@/stores';
 
 /**
  * Generation actions for the audio panel. All network I/O goes through
@@ -18,7 +18,7 @@ export function useAudioGeneration() {
   const selectedTtsModel = useAudioStore((s) => s.selectedTtsModel);
   const sttProvider = useAudioStore((s) => s.sttProvider);
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
-  const audioModels = useModelStore((s) => s.models.audio);
+  const { data: audioModels = [] } = useModels('audio');
   const addTranscription = useAudioStore((s) => s.addTranscription);
   const addSynthesis = useAudioStore((s) => s.addSynthesis);
   const setAudioFile = useAudioStore((s) => s.setAudioFile);

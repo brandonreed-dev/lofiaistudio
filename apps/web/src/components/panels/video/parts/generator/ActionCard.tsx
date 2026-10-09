@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import { useVideoStore, videoModeFor } from '@/stores/videoStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -12,7 +13,7 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
   const prompt = useVideoStore((s) => s.prompt);
   const isGenerating = useVideoStore((s) => s.isGenerating);
   const referenceImage = useVideoStore((s) => s.referenceImage);
-  const videoList = useModelStore((s) => s.models['video']);
+  const { data: videoList = [] } = useModels('video');
   const selectedModelId = useModelStore((s) => s.selectedModel['video']);
   const executionMode = useAppStore((s) => s.executionMode);
 

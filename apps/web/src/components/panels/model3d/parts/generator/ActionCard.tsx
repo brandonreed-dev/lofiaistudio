@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { Sparkles, RefreshCw } from 'lucide-react';
 import { useModel3DStore } from '@/stores/model3dStore';
 import { useModelStore, useAppStore } from '@/stores';
@@ -11,7 +12,7 @@ interface ActionCardProps {
 export function ActionCard({ onGenerate }: ActionCardProps) {
   const prompt = useModel3DStore((s) => s.prompt);
   const isGenerating = useModel3DStore((s) => s.isGenerating);
-  const model3DList = useModelStore((s) => s.models['3d']);
+  const { data: model3DList = [] } = useModels('3d');
   const selectedModelId = useModelStore((s) => s.selectedModel['3d']);
   const executionMode = useAppStore((s) => s.executionMode);
 

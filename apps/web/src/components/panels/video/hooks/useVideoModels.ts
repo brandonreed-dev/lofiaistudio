@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useModelStore } from '@/stores';
 import { useVideoStore } from '@/stores/videoStore';
 
 /**
@@ -9,12 +8,7 @@ import { useVideoStore } from '@/stores/videoStore';
  * model selector read `selectedModel['video']` directly.
  */
 export function useVideoModels() {
-  const fetchModels = useModelStore((s) => s.fetchModels);
   const fetchWorkflows = useVideoStore((s) => s.fetchWorkflows);
-
-  useEffect(() => {
-    void fetchModels('video');
-  }, [fetchModels]);
 
   useEffect(() => {
     void fetchWorkflows();

@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { useModels } from '@/lib/queries/models';
 import { Field } from '@/components/ui/field';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
@@ -83,7 +84,7 @@ export function ProviderSelect({
 export function usePanelProvider(modality: Modality) {
   const selectedProvider = useModelStore((s) => s.selectedProvider[modality]);
   const setSelectedProvider = useModelStore((s) => s.setSelectedProvider);
-  const models = useModelStore((s) => s.models[modality]);
+  const { data: models = [] } = useModels(modality);
   const selectedModel = useModelStore((s) => s.selectedModel[modality]);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
 

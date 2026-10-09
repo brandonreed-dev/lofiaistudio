@@ -18,6 +18,10 @@ vi.mock('@/lib/services/chatService', () => ({
   searchChatMessages: vi.fn(async () => []),
 }));
 
+vi.mock('@/lib/queries/models', () => ({
+  useModels: () => ({ data: [] }),
+}));
+
 vi.mock('@/stores', () => ({
   useModelStore: (selector: (state: unknown) => unknown) =>
     selector({
@@ -26,7 +30,6 @@ vi.mock('@/stores', () => ({
       // server can't resolve the model on the wrong runtime.
       selectedProvider: { text: 'ollama' },
       // Load-progress indicator in the chat area reads the text model list.
-      models: { text: [] },
     }),
 }));
 

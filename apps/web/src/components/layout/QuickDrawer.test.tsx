@@ -17,6 +17,11 @@ vi.mock('@/stores/orchestrationStore', () => ({
   useOrchestrationStore: (selector?: (state: unknown) => unknown) => mockOrchestration(selector),
 }));
 
+vi.mock('@/lib/queries/models', () => ({
+  useAllModels: () => ({ text: [], image: [], audio: [], video: [], '3d': [] }),
+  useModels: () => ({ data: [] }),
+}));
+
 vi.mock('@/stores', () => ({
   useModelStore: (selector?: (state: unknown) => unknown) => mockModelStore(selector),
 }));
@@ -39,10 +44,7 @@ function orchestrationState(drawerKind: string | null) {
 }
 
 function modelState() {
-  return {
-    models: { text: [], image: [], audio: [], video: [] },
-    fetchModels: vi.fn(),
-  };
+  return {};
 }
 
 describe('QuickDrawer', () => {

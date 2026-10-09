@@ -1,25 +1,25 @@
 import { useEffect, useMemo } from 'react';
+import { useModels } from '@/lib/queries/models';
 import type { AudioModel } from '@lofiaistudio/shared';
 import { useAudioStore } from '@/stores/audioStore';
-import { useModelStore } from '@/stores';
 
 /** Derives the STT/TTS model lists and the active models from the stores. */
 export function useAudioModelLists() {
-  const models = useModelStore((s) => s.models);
+  const { data: audioModels = [] } = useModels('audio');
   const selectedSttModel = useAudioStore((s) => s.selectedSttModel);
   const selectedTtsModel = useAudioStore((s) => s.selectedTtsModel);
 
   return useMemo(() => {
-    const audioModels = (models.audio ?? []) as AudioModel[];
-    const sttModels = audioModels.filter((model) => model.type === 'stt');
-    const ttsModels = audioModels.filter((model) => model.type === 'tts');
+    const list = audioModels as AudioModel[];
+    const sttModels = list.filter((model) => model.type === 'stt');
+    const ttsModels = list.filter((model) => model.type === 'tts');
     return {
       sttModels,
       ttsModels,
       activeSttModel: sttModels.find((model) => model.id === selectedSttModel) ?? null,
       activeTtsModel: ttsModels.find((model) => model.id === selectedTtsModel) ?? null,
     };
-  }, [models.audio, selectedSttModel, selectedTtsModel]);
+  }, [audioModels, selectedSttModel, selectedTtsModel]);
 }
 
 /**
@@ -78,7 +78,6 @@ function useSelectionSync(
  * Call once from the panel root; use {@link useAudioModelLists} in leaves.
  */
 export function useAudioModels() {
-  const fetchModels = useModelStore((s) => s.fetchModels);
   const selectedSttModel = useAudioStore((s) => s.selectedSttModel);
   const selectedTtsModel = useAudioStore((s) => s.selectedTtsModel);
   const setSelectedSttModel = useAudioStore((s) => s.setSelectedSttModel);
@@ -86,10 +85,6 @@ export function useAudioModels() {
   const sttProvider = useAudioStore((s) => s.sttProvider);
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
   const { sttModels, ttsModels } = useAudioModelLists();
-
-  useEffect(() => {
-    fetchModels('audio');
-  }, [fetchModels]);
 
   useSelectionSync(sttModels, sttProvider, selectedSttModel, setSelectedSttModel);
   useSelectionSync(ttsModels, ttsProvider, selectedTtsModel, setSelectedTtsModel);

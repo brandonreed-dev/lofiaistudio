@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useModelStore } from '@/stores';
 import { useImageStore } from '@/stores/imageStore';
 
 /**
@@ -9,12 +8,7 @@ import { useImageStore } from '@/stores/imageStore';
  * model selector read `selectedModel['image']` directly.
  */
 export function useImageModels() {
-  const fetchModels = useModelStore((s) => s.fetchModels);
   const fetchWorkflows = useImageStore((s) => s.fetchWorkflows);
-
-  useEffect(() => {
-    void fetchModels('image');
-  }, [fetchModels]);
 
   useEffect(() => {
     void fetchWorkflows();

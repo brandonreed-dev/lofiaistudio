@@ -1,6 +1,9 @@
 import type { SavedVideoConfig } from '@/stores/videoStore';
 import { useVideoStore } from '@/stores/videoStore';
 import { useModelStore } from '@/stores';
+import { modelKeys } from '@/lib/queries/models';
+import { queryClient } from '@/lib/queryClient';
+import type { Model } from '@lofiaistudio/shared';
 
 /**
  * Applies a saved video template to the generator: prompt / negative prompt /
@@ -18,6 +21,7 @@ export function applyVideoTemplate(config: SavedVideoConfig): void {
   // Keep provider + model consistent: resolve the saved model's runtime so the
   // provider dropdown follows it (mirrors ModelSelectCard's selection flow).
   const modelStore = useModelStore.getState();
-  const model = modelStore.models.video.find((m) => m.id === config.modelId);
+  const videoModels = queryClient.getQueryData<Model[]>(modelKeys.forModality('video')) ?? [];
+  const model = videoModels.find((m) => m.id === config.modelId);
   modelStore.selectModelForProvider('video', model?.runtime ?? null, config.modelId);
 }
