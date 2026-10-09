@@ -1,27 +1,13 @@
-import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
-import { useCollection, useUsers } from '@/lib/queries/collections';
+import { ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
+import { useCollection } from '@/lib/queries/collections';
 import { useMemo, useState } from 'react';
-import { Activity, List as ListIcon, } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useActivity } from '@/lib/queries/orchestration';
 import { exportFilteredActivity as exportActivity } from '@/lib/services/activityExport';
 
 export function ActivityPanel() {
-  const [search, setSearch] = useState('');
-  const [modalityFilter, setModalityFilter] = useState<string>('all');
-  const [runtimeFilter, setRuntimeFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-
-    const { openDrawer, pushToast } = useOrchestrationStore();
-    const { data: projects = [] } = useCollection('projects');
-    const { data: integrations = [] } = useCollection('integrations');
-    const { data: users = [] } = useUsers();
-    const { data: agents = [] } = useCollection('agents');
-    const { data: workflows = [] } = useCollection('workflows');
-  // Only the loading gate needs an unfiltered list; the content fetches its own.
-  const { data: activity = [], isLoading, error, refetch } = useActivity();
+  const { isLoading, error, refetch } = useActivity();
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
@@ -38,32 +24,23 @@ export function ActivityPanel() {
 }
 
 function ActivityPanelContent() {
-  const [search, setSearch] = useState('');
-  const [modalityFilter, setModalityFilter] = useState<string>('all');
-  const [runtimeFilter, setRuntimeFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
-    const { openDrawer, pushToast } = useOrchestrationStore();
-    const { data: projects = [] } = useCollection('projects');
-    const { data: integrations = [] } = useCollection('integrations');
-    const { data: users = [] } = useUsers();
-    const { data: agents = [] } = useCollection('agents');
-    const { data: workflows = [] } = useCollection('workflows');
+  const { data: projects = [] } = useCollection('projects');
 
   const ACTIVITY_TYPE_LABELS: Record<string, string> = {
-  'resource.sync.completed': 'Resource Sync',
-  'runtime.text.completed': 'Text Generation',
-  'runtime.image.completed': 'Image Generation',
-  'runtime.video.completed': 'Video Generation',
-  'runtime.audio.transcribed': 'Audio Transcription',
-  'runtime.audio.synthesized': 'Speech Synthesis',
-  'workflow.completed': 'Workflow Completed',
-  'workflow.failed': 'Workflow Failed',
-  'agent.created': 'Agent Created',
-  'skill.executed': 'Skill Executed',
-  'webhook.triggered': 'Webhook Triggered',
-  'workflow.version.restored': 'Workflow Version Restored',
+    'resource.sync.completed': 'Resource Sync',
+    'runtime.text.completed': 'Text Generation',
+    'runtime.image.completed': 'Image Generation',
+    'runtime.video.completed': 'Video Generation',
+    'runtime.audio.transcribed': 'Audio Transcription',
+    'runtime.audio.synthesized': 'Speech Synthesis',
+    'workflow.completed': 'Workflow Completed',
+    'workflow.failed': 'Workflow Failed',
+    'agent.created': 'Agent Created',
+    'skill.executed': 'Skill Executed',
+    'webhook.triggered': 'Webhook Triggered',
+    'workflow.version.restored': 'Workflow Version Restored',
   };
 
   type TimeRange = '1h' | '6h' | '24h' | '7d' | '30d';
@@ -124,7 +101,6 @@ const COMPANY_COLORS: Record<string, string> = {
       return { total: 0, successRate: 0, todayCount: 0, avgPerHour: 0, typeDistribution: [], timelineData: [] };
     }
     const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const recentActivity = source.filter((event) => new Date(event.createdAt) >= twentyFourHoursAgo);
     const typeCounts = source.reduce((acc, event) => { acc[event.type] = (acc[event.type] || 0) + 1; return acc; }, {} as Record<string, number>);
@@ -182,16 +158,6 @@ const COMPANY_COLORS: Record<string, string> = {
                 </div>
               ))}
             </div>
-            {/* <div className="h-[300px] rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-              <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Cost by Model / Provider</div></div>
-              <div className="p-2.5">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={(() => { const map: Record<string, number> = {}; filteredActivity.forEach((e) => { const key = e.cost?.model || e.cost?.provider || 'unknown'; map[key] = (map[key] || 0) + (e.cost?.amount || 0); }); return Object.entries(map).map(([name, amount]) => ({ name, amount: Number(amount.toFixed(4)) })); })()}>
-                    <CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={{ fontSize: 12 }} /><YAxis tick={{ fontSize: 12 }} /><Tooltip /><Legend verticalAlign="top" height={36} /><Bar dataKey="amount" fill="#8884d8" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div> */}
             {/* <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
               <div className="h-[300px] rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
                 <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Activity Timeline (Last 24h)</div></div>
