@@ -70,57 +70,53 @@ export function RolesPanel() {
   };
 
   return (
-    <div className="orch-view">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
       <PageHeader
         title="Roles & Permissions"
         subtitle="Control what each role can access. Changes apply to members on their next session."
         actions={
-          <button className="orch-btn" onClick={reset}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={reset}>
             <RotateCcw size={14} />Reset defaults
           </button>
         }
       />
 
-      <div className="orch-subtabs" style={{ marginBottom: 14 }}>
+      <div className="mb-3.5 flex gap-0.5 border-b border-[var(--border-c)]">
         {ROLES.map((r) => (
           <button
             key={r}
-            className={`orch-subtab${role === r ? ' active' : ''}`}
+            className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)]${role === r ? ' border-[var(--accent)] text-[var(--text-0)]' : ' border-transparent text-[var(--text-2)]'} capitalize`}
             onClick={() => setRole(r)}
-            style={{ textTransform: 'capitalize' }}
           >
             {r}
           </button>
         ))}
       </div>
 
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
             <ShieldCheck size={14} />
-            <span style={{ textTransform: 'capitalize' }}>{role}</span> permissions
+            <span className="capitalize">{role}</span> permissions
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-2)' }}>
+          <div className="text-xs text-[var(--text-2)]">
             {Object.values(activeRow).filter(Boolean).length} of {CAPABILITIES.length} enabled
           </div>
         </div>
-        <div className="orch-card-body" style={{ fontSize: 12, color: 'var(--text-2)', borderBottom: '1px solid var(--border-c)' }}>
+        <div className="border-b border-[var(--border-c)] p-4 text-xs text-[var(--text-2)]">
           {ROLE_NOTES[role]}
         </div>
-        <div className="orch-card-body">
+        <div className="p-4">
           {STRUCTURED_CAPS.map((group) => (
-            <div key={group.category} style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--text-3)', marginBottom: 8 }}>
+            <div key={group.category} className="mb-4">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.5px] text-[var(--text-3)]">
                 {group.category}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div className="flex flex-col">
                 {group.items.map((cap) => (
                   <label
                     key={cap}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 10, padding: '6px 4px',
-                      borderRadius: 6, cursor: 'pointer', fontSize: 13,
-                    }}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 text-[13px]"
                   >
                     <input
                       type="checkbox"

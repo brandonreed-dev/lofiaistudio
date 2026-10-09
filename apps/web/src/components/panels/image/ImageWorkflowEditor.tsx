@@ -20,23 +20,23 @@ import { MousePointer, Save, Trash2 } from 'lucide-react';
 
 function ImgNodeComponent({ data, selected }: NodeProps) {
   return (
-    <div className={`orch-node${selected ? ' selected' : ''}`} style={{ width: 180, position: 'relative' }}>
-      <div className="orch-node-head pink">
-        <span style={{ fontSize: 11, opacity: 0.7 }}>🖼</span>
+        <div
+      className={`relative w-[180px] cursor-move select-none rounded-[10px] border-[1.5px] bg-[var(--bg-2)] text-xs transition-colors hover:border-[var(--accent)] ${selected ? 'border-[var(--accent)] shadow-[0_0_0_3px_rgba(124,92,255,0.2)]' : 'border-[var(--border-strong)] shadow-[var(--shadow-md)]'}`}
+    >
+      <div className="flex items-center gap-1.5 rounded-t-lg border-b border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 font-semibold text-white [&>svg]:h-3 [&>svg]:w-3">
+        <span className="text-[11px] opacity-70">🖼</span>
         {data.label as string}
       </div>
-      <div className="orch-node-body">{data.nodeType as string}</div>
+      <div className="px-2.5 py-2 text-[11.5px] text-[var(--text-1)]">{data.nodeType as string}</div>
       <Handle
         type="target"
         position={Position.Left}
-        className="orch-node-port in"
-        style={{ position: 'absolute', left: -6, top: '50%', transform: 'translateY(-50%)' }}
+        className="absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-4)]"
       />
       <Handle
         type="source"
         position={Position.Right}
-        className="orch-node-port out"
-        style={{ position: 'absolute', right: -6, top: '50%', transform: 'translateY(-50%)' }}
+        className="absolute -right-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-4)]"
       />
     </div>
   );
@@ -118,12 +118,12 @@ export function ImageWorkflowEditor({
 
   return (
     <div>
-      <div className="orch-wf-toolbar" style={{ zIndex: 10 }}>
-        <button className="orch-icon-btn" title="Select"><MousePointer size={14} /></button>
-        <button className="orch-icon-btn" title="Delete selected" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
-        <button className="orch-icon-btn" title="Save" onClick={handleSave} disabled={saving}><Save size={14} /></button>
+      <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
+        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Select"><MousePointer size={14} /></button>
+        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete selected" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
+        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Save" onClick={handleSave} disabled={saving}><Save size={14} /></button>
       </div>
-      <div style={{ height: 400 }}>
+      <div className="h-[400px]">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -144,7 +144,7 @@ export function ImageWorkflowEditor({
             nodeStrokeColor="var(--border-strong)"
             nodeColor="var(--bg-4)"
             maskColor="rgba(0,0,0,0.35)"
-            style={{ border: '1px solid var(--border-c)', borderRadius: 6 }}
+            className="rounded-md border border-[var(--border-c)]"
           />
         </ReactFlow>
       </div>
