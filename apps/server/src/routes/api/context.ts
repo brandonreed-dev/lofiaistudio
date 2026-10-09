@@ -19,7 +19,8 @@ import { crudCreateSchema, crudUpdateSchema, formatIssues } from '@lofiaistudio/
 import type { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import type { AudioAdapter, VideoAdapter } from '../../adapters/base.js';
+import type { TtsAdapter, VideoAdapter } from '../../adapters/base.js';
+import type { ResolvedModel } from './modelResolver.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
@@ -58,7 +59,7 @@ export interface ApiRouterContext {
     trigger: WorkflowRun['trigger'],
     input?: Record<string, unknown>
   ) => Promise<WorkflowRun>;
-  getAudioModel: (modelId: string, runtime?: RuntimeType) => Promise<{ adapter: AudioAdapter; model: Model } | undefined>;
+  getTtsModel: (modelId: string, runtime?: RuntimeType) => Promise<ResolvedModel<TtsAdapter> | undefined>;
   getVideoModel: (modelId: string, runtime?: RuntimeType) => Promise<{ adapter: VideoAdapter; model: Model } | undefined>;
 }
 

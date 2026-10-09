@@ -19,12 +19,12 @@ import type {
   VideoGenerationParams,
 } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
-import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
+import type { SttAdapter, TtsAdapter, ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
 import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import { responseSpeech, responseTranscription } from '@lofiaistudio/shared';
-import { resolveAudioModel } from './routes/api/modelResolver.js';
+import { resolveSttModel, resolveTtsModel } from './routes/api/modelResolver.js';
 
 type RunOptions = {
   onTextDelta?: (delta: string) => void;
@@ -380,11 +380,11 @@ async function runAudio(
     );
   }
 
-  const match = await resolveAudioModel(adapterRegistry, request.model, runtime, speech ? 'tts' : 'stt');
-  if (!match) throw new Error(`Audio ${speech ? 'TTS' : 'STT'} model not found: ${request.model}`);
-  if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
-
   if (speech) {
+    const match = await resolveTtsModel(adapterRegistry, request.model, runtime);
+    if (!match) throw new Error(`Audio TTS model not found: ${request.model}`);
+    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+
     const audioFile = await match.adapter.synthesize(match.model.id, String(audio.text ?? ''), {
       speed: audio.speed,
       pitch: audio.pitch,
@@ -392,6 +392,10 @@ async function runAudio(
     });
     return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), audioFile }]);
   }
+
+  const match = await resolveSttModel(adapterRegistry, request.model, runtime);
+  if (!match) throw new Error(`Audio STT model not found: ${request.model}`);
+  if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
 
   const text = await match.adapter.transcribe(match.model.id, String(audio.file ?? ''), {
     language: audio.language,

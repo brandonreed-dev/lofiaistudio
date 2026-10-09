@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapter, CloudAdapterRegistry } from '../../adapters/cloud/index.js';
-import { resolveAudioModel, resolveImageModel, resolveTextModel, resolveVideoModel } from './modelResolver.js';
+import { resolveImageModel, resolveTextModel, resolveTtsModel, resolveVideoModel } from './modelResolver.js';
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
@@ -222,12 +222,7 @@ export function createWorkflowServices(
         } else if (node.type === 'model.audio.tts') {
           // Any connected TTS model, not only the qwen3 wrapper: the transformers
           // engine serves TTS too, and a workflow should not skip because of it.
-          const match = await resolveAudioModel(
-            adapterRegistry,
-            String(node.config.modelId ?? ''),
-            undefined,
-            'tts',
-          );
+          const match = await resolveTtsModel(adapterRegistry, String(node.config.modelId ?? ''));
           if (!match || !match.adapter.isConnected()) {
             output[node.id] = { skipped: true, reason: 'No text-to-speech model available' };
             continue;
@@ -440,11 +435,11 @@ export function createWorkflowServices(
   // Exposed on the router context for callers that resolve their own models. Both
   // delegate to the shared resolver so the capability checks cannot drift from the
   // generation routes'.
-  const getAudioModel = (modelId: string, runtime?: RuntimeType) =>
-    resolveAudioModel(adapterRegistry, modelId, runtime);
+  const getTtsModel = (modelId: string, runtime?: RuntimeType) =>
+    resolveTtsModel(adapterRegistry, modelId, runtime);
 
   const getVideoModel = (modelId: string, runtime?: RuntimeType) =>
     resolveVideoModel(adapterRegistry, modelId, runtime);
 
-  return { runWorkflow, getAudioModel, getVideoModel };
+  return { runWorkflow, getTtsModel, getVideoModel };
 }

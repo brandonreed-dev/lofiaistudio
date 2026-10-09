@@ -5,7 +5,7 @@ import type {
   Modality,
   RuntimeStatus,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, type AudioAdapter } from './base.js';
+import { BaseRuntimeAdapter, type TtsAdapter } from './base.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('qwen3-tts');
@@ -42,7 +42,7 @@ interface Qwen3SynthesizeResponse {
   format?: 'mp3' | 'wav' | 'ogg';
 }
 
-export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements AudioAdapter {
+export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements TtsAdapter {
   readonly type = 'qwen3-tts' as const;
 
   constructor(endpoint: string = 'http://localhost:8001') {

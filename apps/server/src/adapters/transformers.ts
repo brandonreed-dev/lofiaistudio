@@ -7,7 +7,7 @@ import type {
   Modality,
   RuntimeStatus,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, type AudioAdapter } from './base.js';
+import { BaseRuntimeAdapter, type SttAdapter, type TtsAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import {
   TARGET_SAMPLE_RATE,
@@ -179,7 +179,7 @@ function taskForType(
 
 export class TransformersAudioAdapter
   extends BaseRuntimeAdapter
-  implements AudioAdapter
+  implements SttAdapter, TtsAdapter
 {
   readonly type = 'transformers' as const;
   private readonly modelsDir: string;

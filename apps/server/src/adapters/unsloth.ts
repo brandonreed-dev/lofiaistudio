@@ -14,7 +14,8 @@ import type {
 } from '@lofiaistudio/shared';
 import {
   BaseRuntimeAdapter,
-  type AudioAdapter,
+  type SttAdapter,
+  type TtsAdapter,
   type ImageAdapter,
   type TextAdapter,
   type VideoAdapter,
@@ -176,7 +177,7 @@ function audioFriendlyName(entry: UnslothModelEntry): string {
     );
 }
 
-export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, ImageAdapter, VideoAdapter, AudioAdapter {
+export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, ImageAdapter, VideoAdapter, SttAdapter, TtsAdapter {
   readonly type = 'unsloth' as const;
   private _apiKey: string;
 

@@ -8,7 +8,7 @@ import {
   legacySttRequestSchema,
   legacyTtsRequestSchema,
 } from '@lofiaistudio/shared';
-import { resolveAudioModel } from './modelResolver.js';
+import { resolveSttModel, resolveTtsModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
@@ -127,12 +127,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         return respond(res, cloudResult);
       }
 
-      const match = await resolveAudioModel(
-        adapterRegistry,
-        modelId,
-        runtime,
-        'stt',
-      );
+      const match = await resolveSttModel(adapterRegistry, modelId, runtime);
       if (!match) {
         return fail(
           res,
@@ -192,12 +187,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
       }
 
-      const match = await resolveAudioModel(
-        adapterRegistry,
-        modelId,
-        runtime,
-        'tts',
-      );
+      const match = await resolveTtsModel(adapterRegistry, modelId, runtime);
       if (!match) {
         return fail(
           res,
@@ -275,12 +265,7 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       if (cloudResult) return respond(res, cloudResult);
 
       // Delegate to the same logic as /api/audio/transcribe
-      const match = await resolveAudioModel(
-        adapterRegistry,
-        modelId,
-        undefined,
-        'stt',
-      );
+      const match = await resolveSttModel(adapterRegistry, modelId);
       if (!match) {
         return fail(
           res,
@@ -331,12 +316,7 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       if (cloudResult) return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
 
       // Delegate to the same logic as /api/audio/synthesize
-      const match = await resolveAudioModel(
-        adapterRegistry,
-        resolvedModelId,
-        undefined,
-        'tts',
-      );
+      const match = await resolveTtsModel(adapterRegistry, resolvedModelId);
       if (!match) {
         return fail(
           res,

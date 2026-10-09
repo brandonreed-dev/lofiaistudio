@@ -37,7 +37,7 @@ describe('API integration (registerApiRoutes)', () => {
       adapterRegistry: fakeRegistry,
       ...helpers,
       runWorkflow: async () => ({ id: 'wf', trigger: 'test', status: 'completed' }),
-      getAudioModel: async () => undefined,
+      getTtsModel: async () => undefined,
       getVideoModel: async () => undefined,
     } as any;
 

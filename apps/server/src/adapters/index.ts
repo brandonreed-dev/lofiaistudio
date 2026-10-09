@@ -1,5 +1,5 @@
 export { BaseRuntimeAdapter } from './base.js';
-export type { RuntimeAdapter, TextAdapter, ImageAdapter, AudioAdapter, VideoAdapter, Model3DAdapter } from './base.js';
+export type { RuntimeAdapter, TextAdapter, ImageAdapter, SttAdapter, TtsAdapter, VideoAdapter, Model3DAdapter } from './base.js';
 export { OllamaAdapter } from './ollama.js';
 export { ComfyUIAdapter } from './comfyui.js';
 export { UnslothAdapter } from './unsloth.js';

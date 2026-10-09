@@ -5,7 +5,7 @@ import type {
   Modality,
   RuntimeStatus,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, type AudioAdapter } from './base.js';
+import { BaseRuntimeAdapter, type SttAdapter } from './base.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('qwen3-asr');
@@ -34,7 +34,7 @@ interface Qwen3TranscribeResponse {
   language?: string;
 }
 
-export class Qwen3ASRAdapter extends BaseRuntimeAdapter implements AudioAdapter {
+export class Qwen3ASRAdapter extends BaseRuntimeAdapter implements SttAdapter {
   readonly type = 'qwen3-asr' as const;
 
   constructor(endpoint: string = 'http://localhost:8001') {
@@ -152,10 +152,6 @@ export class Qwen3ASRAdapter extends BaseRuntimeAdapter implements AudioAdapter 
       text: result.text.trim(),
       duration: result.duration ?? 0,
     };
-  }
-
-  async synthesize(): Promise<{ audioFile: string; duration: number }> {
-    throw new Error('Qwen3 ASR does not support text-to-speech. Use a Qwen3 TTS model.');
   }
 
   private normalizeModels(data: Qwen3AudioModelResponse): AudioModel[] {

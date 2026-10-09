@@ -1,6 +1,6 @@
 import type { Model, RuntimeType } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter } from '../../adapters/base.js';
+import type { SttAdapter, TtsAdapter, ImageAdapter, TextAdapter, VideoAdapter } from '../../adapters/base.js';
 
 /**
  * Model resolution for the generation routes and the workflow runner.
@@ -106,12 +106,20 @@ export function resolveVideoModel(
   return resolveModel<VideoAdapter>(adapterRegistry, 'video', modelId, runtime);
 }
 
-/** Audio model; `kind` picks speech-to-text from text-to-speech. */
-export function resolveAudioModel(
+/** Speech-to-text model. */
+export function resolveSttModel(
   adapterRegistry: AdapterRegistry,
   modelId?: string,
   runtime?: RuntimeType,
-  kind?: 'stt' | 'tts',
-): Promise<ResolvedModel<AudioAdapter> | undefined> {
-  return resolveModel<AudioAdapter>(adapterRegistry, 'audio', modelId, runtime, kind);
+): Promise<ResolvedModel<SttAdapter> | undefined> {
+  return resolveModel<SttAdapter>(adapterRegistry, 'audio', modelId, runtime, 'stt');
+}
+
+/** Text-to-speech model. */
+export function resolveTtsModel(
+  adapterRegistry: AdapterRegistry,
+  modelId?: string,
+  runtime?: RuntimeType,
+): Promise<ResolvedModel<TtsAdapter> | undefined> {
+  return resolveModel<TtsAdapter>(adapterRegistry, 'audio', modelId, runtime, 'tts');
 }

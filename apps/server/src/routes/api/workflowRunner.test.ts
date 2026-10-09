@@ -209,14 +209,14 @@ describe('workflowRunner', () => {
 
       // The registry's fake adapter serves text and image; neither may come back as an
       // audio or video model. The old helpers cast whatever `findModel` returned.
-      expect(await services.getAudioModel('fake-text-model')).toBeUndefined();
+      expect(await services.getTtsModel('fake-text-model')).toBeUndefined();
       expect(await services.getVideoModel('fake-image-model')).toBeUndefined();
     });
 
     it('returns undefined when the registry cannot resolve the model', async () => {
       const { services } = makeServices(emptyRegistry());
 
-      expect(await services.getAudioModel('nope')).toBeUndefined();
+      expect(await services.getTtsModel('nope')).toBeUndefined();
       expect(await services.getVideoModel('nope')).toBeUndefined();
     });
   });

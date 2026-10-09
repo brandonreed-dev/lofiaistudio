@@ -108,16 +108,23 @@ export interface ImageAdapter extends RuntimeAdapter {
   ): Promise<{ images: string[]; seeds: number[] }>;
 }
 
-// Audio model adapter interface
-export interface AudioAdapter extends RuntimeAdapter {
-  // Speech-to-text (transcription)
+/**
+ * Speech-to-text.
+ *
+ * Split out of the old `AudioAdapter`, which required *both* directions: the qwen3
+ * pair each implemented one and threw from the other, so nothing in the type said
+ * which direction an adapter really supports.
+ */
+export interface SttAdapter extends RuntimeAdapter {
   transcribe(
     modelId: string,
     audioFile: string,
     params: AudioParams
   ): Promise<{ text: string; duration: number }>;
-  
-  // Text-to-speech (synthesis)
+}
+
+/** Text-to-speech. See {@link SttAdapter} for why the two are separate. */
+export interface TtsAdapter extends RuntimeAdapter {
   synthesize(
     modelId: string,
     text: string,

@@ -7,6 +7,7 @@ import type {
   ChatMessage 
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
+import { readLines } from './sse.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('ollama');
@@ -86,6 +87,36 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     return ['text'];
   }
   
+  /**
+   * Stream newline-delimited JSON, accumulating one text field.
+   *
+   * Ollama streams JSONL, not SSE: one object per line, `{"message":{"content":…}}`
+   * for chat and `{"response":…}` for completion, ending with `{"done":true}`.
+   * Framing comes from the shared line reader, which also fixes a bug in the loops
+   * this replaced — they split each chunk on \n without keeping the partial line, so
+   * an object straddling a chunk boundary was silently dropped.
+   */
+  private async consumeJsonLines(
+    response: Response,
+    pick: (data: OllamaResponse) => string | undefined,
+    onToken: (token: string) => void
+  ): Promise<string> {
+    let fullContent = '';
+    for await (const line of readLines(response)) {
+      if (!line.trim()) continue;
+      try {
+        const piece = pick(JSON.parse(line) as OllamaResponse);
+        if (piece) {
+          fullContent += piece;
+          onToken(piece);
+        }
+      } catch {
+        // Skip invalid JSON
+      }
+    }
+    return fullContent;
+  }
+
   async connect(): Promise<boolean> {
     try {
       const response = await fetch(`${this._endpoint}/api/tags`);
@@ -288,35 +319,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
     
-    const reader = response.body?.getReader();
-    if (!reader) {
-      throw new Error('No response body');
-    }
-    
-    const decoder = new TextDecoder();
-    let fullContent = '';
-    
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split('\n').filter(line => line.trim());
-      
-      for (const line of lines) {
-        try {
-          const data = JSON.parse(line) as OllamaResponse;
-          if (data.message?.content) {
-            fullContent += data.message.content;
-            onToken(data.message.content);
-          }
-        } catch {
-          // Skip invalid JSON
-        }
-      }
-    }
-    
-    return fullContent;
+    return this.consumeJsonLines(response, (data) => data.message?.content, onToken);
   }
   
   async complete(
@@ -372,34 +375,6 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
     
-    const reader = response.body?.getReader();
-    if (!reader) {
-      throw new Error('No response body');
-    }
-    
-    const decoder = new TextDecoder();
-    let fullContent = '';
-    
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split('\n').filter(line => line.trim());
-      
-      for (const line of lines) {
-        try {
-          const data = JSON.parse(line) as OllamaResponse;
-          if (data.response) {
-            fullContent += data.response;
-            onToken(data.response);
-          }
-        } catch {
-          // Skip invalid JSON
-        }
-      }
-    }
-    
-    return fullContent;
+    return this.consumeJsonLines(response, (data) => data.response, onToken);
   }
 }
