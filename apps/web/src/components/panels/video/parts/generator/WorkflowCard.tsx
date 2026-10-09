@@ -62,12 +62,11 @@ export function WorkflowCard() {
 
   return (
     <Field label="ComfyUI Workflow">
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="flex gap-1.5">
         <select
-          className="orch-select"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           value={selectedWorkflowId}
           onChange={(e) => setSelectedWorkflowId(e.target.value)}
-          style={{ flex: 1 }}
           disabled={workflowsLoading}
         >
           <option value="">Auto (built-in Wan template)</option>
@@ -78,14 +77,14 @@ export function WorkflowCard() {
           ))}
         </select>
         <button
-          className="orch-btn sm"
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors"
           title="Import a ComfyUI workflow JSON (Export (API) or Save)"
           onClick={() => fileInputRef.current?.click()}
           disabled={importing}
         >
           <FilePlus2 size={14} /> {importing ? 'Importing…' : 'Import'}
         </button>
-        <button className="orch-btn sm" title="Rescan workflow directories" onClick={() => void fetchWorkflows()}>
+        <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors" title="Rescan workflow directories" onClick={() => void fetchWorkflows()}>
           <Layers size={14} />
         </button>
       </div>
@@ -93,22 +92,21 @@ export function WorkflowCard() {
         ref={fileInputRef}
         type="file"
         accept=".json,application/json"
-        style={{ display: 'none' }}
+        className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void handleImportFile(file);
         }}
       />
       {selected && (
-        <div style={{ fontSize: 11, color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
           <span>
             {selected.format === 'ui' ? 'UI format (converted on load)' : 'API format'} · {selected.nodeCount} nodes
           </span>
           {selected.source === 'studio' && (
             <button
-              className="orch-icon-btn"
+              className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--red)] transition-colors hover:bg-[var(--bg-3)]"
               title="Delete this Studio-managed workflow"
-              style={{ width: 18, height: 18, color: 'var(--red)' }}
               onClick={() => void handleDeleteWorkflow(selected.id, selected.name)}
             >
               <Trash2 size={11} />
@@ -117,15 +115,15 @@ export function WorkflowCard() {
         </div>
       )}
       {selected ? (
-        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+        <span className="text-[11px] text-[var(--text-3)]">
           Panel values (frames, fps, size, sampler, seed) override the workflow's own widgets.
         </span>
       ) : null}
       {workflowsError && (
-        <span style={{ fontSize: 12, color: 'var(--red)' }}>{workflowsError}</span>
+        <span className="text-xs text-[var(--red)]">{workflowsError}</span>
       )}
       {!workflowsError && workflows.length === 0 && !workflowsLoading && (
-        <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+        <span className="text-xs text-[var(--text-2)]">
           No saved workflows found. Save one in ComfyUI or use "Export (API)" and Import it here.
         </span>
       )}

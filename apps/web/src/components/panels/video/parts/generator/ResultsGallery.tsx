@@ -16,24 +16,24 @@ export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
   const setSelectedVideo = useVideoStore((s) => s.setSelectedVideo);
 
   return (
-    <div className="orch-card" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <div className="orch-card-header"><div className="orch-card-title"><Film size={14} />Results</div></div>
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Film size={14} />Results</div></div>
+      <div className="flex-1 overflow-y-auto p-3">
         {videos.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 40 }}>
-            <Film size={40} style={{ opacity: 0.3, marginBottom: 12 }} />
-            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No videos generated yet</p>
+          <div className="p-10 text-center text-[var(--text-2)]">
+            <Film size={40} className="mb-3 opacity-30" />
+            <p className="mb-1 text-sm font-semibold">No videos generated yet</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
             {videos.map((video) => (
               <div
                 key={video.id}
-                style={{ position: 'relative', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-c)', cursor: 'pointer' }}
+                className="relative cursor-pointer overflow-hidden rounded-lg border border-[var(--border-c)]"
                 onClick={() => setSelectedVideo(video)}
               >
-                <video src={video.url} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
-                <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4 }}>
+                <video src={video.url} className="aspect-video w-full object-cover" />
+                <div className="absolute right-1.5 top-1.5 flex gap-1">
                   <StarButton id={video.id} className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors" />
                   <button
                     className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
