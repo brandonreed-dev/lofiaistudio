@@ -103,4 +103,70 @@ describe('API integration (registerApiRoutes)', () => {
     const outputText = res.body.data.outputText as string;
     expect(outputText).toContain('hello world');
   });
+
+  /**
+   * Request validation. These bodies used to be cast (`req.body as { … }`), so a
+   * missing required field reached an adapter and surfaced as a 500 — or, worse,
+   * was stored. They must now fail at the boundary with the offending field named.
+   */
+  describe('request validation', () => {
+    it('rejects a completion with no prompt, naming the field', async () => {
+      const res = await request(app).post('/api/text/complete').send({ modelId: 'm' }).expect(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error).toMatch(/prompt/);
+    });
+
+    it('rejects a chat request with an empty message list', async () => {
+      const res = await request(app).post('/api/text/chat').send({ modelId: 'm', messages: [] }).expect(400);
+      expect(res.body.error).toMatch(/messages/);
+    });
+
+    it('rejects a generation param of the wrong type', async () => {
+      const res = await request(app)
+        .post('/api/image/text-to-image')
+        .send({ modelId: 'm', prompt: 'p', params: { steps: 'twenty' } })
+        .expect(400);
+      expect(res.body.error).toMatch(/params\.steps/);
+    });
+
+    it('rejects a Studio response with no model', async () => {
+      const res = await request(app).post('/api/responses').send({ input: 'hello' }).expect(400);
+      expect(res.body.error).toMatch(/model/);
+    });
+
+    it('rejects an image-to-image request with no reference image', async () => {
+      const res = await request(app)
+        .post('/api/image/image-to-image')
+        .send({ modelId: 'm', prompt: 'p' })
+        .expect(400);
+      expect(res.body.error).toMatch(/referenceImage/);
+    });
+
+    it('rejects a CRUD create with no name and a non-object body', async () => {
+      const noName = await request(app).post('/api/agents').send({ role: 'helper' }).expect(400);
+      expect(noName.body.error).toMatch(/name/);
+
+      const arrayBody = await request(app).post('/api/agents').send([{ name: 'x' }]).expect(400);
+      expect(arrayBody.body.error).toMatch(/Invalid request body/);
+    });
+
+    it('accepts a well-formed CRUD create and keeps fields the schema does not model', async () => {
+      const res = await request(app)
+        .post('/api/agents')
+        .send({ name: 'Validation Agent', systemPrompt: 'hi', customField: 'kept' })
+        .expect(201);
+
+      expect(res.body.data.name).toBe('Validation Agent');
+      expect(res.body.data.id).toBeTruthy();
+      // Loose schema: unknown keys are preserved rather than stripped.
+      expect(res.body.data.customField).toBe('kept');
+
+      const updated = await request(app)
+        .put(`/api/agents/${res.body.data.id}`)
+        .send({ description: 'changed' })
+        .expect(200);
+      expect(updated.body.data.description).toBe('changed');
+      expect(updated.body.data.name).toBe('Validation Agent');
+    });
+  });
 });

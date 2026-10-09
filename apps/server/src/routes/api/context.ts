@@ -3,6 +3,7 @@ import type {
   ActivityEvent,
   Agent,
   ApiResponse,
+  CrudCollection,
   Integration,
   Model,
   Project,
@@ -14,21 +15,13 @@ import type {
   Workflow,
   WorkflowRun,
 } from '@lofiaistudio/shared';
+import { crudCreateSchema, crudUpdateSchema, formatIssues } from '@lofiaistudio/shared';
+import type { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { dbOperations } from '../../db/index.js';
-
-export type CrudCollection =
-  | 'agents'
-  | 'workflows'
-  | 'skills'
-  | 'tasks'
-  | 'projects'
-  | 'integrations'
-  | 'webhooks'
-  | 'users';
 
 export type CrudEntity =
   | Agent
@@ -51,6 +44,14 @@ export interface ApiRouterContext {
   addActivity: (
     event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>
   ) => ActivityEvent;
+  /**
+   * Validate a request body against a schema. On failure it writes a 400 with a
+   * readable list of issues and returns `undefined`, so callers read:
+   *
+   *   const body = parseBody(res, ChatRequestSchema, req.body);
+   *   if (!body) return;
+   */
+  parseBody: <S extends z.ZodType>(res: Response, schema: S, body: unknown) => z.output<S> | undefined;
   createCrudRoutes: <T extends CrudEntity>(path: string, collection: CrudCollection) => void;
   runWorkflow: (
     workflow: Workflow,
@@ -75,6 +76,22 @@ export function createApiRouteHelpers(router: Router) {
       error: error instanceof Error ? error.message : String(error),
     };
     return res.status(status).json(response);
+  };
+
+  /**
+   * Validate a request body. Writes a 400 listing the offending fields and
+   * returns `undefined` when it does not match, so a caller can bail with
+   * `if (!body) return;` instead of trusting a cast.
+   */
+  const parseBody = <S extends z.ZodType>(
+    res: Response,
+    schema: S,
+    body: unknown,
+  ): z.output<S> | undefined => {
+    const parsed = schema.safeParse(body);
+    if (parsed.success) return parsed.data;
+    fail(res, `Invalid request body — ${formatIssues(parsed.error)}`, 400);
+    return undefined;
   };
 
   const addActivity = (
@@ -104,18 +121,24 @@ export function createApiRouteHelpers(router: Router) {
     });
 
     router.post(path, (req: Request, res: Response) => {
+      const body = parseBody(res, crudCreateSchema(collection), req.body);
+      if (!body) return;
+
       const stamp = now();
+      const record = body as Record<string, unknown>;
       const entity = {
-        ...req.body,
-        id: req.body.id ?? uuidv4(),
-        createdAt: req.body.createdAt ?? stamp,
+        ...record,
+        id: typeof record.id === 'string' && record.id ? record.id : uuidv4(),
+        createdAt: record.createdAt ?? stamp,
         updatedAt: stamp,
       } as T;
       dbOperations.addToCollection(collection, entity);
       addActivity({
         type: `${collection}.created`,
         title: `${collection.slice(0, -1)} created`,
-        message: `${entity.name} was created.`,
+        // `name` is validated on create for the collections that have one; the id
+        // is the fallback so a message never reads "undefined was created".
+        message: `${entity.name ?? entity.id} was created.`,
         tone: 'green',
         entityType: collection,
         entityId: entity.id,
@@ -124,15 +147,18 @@ export function createApiRouteHelpers(router: Router) {
     });
 
     router.put(idPath, (req: Request, res: Response) => {
+      const body = parseBody(res, crudUpdateSchema(), req.body);
+      if (!body) return;
+
       const updated = dbOperations.updateInCollection<T>(collection, req.params.id, {
-        ...req.body,
+        ...body,
         updatedAt: now(),
       } as Partial<T>);
       if (!updated) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({
         type: `${collection}.updated`,
         title: `${collection.slice(0, -1)} updated`,
-        message: `${updated.name} was updated.`,
+        message: `${updated.name ?? updated.id} was updated.`,
         tone: 'purple',
         entityType: collection,
         entityId: updated.id,
@@ -155,5 +181,5 @@ export function createApiRouteHelpers(router: Router) {
     });
   };
 
-  return { now, respond, fail, addActivity, createCrudRoutes };
+  return { now, respond, fail, parseBody, addActivity, createCrudRoutes };
 }

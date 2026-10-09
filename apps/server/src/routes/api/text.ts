@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { textChatRequestSchema, textCompleteRequestSchema } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
@@ -21,19 +22,15 @@ export interface TextRouterDeps {
 
 export function createTextRouter(deps: TextRouterDeps): Router {
   const router = Router();
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
   const { adapterRegistry, cloudAdapterRegistry, loadShared } = deps;
 
   // Chat completion
   router.post('/chat', async (req: Request, res: Response) => {
     try {
-      const { modelId, messages, params, provider } = req.body as {
-        modelId: string;
-        messages: import('@lofiaistudio/shared').ChatMessage[];
-        params: import('@lofiaistudio/shared').TextGenerationParams;
-        /** Optional explicit cloud provider opt-in (e.g. 'openrouter'). */
-        provider?: string;
-      };
+      const body = parseBody(res, textChatRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, messages, params, provider } = body;
 
       const { chatToResponseRequest, responseOutputText } = await loadShared();
       const request = chatToResponseRequest({ modelId, messages, params });
@@ -62,12 +59,9 @@ export function createTextRouter(deps: TextRouterDeps): Router {
   // Completion
   router.post('/complete', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, params, provider } = req.body as {
-        modelId: string;
-        prompt: string;
-        params: import('@lofiaistudio/shared').TextGenerationParams;
-        provider?: string;
-      };
+      const body = parseBody(res, textCompleteRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, params, provider } = body;
 
       const request = (await loadShared()).completionToResponseRequest({ modelId, prompt, params });
       if (provider) request.provider = provider;

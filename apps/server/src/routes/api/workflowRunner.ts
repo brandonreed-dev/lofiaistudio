@@ -6,6 +6,7 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { CloudAdapter, CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { dbOperations } from '../../db/index.js';
+import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
 
@@ -294,7 +295,10 @@ export function createWorkflowServices(
         } else if (node.type === 'output.file') {
           // Save output to a file on disk
           const settings = dbOperations.getSetting<AppSettings>('app');
-          const outputDir = settings?.outputDir ?? join(require('os').homedir(), '.lofiaistudio', 'outputs');
+          // Falls back to the single source of truth for the outputs directory.
+          // (This used to call `require('os')`, which is not defined in an ESM
+          // module, so the fallback threw instead of writing the file.)
+          const outputDir = settings?.outputDir ?? outputsDir();
           const filename = String(node.config.filename ?? `workflow-${workflow.name}-${now()}.json`);
           const format = String(node.config.format ?? 'json');
           const data = node.config.dataSelector

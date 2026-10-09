@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { comfyWorkflowImportRequestSchema, imageImageToImageRequestSchema, imageTextToImageRequestSchema } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { comfyWorkflowLibrary } from '../../services/comfyWorkflowLibrary.js';
@@ -23,7 +24,7 @@ export interface ImageRouterDeps {
 
 export function createImageRouter(deps: ImageRouterDeps): Router {
   const router = Router();
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
   const { adapterRegistry, loadShared } = deps;
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
@@ -40,7 +41,9 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   // Import a workflow (API or UI format JSON) into the Studio-managed dir.
   router.post('/workflows', (req: Request, res: Response) => {
     try {
-      const { name, workflow } = req.body as { name?: string; workflow?: unknown };
+      const body = parseBody(res, comfyWorkflowImportRequestSchema, req.body);
+      if (!body) return;
+      const { name, workflow } = body;
       if (!workflow) {
         return fail(res, 'workflow (the ComfyUI workflow JSON) is required', 400);
       }
@@ -73,14 +76,9 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   // Text-to-image generation
   router.post('/text-to-image', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, params, runtime } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt: string | null;
-        params: import('@lofiaistudio/shared').ImageGenerationParams;
-        /** Optional provider/runtime opt-in (e.g. 'unsloth', 'comfyui'). */
-        runtime?: import('@lofiaistudio/shared').RuntimeType;
-      };
+      const body = parseBody(res, imageTextToImageRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, params, runtime } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
@@ -104,15 +102,9 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   // Image-to-image transformation
   router.post('/image-to-image', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt: string | null;
-        referenceImage: string;
-        params: import('@lofiaistudio/shared').ImageGenerationParams;
-        /** Optional provider/runtime opt-in (e.g. 'unsloth', 'comfyui'). */
-        runtime?: import('@lofiaistudio/shared').RuntimeType;
-      };
+      const body = parseBody(res, imageImageToImageRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,

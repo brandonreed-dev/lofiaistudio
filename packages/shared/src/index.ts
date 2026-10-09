@@ -9,6 +9,7 @@ export * from './groupChatLimits.js';
 export * from './emailProviders.js';
 export * from './emailThreadParser.js';
 export * from './seed.js';
+export * from './schemas/index.js';
 
 // Constants
 export const MODALITIES = {

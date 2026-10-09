@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import type { StudioResponseRequest } from '@lofiaistudio/shared';
+import { studioResponseRequestSchema } from '@lofiaistudio/shared';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { runStudioResponse } from '../../responses.js';
@@ -20,14 +22,17 @@ export interface ResponsesRouterDeps {
 
 export function createResponsesRouter(deps: ResponsesRouterDeps): Router {
   const router = Router();
-  const { respond, fail } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody } = createApiRouteHelpers(router);
   const { adapterRegistry, cloudAdapterRegistry } = deps;
 
   router.post('/', async (req: Request, res: Response) => {
     try {
+      const body = parseBody(res, studioResponseRequestSchema, req.body);
+      if (!body) return;
+
       const response = await runStudioResponse(
         adapterRegistry,
-        req.body as import('@lofiaistudio/shared').StudioResponseRequest,
+        body as StudioResponseRequest,
         {},
         cloudAdapterRegistry
       );

@@ -2,6 +2,12 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioParams, RuntimeType } from '@lofiaistudio/shared';
+import {
+  audioSynthesizeRequestSchema,
+  audioTranscribeRequestSchema,
+  legacySttRequestSchema,
+  legacyTtsRequestSchema,
+} from '@lofiaistudio/shared';
 import { resolveAudioModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
 
@@ -50,19 +56,17 @@ async function audioModelNotFoundMessage(
 export function createAudioRouter(deps: AudioRouterDeps): Router {
   const router = Router();
   const { adapterRegistry } = deps;
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // Speech-to-text (transcription)
   router.post('/transcribe', async (req: Request, res: Response) => {
     try {
-      const { modelId, audioData, params } = req.body as {
-        modelId?: string;
-        audioData: string;
-        params: AudioParams;
-        runtime?: RuntimeType;
-      };
-
-      const runtime = (req.body as { runtime?: RuntimeType }).runtime;
+      const body = parseBody(res, audioTranscribeRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, audioData, params } = body;
+      // Validated as a provider id; the resolver narrows to the local runtimes it
+      // can actually serve and returns undefined for anything else.
+      const runtime = body.runtime as RuntimeType | undefined;
       const match = await resolveAudioModel(
         adapterRegistry,
         modelId,
@@ -92,7 +96,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       const result = await match.adapter.transcribe(
         match.model.id,
         audioData,
-        params,
+        params as AudioParams,
       );
       addActivity({
         type: 'runtime.audio.transcribed',
@@ -111,14 +115,10 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
   // Text-to-speech (synthesis)
   router.post('/synthesize', async (req: Request, res: Response) => {
     try {
-      const { modelId, text, params } = req.body as {
-        modelId?: string;
-        text: string;
-        params: AudioParams;
-        runtime?: RuntimeType;
-      };
-
-      const runtime = (req.body as { runtime?: RuntimeType }).runtime;
+      const body = parseBody(res, audioSynthesizeRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, text, params } = body;
+      const runtime = body.runtime as RuntimeType | undefined;
       const match = await resolveAudioModel(
         adapterRegistry,
         modelId,
@@ -148,7 +148,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       const result = await match.adapter.synthesize(
         match.model.id,
         text,
-        params,
+        params as AudioParams,
       );
       addActivity({
         type: 'runtime.audio.synthesized',
@@ -176,20 +176,14 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
  */
 export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
   const router = Router();
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
   const { adapterRegistry } = deps;
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // Legacy STT endpoint (JSON only — accepts base64 audio data)
   router.post('/stt', async (req: Request, res: Response) => {
     try {
-      const body = req.body as {
-        model?: string;
-        file?: string;
-        audio?: string;
-        modelId?: string;
-        audioData?: string;
-        language?: string;
-      };
+      const body = parseBody(res, legacySttRequestSchema, req.body);
+      if (!body) return;
       const modelId = body.model || body.modelId;
       const language = body.language || 'auto';
       let audioData = body.file || body.audio || body.audioData || '';
@@ -249,12 +243,9 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
   // Legacy TTS endpoint
   router.post('/tts', async (req: Request, res: Response) => {
     try {
-      const { text, model, modelId, speed } = req.body as {
-        text: string;
-        model?: string;
-        modelId?: string;
-        speed?: number;
-      };
+      const body = parseBody(res, legacyTtsRequestSchema, req.body);
+      if (!body) return;
+      const { text, model, modelId, speed } = body;
 
       const resolvedModelId = model || modelId;
 

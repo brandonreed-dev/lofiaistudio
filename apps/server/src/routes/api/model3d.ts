@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { comfyWorkflowImportRequestSchema, model3DImageTo3DRequestSchema, model3DTextTo3DRequestSchema } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { comfyWorkflowLibrary } from '../../services/comfyWorkflowLibrary.js';
@@ -21,7 +22,7 @@ export interface Model3DRouterDeps {
 
 export function createModel3DRouter(deps: Model3DRouterDeps): Router {
   const router = Router();
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
   const { adapterRegistry, loadShared } = deps;
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
@@ -38,7 +39,9 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
   // Import a workflow (API or UI format JSON) into the Studio-managed dir.
   router.post('/workflows', (req: Request, res: Response) => {
     try {
-      const { name, workflow } = req.body as { name?: string; workflow?: unknown };
+      const body = parseBody(res, comfyWorkflowImportRequestSchema, req.body);
+      if (!body) return;
+      const { name, workflow } = body;
       if (!workflow) {
         return fail(res, 'workflow (the ComfyUI workflow JSON) is required', 400);
       }
@@ -71,12 +74,9 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
   // Text-to-3D generation
   router.post('/text-to-3d', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, params } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt: string | null;
-        params: import('@lofiaistudio/shared').Model3DGenerationParams;
-      };
+      const body = parseBody(res, model3DTextTo3DRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, params } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
@@ -100,13 +100,9 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
   // Image-to-3D generation
   router.post('/image-to-3d', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, referenceImage, params } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt: string | null;
-        referenceImage: string;
-        params: import('@lofiaistudio/shared').Model3DGenerationParams;
-      };
+      const body = parseBody(res, model3DImageTo3DRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, referenceImage, params } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,

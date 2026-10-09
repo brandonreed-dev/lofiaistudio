@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { comfyWorkflowImportRequestSchema, videoImageToVideoRequestSchema, videoTextToVideoRequestSchema } from '@lofiaistudio/shared';
+import type { RuntimeType, VideoGenerationParams } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { comfyWorkflowLibrary } from '../../services/comfyWorkflowLibrary.js';
 import { resolveVideoModel } from './modelResolver.js';
@@ -25,7 +27,7 @@ export interface VideoRouterDeps {
 export function createVideoRouter(deps: VideoRouterDeps): Router {
   const router = Router();
   const { adapterRegistry } = deps;
-  const { respond, fail, addActivity } = createApiRouteHelpers(router);
+  const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
 
@@ -41,7 +43,9 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
   // Import a workflow (API or UI format JSON) into the Studio-managed dir.
   router.post('/workflows', (req: Request, res: Response) => {
     try {
-      const { name, workflow } = req.body as { name?: string; workflow?: unknown };
+      const body = parseBody(res, comfyWorkflowImportRequestSchema, req.body);
+      if (!body) return;
+      const { name, workflow } = body;
       if (!workflow) {
         return fail(res, 'workflow (the ComfyUI workflow JSON) is required', 400);
       }
@@ -74,15 +78,12 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
   // Text-to-video generation
   router.post('/text-to-video', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, params, runtime } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt?: string | null;
-        params: import('@lofiaistudio/shared').VideoGenerationParams;
-        runtime?: import('@lofiaistudio/shared').RuntimeType;
-      };
+      const body = parseBody(res, videoTextToVideoRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const match = await resolveVideoModel(adapterRegistry, modelId, runtime);
+      // Validated as a provider id; the resolver narrows to the local runtimes it can serve.
+      const match = await resolveVideoModel(adapterRegistry, modelId, runtime as RuntimeType | undefined);
       if (!match) {
         return fail(res, `Video model not found: ${modelId}`, 404);
       }
@@ -95,7 +96,7 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.textToVideo(modelId, prompt, params, negativePrompt ?? null);
+      const result = await match.adapter.textToVideo(modelId, prompt, params as VideoGenerationParams, negativePrompt ?? null);
       addActivity({
         type: 'runtime.video.completed',
         title: 'Video generation completed',
@@ -113,16 +114,12 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
   // Image-to-video generation
   router.post('/image-to-video', async (req: Request, res: Response) => {
     try {
-      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = req.body as {
-        modelId: string;
-        prompt: string;
-        negativePrompt?: string | null;
-        referenceImage: string;
-        params: import('@lofiaistudio/shared').VideoGenerationParams;
-        runtime?: import('@lofiaistudio/shared').RuntimeType;
-      };
+      const body = parseBody(res, videoImageToVideoRequestSchema, req.body);
+      if (!body) return;
+      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const match = await resolveVideoModel(adapterRegistry, modelId, runtime);
+      // Validated as a provider id; the resolver narrows to the local runtimes it can serve.
+      const match = await resolveVideoModel(adapterRegistry, modelId, runtime as RuntimeType | undefined);
       if (!match) {
         return fail(res, `Video model not found: ${modelId}`, 404);
       }
@@ -135,7 +132,7 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.imageToVideo(modelId, prompt, negativePrompt ?? null, referenceImage, params);
+      const result = await match.adapter.imageToVideo(modelId, prompt, negativePrompt ?? null, referenceImage, params as VideoGenerationParams);
       addActivity({
         type: 'runtime.video.completed',
         title: 'Image-to-video completed',
