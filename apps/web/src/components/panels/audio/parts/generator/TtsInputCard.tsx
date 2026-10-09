@@ -41,33 +41,27 @@ export function TtsInputCard() {
   };
 
   return (
-    <div className="orch-card" style={{ padding: 14 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 500 }}>Text to Synthesize</span>
-          <div style={{ display: 'flex', gap: 4 }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-[var(--text-2)]">Text to Synthesize</span>
+          <div className="flex gap-1">
             {promptTemplates.length > 0 && (
-              <div style={{ position: 'relative' }}>
-                <button className="orch-btn xs ghost" onClick={() => setShowTemplateMenu(!showTemplateMenu)}>
+              <div className="relative">
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowTemplateMenu(!showTemplateMenu)}>
                   <FolderOpen size={12} />Templates
                 </button>
                 {showTemplateMenu && (
-                  <div style={{
-                    position: 'absolute', top: '100%', right: 0, zIndex: 10, minWidth: 200,
-                    background: 'var(--bg-1)', border: '1px solid var(--border-c)', borderRadius: 8,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.2)', padding: 4,
-                  }}>
+                  <div className="absolute right-0 top-full z-10 min-w-[200px] rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
                     {promptTemplates.map((t) => (
                       <div
                         key={t.id}
-                        className="orch-row"
-                        style={{ padding: '6px 8px', fontSize: 13, cursor: 'pointer', borderRadius: 4 }}
+                        className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-[13px]"
                         onClick={() => { setText(t.text); setShowTemplateMenu(false); }}
                       >
-                        <span style={{ flex: 1 }}>{t.name}</span>
+                        <span className="flex-1">{t.name}</span>
                         <button
-                          className="orch-icon-btn"
-                          style={{ color: 'var(--text-3)', width: 20, height: 20 }}
+                          className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]"
                           onClick={(e) => { e.stopPropagation(); deletePromptTemplate(t.id); }}
                         >
                           <Trash2 size={12} />
@@ -78,7 +72,7 @@ export function TtsInputCard() {
                 )}
               </div>
             )}
-            <button className="orch-btn xs ghost" onClick={() => setShowSaveTemplate(true)} title="Save as template">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowSaveTemplate(true)} title="Save as template">
               <FileText size={12} />Save
             </button>
           </div>
@@ -87,32 +81,27 @@ export function TtsInputCard() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Enter text to convert to speech..."
-          style={{
-            width: '100%', resize: 'none', borderRadius: 8,
-            border: '1px solid var(--border-c)', background: 'var(--bg-2)',
-            padding: '8px 12px', fontSize: 13.5, color: 'var(--text-1)',
-            outline: 'none', minHeight: 60, lineHeight: 1.5,
-          }}
+          className="min-h-[60px] w-full resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
           rows={4}
           disabled={isProcessing}
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-[var(--text-2)]">
             {text.length} characters · Model: {activeTtsModel?.name || 'None'}
           </span>
         </div>
         {showSaveTemplate && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--border-c)', borderRadius: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Save as Template</span>
+          <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-c)] p-2.5">
+            <span className="text-xs font-semibold">Save as Template</span>
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               placeholder="Template name..."
               value={templateName}
               onChange={(e) => setTemplateName(e.target.value)}
             />
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button className="orch-btn primary" onClick={handleSaveTemplate}>Save</button>
-              <button className="orch-btn" onClick={() => setShowSaveTemplate(false)}>Cancel</button>
+            <div className="flex gap-1.5">
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSaveTemplate}>Save</button>
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowSaveTemplate(false)}>Cancel</button>
             </div>
           </div>
         )}

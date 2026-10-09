@@ -20,38 +20,37 @@ export function ResultList() {
   const count = results.length;
 
   return (
-    <div className="orch-card" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title">{mode === 'stt' ? <Mic size={14} /> : <Volume2 size={14} />}{mode === 'stt' ? 'Transcriptions' : 'Generated Audio'}</div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{count} result{count !== 1 ? 's' : ''}</span>
-          <button className="orch-btn xs ghost" onClick={mode === 'stt' ? clearTranscriptions : clearSyntheses} style={{ color: 'var(--red)' }}><Trash2 size={12} />Clear</button>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">{mode === 'stt' ? <Mic size={14} /> : <Volume2 size={14} />}{mode === 'stt' ? 'Transcriptions' : 'Generated Audio'}</div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-[var(--text-2)]">{count} result{count !== 1 ? 's' : ''}</span>
+          <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--red)] transition-colors hover:bg-[var(--bg-3)]" onClick={mode === 'stt' ? clearTranscriptions : clearSyntheses}><Trash2 size={12} />Clear</button>
         </div>
       </div>
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
+      <div className="flex-1 overflow-y-auto p-3">
         {count === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 40 }}>
-            {mode === 'stt' ? <Mic size={40} style={{ opacity: 0.3, marginBottom: 12 }} /> : <Volume2 size={40} style={{ opacity: 0.3, marginBottom: 12 }} />}
-            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
+          <div className="p-10 text-center text-[var(--text-2)]">
+            {mode === 'stt' ? <Mic size={40} className="mb-3 opacity-30" /> : <Volume2 size={40} className="mb-3 opacity-30" />}
+            <p className="mb-1 text-sm font-semibold">
               {mode === 'stt' ? 'No transcriptions yet' : 'No audio generated yet'}
             </p>
-            <p style={{ fontSize: 13 }}>
+            <p className="text-[13px]">
               {mode === 'stt' ? 'Upload or record audio and click Transcribe' : 'Enter text and click Synthesize Speech'}
             </p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
             {results.map((result) => (
               <div
                 key={result.data.id}
-                className="orch-row"
-                style={{ cursor: 'pointer', flexDirection: 'column', alignItems: 'stretch', padding: 12, borderRadius: 8, border: '1px solid var(--border-c)' }}
+                className="flex cursor-pointer flex-col items-stretch rounded-lg border border-[var(--border-c)] p-3"
                 onClick={() => setSelectedResult(result)}
               >
-                <p style={{ fontSize: 13, lineHeight: 1.4, marginBottom: 8, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{result.data.text}</p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-2)' }}>
+                <p className="mb-2 line-clamp-3 text-[13px] leading-[1.4]">{result.data.text}</p>
+                <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
                   <span>{result.data.duration.toFixed(1)}s</span>
-                  <div style={{ marginLeft: 'auto', display: 'flex', gap: 2 }}>
+                  <div className="ml-auto flex gap-0.5">
                     {result.type === 'synthesis' && (
                       <PlayButton audioUrl={result.data.audioUrl} id={result.data.id} />
                     )}

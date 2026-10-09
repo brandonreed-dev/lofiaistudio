@@ -109,15 +109,15 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   };
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title">Parameters</div>
-        <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}><X size={12} />Close</button>
       </div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={templates.length === 0}
@@ -141,7 +141,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
         />
         <Field label={isStt ? 'STT Model' : 'TTS Model'}>
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={visibleModels.some((model) => model.id === selectedModel) ? selectedModel || '' : ''}
             onChange={(e) => setSelectedModel(e.target.value || null)}
             disabled={visibleModels.length === 0}
@@ -157,7 +157,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           </select>
         </Field>
         {visibleModels.length === 0 && effectiveProvider && (
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <span className="text-[11px] text-[var(--text-3)]">
             {isTransformers
               ? `No ${isStt ? 'speech-to-text' : 'text-to-speech'} ONNX model is installed yet — download one in Models → Catalog → Audio and it shows up here.`
               : 'No models for this provider yet.'}
@@ -169,7 +169,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             hint="Where the ONNX sessions run. GPU uses the platform accelerator (DirectML / WebGPU / CUDA) and falls back to CPU when it is unavailable."
           >
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={params.device || 'cpu'}
               onChange={(e) => setParams({ device: e.target.value as AudioDevice })}
             >
@@ -182,7 +182,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
         {isStt ? (
           <>
             <Field label="Language" hint={isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined}>
-              <select className="orch-select" value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
+              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
                 <option value="auto">Auto Detect</option>
                 <option value="en">English</option>
                 <option value="es">Spanish</option>
@@ -197,14 +197,14 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               </select>
             </Field>
             {!isUnsloth && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="translate"
                   checked={params.translate || false}
                   onChange={(e) => setParams({ translate: e.target.checked })}
                 />
-                <label htmlFor="translate" style={{ fontSize: 12, color: 'var(--text-1)' }}>Translate to English</label>
+                <label htmlFor="translate" className="text-xs text-[var(--text-1)]">Translate to English</label>
               </div>
             )}
           </>
@@ -217,7 +217,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                     type="range" min="0.5" max="2" step="0.1"
                     value={params.speed || 1.0}
                     onChange={(e) => setParams({ speed: parseFloat(e.target.value) })}
-                    style={{ width: '100%' }}
+                    className="w-full"
                   />
                 </Field>
                 {!isTransformers && (
@@ -226,14 +226,14 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                       type="range" min="0.5" max="2" step="0.1"
                       value={params.pitch || 1.0}
                       onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
-                      style={{ width: '100%' }}
+                      className="w-full"
                     />
                   </Field>
                 )}
               </>
             )}
             {isUnsloth || isTransformers ? (
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              <span className="text-[11px] text-[var(--text-3)]">
                 {isUnsloth
                   ? 'Unsloth TTS always returns WAV and manages pacing internally.'
                   : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
@@ -241,7 +241,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             ) : (
               <Field label="Output Format">
                 <select
-                  className="orch-select"
+                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                   value={params.outputFormat || 'wav'}
                   onChange={(e) => setParams({ outputFormat: e.target.value as 'mp3' | 'wav' | 'ogg' })}
                 >
@@ -254,9 +254,8 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           </>
         )}
         <button
-          className="orch-btn primary"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
           onClick={() => setShowSaveTemplate(true)}
-          style={{ marginTop: 4 }}
         >
           <Save size={14} />Save Template
         </button>

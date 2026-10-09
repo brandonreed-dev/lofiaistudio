@@ -23,14 +23,14 @@ export function AudioGeneratorTab({ showParams, setShowParams, showSaveTemplate,
   const errorMessage = useAudioStore((s) => s.errorMessage);
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: showParams ? '1fr 280px' : '1fr', gap: 14 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_280px]' : ''}`}>
+      <div className="flex flex-col gap-3.5">
         <ModeToggle />
         {mode === 'stt' ? <SttInputCard /> : <TtsInputCard />}
         <ActionCard onTranscribe={onTranscribe} onSynthesize={onSynthesize} />
         {errorMessage && (
-          <div className="orch-card" style={{ padding: 12, border: '1px solid var(--red, #e74c3c)' }}>
-            <p style={{ fontSize: 13, color: 'var(--red, #e74c3c)' }}><strong>Error:</strong> {errorMessage}</p>
+          <div className="rounded-[10px] border border-[var(--red,#e74c3c)] bg-[var(--bg-1)] p-3">
+            <p className="text-[13px] text-[var(--red,#e74c3c)]"><strong>Error:</strong> {errorMessage}</p>
           </div>
         )}
         <ResultList />
