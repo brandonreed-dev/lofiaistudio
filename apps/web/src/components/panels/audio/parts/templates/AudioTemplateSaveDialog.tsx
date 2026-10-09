@@ -40,17 +40,14 @@ export function AudioTemplateSaveDialog({ open, onClose }: AudioTemplateSaveDial
   };
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 50, display: 'flex',
-      alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)',
-    }}>
-      <div className="orch-card" style={{ width: 360 }}>
-        <div className="orch-card-header">
-          <div className="orch-card-title">Save Template</div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Save Template</div>
         </div>
-        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="flex flex-col gap-3 p-4">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -59,15 +56,15 @@ export function AudioTemplateSaveDialog({ open, onClose }: AudioTemplateSaveDial
             onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
           />
           <textarea
-            className="orch-textarea"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Optional description..."
           />
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button className="orch-btn" onClick={onClose}>Cancel</button>
-            <button className="orch-btn primary" onClick={handleSave} disabled={!name.trim()}>Save</button>
+          <div className="flex justify-end gap-2">
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onClose}>Cancel</button>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSave} disabled={!name.trim()}>Save</button>
           </div>
         </div>
       </div>
