@@ -117,7 +117,7 @@ export function OAuthSignInSection({
         </div>
         <button
           type="button"
-          className="orch-btn ghost text-xs"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           onClick={() => {
             onSignOut();
             setState({ phase: 'idle' });
@@ -136,7 +136,7 @@ export function OAuthSignInSection({
         <div>
           <label className="block text-xs font-medium mb-1">Application (client) ID</label>
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             placeholder="00000000-0000-0000-0000-000000000000"
             value={clientId}
             disabled={disabled || state.phase === 'waiting'}
@@ -147,7 +147,7 @@ export function OAuthSignInSection({
         <div>
           <label className="block text-xs font-medium mb-1">Account type</label>
           <select
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={tenant}
             disabled={disabled || state.phase === 'waiting'}
             onChange={(event) => onTenantChange(event.target.value as EmailOAuthTenant)}
@@ -192,13 +192,13 @@ export function OAuthSignInSection({
       )}
 
       {state.phase === 'waiting' ? (
-        <button type="button" className="orch-btn text-xs" onClick={cancel}>
+        <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={cancel}>
           Cancel sign-in
         </button>
       ) : (
         <button
           type="button"
-          className="orch-btn primary text-xs"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           disabled={disabled || state.phase === 'starting' || !clientId.trim()}
           onClick={() => void begin()}
           data-testid="oauth-sign-in"

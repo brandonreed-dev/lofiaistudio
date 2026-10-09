@@ -195,7 +195,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
   };
 
   const handleSave = () => { void onSave(outgoingConfig, oauthSessionId); onClose(); };
-  const ic = 'orch-input';
+  const ic = 'w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors';
   const lb = 'block text-xs font-medium mb-1';
 
   return (
@@ -269,13 +269,13 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
             {signInOptions.length > 1 ? (
               <>
                 <label className={lb}>Sign-in method</label>
-                <div className="orch-segmented" data-testid="auth-mode">
+                <div className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5" data-testid="auth-mode">
                   {signInOptions.map((option) => (
                     <button
                       key={option.method}
                       type="button"
                       onClick={() => switchAuthMode(option.method)}
-                      className={authMode === option.method ? 'active' : ''}
+                      className={authMode === option.method ? 'cursor-pointer rounded bg-[var(--bg-4)] px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-0)] transition-colors' : 'cursor-pointer rounded px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-2)] transition-colors'}
                       aria-pressed={authMode === option.method}
                       data-testid={`auth-mode-${option.method}`}
                     >
@@ -454,15 +454,15 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
         )}
         <div className="flex items-center justify-between gap-3 p-4 border-t border-[var(--border-c)]">
           <div className="min-w-0">
-            <button onClick={testConnection} disabled={testing || !canTest} className="orch-btn ghost text-xs flex items-center gap-1">
+            <button onClick={testConnection} disabled={testing || !canTest} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] flex items-center gap-1">
               <RefreshCw size={12} className={testing ? 'spin' : ''} />
               {testing ? 'Testing...' : 'Test Connection'}
             </button>
             {blockedReason && <p className="text-[10px] text-amber-400 mt-1" data-testid="blocked-reason">{blockedReason}</p>}
           </div>
           <div className="flex gap-2 shrink-0">
-            <button onClick={onClose} className="orch-btn ghost text-xs">Cancel</button>
-            <button onClick={handleSave} disabled={!canSave} className="orch-btn primary text-xs">
+            <button onClick={onClose} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]">Cancel</button>
+            <button onClick={handleSave} disabled={!canSave} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]">
               {isEditing ? 'Save Changes' : 'Save Account'}
             </button>
           </div>

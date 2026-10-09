@@ -119,32 +119,32 @@ export function ComposeEmailModal({
         <div className="p-4 space-y-3">
           <div>
             <label className={lb}>From</label>
-            <select className="orch-input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>{account.label || account.email}</option>
               ))}
             </select>
           </div>
-          <div><label className={lb}>To</label><input className="orch-input" value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com, other@example.com" /></div>
+          <div><label className={lb}>To</label><input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com, other@example.com" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lb}>Cc</label><input className="orch-input" value={cc} onChange={(e) => setCc(e.target.value)} /></div>
-            <div><label className={lb}>Bcc</label><input className="orch-input" value={bcc} onChange={(e) => setBcc(e.target.value)} /></div>
+            <div><label className={lb}>Cc</label><input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={cc} onChange={(e) => setCc(e.target.value)} /></div>
+            <div><label className={lb}>Bcc</label><input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={bcc} onChange={(e) => setBcc(e.target.value)} /></div>
           </div>
-          <div><label className={lb}>Subject</label><input className="orch-input" value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
-          <div><label className={lb}>Message</label><textarea className="orch-textarea" rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></div>
-          <div><label className={lb}>Schedule</label><input className="orch-input" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} /></div>
+          <div><label className={lb}>Subject</label><input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
+          <div><label className={lb}>Message</label><textarea className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" rows={10} value={body} onChange={(e) => setBody(e.target.value)} /></div>
+          <div><label className={lb}>Schedule</label><input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} /></div>
         </div>
 
         {error && <div className="mx-4 mb-3 p-3 rounded text-xs bg-red-900/20 text-red-400">{error}</div>}
 
         <div className="flex items-center justify-between p-4 border-t border-[var(--border-c)]">
-          <button onClick={() => void submit('schedule')} disabled={sending || !scheduledAt} className="orch-btn ghost text-xs">
+          <button onClick={() => void submit('schedule')} disabled={sending || !scheduledAt} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]">
             <Clock size={12} />
             Schedule
           </button>
           <div className="flex gap-2">
-            <button onClick={onClose} className="orch-btn ghost text-xs">Cancel</button>
-            <button onClick={() => void submit('send')} disabled={sending} className="orch-btn primary text-xs">
+            <button onClick={onClose} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]">Cancel</button>
+            <button onClick={() => void submit('send')} disabled={sending} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]">
               <Send size={12} />
               {sending ? 'Sending...' : 'Send'}
             </button>

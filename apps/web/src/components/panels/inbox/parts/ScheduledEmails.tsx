@@ -45,27 +45,26 @@ export function ScheduledEmails({ onFeedback }: ScheduledEmailsProps) {
   };
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header" style={{ borderBottom: 'none' }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 px-4 py-3.5">
         <div
-          className="orch-card-title"
-          style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-3)' }}
+          className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-3)]"
         >
           Scheduled
         </div>
-        <span className="orch-chip blue">{pending.length}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{pending.length}</span>
       </div>
-      <div className="orch-list">
+      <div className="flex flex-col">
         {pending.slice(0, 5).map((email) => (
-          <div key={email.id} className="orch-row w-full">
+          <div key={email.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full">
             <Clock size={14} />
-            <div className="orch-row-main" style={{ minWidth: 0 }}>
-              <div className="orch-row-title">{email.composeRequest.subject || '(no subject)'}</div>
-              <div className="orch-row-sub">{describeScheduledEmail(email)}</div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold">{email.composeRequest.subject || '(no subject)'}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{describeScheduledEmail(email)}</div>
             </div>
             <button
               onClick={() => void reschedule(email.id, email.composeRequest.subject, email.scheduledAt)}
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               title="Reschedule"
             >
               <Pencil size={10} />
@@ -74,7 +73,7 @@ export function ScheduledEmails({ onFeedback }: ScheduledEmailsProps) {
               onClick={() => {
                 void cancelScheduledEmail(email.id).then(() => onFeedback('Scheduled email canceled'));
               }}
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               title="Cancel scheduled email"
             >
               <Trash2 size={10} />
