@@ -23,43 +23,42 @@ export function ResultsGallery({ onLoadImageConfig }: ResultsGalleryProps) {
   const visible = showStarsOnly ? images.filter((img) => isStarred(img.id)) : images;
 
   return (
-    <div className="orch-card" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title"><ImageIcon size={14} />Results</div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><ImageIcon size={14} />Results</div>
+        <div className="flex items-center gap-1.5">
           {images.some((img) => isStarred(img.id)) && (
-            <button className={`orch-btn xs${showStarsOnly ? '' : ' ghost'}`} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
+            <button className={showStarsOnly ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
           )}
           {images.length > 0 && (
             <>
-              <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{images.length} image{images.length !== 1 ? 's' : ''}</span>
-              <button className="orch-btn xs ghost" onClick={() => void batchDownloadImages(visible, pushToast)}><Download size={12} />Batch</button>
+              <span className="text-xs text-[var(--text-2)]">{images.length} image{images.length !== 1 ? 's' : ''}</span>
+              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void batchDownloadImages(visible, pushToast)}><Download size={12} />Batch</button>
             </>
           )}
         </div>
       </div>
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
+      <div className="flex-1 overflow-y-auto p-3">
         {visible.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 40 }}>
-            <ImageIcon size={40} style={{ opacity: 0.3, marginBottom: 12 }} />
-            <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No images generated yet</p>
-            <p style={{ fontSize: 13 }}>Enter a prompt and click Generate</p>
+          <div className="p-10 text-center text-[var(--text-2)]">
+            <ImageIcon size={40} className="mb-3 opacity-30" />
+            <p className="mb-1 text-sm font-semibold">No images generated yet</p>
+            <p className="text-[13px]">Enter a prompt and click Generate</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
             {visible.map((image) => (
               <div
                 key={image.id}
-                style={{ aspectRatio: '1', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border-c)', background: 'var(--bg-3)', cursor: 'pointer', position: 'relative' }}
+                className="relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-[var(--border-c)] bg-[var(--bg-3)]"
                 onClick={() => setSelectedImage(image)}
               >
-                <img src={image.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4 }}>
+                <img src={image.url} alt="" className="h-full w-full object-cover" />
+                <div className="absolute right-1.5 top-1.5 flex gap-1">
                   <StarButton id={image.id} />
                   <button
-                    className="orch-icon-btn"
+                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
                     onClick={(e) => { e.stopPropagation(); onLoadImageConfig(image); }}
                   >
                     <RotateCcw size={12} />
