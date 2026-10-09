@@ -49,24 +49,24 @@ export function AuthPage() {
 
   if (!initialized) {
     return (
-      <div className="orch-auth" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', background: 'var(--bg-1)' }}>
-        <Loader2 className="animate-spin" size={28} style={{ color: 'var(--text-3)' }} />
+      <div className="grid min-h-screen place-items-center bg-[var(--bg-1)]">
+        <Loader2 className="animate-spin text-[var(--text-3)]" size={28} />
       </div>
     );
   }
 
   return (
-    <div className="orch-auth" style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', background: 'var(--bg-1)', padding: 24 }}>
-      <div className="orch-card" style={{ width: '100%', maxWidth: 400, padding: 0 }}>
-        <div className="orch-card-header" style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}>
-          <div className="orch-logo" style={{ width: 34, height: 34 }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ width: 20, height: 20 }}>
+    <div className="grid min-h-screen place-items-center bg-[var(--bg-1)] p-6">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-full max-w-[400px] p-0">
+        <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border)] px-6 py-5">
+          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[0_0_18px_-4px_var(--accent-glow)]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-5 w-5">
               <path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
           </div>
-          <div style={{ marginTop: 12 }}>
-            <div className="orch-card-title" style={{ fontSize: 18 }}>LoFi AI Studio</div>
-            <div className="orch-row-sub" style={{ marginTop: 4 }}>
+          <div className="mt-3">
+            <div className="text-lg font-semibold">LoFi AI Studio</div>
+            <div className="mt-1 text-xs text-[var(--text-2)]">
               {effectiveMode === 'register'
                 ? 'Create the first account to secure this Studio'
                 : 'Sign in to access your Studio'}
@@ -101,18 +101,18 @@ function renderForm(props: AuthFormProps) {
   } = props;
 
   return (
-    <form className="orch-card-body" onSubmit={submit} style={{ padding: 24, display: 'grid', gap: 12 }}>
+    <form className="grid gap-3 p-6" onSubmit={submit}>
       {status && !status.enabled && (
-        <div className="orch-chip blue" style={{ justifySelf: 'start' }}>
+        <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] justify-self-start">
           Local-first: sign-in is off until you create an account
         </div>
       )}
 
       {effectiveMode === 'register' && (
-        <label style={{ display: 'grid', gap: 4 }}>
-          <span className="orch-row-sub" style={{ fontSize: 12 }}>Name</span>
+        <label className="grid gap-1">
+          <span className="text-xs text-[var(--text-2)]">Name</span>
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ada Lovelace"
@@ -122,10 +122,10 @@ function renderForm(props: AuthFormProps) {
         </label>
       )}
 
-      <label style={{ display: 'grid', gap: 4 }}>
-        <span className="orch-row-sub" style={{ fontSize: 12 }}>Email</span>
+      <label className="grid gap-1">
+        <span className="text-xs text-[var(--text-2)]">Email</span>
         <input
-          className="orch-input"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -135,10 +135,10 @@ function renderForm(props: AuthFormProps) {
         />
       </label>
 
-      <label style={{ display: 'grid', gap: 4 }}>
-        <span className="orch-row-sub" style={{ fontSize: 12 }}>Password</span>
+      <label className="grid gap-1">
+        <span className="text-xs text-[var(--text-2)]">Password</span>
         <input
-          className="orch-input"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -150,12 +150,12 @@ function renderForm(props: AuthFormProps) {
       </label>
 
       {error && (
-        <div style={{ fontSize: 13, color: 'var(--red)', background: 'var(--bg-3)', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border-c)' }}>
+        <div className="rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 text-[13px] text-[var(--red)]">
           {error}
         </div>
       )}
 
-      <button className="orch-btn primary" type="submit" disabled={submitting} style={{ marginTop: 4, justifyContent: 'center' }}>
+      <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1 justify-center" type="submit" disabled={submitting}>
         {submitting ? <Loader2 className="animate-spin" size={14} /> : effectiveMode === 'register' ? <UserPlus size={14} /> : <LogIn size={14} />}
         {effectiveMode === 'register' ? 'Create account' : 'Sign in'}
         {!submitting && <ArrowRight size={14} />}
@@ -164,16 +164,15 @@ function renderForm(props: AuthFormProps) {
       {canRegister && (
         <button
           type="button"
-          className="orch-btn ghost"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] justify-center"
           onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
-          style={{ justifyContent: 'center' }}
         >
           {mode === 'register' ? 'Already have an account? Sign in' : 'Create a new account'}
         </button>
       )}
 
       {!canRegister && (
-        <div className="orch-chip" style={{ justifySelf: 'center', marginTop: 4 }}>
+        <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold mt-1 justify-self-center">
           Registration is closed — ask an owner or admin to create your account
         </div>
       )}

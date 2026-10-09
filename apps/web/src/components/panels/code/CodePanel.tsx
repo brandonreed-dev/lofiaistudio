@@ -14,14 +14,14 @@ function EntryRow({ entry, cwd, onDir, onFile }: {
 }) {
   const Icon = entry.type === 'dir' ? (entry.name === cwd ? FolderOpen : Folder) : FileText;
   return (
-    <div className="orch-field-row" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px 4px 24px', cursor: 'pointer', fontSize: 13 }} onClick={() => (entry.type === 'dir' ? onDir() : onFile())} onDoubleClick={entry.type === 'dir' ? onDir : undefined} title={entry.path}>
+    <div className="flex cursor-pointer items-center gap-1.5 py-1 pl-6 pr-2 text-[13px]" onClick={() => (entry.type === 'dir' ? onDir() : onFile())} onDoubleClick={entry.type === 'dir' ? onDir : undefined} title={entry.path}>
       <Icon size={13} style={{ color: entry.type === 'dir' ? 'var(--amber)' : 'var(--text-2)' }} />
-      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.name}</span>
+      <span className="min-w-0 flex-1 truncate">{entry.name}</span>
       {entry.type === 'file' && entry.size != null && (
-        <span style={{ fontSize: 10, color: 'var(--text-3)' }}>{formatBytes(entry.size)}</span>
+        <span className="text-[10px] text-[var(--text-3)]">{formatBytes(entry.size)}</span>
       )}
       {entry.type === 'file' && (
-        <button className="orch-btn xs ghost" onClick={(e) => { e.stopPropagation(); onFile(); }} title="Open">
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={(e) => { e.stopPropagation(); onFile(); }} title="Open">
         <FileText size={11} />
         </button>
       )}
@@ -100,64 +100,64 @@ const handleCreate = async () => {
 };
 
 return (
-  <div className="orch-view">
-    <div className="orch-view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+  <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mb-[22px] flex items-center justify-between gap-4">
       <div>
-        <h1 className="orch-view-title">Code Editor</h1>
-        <p className="orch-view-subtitle">
+        <h1 className="text-[22px] font-bold tracking-[-0.015em]">Code Editor</h1>
+        <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
           {connected ? (root ?? 'Workspace') : 'Connecting to workspace…'}
         </p>
       </div>
-      <div className="orch-view-actions">
+      <div className="flex shrink-0 items-center gap-2">
         {connected && !creating && (
-          <button className="orch-btn" onClick={() => setCreating(true)}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setCreating(true)}>
             <FileInput size={14} />New File
           </button>
         )}
         {connected && creating && (
           <>
-          <input className="orch-input" style={{ width: 180 }} placeholder="name.ts" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => {
+          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[180px]" placeholder="name.ts" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => {
             if (e.key === 'Escape') { setCreating(false); setNewName(''); }
             if (e.key === 'Enter') void handleCreate();
           }} autoFocus />
-          <button className="orch-btn" onClick={() => void handleCreate()} disabled={!newName.trim()}>Create</button>
-          <button className="orch-btn xs ghost" onClick={() => { setCreating(false); setNewName(''); }}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => void handleCreate()} disabled={!newName.trim()}>Create</button>
+          <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => { setCreating(false); setNewName(''); }}>
             <X size={12} />
           </button>
           </>
         )}
         {hasDirty && (
-          <button className="orch-btn" onClick={() => void handleSaveAll()}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => void handleSaveAll()}>
             <Save size={14} />Save All
           </button>
         )}
-        <button className="orch-btn xs ghost" onClick={() => void loadWorkspace()}>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void loadWorkspace()}>
           <RefreshCw size={12} />
         </button>
       </div>
     </div>
     {lastError && !connected && (
       <EmptyState title="Workspace unavailable" subtitle={lastError} action={
-        <button className="orch-btn primary" onClick={() => void loadWorkspace()}>
+        <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => void loadWorkspace()}>
           Retry
         </button>
       } />
     )}
     {connected && (
-      <div className="orch-grid" style={{ gridTemplateColumns: '280px 1fr', gap: 14, height: 'calc(100vh - 150px)' }}>
+      <div className="grid h-[calc(100vh-150px)] grid-cols-[280px_1fr] gap-3.5">
         <aside>
-          <div className="orch-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <div className="orch-card-header" style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
-              <div className="orch-card-title">Files</div>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{cwd || '/'}</span>
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex h-full flex-col">
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border)] px-3 py-2">
+              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Files</div>
+              <span className="text-[11px] text-[var(--text-3)]">{cwd || '/'}</span>
             </div>
-            <div className="orch-card-body" style={{ flex: 1, overflow: 'auto', padding: 0 }}>
-              <div className="orch-field-row" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px 4px 24px', cursor: 'pointer', fontSize: 13 }} onClick={() => void setWorkspace('')} title="workspace">
-                <FolderOpen size={13} style={{ color: 'var(--amber)' }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>workspace</span>
+            <div className="flex-1 overflow-auto p-0">
+              <div className="flex cursor-pointer items-center gap-1.5 py-1 pl-6 pr-2 text-[13px]" onClick={() => void setWorkspace('')} title="workspace">
+                <FolderOpen size={13} className="text-[var(--amber)]" />
+                <span className="min-w-0 flex-1 truncate">workspace</span>
             </div>
             {entries.length === 0 ? (
-              <div style={{ padding: '16px 8px', fontSize: 12, color: 'var(--text-3)' }}>No files</div>
+              <div className="px-2 py-4 text-xs text-[var(--text-3)]">No files</div>
             ) : ( entries.map((entry) => (
               <EntryRow key={entry.path} entry={entry} cwd={cwd} onDir={() => void setWorkspace(entry.path)} onFile={() => void openFile(entry.path)} />
             ))
@@ -166,16 +166,16 @@ return (
           </div>
         </aside>
         <section>
-          <div className="orch-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex h-full flex-col">
             {activeBuffer ? (
               <>
-            <div className="orch-card-header" style={{padding: '4px 8px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 4, overflow: 'auto',}}>
+            <div className="flex items-center gap-1 overflow-auto border-b border-[var(--border)] px-2 py-1">
               {buffers.map((b) => (
-                <button key={b.id} className={`orch-btn xs ${b.id === activeBufferId ? 'primary' : 'ghost'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }} onClick={() => setActiveBuffer(b.id)} title={b.path}>
+                <button key={b.id} className={`inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs font-semibold transition-colors ${b.id === activeBufferId ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[0_0_14px_-4px_var(--accent-glow)] hover:bg-[#8c6cff]' : 'border-transparent bg-transparent text-[var(--text-0)] hover:bg-[var(--bg-3)]'}`} onClick={() => setActiveBuffer(b.id)} title={b.path}>
                   <FileText size={11} />
                   {b.name}
-                  {b.modified && <span style={{ color: 'var(--amber)' }}>●</span>}
-                  <X size={10} onClick={(e) => { e.stopPropagation(); closeBuffer(b.id); }} style={{ marginLeft: 2, color: 'var(--text-3)' }} />
+                  {b.modified && <span className="text-[var(--amber)]">●</span>}
+                  <X size={10} onClick={(e) => { e.stopPropagation(); closeBuffer(b.id); }} className="ml-0.5 text-[var(--text-3)]" />
                 </button>
               ))}
             </div>
@@ -188,28 +188,28 @@ return (
               onCursor={(line, column) => setCursor({ line, column })}
               onSave={() => void handleSaveActive()}
             />
-            <div className="orch-card-header" style={{padding: '4px 12px', fontSize: 11, color: 'var(--text-3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)',}}>
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border)] px-3 py-1 text-[11px] text-[var(--text-3)]">
               <span>
                 {languageLabelForPath(activeBuffer.path)}
                 {' · '}Ln {cursor.line}, Col {cursor.column}
                 {' · '}{activeBuffer.modified ? '● Unsaved' : 'Saved'}
                 {' · '}{formatBytes(activeBuffer.content.length)}
               </span>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <button className="orch-btn xs ghost" onClick={() => void handleDelete()} title="Delete file" style={{ color: 'var(--red)' }}>
+              <div className="flex items-center gap-1.5">
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]" onClick={() => void handleDelete()} title="Delete file">
                   <Trash2 size={11} />Delete
                 </button>
-                <button className="orch-btn xs ghost" onClick={() => void handleSaveActive()} disabled={!activeBuffer.modified}>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void handleSaveActive()} disabled={!activeBuffer.modified}>
                   <Save size={11} />Save
                 </button>
               </div>
             </div>
             </>
             ) : (
-              <div className="orch-card-body" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+              <div className="p-8 text-center text-[var(--text-2)]">
                 <FileText size={32} />
-                <div style={{ marginTop: 8, fontSize: 13 }}>No files open</div>
-                <div style={{ fontSize: 11 }}>Open a file from the explorer, or click "New File".</div>
+                <div className="mt-2 text-[13px]">No files open</div>
+                <div className="text-[11px]">Open a file from the explorer, or click "New File".</div>
               </div>
             )}
           </div>
