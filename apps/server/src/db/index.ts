@@ -1,17 +1,16 @@
 import { join } from 'path';
-import { homedir } from 'os';
-import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'fs';
-import type { Agent, Project as StudioProject, ChatSession, ChatMessage } from '@lofiaistudio/shared';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { createLoFiAIStudioProject, LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
+import { configDir, dbPath, ensureDir } from '../services/paths.js';
 
-// Get the config directory
-const CONFIG_DIR = process.env.LOFIAISTUDIO_CONFIG_DIR || join(homedir(), '.lofiaistudio');
-const DB_PATH = join(CONFIG_DIR, 'lofiaistudio.json');
+// Directory resolution lives in `services/paths.ts` (single source of truth).
+// Captured once at import time, as before, so every consumer of the exported
+// `CONFIG_DIR` sees a stable value for the process lifetime.
+const CONFIG_DIR = configDir();
+const DB_PATH = dbPath();
 
 // Ensure config directory exists
-if (!existsSync(CONFIG_DIR)) {
-  mkdirSync(CONFIG_DIR, { recursive: true });
-}
+ensureDir(CONFIG_DIR);
 
 // Simple JSON file-based storage
 interface Database {
@@ -280,7 +279,7 @@ function createDefaults() {
 }
 
 // In-memory database instance
-let db = loadDatabase();
+const db = loadDatabase();
 
 const DEFAULT_CAPABILITIES = {
   skillRead: false,
@@ -439,9 +438,7 @@ export function initializeDatabase(): void {
 
   // Ensure output directory exists
   const outputDir = defaultSettings.outputDir;
-  if (!existsSync(outputDir)) {
-    mkdirSync(outputDir, { recursive: true });
-  }
+  ensureDir(outputDir);
 
   console.log(`Database initialized at: ${DB_PATH}`);
 }

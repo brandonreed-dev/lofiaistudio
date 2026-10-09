@@ -1,5 +1,6 @@
-import { createHash } from 'crypto';
+import { createCipheriv, createHash, randomBytes } from 'crypto';
 import { describe, expect, it } from 'vitest';
+import { legacyEncryptSecret } from '../test-utils/legacyCipher.js';
 
 /**
  * Characterization tests for the cloud-key cipher.
@@ -12,8 +13,8 @@ import { describe, expect, it } from 'vitest';
  *  2. **Legacy readability** — every value already stored on disk was written
  *     with the pre-refactor XOR scheme, so `decrypt` must keep reading that
  *     format (Step 1 re-encrypts on read to the versioned `enc:v1:` format).
- *     `legacyEncrypt` below is a faithful copy of the old algorithm; if the
- *     migration contract ever breaks, the last test in this file fails.
+ *     `legacyEncryptSecret` in `test-utils/` is a faithful copy of the old
+ *     algorithm; if the migration contract ever breaks, that test fails.
  */
 
 const TEST_KEY = 'unit-test-encryption-key';
@@ -21,18 +22,7 @@ const TEST_KEY = 'unit-test-encryption-key';
 // The module captures CLOUD_ENCRYPTION_KEY at import time, so set it first.
 process.env.CLOUD_ENCRYPTION_KEY = TEST_KEY;
 
-const { encrypt, decrypt } = await import('./cloudKeys.js');
-
-/** Faithful reimplementation of the pre-Step-1 XOR obfuscation scheme. */
-function legacyEncrypt(text: string, key: string): string {
-  const iv = Buffer.alloc(16, 7); // any 16 bytes; the old scheme never used it
-  const keystream = createHash('sha256').update(key).digest().toString('hex');
-  let result = '';
-  for (let i = 0; i < text.length; i++) {
-    result += String.fromCharCode(text.charCodeAt(i) ^ keystream.charCodeAt(i % keystream.length));
-  }
-  return Buffer.from(`${iv.toString('hex')}:${Buffer.from(result).toString('base64')}`).toString('base64');
-}
+const { encrypt, decrypt, isLegacyCiphertext, migrateCiphertext } = await import('./cloudKeys.js');
 
 describe('cloudKeys', () => {
   it('round-trips a secret', () => {
@@ -68,11 +58,69 @@ describe('cloudKeys', () => {
   });
 
   it('still reads values written by the legacy XOR scheme (migration contract)', () => {
-    const legacyValue = legacyEncrypt('sk-legacy-value', TEST_KEY);
+    const legacyValue = legacyEncryptSecret('sk-legacy-value', TEST_KEY);
 
     // Sanity-check the fixture really is the old format: base64 of `hexIv:base64`.
     expect(Buffer.from(legacyValue, 'base64').toString()).toMatch(/^[0-9a-f]{32}:/);
 
     expect(decrypt(legacyValue)).toBe('sk-legacy-value');
+  });
+
+  describe('AES-256-GCM format (enc:v1)', () => {
+    it('writes the versioned enc:v1: format', () => {
+      const encoded = encrypt('sk-versioned');
+      expect(encoded.startsWith('enc:v1:')).toBe(true);
+      expect(encoded.slice('enc:v1:'.length).split('.')).toHaveLength(3);
+    });
+
+    it('detects tampering via the GCM auth tag', () => {
+      const encoded = encrypt('sk-tamper');
+      const body = encoded.slice('enc:v1:'.length);
+      const [iv, tag, data] = body.split('.');
+      const flipped = `${data.startsWith('A') ? 'B' : 'A'}${data.slice(1)}`;
+
+      expect(decrypt(`enc:v1:${iv}.${tag}.${flipped}`)).toBe('');
+    });
+
+    it('refuses a payload encrypted under a different key', () => {
+      const otherKey = createHash('sha256').update('a-different-key').digest();
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', otherKey, iv);
+      const ciphertext = Buffer.concat([cipher.update('sk-other-key', 'utf8'), cipher.final()]);
+      const payload = `enc:v1:${iv.toString('base64')}.${cipher.getAuthTag().toString('base64')}.${ciphertext.toString('base64')}`;
+
+      expect(decrypt(payload)).toBe('');
+    });
+
+    it('treats a truncated v1 payload as unreadable rather than throwing', () => {
+      expect(decrypt('enc:v1:')).toBe('');
+      expect(decrypt('enc:v1:onlyiv')).toBe('');
+      expect(decrypt('enc:v1:iv.tag')).toBe('');
+    });
+  });
+
+  describe('legacy detection and migration', () => {
+    it('classifies which values still need migrating', () => {
+      expect(isLegacyCiphertext(legacyEncryptSecret('sk-old', TEST_KEY))).toBe(true);
+      expect(isLegacyCiphertext(encrypt('sk-new'))).toBe(false);
+      expect(isLegacyCiphertext('')).toBe(false);
+    });
+
+    it('re-encrypts a legacy value into the versioned format', () => {
+      const migrated = migrateCiphertext(legacyEncryptSecret('sk-migrate-me', TEST_KEY));
+
+      expect(migrated.startsWith('enc:v1:')).toBe(true);
+      expect(decrypt(migrated)).toBe('sk-migrate-me');
+    });
+
+    it('leaves an already-versioned value untouched (idempotent)', () => {
+      const modern = encrypt('sk-modern');
+      expect(migrateCiphertext(modern)).toBe(modern);
+    });
+
+    it('never destroys a value it cannot read', () => {
+      expect(migrateCiphertext('not-a-valid-value')).toBe('not-a-valid-value');
+      expect(migrateCiphertext('')).toBe('');
+    });
   });
 });
