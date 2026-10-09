@@ -40,54 +40,47 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
   }, [query, performSearch]);
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 100, display: 'flex',
-      alignItems: 'flex-start', justifyContent: 'center', paddingTop: '15vh',
-      background: 'rgba(0,0,0,0.4)',
-    }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="orch-card" style={{ width: 560, maxHeight: '70vh', display: 'flex', flexDirection: 'column' }}
+    <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 pt-[15vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex max-h-[70vh] w-[560px] flex-col"
            onMouseDown={(e) => e.stopPropagation()}>
-        <div className="orch-card-header">
-          <div className="orch-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
             <Search size={14} />Search Conversations
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div className="flex items-center gap-1.5">
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-0)] outline-none transition-colors"
               value={scope}
               onChange={(e) => setScope(e.target.value as 'all' | 'current')}
-              style={{ fontSize: 11, padding: '2px 6px' }}
             >
               <option value="all">All sessions</option>
               <option value="current">Current session</option>
             </select>
-            <button className="orch-icon-btn" style={{ width: 22, height: 22 }} onClick={onClose}>✕</button>
+            <button className="relative flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}>✕</button>
           </div>
         </div>
-        <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border-c)' }}>
+        <div className="border-b border-[var(--border-c)] px-3 py-2">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search messages... (type to search)"
             autoFocus
-            style={{ width: '100%' }}
           />
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: 4 }}>
-          {loading && <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-2)', fontSize: 12 }}>Searching...</div>}
+        <div className="flex-1 overflow-y-auto p-1">
+          {loading && <div className="p-4 text-center text-xs text-[var(--text-2)]">Searching...</div>}
           {!loading && results.length === 0 && query && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)', fontSize: 12 }}>No messages found</div>
+            <div className="p-6 text-center text-xs text-[var(--text-2)]">No messages found</div>
           )}
           {results.map((r) => (
             <div
               key={r.id}
-              className="orch-row"
-              style={{ cursor: 'pointer', padding: '8px 10px', margin: '2px 0', borderRadius: 6 }}
+              className="my-0.5 flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-[var(--bg-2)]"
               onClick={() => onNavigate(r.sessionId, r.id)}
             >
-              <div className="orch-row-main">
-                <div className="orch-row-title" style={{ fontSize: 12 }}>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-xs font-semibold">
                   <span style={{
                     display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
                     background: r.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
@@ -95,23 +88,17 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
                   }} />
                   {r.role === 'user' ? 'You' : 'Assistant'}
                 </div>
-                <div className="orch-row-sub" style={{
-                  fontSize: 11, lineHeight: 1.4, marginTop: 2,
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                }}>
+                <div className="mt-0.5 truncate text-[11px] leading-[1.4] text-[var(--text-2)]">
                   {r.content}
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2 }}>
+                <div className="mt-0.5 text-[10px] text-[var(--text-3)]">
                   {new Date(r.timestamp).toLocaleString()}
                 </div>
               </div>
             </div>
           ))}
         </div>
-        <div style={{
-          padding: '6px 12px', borderTop: '1px solid var(--border-c)',
-          fontSize: 11, color: 'var(--text-3)', textAlign: 'center',
-        }}>
+        <div className="border-t border-[var(--border-c)] px-3 py-1.5 text-center text-[11px] text-[var(--text-3)]">
           Press Esc to close • Click a result to jump to it
         </div>
       </div>
