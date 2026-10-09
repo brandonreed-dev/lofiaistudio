@@ -4,7 +4,6 @@ import { api } from '@/lib/api';
 import type { Model } from '@lofiaistudio/shared';
 
 vi.mock('@/lib/api', () => ({ api: vi.fn() }));
-vi.mock('@/lib/services/downloadEvents', () => ({ initDownloadEvents: vi.fn() }));
 
 const mockApi = vi.mocked(api, true);
 
@@ -141,17 +140,4 @@ describe('modelStore (models used by chat and other panels)', () => {
     expect(useModelStore.getState().repoFilesLoading).toBeNull();
   });
 
-  it('deleteLocalModel deletes the weights from disk and refreshes the downloads list', async () => {
-    mockApi.mockResolvedValueOnce(true).mockResolvedValueOnce([]);
-
-    await useModelStore.getState().deleteLocalModel('audio', 'Xenova_whisper-tiny');
-
-    // Audio models are repo directories under ~/.lofiaistudio/models/audio/.
-    expect(mockApi).toHaveBeenNthCalledWith(
-      1,
-      '/api/models/local/audio/Xenova_whisper-tiny',
-      { method: 'DELETE' }
-    );
-    expect(mockApi).toHaveBeenNthCalledWith(2, '/api/models/downloads');
-  });
 });

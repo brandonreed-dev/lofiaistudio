@@ -4,16 +4,14 @@ import type {
   Model,
   CatalogModel,
   CatalogFile,
-  ModelDownloadJob,
-  StartDownloadRequest,
   CloudCatalogModel,
   CloudModelCatalogResponse,
   ProviderId,
+  ModelStatusServerEvent,
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { STORAGE_KEYS } from './shared/storageKeys';
-import { initDownloadEvents as initDownloadEventsService } from '@/lib/services/downloadEvents';
 
 const EMPTY_SELECTION: Record<Modality, string | null> = {
   text: null,
@@ -61,24 +59,16 @@ interface ModelState {
   cloudModelsLoading: ProviderId | null;
   fetchCloudModels: (provider: ProviderId, modality: Modality) => Promise<void>;
 
-  // Model catalog (HuggingFace) + downloads
+  // Model catalog (HuggingFace). The download list is server state — see
+  // `lib/queries/downloads.ts`.
   catalog: CatalogModel[];
   catalogLoading: boolean;
   catalogError: string | null;
   repoFiles: Record<string, CatalogFile[]>;
   repoFilesLoading: string | null;
-  downloads: ModelDownloadJob[];
-  downloadsLoading: boolean;
-
   searchCatalog: (query: string, modality?: Modality | 'all') => Promise<void>;
   /** Lists a repo's downloadable files and resolves with them (audio repos ship ONNX, not GGUF). */
   fetchRepoFiles: (repoId: string, modality?: Modality) => Promise<CatalogFile[]>;
-  fetchDownloads: () => Promise<void>;
-  startDownload: (request: StartDownloadRequest) => Promise<void>;
-  pauseDownload: (id: string) => Promise<void>;
-  resumeDownload: (id: string) => Promise<void>;
-  cancelDownload: (id: string) => Promise<void>;
-  deleteLocalModel: (modality: Modality, fileName: string) => Promise<void>;
   loadModel: (model: Model) => Promise<void>;
   unloadModel: (model: Model) => Promise<void>;
 }
@@ -90,14 +80,6 @@ interface ModelState {
  */
 export function repoFilesKey(modality: Modality | undefined, repoId: string): string {
   return `${modality ?? 'all'}:${repoId}`;
-}
-
-function upsertDownload(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelDownloadJob[] {
-  const index = jobs.findIndex((entry) => entry.id === job.id);
-  if (index === -1) return [job, ...jobs];
-  const next = [...jobs];
-  next[index] = job;
-  return next;
 }
 
 // ============================================
@@ -115,40 +97,39 @@ function upsertDownload(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelD
  * refetch reconciles with the server's listing (which carries richer status
  * metadata than the event frame).
  */
-export function initDownloadEvents(): void {
-  initDownloadEventsService(
-    (job) => {
-      useModelStore.setState((state) => ({ downloads: upsertDownload(state.downloads, job) }));
-    },
-    (event) => {
-      const { runtime, modelId, state: stateName } = event;
-      useModelStore.setState((state) => ({
-        models: {
-          ...state.models,
-          // Patch every modality that may contain this runtime/model pair
-          // (the event carries no modality).
-          ...Object.fromEntries(
-            (Object.keys(state.models) as Modality[]).map((modality) => [
-              modality,
-              state.models[modality].map((model) =>
-                model.runtime === runtime && model.id === modelId
-                  ? { ...model, status: stateName }
-                  : model,
-              ),
-            ]),
+/**
+ * Apply a `/ws` model-status frame to the model lists.
+ *
+ * The socket is wired in `lib/queries/downloads.ts`; this half stays here because the
+ * model lists are store state.
+ */
+export function applyModelStatusEvent(event: ModelStatusServerEvent['payload']): void {
+  const { runtime, modelId, state: stateName } = event;
+  useModelStore.setState((state) => ({
+    models: {
+      ...state.models,
+      // Patch every modality that may contain this runtime/model pair (the event
+      // carries no modality).
+      ...Object.fromEntries(
+        (Object.keys(state.models) as Modality[]).map((modality) => [
+          modality,
+          state.models[modality].map((model) =>
+            model.runtime === runtime && model.id === modelId
+              ? { ...model, status: stateName }
+              : model,
           ),
-        },
-      }));
-      if (stateName !== 'loading') {
-        // Reconcile with the server listing (it carries richer metadata than
-        // the event frame, e.g. resolved file sizes). Loads complete once, so
-        // no debounce is needed.
-        const { fetchModels } = useModelStore.getState();
-        void fetchModels('audio');
-        void fetchModels('text');
-      }
+        ]),
+      ),
     },
-  );
+  }));
+
+  if (stateName !== 'loading') {
+    // Reconcile with the server listing: it carries richer metadata than the event
+    // frame (e.g. resolved file sizes). Loads complete once, so no debounce is needed.
+    const { fetchModels } = useModelStore.getState();
+    void fetchModels('audio');
+    void fetchModels('text');
+  }
 }
 
 export const useModelStore = create<ModelState>((set, get) => ({
@@ -254,8 +235,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
   catalogError: null,
   repoFiles: {},
   repoFilesLoading: null,
-  downloads: [],
-  downloadsLoading: false,
 
   searchCatalog: async (query, modality) => {
     set({ catalogLoading: true, catalogError: null });
@@ -295,41 +274,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
       }));
       return [];
     }
-  },
-
-  fetchDownloads: async () => {
-    set({ downloadsLoading: true });
-    try {
-      const downloads = await api<ModelDownloadJob[]>('/api/models/downloads');
-      set({ downloads, downloadsLoading: false });
-    } catch {
-      set({ downloadsLoading: false });
-    }
-  },
-
-  startDownload: async (request) => {
-    const job = await api<ModelDownloadJob>('/api/models/downloads', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    });
-    set((state) => ({ downloads: upsertDownload(state.downloads, job) }));
-  },
-
-  pauseDownload: async (id) => {
-    await api(`/api/models/downloads/${id}/pause`, { method: 'POST' });
-  },
-
-  resumeDownload: async (id) => {
-    await api(`/api/models/downloads/${id}/resume`, { method: 'POST' });
-  },
-
-  cancelDownload: async (id) => {
-    await api(`/api/models/downloads/${id}/cancel`, { method: 'POST' });
-  },
-
-  deleteLocalModel: async (modality, fileName) => {
-    await api(`/api/models/local/${modality}/${encodeURIComponent(fileName)}`, { method: 'DELETE' });
-    await get().fetchDownloads();
   },
 
   loadModel: async (model) => {

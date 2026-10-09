@@ -2,7 +2,16 @@ import { EmptyState, PageHeader } from '@/components/ui/feedback';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, DownloadCloud, HardDrive, Pause, Play, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import { useModelStore, initDownloadEvents, repoFilesKey } from '@/stores';
+import { applyModelStatusEvent, useModelStore, repoFilesKey } from '@/stores';
+import {
+  initDownloadEvents,
+  useCancelDownload,
+  useDeleteLocalModel,
+  useDownloads,
+  usePauseDownload,
+  useResumeDownload,
+  useStartDownload,
+} from '@/lib/queries/downloads';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { CatalogFile, CatalogModel, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
 
@@ -86,16 +95,15 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedModel, setSelectedModel] = useState<Model | null>(null);
   const [panelError, setPanelError] = useState<string | null>(null);
-  const {
-    fetchDownloads, downloads, unloadModel, fetchModels,
-    deleteLocalModel, setSelectedModel: setAppModel,
-  } = useModelStore();
+  const { unloadModel, fetchModels, setSelectedModel: setAppModel } = useModelStore();
+  const { data: downloads = [] } = useDownloads();
+  const deleteLocalModel = useDeleteLocalModel();
   const dialog = useAppDialog();
 
   useEffect(() => {
-    void fetchDownloads();
-    initDownloadEvents();
-  }, [fetchDownloads]);
+    // The list itself comes from `useDownloads`; this only wires the live updates.
+    initDownloadEvents({ onModelStatus: applyModelStatusEvent });
+  }, []);
 
   const modalities = useMemo(() => ['all', ...new Set(allModels.map((m) => m.modality))], [allModels]);
   const runtimes = useMemo(() => ['all', ...new Set(allModels.map((m) => m.runtime))], [allModels]);
@@ -151,7 +159,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
     });
     if (!confirmed) return;
     try {
-      await deleteLocalModel(model.modality, model.id);
+      await deleteLocalModel.mutateAsync({ modality: model.modality, fileName: model.id });
       // Clear the app-wide selection so the refetch below auto-selects a model
       // that still exists instead of chat pointing at deleted weights.
       setAppModel(model.modality, null);
@@ -317,8 +325,9 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
 function CatalogTab() {
   const {
     catalog, catalogLoading, catalogError, searchCatalog,
-    repoFiles, repoFilesLoading, fetchRepoFiles, startDownload,
+    repoFiles, repoFilesLoading, fetchRepoFiles,
   } = useModelStore();
+  const startDownload = useStartDownload();
   const [query, setQuery] = useState('qwen');
   const [modality, setModality] = useState<'all' | Modality>('all');
   /** Cache key of the repo whose file list is expanded (see `repoFilesKey`). */
@@ -349,7 +358,7 @@ function CatalogTab() {
   const handleDownload = async (repo: { repoId: string; modality: Modality }, file: CatalogFile) => {
     setStarting(file.path);
     try {
-      await startDownload({
+      await startDownload.mutateAsync({
         source: 'huggingface',
         repoId: repo.repoId,
         fileId: file.path,
@@ -394,7 +403,7 @@ function CatalogTab() {
       // then show up in the Downloads tab with their own progress.
       const results = await Promise.allSettled(
         files.map((file) =>
-          startDownload({
+          startDownload.mutate({
             source: 'huggingface',
             repoId: repo.repoId,
             fileId: file.path,
@@ -425,7 +434,7 @@ function CatalogTab() {
     if (!tag) return;
     setOllamaPulling(true);
     try {
-      await startDownload({
+      await startDownload.mutateAsync({
         source: 'ollama-registry',
         repoId: tag,
         fileId: tag,
@@ -579,7 +588,11 @@ function CatalogTab() {
 // ============================================
 
 function DownloadsTab() {
-  const { downloads, pauseDownload, resumeDownload, cancelDownload, deleteLocalModel } = useModelStore();
+  const { data: downloads = [] } = useDownloads();
+  const pauseDownload = usePauseDownload();
+  const resumeDownload = useResumeDownload();
+  const cancelDownload = useCancelDownload();
+  const deleteLocalModel = useDeleteLocalModel();
   const ordered = [...downloads].sort((a, b) => {
     const active = (job: ModelDownloadJob) => (['queued', 'downloading', 'paused'].includes(job.status) ? 0 : 1);
     return active(a) - active(b) || (a.updatedAt < b.updatedAt ? 1 : -1);
@@ -618,18 +631,18 @@ function DownloadsTab() {
                 {job.error ?? job.repoId}
               </span>
               {job.status === 'downloading' && (
-                <button className="orch-btn ghost xs" onClick={() => void pauseDownload(job.id)}><Pause size={12} /> Pause</button>
+                <button className="orch-btn ghost xs" onClick={() => void pauseDownload.mutate(job.id)}><Pause size={12} /> Pause</button>
               )}
               {job.status === 'paused' && (
-                <button className="orch-btn primary xs" onClick={() => void resumeDownload(job.id)}><Play size={12} /> Resume</button>
+                <button className="orch-btn primary xs" onClick={() => void resumeDownload.mutate(job.id)}><Play size={12} /> Resume</button>
               )}
               {isActive && (
-                <button className="orch-btn ghost xs" onClick={() => void cancelDownload(job.id)}><X size={12} /> Cancel</button>
+                <button className="orch-btn ghost xs" onClick={() => void cancelDownload.mutate(job.id)}><X size={12} /> Cancel</button>
               )}
               {job.status === 'completed' && (
                 <button
                   className="orch-btn ghost xs"
-                  onClick={() => void deleteLocalModel(job.modality, job.fileName)}
+                  onClick={() => void deleteLocalModel.mutate({ modality: job.modality, fileName: job.fileName })}
                   title={`Delete ${job.fileName}`}
                 >
                   <Trash2 size={12} /> Delete

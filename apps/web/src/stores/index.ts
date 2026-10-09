@@ -6,7 +6,7 @@ export type { View } from '@/routes/viewTypes';
 export { VIEW_LABELS } from '@/routes/viewTypes';
 
 
-export { useModelStore, initDownloadEvents, repoFilesKey } from './modelStore';
+export { applyModelStatusEvent, useModelStore, repoFilesKey } from './modelStore';
 
 export { useChatStore } from './chatStore';
 

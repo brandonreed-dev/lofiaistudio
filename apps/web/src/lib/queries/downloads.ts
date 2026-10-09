@@ -1,0 +1,116 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  Modality,
+  ModelDownloadJob,
+  ModelStatusServerEvent,
+  StartDownloadRequest,
+} from '@lofiaistudio/shared';
+import { api } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
+import { initDownloadEvents as initDownloadEventsService } from '@/lib/services/downloadEvents';
+
+/**
+ * Model downloads: a server-owned list that the WebSocket keeps fresh.
+ *
+ * The store this replaced held `downloads` + `downloadsLoading` and patched them from
+ * three directions — a fetch, the `/ws` event stream, and mutation results — so every
+ * panel that wanted the list had to remember to call `fetchDownloads()` on mount. The
+ * list now lives in the query cache: `useDownloads()` reads it, the mutations write it,
+ * and the socket upserts into it. A component only has to render.
+ */
+
+export const downloadKeys = {
+  all: ['downloads'] as const,
+};
+
+/** The download list (`GET /api/models/downloads`). */
+export function useDownloads() {
+  return useQuery({
+    queryKey: downloadKeys.all,
+    queryFn: () => api<ModelDownloadJob[]>('/api/models/downloads'),
+  });
+}
+
+/** Add a job, or replace the existing one in place so its position does not jump. */
+function upsert(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelDownloadJob[] {
+  const index = jobs.findIndex((entry) => entry.id === job.id);
+  if (index === -1) return [job, ...jobs];
+  const next = [...jobs];
+  next[index] = job;
+  return next;
+}
+
+/** Push one job into the cached list. Also used by the `/ws` event stream. */
+export function applyDownloadEvent(job: ModelDownloadJob): void {
+  queryClient.setQueryData(downloadKeys.all, (jobs: ModelDownloadJob[] = []) => upsert(jobs, job));
+}
+
+/** Queue a download. The endpoint returns the job it created, so seed the cache with it. */
+export function useStartDownload() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: StartDownloadRequest) =>
+      api<ModelDownloadJob>('/api/models/downloads', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
+    onSuccess: (job) => {
+      client.setQueryData(downloadKeys.all, (jobs: ModelDownloadJob[] = []) => upsert(jobs, job));
+    },
+  });
+}
+
+/**
+ * Pause / resume / cancel.
+ *
+ * These endpoints answer without the updated job — the `/ws` frame carries it — so they
+ * invalidate instead of guessing at the new state.
+ */
+function useDownloadAction(action: 'pause' | 'resume' | 'cancel') {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/models/downloads/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: downloadKeys.all });
+    },
+  });
+}
+
+export function usePauseDownload() {
+  return useDownloadAction('pause');
+}
+
+export function useResumeDownload() {
+  return useDownloadAction('resume');
+}
+
+export function useCancelDownload() {
+  return useDownloadAction('cancel');
+}
+
+/** Delete a downloaded model from disk. Audio models are repo directories, hence the name. */
+export function useDeleteLocalModel() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ modality, fileName }: { modality: Modality; fileName: string }) =>
+      api(`/api/models/local/${modality}/${encodeURIComponent(fileName)}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: downloadKeys.all });
+    },
+  });
+}
+
+/**
+ * Subscribe the cache to the app's event stream.
+ *
+ * `onModelStatus` is passed through: model load/unload frames belong to the model lists,
+ * which the caller owns.
+ */
+export function initDownloadEvents(
+  options: { onModelStatus?: (event: ModelStatusServerEvent['payload']) => void } = {},
+): void {
+  initDownloadEventsService(applyDownloadEvent, options.onModelStatus);
+}

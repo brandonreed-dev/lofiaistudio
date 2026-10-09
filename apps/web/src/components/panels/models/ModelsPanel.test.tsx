@@ -28,26 +28,40 @@ const storeState = vi.hoisted(() => ({
   catalogError: null,
   repoFiles: {} as Record<string, CatalogFile[]>,
   repoFilesLoading: null,
-  downloads: [],
-  downloadsLoading: false,
   searchCatalog: vi.fn(),
   fetchRepoFiles: vi.fn(),
-  fetchDownloads: vi.fn(),
-  startDownload: vi.fn(),
-  pauseDownload: vi.fn(),
-  resumeDownload: vi.fn(),
-  cancelDownload: vi.fn(),
-  deleteLocalModel: vi.fn(),
   loadModel: vi.fn(),
   unloadModel: vi.fn(),
+}));
+
+/** Download list + actions, now hooks: the panel calls `mutate`/`mutateAsync`. */
+const downloadActions = vi.hoisted(() => ({
+  startDownload: { mutate: vi.fn(), mutateAsync: vi.fn(async () => ({})) },
+  pauseDownload: { mutate: vi.fn() },
+  resumeDownload: { mutate: vi.fn() },
+  cancelDownload: { mutate: vi.fn() },
+  deleteLocalModel: { mutate: vi.fn(), mutateAsync: vi.fn(async () => undefined) },
+  initDownloadEvents: vi.fn(),
+}));
+
+vi.mock('@/lib/queries/downloads', () => ({
+  useDownloads: () => ({ data: [] }),
+  initDownloadEvents: downloadActions.initDownloadEvents,
+  useStartDownload: () => downloadActions.startDownload,
+  usePauseDownload: () => downloadActions.pauseDownload,
+  useResumeDownload: () => downloadActions.resumeDownload,
+  useCancelDownload: () => downloadActions.cancelDownload,
+  useDeleteLocalModel: () => downloadActions.deleteLocalModel,
 }));
 
 vi.mock('@/stores', () => ({
   useModelStore: (selector: ((state: unknown) => unknown) | undefined) =>
     selector ? selector(storeState) : storeState,
-  initDownloadEvents: vi.fn(),
   // Mirrors `repoFilesKey` in the store: file lists are cached per modality +
   // repo, because audio repos hold ONNX assets while text repos hold GGUF ones.
+  // The socket's model-status half stays in the store; the panel hands it to the
+  // query layer's event wiring.
+  applyModelStatusEvent: vi.fn(),
   repoFilesKey: (modality: string | undefined, repoId: string) => `${modality ?? 'all'}:${repoId}`,
 }));
 
@@ -67,10 +81,10 @@ vi.mock('@/stores/orchestrationStore', () => ({
 }));
 
 const setSelectedModel = vi.mocked(storeState.setSelectedModel);
-const deleteLocalModel = vi.mocked(storeState.deleteLocalModel);
+const deleteLocalModel = downloadActions.deleteLocalModel;
 const fetchModels = vi.mocked(storeState.fetchModels);
 const fetchRepoFiles = vi.mocked(storeState.fetchRepoFiles);
-const startDownload = vi.mocked(storeState.startDownload);
+const startDownload = downloadActions.startDownload;
 const confirmDialog = vi.mocked(dialogHarness.confirm);
 const pushToast = vi.mocked(toastHarness.pushToast);
 
@@ -133,7 +147,10 @@ describe('ModelsPanel — deleting installed models from local storage', () => {
     await waitFor(() => {
       // The GGUF lives at ~/.lofiaistudio/models/text/<fileName>, so the file
       // name (the model id) is what the delete endpoint takes.
-      expect(deleteLocalModel).toHaveBeenCalledWith('text', 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
+      expect(deleteLocalModel.mutateAsync).toHaveBeenCalledWith({
+        modality: 'text',
+        fileName: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+      });
     });
     expect(confirmDialog).toHaveBeenCalled();
     // One 'text' fetch on mount, a second one to drop the deleted model.
@@ -150,11 +167,11 @@ describe('ModelsPanel — deleting installed models from local storage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(confirmDialog).toHaveBeenCalled());
-    expect(deleteLocalModel).not.toHaveBeenCalled();
+    expect(deleteLocalModel.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('surfaces delete failures so the user knows the file is still on disk', async () => {
-    deleteLocalModel.mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
+    deleteLocalModel.mutateAsync.mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
     render(<ModelsPanel />);
 
     fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
@@ -235,11 +252,11 @@ describe('ModelsPanel — catalog file browsing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
 
-    await waitFor(() => expect(startDownload).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(startDownload.mutate).toHaveBeenCalledTimes(2));
     expect(confirmDialog).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Download all files' })
     );
-    expect(startDownload).toHaveBeenCalledWith(
+    expect(startDownload.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ repoId: 'Xenova/whisper-tiny', fileId: 'onnx/encoder_model.onnx', modality: 'audio' })
     );
     expect(pushToast).toHaveBeenCalledWith('Queued 2 file(s) from Xenova/whisper-tiny');
@@ -257,7 +274,7 @@ describe('ModelsPanel — catalog file browsing', () => {
 
     await waitFor(() => expect(fetchRepoFiles).toHaveBeenCalledWith('Xenova/whisper-tiny', 'audio'));
     await waitFor(() => {
-      expect(startDownload).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'onnx/model.onnx' }));
+      expect(startDownload.mutate).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'onnx/model.onnx' }));
     });
   });
 
@@ -273,7 +290,8 @@ describe('ModelsPanel — catalog file browsing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
 
     await waitFor(() => expect(confirmDialog).toHaveBeenCalled());
-    expect(startDownload).not.toHaveBeenCalled();
+    expect(startDownload.mutate).not.toHaveBeenCalled();
+    expect(startDownload.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('reports a repo with nothing to download instead of queueing', async () => {
@@ -287,6 +305,7 @@ describe('ModelsPanel — catalog file browsing', () => {
     await waitFor(() =>
       expect(pushToast).toHaveBeenCalledWith('No downloadable files found in Xenova/whisper-tiny')
     );
-    expect(startDownload).not.toHaveBeenCalled();
+    expect(startDownload.mutate).not.toHaveBeenCalled();
+    expect(startDownload.mutateAsync).not.toHaveBeenCalled();
   });
 });
