@@ -15,7 +15,7 @@ export function ModelSelectCard() {
   return (
     <Field label="Video Model">
       <select
-        className="orch-select"
+        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
         value={providerModels.some((m) => m.id === selectedModelId) ? selectedModelId ?? '' : ''}
         disabled={!effectiveProvider}
         onChange={(e) => {
@@ -37,7 +37,7 @@ export function ModelSelectCard() {
         ))}
       </select>
       {effectiveProvider && providerModels.length === 0 && (
-        <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+        <span className="text-xs text-[var(--text-2)]">
           No video models for this provider yet — load a diffusion model in the runtime (or pick another provider).
         </span>
       )}

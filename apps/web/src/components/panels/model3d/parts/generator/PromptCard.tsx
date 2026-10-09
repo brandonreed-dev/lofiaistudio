@@ -12,7 +12,7 @@ export function PromptCard() {
     <>
       <Field label="Prompt">
         <textarea
-          className="orch-textarea"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           rows={3}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -21,7 +21,7 @@ export function PromptCard() {
       </Field>
       <Field label="Negative Prompt">
         <textarea
-          className="orch-textarea"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           rows={2}
           value={negativePrompt}
           onChange={(e) => setNegativePrompt(e.target.value)}

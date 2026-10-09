@@ -11,7 +11,7 @@ export function ModelSelectCard() {
   return (
     <Field label="3D Model">
       <select
-        className="orch-input"
+        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
         value={selectedModelId ?? ''}
         onChange={(e) => setSelectedModel('3d', e.target.value || null)}
       >
@@ -21,7 +21,7 @@ export function ModelSelectCard() {
         ))}
       </select>
       {model3DList.length === 0 && (
-        <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+        <span className="text-xs text-[var(--text-2)]">
           No 3D models detected. Install a 3D generation custom node pack (e.g. Trellis, Hunyuan3D) in ComfyUI.
         </span>
       )}

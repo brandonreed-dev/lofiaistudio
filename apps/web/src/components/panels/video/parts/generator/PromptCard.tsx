@@ -10,14 +10,14 @@ export function PromptCard() {
   const isGenerating = useVideoStore((s) => s.isGenerating);
 
   return (
-    <div className="orch-card" style={{ padding: 14 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
+      <div className="flex flex-col gap-2.5">
         <Field label="Prompt">
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe the video..."
-            style={{ width: '100%', resize: 'none', borderRadius: 8, border: '1px solid var(--border-c)', background: 'var(--bg-2)', padding: '8px 12px', fontSize: 13.5, color: 'var(--text-1)', outline: 'none', minHeight: 60, lineHeight: 1.5 }}
+            className="min-h-[60px] w-full resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
             rows={3}
             disabled={isGenerating}
           />
@@ -27,7 +27,7 @@ export function PromptCard() {
             value={negativePrompt}
             onChange={(e) => setNegativePrompt(e.target.value)}
             placeholder="What to avoid..."
-            style={{ width: '100%', resize: 'none', borderRadius: 8, border: '1px solid var(--border-c)', background: 'var(--bg-2)', padding: '8px 12px', fontSize: 13.5, color: 'var(--text-1)', outline: 'none', minHeight: 40, lineHeight: 1.5 }}
+            className="min-h-[40px] w-full resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
             rows={2}
             disabled={isGenerating}
           />

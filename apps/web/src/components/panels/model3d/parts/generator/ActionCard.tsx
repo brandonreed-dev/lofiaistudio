@@ -33,12 +33,12 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
   }, [isGenerating]);
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+    <div className="flex items-center justify-between">
+      <span className="text-xs text-[var(--text-2)]">
         {selectedName} &middot; {executionMode}
       </span>
       <button
-        className="orch-btn primary"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
         onClick={onGenerate}
         disabled={!prompt.trim() || isGenerating || !selectedModelId}
       >
