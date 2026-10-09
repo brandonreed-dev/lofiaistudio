@@ -168,8 +168,14 @@ own origins) to defeat DNS rebinding and cross-site requests. Outbound HTTP skil
 go through an SSRF guard that refuses loopback, private, link-local and metadata
 addresses, including on redirects.
 
+A packaged build (Electron) cannot inline a per-launch token, so it must set
+`window.__LOFI_TRANSPORT_TOKEN__` before the app's first request — `lib/transportToken.ts`
+prefers that over anything baked in at build time.
+
 Relevant variables (all optional; see `.env.example`):
-- `LOFIAISTUDIO_LAUNCH_TOKEN` — pin the token (otherwise one is generated per launch)
+- `LOFIAISTUDIO_LAUNCH_TOKEN` — pin the API token (otherwise one is generated per launch)
+- `VITE_LOFI_TRANSPORT_TOKEN` — the same value for the browser bundle; `npm run dev`
+  sets both. Start the server and web dev server by hand and you must set both.
 - `LOFIAISTUDIO_LAN=1` — bind `0.0.0.0` and relax the host/origin allowlists, leaving
   the token as the only boundary. Only on a network you trust.
 - `LOFIAISTUDIO_ALLOWED_HOSTS` — extra hostnames accepted in `Host`, comma separated

@@ -38,6 +38,25 @@ describe('transport token in the browser', () => {
     expect(getTransportToken()).toBe('runtime-token');
   });
 
+  /**
+   * The token reaches the browser through `import.meta.env`, not a Vite `define`d
+   * global: `define` does not substitute an identifier the module itself declares,
+   * which is how the browser once ended up sending no token at all and every panel
+   * failed with "Missing or invalid launch token". This pins the mechanism.
+   */
+  it('falls back to the Vite-inlined VITE_LOFI_TRANSPORT_TOKEN', () => {
+    vi.stubEnv('VITE_LOFI_TRANSPORT_TOKEN', 'build-token');
+    try {
+      expect(getTransportToken()).toBe('build-token');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('returns null when neither source is configured', () => {
+    expect(getTransportToken()).toBeNull();
+  });
+
   it('adds the token to same-origin API requests', async () => {
     (window as { __LOFI_TRANSPORT_TOKEN__?: string }).__LOFI_TRANSPORT_TOKEN__ = 'runtime-token';
 

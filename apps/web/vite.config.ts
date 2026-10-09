@@ -4,13 +4,6 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
-  // The launcher's transport token is inlined for the browser here. Electron sets
-  // `window.__LOFI_TRANSPORT_TOKEN__` at runtime instead; `lib/transportToken.ts`
-  // prefers that when present. Empty when unset (a bare `npm run dev:web` against a
-  // server started by hand), which simply means no token is sent.
-  define: {
-    __LOFI_TRANSPORT_TOKEN__: JSON.stringify(process.env.LOFIAISTUDIO_LAUNCH_TOKEN ?? ''),
-  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
