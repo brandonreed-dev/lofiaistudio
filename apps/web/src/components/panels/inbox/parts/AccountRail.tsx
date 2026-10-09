@@ -32,26 +32,25 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
   const allUnread = summary ? summary.totalUnread : unreadCount(loadedMessages);
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
         <div
-          className="orch-card-title"
-          style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-3)' }}
+          className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-3)]"
         >
           Email Accounts
         </div>
-        <button onClick={() => onEditAccount(null)} className="orch-btn xs ghost" title="Add account">
+        <button onClick={() => onEditAccount(null)} className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" title="Add account">
           <Plus size={12} />
         </button>
       </div>
-      <div className="orch-list">
+      <div className="flex flex-col">
         <button
           onClick={() => setSelectedAccount(null)}
-          className={`orch-row w-full${selectedAccountId === null ? ' active' : ''}`}
+          className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full${selectedAccountId === null ? ' bg-[var(--bg-2)]' : ''}`}
         >
           <Mail size={14} />
-          <div className="orch-row-main">All</div>
-          {allUnread > 0 && <span className="orch-chip blue">{allUnread}</span>}
+          <div className="min-w-0 flex-1">All</div>
+          {allUnread > 0 && <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{allUnread}</span>}
         </button>
         {emailAccounts.map((account) => {
           const status = syncStatus[account.id];
@@ -64,29 +63,27 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
               onClick={() => setSelectedAccount(account.id)}
               title={statusMeta.title}
               data-tone={statusMeta.tone}
-              className={`orch-row w-full${selectedAccountId === account.id ? ' active' : ''}`}
+              className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full${selectedAccountId === account.id ? ' bg-[var(--bg-2)]' : ''}`}
             >
               <span className="h-2 w-2 rounded-full shrink-0" style={{ background: statusMeta.dotColor }} />
-              <div className="orch-row-main" style={{ flex: 1 }}>
-                <div className="orch-row-title">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                   {account.label || account.email}
-                  {unread > 0 && <span className="orch-chip blue">{unread}</span>}
+                  {unread > 0 && <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{unread}</span>}
                   {watch?.phase === 'watching' && (
                     <span
-                      className="orch-chip green"
+                      className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-[5px] text-[9px] font-semibold text-[var(--green)]"
                       data-testid="watch-live"
                       title={`Live: watching ${watch.mailbox ?? 'INBOX'}${watch.lastMailAt ? ` — last mail ${new Date(watch.lastMailAt).toLocaleTimeString()}` : ''}`}
-                      style={{ fontSize: 9, height: 14, padding: '0 5px' }}
                     >
                       Live
                     </span>
                   )}
                   {watch?.phase === 'retrying' && (
                     <span
-                      className="orch-chip amber"
+                      className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-[5px] text-[9px] font-semibold text-[var(--amber)]"
                       data-testid="watch-retrying"
                       title={`Live updates reconnecting (attempt ${watch.attempts})${watch.lastError ? `: ${watch.lastError}` : ''}`}
-                      style={{ fontSize: 9, height: 14, padding: '0 5px' }}
                     >
                       Reconnecting
                     </span>
@@ -100,7 +97,7 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
                   void syncAccount(account.id);
                 }}
                 disabled={status?.syncing}
-                className="orch-btn xs ghost"
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title="Sync"
               >
                 <RefreshCw size={10} className={status?.syncing ? 'spin' : ''} />
@@ -110,7 +107,7 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
                   event.stopPropagation();
                   onEditAccount(account);
                 }}
-                className="orch-btn xs ghost"
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title={account.status === 'needs_auth' ? 'Sign in again' : 'Edit account'}
               >
                 <Pencil size={10} />
@@ -120,7 +117,7 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
                   event.stopPropagation();
                   onDeleteAccount(account);
                 }}
-                className="orch-btn xs ghost"
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title="Remove"
               >
                 <Trash2 size={10} className="text-red-400" />

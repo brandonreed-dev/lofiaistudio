@@ -34,18 +34,17 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
   }, [messages, searchQuery, selectedAccountId]);
 
   return (
-    <div className="orch-card">
-      <div className="orch-filter" style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-c)' }}>
-        <Search size={14} style={{ marginRight: 6 }} />
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="mb-3.5 flex items-center gap-2 border-b border-[var(--border-c)] px-4 py-2">
+        <Search size={14} className="mr-1.5" />
         <input
-          className="orch-input"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
           placeholder="Search messages..."
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          style={{ flex: 1 }}
         />
       </div>
-      <div className="orch-list orch-inbox-messages">
+      <div className="flex max-h-[min(60vh,620px)] flex-col overflow-y-auto">
         {isLoading ? (
           <LoadingState />
         ) : visible.length === 0 ? (
@@ -59,24 +58,24 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
               <div
                 key={message.id}
                 onClick={() => onSelect(message)}
-                className={`orch-row${selectedMessageId === message.id ? ' active' : ''}${!message.read ? ' unread' : ''}`}
+                className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${selectedMessageId === message.id ? ' bg-[var(--bg-2)]' : ''}${!message.read ? ' font-semibold' : ''}`}
               >
-                <div className="orch-row-icon">
-                  <span className="w-2 h-2 rounded-full" style={{ background: meta.color }} />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+                  <span data-testid="provider-dot" className="w-2 h-2 rounded-full" style={{ background: meta.color }} />
                 </div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">{message.from}</div>
-                  <div className="orch-row-sub">{message.subject}</div>
-                  <div className="orch-row-sub" style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">{message.from}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{message.subject}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
                     {message.snippet ?? message.body}
-                    <span style={{ float: 'right', fontSize: 10, color: 'var(--text-3)' }}>
+                    <span className="float-right text-[10px] text-[var(--text-3)]">
                       {new Date(message.createdAt).toLocaleString()}
                     </span>
                   </div>
                   {tags.length > 0 && (
-                    <div style={{ marginTop: 4 }}>
+                    <div className="mt-1">
                       {tags.map((tag) => (
-                        <span key={tag} className="orch-chip blue" style={{ fontSize: 10, height: '16px', padding: '0 6px' }}>
+                        <span key={tag} className="inline-flex h-4 items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-1.5 text-[10px] font-semibold text-[var(--blue)]">
                           {tag}
                         </span>
                       ))}

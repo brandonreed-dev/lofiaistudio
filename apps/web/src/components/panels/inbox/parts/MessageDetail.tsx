@@ -107,45 +107,45 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
   };
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title">{message ? message.subject : 'No message selected'}</div>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">{message ? message.subject : 'No message selected'}</div>
         {message && (
           <div className="flex gap-1">
-            <button className="orch-btn xs ghost" onClick={() => onReply(message)} title="Reply">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => onReply(message)} title="Reply">
               <Reply size={14} />
             </button>
             <button
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void markRead(message.id, !message.read)}
               title={message.read ? 'Mark unread' : 'Mark read'}
             >
               {message.read ? <Mail size={14} /> : <MailOpen size={14} />}
             </button>
             <button
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void toggleStar(message.id, !message.starred)}
               title={message.starred ? 'Unstar' : 'Star'}
             >
               <Star size={14} className={message.starred ? 'text-yellow-400' : ''} />
             </button>
-            <button className="orch-btn xs ghost" onClick={() => void moveMessage(message.id, 'archive')} title="Archive">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void moveMessage(message.id, 'archive')} title="Archive">
               <Archive size={14} />
             </button>
-            <button className="orch-btn xs ghost" onClick={() => void moveMessage(message.id, 'trash')} title="Trash">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void moveMessage(message.id, 'trash')} title="Trash">
               <Trash2 size={14} className="text-red-400" />
             </button>
-            <button className="orch-btn xs ghost" onClick={() => void summarize(message)} title="AI Summarize">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void summarize(message)} title="AI Summarize">
               <Brain size={14} />
             </button>
-            <button className="orch-btn xs ghost" onClick={() => void smartReplies(message)} title="AI Smart Replies">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void smartReplies(message)} title="AI Smart Replies">
               <Lightbulb size={14} />
             </button>
-            <button className="orch-btn xs ghost" onClick={() => void translate(message)} title="AI Translate">
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void translate(message)} title="AI Translate">
               <Bot size={14} />
             </button>
             <button
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void classify(message)}
               disabled={busy}
               title="AI Tag this message"
@@ -155,7 +155,7 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
           </div>
         )}
       </div>
-      <div className="orch-card-body">
+      <div className="p-4">
         {message ? (
           <MessagePreview
             message={message}
@@ -164,8 +164,8 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
             parseThread={parseThread}
           />
         ) : (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
-            <Mail size={32} style={{ opacity: 0.2, marginBottom: 12 }} />
+          <div className="p-8 text-center text-[var(--text-2)]">
+            <Mail size={32} className="mb-3 opacity-20" />
             <p>Select a message to preview</p>
           </div>
         )}

@@ -359,7 +359,7 @@ describe('message list', () => {
     expect(screen.getByText('Alice <alice@example.com>')).toBeTruthy();
     expect(screen.getByText('Quarterly report')).toBeTruthy();
 
-    const dot = document.querySelector('.orch-row-icon span') as HTMLElement | null;
+    const dot = screen.getByTestId('provider-dot');
     expect(dot).not.toBeNull();
     expect(dot?.getAttribute('style')).toMatch(/0f6cbd|rgb\(15,\s*108,\s*189\)/);
   });
