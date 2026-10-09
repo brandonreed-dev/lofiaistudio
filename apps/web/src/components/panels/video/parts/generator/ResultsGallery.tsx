@@ -34,19 +34,17 @@ export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
               >
                 <video src={video.url} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
                 <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4 }}>
-                  <StarButton id={video.id} className="orch-icon-btn" />
+                  <StarButton id={video.id} className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors" />
                   <button
-                    className="orch-icon-btn"
+                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
                     onClick={(e) => { e.stopPropagation(); onLoadVideoConfig(video); }}
                   >
                     <RotateCcw size={12} />
                   </button>
                   <button
-                    className="orch-icon-btn"
+                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Download video"
-                    style={{ width: 24, height: 24, background: 'rgba(0,0,0,0.5)', color: '#fff' }}
                     onClick={(e) => { e.stopPropagation(); downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`); }}
                   >
                     <Download size={12} />

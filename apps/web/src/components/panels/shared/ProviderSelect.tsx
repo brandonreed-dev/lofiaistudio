@@ -49,7 +49,7 @@ export function ProviderSelect({
   return (
     <Field label={label}>
       <select
-        className="orch-select"
+        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
         value={value ?? ''}
         onChange={(e) => onChange((e.target.value || null) as ProviderId | null)}
         disabled={providersLoading && providers.length === 0}
@@ -64,8 +64,8 @@ export function ProviderSelect({
         ))}
       </select>
       {active && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-3)' }}>
-          <span className={`orch-chip ${active.connected ? 'green' : 'amber'}`}>
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
+          <span className={active.connected ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'}>
             {active.connected ? 'Connected' : 'Offline'}
           </span>
           {active.endpoint}

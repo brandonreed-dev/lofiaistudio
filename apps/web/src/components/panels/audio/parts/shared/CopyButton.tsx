@@ -22,18 +22,18 @@ export function CopyButton({ text, id, variant = 'icon' }: CopyButtonProps) {
   }, [text, id]);
 
   const copied = copiedId === id;
-  const icon = copied ? <Check size={12} style={{ color: 'var(--green)' }} /> : <Copy size={12} />;
+  const icon = copied ? <Check size={14} className="text-[var(--green)]" /> : <Copy size={14} />;
 
   if (variant === 'button') {
     return (
-      <button className="orch-btn xs" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
+      <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
         {icon} Copy
       </button>
     );
   }
 
   return (
-    <button className="orch-icon-btn" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
+    <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
       {icon}
     </button>
   );

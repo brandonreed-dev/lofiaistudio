@@ -21,7 +21,7 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
     <div className="orch-card" style={{ height: 'fit-content' }}>
       <div className="orch-card-header">
         <div className="orch-card-title">Model Detail</div>
-        {onClose && <button className="orch-btn xs ghost" onClick={onClose}><X size={12} />Close</button>}
+        {onClose && <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}><X size={14} />Close</button>}
       </div>
       <div style={{ padding: 12 }}>
         {viewable ? (
@@ -71,19 +71,19 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
             download
             target="_blank"
             rel="noreferrer"
-            className="orch-btn primary"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
             style={{ flex: 1 }}
           >
             <FileDown size={14} />Download
           </a>
-          <StarButton id={model.id} className="orch-btn" size={14} />
+          <StarButton id={model.id} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" size={14} />
           {onLoadConfig && (
-            <button className="orch-btn" onClick={onLoadConfig} title="Load config into generator">
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onLoadConfig} title="Load config into generator">
               <SlidersHorizontal size={14} />
             </button>
           )}
           {onRemove && (
-            <button className="orch-btn ghost" onClick={onRemove} style={{ color: 'var(--red)' }}>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--red)] transition-colors hover:bg-[var(--bg-3)]" onClick={onRemove}>
               <Trash2 size={14} />
             </button>
           )}

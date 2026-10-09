@@ -8,7 +8,7 @@ interface StarButtonProps {
 }
 
 /** Star toggle for a generated 3D model. */
-export function StarButton({ id, className = 'orch-icon-btn', size = 12 }: StarButtonProps) {
+export function StarButton({ id, className = 'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors', size = 12 }: StarButtonProps) {
   const toggleStar = useModel3DStore((s) => s.toggleStar);
   const isStarred = useModel3DStore((s) => s.isStarred);
 
