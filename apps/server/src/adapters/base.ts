@@ -8,6 +8,7 @@ import type {
   AudioParams,
   VideoGenerationParams,
   Model3DGenerationParams,
+  ModelStatus,
   ChatMessage 
 } from '@lofiaistudio/shared';
 
@@ -141,18 +142,18 @@ export interface Model3DAdapter extends RuntimeAdapter {
 // Model lifecycle status events
 // ============================================
 
-/** Lifecycle states a model can move through on a runtime. */
-export type RuntimeModelStatusState = 'loading' | 'loaded' | 'unloaded' | 'error';
-
 /**
  * Emitted by adapters whenever a model starts/finishes loading (or fails) so
  * clients can show progress instead of a silent multi-second/minute wait.
  * Broadcast over `/ws` as `{ type: 'model_status', payload }`.
+ *
+ * `state` uses the shared `ModelStatus` union rather than a server-local copy,
+ * so the frame the client receives cannot drift from the adapter's contract.
  */
 export interface RuntimeModelStatusEvent {
   runtime: string;
   modelId: string;
-  state: RuntimeModelStatusState;
+  state: ModelStatus;
   /** Human-readable detail (e.g. the failure reason). */
   message?: string;
 }

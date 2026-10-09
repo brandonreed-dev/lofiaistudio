@@ -109,7 +109,7 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
             <div className="orch-row-icon"><Clock size={14} /></div>
             <div className="orch-row-main">
               <div className="orch-row-title">
-                v{v.versionNumber ?? v.version}
+                v{v.versionNumber}
                 {index === 0 && <span className="orch-chip green" style={{ marginLeft: 6 }}>latest</span>}
               </div>
               <div className="orch-row-sub">
@@ -119,7 +119,7 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
             </div>
             <button
               className="orch-btn xs"
-              onClick={() => restore(v.id, v.versionNumber ?? v.version)}
+              onClick={() => restore(v.id, v.versionNumber)}
               title="Restore this version"
             >
               Restore

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, FileText, Calendar, Brain } from 'lucide-react';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
-import { parseEmailThread } from '@/lib/emailThreadParser';
+import { parseEmailThread } from '@lofiaistudio/shared';
 import { downloadAttachment } from '@/lib/emailAttachments';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';

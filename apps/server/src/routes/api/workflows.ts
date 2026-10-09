@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import type { Workflow, WorkflowNode, WorkflowEdge, WorkflowRun, WorkflowResult } from '@lofiaistudio/shared';
+import type { Workflow, WorkflowRun, WorkflowResult, WorkflowVersion } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
 import { createApiRouteHelpers } from './context.js';
 
@@ -24,20 +24,6 @@ export interface WorkflowsRouterDeps {
   ) => Promise<WorkflowRun>;
 }
 
-/** A version snapshot row stored in the `workflowVersions` collection. */
-export interface WorkflowVersion {
-  id: string;
-  workflowId: string;
-  versionNumber: number;
-  name?: string;
-  description?: string;
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
-  enabled?: boolean;
-  message?: string;
-  createdAt: string;
-}
-
 export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   const router = Router();
   const { respond, fail, now, addActivity, createCrudRoutes } = createApiRouteHelpers(router);
@@ -54,7 +40,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
 
       const versions = dbOperations.getCollection<WorkflowVersion>('workflowVersions');
       const existing = versions.filter((v) => v.workflowId === workflow.id);
-      const maxVer = existing.reduce((max, v) => Math.max(max, Number(v.versionNumber ?? 0)), 0);
+      const maxVer = existing.reduce((max, v) => Math.max(max, Number(v.versionNumber)), 0);
 
       const version: WorkflowVersion = {
         id: uuidv4(),
@@ -82,7 +68,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
       const versions = dbOperations
         .getCollection<WorkflowVersion>('workflowVersions')
         .filter((v) => v.workflowId === req.params.workflowId)
-        .sort((a, b) => Number(b.versionNumber ?? 0) - Number(a.versionNumber ?? 0));
+        .sort((a, b) => Number(b.versionNumber) - Number(a.versionNumber));
       respond(res, versions);
     } catch (error) {
       fail(res, error);

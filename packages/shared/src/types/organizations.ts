@@ -2,6 +2,8 @@
 // Organization Types
 // ============================================
 
+import type { Role } from './auth.js';
+
 export type OrganizationStatus = 'active' | 'suspended' | 'archived';
 
 export interface Organization {
@@ -16,13 +18,13 @@ export interface Organization {
   updatedAt: string;
 }
 
-export type OrganizationMemberRole = 'owner' | 'admin' | 'member' | 'viewer';
+export type OrganizationMemberRole = Role;
 
 export interface OrganizationMember {
   id: string;
   orgId: string;
   userId: string;
-  role: OrganizationMemberRole;
+  role: Role;
   joinedAt: string;
   invitedBy?: string;
 }

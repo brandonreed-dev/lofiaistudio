@@ -4,7 +4,7 @@
 
 import type { Modality, ExecutionMode, CloudProvider } from './modality.js';
 import type { ChatMessage } from './chat.js';
-import type { TextGenerationParams, ImageGenerationParams, VideoGenerationParams, AudioParams } from './params.js';
+import type { TextGenerationParams, ImageGenerationParams, VideoGenerationParams, AudioParams, Model3DGenerationParams } from './params.js';
 
 export type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -78,4 +78,23 @@ export interface VideoJob extends BaseJob {
   };
 }
 
-export type Job = TextJob | ImageJob | AudioJob | VideoJob;
+/**
+ * 3D generation. Mirrors the shape the `/api/3d/*` routes return
+ * (`responseModel3D` -> `{ modelFiles, seeds }`), which the union was missing
+ * even though 3D generation is a first-class modality.
+ */
+export interface Model3DJob extends BaseJob {
+  modality: '3d';
+  input: {
+    prompt: string;
+    negativePrompt?: string;
+    parameters: Model3DGenerationParams;
+    referenceImage?: string;
+  };
+  output?: {
+    modelFiles: string[];
+    seeds?: number[];
+  };
+}
+
+export type Job = TextJob | ImageJob | AudioJob | VideoJob | Model3DJob;

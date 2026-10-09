@@ -83,13 +83,25 @@ export interface WorkflowResult {
   createdAt: string;
 }
 
+/**
+ * A saved snapshot of a workflow.
+ *
+ * `versionNumber` is the **single** version counter. The type used to carry both
+ * `version` and an optional `versionNumber`, so every reader had to defend with
+ * `versionNumber ?? version` even though the only writer (the versions route)
+ * always wrote `versionNumber`. It also carries the workflow metadata a restore
+ * needs, which is why the route used to keep a private near-copy of this type.
+ */
 export interface WorkflowVersion {
   id: string;
   workflowId: string;
-  version: number;
-  versionNumber?: number;
-  message?: string;
+  /** Monotonic per-workflow version, starting at 1. */
+  versionNumber: number;
+  name?: string;
+  description?: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+  enabled?: boolean;
+  message?: string;
   createdAt: string;
 }

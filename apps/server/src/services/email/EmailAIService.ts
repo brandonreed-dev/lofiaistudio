@@ -10,26 +10,9 @@
 
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { TextAdapter } from '../../adapters/base.js';
-import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
+import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn, SmartReplyOption, WritingStyle } from '@lofiaistudio/shared';
+import { parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
-import { parseEmailThread as parseThreadBody } from './emailThreadParser.js';
-
-// -- Types --
-
-export interface SmartReplyOption {
-  id: string;
-  text: string;
-  tone: 'professional' | 'casual' | 'friendly' | 'concise';
-}
-
-export interface WritingStyle {
-  accountId: string;
-  vocabulary: string[];
-  tone: 'formal' | 'casual' | 'neutral';
-  commonPhrases: string[];
-  avgSentenceLength: number;
-  extractedAt: string;
-}
 
 // -- Service --
 

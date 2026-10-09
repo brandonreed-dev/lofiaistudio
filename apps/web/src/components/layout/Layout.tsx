@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, useRuntimeStore, VIEW_LABELS, type View } from '@/stores';
+import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
@@ -104,7 +105,7 @@ export function Layout() {
   const selectedChatAgent = selectedAgentChatId
     ? agents.find((agent) => agent.id === selectedAgentChatId) ?? null
     : null;
-  const defaultAgent = agents.find((agent) => agent.id === 'agent-jayne') ?? agents[0] ?? null;
+  const defaultAgent = agents.find((agent) => agent.id === JAYNE_AGENT_ID) ?? agents[0] ?? null;
   // Admin surfaces (accounts/roles/orgs) are hidden for non-admin roles once auth is set up.
   const isAdmin = user ? (user.role === 'owner' || user.role === 'admin') : true;
   const ADMIN_VIEWS = new Set<View>(['users', 'roles', 'organizations']);

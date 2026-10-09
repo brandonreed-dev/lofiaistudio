@@ -2,11 +2,13 @@
 // User / Account Types
 // ============================================
 
+import type { Role } from './auth.js';
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'owner' | 'admin' | 'member' | 'viewer';
+  role: Role;
   status: 'active' | 'invited' | 'disabled';
   lastActive?: string;
   provider?: 'clerk' | 'local' | 'oauth';

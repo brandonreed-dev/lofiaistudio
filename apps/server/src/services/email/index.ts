@@ -13,4 +13,4 @@ export {
 export type { WatcherHost, WatcherOptions, WatchableClient } from './imapWatcher.js';
 export { emailOAuthService, EmailOAuthError, OAUTH_PROVIDERS } from './emailOAuth.js';
 export type { OAuthProviderConfig, OAuthTokens } from './emailOAuth.js';
-export type { SmartReplyOption, WritingStyle } from './EmailAIService.js';
+export type { SmartReplyOption, WritingStyle } from '@lofiaistudio/shared';

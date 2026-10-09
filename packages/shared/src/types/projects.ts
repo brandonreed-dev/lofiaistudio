@@ -2,6 +2,8 @@
 // Project Types
 // ============================================
 
+import type { Role } from './auth.js';
+
 export type ProjectNodeType =
   | 'environment.dev'
   | 'environment.staging'
@@ -108,7 +110,7 @@ export interface SecretsConfig {
 
 export interface ProjectMember {
   userId: string;
-  role: 'owner' | 'admin' | 'member' | 'viewer';
+  role: Role;
   addedAt: string;
 }
 
@@ -127,11 +129,11 @@ export interface Project {
   updatedAt: string;
 }
 
+/** A saved snapshot of a project. `versionNumber` is the single version counter. */
 export interface ProjectVersion {
   id: string;
   projectId: string;
-  version: number;
-  versionNumber?: number;
+  versionNumber: number;
   message?: string;
   nodes: ProjectNode[];
   edges: ProjectEdge[];

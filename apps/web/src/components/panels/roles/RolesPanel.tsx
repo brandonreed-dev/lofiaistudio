@@ -2,8 +2,10 @@ import { PageHeader } from '@/components/ui/feedback';
 import { useState } from 'react';
 import { ShieldCheck, RotateCcw } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import type { Role } from '@lofiaistudio/shared';
 
-type RoleName = 'owner' | 'admin' | 'member' | 'viewer';
+/** Local alias for readability; the union itself lives in `@lofiaistudio/shared`. */
+type RoleName = Role;
 
 const ROLES: RoleName[] = ['owner', 'admin', 'member', 'viewer'];
 

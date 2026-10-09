@@ -5,7 +5,8 @@
 import type { CloudProvider, Modality } from './modality.js';
 import type { RuntimeType } from './modality.js';
 
-export type ModelStatus = 'loaded' | 'unloaded' | 'loading' | 'error';
+/** Lifecycle states a model moves through while a runtime loads/unloads it. */
+export type ModelStatus = 'loading' | 'loaded' | 'unloaded' | 'error';
 
 export interface BaseModel {
   id: string;

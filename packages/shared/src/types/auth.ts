@@ -4,6 +4,13 @@
 
 import type { User } from './users.js';
 
+/**
+ * The single role union for the whole app.
+ *
+ * Previously defined four times (here, `users.ts`, `organizations.ts`,
+ * `projects.ts`) with identical members; those now all reference this one so a
+ * new role cannot be added in one place and forgotten in another.
+ */
 export type Role = 'owner' | 'admin' | 'member' | 'viewer';
 
 /**

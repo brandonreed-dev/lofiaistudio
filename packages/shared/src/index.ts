@@ -7,6 +7,8 @@ export * from './skillHttp.js';
 export * from './responseConverters.js';
 export * from './groupChatLimits.js';
 export * from './emailProviders.js';
+export * from './emailThreadParser.js';
+export * from './seed.js';
 
 // Constants
 export const MODALITIES = {

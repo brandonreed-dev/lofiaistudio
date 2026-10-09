@@ -5,7 +5,7 @@
  * Ported from Odysseus AI's email_thread_parser.py.
  */
 
-import type { EmailThreadTurn } from '@lofiaistudio/shared';
+import type { EmailThreadTurn } from './types/inbox.js';
 
 // ── Regex Patterns ──
 

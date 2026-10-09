@@ -3,6 +3,7 @@
 // ============================================
 
 import type { Modality, RuntimeType } from './modality.js';
+import type { ModelStatus } from './models.js';
 
 /** Where model weights come from (download source). */
 export type ModelSource = 'huggingface' | 'ollama-registry';
@@ -73,20 +74,20 @@ export type DownloadServerEvent =
   | { type: 'download_complete'; payload: ModelDownloadJob }
   | { type: 'download_error'; payload: ModelDownloadJob };
 
-/** Lifecycle states a model moves through while a runtime loads/unloads it. */
-export type ModelStatusState = 'loading' | 'loaded' | 'unloaded' | 'error';
-
 /**
  * Server → client WebSocket event broadcast when a runtime changes a model's
  * load state (see `RuntimeModelStatusEvent` server-side). Lets clients show
  * progress for slow loads instead of a silent multi-second/minute wait.
+ *
+ * `state` uses the shared `ModelStatus` union — there used to be a second,
+ * reordered copy of the same four members here.
  */
 export interface ModelStatusServerEvent {
   type: 'model_status';
   payload: {
     runtime: RuntimeType;
     modelId: string;
-    state: ModelStatusState;
+    state: ModelStatus;
     /** Human-readable detail (e.g. the failure reason). */
     message?: string;
   };

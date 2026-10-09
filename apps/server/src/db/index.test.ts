@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
 
 /**
  * Characterization tests for the JSON-file "database" facade.
@@ -52,7 +53,7 @@ describe('db/index', () => {
 
   describe('initializeDatabase seeding', () => {
     it('seeds the JAYNE agent with its system prompt', () => {
-      const jayne = dbOperations.getCollection<Row>('agents').find((a) => a.id === 'agent-jayne');
+      const jayne = dbOperations.getCollection<Row>('agents').find((a) => a.id === JAYNE_AGENT_ID);
       expect(jayne).toBeDefined();
       expect(String(jayne!.systemPrompt)).toContain('LoFi AI Studio');
       expect(jayne!.capabilities).toBeTypeOf('object');

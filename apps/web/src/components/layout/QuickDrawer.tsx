@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useModelStore } from '@/stores';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
 import type { Agent, Integration, Project, Skill, TaskSchedule, Workflow as WorkflowEntity } from '@lofiaistudio/shared';
-import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from './constants';
+import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
@@ -231,7 +231,7 @@ export function QuickDrawer() {
                   className="orch-textarea"
                   name="systemPrompt"
                   rows={6}
-                  defaultValue={agent?.systemPrompt ?? (agent?.id === 'agent-jayne' ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT)}
+                  defaultValue={agent?.systemPrompt ?? (agent?.id === JAYNE_AGENT_ID ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT)}
                 />
               </label>
               <label className="orch-field">
@@ -444,9 +444,9 @@ function buildDrawerPayload(
     const ttsModel = String(form.get('ttsModel') || existing?.ttsModel || existing?.voiceModel || 'Qwen3-TTS');
     return {
       name,
-      role: description || (existing?.id === 'agent-jayne' ? 'LoFi AI Studio spokesperson' : 'Local AI worker'),
+      role: description || (existing?.id === JAYNE_AGENT_ID ? 'LoFi AI Studio spokesperson' : 'Local AI worker'),
       model: String(form.get('model') || JAYNE_AGENT_MODEL),
-      systemPrompt: String(form.get('systemPrompt') || (existing?.id === 'agent-jayne' ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT)),
+      systemPrompt: String(form.get('systemPrompt') || (existing?.id === JAYNE_AGENT_ID ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT)),
       status: String(form.get('status') || 'active'),
       project: String(form.get('project') || 'Internal'),
       avatar: existing?.avatar ?? name[0]?.toUpperCase() ?? 'A',

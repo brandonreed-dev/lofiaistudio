@@ -1,6 +1,7 @@
 import { dirname } from 'path';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { createLoFiAIStudioProject, LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
+import { JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_NAME, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
 import { dbPath, ensureDir, outputsDir } from '../services/paths.js';
 import { migrateLegacyStore } from '../services/storeMigration.js';
 
@@ -126,15 +127,12 @@ function now(): string {
   return new Date().toISOString();
 }
 
-const JAYNE_AGENT_PROMPT =
-  'You are the spokesperson for LoFi AI Studio, and the entry point for users to begin interacting with. Have a friendly but professional attitude and vibe. Be knowledgeable and helpful.';
-
 function createJayneAgent(createdAt: string, overrides: Record<string, unknown> = {}) {
   return {
-    id: 'agent-jayne',
-    name: 'JAYNE',
+    id: JAYNE_AGENT_ID,
+    name: JAYNE_AGENT_NAME,
     role: 'LoFiAI Studio spokesperson',
-    model: 'gemma4:e4b',
+    model: JAYNE_AGENT_MODEL,
     systemPrompt: JAYNE_AGENT_PROMPT,
     status: 'active',
     project: 'Internal',
@@ -255,7 +253,7 @@ function createDefaults() {
   ];
 
   const tasks = [
-    { id: 'task-daily-shorts', name: 'Daily Shorts Pipeline', workflowId: 'workflow-daily-shorts', agentId: 'agent-jayne', cron: '0 6 * * *', enabled: true, nextRunAt: new Date(Date.now() + 14 * 60 * 1000).toISOString(), lastStatus: 'completed', createdAt, updatedAt: createdAt },
+    { id: 'task-daily-shorts', name: 'Daily Shorts Pipeline', workflowId: 'workflow-daily-shorts', agentId: JAYNE_AGENT_ID, cron: '0 6 * * *', enabled: true, nextRunAt: new Date(Date.now() + 14 * 60 * 1000).toISOString(), lastStatus: 'completed', createdAt, updatedAt: createdAt },
     { id: 'task-runtime-check', name: 'Runtime check', workflowId: 'workflow-runtime-check', cron: '*/30 * * * *', enabled: true, nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(), lastStatus: 'completed', createdAt, updatedAt: createdAt },
   ];
 
@@ -359,13 +357,13 @@ export function initializeDatabase(): void {
     saveDatabase(db);
   }
 
-  const existingJayne = db.agents.find((agent) => agent.id === 'agent-jayne');
+  const existingJayne = db.agents.find((agent) => agent.id === JAYNE_AGENT_ID);
   if (!existingJayne) {
     db.agents = [createJayneAgent(now()), ...db.agents];
     saveDatabase(db);
   } else if (!('systemPrompt' in existingJayne) || !Array.isArray(existingJayne.skillIds)) {
     db.agents = db.agents.map((agent) =>
-      agent.id === 'agent-jayne' ? createJayneAgent(now(), agent) : agent
+      agent.id === JAYNE_AGENT_ID ? createJayneAgent(now(), agent) : agent
     );
     saveDatabase(db);
   }
