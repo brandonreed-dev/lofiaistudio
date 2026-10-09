@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SubTab } from '@/components/ui/field.js';
+import { SubTab } from '@/components/ui/field';
 import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from 'lucide-react';
-import { GroupChatPanel } from './GroupChatPanel.js';
-import { ConversationSearch } from './ConversationSearch.js';
+import { GroupChatPanel } from './GroupChatPanel';
+import { ConversationSearch } from './ConversationSearch';
 import { useChatStore } from '@/stores/chatStore';
-import type { TextPanelTab } from './types.js';
-import { TextChatTab } from './parts/TextChatTab.js';
-import { TextParamsPanel } from './parts/TextParamsPanel.js';
-import { TextHistoryTab } from './parts/TextHistoryTab.js';
-import { TextTemplatesTab } from './parts/TextTemplatesTab.js';
+import type { TextPanelTab } from './types';
+import { TextChatTab } from './parts/TextChatTab';
+import { TextParamsPanel } from './parts/TextParamsPanel';
+import { TextHistoryTab } from './parts/TextHistoryTab';
+import { TextTemplatesTab } from './parts/TextTemplatesTab';
 
 /**
  * Text panel root. Owns only the panel-level flags (tab, params, search,

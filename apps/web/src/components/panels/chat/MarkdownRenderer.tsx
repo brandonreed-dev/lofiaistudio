@@ -19,6 +19,20 @@ function escapeAttr(value: string): string {
   return value.replace(/"/g, '&quot;');
 }
 
+/**
+ * Allow only link schemes that cannot execute script in an `href`.
+ *
+ * The markdown link handler emits an `<a href>` into `dangerouslySetInnerHTML`, so the
+ * scheme must be allowlisted: `javascript:`, `data:` and friends would otherwise run in
+ * the page's origin. Relative URLs and in-page anchors are safe, as are http/https/mailto.
+ */
+function safeLinkUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (/^[#/.]/.test(trimmed)) return trimmed;
+  if (/^(https?|mailto):/i.test(trimmed)) return trimmed;
+  return null;
+}
+
 export function MarkdownRenderer({ content, streaming = false }: MarkdownRendererProps) {
   const html = useMemo(() => {
     if (!content && !streaming) return '';
@@ -38,7 +52,11 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
     html = html.replace(/^[-*] (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
     html = html.replace(/^\d+\. (.+)$/gm, '<li style="margin-left:16px;list-style:decimal;">$1</li>');
     html = html.replace(/^> (.+)$/gm, '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>');
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => `<a href="${escapeAttr(url)}" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">${label}</a>`);
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
+      const safe = safeLinkUrl(url);
+      if (!safe) return label;
+      return `<a href="${escapeAttr(safe)}" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">${label}</a>`;
+    });
     html = html.replace(/\n/g, '<br/>');
     return html;
   }, [content, streaming]);

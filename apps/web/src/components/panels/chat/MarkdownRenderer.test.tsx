@@ -44,6 +44,25 @@ describe('MarkdownRenderer', () => {
     expect(html).toContain('&quot;');
   });
 
+  it('drops links with a non-http scheme (javascript:/data:/vbscript:)', () => {
+    // A scheme that can execute script must not reach the href attribute.
+    const html = renderHtml('[click me](javascript:alert(1)) and [x](data:text/html,<script>alert(1)</script>)');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('data:');
+    // The label survives; the link itself is gone.
+    expect(html).toContain('click me');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('keeps http, https, mailto and relative links', () => {
+    const html = renderHtml('[a](https://example.com) [b](http://e.com) [c](mailto:x@y.z) [d](/local) [e](#top)');
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('href="http://e.com"');
+    expect(html).toContain('href="mailto:x@y.z"');
+    expect(html).toContain('href="/local"');
+    expect(html).toContain('href="#top"');
+  });
+
   it('renders nothing (null) for empty content when not streaming', () => {
     const { container } = render(<MarkdownRenderer content="" />);
     expect(container.innerHTML).toBe('');

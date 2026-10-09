@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useChatStore } from '@/stores/chatStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { MessageSquare } from 'lucide-react';
-import { ChatFolderManager } from '../ChatFolderManager.js';
+import { ChatFolderManager } from '../ChatFolderManager';
 import { createChatSessionRecord, renameChatSession, saveChatMessage } from '@/lib/services/chatService';
 
 interface TextHistoryTabProps {

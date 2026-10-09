@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useModels } from '@/lib/queries/models';
 import { Save } from 'lucide-react';
-import { Field } from '../../../ui/field.js';
+import { Field } from '../../../ui/field';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
 import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId, type TextGenerationParams } from '@lofiaistudio/shared';
-import { textParamSchema, type TextParamField } from './textRuntimeParams.js';
-import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types.js';
-import { TextTemplateSaveDialog } from './TextTemplateSaveDialog.js';
+import { textParamSchema, type TextParamField } from './textRuntimeParams';
+import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types';
+import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
 
 /** Small helper: is this provider descriptor a cloud provider? */
 function isCloudProvider(provider: ProviderDescriptor | null): boolean {

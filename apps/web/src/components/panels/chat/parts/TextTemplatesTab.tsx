@@ -2,7 +2,7 @@ import { useChatStore } from '@/stores/chatStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { EmptyState } from '@/components/ui/feedback';
 import { FileText, Trash2 } from 'lucide-react';
-import type { TextTemplate } from '../types.js';
+import type { TextTemplate } from '../types';
 
 interface TextTemplatesTabProps {
   /** Panel root: jump back to the chat after loading a template. */

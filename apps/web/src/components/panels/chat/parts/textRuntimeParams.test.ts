@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { textParamSchema } from './textRuntimeParams.js';
+import { textParamSchema } from './textRuntimeParams';
 import type { ProviderDescriptor } from '@lofiaistudio/shared';
 
 function localProvider(id: string): ProviderDescriptor {

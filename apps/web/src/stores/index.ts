@@ -26,4 +26,3 @@ export { useOrchestrationStore } from './orchestrationStore';
  * @deprecated Renamed to `useCodeStore` (file: `codeStore.ts`).
  * Kept only for backward compatibility; remove once no external imports remain.
  */
-export { useCodeStore as useNeovimStore } from './codeStore';

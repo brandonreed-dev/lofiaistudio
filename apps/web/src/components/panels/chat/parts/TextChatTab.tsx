@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react
 import { useCollection } from '@/lib/queries/collections';
 import { useModels } from '@/lib/queries/models';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
-import { ChatMessage } from '../../../chat/ChatMessage.js';
-import { ChatInput } from '../../../chat/ChatInput.js';
+import { ChatMessage } from '../../../chat/ChatMessage';
+import { ChatInput } from '../../../chat/ChatInput';
 import { MessageSquare, FileText } from 'lucide-react';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { openChatStream } from '@/lib/services/chatService';
-import { buildContextString } from '../../../chat/chatHelpers.js';
+import { buildContextString } from '../../../chat/chatHelpers';
 
 /**
  * Chat tab orchestrator. Owns the composer + message actions and the

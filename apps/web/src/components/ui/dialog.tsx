@@ -1,6 +1,12 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
+import { Button } from './button';
 
 // ─── App dialog (replaces window.alert / window.prompt / window.confirm) ────
+//
+// Rendered with Radix Dialog so the modal gets a focus trap, Escape handling and a
+// portal for free; the `useAppDialog` promise API is unchanged, so every existing
+// `dialog.confirm(...)` / `dialog.prompt(...)` call site keeps working.
 
 export interface AppDialogOptions {
   title: string;
@@ -17,7 +23,11 @@ interface DialogState extends AppDialogOptions {
 }
 
 function AppDialog({
-  state, input, setInput, onConfirm, onCancel,
+  state,
+  input,
+  setInput,
+  onConfirm,
+  onCancel,
 }: {
   state: DialogState;
   input: string;
@@ -26,51 +36,42 @@ function AppDialog({
   onCancel: () => void;
 }) {
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0,0,0,0.5)',
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); if (e.key === 'Enter' && e.target === e.currentTarget) onConfirm(); }}
-    >
-      <div
-        className="orch-card"
-        style={{ width: 420, maxHeight: '70vh', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="orch-card-header">
-          <div className="orch-card-title">{state.title}</div>
-        </div>
-        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
-          {state.message && (
-            <div style={{ fontSize: 13, color: 'var(--text-1)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-              {state.message}
-            </div>
-          )}
-          {state.mode === 'prompt' && (
-            <input
-              className="orch-input"
-              autoFocus
-              value={input}
-              placeholder={state.placeholder}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') onConfirm(); }}
-            />
-          )}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            {state.mode !== 'info' && <button className="orch-btn" onClick={onCancel}>Cancel</button>}
-            <button
-              className={state.danger ? 'orch-btn' : 'orch-btn primary'}
-              style={state.danger ? { background: 'var(--red)', color: '#fff' } : undefined}
-              onClick={onConfirm}
-            >
-              {state.confirmLabel ?? (state.mode === 'confirm' ? 'Confirm' : 'OK')}
-            </button>
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onCancel(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] w-[420px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border bg-card text-card-foreground shadow-lg focus:outline-none">
+          <div className="border-b px-4 py-3">
+            <Dialog.Title className="text-sm font-semibold">{state.title}</Dialog.Title>
+            <Dialog.Description className="sr-only">{state.message ?? state.title}</Dialog.Description>
           </div>
-        </div>
-      </div>
-    </div>
+          <div className="flex flex-col gap-3 overflow-y-auto px-4 py-3">
+            {state.message && (
+              <div className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground">
+                {state.message}
+              </div>
+            )}
+            {state.mode === 'prompt' && (
+              <input
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                autoFocus
+                value={input}
+                placeholder={state.placeholder}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') onConfirm(); }}
+              />
+            )}
+            <div className="flex justify-end gap-2">
+              {state.mode !== 'info' && (
+                <Button variant="outline" onClick={onCancel}>Cancel</Button>
+              )}
+              <Button variant={state.danger ? 'destructive' : 'default'} onClick={onConfirm}>
+                {state.confirmLabel ?? (state.mode === 'confirm' ? 'Confirm' : 'OK')}
+              </Button>
+            </div>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
