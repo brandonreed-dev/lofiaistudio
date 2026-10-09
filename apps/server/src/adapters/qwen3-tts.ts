@@ -134,10 +134,6 @@ export class Qwen3TTSAdapter extends BaseRuntimeAdapter implements TtsAdapter {
     return false;
   }
 
-  async transcribe(): Promise<{ text: string; duration: number }> {
-    throw new Error('Qwen3 TTS does not support speech-to-text. Use a Qwen3 ASR model.');
-  }
-
   async synthesize(
     modelId: string,
     text: string,
