@@ -16,22 +16,22 @@ export function ProjectEditorPage() {
 
   if (!project) {
     return (
-      <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
         Loading project...
       </div>
     );
   }
 
   return (
-    <div className="orch-view">
-      <div className="orch-view-header">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">{project.name}</h1>
-          <p className="orch-view-subtitle">Project Editor</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">{project.name}</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Project Editor</p>
         </div>
       </div>
-      <div className="orch-card">
-        <div className="orch-card-body">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+        <div className="p-4">
           <ProjectEditor project={project} />
         </div>
       </div>

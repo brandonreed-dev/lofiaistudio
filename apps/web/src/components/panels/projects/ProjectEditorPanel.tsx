@@ -22,7 +22,7 @@ export function ProjectEditorPanel({ project, projects, onSelect, onSave, saving
   } = t;
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: '220px 1fr 280px', gap: 14 }}>
+    <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
       {/* Palette Panel */}
       <PalettePanel
         projects={projects}
@@ -34,7 +34,7 @@ export function ProjectEditorPanel({ project, projects, onSelect, onSave, saving
       <ProjectGraphEditor {...(t as any)} />
 
       {/* Inspector Panel + System Health */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="flex flex-col gap-3.5">
         <ProjectInspectorPanel
           project={project}
           selectedNode={selectedNode}

@@ -63,7 +63,7 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
   if (!html) return null;
   return (
     <div
-      style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.6, fontSize: '13.5px' }}
+      className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.6]"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

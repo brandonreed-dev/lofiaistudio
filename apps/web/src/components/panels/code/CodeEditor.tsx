@@ -206,5 +206,5 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(editorTheme(isDark)) });
   }, [isDark]);
 
-  return <div className="orch-editor" data-testid="code-editor" ref={hostRef} />;
+  return <div className="code-editor" data-testid="code-editor" ref={hostRef} />;
 });

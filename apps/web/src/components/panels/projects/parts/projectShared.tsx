@@ -63,7 +63,7 @@ export function ProjectNodeComponent({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`orch-node${selected ? ' selected' : ''}`}
+      className={`absolute cursor-move select-none text-xs ${selected ? 'shadow-[0_0_0_3px_rgba(124,92,255,0.2)]' : 'shadow-[var(--shadow-md)]'}`}
       style={{
         width: isEnvironment ? 260 : 180,
         minHeight: isEnvironment ? 120 : 40,
@@ -74,14 +74,14 @@ export function ProjectNodeComponent({ data, selected }: NodeProps) {
       }}
     >
       {!isEnvironment && (
-        <Handle type="target" position={Position.Left} className="orch-node-port in" style={{ position: 'absolute', left: -6, top: '50%', transform: 'translateY(-50%)' }} />
+        <Handle type="target" position={Position.Left} className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-4)] -left-1.5" />
       )}
-      <div style={{ padding: '8px 10px' }}>
-        <div style={{ fontSize: 11, opacity: 0.85 }}>{nodeType}</div>
-        <div style={{ fontWeight: 600 }}>{data.label as string}</div>
+      <div className="px-2.5 py-2">
+        <div className="text-[11px] opacity-85">{nodeType}</div>
+        <div className="font-semibold">{data.label as string}</div>
       </div>
       {!isEnvironment && (
-        <Handle type="source" position={Position.Right} className="orch-node-port out" style={{ position: 'absolute', right: -6, top: '50%', transform: 'translateY(-50%)' }} />
+        <Handle type="source" position={Position.Right} className="absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-4)] -right-1.5" />
       )}
     </div>
   );

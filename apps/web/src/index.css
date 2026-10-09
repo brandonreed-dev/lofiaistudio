@@ -1121,19 +1121,19 @@
 }
 
 /* Code editor (CodeMirror) */
-.orch-editor {
+.code-editor {
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
-.orch-editor .cm-editor {
+.code-editor .cm-editor {
   height: 100%;
 }
-.orch-editor .cm-scroller {
+.code-editor .cm-scroller {
   overflow: auto;
 }
-.orch-editor .cm-focused {
+.code-editor .cm-focused {
   outline: none;
 }
 
