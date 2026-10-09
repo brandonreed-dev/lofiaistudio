@@ -12,31 +12,23 @@ export function ToolCallIndicator({ toolCalls }: { toolCalls?: ToolCallInfo[] })
   const running = toolCalls.filter(t => t.status === 'running').length;
 
   return (
-    <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-2)' }}>
+    <div className="mt-1.5 text-[11px] text-[var(--text-2)]">
       <button
         onClick={() => setExpanded(!expanded)}
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-          border: 'none', background: 'none', cursor: 'pointer',
-          color: 'var(--text-2)', fontSize: 11, padding: 0,
-        }}
+        className="inline-flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-[11px] text-[var(--text-2)]"
       >
         {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         <span>Tools: {completed} completed{failed > 0 ? `, ${failed} failed` : ''}{running > 0 ? `, ${running} running` : ''}</span>
       </button>
       {expanded && (
-        <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div className="mt-1 flex flex-col gap-0.5">
           {toolCalls.map((tc, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 4,
-              padding: '2px 6px', borderRadius: 4, background: 'var(--bg-2)',
-            }}>
-              <span style={{
-                width: 6, height: 6, borderRadius: '50%',
+            <div key={i} className="flex items-center gap-1 rounded bg-[var(--bg-2)] px-1.5 py-0.5">
+              <span className="h-1.5 w-1.5 rounded-full" style={{
                 background: tc.status === 'completed' ? 'var(--green)' : tc.status === 'failed' ? 'var(--red)' : 'var(--amber)',
               }} />
               <span>{tc.name}</span>
-              {tc.durationMs && <span style={{ marginLeft: 'auto', color: 'var(--text-3)' }}>{tc.durationMs}ms</span>}
+              {tc.durationMs && <span className="ml-auto text-[var(--text-3)]">{tc.durationMs}ms</span>}
             </div>
           ))}
         </div>

@@ -105,7 +105,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   }, [initialized, load]);
 
   if (!initialized) {
-    return <div className="orch-panel">Loading…</div>;
+    return <div className="p-6 text-[var(--text-2)]">Loading…</div>;
   }
   if (status?.enabled && !user) {
     return <Navigate to="/login" replace />;
