@@ -136,6 +136,8 @@ export function createAdapterRegistry(config: {
   qwen3AudioEndpoint?: string;
   /** Directory containing LoFi-managed GGUF models for the built-in engine. */
   llamaCppModelsDir?: string;
+  /** Directory containing LoFi-managed ONNX audio repos for the built-in engine. */
+  transformersModelsDir?: string;
 }): AdapterRegistry {
   const registry = new AdapterRegistry();
 
@@ -147,7 +149,7 @@ export function createAdapterRegistry(config: {
   // Qwen3 wrappers so models downloaded through the Models panel (ONNX repos
   // under `models/audio/`) resolve locally-first; the external Qwen3 service
   // only serves models it hosts itself.
-  registry.register(new TransformersAudioAdapter());
+  registry.register(new TransformersAudioAdapter(config.transformersModelsDir));
 
   // Register Ollama adapter (Text)
   registry.register(new OllamaAdapter(config.ollamaEndpoint));

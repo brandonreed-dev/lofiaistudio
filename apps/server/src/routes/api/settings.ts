@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { isAbsolute } from 'path';
 import type { AppSettings, ApiResponse, StoragePathsInfo } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
 import {
@@ -8,10 +9,12 @@ import {
   dbPath,
   defaultDataDir,
   defaultDatabaseDir,
+  defaultModelsRoot,
   encryptionKeyPath,
   isLocationOverridden,
   outputsDir,
 } from '../../services/paths.js';
+import { modelsRoot } from '../../services/modelsDir.js';
 
 /**
  * Application settings routes.
@@ -59,6 +62,8 @@ export function createSettingsRouter(): Router {
         storePath: dbPath(),
         encryptionKeyPath: encryptionKeyPath(),
         outputsDir: outputsDir(),
+        modelsDir: modelsRoot(),
+        defaultModelsDir: defaultModelsRoot(),
         overridden: isLocationOverridden(),
         envVars: {
           data: 'LOFIAISTUDIO_DATA_DIR',
@@ -74,7 +79,24 @@ export function createSettingsRouter(): Router {
   router.put('/', async (req: Request, res: Response) => {
     try {
       const current = dbOperations.getSetting<AppSettings>('app')!;
-      const settings = { ...current, ...(req.body as Partial<AppSettings>) };
+      const patch = req.body as Partial<AppSettings>;
+
+      // A relative models path would resolve against the server's working
+      // directory, which a user cannot reason about — require an absolute path.
+      // An empty string means "go back to the default".
+      if (patch.modelsDir !== undefined) {
+        const trimmed = String(patch.modelsDir).trim();
+        if (trimmed && !isAbsolute(trimmed)) {
+          const invalid: ApiResponse<null> = {
+            success: false,
+            error: 'modelsDir must be an absolute path (for example D:\\lofi-models)',
+          };
+          return res.status(400).json(invalid);
+        }
+        patch.modelsDir = trimmed || undefined;
+      }
+
+      const settings = { ...current, ...patch };
       dbOperations.setSetting('app', settings);
       const response: ApiResponse<AppSettings> = {
         success: true,

@@ -113,13 +113,19 @@ export function outputsDir(): string {
 }
 
 /**
- * Default root for managed model weights of a modality.
+ * Default root for managed model weights (`models/text`, `models/audio`, …).
  *
- * This is only the default: a user-configured models dir (Step 2, stored in
- * settings so weights can live on a larger drive) overrides it at the call site.
+ * This is only the default: the effective root can be overridden per install
+ * (env var or the `modelsDir` setting) so multi-GB weights can live on a larger
+ * drive and stay out of the store's backups — see `services/modelsDir.ts`.
  */
+export function defaultModelsRoot(): string {
+  return join(dataDir(), 'models');
+}
+
+/** Default directory for one modality's managed weights. */
 export function defaultModelsDir(modality: string): string {
-  return join(dataDir(), 'models', modality);
+  return join(defaultModelsRoot(), modality);
 }
 
 /** Create `dir` (recursively) if it does not exist, and return it. */

@@ -16,6 +16,7 @@ export function SettingsPanel() {
   const [imageParams, setImageParams] = useState({ steps: 20, cfgScale: 7.5, sampler: 'euler', scheduler: 'normal', width: 512, height: 512, batchSize: 1 });
   const [audioParams, setAudioParams] = useState<{ language: string; speed: number; pitch: number; outputFormat: 'mp3' | 'wav' | 'ogg' }>({ language: 'auto', speed: 1.0, pitch: 1.0, outputFormat: 'wav' });
   const [videoParams, setVideoParams] = useState({ steps: 15, cfgScale: 5, sampler: 'uni_pc', scheduler: 'simple', width: 768, height: 512, frames: 16, fps: 20 });
+  const [modelsDir, setModelsDir] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, boolean | null>>({});
@@ -36,6 +37,7 @@ export function SettingsPanel() {
         a1111: settings.runtimes?.a1111 ?? 'http://localhost:7860',
       });
       setLocalTheme(settings.theme ?? 'system');
+      setModelsDir(settings.modelsDir ?? '');
       if (settings.defaultParams?.text) {
         setTextParams({
           temperature: settings.defaultParams.text.temperature ?? 0.7,
@@ -78,6 +80,26 @@ export function SettingsPanel() {
       }
     }
   }, [settings]);
+
+  /**
+   * Persist the models directory. Weights are large, so this is the one storage
+   * location a user is expected to move (onto a bigger drive). Downloads follow
+   * the change immediately; the built-in engines read it when they start.
+   */
+  const saveModelsDir = async () => {
+    setSaving('modelsDir');
+    try {
+      await updateSettings({ modelsDir: modelsDir.trim() });
+      await fetchStoragePaths();
+      pushToast(
+        modelsDir.trim()
+          ? 'Models directory saved — restart the server so the built-in engines use it.'
+          : 'Models directory reset to the default.',
+      );
+    } finally {
+      setSaving(null);
+    }
+  };
 
   const saveRuntimes = async () => {
     setSaving('runtimes');
@@ -273,6 +295,30 @@ export function SettingsPanel() {
               value={storagePaths?.outputsDir ?? settings?.outputDir ?? ''}
               readOnly
             />
+          </div>
+
+          <div>
+            <label style={labelStyle}>Models directory</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                style={inputStyle}
+                value={modelsDir}
+                placeholder={storagePaths?.defaultModelsDir ?? '~/.lofiaistudio/models'}
+                onChange={(event) => setModelsDir(event.target.value)}
+              />
+              <button
+                className="orch-btn primary"
+                onClick={saveModelsDir}
+                disabled={saving === 'modelsDir'}
+              >
+                Save
+              </button>
+            </div>
+            <p style={hintStyle}>
+              Where downloaded weights live — currently <code style={codeStyle}>{storagePaths?.modelsDir ?? '…'}</code>.
+              Leave empty for the default. Downloads use a new path immediately; the built-in engines pick it up after a
+              server restart.
+            </p>
           </div>
 
           <p style={hintStyle}>

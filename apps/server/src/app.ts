@@ -5,6 +5,7 @@ import { createAdapterRegistry } from './adapters/index.js';
 import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
+import { modelsDirFor } from './services/modelsDir.js';
 
 import { emailAIService } from './services/email/index.js';
 import { emailSyncService } from './services/email/index.js';
@@ -37,6 +38,11 @@ export function createApp() {
     ...(runtimeEndpoints.unsloth ? { unslothEndpoint: runtimeEndpoints.unsloth } : {}),
     ...(runtimeEndpoints.unslothApiKey ? { unslothApiKey: runtimeEndpoints.unslothApiKey } : {}),
     ...(runtimeEndpoints.qwen3Audio ? { qwen3AudioEndpoint: runtimeEndpoints.qwen3Audio } : {}),
+    // Managed weights live in the configurable models root (default
+    // `~/.lofiaistudio/models`); the built-in engines capture it at startup, so
+    // a change takes effect on the next server start.
+    llamaCppModelsDir: modelsDirFor('text'),
+    transformersModelsDir: modelsDirFor('audio'),
   });
 
   // Wire up AI email service to use the adapter registry

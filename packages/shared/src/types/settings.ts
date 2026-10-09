@@ -17,6 +17,14 @@ export interface AppSettings {
     a1111?: string;
   };
   outputDir: string;
+  /**
+   * Root for managed model weights (`models/text`, `models/audio`, …).
+   *
+   * Unset means `<media root>/models` (i.e. `~/.lofiaistudio/models`). Point it
+   * at another drive to keep multi-GB weights off the system disk and out of
+   * the store's backups.
+   */
+  modelsDir?: string;
   theme: 'light' | 'dark' | 'system';
   cloudProviders: CloudProviderConfig[];
   defaultParams: {
@@ -53,6 +61,10 @@ export interface StoragePathsInfo {
   encryptionKeyPath: string;
   /** Absolute path to generated media. */
   outputsDir: string;
+  /** Effective root for managed model weights (models/text, models/audio, …). */
+  modelsDir: string;
+  /** The default models root, shown when the user has pointed it elsewhere. */
+  defaultModelsDir: string;
   /** True when an environment variable pins the location (legacy migration is skipped). */
   overridden: boolean;
   /** Names of the environment variables that control each root. */

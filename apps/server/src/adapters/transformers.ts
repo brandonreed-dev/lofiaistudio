@@ -1,5 +1,4 @@
 import { join, resolve, basename } from 'path';
-import { homedir } from 'os';
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import type {
   AudioModel,
@@ -9,6 +8,7 @@ import type {
   RuntimeStatus,
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type AudioAdapter } from './base.js';
+import { defaultModelsDir } from '../services/paths.js';
 import {
   TARGET_SAMPLE_RATE,
   audioDataToBuffer,
@@ -29,12 +29,6 @@ import {
  * `@huggingface/transformers` is imported lazily — it ships onnxruntime and
  * can be slow/heavy to load, and tests shouldn't have to touch it.
  */
-
-function defaultModelsDir(): string {
-  const configDir =
-    process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
-  return join(configDir, 'models', 'audio');
-}
 
 /**
  * ONNX execution providers `onnxruntime-node` exposes on this platform, most
@@ -203,7 +197,7 @@ export class TransformersAudioAdapter
   constructor(modelsDir?: string) {
     // No external endpoint; the model files live on this machine.
     super('built-in: transformers.js');
-    this.modelsDir = modelsDir ?? defaultModelsDir();
+    this.modelsDir = modelsDir ?? defaultModelsDir('audio');
   }
 
   getSupportedModalities(): Modality[] {

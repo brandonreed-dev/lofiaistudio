@@ -1,5 +1,4 @@
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'fs';
-import { homedir } from 'os';
 import { join } from 'path';
 import type {
   ChatMessage,
@@ -10,6 +9,7 @@ import type {
   TextModel,
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
+import { defaultModelsDir } from '../services/paths.js';
 
 /**
  * The built-in, LoFi-managed local text engine.
@@ -149,11 +149,6 @@ function isLoadStall(error: unknown): boolean {
  * single log line turns that silence into something explainable.
  */
 const FIRST_OUTPUT_NOTICE_MS = 15_000;
-
-function defaultModelsDir(): string {
-  const configDir = process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
-  return join(configDir, 'models', 'text');
-}
 
 /** Best-effort quantization label from a GGUF file name (e.g. 'Q4_K_M'). */
 function quantizationForFileName(fileName: string): string | undefined {
@@ -419,7 +414,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   constructor(modelsDir?: string) {
     // No external endpoint; the model files live on this machine.
     super('built-in: node-llama-cpp');
-    this.modelsDir = modelsDir ?? defaultModelsDir();
+    this.modelsDir = modelsDir ?? defaultModelsDir('text');
     this._gpuMode = preferredGpuMode();
     if (this._gpuMode === 'cpu') {
       console.log('[llama.cpp] TEXT_LLAMA_GPU requested CPU-only inference');

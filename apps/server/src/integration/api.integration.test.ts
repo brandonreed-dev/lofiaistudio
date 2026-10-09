@@ -1,8 +1,9 @@
 // Must be first: pins the store to a tmp dir before the route tree (and thus
 // `db/index.ts`) resolves any path. See test-utils/isolatedStore.ts.
-import '../test-utils/isolatedStore.js';
+import { isolatedStoreDir } from '../test-utils/isolatedStore.js';
 import express from 'express';
 import request from 'supertest';
+import { join } from 'path';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Router } from 'express';
 import { createApiRouteHelpers } from '../routes/api/context.js';
@@ -61,11 +62,32 @@ describe('API integration (registerApiRoutes)', () => {
     expect(data.storePath.startsWith(data.databaseDir)).toBe(true);
     expect(data.outputsDir.startsWith(data.dataDir)).toBe(true);
     expect(data.encryptionKeyPath.startsWith(data.databaseDir)).toBe(true);
+    // The models root defaults to <media root>/models.
+    expect(data.modelsDir).toBe(data.defaultModelsDir);
+    expect(data.modelsDir).toBe(join(data.dataDir, 'models'));
     expect(data.envVars).toEqual({
       data: 'LOFIAISTUDIO_DATA_DIR',
       database: 'LOFIAISTUDIO_DB_DIR',
       master: 'LOFIAISTUDIO_CONFIG_DIR',
     });
+  });
+
+  it('PUT /api/settings rejects a relative modelsDir but accepts an absolute one', async () => {
+    const rejected = await request(app).put('/api/settings').send({ modelsDir: 'relative/models' }).expect(400);
+    expect(rejected.body.success).toBe(false);
+    expect(rejected.body.error).toMatch(/absolute path/);
+
+    const absolute = join(isolatedStoreDir, 'custom-models');
+    const accepted = await request(app).put('/api/settings').send({ modelsDir: absolute }).expect(200);
+    expect(accepted.body.data.modelsDir).toBe(absolute);
+
+    // The reported models root follows the setting without a restart.
+    const after = await request(app).get('/api/settings/storage-paths').expect(200);
+    expect(after.body.data.modelsDir).toBe(absolute);
+
+    // An empty string resets to the default.
+    const reset = await request(app).put('/api/settings').send({ modelsDir: '' }).expect(200);
+    expect(reset.body.data.modelsDir).toBeUndefined();
   });
 
   it('POST /api/responses for text modality returns generated text', async () => {

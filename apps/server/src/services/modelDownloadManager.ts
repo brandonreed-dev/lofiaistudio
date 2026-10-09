@@ -3,7 +3,6 @@ import { spawn } from 'child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'fs';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { homedir } from 'os';
 import { basename, dirname, join } from 'path';
 import { Readable } from 'stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
@@ -16,6 +15,7 @@ import type {
   StartDownloadRequest,
 } from '@lofiaistudio/shared';
 import { dbOperations } from '../db/index.js';
+import { modelsRoot } from './modelsDir.js';
 
 const HF_API_BASE = 'https://huggingface.co/api';
 const HF_RESOLVE_BASE = 'https://huggingface.co';
@@ -120,7 +120,11 @@ function nodeFetchInternal(
 }
 
 export interface ModelDownloadManagerOptions {
-  /** Overrides the Studio config dir (defaults to ~/.lofiaistudio or LOFIAISTUDIO_CONFIG_DIR). */
+  /**
+   * Explicit override for the directory that *contains* `models/`.
+   * When omitted the models root is resolved from `LOFIAISTUDIO_MODELS_DIR`,
+   * then the `modelsDir` app setting, then `<media root>/models`.
+   */
   configDir?: string;
   /** Injectable fetch for tests; defaults to an IPv4-safe node:https client. */
   fetchImpl?: DownloadFetch;
@@ -255,13 +259,16 @@ function toError(error: unknown): string {
 }
 /**
  * Downloads model weights into the Studio-managed models directory
- * (`<configDir>/models/<modality>/`) and tracks jobs in the `downloads`
- * collection. HTTP downloads from HuggingFace are resumable via Range
- * requests. Emits `DownloadServerEvent`s on the 'event' channel for the
+ * (`<models root>/<modality>/`) and tracks jobs in the `downloads`
+ * collection. The models root defaults to `<media root>/models`
+ * (`~/.lofiaistudio/models`) and can be redirected with the `modelsDir` setting
+ * or `LOFIAISTUDIO_MODELS_DIR`. HTTP downloads from HuggingFace are resumable via
+ * Range requests. Emits `DownloadServerEvent`s on the 'event' channel for the
  * WebSocket layer to broadcast.
  */
 export class ModelDownloadManager extends EventEmitter {
-  private readonly configDir: string;
+  /** Explicit root override (from the `configDir` option); unset uses the resolved root. */
+  private readonly modelsRootOverride?: string;
   private readonly fetchImpl: DownloadFetch;
   private readonly maxConcurrent: number;
   private readonly now: () => string;
@@ -272,16 +279,17 @@ export class ModelDownloadManager extends EventEmitter {
 
   constructor(options: ModelDownloadManagerOptions = {}) {
     super();
-    this.configDir = options.configDir
-      ?? process.env.LOFIAISTUDIO_CONFIG_DIR
-      ?? join(homedir(), '.lofiaistudio');
+    this.modelsRootOverride = options.configDir ? join(options.configDir, 'models') : undefined;
     this.fetchImpl = options.fetchImpl ?? nodeHfFetch;
     this.maxConcurrent = options.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
     this.now = options.now ?? (() => new Date().toISOString());
   }
 
   modelsDir(modality: Modality): string {
-    return join(this.configDir, 'models', modality);
+    // Resolved per call so a `modelsDir` setting change applies to the next
+    // download without restarting the server. `configDir` stays supported as an
+    // explicit override for tests and embedders.
+    return join(this.modelsRootOverride ?? modelsRoot(), modality);
   }
 
   /**
