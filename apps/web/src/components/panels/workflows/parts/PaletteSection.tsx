@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 export function PaletteSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
-      <div style={{ fontSize: 10.5, color: 'var(--text-3)', fontWeight: 700, textTransform: 'uppercase', padding: '8px 4px 4px' }}>{title}</div>
+      <div className="px-1 pb-1 pt-2 text-[10.5px] font-bold uppercase text-[var(--text-3)]">{title}</div>
       {children}
     </>
   );

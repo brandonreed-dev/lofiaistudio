@@ -115,7 +115,7 @@ export function WorkflowEditorView({
   }, [onSave, onRun]);
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: '220px 1fr 280px', gap: 14 }}>
+    <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
       {/* Node palette */}
       <PalettePanel workflows={workflows} selectedId={workflow.id} onSelect={onSelect} onAddNode={(type, label, config) => {
         // Calculate position: cascade from last node or center
@@ -135,11 +135,11 @@ export function WorkflowEditorView({
       }} />
 
       {/* React Flow canvas */}
-      <div className="orch-card" style={{ overflow: 'hidden', position: 'relative' }}>
-        <div className="orch-wf-toolbar" style={{ zIndex: 10 }}>
-          <button className="orch-icon-btn" title="Select (click nodes)" onClick={() => {}}><MousePointer size={14} /></button>
-          <button className="orch-icon-btn" title="Delete selected node" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
-          <button className="orch-icon-btn" title="Auto-layout" onClick={() => {
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative overflow-hidden">
+        <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Select (click nodes)" onClick={() => {}}><MousePointer size={14} /></button>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete selected node" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Auto-layout" onClick={() => {
             // Auto-arrange nodes in a vertical layout
             if (nodes.length === 0) return;
             const sorted = [...nodes].sort((a, b) => {
@@ -152,14 +152,14 @@ export function WorkflowEditorView({
               position: { x: 40 + Math.floor(i / 8) * 220, y: 40 + (i % 8) * 100 },
             })));
           }}><Maximize2 size={14} /></button>
-          <div style={{ flex: 1 }} />
-          <span style={{ fontSize: 11, color: 'var(--text-3)', marginRight: 12 }}>
+          <div className="flex-1" />
+          <span className="mr-3 text-[11px] text-[var(--text-3)]">
             {nodes.length} node{nodes.length !== 1 ? 's' : ''} Â· {edges.length} edge{edges.length !== 1 ? 's' : ''}
           </span>
-          <button className="orch-icon-btn" title="Save" onClick={handleSave}><Save size={14} /></button>
-          <button className="orch-icon-btn" title="Run workflow" onClick={handleRun}><Play size={14} /></button>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Save" onClick={handleSave}><Save size={14} /></button>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Run workflow" onClick={handleRun}><Play size={14} /></button>
         </div>
-        <div ref={reactFlowWrapper} style={{ height: 'stretch' }}>
+        <div ref={reactFlowWrapper}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -184,7 +184,7 @@ export function WorkflowEditorView({
               nodeStrokeColor="var(--border-strong)"
               nodeColor="var(--bg-4)"
               maskColor="rgba(0,0,0,0.35)"
-              style={{ border: '1px solid var(--border-c)', borderRadius: 6 }}
+              className="rounded-md border border-[var(--border-c)]"
             />
           </ReactFlow>
         </div>
