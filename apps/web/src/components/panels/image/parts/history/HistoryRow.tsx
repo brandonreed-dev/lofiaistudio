@@ -13,23 +13,23 @@ export function HistoryRow({ image, selected, onSelect }: HistoryRowProps) {
 
   return (
     <div
-      className={`orch-row${selected ? ' active' : ''}`}
-      style={{ cursor: 'pointer' }}
+      className={selected ? 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 bg-[var(--bg-2)]' : 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0'}
+      
       onClick={() => onSelect(image)}
     >
-      <div style={{ width: 48, height: 48, borderRadius: 6, overflow: 'hidden', flexShrink: 0, background: 'var(--bg-3)' }}>
-        <img src={image.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[var(--bg-3)]">
+        <img src={image.url} alt="" className="h-full w-full object-cover" />
       </div>
-      <div className="orch-row-main">
-        <div className="orch-row-title" style={{ fontSize: 13 }}>{image.prompt.slice(0, 60)}{image.prompt.length > 60 ? '...' : ''}</div>
-        <div className="orch-row-sub">{image.params.width}x{image.params.height} * Steps: {image.params.steps} * CFG: {image.params.cfgScale}{image.seed != null && ` * Seed: ${image.seed}`}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-[13px] font-semibold">{image.prompt.slice(0, 60)}{image.prompt.length > 60 ? '...' : ''}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{image.params.width}x{image.params.height} * Steps: {image.params.steps} * CFG: {image.params.cfgScale}{image.seed != null && ` * Seed: ${image.seed}`}</div>
         {getTags(image.id).length > 0 && (
-          <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-            {getTags(image.id).map((tag) => (<span key={tag} className="orch-chip" style={{ fontSize: 10 }}>{tag}</span>))}
+          <div className="mt-1 flex flex-wrap gap-1">
+            {getTags(image.id).map((tag) => (<span key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-1)]">{tag}</span>))}
           </div>
         )}
       </div>
-      <div className="orch-row-meta" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{new Date(image.timestamp).toLocaleDateString()}</div>
+      <div className="shrink-0 whitespace-nowrap text-[11px] text-[var(--text-2)]">{new Date(image.timestamp).toLocaleDateString()}</div>
     </div>
   );
 }

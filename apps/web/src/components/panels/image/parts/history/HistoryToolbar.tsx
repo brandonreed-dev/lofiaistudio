@@ -22,27 +22,27 @@ export function HistoryToolbar({ onClearAll }: { onClearAll: () => void }) {
 
   return (
     <>
-      <div className="orch-card-header">
-        <div className="orch-card-title"><ImageIcon size={14} />Image History</div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><ImageIcon size={14} />Image History</div>
+        <div className="flex items-center gap-1.5">
           {images.some((img) => isStarred(img.id)) && (
-            <button className={`orch-btn xs${showStarsOnly ? '' : ' ghost'}`} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
+            <button className={showStarsOnly ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
           )}
           {images.length > 0 && (
             <>
-              <button className="orch-btn xs ghost" onClick={() => void batchDownloadImages(targets, pushToast)}><Download size={12} />Batch</button>
-              <button className="orch-btn xs ghost" onClick={onClearAll}><Trash2 size={12} />Clear All</button>
+              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void batchDownloadImages(targets, pushToast)}><Download size={12} />Batch</button>
+              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClearAll}><Trash2 size={12} />Clear All</button>
             </>
           )}
         </div>
       </div>
       {images.length > 0 && (
-        <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border-c)', display: 'flex', gap: 8 }}>
-          <div style={{ flex: 1, position: 'relative' }}>
-            <Search size={12} style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-2)' }} />
-            <input className="orch-input" style={{ paddingLeft: 28, width: '100%' }} placeholder="Search by prompt or tag..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+        <div className="flex gap-2 border-b border-[var(--border-c)] px-3.5 py-2">
+          <div className="relative flex-1">
+            <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-2)]" />
+            <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] py-2 pl-7 pr-2.5 text-[13px] text-[var(--text-0)] outline-none transition-colors" placeholder="Search by prompt or tag..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
-          <select className="orch-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="seed-asc">Seed asc</option>

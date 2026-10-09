@@ -15,16 +15,16 @@ export function HistoryRow({ video, selected }: HistoryRowProps) {
 
   return (
     <div
-      className={`orch-row${selected ? ' active' : ''}`}
-      style={{ cursor: 'pointer' }}
+      className={selected ? 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 bg-[var(--bg-2)]' : 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0'}
+      
       onClick={() => setSelectedResult({ type: 'video', data: video })}
     >
-      <div className="orch-row-icon"><Film size={14} /></div>
-      <div className="orch-row-main">
-        <div className="orch-row-title">{video.prompt.slice(0, 80)}{video.prompt.length > 80 ? '...' : ''}</div>
-        <div className="orch-row-sub">{video.duration.toFixed(1)}s</div>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Film size={14} /></div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-[13.5px] font-semibold">{video.prompt.slice(0, 80)}{video.prompt.length > 80 ? '...' : ''}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{video.duration.toFixed(1)}s</div>
       </div>
-      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <div className="flex items-center gap-1">
         {video.url && <PlayButton url={video.url} id={video.id} />}
         <StarButton id={video.id} />
       </div>

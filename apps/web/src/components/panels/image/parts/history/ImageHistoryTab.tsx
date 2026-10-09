@@ -34,12 +34,12 @@ export function ImageHistoryTab({ onLoadImageConfig }: { onLoadImageConfig: (ima
   };
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: selectedHistoryImage ? '1fr 320px' : '1fr', gap: 14 }}>
-      <div className="orch-card">
+    <div className={`grid gap-3.5 ${selectedHistoryImage ? 'grid-cols-[1fr_320px]' : ''}`}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <HistoryToolbar onClearAll={handleClearAll} />
-        <div className="orch-list">
+        <div className="flex flex-col">
           {filteredAndSortedImages.length === 0 ? (
-            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+            <div className="p-8 text-center text-[var(--text-2)]">
               {searchQuery ? 'No images match your search.' : 'No images generated yet. Go to the Generator tab to create some.'}
             </div>
           ) : filteredAndSortedImages.map((image) => (

@@ -31,12 +31,12 @@ export function VideoHistoryTab({ onLoadVideoConfig }: { onLoadVideoConfig: (vid
   };
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: selectedResult ? '1fr 320px' : '1fr', gap: 14 }}>
-      <div className="orch-card">
+    <div className={`grid gap-3.5 ${selectedResult ? 'grid-cols-[1fr_320px]' : ''}`}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <HistoryToolbar onClearAll={handleClearAll} />
-        <div className="orch-list">
+        <div className="flex flex-col">
           {filteredAndSortedHistory.length === 0 ? (
-            <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+            <div className="p-8 text-center text-[var(--text-2)]">
               {searchQuery ? 'No videos match your search.' : 'No videos generated yet.'}
             </div>
           ) : filteredAndSortedHistory.map((video) => (
