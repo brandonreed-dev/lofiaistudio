@@ -9,7 +9,7 @@ import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared
 import { createStreamingSlice, addReactionToMessages, removeReactionFromMessages, STORAGE_KEYS, type StreamingSlice } from './shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { useModelStore } from './modelStore';
-import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types.js';
+import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
 import {
   fetchChatSessionIds,
   fetchSessionMessages,

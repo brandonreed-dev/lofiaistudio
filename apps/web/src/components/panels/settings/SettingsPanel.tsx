@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { CloudProvidersPanel } from '../integrations/CloudProvidersPanel.js';
+import { CloudProvidersPanel } from '@/components/panels/integrations/CloudProvidersPanel';
 
 export function SettingsPanel() {
   const { settings, storagePaths, isLoading, fetchSettings, fetchStoragePaths, updateSettings } = useSettingsStore();
