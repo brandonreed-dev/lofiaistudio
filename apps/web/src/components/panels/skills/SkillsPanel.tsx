@@ -201,46 +201,46 @@ export function SkillsPanel() {
   }, [visible, runSkill]);
 
   return (
-    <div className="orch-view">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
       {dialog.dialog}
-      <div className="orch-view-header">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">Skills</h1>
-          <p className="orch-view-subtitle">Reusable, versioned abilities. Use them in workflows or grant them to agents.</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Skills</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Reusable, versioned abilities. Use them in workflows or grant them to agents.</p>
         </div>
-        <div className="orch-view-actions">
-          <button className="orch-btn" onClick={() => fileRef.current?.click()}><Upload size={14} />Import</button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => fileRef.current?.click()}><Upload size={14} />Import</button>
           <input
             ref={fileRef}
             type="file"
             accept=".json"
             multiple
-            style={{ display: 'none' }}
+            className="hidden"
             onChange={(e) => { importFiles(e.target.files); e.target.value = ''; }}
           />
-          <button className="orch-btn"><Code2 />Browse marketplace</button>
-          <button className="orch-btn primary" onClick={() => openDrawer('skill')}><Plus />New skill</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"><Code2 />Browse marketplace</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => openDrawer('skill')}><Plus />New skill</button>
         </div>
       </div>
 
-      <div className="orch-subtabs">
+      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
         {(['installed', 'custom', 'marketplace', 'categories'] as Tab[]).map((entry) => (
-          <button key={entry} className={`orch-subtab${tab === entry ? ' active' : ''}`} onClick={() => { setTab(entry); setSelectedSkill(null); }}>
+          <button key={entry} className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)] ${tab === entry ? 'border-[var(--accent)] text-[var(--text-0)]' : 'border-transparent text-[var(--text-2)]'}`} onClick={() => { setTab(entry); setSelectedSkill(null); }}>
             {entry[0].toUpperCase() + entry.slice(1)}
-            {entry === 'installed' && <span className="count">{skills.length}</span>}
+            {entry === 'installed' && <span className="rounded-lg bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{skills.length}</span>}
           </button>
         ))}
       </div>
 
       {tab === 'installed' && (
-        <div className="orch-grid" style={{ gridTemplateColumns: selectedSkill ? '1fr 320px' : '1fr', gap: 14 }}>
+        <div className={`grid gap-3.5 ${selectedSkill ? 'grid-cols-[1fr_320px]' : 'grid-cols-1'}`}>
           <div>
-            <div className="orch-filter">
-              <input className="orch-input" placeholder="Search skills..." value={filter} onChange={(e) => setFilter(e.target.value)} />
-              <select className="orch-select" value={cat} onChange={(e) => setCat(e.target.value)}>
+            <div className="mb-3.5 flex items-center gap-2">
+              <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" placeholder="Search skills..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={cat} onChange={(e) => setCat(e.target.value)}>
                 {categories.map((category) => <option key={category}>{category}</option>)}
               </select>
-              <select className="orch-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'runs' | 'latency' | 'category')}>
+              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'runs' | 'latency' | 'category')}>
                 <option value="name">Name</option>
                 <option value="runs">Runs (7d)</option>
                 <option value="latency">Latency</option>
@@ -248,7 +248,7 @@ export function SkillsPanel() {
               </select>
               {skills.some((s) => isStarred(s.id)) && (
                 <button
-                  className={`orch-btn xs ${showStarsOnly ? '' : ' ghost'}`}
+                  className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold text-[var(--text-0)] transition-colors ${showStarsOnly ? 'border-[var(--border-c)] bg-[var(--bg-3)]' : 'border-transparent bg-transparent hover:bg-[var(--bg-3)]'}`}
                   onClick={() => setShowStarsOnly(!showStarsOnly)}
                 >
                   <Star size={12} />Starred
@@ -256,11 +256,11 @@ export function SkillsPanel() {
               )}
             </div>
 
-            <div className="orch-card">
-              <table className="orch-table">
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+              <table className="w-full border-collapse text-[13px] [&_thead_th]:border-b [&_thead_th]:border-[var(--border-c)] [&_thead_th]:px-3.5 [&_thead_th]:py-2.5 [&_thead_th]:text-left [&_thead_th]:text-[11.5px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-[0.05em] [&_thead_th]:text-[var(--text-2)] [&_tbody_td]:border-b [&_tbody_td]:border-[var(--border-c)] [&_tbody_td]:px-3.5 [&_tbody_td]:py-3 [&_tbody_td]:align-middle [&_tbody_tr:hover]:bg-[var(--bg-2)] [&_tbody_tr:last-child_td]:border-b-0">
                 <thead>
                   <tr>
-                    <th style={{ width: 24 }} />
+                    <th className="w-6" />
                     <th>Skill</th>
                     <th>Category</th>
                     <th>Execution</th>
@@ -279,46 +279,46 @@ export function SkillsPanel() {
                       style={selectedSkill?.id === skill.id ? { background: 'var(--bg-3)' } : undefined}
                     >
                       <td>
-                        <button className="orch-icon-btn" style={{ width: 20, height: 20 }} onClick={(e) => { e.stopPropagation(); toggleStar(skill.id); }}>
+                        <button className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={(e) => { e.stopPropagation(); toggleStar(skill.id); }}>
                           <Star size={11} fill={isStarred(skill.id) ? 'currentColor' : 'none'} />
                         </button>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div className="orch-row-icon" style={{ width: 28, height: 28, background: 'rgba(124,92,255,0.12)', color: 'var(--accent)' }}>
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[rgba(124,92,255,0.12)] text-[var(--accent)] [&>svg]:h-3.5 [&>svg]:w-3.5">
                             <Wrench size={13} />
                           </div>
                           <div>
-                            <strong style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5 }}>{skill.name}</strong>
-                            <div className="orch-row-sub">{skill.description}</div>
+                            <strong className="font-mono text-[12.5px]">{skill.name}</strong>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{skill.description}</div>
                           </div>
                         </div>
                       </td>
-                      <td><span className="orch-chip blue">{skill.category}</span></td>
+                      <td><span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]">{skill.category}</span></td>
                       <td>
                         {skill.executionType === 'http' ? (
-                          <span className="orch-chip purple">HTTP</span>
+                          <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]">HTTP</span>
                         ) : skill.executionType === 'workflow' ? (
-                          <span className="orch-chip amber">Workflow</span>
+                          <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]">Workflow</span>
                         ) : (
-                          <span className="orch-chip">Internal</span>
+                          <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">Internal</span>
                         )}
                       </td>
                       <td>{skill.usedBy}</td>
                       <td>{skill.runs7d.toLocaleString()}</td>
                       <td>{skill.avgLatency}</td>
-                      <td>{skill.cost === 'Free' ? <span style={{ color: 'var(--green)' }}>Free</span> : skill.cost}</td>
+                      <td>{skill.cost === 'Free' ? <span className="text-[var(--green)]">Free</span> : skill.cost}</td>
                       <td>
-                        <div style={{ display: 'flex', gap: 2 }}>
+                        <div className="flex gap-0.5">
                           {skill.enabled && (
-                            <button className="orch-icon-btn" title="Run skill" onClick={(e) => { e.stopPropagation(); runSkill(skill); }}>
+                            <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Run skill" onClick={(e) => { e.stopPropagation(); runSkill(skill); }}>
                               <Play size={14} />
                             </button>
                           )}
-                          <button className="orch-icon-btn" title="Export" onClick={(e) => { e.stopPropagation(); triggerDownload(skill.name + '.json', skill); }}>
+                          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Export" onClick={(e) => { e.stopPropagation(); triggerDownload(skill.name + '.json', skill); }}>
                             <Download size={14} />
                           </button>
-                          <button className="orch-icon-btn" title="Delete" style={{ color: 'var(--red)' }} onClick={async (e) => {
+                          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-[var(--red)]" title="Delete" onClick={async (e) => {
                             e.stopPropagation();
                             const ok = await dialog.confirm({
                               title: 'Delete skill',
@@ -333,7 +333,7 @@ export function SkillsPanel() {
                           }}>
                             <Trash2 size={14} />
                           </button>
-                          <button className="orch-icon-btn" onClick={(e) => { e.stopPropagation(); openDrawer('skill', skill.id); }}>
+                          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={(e) => { e.stopPropagation(); openDrawer('skill', skill.id); }}>
                             <MoreHorizontal size={14} />
                           </button>
                         </div>
@@ -377,20 +377,20 @@ export function SkillsPanel() {
       )}
 
       {tab === 'custom' && (
-        <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
-          <div style={{ marginBottom: 16, fontWeight: 600 }}>Custom skills</div>
-          <p style={{ fontSize: 13, marginBottom: 16 }}>Create your own skills by clicking "New skill" above. Custom skills can call HTTP endpoints, trigger workflows, or run inline logic inside workflows.</p>
-          <button className="orch-btn primary" onClick={() => openDrawer('skill')}><Plus />New custom skill</button>
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
+          <div className="mb-4 font-semibold">Custom skills</div>
+          <p className="mb-4 text-[13px]">Create your own skills by clicking "New skill" above. Custom skills can call HTTP endpoints, trigger workflows, or run inline logic inside workflows.</p>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => openDrawer('skill')}><Plus />New custom skill</button>
         </div>
       )}
 
       {tab === 'marketplace' && (
-        <div className="orch-card">
-          <div className="orch-card-header">
-            <div className="orch-card-title"><Globe size={14} />Marketplace</div>
-            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{marketplaceSkills.length} available</span>
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+            <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]"><Globe size={14} />Marketplace</div>
+            <span className="text-xs text-[var(--text-2)]">{marketplaceSkills.length} available</span>
           </div>
-          <table className="orch-table">
+          <table className="w-full border-collapse text-[13px] [&_thead_th]:border-b [&_thead_th]:border-[var(--border-c)] [&_thead_th]:px-3.5 [&_thead_th]:py-2.5 [&_thead_th]:text-left [&_thead_th]:text-[11.5px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-[0.05em] [&_thead_th]:text-[var(--text-2)] [&_tbody_td]:border-b [&_tbody_td]:border-[var(--border-c)] [&_tbody_td]:px-3.5 [&_tbody_td]:py-3 [&_tbody_td]:align-middle [&_tbody_tr:hover]:bg-[var(--bg-2)] [&_tbody_tr:last-child_td]:border-b-0">
             <thead>
               <tr>
                 <th>Skill</th>
@@ -404,19 +404,19 @@ export function SkillsPanel() {
               {marketplaceSkills.map((skill) => (
                 <tr key={skill.id}>
                   <td>
-                    <strong style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5 }}>{skill.name}</strong>
+                    <strong className="font-mono text-[12.5px]">{skill.name}</strong>
                   </td>
-                  <td><span className="orch-chip blue">{skill.category}</span></td>
+                  <td><span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]">{skill.category}</span></td>
                   <td>
                     {skill.executionType === 'http' ? (
-                      <span className="orch-chip purple">HTTP</span>
+                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]">HTTP</span>
                     ) : (
-                      <span className="orch-chip">Internal</span>
+                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">Internal</span>
                     )}
                   </td>
-                  <td style={{ color: 'var(--text-2)', fontSize: 12.5 }}>{skill.description}</td>
+                  <td className="text-[12.5px] text-[var(--text-2)]">{skill.description}</td>
                   <td>
-                    <button className="orch-btn xs" onClick={() => {
+                    <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => {
                       createEntity('skills', {
                         name: skill.name,
                         category: skill.category,
@@ -442,25 +442,24 @@ export function SkillsPanel() {
       )}
 
       {tab === 'categories' && (
-        <div className="orch-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
           {Array.from(categoryCounts.entries()).map(([category, count]) => (
             <div
-              className="orch-card"
+              className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors cursor-pointer p-5"
               key={category}
-              style={{ padding: 20, cursor: 'pointer' }}
               onClick={() => { setCat(category); setTab('installed'); }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span className="orch-chip blue">{category}</span>
-                <span style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-1)' }}>{count}</span>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]">{category}</span>
+                <span className="text-[22px] font-bold text-[var(--text-1)]">{count}</span>
               </div>
-              <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-2)' }}>
+              <div className="mt-2 text-xs text-[var(--text-2)]">
                 {count} skill{count !== 1 ? 's' : ''} installed
               </div>
             </div>
           ))}
           {categoryCounts.size === 0 && (
-            <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
               No skills installed yet.
             </div>
           )}
@@ -489,56 +488,56 @@ function SkillDetailPanel({ skill, workflows, tags, isStarred, onToggleStar, onA
   const [tagInput, setTagInput] = useState('');
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-        <div className="orch-card-header">
-          <div className="orch-card-title">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
             <Wrench size={14} />
             {skill.name}
           </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button className="orch-icon-btn" onClick={onToggleStar}>
+          <div className="flex items-center gap-1.5">
+            <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onToggleStar}>
               <Star size={12} fill={isStarred ? 'currentColor' : 'none'} />
             </button>
-            <span className={`orch-chip ${skill.enabled ? 'green' : 'amber'}`}>
+            <span className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${skill.enabled ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]'}`}>
               {skill.enabled ? 'active' : 'disabled'}
             </span>
           </div>
         </div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="flex flex-col gap-3 p-4">
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>Description</div>
-          <div style={{ fontSize: 13, color: 'var(--text-2)' }}>{skill.description || 'No description.'}</div>
+          <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Description</div>
+          <div className="text-[13px] text-[var(--text-2)]">{skill.description || 'No description.'}</div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap gap-2.5">
           <div>
-            <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>Category</div>
-            <span className="orch-chip blue" style={{ marginTop: 4 }}>{skill.category}</span>
+            <div className="text-[11px] font-semibold text-[var(--text-3)]">Category</div>
+            <span className="inline-flex items-center gap-[5px] rounded-xl border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)] mt-1">{skill.category}</span>
           </div>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>Execution</div>
-            <div style={{ marginTop: 4, fontSize: 13 }}>
+            <div className="text-[11px] font-semibold text-[var(--text-3)]">Execution</div>
+            <div className="mt-1 text-[13px]">
               {skill.executionType === 'http' ? 'HTTP Call' : skill.executionType === 'workflow' ? 'Workflow trigger' : 'Internal'}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>Cost</div>
-            <div style={{ marginTop: 4, fontSize: 13, color: skill.cost === 'Free' ? 'var(--green)' : undefined }}>{skill.cost}</div>
+            <div className="text-[11px] font-semibold text-[var(--text-3)]">Cost</div>
+            <div className="mt-1 text-[13px]" style={{ color: skill.cost === 'Free' ? 'var(--green)' : undefined }}>{skill.cost}</div>
           </div>
         </div>
 
         {skill.executionType === 'http' && skill.endpoint && (
           <>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>Endpoint</div>
-              <div style={{ fontSize: 12, fontFamily: "'JetBrains Mono', monospace", color: 'var(--accent)', wordBreak: 'break-all' }}>
+              <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Endpoint</div>
+              <div className="break-all font-mono text-xs text-[var(--accent)]">
                 {skill.method ?? 'POST'} {skill.endpoint}
               </div>
             </div>
             {skill.runInputDefaults && Object.keys(skill.runInputDefaults).length > 0 && (
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>Run defaults</div>
-                <pre style={{ fontSize: 11, fontFamily: "'JetBrains Mono', monospace", color: 'var(--text-2)', margin: 0, whiteSpace: 'pre-wrap' }}>
+                <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Run defaults</div>
+                <pre className="m-0 whitespace-pre-wrap font-mono text-[11px] text-[var(--text-2)]">
                   {JSON.stringify(skill.runInputDefaults, null, 2)}
                 </pre>
               </div>
@@ -548,22 +547,22 @@ function SkillDetailPanel({ skill, workflows, tags, isStarred, onToggleStar, onA
 
         {skill.executionType === 'workflow' && (
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>Linked workflow</div>
-            <div style={{ fontSize: 13 }}>
-              {linkedWorkflow ? linkedWorkflow.name : <span style={{ color: 'var(--red)' }}>Workflow not found</span>}
+            <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Linked workflow</div>
+            <div className="text-[13px]">
+              {linkedWorkflow ? linkedWorkflow.name : <span className="text-[var(--red)]">Workflow not found</span>}
             </div>
           </div>
         )}
 
         {/* Tags */}
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 4 }}>Tags</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
+          <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Tags</div>
+          <div className="mb-1.5 flex flex-wrap gap-1">
             {tags.map((tag) => (
-              <span key={tag} className="orch-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', fontSize: 11 }}>
+              <span key={tag} className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-1)]">
                 {tag}
                 <button
-                  style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 1 }}
+                  className="cursor-pointer border-none bg-transparent p-0 leading-none text-inherit"
                   onClick={() => onRemoveTag(tag)}
                 >
                   ×
@@ -571,31 +570,30 @@ function SkillDetailPanel({ skill, workflows, tags, isStarred, onToggleStar, onA
               </span>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div className="flex gap-1">
             <input
-              className="orch-input"
-              style={{ flex: 1, fontSize: 12, padding: '3px 6px' }}
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1 px-1.5 py-[3px] text-xs"
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
               placeholder="Add tag..."
               onKeyDown={(e) => { if (e.key === 'Enter' && tagInput.trim()) { onAddTag(tagInput.trim()); setTagInput(''); } }}
             />
-            <button className="orch-btn xs" onClick={() => { if (tagInput.trim()) { onAddTag(tagInput.trim()); setTagInput(''); } }}>
+            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => { if (tagInput.trim()) { onAddTag(tagInput.trim()); setTagInput(''); } }}>
               <TagIcon size={12} />
             </button>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
-          <button className="orch-btn primary" style={{ flex: 1 }} onClick={() => onRun(skill)} disabled={!skill.enabled}>
+        <div className="mt-1 flex gap-1.5">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] flex-1" onClick={() => onRun(skill)} disabled={!skill.enabled}>
             <Play size={14} />Run
           </button>
-          <button className="orch-btn" onClick={onEdit}><MoreHorizontal size={14} />Edit</button>
-          <button className="orch-btn" onClick={() => triggerDownload(skill.name + '.json', skill)}><Download size={14} />Export</button>
-          <button className="orch-btn" style={{ color: 'var(--red)' }} onClick={onDelete}><Trash2 size={14} />Delete</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onEdit}><MoreHorizontal size={14} />Edit</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => triggerDownload(skill.name + '.json', skill)}><Download size={14} />Export</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors text-[var(--red)]" onClick={onDelete}><Trash2 size={14} />Delete</button>
         </div>
 
-        <div style={{ fontSize: 11, color: 'var(--text-3)', textAlign: 'center' }}>
+        <div className="text-center text-[11px] text-[var(--text-3)]">
           {skill.usedBy} workflows · {skill.runs7d.toLocaleString()} runs (7d) · {skill.avgLatency} avg
         </div>
       </div>
