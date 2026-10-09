@@ -12,16 +12,24 @@ type Tab = 'members' | 'workers' | 'settings';
 const ROLES: OrganizationMemberRole[] = ['owner', 'admin', 'member', 'viewer'];
 const STATUSES = ['active', 'invited', 'disabled'] as const;
 
+const CHIP = 'inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold';
+const CHIP_AMBER = `${CHIP} border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]`;
+const CHIP_BLUE = `${CHIP} border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]`;
+const CHIP_GREEN = `${CHIP} border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]`;
+const CHIP_PURPLE = `${CHIP} border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]`;
+const CHIP_RED = `${CHIP} border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]`;
+const CHIP_NEUTRAL = `${CHIP} border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]`;
+
 function roleChip(role: string): string {
-  if (role === 'owner') return 'orch-chip amber';
-  if (role === 'admin') return 'orch-chip blue';
-  return 'orch-chip';
+  if (role === 'owner') return CHIP_AMBER;
+  if (role === 'admin') return CHIP_BLUE;
+  return CHIP_NEUTRAL;
 }
 
 function statusChip(status: string): string {
-  if (status === 'active') return 'orch-chip green';
-  if (status === 'invited') return 'orch-chip purple';
-  return 'orch-chip red';
+  if (status === 'active') return CHIP_GREEN;
+  if (status === 'invited') return CHIP_PURPLE;
+  return CHIP_RED;
 }
 
 export function UsersPanel() {
@@ -290,57 +298,55 @@ const ensureUserByEmail = async (email: string, role: User['role'] = 'member'): 
     orgs: organizations.length,
   }), [users, organizations]);
 return (
-    <div className="orch-view">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
       {dialog.dialog}
-      <div className="orch-view-header">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">Users &amp; Organizations</h1>
-          <p className="orch-view-subtitle">Invite team members, organize them into organizations, and manage roles.</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Users &amp; Organizations</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Invite team members, organize them into organizations, and manage roles.</p>
         </div>
-        <div className="orch-view-actions">
-          <button className="orch-btn" onClick={() => setCreatingOrg(!creatingOrg)}>
+        <div className="flex shrink-0 items-center gap-2">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setCreatingOrg(!creatingOrg)}>
             <Building2 size={14} />New Org
           </button>
-          <button className="orch-btn primary" onClick={() => { setInviting(!inviting); setTab('members'); }}>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => { setInviting(!inviting); setTab('members'); }}>
             <UserPlus size={14} />Invite User
           </button>
         </div>
       </div>
 
-      <div className="orch-grid" style={{ gridTemplateColumns: '280px 1fr', gap: 16, alignItems: 'flex-start' }}>
+      <div className="grid grid-cols-[280px_1fr] items-start gap-4">
         {/* Sidebar */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="orch-card">
-            <div className="orch-card-header">
-              <div className="orch-card-title">Organizations</div>
+        <div className="flex flex-col gap-3.5">
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Organizations</div>
             </div>
-            <div className="orch-card-body" style={{ padding: 6 }}>
-              <div className="orch-list">
+            <div className="p-1.5">
+              <div className="flex flex-col">
                 <button
-                  className={`orch-row${selectedOrgId === null ? ' selected' : ''}`}
-                  style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none' }}
+                  className={`flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)]${selectedOrgId === null ? ' bg-[var(--bg-2)]' : ''}`}
                   onClick={() => setSelectedOrgId(null)}
                 >
-                  <div className="orch-row-icon"><Users size={16} /></div>
-                  <div className="orch-row-main">
-                    <div className="orch-row-title">All Users</div>
-                    <div className="orch-row-sub">{users.length} account{users.length === 1 ? '' : 's'}</div>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4"><Users size={16} /></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">All Users</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{users.length} account{users.length === 1 ? '' : 's'}</div>
                   </div>
                 </button>
                 {organizations.map((org) => (
                   <button
                     key={org.id}
-                    className={`orch-row${selectedOrgId === org.id ? ' selected' : ''}`}
-                    style={{ width: '100%', textAlign: 'left', border: 'none', background: 'none' }}
+                    className={`flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)]${selectedOrgId === org.id ? ' bg-[var(--bg-2)]' : ''}`}
                     onClick={() => setSelectedOrgId(org.id)}
                   >
-                    <div className="orch-row-icon"><Building2 size={16} /></div>
-                    <div className="orch-row-main">
-                      <div className="orch-row-title">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4"><Building2 size={16} /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                         {org.name}
-                        <span className={org.status === 'active' ? 'orch-chip green' : org.status === 'suspended' ? 'orch-chip amber' : 'orch-chip red'}>{org.status}</span>
+                        <span className={org.status === 'active' ? CHIP_GREEN : org.status === 'suspended' ? CHIP_AMBER : CHIP_RED}>{org.status}</span>
                       </div>
-                      <div className="orch-row-sub">{org.memberCount} member{org.memberCount === 1 ? '' : 's'}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{org.memberCount} member{org.memberCount === 1 ? '' : 's'}</div>
                     </div>
                   </button>
                 ))}
@@ -348,9 +354,9 @@ return (
             </div>
           </div>
 
-          <div className="orch-card">
-            <div className="orch-card-header"><div className="orch-card-title">Stats</div></div>
-            <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Stats</div></div>
+            <div className="flex flex-col gap-2 p-4">
               <StatRow label="Total users" value={stats.total} />
               <StatRow label="Active" value={stats.active} tone="green" />
               <StatRow label="Invited" value={stats.invited} tone="purple" />
@@ -362,9 +368,9 @@ return (
 
         {/* Main */}
         <div>
-          <div className="orch-subtabs">
+          <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
             <SubTab active={tab === 'members'} onClick={() => setTab('members')}>
-              Members <span className="count">{selectedOrg ? members.length : users.length}</span>
+              Members <span className="rounded-lg bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{selectedOrg ? members.length : users.length}</span>
             </SubTab>
             {selectedOrg && <SubTab active={tab === 'workers'} onClick={() => setTab('workers')}>Workers</SubTab>}
             {selectedOrg && <SubTab active={tab === 'settings'} onClick={() => setTab('settings')}>Settings</SubTab>}
@@ -376,23 +382,23 @@ return (
           ) : (
             <>
               {!selectedOrg && (
-                <div className="orch-card" style={{ marginBottom: 14 }}>
-                  <div className="orch-card-header">
-                    <div className="orch-card-title">All Users</div>
-                    <div className="orch-card-actions">
+                <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
+                  <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">All Users</div>
+                    <div className="flex gap-1">
                       {(editingUser || inviting) && (
-                        <button className="orch-btn xs ghost" onClick={() => { setEditingUser(null); setInviting(false); }}><X size={12} />Close</button>
+                        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => { setEditingUser(null); setInviting(false); }}><X size={12} />Close</button>
                       )}
                     </div>
                   </div>
-                  <div className="orch-card-body">
-                    <div className="orch-filter" style={{ marginBottom: 10 }}>
-                      <input className="orch-input" placeholder="Search by name or email..." value={filter} onChange={(e) => setFilter(e.target.value)} />
-                      <select className="orch-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                  <div className="p-4">
+                    <div className="mb-2.5 flex items-center gap-2">
+                      <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" placeholder="Search by name or email..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+                      <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
                         <option value="all">All roles</option>
                         {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
-                      <select className="orch-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                      <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                         <option value="all">All statuses</option>
                         {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
@@ -401,22 +407,22 @@ return (
                     {filtered.length === 0 ? (
                       <EmptyState title="No users found" subtitle="Adjust the search or invite a new user." />
                     ) : (
-                      <div className="orch-list">
+                      <div className="flex flex-col">
                         {filtered.map((user) => (
-                          <div key={user.id} className="orch-row">
-                            <div className="orch-row-icon">{user.name.slice(0, 2).toUpperCase()}</div>
-                            <div className="orch-row-main">
-                              <div className="orch-row-title">
+                          <div key={user.id} className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">{user.name.slice(0, 2).toUpperCase()}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                                 {user.name}
                                 <span className={roleChip(user.role)}>{user.role}</span>
                                 <span className={statusChip(user.status)}>{user.status}</span>
-                                {user.provider && <span className="orch-chip blue">{user.provider}</span>}
+                                {user.provider && <span className={CHIP_BLUE}>{user.provider}</span>}
                               </div>
-                              <div className="orch-row-sub">{user.email}{user.lastActive ? ` · last active ${user.lastActive}` : ''}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{user.email}{user.lastActive ? ` · last active ${user.lastActive}` : ''}</div>
                             </div>
-                            <div className="orch-row-actions">
-                              <button className="orch-btn xs" onClick={() => openEdit(user)}>Edit</button>
-                              <button className="orch-btn xs ghost" style={{ color: 'var(--red)' }} onClick={() => removeUser(user)}>Remove</button>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => openEdit(user)}>Edit</button>
+                              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]" onClick={() => removeUser(user)}>Remove</button>
                             </div>
                           </div>
                         ))}
@@ -453,43 +459,43 @@ return (
             </>
           )}
 {creatingOrg && (
-              <div className="orch-card" style={{ marginBottom: 14 }}>
-                <div className="orch-card-header">
-                  <div className="orch-card-title">Create Organization</div>
-                  <button className="orch-btn xs ghost" onClick={() => setCreatingOrg(false)}><X size={12} /></button>
+              <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
+                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Create Organization</div>
+                  <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setCreatingOrg(false)}><X size={12} /></button>
                 </div>
-                <div className="orch-card-body" style={{ display: 'flex', gap: 8 }}>
+                <div className="flex gap-2 p-4">
                   <input
-                    className="orch-input"
+                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     placeholder="Organization name"
                     onKeyDown={(e) => { if (e.key === 'Enter') createOrganization(); }}
                   />
-                  <button className="orch-btn primary" onClick={createOrganization}><Building2 size={14} />Create</button>
+                  <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={createOrganization}><Building2 size={14} />Create</button>
                 </div>
               </div>
             )}
 
             {selectedOrg && tab === 'members' && (
-              <div className="orch-card">
-                <div className="orch-card-header">
-                  <div className="orch-card-title">{selectedOrg.name} Members</div>
-                  <span className="orch-chip blue">{members.length}</span>
+              <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">{selectedOrg.name} Members</div>
+                  <span className={CHIP_BLUE}>{members.length}</span>
                 </div>
-                <div className="orch-card-body">
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <div className="p-4">
+                  <div className="mb-3 flex gap-2">
                     <input
-                      className="orch-input"
+                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                       placeholder="Email of an existing user (or invite them)"
                       value={newMemberEmail}
                       onChange={(e) => setNewMemberEmail(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') addMember(); }}
                     />
-                    <select className="orch-select" style={{ width: 140 }} value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as OrganizationMemberRole)}>
+                    <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[140px]" value={newMemberRole} onChange={(e) => setNewMemberRole(e.target.value as OrganizationMemberRole)}>
                       {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
-                    <button className="orch-btn primary" onClick={addMember} disabled={!newMemberEmail.trim()}>
+                    <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={addMember} disabled={!newMemberEmail.trim()}>
                       <UserPlus size={14} />Add
                     </button>
                   </div>
@@ -497,32 +503,31 @@ return (
                   {members.length === 0 ? (
                     <EmptyState title="No members yet" subtitle="Add the first member to this organization." />
                   ) : (
-                    <div className="orch-list">
+                    <div className="flex flex-col">
                       {members.map((member) => {
                         const user = users.find((u) => u.id === member.userId);
                         const displayName = user?.name ?? member.userId;
                         const displayEmail = user?.email ?? '';
                         return (
-                          <div key={member.id} className="orch-row">
-                            <div className="orch-row-icon">{displayName.slice(0, 2).toUpperCase()}</div>
-                            <div className="orch-row-main">
-                              <div className="orch-row-title">
+                          <div key={member.id} className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">{displayName.slice(0, 2).toUpperCase()}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                                 {displayName}
-                                {!user && <span className="orch-chip red">pending</span>}
+                                {!user && <span className={CHIP_RED}>pending</span>}
                                 <span className={roleChip(member.role)}>{member.role}</span>
                               </div>
-                              <div className="orch-row-sub">{displayEmail}{member.joinedAt ? ` · joined ${new Date(member.joinedAt).toLocaleDateString()}` : ''}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{displayEmail}{member.joinedAt ? ` · joined ${new Date(member.joinedAt).toLocaleDateString()}` : ''}</div>
                             </div>
-                            <div className="orch-row-actions">
+                            <div className="flex shrink-0 items-center gap-1.5">
                               <select
-                                className="orch-select"
-                                style={{ width: 110, height: 28, padding: '2px 6px', fontSize: 12 }}
+                                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors h-7 w-[110px] px-1.5 py-0.5 text-xs"
                                 value={member.role}
                                 onChange={(e) => updateMemberRole(member, e.target.value as OrganizationMemberRole)}
                               >
                                 {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                               </select>
-                              <button className="orch-btn xs ghost" style={{ color: 'var(--red)' }} onClick={() => removeMember(member)}>
+                              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]" onClick={() => removeMember(member)}>
                                 <Trash2 size={12} />
                               </button>
                             </div>
@@ -535,31 +540,31 @@ return (
               </div>
             )}
 {selectedOrg && tab === 'workers' && (
-              <div className="orch-card">
-                <div className="orch-card-header"><div className="orch-card-title">Workers</div></div>
-                <div className="orch-card-body">
+              <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Workers</div></div>
+                <div className="p-4">
                   <EmptyState title="No workers configured" subtitle="Worker assignments, active workflows, and skill usage will surface here once invoked." />
                 </div>
               </div>
             )}
 
             {selectedOrg && tab === 'settings' && (
-              <div className="orch-card">
-                <div className="orch-card-header">
-                  <div className="orch-card-title">Organization Settings</div>
-                  <button className="orch-btn xs ghost" style={{ color: 'var(--red)' }} onClick={deleteOrg}>
+              <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Organization Settings</div>
+                  <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]" onClick={deleteOrg}>
                     <Trash2 size={12} />Delete
                   </button>
                 </div>
-                <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="flex flex-col gap-3 p-4">
                   <Field label="Name">
-                    <input className="orch-input" value={orgSettings?.name ?? ''} onChange={(e) => setOrgSettings((s) => (s ? { ...s, name: e.target.value } : s))} />
+                    <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={orgSettings?.name ?? ''} onChange={(e) => setOrgSettings((s) => (s ? { ...s, name: e.target.value } : s))} />
                   </Field>
                   <Field label="Slug">
-                    <input className="orch-input" value={orgSettings?.slug ?? ''} onChange={(e) => setOrgSettings((s) => (s ? { ...s, slug: e.target.value } : s))} />
+                    <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={orgSettings?.slug ?? ''} onChange={(e) => setOrgSettings((s) => (s ? { ...s, slug: e.target.value } : s))} />
                   </Field>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button className="orch-btn primary" onClick={saveOrgSettings}><Save size={14} />Save changes</button>
+                  <div className="flex justify-end">
+                    <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={saveOrgSettings}><Save size={14} />Save changes</button>
                   </div>
                 </div>
               </div>
@@ -571,12 +576,12 @@ return (
 }
 function StatRow({ label, value, tone, action }: { label: string; value: number | string; tone?: string; action?: React.ReactNode }) {
   return (
-    <div className="orch-row" style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid var(--border-c)' }}>
-      <div className="orch-row-main">
-        <div className="orch-row-sub">{label}</div>
-        <div className="orch-row-title" style={{ fontSize: 16 }}>{value}</div>
+    <div className="flex items-center gap-3 rounded-md border border-[var(--border-c)] px-3 py-2 transition-colors hover:bg-[var(--bg-2)]">
+      <div className="min-w-0 flex-1">
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{label}</div>
+        <div className="text-base font-semibold">{value}</div>
       </div>
-      {tone && <span className={`orch-chip ${tone}`} />}
+      {tone && <span className={tone === 'green' ? CHIP_GREEN : tone === 'purple' ? CHIP_PURPLE : tone === 'red' ? CHIP_RED : CHIP_BLUE} />}
       {action}
     </div>
   );
@@ -596,29 +601,29 @@ function UserFormCard({
   onCancel: () => void;
 }) {
   return (
-    <div className="orch-card" style={{ marginBottom: 14 }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title">Edit User</div>
-        <button className="orch-btn xs ghost" onClick={onCancel}><X size={12} /></button>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Edit User</div>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onCancel}><X size={12} /></button>
       </div>
-      <div className="orch-card-body" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="grid grid-cols-2 gap-3 p-4">
         <Field label="Name">
-          <input className="orch-input" value={editName} onChange={(e) => onName(e.target.value)} />
+          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={editName} onChange={(e) => onName(e.target.value)} />
         </Field>
         <Field label="Email">
-          <input className="orch-input" value={editEmail} onChange={(e) => onEmail(e.target.value)} />
+          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={editEmail} onChange={(e) => onEmail(e.target.value)} />
         </Field>
         <Field label="Role">
-          <select className="orch-select" value={editRole} onChange={(e) => onRole(e.target.value as User['role'])}>
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={editRole} onChange={(e) => onRole(e.target.value as User['role'])}>
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </Field>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-          <button className="orch-btn" onClick={onCancel}>Cancel</button>
-          <button className="orch-btn primary" onClick={onSave}><Save size={14} />Save changes</button>
+        <div className="flex items-end gap-2">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onCancel}>Cancel</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={onSave}><Save size={14} />Save changes</button>
         </div>
       </div>
-      {editing?.id && <div className="orch-card-body" style={{ paddingTop: 0 }}><span className="orch-chip blue">editing {editing.email}</span></div>}
+      {editing?.id && <div className="px-4 pb-4"><span className={CHIP_BLUE}>editing {editing.email}</span></div>}
     </div>
   );
 }
@@ -634,15 +639,15 @@ function InviteCard({
   onCancel: () => void;
 }) {
   return (
-    <div className="orch-card" style={{ marginBottom: 14 }}>
-      <div className="orch-card-header">
-        <div className="orch-card-title">Invite User</div>
-        <button className="orch-btn xs ghost" onClick={onCancel}><X size={12} /></button>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Invite User</div>
+        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onCancel}><X size={12} /></button>
       </div>
-      <div className="orch-card-body" style={{ display: 'grid', gridTemplateColumns: '1fr 160px auto', gap: 12, alignItems: 'flex-end' }}>
+      <div className="grid grid-cols-[1fr_160px_auto] items-end gap-3 p-4">
         <Field label="Email">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={email}
             onChange={(e) => onEmail(e.target.value)}
             placeholder="teammate@example.com"
@@ -650,11 +655,11 @@ function InviteCard({
           />
         </Field>
         <Field label="Role">
-          <select className="orch-select" value={role} onChange={(e) => onRole(e.target.value as User['role'])}>
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={role} onChange={(e) => onRole(e.target.value as User['role'])}>
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
         </Field>
-        <button className="orch-btn primary" onClick={onInvite} disabled={!email.trim()}><UserPlus size={14} />Send invite</button>
+        <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={onInvite} disabled={!email.trim()}><UserPlus size={14} />Send invite</button>
       </div>
     </div>
   );
