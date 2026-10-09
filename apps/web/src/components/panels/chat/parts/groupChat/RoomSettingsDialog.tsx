@@ -32,29 +32,24 @@ export function RoomSettingsDialog({
   const incomplete = isJudgeJury && (!config.judgeAgentId || config.juryAgentIds.length === 0);
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0,0,0,0.5)',
-      }}
-    >
-      <div className="orch-card" style={{ width: 440, maxHeight: '85vh', overflow: 'auto' }}>
-        <div className="orch-card-header">
-          <div className="orch-card-title">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors max-h-[85vh] w-[440px] overflow-auto">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
             <Settings size={14} /> Room Settings
           </div>
-          <button className="orch-icon-btn" onClick={onClose}><X size={16} /></button>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="flex flex-col gap-3.5 p-4">
           <RoomModeToggle mode={config.mode} onChange={(mode) => setRoomMode(room.id, mode)} />
 
           {!isJudgeJury && (
             <>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 6 }}>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                   Conversation Rounds
                 </label>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <div className="flex items-center gap-2.5">
                   <input
                     type="range"
                     min={1}
@@ -62,13 +57,12 @@ export function RoomSettingsDialog({
                     step={1}
                     value={conversationRounds}
                     onChange={(e) => setConversationRounds(parseInt(e.target.value, 10))}
-                    style={{ flex: 1 }}
                   />
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', minWidth: 24, textAlign: 'center' }}>
+                  <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">
                     {conversationRounds}
                   </span>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                <div className="mt-1 text-[11px] text-[var(--text-3)]">
                   {conversationRounds === 1
                     ? 'Each agent will speak once per message.'
                     : `Each agent will speak ${conversationRounds} times per message, enabling multi-turn debate.`}
@@ -76,12 +70,12 @@ export function RoomSettingsDialog({
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 4 }}>
+                <label className="mb-1 block text-xs font-semibold text-[var(--text-1)]">
                   Turn Order
                 </label>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="flex flex-wrap items-center gap-1.5">
                   {roomAgents.map((agent, i) => (
-                    <span key={agent.id} className="orch-chip purple" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span key={agent.id} className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
                       <AgentAvatar agent={agent} size={14} />
                       {i + 1}. {agent.name}
                     </span>
@@ -94,7 +88,7 @@ export function RoomSettingsDialog({
           {isJudgeJury && (
             <>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                   Judge Agent
                 </label>
                 <AgentPicker
@@ -106,7 +100,7 @@ export function RoomSettingsDialog({
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                   Jury Agents ({config.juryAgentIds.length} selected)
                 </label>
                 <AgentPicker
@@ -134,7 +128,7 @@ export function RoomSettingsDialog({
               />
 
               {incomplete && (
-                <div style={{ fontSize: 12, color: 'var(--red, #e5484d)' }}>
+                <div className="text-xs text-[var(--red,#e5484d)]">
                   Pick a Judge and at least one juror — until then this room runs as round-robin.
                 </div>
               )}

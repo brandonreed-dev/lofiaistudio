@@ -45,27 +45,22 @@ export function CreateRoomDialog({
     });
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0,0,0,0.5)',
-      }}
-    >
-      <div className="orch-card" style={{ width: 460, maxHeight: '85vh', overflow: 'auto' }}>
-        <div className="orch-card-header">
-          <div className="orch-card-title">Create Group Room</div>
-          <button className="orch-icon-btn" onClick={onClose}><X size={16} /></button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors max-h-[85vh] w-[460px] overflow-auto">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Create Group Room</div>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="flex flex-col gap-3 p-4">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="text"
             value={draft.name}
             onChange={(e) => patch({ name: e.target.value })}
             placeholder="Room name..."
           />
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="text"
             value={draft.description}
             onChange={(e) => patch({ description: e.target.value })}
@@ -79,7 +74,7 @@ export function CreateRoomDialog({
 
           {!isJudgeJury && (
             <div>
-              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                 Select Agents ({draft.agentIds.length} selected)
               </label>
               <AgentPicker
@@ -93,7 +88,7 @@ export function CreateRoomDialog({
           {isJudgeJury && (
             <>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                   Judge Agent {draft.judgeAgentId ? '(1 selected)' : '(select one)'}
                 </label>
                 <AgentPicker
@@ -106,7 +101,7 @@ export function CreateRoomDialog({
               </div>
 
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
                   Jury Agents ({draft.juryAgentIds.length} selected)
                 </label>
                 <AgentPicker
@@ -116,7 +111,7 @@ export function CreateRoomDialog({
                   disabledIds={draft.judgeAgentId ? [draft.judgeAgentId] : []}
                   maxHeight={180}
                 />
-                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                <div className="mt-1 text-[11px] text-[var(--text-3)]">
                   The Judge decides which juror speaks next, in whatever order it chooses.
                 </div>
               </div>
@@ -141,12 +136,12 @@ export function CreateRoomDialog({
           )}
 
           {error && (
-            <div style={{ fontSize: 12, color: 'var(--red, #e5484d)' }}>{error}</div>
+            <div className="text-xs text-[var(--red,#e5484d)]">{error}</div>
           )}
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 8 }}>
-            <button className="orch-btn" onClick={onClose}>Cancel</button>
-            <button className="orch-btn primary" onClick={() => onCreate(draft)} disabled={Boolean(error)}>
+          <div className="mt-2 flex justify-end gap-2">
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onClose}>Cancel</button>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => onCreate(draft)} disabled={Boolean(error)}>
               Create Room
             </button>
           </div>
