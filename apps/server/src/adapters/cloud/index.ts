@@ -1,4 +1,4 @@
-import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
+import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, VideoGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import { OpenAIAdapter } from './openai.js';
 import { AnthropicAdapter } from './anthropic.js';
 import { DeepseekAdapter } from './deepseek.js';
@@ -44,6 +44,41 @@ export interface CloudAdapter {
     negativePrompt: string | null,
     params: ImageGenerationParams
   ): Promise<{ images: string[]; seeds: number[] }>;
+
+  // Speech-to-text and text-to-speech (OpenAI-compatible providers).
+  transcribe?(
+    modelId: string,
+    audioData: string,
+    params: { language?: string; translate?: boolean }
+  ): Promise<{ text: string }>;
+
+  synthesize?(
+    modelId: string,
+    text: string,
+    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string }
+  ): Promise<{ audioData: string }>;
+
+  /**
+   * Video generation, for providers that offer it.
+   *
+   * No provider in the catalog does today, so nothing implements these — they exist
+   * so the video route can go through `runStudioResponse` and gain cloud parity the
+   * moment one does, rather than needing the route rewritten again.
+   */
+  textToVideo?(
+    modelId: string,
+    prompt: string,
+    negativePrompt: string | null,
+    params: VideoGenerationParams
+  ): Promise<{ videoFile: string; duration: number; frames: number }>;
+
+  imageToVideo?(
+    modelId: string,
+    prompt: string,
+    negativePrompt: string | null,
+    referenceImage: string,
+    params: VideoGenerationParams
+  ): Promise<{ videoFile: string; duration: number; frames: number }>;
 }
 
 // ============================================

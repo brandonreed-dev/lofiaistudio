@@ -22,6 +22,9 @@ import type { AdapterRegistry } from './adapters/index.js';
 import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
 import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
+import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
+import { responseSpeech, responseTranscription } from '@lofiaistudio/shared';
+import { resolveAudioModel } from './routes/api/modelResolver.js';
 
 type RunOptions = {
   onTextDelta?: (delta: string) => void;
@@ -38,6 +41,22 @@ type AudioTranscriptionResult = {
 
 function now(): string {
   return new Date().toISOString();
+}
+
+/**
+ * Explicit cloud opt-in for a request.
+ *
+ * `provider` is the canonical field, but the audio endpoints carry the choice in
+ * `runtime` (their schema validates it as any provider id), so both are honoured —
+ * and only when the value actually names a cloud provider. A local request never
+ * falls through to cloud implicitly.
+ */
+function cloudProviderFromRequest(request: StudioResponseRequest): CloudProvider | undefined {
+  for (const candidate of [request.provider, request.runtime]) {
+    if (typeof candidate !== 'string' || candidate === 'local') continue;
+    if (Object.prototype.hasOwnProperty.call(CLOUD_PROVIDERS, candidate)) return candidate as CloudProvider;
+  }
+  return undefined;
 }
 
 function responseBase(request: StudioResponseRequest, output: StudioResponseOutputItem[]): StudioResponse {
@@ -231,6 +250,33 @@ export async function runStudioResponse(
   }
 
   if (modality === 'video') {
+    // Cloud opt-in first: a provider that offers video wins, exactly as for text and
+    // images. Nothing in the catalog implements these yet, so the branch is inert
+    // today — but the route no longer needs rewriting when one does.
+    const provider = cloudProviderFromRequest(request);
+    if (provider && cloudAdapterRegistry) {
+      const cloud = cloudAdapterRegistry.get(provider);
+      const cloudParams = (request.providerOptions?.localai?.video ?? {}) as VideoGenerationParams;
+      const cloudNegative = request.providerOptions?.localai?.negativePrompt ?? null;
+      const cloudReference = referenceImageFromRequest(request);
+      const method = cloudReference ? cloud?.imageToVideo : cloud?.textToVideo;
+      if (cloud && method) {
+        const result = cloudReference
+          ? await cloud.imageToVideo!(request.model, promptFromRequest(request), cloudNegative, cloudReference, cloudParams)
+          : await cloud.textToVideo!(request.model, promptFromRequest(request), cloudNegative, cloudParams);
+        return responseBase(request, [
+          {
+            type: 'output_video',
+            id: uuidv4(),
+            videoFile: result.videoFile,
+            duration: result.duration,
+            frames: result.frames,
+          },
+        ]);
+      }
+      throw new Error(`Provider '${provider}' does not support video generation`);
+    }
+
     const match = await findModel(adapterRegistry, request.model, 'video', runtime);
     if (!match) throw new Error(`Video model not found: ${request.model}`);
     if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
@@ -277,51 +323,141 @@ export async function runStudioResponse(
     })));
   }
 
-  throw new Error(`Responses do not handle ${modality} requests yet; use the audio endpoints for STT/TTS.`);
+  if (modality === 'audio') {
+    return runAudio(adapterRegistry, request, cloudAdapterRegistry);
+  }
+
+  throw new Error(`Responses do not handle ${modality} requests yet.`);
+}
+
+/**
+ * Audio dispatch, shared by `POST /api/responses` and the STT/TTS routes.
+ *
+ * The payload rides in `providerOptions.localai.audio` — a base64 `file` for
+ * transcription, `text` for speech — because the response envelope's `input` carries
+ * text and images only, and the audio endpoints have always taken raw audio.
+ */
+async function runAudio(
+  adapterRegistry: AdapterRegistry,
+  request: StudioResponseRequest,
+  cloudAdapterRegistry?: CloudAdapterRegistry
+): Promise<StudioResponse> {
+  const audio = (request.providerOptions?.localai?.audio ?? {}) as {
+    file?: string;
+    text?: string;
+    language?: string;
+    translate?: boolean;
+    speed?: number;
+    pitch?: number;
+    outputFormat?: string;
+    voice?: string;
+  };
+  const speech = request.providerOptions?.localai?.operation === 'speech';
+  const runtime = request.runtime ?? request.providerOptions?.localai?.runtime;
+
+  const provider = cloudProviderFromRequest(request);
+  if (provider && cloudAdapterRegistry) {
+    const cloud = cloudAdapterRegistry.get(provider);
+    const supported = speech ? cloud?.synthesize : cloud?.transcribe;
+    if (cloud && supported) {
+      if (speech) {
+        const result = await cloud.synthesize!(request.model, String(audio.text ?? ''), {
+          speed: audio.speed,
+          pitch: audio.pitch,
+          outputFormat: audio.outputFormat,
+          voice: audio.voice,
+        });
+        return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), data: result.audioData }]);
+      }
+      const result = await cloud.transcribe!(request.model, String(audio.file ?? ''), {
+        language: audio.language,
+        translate: audio.translate,
+      });
+      return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text: result.text }]);
+    }
+    throw new Error(
+      `Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`,
+    );
+  }
+
+  const match = await resolveAudioModel(adapterRegistry, request.model, runtime, speech ? 'tts' : 'stt');
+  if (!match) throw new Error(`Audio ${speech ? 'TTS' : 'STT'} model not found: ${request.model}`);
+  if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+
+  if (speech) {
+    const audioFile = await match.adapter.synthesize(match.model.id, String(audio.text ?? ''), {
+      speed: audio.speed,
+      pitch: audio.pitch,
+      outputFormat: (audio.outputFormat ?? 'wav') as AudioParams['outputFormat'],
+    });
+    return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), audioFile }]);
+  }
+
+  const text = await match.adapter.transcribe(match.model.id, String(audio.file ?? ''), {
+    language: audio.language,
+    translate: audio.translate,
+  });
+  return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text }]);
 }
 
 export async function runStudioAudioTranscription(
   adapterRegistry: AdapterRegistry,
-  request: StudioAudioTranscriptionRequest
+  request: StudioAudioTranscriptionRequest,
+  cloudAdapterRegistry?: CloudAdapterRegistry
 ) {
-  const match = await findModel(adapterRegistry, request.model, 'audio', request.runtime);
-  if (!match) throw new Error(`Audio STT model not found: ${request.model}`);
-  if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
-    throw new Error(`Model ${request.model} does not support speech-to-text`);
-  }
-  if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+  const response = await runAudio(
+    adapterRegistry,
+    {
+      model: request.model,
+      input: '',
+      runtime: request.runtime,
+      // The audio request's `runtime` doubles as the provider choice (it is validated
+      // as any provider id), which is what makes the cloud opt-in work here.
+      provider: request.runtime ?? 'local',
+      modality: 'audio',
+      providerOptions: {
+        localai: {
+          modality: 'audio' as const,
+          operation: 'transcription' as const,
+          runtime: request.runtime,
+          audio: { file: request.file, language: request.language, translate: request.translate },
+        },
+      },
+    },
+    cloudAdapterRegistry
+  );
 
-  const params: AudioParams = {
-    language: request.language,
-    translate: request.translate,
-  };
-    return {
-      type: 'audio_transcription',
-      text: await (match.adapter as AudioAdapter).transcribe(match.model.id, request.file, params),
-      duration: 0,
-    };
+  const { text, duration } = responseTranscription(response);
+  return { type: 'audio_transcription' as const, text, duration };
 }
 
 export async function runStudioAudioSpeech(
   adapterRegistry: AdapterRegistry,
-  request: StudioAudioSpeechRequest
-  ) {
-    const match = await findModel(adapterRegistry, request.model, 'audio', request.runtime);
-    if (!match) throw new Error(`Audio TTS model not found: ${request.model}`);
-    if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
-      throw new Error(`Model ${request.model} does not support text-to-speech`);
-    }
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+  request: StudioAudioSpeechRequest,
+  cloudAdapterRegistry?: CloudAdapterRegistry
+) {
+  const response = await runAudio(
+    adapterRegistry,
+    {
+      model: request.model,
+      input: '',
+      runtime: request.runtime,
+      // See the transcription wrapper: `runtime` is the provider choice here.
+      provider: request.runtime ?? 'local',
+      modality: 'audio',
+      providerOptions: {
+        localai: {
+          modality: 'audio' as const,
+          operation: 'speech' as const,
+          runtime: request.runtime,
+          audio: { text: request.input, speed: request.speed, pitch: request.pitch, outputFormat: request.responseFormat },
+        },
+      },
+    },
+    cloudAdapterRegistry
+  );
 
-    const params: AudioParams = {
-      speed: request.speed,
-      pitch: request.pitch,
-      outputFormat: request.responseFormat,
-    };
-    return {
-      type: 'audio_speech',
-      audioFile: await (match.adapter as AudioAdapter).synthesize(match.model.id, request.input, params),
-      duration: 0,
-    };
-  }
+  const speech = responseSpeech(response);
+  return { type: 'audio_speech' as const, audioFile: speech?.audioFile ?? '', duration: speech?.duration ?? 0 };
+}
 

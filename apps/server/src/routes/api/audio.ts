@@ -10,6 +10,51 @@ import {
 } from '@lofiaistudio/shared';
 import { resolveAudioModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
+import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
+import type { CloudProvider } from '@lofiaistudio/shared';
+
+/**
+ * Serve an audio request from a cloud provider when one was chosen.
+ *
+ * `runtime` is validated as *any* provider id (see the request schemas), so a cloud
+ * provider selected in the panel arrives in that field. A local runtime id resolves to
+ * no cloud adapter and the caller falls through to the local path below. Returns
+ * `undefined` when the named provider cannot serve the request.
+ */
+async function cloudTranscribe(
+  cloudAdapterRegistry: CloudAdapterRegistry,
+  runtime: string | undefined,
+  modelId: string | undefined,
+  audioData: string,
+  params?: AudioParams,
+): Promise<{ text: string; duration: number } | undefined> {
+  const cloud = runtime ? cloudAdapterRegistry.get(runtime as CloudProvider) : undefined;
+  if (!cloud?.transcribe || !modelId) return undefined;
+  const result = await cloud.transcribe(modelId, audioData, {
+    language: params?.language,
+    translate: params?.translate,
+  });
+  // Cloud APIs do not report a duration, so it stays 0 (the panel shows the audio).
+  return { text: result.text, duration: 0 };
+}
+
+async function cloudSynthesize(
+  cloudAdapterRegistry: CloudAdapterRegistry,
+  runtime: string | undefined,
+  modelId: string | undefined,
+  text: string,
+  params?: AudioParams,
+): Promise<{ audioFile: string; duration: number } | undefined> {
+  const cloud = runtime ? cloudAdapterRegistry.get(runtime as CloudProvider) : undefined;
+  if (!cloud?.synthesize || !modelId) return undefined;
+  const result = await cloud.synthesize(modelId, text, {
+    speed: params?.speed,
+    pitch: params?.pitch,
+    outputFormat: params?.outputFormat,
+    voice: params?.voice,
+  });
+  return { audioFile: result.audioData, duration: 0 };
+}
 
 /**
  * Audio routes.
@@ -23,6 +68,8 @@ import { createApiRouteHelpers } from './context.js';
 
 export interface AudioRouterDeps {
   adapterRegistry: AdapterRegistry;
+  /** Cloud providers, for the explicitly-chosen ones that offer STT/TTS. */
+  cloudAdapterRegistry: CloudAdapterRegistry;
 }
 
 /**
@@ -55,7 +102,7 @@ async function audioModelNotFoundMessage(
 
 export function createAudioRouter(deps: AudioRouterDeps): Router {
   const router = Router();
-  const { adapterRegistry } = deps;
+  const { adapterRegistry, cloudAdapterRegistry } = deps;
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // Speech-to-text (transcription)
@@ -67,6 +114,19 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       // Validated as a provider id; the resolver narrows to the local runtimes it
       // can actually serve and returns undefined for anything else.
       const runtime = body.runtime as RuntimeType | undefined;
+      const cloudResult = await cloudTranscribe(cloudAdapterRegistry, runtime, modelId, audioData, params as AudioParams | undefined);
+      if (cloudResult) {
+        addActivity({
+          type: 'runtime.audio.transcribed',
+          title: 'Audio transcribed',
+          message: `${runtime} transcribed the audio.`,
+          tone: 'cyan',
+          entityType: 'runtime',
+          entityId: String(runtime),
+        });
+        return respond(res, cloudResult);
+      }
+
       const match = await resolveAudioModel(
         adapterRegistry,
         modelId,
@@ -119,6 +179,19 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       if (!body) return;
       const { modelId, text, params } = body;
       const runtime = body.runtime as RuntimeType | undefined;
+      const cloudResult = await cloudSynthesize(cloudAdapterRegistry, runtime, modelId, text, params as AudioParams | undefined);
+      if (cloudResult) {
+        addActivity({
+          type: 'runtime.audio.synthesized',
+          title: 'Speech synthesized',
+          message: `${runtime} generated the audio.`,
+          tone: 'cyan',
+          entityType: 'runtime',
+          entityId: String(runtime),
+        });
+        return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
+      }
+
       const match = await resolveAudioModel(
         adapterRegistry,
         modelId,
@@ -176,7 +249,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
  */
 export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
   const router = Router();
-  const { adapterRegistry } = deps;
+  const { adapterRegistry, cloudAdapterRegistry } = deps;
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // Legacy STT endpoint (JSON only — accepts base64 audio data)
@@ -196,6 +269,10 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       if (!audioData.startsWith('data:')) {
         audioData = `data:audio/wav;base64,${audioData}`;
       }
+
+      // Cloud opt-in, same as /api/audio/transcribe (see cloudTranscribe).
+      const cloudResult = await cloudTranscribe(cloudAdapterRegistry, undefined, modelId, audioData, { language });
+      if (cloudResult) return respond(res, cloudResult);
 
       // Delegate to the same logic as /api/audio/transcribe
       const match = await resolveAudioModel(
@@ -248,6 +325,10 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       const { text, model, modelId, speed } = body;
 
       const resolvedModelId = model || modelId;
+
+      // Cloud opt-in, same as /api/audio/synthesize (see cloudSynthesize).
+      const cloudResult = await cloudSynthesize(cloudAdapterRegistry, undefined, resolvedModelId, text, { speed: speed || 1 });
+      if (cloudResult) return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
 
       // Delegate to the same logic as /api/audio/synthesize
       const match = await resolveAudioModel(

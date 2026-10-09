@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { imageImageToImageRequestSchema, imageTextToImageRequestSchema } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
+import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
@@ -18,6 +19,8 @@ import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
 export interface ImageRouterDeps {
   adapterRegistry: AdapterRegistry;
+  /** Cloud providers, so an explicitly-chosen one can serve the request. */
+  cloudAdapterRegistry: CloudAdapterRegistry;
   /** Dynamically-provided request builders/extractors from the shared package. */
   loadShared: () => Promise<any>;
 }
@@ -25,7 +28,7 @@ export interface ImageRouterDeps {
 export function createImageRouter(deps: ImageRouterDeps): Router {
   const router = Router();
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
-  const { adapterRegistry, loadShared } = deps;
+  const { adapterRegistry, cloudAdapterRegistry, loadShared } = deps;
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
   //
@@ -45,7 +48,9 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime })
+        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+        {},
+        cloudAdapterRegistry
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({
@@ -71,7 +76,9 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime })
+        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime }),
+        {},
+        cloudAdapterRegistry
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({

@@ -3,8 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { CloudAdapter, CloudAdapterRegistry } from '../../adapters/cloud/index.js';
+import { resolveAudioModel, resolveImageModel, resolveTextModel, resolveVideoModel } from './modelResolver.js';
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
@@ -147,15 +147,16 @@ export function createWorkflowServices(
               output[node.id] = { skipped: true, reason: `Cloud provider not configured: ${cloudProvider}` };
             }
           } else {
-            const adapter = adapterRegistry.get<TextAdapter>('ollama');
-            const models = adapter ? await adapter.getModels() : [];
-            const modelId = String(node.config.modelId ?? models[0]?.id ?? '');
-            if (!adapter || !adapter.isConnected() || !modelId) {
-              output[node.id] = { skipped: true, reason: 'Ollama unavailable or no text model selected' };
+            // Resolved through the shared resolver, so any connected text runtime can
+            // serve a workflow node — not just Ollama (the built-in llama.cpp engine
+            // was previously unreachable here).
+            const match = await resolveTextModel(adapterRegistry, String(node.config.modelId ?? ''));
+            if (!match || !match.adapter.isConnected()) {
+              output[node.id] = { skipped: true, reason: 'No text model available' };
               continue;
             }
             const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-            const text = await adapter.complete(modelId, prompt, {
+            const text = await match.adapter.complete(match.model.id, prompt, {
               temperature: Number(node.config.temperature ?? 0.7),
               maxTokens: Number(node.config.maxTokens ?? 512),
             });
@@ -184,15 +185,13 @@ export function createWorkflowServices(
               output[node.id] = { skipped: true, reason: `Cloud provider ${cloudProvider} does not support image generation` };
             }
           } else {
-            const adapter = adapterRegistry.get<ImageAdapter>('comfyui');
-            const models = adapter ? await adapter.getModels() : [];
-            const modelId = String(node.config.modelId ?? models.find((model) => model.modality === 'image')?.id ?? '');
-            if (!adapter || !adapter.isConnected() || !modelId) {
-              output[node.id] = { skipped: true, reason: 'ComfyUI unavailable or no image model selected' };
+            const match = await resolveImageModel(adapterRegistry, String(node.config.modelId ?? ''));
+            if (!match || !match.adapter.isConnected()) {
+              output[node.id] = { skipped: true, reason: 'No image model available' };
               continue;
             }
             const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-            output[node.id] = await adapter.textToImage(modelId, prompt, null, {
+            output[node.id] = await match.adapter.textToImage(match.model.id, prompt, null, {
               steps: Number(node.config.steps ?? 20),
               cfgScale: Number(node.config.cfgScale ?? 7.5),
               width: Number(node.config.width ?? 512),
@@ -221,14 +220,16 @@ export function createWorkflowServices(
             typeof node.config.negativePrompt === 'string' ? node.config.negativePrompt : null,
           );
         } else if (node.type === 'model.audio.tts') {
-          const models: Model[] = [];
-          for (const adapter of adapterRegistry.getAll()) {
-            if (adapter.type === 'qwen3-tts') models.push(...(await adapter.getModels()));
-          }
-          const model = models.find((entry) => entry.modality === 'audio' && entry.type === 'tts');
-          const match = model ? await getAudioModel(model.id, model.runtime) : undefined;
+          // Any connected TTS model, not only the qwen3 wrapper: the transformers
+          // engine serves TTS too, and a workflow should not skip because of it.
+          const match = await resolveAudioModel(
+            adapterRegistry,
+            String(node.config.modelId ?? ''),
+            undefined,
+            'tts',
+          );
           if (!match || !match.adapter.isConnected()) {
-            output[node.id] = { skipped: true, reason: 'Qwen3 TTS unavailable' };
+            output[node.id] = { skipped: true, reason: 'No text-to-speech model available' };
             continue;
           }
           output[node.id] = await match.adapter.synthesize(
@@ -436,36 +437,14 @@ export function createWorkflowServices(
     return current;
   }
 
-  const getAudioModel = async (
-    modelId: string,
-    runtime?: RuntimeType
-  ): Promise<{ adapter: AudioAdapter; model: Model } | undefined> => {
-    const match = await adapterRegistry.findModel(modelId, runtime);
-    if (!match) {
-      return undefined;
-    }
+  // Exposed on the router context for callers that resolve their own models. Both
+  // delegate to the shared resolver so the capability checks cannot drift from the
+  // generation routes'.
+  const getAudioModel = (modelId: string, runtime?: RuntimeType) =>
+    resolveAudioModel(adapterRegistry, modelId, runtime);
 
-    return {
-      adapter: match.adapter as AudioAdapter,
-      model: match.model,
-    };
-  };
-
-  const getVideoModel = async (
-    modelId: string,
-    runtime?: RuntimeType
-  ): Promise<{ adapter: VideoAdapter; model: Model } | undefined> => {
-    const match = await adapterRegistry.findModel(modelId, runtime);
-    if (!match) {
-      return undefined;
-    }
-
-    return {
-      adapter: match.adapter as VideoAdapter,
-      model: match.model,
-    };
-  };
-  
+  const getVideoModel = (modelId: string, runtime?: RuntimeType) =>
+    resolveVideoModel(adapterRegistry, modelId, runtime);
 
   return { runWorkflow, getAudioModel, getVideoModel };
 }

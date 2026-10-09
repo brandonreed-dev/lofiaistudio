@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { AudioParams } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
 
 /**
@@ -65,6 +66,13 @@ const adapterRegistry = {
   },
 };
 
+/**
+ * Cloud registry for the route. `openai` is present but unimplemented here, so the
+ * cloud branch is skipped and every existing test exercises the local path; a test
+ * that wants the cloud path registers an adapter with `transcribe`/`synthesize`.
+ */
+const cloudRegistry = new CloudAdapterRegistry();
+
 beforeAll(async () => {
   // The router writes activity rows; point the DB at a throwaway config dir
   // *before* importing (the db module resolves its path at import time).
@@ -74,7 +82,7 @@ beforeAll(async () => {
 
   app = express();
   app.use(express.json({ limit: '5mb' }));
-  app.use('/api/audio', createAudioRouter({ adapterRegistry: adapterRegistry as never }));
+  app.use('/api/audio', createAudioRouter({ adapterRegistry: adapterRegistry as never, cloudAdapterRegistry: cloudRegistry as never }));
 });
 
 afterAll(async () => {
@@ -127,5 +135,84 @@ describe('POST /api/audio/transcribe', () => {
       .expect(404);
 
     expect(res.body.error).toContain('No STT model configured');
+  });
+});
+
+describe('cloud parity', () => {
+  /** A cloud provider that implements the audio contract. */
+  function cloudWithAudio() {
+    const registry = new CloudAdapterRegistry();
+    const transcribe = async () => ({ text: 'cloud transcript' });
+    const synthesize = async () => ({ audioData: 'data:audio/wav;base64,UklG' });
+    registry.register({
+      provider: 'openai',
+      name: 'OpenAI',
+      supportedModalities: ['audio'],
+      validateConnection: async () => true,
+      chat: async () => '',
+      complete: async () => '',
+      transcribe,
+      synthesize,
+    } as never);
+    return registry;
+  }
+
+  /** App whose audio router can reach the cloud provider above. */
+  function cloudApp() {
+    const cloud = express();
+    cloud.use(express.json({ limit: '5mb' }));
+    cloud.use(
+      '/api/audio',
+      createAudioRouter({
+        adapterRegistry: adapterRegistry as never,
+        cloudAdapterRegistry: cloudWithAudio(),
+      }),
+    );
+    return cloud;
+  }
+
+  it('transcribes through the provider named in `runtime`', async () => {
+    const res = await apiRequest(cloudApp())
+      .post('/api/audio/transcribe')
+      .send({ modelId: 'whisper-1', audioData: 'data:audio/wav;base64,UklG', runtime: 'openai' })
+      .expect(200);
+
+    expect(res.body.data.text).toBe('cloud transcript');
+  });
+
+  it('synthesizes through the provider named in `runtime`, as a data URL', async () => {
+    const res = await apiRequest(cloudApp())
+      .post('/api/audio/synthesize')
+      .send({ modelId: 'tts-1', text: 'hello there', runtime: 'openai' })
+      .expect(200);
+
+    // `audioFile` is what the panel plays, `audioUrl` is the legacy alias.
+    expect(res.body.data.audioFile).toContain('data:audio/wav;base64,');
+    expect(res.body.data.audioUrl).toBe(res.body.data.audioFile);
+  });
+
+  it('still refuses a local model id that the named provider cannot serve', async () => {
+    // A provider that implements neither method: the request falls through to local
+    // resolution, which reports the usual not-found diagnostic.
+    const cloud = express();
+    cloud.use(express.json({ limit: '5mb' }));
+    const registry = new CloudAdapterRegistry();
+    registry.register({
+      provider: 'anthropic',
+      name: 'Anthropic',
+      supportedModalities: ['text'],
+      validateConnection: async () => true,
+      chat: async () => '',
+      complete: async () => '',
+    } as never);
+    cloud.use(
+      '/api/audio',
+      createAudioRouter({ adapterRegistry: adapterRegistry as never, cloudAdapterRegistry: registry }),
+    );
+
+    await apiRequest(cloud)
+      .post('/api/audio/transcribe')
+      .send({ modelId: 'whisper-tiny', audioData: 'data:audio/wav;base64,UklG', runtime: 'anthropic' })
+      .expect(404);
   });
 });

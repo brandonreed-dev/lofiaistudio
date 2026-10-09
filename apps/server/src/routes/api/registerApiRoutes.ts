@@ -51,10 +51,10 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
   // ── Generation routes (text, image, video, 3D) ──────────────────────
   router.use('/text', createTextRouter({ adapterRegistry, cloudAdapterRegistry, loadShared }));
   router.use('/responses', createResponsesRouter({ adapterRegistry, cloudAdapterRegistry }));
-  router.use('/image', createImageRouter({ adapterRegistry, loadShared }));
-  router.use('/video', createVideoRouter({ adapterRegistry }));
+  router.use('/image', createImageRouter({ adapterRegistry, cloudAdapterRegistry, loadShared }));
+  router.use('/video', createVideoRouter({ adapterRegistry, cloudAdapterRegistry, loadShared }));
   router.use('/3d', createModel3DRouter({ adapterRegistry, loadShared }));
-  router.use('/audio', createAudioRouter({ adapterRegistry }));
+  router.use('/audio', createAudioRouter({ adapterRegistry, cloudAdapterRegistry }));
 
   // ── Orchestration (agents, workflows, skills, tasks, etc.) ──────────
   router.use('/agents', createAgentsRouter());
@@ -77,7 +77,7 @@ export function registerApiRoutes(context: ApiRouterContext, options?: {
 
   // ── Legacy top-level STT/TTS (backward-compatible) ──────────────────
   // These must live at the root level (`/api/stt`, `/api/tts`), not under `/audio`.
-  router.use('/', createAudioLegacyRouter({ adapterRegistry }));
+  router.use('/', createAudioLegacyRouter({ adapterRegistry, cloudAdapterRegistry }));
 }
 
 // NOTE: `/users` and `/organizations` routes (with owner/admin auth guards)

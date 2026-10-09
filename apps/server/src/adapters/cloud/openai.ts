@@ -1,5 +1,6 @@
 import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
+import { audioDataToBuffer } from '../wav.js';
 
 /**
  * OpenAI catalog entries that are never chat models (embeddings, audio,
@@ -117,6 +118,75 @@ export class OpenAIAdapter implements CloudAdapter {
       params,
       onToken
     );
+  }
+
+  /**
+   * Speech-to-text (Whisper).
+   *
+   * The panel sends a data URL; this API wants multipart form data, so the payload is
+   * decoded and posted as a file.
+   */
+  async transcribe(
+    modelId: string,
+    audioData: string,
+    params: { language?: string; translate?: boolean }
+  ): Promise<{ text: string }> {
+    const form = new FormData();
+    form.append('file', new Blob([audioDataToBuffer(audioData)], { type: 'audio/wav' }), 'audio.wav');
+    form.append('model', modelId || 'whisper-1');
+    if (params.language && params.language !== 'auto') form.append('language', params.language);
+
+    const endpoint = params.translate ? 'translations' : 'transcriptions';
+    const response = await fetch(`${this.baseUrl}/audio/${endpoint}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+      body: form,
+    });
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`OpenAI Audio API error (${response.status}): ${error}`);
+    }
+
+    const data = (await response.json()) as { text?: string };
+    return { text: data.text ?? '' };
+  }
+
+  /**
+   * Text-to-speech.
+   *
+   * Returns a data URL, which is the shape the local engines produce too, so the panel
+   * renders cloud and local audio the same way.
+   */
+  async synthesize(
+    modelId: string,
+    text: string,
+    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string }
+  ): Promise<{ audioData: string }> {
+    const format = ['mp3', 'opus', 'aac', 'flac', 'wav', 'pcm'].includes(params.outputFormat ?? '')
+      ? (params.outputFormat as string)
+      : 'wav';
+
+    const response = await fetch(`${this.baseUrl}/audio/speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: modelId || 'tts-1',
+        input: text,
+        voice: params.voice || 'alloy',
+        response_format: format,
+        speed: params.speed ?? 1,
+      }),
+    });
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`OpenAI Speech API error (${response.status}): ${error}`);
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return { audioData: `data:audio/${format};base64,${buffer.toString('base64')}` };
   }
 
   async textToImage(

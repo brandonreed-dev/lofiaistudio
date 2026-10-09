@@ -219,6 +219,24 @@ export function responseVideo(response: StudioResponse): { videoFile: string; du
   };
 }
 
+export function responseTranscription(response: StudioResponse): { text: string; duration: number } {
+  const item = (response.output ?? []).find((entry: Record<string, unknown>) => entry.type === 'audio_transcription');
+  return {
+    text: (item?.text ?? '') as string,
+    duration: (item?.duration ?? 0) as number,
+  };
+}
+
+export function responseSpeech(response: StudioResponse): { audioFile: string; duration: number } | undefined {
+  const item = (response.output ?? []).find((entry: Record<string, unknown>) => entry.type === 'audio_speech');
+  if (!item) return undefined;
+  // Cloud providers hand back base64 (`data`); local engines write a file path.
+  return {
+    audioFile: (item.audioFile ?? item.data ?? '') as string,
+    duration: (item.duration ?? 0) as number,
+  };
+}
+
 export function model3DToResponseRequest(input: {
   modelId: string;
   prompt: string;

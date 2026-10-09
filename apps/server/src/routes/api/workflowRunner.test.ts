@@ -163,7 +163,7 @@ describe('workflowRunner', () => {
   });
 
   describe('skipped results for unavailable runtimes and missing entities', () => {
-    it('skips model.text when no Ollama adapter is registered', async () => {
+    it('skips model.text when no text model is available', async () => {
       const { services } = makeServices(emptyRegistry());
       const workflow = makeWorkflow('wf-text-skip', [
         { id: 't1', type: 'model.text', label: 'llm', config: {} },
@@ -174,7 +174,7 @@ describe('workflowRunner', () => {
       expect(run.status).toBe('completed');
       expect(outputOf(run).t1).toEqual({
         skipped: true,
-        reason: 'Ollama unavailable or no text model selected',
+        reason: 'No text model available',
       });
     });
 
@@ -203,15 +203,14 @@ describe('workflowRunner', () => {
     });
   });
 
-  describe('model resolution delegation (Step 9 target)', () => {
-    it('returns the adapter + model reported by the registry', async () => {
+  describe('model resolution delegation', () => {
+    it('resolves through the shared resolver, which checks the modality', async () => {
       const { services } = makeServices();
 
-      const audio = await services.getAudioModel('fake-text-model');
-      expect(audio?.model.id).toBe('fake-text-model');
-
-      const video = await services.getVideoModel('fake-text-model');
-      expect(video?.model.id).toBe('fake-text-model');
+      // The registry's fake adapter serves text and image; neither may come back as an
+      // audio or video model. The old helpers cast whatever `findModel` returned.
+      expect(await services.getAudioModel('fake-text-model')).toBeUndefined();
+      expect(await services.getVideoModel('fake-image-model')).toBeUndefined();
     });
 
     it('returns undefined when the registry cannot resolve the model', async () => {
@@ -219,15 +218,6 @@ describe('workflowRunner', () => {
 
       expect(await services.getAudioModel('nope')).toBeUndefined();
       expect(await services.getVideoModel('nope')).toBeUndefined();
-    });
-
-    it('applies no modality filtering today (weaker than modelResolver)', async () => {
-      const { services } = makeServices();
-
-      // `getAudioModel` happily returns an *image* model — Step 9 replaces these
-      // helpers with resolveAudioModel/resolveVideoModel, which reject it.
-      const mismatched = await services.getAudioModel('fake-image-model');
-      expect(mismatched?.model.modality).toBe('image');
     });
   });
 });

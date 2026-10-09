@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { videoImageToVideoRequestSchema, videoTextToVideoRequestSchema } from '@lofiaistudio/shared';
-import type { RuntimeType, VideoGenerationParams } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { resolveVideoModel } from './modelResolver.js';
+import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
+import { runStudioResponse } from '../../responses.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -12,21 +12,24 @@ import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
  * ComfyUI workflow library the panel selects from.
  *
  * Mounted at `/video`, so the public paths are `POST /api/video/text-to-video`,
- * `POST /api/video/image-to-video`, `GET /api/video/workflows`, etc. Video
- * models are resolved through the shared modality-aware resolver (the local
- * runtime adapter must support the `video` modality and be connected).
+ * `POST /api/video/image-to-video`, `GET /api/video/workflows`, etc. Generation goes
+ * through `runStudioResponse` like images and text, so a provider that offers video
+ * serves the request without the route knowing anything about it.
  * The workflow endpoints share the same `ComfyWorkflowLibrary` instance as
- * `/api/image/workflows` and `/api/3d/workflows` — one `workflows/comfyui/`
- * dir, one ComfyUI-native scan.
+ * `/api/image/workflows` and `/api/3d/workflows` — one `workflows/comfyui/` dir,
+ * one ComfyUI-native scan.
  */
 
 export interface VideoRouterDeps {
   adapterRegistry: AdapterRegistry;
+  cloudAdapterRegistry: CloudAdapterRegistry;
+  /** Dynamically-provided request builders/extractors from the shared package. */
+  loadShared: () => Promise<any>;
 }
 
 export function createVideoRouter(deps: VideoRouterDeps): Router {
   const router = Router();
-  const { adapterRegistry } = deps;
+  const { adapterRegistry, cloudAdapterRegistry, loadShared } = deps;
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
@@ -45,28 +48,22 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      // Validated as a provider id; the resolver narrows to the local runtimes it can serve.
-      const match = await resolveVideoModel(adapterRegistry, modelId, runtime as RuntimeType | undefined);
-      if (!match) {
-        return fail(res, `Video model not found: ${modelId}`, 404);
-      }
+      const studioResponse = await runStudioResponse(
+        adapterRegistry,
+        (await loadShared()).videoToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+        {},
+        cloudAdapterRegistry,
+      );
+      const result = (await loadShared()).responseVideo(studioResponse);
+      if (!result) return fail(res, 'Video generation returned no video', 500);
 
-      if (match.model.modality !== 'video') {
-        return fail(res, `Model ${modelId} does not support video generation`, 400);
-      }
-
-      if (!match.adapter.isConnected()) {
-        return fail(res, `${match.model.runtime} adapter not connected`, 503);
-      }
-
-      const result = await match.adapter.textToVideo(modelId, prompt, params as VideoGenerationParams, negativePrompt ?? null);
       addActivity({
         type: 'runtime.video.completed',
         title: 'Video generation completed',
-        message: `ComfyUI rendered ${result.frames} frames with ${modelId}.`,
+        message: `${studioResponse.provider ?? studioResponse.runtime ?? 'local'} rendered ${result.frames} frames with ${modelId}.`,
         tone: 'purple',
         entityType: 'runtime',
-        entityId: String(match.model.runtime),
+        entityId: String(studioResponse.provider ?? studioResponse.runtime ?? 'local'),
       });
       respond(res, result);
     } catch (error) {
@@ -81,28 +78,22 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      // Validated as a provider id; the resolver narrows to the local runtimes it can serve.
-      const match = await resolveVideoModel(adapterRegistry, modelId, runtime as RuntimeType | undefined);
-      if (!match) {
-        return fail(res, `Video model not found: ${modelId}`, 404);
-      }
+      const studioResponse = await runStudioResponse(
+        adapterRegistry,
+        (await loadShared()).videoToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime }),
+        {},
+        cloudAdapterRegistry,
+      );
+      const result = (await loadShared()).responseVideo(studioResponse);
+      if (!result) return fail(res, 'Video generation returned no video', 500);
 
-      if (match.model.modality !== 'video') {
-        return fail(res, `Model ${modelId} does not support video generation`, 400);
-      }
-
-      if (!match.adapter.isConnected()) {
-        return fail(res, `${match.model.runtime} adapter not connected`, 503);
-      }
-
-      const result = await match.adapter.imageToVideo(modelId, prompt, negativePrompt ?? null, referenceImage, params as VideoGenerationParams);
       addActivity({
         type: 'runtime.video.completed',
         title: 'Image-to-video completed',
-        message: `ComfyUI rendered ${result.frames} frames with ${modelId}.`,
+        message: `${studioResponse.provider ?? studioResponse.runtime ?? 'local'} rendered ${result.frames} frames with ${modelId}.`,
         tone: 'purple',
         entityType: 'runtime',
-        entityId: String(match.model.runtime),
+        entityId: String(studioResponse.provider ?? studioResponse.runtime ?? 'local'),
       });
       respond(res, result);
     } catch (error) {
@@ -112,4 +103,3 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
 
   return router;
 }
-
