@@ -17,7 +17,7 @@ import { NAV, breadcrumbGroupFor } from './navigation';
 import { pathForView } from '@/routes/routePaths';
 
 function PanelLoading() {
-  return <div className="orch-panel">Loading...</div>;
+  return <div className="p-6 text-[var(--text-2)]">Loading...</div>;
 }
 
 
@@ -135,31 +135,40 @@ export function Layout() {
     : null;
 
   return (
-    <div className={cn('orch-app', collapsed && 'collapsed')}>
-      <aside className="orch-sidebar">
-        <div className="orch-sidebar-header">
-          <div className="orch-logo">
+    <div
+      className={cn(
+        "grid h-screen grid-rows-[56px_1fr] bg-[var(--bg-0)] text-[var(--text-0)] [grid-template-areas:'sidebar_topbar'_'sidebar_main'] max-[700px]:grid-cols-[0_1fr]",
+        collapsed ? 'grid-cols-[64px_1fr]' : 'grid-cols-[252px_1fr]',
+      )}
+    >
+      <aside className="flex flex-col overflow-hidden border-r border-[var(--border-c)] bg-[var(--bg-1)] transition-[width] [grid-area:sidebar] max-[700px]:fixed max-[700px]:left-0 max-[700px]:top-0 max-[700px]:z-[100] max-[700px]:h-full max-[700px]:w-[252px] max-[700px]:-translate-x-full">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--border-c)] px-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[0_0_18px_-4px_var(--accent-glow)] [&>svg]:h-[18px] [&>svg]:w-[18px]">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
           </div>
-          <div className="orch-brand">
-            <span className="name">LoFi AI Studio</span>
-            <span className="tag">Local First AI Omnitool</span>
+          <div className={cn('flex flex-col leading-[1.1]', collapsed && 'hidden')}>
+            <span className="text-[15px] font-bold tracking-[-0.01em]">LoFi AI Studio</span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--text-2)]">Local First AI Omnitool</span>
           </div>
         </div>
         
-        <div className="orch-ws">
-          <div className="orch-ws-avatar">{user ? user.name.trim().charAt(0).toUpperCase() : 'B'}</div>
-          <div className="orch-ws-info">
-            <div className="ws-name" style={{ textAlign: 'left' }}>{user ? user.name : "Brandon's Studio"}</div>
-            <div className="ws-mode">{executionMode === 'local' ? 'Local Only' : 'Cloud Enabled'}</div>
+        <div
+          className={cn(
+            'm-3 flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-2)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-3)]',
+            collapsed ? 'justify-center p-1.5' : 'px-3 py-2.5',
+          )}
+        >
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#ec4899] to-[#f59e0b] text-[13px] font-bold text-white">{user ? user.name.trim().charAt(0).toUpperCase() : 'B'}</div>
+          <div className={cn('min-w-0 flex-1', collapsed && 'hidden')}>
+            <div className="truncate text-left text-[13px] font-semibold">{user ? user.name : "Brandon's Studio"}</div>
+            <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.05em] text-[var(--green)] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--green)] before:shadow-[0_0_6px_var(--green)] before:content-['']">{executionMode === 'local' ? 'Local Only' : 'Cloud Enabled'}</div>
           </div>
           {user && (
             <button
-              className="orch-icon-btn"
+              className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4 ml-auto"
               title="Sign out"
-              style={{ marginLeft: 'auto' }}
               onClick={(e) => { e.stopPropagation(); void handleSignOut(); }}
             >
               <LogOut size={14} />
@@ -167,10 +176,10 @@ export function Layout() {
           )}
         </div>
 
-        <nav className="orch-nav">
+        <nav className="flex-1 overflow-y-auto px-2 pb-3">
           {navGroups.map((group) => (
-            <div className="orch-nav-section" key={group.title}>
-              <div className="orch-nav-section-title">{group.title}</div>
+            <div className="mt-3.5" key={group.title}>
+              <div className={cn('px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--text-3)]', collapsed && 'hidden')}>{group.title}</div>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const badge = badgeFor(item.view, item.badge);
@@ -178,11 +187,17 @@ export function Layout() {
                   <NavLink
                     key={item.view}
                     to={pathForView(item.view)}
-                    className={({ isActive }) => cn('orch-nav-item', isActive && 'active')}
+                    className={({ isActive }) =>
+                      cn(
+                        "relative my-px flex w-full cursor-pointer items-center gap-[11px] rounded-md px-3 py-2 text-left text-[13.5px] font-medium text-[var(--text-1)] transition-colors hover:bg-[var(--bg-2)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:opacity-85",
+                        collapsed && 'justify-center p-[9px]',
+                        isActive && "bg-gradient-to-r from-[rgba(124,92,255,0.18)] to-[rgba(124,92,255,0.04)] text-[var(--text-0)] before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-r-[2px] before:bg-[var(--accent)] before:content-['']",
+                      )
+                    }
                   >
                     <Icon />
-                    <span>{VIEW_LABELS[item.view]}</span>
-                    {badge && <span className="badge">{badge}</span>}
+                    <span className={collapsed ? 'hidden' : undefined}>{VIEW_LABELS[item.view]}</span>
+                    {badge && <span className={cn('ml-auto rounded-[10px] bg-[var(--bg-3)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-1)]', collapsed && 'hidden')}>{badge}</span>}
                   </NavLink>
                 );
               })}
@@ -192,26 +207,26 @@ export function Layout() {
 
       </aside>
 
-      <header className="orch-topbar">
-        <div className="orch-topbar-left">
-          <button className="orch-icon-btn" onClick={() => setCollapsed((c) => !c)} title="Toggle sidebar">
+      <header className="flex items-center gap-3.5 border-b border-[var(--border-c)] bg-[var(--bg-1)] px-5 [grid-area:topbar]">
+        <div className="flex shrink-0 items-center gap-2">
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4" onClick={() => setCollapsed((c) => !c)} title="Toggle sidebar">
             <Menu />
           </button>
-          <div className="orch-crumbs">
+          <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)]">
             <span>{breadcrumbGroup}</span>
-            <span className="sep">/</span>
-            <span className="current">{activeViewLabel}</span>
+            <span className="text-[var(--text-3)]">/</span>
+            <span className="font-semibold text-[var(--text-0)]">{activeViewLabel}</span>
           </div>
         </div>
 
-        <div className="orch-search">
-          <Search />
-          <input type="text" placeholder="Search agents, skills, workflows, models..." onFocus={() => setCommandOpen(true)} />
-          <span className="orch-kbd">Ctrl K</span>
+        <div className="relative ml-auto max-w-[520px] flex-1">
+          <Search className="absolute left-[11px] top-[9px] h-4 w-4 text-[var(--text-3)]" />
+          <input type="text" className="h-[34px] w-full rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-2)] px-9 text-[var(--text-0)] outline-none transition-colors placeholder:text-[var(--text-3)] focus:border-[var(--accent)] focus:bg-[var(--bg-3)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.15)]" placeholder="Search agents, skills, workflows, models..." onFocus={() => setCommandOpen(true)} />
+          <span className="absolute right-2 top-[7px] rounded border border-[var(--border-c)] bg-[var(--bg-3)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-3)]">Ctrl K</span>
         </div>
 
-        <div className="orch-topbar-actions">
-          <button className="orch-btn ghost sm" title="Toggle theme" onClick={() => {
+        <div className="flex shrink-0 items-center gap-1">
+          <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] [&>svg]:h-3.5 [&>svg]:w-3.5" title="Toggle theme" onClick={() => {
             const effective = theme === 'system'
               ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
               : theme;
@@ -224,18 +239,18 @@ export function Layout() {
               return effective === 'dark' ? <Sun /> : <Moon />;
             })()}
           </button>
-          <button className="orch-icon-btn" title="Notifications" onClick={() => navigate(pathForView('activity'))}>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4" title="Notifications" onClick={() => navigate(pathForView('activity'))}>
             <Bell />
-            <span className="orch-notif-dot" />
+            <span className="absolute right-[7px] top-[7px] h-[7px] w-[7px] rounded-full border-2 border-[var(--bg-1)] bg-[var(--red)]" />
           </button>
-          <button className="orch-btn primary sm" onClick={() => openDrawer('quick-create')}>
+          <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] [&>svg]:h-3.5 [&>svg]:w-3.5" onClick={() => openDrawer('quick-create')}>
             <Plus />
             Create
           </button>
         </div>
       </header>
 
-      <main className="orch-main">
+      <main className="relative overflow-y-auto bg-[var(--bg-0)] [grid-area:main]">
         <ErrorBoundary>
           <Suspense fallback={<PanelLoading />}>
             <Outlet />
@@ -246,7 +261,10 @@ export function Layout() {
       <QuickDrawer />
       <ChatBox isOpen={chatOpen} participant={chatParticipant} onClose={() => setChatOpen(false)} />
       <button
-        className={cn('orch-fab', chatOpen && 'open')}
+        className={cn(
+          'fixed bottom-[76px] right-[18px] z-[70] grid h-12 w-12 cursor-pointer place-items-center rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[var(--shadow-lg)] transition-transform [&>svg]:h-[21px] [&>svg]:w-[21px]',
+          chatOpen && '-translate-y-1',
+        )}
         title="Open chat"
         onClick={() => {
           if (chatOpen) {
@@ -259,9 +277,9 @@ export function Layout() {
       >
         <Bot />
       </button>
-      <div className="orch-toasts">
+      <div className="fixed bottom-4 right-4 z-[120] flex flex-col gap-2">
         {toasts.map((toast) => (
-          <button className="orch-toast" key={toast.id} onClick={() => dismissToast(toast.id)}>
+          <button className="flex min-w-[220px] max-w-[360px] cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] px-3 py-2.5 text-left text-[var(--text-0)] shadow-[var(--shadow-md)]" key={toast.id} onClick={() => dismissToast(toast.id)}>
             <CheckMark />
             <span>{toast.message}</span>
           </button>
