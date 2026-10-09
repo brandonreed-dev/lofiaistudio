@@ -38,9 +38,9 @@ function SchemaParamField({ field, value, onChange }: {
     const isSeed = field.key === 'seed';
     return (
       <Field label={field.label} hint={field.hint}>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div className="flex gap-1.5">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             type="number"
             min={field.min}
             max={field.max}
@@ -50,7 +50,7 @@ function SchemaParamField({ field, value, onChange }: {
           />
           {isSeed && (
             <button
-              className="orch-btn xs ghost"
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => onChange(Math.floor(Math.random() * 2147483647))}
             >
               Random
@@ -71,7 +71,7 @@ function SchemaParamField({ field, value, onChange }: {
         step={field.step ?? 0.1}
         value={shown ?? 0}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        style={{ width: '100%' }}
+        className="w-full"
       />
     </Field>
   );
@@ -183,7 +183,7 @@ export function TextParamsPanel() {
   /** Local model options, scoped to the selected provider. */
   const modelSelect = (
     <select
-      className="orch-select"
+      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
       value={providerModels.some((m) => m.id === selectedTextModel) ? selectedTextModel ?? '' : ''}
       disabled={!selectedProvider}
       onChange={(e) => {
@@ -207,14 +207,14 @@ export function TextParamsPanel() {
   );
 
   return (
-    <div className="orch-card orch-params-panel">
-      <div className="orch-card-header">
-        <div className="orch-card-title">Parameters</div>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit max-h-[calc(100vh-200px)] overflow-y-auto">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
       </div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={templates.length === 0}
@@ -230,7 +230,7 @@ export function TextParamsPanel() {
 
         <Field label="Provider">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={selectedProvider ?? ''}
             onChange={(e) => handleProviderChange(e.target.value)}
             disabled={providersLoading && providers.length === 0}
@@ -256,8 +256,8 @@ export function TextParamsPanel() {
             )}
           </select>
           {activeProvider && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-3)' }}>
-              <span className={`orch-chip ${activeProvider.connected ? 'green' : 'amber'}`}>
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
+              <span className={activeProvider.connected ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'}>
                 {activeProvider.connected ? 'Connected' : activeProvider.kind === 'cloud' ? 'No API key' : 'Offline'}
               </span>
               {activeProvider.kind === 'cloud'
@@ -269,18 +269,17 @@ export function TextParamsPanel() {
 
         <Field label="Model">
           {cloudProviderSelected ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
                 <input
-                  className="orch-input"
+                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
                   list="cloud-model-options"
                   placeholder="e.g. gpt-4o, claude-3-5-sonnet-20241022"
                   value={selectedTextModel ?? ''}
                   onChange={(e) => setSelectedModel('text', e.target.value || null)}
-                  style={{ flex: 1 }}
                 />
                 <button
-                  className="orch-btn xs"
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
                   title="Refresh cloud models"
                   disabled={cloudModelsLoading === selectedProvider}
                   onClick={() => selectedProvider && void fetchCloudModels(selectedProvider, 'text')}
@@ -293,17 +292,17 @@ export function TextParamsPanel() {
                   ))}
                 </datalist>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              <div className="text-[11px] text-[var(--text-3)]">
                 {cloudModelList.length > 0
                   ? `${cloudModelList.length} model${cloudModelList.length === 1 ? '' : 's'} available${selectedProvider && cloudModelsDegraded[selectedProvider] ? ' (offline list — type a model id to be exact)' : ''}`
                   : 'No catalog available — type the provider’s model id.'}
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="flex flex-col gap-1.5">
               {modelSelect}
               {selectedProvider && providerModels.length === 0 && (
-                <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                <div className="text-[11px] text-[var(--text-3)]">
                   No models for this provider yet — pull/download one in Models → Catalog,
                   or add an API key under Integrations → Cloud Providers.
                 </div>
@@ -325,12 +324,12 @@ export function TextParamsPanel() {
         ))}
 
         <Field label="System Prompt">
-          <textarea className="orch-textarea" rows={4} value={systemPrompt}
+          <textarea className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" rows={4} value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)} placeholder="Optional system prompt..." />
         </Field>
 
         <Field label="STT Model (Voice Input)">
-          <select className="orch-select" value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
             <option value="">Default STT Model</option>
             {sttModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
@@ -341,7 +340,7 @@ export function TextParamsPanel() {
         </Field>
 
         <Field label="TTS Model (Voice Output)">
-          <select className="orch-select" value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
             <option value="">Default TTS Model</option>
             {ttsModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
@@ -353,7 +352,7 @@ export function TextParamsPanel() {
 
         <Field label="Session Summary">
           <select
-            className="orch-select"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={sessionSummaryFormat}
             onChange={(e) => setSessionSummaryFormat(e.target.value as SessionSummaryFormat)}
           >
@@ -362,22 +361,22 @@ export function TextParamsPanel() {
             ))}
           </select>
         </Field>
-        <div className="orch-memory-section">
-          <div className="orch-memory-section-title">Chat Memory</div>
+        <div className="mt-1 border-t border-[var(--border-c)] pt-3">
+          <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--text-3)]">Chat Memory</div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Enable Memory</span>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--text-1)]">Enable Memory</span>
             <button
-              className={`orch-toggle${memory.enabled ? ' on' : ''}`}
+              className={memory.enabled ? "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--accent)] after:left-[17px]" : "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--bg-4)] after:left-0.5"}
               onClick={() => setMemory({ enabled: !memory.enabled })}
             />
           </div>
 
           {memory.enabled && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-2.5">
               <Field label="Memory Mode">
                 <select
-                  className="orch-select"
+                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                   value={memory.mode}
                   onChange={(e) => setMemory({ mode: e.target.value as 'summary' | 'window' | 'hybrid' })}
                 >
@@ -388,7 +387,7 @@ export function TextParamsPanel() {
               </Field>
 
               <Field label="Window Size">
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <div className="flex items-center gap-2">
                   <input
                     type="range"
                     min="10"
@@ -396,15 +395,15 @@ export function TextParamsPanel() {
                     step="10"
                     value={memory.windowSize}
                     onChange={(e) => setMemory({ windowSize: parseInt(e.target.value) })}
-                    style={{ flex: 1 }}
+                    className="flex-1"
                   />
-                  <span style={{ fontSize: 12, minWidth: 30 }}>{memory.windowSize}</span>
+                  <span className="min-w-[30px] text-xs">{memory.windowSize}</span>
                 </div>
               </Field>
 
               {memory.mode !== 'window' && (
                 <Field label="Summary Frequency">
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="flex items-center gap-2">
                     <input
                       type="range"
                       min="5"
@@ -412,14 +411,14 @@ export function TextParamsPanel() {
                       step="5"
                       value={memory.summaryFrequency}
                       onChange={(e) => setMemory({ summaryFrequency: parseInt(e.target.value) })}
-                      style={{ flex: 1 }}
+                      className="flex-1"
                     />
-                    <span style={{ fontSize: 12, minWidth: 30 }}>Every {memory.summaryFrequency}</span>
+                    <span className="min-w-[30px] text-xs">Every {memory.summaryFrequency}</span>
                   </div>
                 </Field>
               )}
 
-              <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+              <div className="mt-1 text-[11px] text-[var(--text-3)]">
                 {memory.mode === 'window' && `Only the last ${memory.windowSize} messages are included in context.`}
                 {memory.mode === 'summary' && `Messages are periodically summarized and injected into the system prompt.`}
                 {memory.mode === 'hybrid' && `Both a summary and the last ${memory.windowSize} messages are used.`}
@@ -429,9 +428,8 @@ export function TextParamsPanel() {
         </div>
 
         <button
-          className="orch-btn primary"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
           onClick={() => setShowSaveTemplate(true)}
-          style={{ marginTop: 4 }}
         >
           <Save size={14} />Save Template
         </button>
