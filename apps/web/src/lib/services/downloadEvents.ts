@@ -1,5 +1,5 @@
 import type { ModelDownloadJob, ModelStatusServerEvent } from '@lofiaistudio/shared';
-import { webSocketUrl } from '@/lib/services/wsUrl';
+import { openStudioSocket } from '@/lib/services/ws';
 
 /**
  * Live model events over the app WebSocket. Extracted from `modelStore` so
@@ -19,33 +19,37 @@ export function initDownloadEvents(
 ): void {
   if (typeof window === 'undefined' || downloadSocket) return;
   const connect = () => {
-    downloadSocket = new WebSocket(webSocketUrl());
-    downloadSocket.onopen = () => {
-      downloadSocketRetry = 0;
-    };
-    downloadSocket.onmessage = (event) => {
-      try {
-        const message = JSON.parse(event.data) as DownloadPayload;
+    const handle = openStudioSocket({
+      errorMessage: 'Unable to connect to the local model event stream.',
+
+      onOpen: () => {
+        downloadSocketRetry = 0;
+      },
+
+      onMessage: (message) => {
+        const frame = message as DownloadPayload;
         if (
-          (message.type === 'download_progress' || message.type === 'download_complete' || message.type === 'download_error')
-          && message.payload
+          (frame.type === 'download_progress' || frame.type === 'download_complete' || frame.type === 'download_error')
+          && frame.payload
         ) {
-          onJob(message.payload);
+          onJob(frame.payload);
           return;
         }
-        if (message.type === 'model_status' && onModelStatus) {
+        if (frame.type === 'model_status' && onModelStatus) {
           const status = message as unknown as ModelStatusServerEvent;
           if (status.payload?.modelId) onModelStatus(status.payload);
         }
-      } catch {
-        // Ignore non-JSON / unrelated WS traffic.
-      }
-    };
-    downloadSocket.onclose = () => {
-      downloadSocket = null;
-      downloadSocketRetry = Math.min(downloadSocketRetry + 1, 5);
-      setTimeout(connect, 1000 * 2 ** downloadSocketRetry);
-    };
+      },
+
+      onClose: () => {
+        downloadSocket = null;
+        downloadSocketRetry = Math.min(downloadSocketRetry + 1, 5);
+        setTimeout(connect, 1000 * 2 ** downloadSocketRetry);
+      },
+    });
+
+    downloadSocket = handle.socket;
   };
   connect();
 }
+

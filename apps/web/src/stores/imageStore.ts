@@ -2,10 +2,7 @@ import { create } from 'zustand';
 import type { ImageGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
 import {
-  fetchComfyWorkflows,
-  type ComfyWorkflowInfo,
-} from '@/lib/services/imageService';
-import {
+  createComfyWorkflowSlice,
   createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
@@ -13,6 +10,7 @@ import {
   createStarredSlice,
   createTaggingSlice,
   STORAGE_KEYS,
+  type ComfyWorkflowSlice,
   type GalleryDisplaySlice,
   type PromptTemplatesSlice,
   type SavedConfigsSlice,
@@ -20,25 +18,6 @@ import {
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
-
-/** localStorage key for the selected ComfyUI workflow. */
-const WORKFLOW_STORAGE_KEY = 'lofiaistudio.image.workflowId';
-
-function readWorkflowIdStorage(): string {
-  try {
-    return localStorage.getItem(WORKFLOW_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function writeWorkflowIdStorage(id: string): void {
-  try {
-    localStorage.setItem(WORKFLOW_STORAGE_KEY, id);
-  } catch {
-    // Storage unavailable (private mode) — selection stays session-only.
-  }
-}
 
 export interface GeneratedImage {
   id: string;
@@ -99,7 +78,8 @@ export type SortOption = ImageSortOption;
 export type Density = 'compact' | 'comfortable' | 'spacious';
 
 interface ImageState
-  extends GalleryDisplaySlice<'grid' | 'single'>,
+  extends ComfyWorkflowSlice,
+    GalleryDisplaySlice<'grid' | 'single'>,
     SortFilterSlice<ImageSortOption>,
     StarredSlice,
     TaggingSlice,
@@ -157,15 +137,6 @@ interface ImageState
   ) => void;
   loadConfigIntoGenerator: (config: SavedImageConfig) => void;
 
-  // Workflow integration (ComfyUI library — mirrors the 3D panel)
-  /** Saved workflows (Studio-managed + ComfyUI-native). */
-  workflows: ComfyWorkflowInfo[];
-  workflowsLoading: boolean;
-  workflowsError: string | null;
-  fetchWorkflows: () => Promise<void>;
-  /** The workflow to execute (empty = runtime's built-in template). */
-  selectedWorkflowId: string;
-  setSelectedWorkflowId: (id: string) => void;
   /** @deprecated Orchestration-workflow path; ComfyUI uses `selectedWorkflowId`. */
   workflowOverrides: Record<string, unknown>;
   setWorkflowOverrides: (overrides: Record<string, unknown>) => void;
@@ -197,28 +168,6 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   // Generation state
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
-
-  // ComfyUI workflow library
-  workflows: [],
-  workflowsLoading: false,
-  workflowsError: null,
-  selectedWorkflowId: readWorkflowIdStorage(),
-  fetchWorkflows: async () => {
-    set({ workflowsLoading: true, workflowsError: null });
-    try {
-      const workflows = await fetchComfyWorkflows();
-      set({ workflows, workflowsLoading: false });
-    } catch (error) {
-      set({
-        workflowsError: error instanceof Error ? error.message : 'Failed to load workflows',
-        workflowsLoading: false,
-      });
-    }
-  },
-  setSelectedWorkflowId: (selectedWorkflowId) => {
-    writeWorkflowIdStorage(selectedWorkflowId);
-    set({ selectedWorkflowId });
-  },
 
   // Generated images
   images: [],
@@ -253,6 +202,7 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   setSelectedHistoryImage: (selectedHistoryImage) => set({ selectedHistoryImage }),
 
   // Shared slices: gallery display, sort/filter, starring, tagging, templates, saved configs
+  ...createComfyWorkflowSlice<ImageState>('image')(set, get, api),
   ...createGalleryDisplaySlice<ImageState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
   ...createSortFilterSlice<ImageState, ImageSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<ImageState>({ storageKey: STORAGE_KEYS.image.starredIds })(set, get, api),

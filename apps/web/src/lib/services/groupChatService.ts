@@ -3,7 +3,7 @@ import type {
   GroupChatServerRequest,
   GroupJudgeDecisionInfo,
 } from '@lofiaistudio/shared';
-import { webSocketUrl } from '@/lib/services/wsUrl';
+import { openStudioSocket } from '@/lib/services/ws';
 
 /**
  * Network layer for multi-agent group chat. `GroupChatPanel` calls
@@ -61,73 +61,61 @@ export function openGroupChatStream(
   request: GroupChatStreamRequest,
   callbacks: GroupChatStreamCallbacks
 ): () => void {
-  const ws = new WebSocket(webSocketUrl());
   let settled = false;
 
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ type: 'group_chat', payload: request }));
-  };
+  const handle = openStudioSocket({
+    frame: { type: 'group_chat', payload: request },
+    errorMessage: 'Unable to connect to the group chat runtime.',
 
-  ws.onmessage = (event) => {
-    const data: {
-      type?: string;
-      payload?: Record<string, unknown>;
-      error?: unknown;
-      finalMessages?: unknown;
-    } = JSON.parse(event.data);
+    onMessage: (frame) => {
+      const data = frame as {
+        type?: string;
+        payload?: Record<string, unknown>;
+        error?: unknown;
+      };
 
-    if (data.type === 'group_turn' && data.payload) {
-      const turn = data.payload as unknown as GroupTurnInfo;
-      if (turn.status === 'completed') {
-        callbacks.onTurnCompleted(turn);
-      } else {
-        callbacks.onTurnStarted(turn);
+      if (data.type === 'group_turn' && data.payload) {
+        const turn = data.payload as unknown as GroupTurnInfo;
+        if (turn.status === 'completed') {
+          callbacks.onTurnCompleted(turn);
+        } else {
+          callbacks.onTurnStarted(turn);
+        }
+        return;
       }
-      return;
-    }
 
-    if (data.type === 'group_token' && data.payload) {
-      callbacks.onToken(data.payload as unknown as GroupTokenInfo);
-      return;
-    }
+      if (data.type === 'group_token' && data.payload) {
+        callbacks.onToken(data.payload as unknown as GroupTokenInfo);
+        return;
+      }
 
-    if (data.type === 'group_judge_decision' && data.payload) {
-      callbacks.onJudgeDecision?.(data.payload as unknown as GroupJudgeDecisionInfo);
-      return;
-    }
+      if (data.type === 'group_judge_decision' && data.payload) {
+        callbacks.onJudgeDecision?.(data.payload as unknown as GroupJudgeDecisionInfo);
+        return;
+      }
 
-    if (data.type === 'group_finished') {
+      if (data.type === 'group_finished') {
+        settled = true;
+        callbacks.onFinished((data.payload?.finalMessages ?? []) as GroupChatMessage[]);
+        handle.dispose();
+        return;
+      }
+
+      if (data.type === 'error') {
+        settled = true;
+        callbacks.onError(String(data.error ?? 'Group chat request failed'));
+        handle.dispose();
+      }
+    },
+
+    onError: (message) => {
+      if (settled) return;
       settled = true;
-      callbacks.onFinished((data.payload?.finalMessages ?? []) as GroupChatMessage[]);
-      ws.close();
-      return;
-    }
+      callbacks.onError(message);
+    },
 
-    if (data.type === 'error') {
-      settled = true;
-      callbacks.onError(String(data.error ?? 'Group chat request failed'));
-      ws.close();
-    }
-  };
+    onClose: callbacks.onClose,
+  });
 
-  ws.onerror = () => {
-    if (settled) return;
-    settled = true;
-    callbacks.onError('Unable to connect to the group chat runtime.');
-  };
-
-  ws.onclose = () => {
-    callbacks.onClose?.();
-  };
-
-  let disposed = false;
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    try {
-      ws.close();
-    } catch {
-      // Socket already closed.
-    }
-  };
+  return handle.dispose;
 }

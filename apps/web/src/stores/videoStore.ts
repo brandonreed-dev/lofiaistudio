@@ -3,11 +3,8 @@ import type { VideoGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_VIDEO_PARAMS } from '@lofiaistudio/shared';
 import { writeJsonStorage } from '@/lib/storage';
 import {
-  fetchComfyWorkflows,
-  type ComfyWorkflowInfo,
-} from '@/lib/services/videoService';
-import {
   createCappedHistorySlice,
+  createComfyWorkflowSlice,
   createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
@@ -17,6 +14,7 @@ import {
   reviveDateFields,
   STORAGE_KEYS,
   type CappedHistorySlice,
+  type ComfyWorkflowSlice,
   type GalleryDisplaySlice,
   type PromptTemplatesSlice,
   type SavedConfigsSlice,
@@ -51,25 +49,6 @@ export function videoModeFor(referenceImage: string | null): VideoMode {
 
 /** Persisted history cap — shared by `addVideo` and the external-file handoff. */
 const VIDEO_HISTORY_LIMIT = 200;
-
-/** localStorage key for the selected ComfyUI workflow. */
-const WORKFLOW_STORAGE_KEY = 'lofiaistudio.video.workflowId';
-
-function readWorkflowIdStorage(): string {
-  try {
-    return localStorage.getItem(WORKFLOW_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function writeWorkflowIdStorage(id: string): void {
-  try {
-    localStorage.setItem(WORKFLOW_STORAGE_KEY, id);
-  } catch {
-    // Storage unavailable (private mode) — selection stays session-only.
-  }
-}
 
 export type VideoResult = { type: 'video'; data: GeneratedVideo };
 
@@ -109,7 +88,8 @@ export type SortOption = VideoSortOption;
 export type Density = 'compact' | 'comfortable' | 'spacious';
 
 interface VideoState
-  extends GalleryDisplaySlice<'grid' | 'list'>,
+  extends ComfyWorkflowSlice,
+    GalleryDisplaySlice<'grid' | 'list'>,
     SortFilterSlice<VideoSortOption>,
     StarredSlice,
     TaggingSlice,
@@ -145,15 +125,6 @@ interface VideoState
   selectedVideo: GeneratedVideo | null;
   setSelectedVideo: (video: GeneratedVideo | null) => void;
 
-  // Workflow integration (ComfyUI library — mirrors the image/3D panels)
-  /** Saved workflows (Studio-managed + ComfyUI-native). */
-  workflows: ComfyWorkflowInfo[];
-  workflowsLoading: boolean;
-  workflowsError: string | null;
-  fetchWorkflows: () => Promise<void>;
-  /** The workflow to execute (empty = runtime's built-in Wan template). */
-  selectedWorkflowId: string;
-  setSelectedWorkflowId: (id: string) => void;
 
   // Saved configs (legacy multi-arg API)
   saveConfig: (
@@ -244,29 +215,8 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   selectedVideo: null,
   setSelectedVideo: (selectedVideo) => set({ selectedVideo }),
 
-  // ComfyUI workflow library
-  workflows: [],
-  workflowsLoading: false,
-  workflowsError: null,
-  selectedWorkflowId: readWorkflowIdStorage(),
-  fetchWorkflows: async () => {
-    set({ workflowsLoading: true, workflowsError: null });
-    try {
-      const workflows = await fetchComfyWorkflows();
-      set({ workflows, workflowsLoading: false });
-    } catch (error) {
-      set({
-        workflowsError: error instanceof Error ? error.message : 'Failed to load workflows',
-        workflowsLoading: false,
-      });
-    }
-  },
-  setSelectedWorkflowId: (selectedWorkflowId) => {
-    writeWorkflowIdStorage(selectedWorkflowId);
-    set({ selectedWorkflowId });
-  },
-
   // Shared slices: display, sort/filter, starring, tagging, history, templates, configs
+  ...createComfyWorkflowSlice<VideoState>('video')(set, get, api),
   ...createGalleryDisplaySlice<VideoState, 'grid' | 'list'>({ defaultViewMode: 'grid' })(set, get, api),
   ...createSortFilterSlice<VideoState, VideoSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<VideoState>({ storageKey: STORAGE_KEYS.video.starredIds })(set, get, api),

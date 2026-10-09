@@ -1,6 +1,6 @@
 import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
-import { webSocketUrl } from '@/lib/services/wsUrl';
+import { openStudioSocket } from '@/lib/services/ws';
 
 /**
  * Network layer for chat session persistence. Stores call these helpers
@@ -183,59 +183,44 @@ export function openChatStream(
   request: ChatStreamRequest,
   callbacks: ChatStreamCallbacks
 ): () => void {
-  const ws = new WebSocket(webSocketUrl());
+  const handle = openStudioSocket({
+    frame: { type: 'chat', payload: request },
+    errorMessage: 'Unable to connect to the local chat runtime.',
 
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ type: 'chat', payload: request }));
-  };
+    onMessage: (frame) => {
+      const data = frame as {
+        type?: string;
+        requestId?: unknown;
+        token?: unknown;
+        content?: unknown;
+        error?: unknown;
+      };
 
-  ws.onmessage = (event) => {
-    const data: {
-      type?: string;
-      requestId?: unknown;
-      token?: unknown;
-      content?: unknown;
-      error?: unknown;
-    } = JSON.parse(event.data);
+      // Ignore events for other in-flight requests on the shared socket.
+      if (data.requestId !== undefined && data.requestId !== request.requestId) {
+        return;
+      }
 
-    // Ignore events for other in-flight requests on the shared socket.
-    if (data.requestId !== undefined && data.requestId !== request.requestId) {
-      return;
-    }
+      if (data.type === 'token') {
+        callbacks.onToken(String(data.token ?? ''));
+        return;
+      }
 
-    if (data.type === 'token') {
-      callbacks.onToken(String(data.token ?? ''));
-      return;
-    }
+      if (data.type === 'complete') {
+        callbacks.onComplete(String(data.content ?? ''));
+        handle.dispose();
+        return;
+      }
 
-    if (data.type === 'complete') {
-      callbacks.onComplete(String(data.content ?? ''));
-      ws.close();
-      return;
-    }
+      if (data.type === 'error') {
+        callbacks.onError(String(data.error ?? 'Chat request failed'));
+        handle.dispose();
+      }
+    },
 
-    if (data.type === 'error') {
-      callbacks.onError(String(data.error ?? 'Chat request failed'));
-      ws.close();
-    }
-  };
+    onError: callbacks.onError,
+    onClose: callbacks.onClose,
+  });
 
-  ws.onerror = () => {
-    callbacks.onError('Unable to connect to the local chat runtime.');
-  };
-
-  ws.onclose = () => {
-    callbacks.onClose?.();
-  };
-
-  let disposed = false;
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    try {
-      ws.close();
-    } catch {
-      // Socket already closed.
-    }
-  };
+  return handle.dispose;
 }

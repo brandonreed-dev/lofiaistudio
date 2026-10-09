@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { FilePlus2, Layers, Trash2 } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useImageStore } from '@/stores/imageStore';
-import { deleteComfyWorkflow, importComfyWorkflow } from '@/lib/services/imageService';
+import { comfyWorkflowService } from '@/lib/services/comfyWorkflowService';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 /**
@@ -29,7 +29,7 @@ export function WorkflowCard() {
   /** Deletes a Studio-managed workflow and re-syncs the dropdown. */
   const handleDeleteWorkflow = async (id: string, name: string) => {
     try {
-      await deleteComfyWorkflow(id);
+      await comfyWorkflowService('image').remove(id);
       setSelectedWorkflowId('');
       await fetchWorkflows();
       pushToast(`Deleted workflow "${name}"`);
@@ -44,7 +44,7 @@ export function WorkflowCard() {
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
       const name = file.name.replace(/\.json$/i, '');
-      const imported = await importComfyWorkflow(name, parsed);
+      const imported = await comfyWorkflowService('image').importWorkflow(name, parsed);
       await fetchWorkflows();
       setSelectedWorkflowId(imported.id);
       pushToast(`Imported workflow "${imported.name}" (${imported.nodeCount} nodes)`);

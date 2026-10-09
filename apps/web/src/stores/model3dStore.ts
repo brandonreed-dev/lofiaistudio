@@ -2,21 +2,16 @@ import { create } from 'zustand';
 import type { Model3DGenerationParams } from '@lofiaistudio/shared';
 import { DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
 import {
-  fetchComfyWorkflows,
-  type ComfyWorkflowInfo,
-} from '@/lib/services/model3dService';
-import {
+  createComfyWorkflowSlice,
   createGalleryDisplaySlice,
   createSavedConfigsSlice,
   createStarredSlice,
   STORAGE_KEYS,
+  type ComfyWorkflowSlice,
   type GalleryDisplaySlice,
   type SavedConfigsSlice,
   type StarredSlice,
 } from './shared';
-
-/** localStorage key for the selected ComfyUI workflow. */
-const WORKFLOW_STORAGE_KEY = 'lofiaistudio.model3d.workflowId';
 
 /**
  * Best-effort output format from a filename, used when a 3D file arrives from
@@ -28,22 +23,6 @@ function formatFromFilename(name: string): Model3DGenerationParams['format'] {
   if (ext === 'gltf') return 'glb'; // model-viewer renders both; glb is closest
   if (ext === 'obj' || ext === 'ply' || ext === 'splat') return ext;
   return 'glb';
-}
-
-function readWorkflowIdStorage(): string {
-  try {
-    return localStorage.getItem(WORKFLOW_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function writeWorkflowIdStorage(id: string): void {
-  try {
-    localStorage.setItem(WORKFLOW_STORAGE_KEY, id);
-  } catch {
-    // Storage unavailable (private mode) — selection stays session-only.
-  }
 }
 
 export interface GeneratedModel3D {
@@ -84,7 +63,8 @@ export const MODEL3D_PRESET_CONFIGS: Model3DPresetConfig[] = [
 export type Model3DDensity = 'compact' | 'comfortable' | 'spacious';
 
 interface Model3DState
-  extends GalleryDisplaySlice<'grid' | 'single'>,
+  extends ComfyWorkflowSlice,
+    GalleryDisplaySlice<'grid' | 'single'>,
     StarredSlice,
     SavedConfigsSlice<SavedModel3DConfig> {
   // Parameters
@@ -111,15 +91,6 @@ interface Model3DState
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
 
-  // ── ComfyUI workflow library ─────────────────────────────────────────
-  /** Saved workflows (Studio-managed + ComfyUI-native). */
-  workflows: ComfyWorkflowInfo[];
-  workflowsLoading: boolean;
-  workflowsError: string | null;
-  fetchWorkflows: () => Promise<void>;
-  /** The workflow to execute (empty = runtime's built-in template). */
-  selectedWorkflowId: string;
-  setSelectedWorkflowId: (id: string) => void;
 
   // Generated models
   models: GeneratedModel3D[];
@@ -175,28 +146,6 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
 
-  // ComfyUI workflow library
-  workflows: [],
-  workflowsLoading: false,
-  workflowsError: null,
-  selectedWorkflowId: readWorkflowIdStorage(),
-  fetchWorkflows: async () => {
-    set({ workflowsLoading: true, workflowsError: null });
-    try {
-      const workflows = await fetchComfyWorkflows();
-      set({ workflows, workflowsLoading: false });
-    } catch (error) {
-      set({
-        workflowsError: error instanceof Error ? error.message : 'Failed to load workflows',
-        workflowsLoading: false,
-      });
-    }
-  },
-  setSelectedWorkflowId: (selectedWorkflowId) => {
-    writeWorkflowIdStorage(selectedWorkflowId);
-    set({ selectedWorkflowId });
-  },
-
   // Generated models
   models: [],
   addModels: (newModels) => set((state) => ({
@@ -226,6 +175,7 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   setSelectedModel: (selectedModel) => set({ selectedModel }),
 
   // Shared slices: display, starring, saved configs
+  ...createComfyWorkflowSlice<Model3DState>('3d')(set, get, api),
   ...createGalleryDisplaySlice<Model3DState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
   ...createStarredSlice<Model3DState>({ storageKey: STORAGE_KEYS.model3d.starredIds })(set, get, api),
   ...createSavedConfigsSlice<Model3DState, SavedModel3DConfig>({

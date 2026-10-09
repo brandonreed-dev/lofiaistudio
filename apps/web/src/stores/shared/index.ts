@@ -31,6 +31,10 @@ export {
   type MultiStreamingSlice,
 } from './streaming';
 export {
+  createComfyWorkflowSlice,
+  type ComfyWorkflowSlice,
+} from './comfyWorkflowSlice';
+export {
   addReactionToMessages,
   removeReactionFromMessages,
 } from './reactions';
