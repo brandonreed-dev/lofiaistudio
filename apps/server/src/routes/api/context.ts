@@ -21,7 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
-import { dbOperations } from '../../db/index.js';
+import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
 export type CrudEntity =
   | Agent
@@ -107,7 +107,7 @@ export function createApiRouteHelpers(router: Router) {
       entityType: event.entityType,
       entityId: event.entityId,
     };
-    dbOperations.addToCollection('activity', activity);
+    activityRepository.add(activity);
     return activity;
   };
 
@@ -116,8 +116,10 @@ export function createApiRouteHelpers(router: Router) {
     // produce a double slash (`//:id`), which Express never matches.
     const idPath = path.endsWith('/') ? `${path}:id` : `${path}/:id`;
 
+    const repository = collectionRepository<T>(collection);
+
     router.get(path, (_req: Request, res: Response) => {
-      respond(res, dbOperations.getCollection<T>(collection));
+      respond(res, repository.list());
     });
 
     router.post(path, (req: Request, res: Response) => {
@@ -132,7 +134,7 @@ export function createApiRouteHelpers(router: Router) {
         createdAt: record.createdAt ?? stamp,
         updatedAt: stamp,
       } as T;
-      dbOperations.addToCollection(collection, entity);
+      repository.add(entity);
       addActivity({
         type: `${collection}.created`,
         title: `${collection.slice(0, -1)} created`,
@@ -150,7 +152,7 @@ export function createApiRouteHelpers(router: Router) {
       const body = parseBody(res, crudUpdateSchema(), req.body);
       if (!body) return;
 
-      const updated = dbOperations.updateInCollection<T>(collection, req.params.id, {
+      const updated = repository.update(req.params.id, {
         ...body,
         updatedAt: now(),
       } as Partial<T>);
@@ -167,7 +169,7 @@ export function createApiRouteHelpers(router: Router) {
     });
 
     router.delete(idPath, (req: Request, res: Response) => {
-      const deleted = dbOperations.deleteFromCollection(collection, req.params.id);
+      const deleted = repository.remove(req.params.id);
       if (!deleted) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({
         type: `${collection}.deleted`,

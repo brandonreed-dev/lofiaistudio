@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { dbOperations } from '../../db/index.js';
 import type { TaskSchedule, Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
+import { taskRepository, workflowRepository } from '../../services/repositories/index.js';
 
 /**
  * Scheduled-task CRUD + one-off execution.
@@ -28,13 +28,13 @@ export function createTasksRouter(deps: TasksRouterDeps): Router {
   // Run a task's underlying workflow now
   router.post('/:id/run', async (req, res) => {
     try {
-      const task = dbOperations.getCollection<TaskSchedule>('tasks').find((entry) => entry.id === req.params.id);
+      const task = taskRepository.list().find((entry) => entry.id === req.params.id);
       if (!task) return fail(res, `Task not found: ${req.params.id}`, 404);
       if (!task.workflowId) return fail(res, `Task ${task.id} has no workflowId`, 400);
-      const workflow = dbOperations.getCollection<Workflow>('workflows').find((entry) => entry.id === task.workflowId);
+      const workflow = workflowRepository.list().find((entry) => entry.id === task.workflowId);
       if (!workflow) return fail(res, `Workflow not found for task: ${task.workflowId}`, 404);
       const run = await runWorkflow(workflow, 'task', { taskId: task.id, ...(req.body?.input ?? {}) });
-      dbOperations.updateInCollection<TaskSchedule>('tasks', task.id, {
+      taskRepository.update(task.id, {
         lastRunAt: run.completedAt ?? run.startedAt,
         lastStatus: run.status,
         updatedAt: now(),

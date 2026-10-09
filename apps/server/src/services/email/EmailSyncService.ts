@@ -16,7 +16,6 @@ import type {
   InboxMessage,
 } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { dbOperations } from '../../db/index.js';
 import { emailSendService } from './EmailSendService.js';
 import { emailOAuthService, inspectAccessToken, validateMailToken } from './emailOAuth.js';
 import {
@@ -35,6 +34,7 @@ import {
 } from './imapClient.js';
 import type { ImapAccountFields, ImapFetchedMessage } from './imapClient.js';
 import { DEFAULT_INBOX_LIMIT, mapImapFolder, planSyncFolders } from './imapFolders.js';
+import { inboxAccountRepository, inboxMessageRepository } from '../repositories/index.js';
 
 // ── Types ──
 
@@ -107,10 +107,9 @@ export class EmailSyncService {
   }
 
   getEmailAccounts(): EmailAccountConfig[] {
-    const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+    const accounts = inboxAccountRepository.list();
     return accounts
-      .filter((a: Record<string, unknown>) => isEmailProvider(a.provider as string))
-      .map((a: Record<string, unknown>) => a as unknown as EmailAccountConfig);
+      .filter((a) => isEmailProvider(a.provider));
   }
 
   getEmailAccount(accountId: string): EmailAccountConfig | null {
@@ -119,14 +118,14 @@ export class EmailSyncService {
   }
 
   saveEmailAccount(config: EmailAccountConfig): void {
-    const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
-    const existingIdx = accounts.findIndex((a: Record<string, unknown>) => a.id === config.id);
+    const accounts = inboxAccountRepository.list();
+    const existingIdx = accounts.findIndex((a) => a.id === config.id);
     if (existingIdx >= 0) {
-      accounts[existingIdx] = config as unknown as Record<string, unknown>;
+      accounts[existingIdx] = config;
     } else {
-      accounts.push(config as unknown as Record<string, unknown>);
+      accounts.push(config);
     }
-    dbOperations.setCollection('inboxAccounts', accounts);
+    inboxAccountRepository.replace(accounts);
   }
 
   async testConnection(config: Partial<EmailAccountConfig>): Promise<EmailConnectionTestResult> {
@@ -473,17 +472,17 @@ export class EmailSyncService {
     folderPath: string,
     messages: RawEmailMessage[]
   ): { added: number; updated: number } {
-    const existingMessages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+    const existingMessages = inboxMessageRepository.list();
     const folder = mapImapFolder(folderPath);
     const now = new Date().toISOString();
     let added = 0;
     let updated = 0;
 
     for (const raw of messages) {
-      const existingIdx = existingMessages.findIndex((m: Record<string, unknown>) =>
+      const existingIdx = existingMessages.findIndex((m) =>
         m.accountId === accountId && this.isSameMessage(m, raw)
       );
-      const existing = existingMessages[existingIdx] as unknown as InboxMessage | undefined;
+      const existing = existingMessages[existingIdx];
       const seenInThisPass = Boolean(existing?.lastSeenAt && existing.lastSeenAt === this.passStartedAt);
       const keepsFolder = seenInThisPass && existing?.providerFolder !== folderPath;
 
@@ -514,14 +513,14 @@ export class EmailSyncService {
       };
 
       if (existingIdx >= 0) {
-        existingMessages[existingIdx] = inboxMsg as unknown as Record<string, unknown>;
+        existingMessages[existingIdx] = inboxMsg;
         updated++;
       } else {
-        existingMessages.push(inboxMsg as unknown as Record<string, unknown>);
+        existingMessages.push(inboxMsg);
         added++;
       }
     }
-    dbOperations.setCollection('inboxMessages', existingMessages);
+    inboxMessageRepository.replace(existingMessages);
 
     // Fire-and-forget AI classification for newly added messages
     if (this.adapterRegistry && added > 0) {
@@ -539,7 +538,7 @@ export class EmailSyncService {
    * The Message-ID header is the real identity; `providerUid` is only unique
    * inside one mailbox, so it is the fallback for messages without one.
    */
-  private isSameMessage(existing: Record<string, unknown>, raw: RawEmailMessage): boolean {
+  private isSameMessage(existing: InboxMessage, raw: RawEmailMessage): boolean {
     const sameMailbox = existing.providerUid === raw.uid && existing.providerFolder === raw.folderPath;
     if (existing.providerMessageId && raw.messageId) {
       return existing.providerMessageId === raw.messageId;
@@ -550,35 +549,35 @@ export class EmailSyncService {
   /** Background classify newly synced messages with AI (tags, urgency, spam score). */
   private async classifyNewMessages(accountId: string, rawMessages: RawEmailMessage[]): Promise<void> {
     const { emailAIService } = await import('./EmailAIService.js');
-    const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+    const messages = inboxMessageRepository.list();
     for (const raw of rawMessages) {
       const msg = messages.find(
-        (m: Record<string, unknown>) => m.providerUid === raw.uid && m.accountId === accountId
+        (m) => m.providerUid === raw.uid && m.accountId === accountId
       );
       if (!msg || msg.aiTags) continue; // Skip already classified
       try {
-        const classification = await emailAIService.classifyMessage(msg as unknown as InboxMessage);
+        const classification = await emailAIService.classifyMessage(msg);
         // Update the cached message (classifyMessage also caches, but be safe)
-        msg.aiTags = JSON.stringify(classification.tags);
+        msg.aiTags = classification.tags;
         msg.aiUrgency = classification.urgency;
         msg.spamScore = classification.spamScore;
       } catch {
         // Non-critical; continue
       }
     }
-    dbOperations.setCollection('inboxMessages', messages);
+    inboxMessageRepository.replace(messages);
   }
 
   private updateLastSync(accountId: string): void {
-    const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
-    const account = accounts.find((a: Record<string, unknown>) => a.id === accountId);
-    if (account) { account.lastSyncAt = new Date().toISOString(); account.status = 'connected'; account.lastError = undefined; dbOperations.setCollection('inboxAccounts', accounts); }
+    const accounts = inboxAccountRepository.list();
+    const account = accounts.find((a) => a.id === accountId);
+    if (account) { account.lastSyncAt = new Date().toISOString(); account.status = 'connected'; account.lastError = undefined; inboxAccountRepository.replace(accounts); }
   }
 
   private updateAccountError(accountId: string, error: string): void {
-    const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
-    const account = accounts.find((a: Record<string, unknown>) => a.id === accountId);
-    if (account) { account.lastError = error; account.status = 'disconnected'; dbOperations.setCollection('inboxAccounts', accounts); }
+    const accounts = inboxAccountRepository.list();
+    const account = accounts.find((a) => a.id === accountId);
+    if (account) { account.lastError = error; account.status = 'disconnected'; inboxAccountRepository.replace(accounts); }
   }
 
 }

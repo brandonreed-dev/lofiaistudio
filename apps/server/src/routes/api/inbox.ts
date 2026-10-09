@@ -12,7 +12,6 @@ import type {
   WritingStyle,
   EmailThreadTurn,
 } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { emailSyncService, emailSendService, emailAIService, emailWatcher, restartAccountSync, stopAccountSync } from '../../services/email/index.js';
 import {
   applyMessageFlags,
@@ -22,12 +21,12 @@ import {
 import type { ActionTarget, MailboxActionOutcome } from '../../services/email/imapActions.js';
 import { EmailOAuthError, emailOAuthService } from '../../services/email/emailOAuth.js';
 import { createApiRouteHelpers } from './context.js';
+import { inboxAccountRepository, inboxMessageRepository } from '../../services/repositories/index.js';
 
 /** Folders a message can be moved into — `starred` is a flag, not a mailbox. */
 const MOVABLE_FOLDERS: InboxFolder[] = ['inbox', 'sent', 'drafts', 'archive', 'trash'];
 
 /** A stored row: `updateInCollection` needs the id, the rest is open-ended. */
-type StoredMessage = Record<string, unknown> & { id: string };
 
 /** What a mailbox action reports back, including where a move landed. */
 type MailboxOutcome = MailboxActionOutcome & { destinationPath?: string };
@@ -135,10 +134,10 @@ export function createInboxRouter(): Router {
    * their click, so the outcome travels back with the message instead.
    */
   const pushToMailbox = async (
-    message: Record<string, unknown>,
+    message: InboxMessage,
     run: (account: EmailAccountConfig, target: ActionTarget) => Promise<MailboxOutcome>
   ): Promise<MailboxOutcome> => {
-    const account = emailSyncService.getEmailAccount(message.accountId as string);
+    const account = emailSyncService.getEmailAccount(message.accountId);
     if (!account) return { applied: false, warning: 'The account for this message is no longer connected.' };
     return run(account, message as unknown as ActionTarget);
   };
@@ -146,7 +145,7 @@ export function createInboxRouter(): Router {
   // List email accounts
   router.get('/accounts', async (_req, res) => {
     try {
-      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      const accounts = inboxAccountRepository.list();
       respond(res, accounts);
     } catch (error) {
       fail(res, error);
@@ -162,7 +161,7 @@ export function createInboxRouter(): Router {
       const unreadOnly = req.query.unread === 'true';
       const limit = Number(req.query.limit) || 0;
 
-      let messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      let messages = inboxMessageRepository.list();
       if (accountId) messages = messages.filter((m) => m.accountId === accountId);
       // Starred is a *flag*, not a folder: most servers (Outlook included) have
       // no Starred mailbox, so the Starred tab asks for flagged mail wherever it
@@ -183,7 +182,7 @@ export function createInboxRouter(): Router {
   router.post('/messages/:id/read', async (req, res) => {
     try {
       const { read } = req.body as { read: boolean };
-      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
+      const updated = inboxMessageRepository.update(req.params.id, {
         read,
         updatedAt: now(),
       });
@@ -202,7 +201,7 @@ export function createInboxRouter(): Router {
   router.post('/messages/:id/star', async (req, res) => {
     try {
       const { starred } = req.body as { starred: boolean };
-      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
+      const updated = inboxMessageRepository.update(req.params.id, {
         starred,
         // `flagged` is the same IMAP flag under the old field name; keeping both
         // in step is what stops a star from reappearing after the next sync.
@@ -227,15 +226,14 @@ export function createInboxRouter(): Router {
       if (!MOVABLE_FOLDERS.includes(folder)) {
         return fail(res, `Cannot move a message to "${folder}" — star it instead.`, 400);
       }
-      const existing = dbOperations
-        .getCollection<Record<string, unknown>>('inboxMessages')
+      const existing = inboxMessageRepository.list()
         .find((m) => m.id === req.params.id);
       if (!existing) return fail(res, 'Message not found', 404);
 
       const outcome = await pushToMailbox(existing, (account, target) =>
         moveMessageToFolder(account, target, folder)
       );
-      const updated = dbOperations.updateInCollection<StoredMessage>('inboxMessages', req.params.id, {
+      const updated = inboxMessageRepository.update(req.params.id, {
         folder,
         // Remember the mailbox the message now lives in, so the next star or
         // move addresses it instead of the folder it came from.
@@ -251,12 +249,11 @@ export function createInboxRouter(): Router {
   // Download one attachment (fetched from the mailbox on demand, never cached)
   router.get('/messages/:id/attachments/:index', async (req, res) => {
     try {
-      const message = dbOperations
-        .getCollection<Record<string, unknown>>('inboxMessages')
+      const message = inboxMessageRepository.list()
         .find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
 
-      const account = emailSyncService.getEmailAccount(message.accountId as string);
+      const account = emailSyncService.getEmailAccount(message.accountId);
       if (!account) return fail(res, 'Account not found', 404);
 
       const result = await fetchMessageAttachment(
@@ -283,10 +280,10 @@ export function createInboxRouter(): Router {
   // Inbox summary (unread/starred counts + per-account breakdown)
   router.get('/summary', async (_req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const totalUnread = messages.filter((m) => !m.read).length;
       const totalStarred = messages.filter((m) => m.starred).length;
-      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      const accounts = inboxAccountRepository.list();
       const accountSummaries = accounts.map((account) => {
         const accountMessages = messages.filter((m) => m.accountId === account.id);
         return {
@@ -369,10 +366,10 @@ export function createInboxRouter(): Router {
   // Delete email account
   router.delete('/accounts/:id', async (req, res) => {
     try {
-      const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
+      const accounts = inboxAccountRepository.list();
       const filtered = accounts.filter((a) => a.id !== req.params.id);
       if (filtered.length === accounts.length) return fail(res, 'Account not found', 404);
-      dbOperations.setCollection('inboxAccounts', filtered);
+      inboxAccountRepository.replace(filtered);
       // Drop the live connection and the poll for the removed mailbox.
       stopAccountSync(req.params.id);
       respond(res, { success: true });
@@ -475,7 +472,7 @@ export function createInboxRouter(): Router {
   // Get full message body
   router.get('/messages/:id', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       respond(res, message);
@@ -560,7 +557,7 @@ export function createInboxRouter(): Router {
   // Summarize a message
   router.post('/messages/:id/summarize', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const result = await emailAIService.summarizeMessage(message as unknown as InboxMessage);
@@ -573,7 +570,7 @@ export function createInboxRouter(): Router {
   // Generate smart-reply options
   router.post('/messages/:id/smart-replies', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const style = req.body?.style;
@@ -590,7 +587,7 @@ export function createInboxRouter(): Router {
   // Classify a message
   router.post('/messages/:id/classify', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const result = await emailAIService.classifyMessage(message as unknown as InboxMessage);
@@ -603,7 +600,7 @@ export function createInboxRouter(): Router {
   // Extract writing style for an account
   router.get('/accounts/:id/style', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const sentMessages = messages
         .filter((m) => m.accountId === req.params.id && m.folder === 'sent')
         .slice(0, 20) as unknown as InboxMessage[];
@@ -617,7 +614,7 @@ export function createInboxRouter(): Router {
   // Translate a message
   router.post('/messages/:id/translate', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const targetLanguage = (req.body?.targetLanguage as string) || 'English';
@@ -634,7 +631,7 @@ export function createInboxRouter(): Router {
   // Get conversation thread
   router.get('/messages/:id/thread', async (req, res) => {
     try {
-      const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+      const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const turns = emailAIService.parseThread(message as unknown as InboxMessage);

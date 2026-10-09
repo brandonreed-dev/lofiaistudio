@@ -88,7 +88,7 @@ export function closeDatabase(): void {
  */
 type StoreName = CollectionName | 'jobs' | 'usageLog';
 
-type CollectionName =
+export type CollectionName =
   | 'agents'
   | 'workflows'
   | 'workflowRuns'

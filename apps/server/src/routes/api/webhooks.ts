@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { Webhook, Workflow, WorkflowRun } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { createApiRouteHelpers } from './context.js';
+import { webhookRepository, workflowRepository } from '../../services/repositories/index.js';
 
 /**
  * Webhook CRUD + the public trigger endpoint.
@@ -29,12 +29,11 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
   // Webhook trigger endpoint: POST /api/webhooks/trigger/:token
   router.post('/trigger/:token', async (req, res) => {
     try {
-      const webhooks = dbOperations.getCollection<Webhook>('webhooks');
+      const webhooks = webhookRepository.list();
       const webhook = webhooks.find((w) => w.token === req.params.token && w.enabled);
       if (!webhook) return fail(res, 'Webhook not found or disabled', 404);
 
-      const workflow = dbOperations
-        .getCollection<Workflow>('workflows')
+      const workflow = workflowRepository.list()
         .find((entry) => entry.id === webhook.workflowId);
       if (!workflow) return fail(res, `Workflow not found: ${webhook.workflowId}`, 404);
 
@@ -44,7 +43,7 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
       );
 
       // Update last triggered timestamp
-      dbOperations.updateInCollection<Webhook>('webhooks', webhook.id, {
+      webhookRepository.update(webhook.id, {
         lastTriggeredAt: now(),
       });
 

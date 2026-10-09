@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import type { Workflow, WorkflowRun, WorkflowResult, WorkflowVersion } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
+import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
+import { workflowRepository, workflowResultRepository, workflowRunRepository, workflowVersionRepository } from '../../services/repositories/index.js';
 
 /**
  * Workflow routes: CRUD, version snapshots, and one-off execution.
@@ -35,10 +35,10 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   // Save a version snapshot for a workflow
   router.post('/:workflowId/versions', async (req, res) => {
     try {
-      const workflow = dbOperations.getCollection<Workflow>('workflows').find((entry) => entry.id === req.params.workflowId);
+      const workflow = workflowRepository.list().find((entry) => entry.id === req.params.workflowId);
       if (!workflow) return fail(res, `Workflow not found: ${req.params.workflowId}`, 404);
 
-      const versions = dbOperations.getCollection<WorkflowVersion>('workflowVersions');
+      const versions = workflowVersionRepository.list();
       const existing = versions.filter((v) => v.workflowId === workflow.id);
       const maxVer = existing.reduce((max, v) => Math.max(max, Number(v.versionNumber)), 0);
 
@@ -55,7 +55,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         createdAt: now(),
       };
 
-      dbOperations.addToCollection('workflowVersions', version);
+      workflowVersionRepository.add(version);
       respond(res, version, 201);
     } catch (error) {
       fail(res, error);
@@ -65,8 +65,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   // List versions for a workflow (newest first)
   router.get('/:workflowId/versions', async (req, res) => {
     try {
-      const versions = dbOperations
-        .getCollection<WorkflowVersion>('workflowVersions')
+      const versions = workflowVersionRepository.list()
         .filter((v) => v.workflowId === req.params.workflowId)
         .sort((a, b) => Number(b.versionNumber) - Number(a.versionNumber));
       respond(res, versions);
@@ -78,13 +77,13 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   // Restore a specific version
   router.post('/:workflowId/versions/:versionId/restore', async (req, res) => {
     try {
-      const versions = dbOperations.getCollection<WorkflowVersion>('workflowVersions');
+      const versions = workflowVersionRepository.list();
       const version = versions.find(
         (v) => v.id === req.params.versionId && v.workflowId === req.params.workflowId
       );
       if (!version) return fail(res, 'Version not found', 404);
 
-      const updated = dbOperations.updateInCollection<Workflow>('workflows', req.params.workflowId, {
+      const updated = workflowRepository.update(req.params.workflowId, {
         nodes: version.nodes,
         edges: version.edges,
         updatedAt: now(),
@@ -110,7 +109,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   // Run a workflow
   router.post('/:id/run', async (req, res) => {
     try {
-      const workflow = dbOperations.getCollection<Workflow>('workflows').find((entry) => entry.id === req.params.id);
+      const workflow = workflowRepository.list().find((entry) => entry.id === req.params.id);
       if (!workflow) return fail(res, `Workflow not found: ${req.params.id}`, 404);
       const run = await runWorkflow(workflow, req.body.trigger ?? 'manual', req.body.input);
       respond(res, run, 201);
@@ -137,8 +136,7 @@ export function createWorkflowHistoryRouters(): {
 
   resultsRouter.get('/', (_req, res) => {
     try {
-      const results = dbOperations
-        .getCollection<WorkflowResult>('workflowResults')
+      const results = workflowResultRepository.list()
         .slice()
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const { respond } = createApiRouteHelpers(resultsRouter);
@@ -151,8 +149,7 @@ export function createWorkflowHistoryRouters(): {
 
   runsRouter.get('/', (_req, res) => {
     try {
-      const runs = dbOperations
-        .getCollection<WorkflowRun>('workflowRuns')
+      const runs = workflowRunRepository.list()
         .slice()
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
       const { respond } = createApiRouteHelpers(runsRouter);

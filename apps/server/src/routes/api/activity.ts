@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { ActivityEvent } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { createApiRouteHelpers } from './context.js';
+import { activityRepository } from '../../services/repositories/index.js';
 
 /**
  * Activity-log routes.
@@ -30,7 +30,7 @@ export function createActivityRouter(): Router {
         limit = '200',
       } = req.query as Record<string, string | undefined>;
 
-      let collection = dbOperations.getCollection<ActivityEvent>('activity').slice();
+      let collection = activityRepository.list().slice();
 
       if (q) {
         const query = q.toLowerCase();

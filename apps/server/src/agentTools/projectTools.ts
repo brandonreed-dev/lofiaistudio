@@ -1,6 +1,5 @@
 import type { Agent, Project, ProjectNode, ProjectNodeType, ProjectEdge } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
-import { dbOperations } from '../db/index.js';
 import { LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
 import {
   MGMT_PROJECT_READ,
@@ -9,6 +8,7 @@ import {
   MGMT_PROJECT_UPDATE_NODE,
   MGMT_PROJECT_CONNECT_NODES,
 } from './constants.js';
+import { agentRepository, projectRepository, workflowRepository } from '../services/repositories/index.js';
 
 function generateId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -45,14 +45,14 @@ export function buildProjectTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_PROJECT_READ, async () => {
-      const projects = dbOperations.getCollection<Project>('projects');
+      const projects = projectRepository.list();
       const project = projects.find((p) => p.id === lsProjectId);
       if (!project) return { error: 'LoFi AI Studio project not found.' };
-      const workflows = dbOperations.getCollection('workflows').filter(
-        (w: Record<string, unknown>) => w.project === lsProjectId
+      const workflows = workflowRepository.list().filter(
+        (w) => w.project === lsProjectId
       );
-      const agents = dbOperations.getCollection('agents').filter(
-        (a: Record<string, unknown>) => a.project === lsProjectId
+      const agents = agentRepository.list().filter(
+        (a) => a.project === lsProjectId
       );
       return {
         id: project.id,
@@ -86,7 +86,7 @@ export function buildProjectTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_PROJECT_READ_NODES, async (args) => {
-      const projects = dbOperations.getCollection<Project>('projects');
+      const projects = projectRepository.list();
       const project = projects.find((p) => p.id === lsProjectId);
       if (!project) return { error: 'LoFi AI Studio project not found.' };
 
@@ -152,7 +152,7 @@ export function buildProjectTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_PROJECT_ADD_NODE, async (args) => {
-      const projects = dbOperations.getCollection<Project>('projects');
+      const projects = projectRepository.list();
       const projectIdx = projects.findIndex((p) => p.id === lsProjectId);
       if (projectIdx === -1) return { error: 'LoFi AI Studio project not found.' };
 
@@ -184,7 +184,7 @@ export function buildProjectTools(agent: Agent): {
       };
 
       const updated = { ...projects[projectIdx], nodes: [...existingNodes, newNode], updatedAt: new Date().toISOString() };
-      dbOperations.updateInCollection('projects', lsProjectId, { nodes: updated.nodes, updatedAt: updated.updatedAt } as Partial<Project>);
+      projectRepository.update(lsProjectId, { nodes: updated.nodes, updatedAt: updated.updatedAt } as Partial<Project>);
       return { success: true, node: { id: newNode.id, type: newNode.type, label: newNode.label } };
     });
 
@@ -209,7 +209,7 @@ export function buildProjectTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_PROJECT_UPDATE_NODE, async (args) => {
-      const projects = dbOperations.getCollection<Project>('projects');
+      const projects = projectRepository.list();
       const projectIdx = projects.findIndex((p) => p.id === lsProjectId);
       if (projectIdx === -1) return { error: 'LoFi AI Studio project not found.' };
 
@@ -229,7 +229,7 @@ export function buildProjectTools(agent: Agent): {
 
       const newNodes = [...existingNodes];
       newNodes[nodeIdx] = updatedNode;
-      dbOperations.updateInCollection('projects', lsProjectId, { nodes: newNodes, updatedAt: new Date().toISOString() } as Partial<Project>);
+      projectRepository.update(lsProjectId, { nodes: newNodes, updatedAt: new Date().toISOString() } as Partial<Project>);
       return { success: true, node: { id: updatedNode.id, label: updatedNode.label } };
     });
 
@@ -252,7 +252,7 @@ export function buildProjectTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_PROJECT_CONNECT_NODES, async (args) => {
-      const projects = dbOperations.getCollection<Project>('projects');
+      const projects = projectRepository.list();
       const projectIdx = projects.findIndex((p) => p.id === lsProjectId);
       if (projectIdx === -1) return { error: 'LoFi AI Studio project not found.' };
 
@@ -262,7 +262,7 @@ export function buildProjectTools(agent: Agent): {
 
       if (args.delete === true) {
         const filtered = existingEdges.filter((e) => !(e.from === from && e.to === to));
-        dbOperations.updateInCollection('projects', lsProjectId, { edges: filtered, updatedAt: new Date().toISOString() } as Partial<Project>);
+        projectRepository.update(lsProjectId, { edges: filtered, updatedAt: new Date().toISOString() } as Partial<Project>);
         return { success: true, action: 'removed', from, to };
       }
 
@@ -277,7 +277,7 @@ export function buildProjectTools(agent: Agent): {
         to,
       };
 
-      dbOperations.updateInCollection('projects', lsProjectId, {
+      projectRepository.update(lsProjectId, {
         edges: [...existingEdges, newEdge],
         updatedAt: new Date().toISOString(),
       } as Partial<Project>);

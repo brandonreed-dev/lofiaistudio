@@ -1,6 +1,6 @@
-import type { Agent, Skill } from '@lofiaistudio/shared';
-import { dbOperations } from '../db/index.js';
+import type { Skill } from '@lofiaistudio/shared';
 import { executeHttpSkillRequest } from '../httpSkillExecutor.js';
+import { agentRepository, skillRepository } from '../services/repositories/index.js';
 
 function toolFnNameForSkill(skill: Skill): string {
   return `s_${skill.id.replace(/[^a-zA-Z0-9]/g, '_')}`;
@@ -78,9 +78,9 @@ export async function invokeSkillForAgentChat(
 
 export function loadEnabledAgentSkills(agentId: string | undefined): Skill[] {
   if (!agentId) return [];
-  const agent = dbOperations.getCollection<Agent>('agents').find((a) => a.id === agentId);
+  const agent = agentRepository.list().find((a) => a.id === agentId);
   if (!agent?.skillIds?.length) return [];
-  const all = dbOperations.getCollection<Skill>('skills');
+  const all = skillRepository.list();
   return agent.skillIds
     .map((id) => all.find((s) => s.id === id))
     .filter((s): s is Skill => Boolean(s && s.enabled));

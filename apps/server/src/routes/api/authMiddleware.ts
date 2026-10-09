@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { Role, User } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { getSessionByToken, touchSession } from '../../services/auth/sessions.js';
+import { userRepository } from '../../services/repositories/index.js';
 
 /**
  * Express auth middleware. Attaches the resolved `user` (and the raw session
@@ -32,8 +32,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     res.status(401).json({ success: false, error: 'Authentication required' });
     return;
   }
-  const user = dbOperations
-    .getCollection<User>('users')
+  const user = userRepository.list()
     .find((u: User) => u.id === session.userId && u.status === 'active');
   if (!user) {
     res.status(401).json({ success: false, error: 'Account not found or disabled' });

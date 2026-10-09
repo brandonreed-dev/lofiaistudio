@@ -9,11 +9,11 @@ import type {
   RegisterRequest,
   User,
 } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '../../services/auth/index.js';
 import { createSession, getSessionByToken, revokeAllSessions, revokeSession } from '../../services/auth/index.js';
 import { isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
 import { bearerTokenFrom, requireAuth, type AuthenticatedRequest } from './authMiddleware.js';
+import { userRepository } from '../../services/repositories/index.js';
 
 const PUBLIC_USER_FIELDS = [
   'id', 'email', 'name', 'role', 'status', 'title', 'avatarUrl', 'hasPassword',
@@ -47,7 +47,7 @@ export function createAuthRouter(): Router {
 
   // GET /api/auth/status — auth config + whether registration is open.
   router.get('/status', (_req, res) => {
-    const users = dbOperations.getCollection<User>('users');
+    const users = userRepository.list();
     const enabled = isAuthEnabled();
     const status: AuthStatus = {
       enabled,
@@ -62,7 +62,7 @@ export function createAuthRouter(): Router {
   router.post('/register', (req: Request, res: Response) => {
     try {
       const { name, email, password } = (req.body ?? {}) as Partial<RegisterRequest>;
-      const users = dbOperations.getCollection<User>('users');
+      const users = userRepository.list();
       const enabled = isAuthEnabled();
 
       if (enabled && users.length > 0) {
@@ -102,7 +102,7 @@ export function createAuthRouter(): Router {
         createdAt: now(),
         updatedAt: now(),
       };
-      dbOperations.addToCollection<User>('users', user);
+      userRepository.add(user);
 
       // Registering the first account flips the app into auth-enforced mode.
       if (!enabled) setAuthEnabled(true);
@@ -120,8 +120,7 @@ export function createAuthRouter(): Router {
     try {
       const { email, password } = (req.body ?? {}) as Partial<LoginRequest>;
       const normalizedEmail = String(email ?? '').trim().toLowerCase();
-      const user = dbOperations
-        .getCollection<User>('users')
+      const user = userRepository.list()
         .find((u) => u.email.toLowerCase() === normalizedEmail && u.status !== 'disabled');
       if (!user || !user.hasPassword || !user.passwordHash) {
         return fail(res, 'Invalid email or password', 401);
@@ -129,7 +128,7 @@ export function createAuthRouter(): Router {
       if (!verifyPassword(String(password ?? ''), user.passwordHash)) {
         return fail(res, 'Invalid email or password', 401);
       }
-      dbOperations.updateInCollection<User>('users', user.id, {
+      userRepository.update(user.id, {
         lastActive: now(),
         updatedAt: now(),
       } as Partial<User>);
@@ -170,7 +169,7 @@ export function createAuthRouter(): Router {
       if (!newPassword || typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
         return fail(res, `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, 400);
       }
-      dbOperations.updateInCollection<User>('users', user.id, {
+      userRepository.update(user.id, {
         passwordHash: hashPassword(newPassword),
         hasPassword: true,
         updatedAt: now(),

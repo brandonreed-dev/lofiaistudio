@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import type { Skill } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { createApiRouteHelpers } from './context.js';
+import { skillRepository } from '../../services/repositories/index.js';
 
 /**
  * Skill CRUD + HTTP skill execution.
@@ -20,7 +20,7 @@ export function createSkillsRouter(): Router {
   // Execute an HTTP skill
   router.post('/:id/execute', async (req, res) => {
     try {
-      const skill = dbOperations.getCollection<Skill>('skills').find((s) => s.id === req.params.id);
+      const skill = skillRepository.list().find((s) => s.id === req.params.id);
       if (!skill || !skill.enabled) {
         return fail(res, 'Skill not found or disabled', 404);
       }

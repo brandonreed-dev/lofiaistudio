@@ -1,5 +1,5 @@
-import type { Agent, Skill, Workflow } from '@lofiaistudio/shared';
-import { dbOperations } from '../db/index.js';
+import type { Agent, Workflow } from '@lofiaistudio/shared';
+import { agentRepository, skillRepository, workflowRepository } from '../services/repositories/index.js';
 
 function toolFnNameForWorkflow(workflow: Workflow): string {
   return `w_${workflow.id.replace(/[^a-zA-Z0-9]/g, '_')}`;
@@ -8,7 +8,7 @@ function toolFnNameForWorkflow(workflow: Workflow): string {
 /** Build a simple JSON parameters schema from the workflow's skill nodes (their runInputDefaults merged). */
 function buildWorkflowToolParameters(workflow: Workflow): Record<string, unknown> {
   // Gather params from skill nodes in the workflow
-  const allSkills = dbOperations.getCollection<Skill>('skills');
+  const allSkills = skillRepository.list();
   const properties: Record<string, unknown> = {};
   for (const node of workflow.nodes) {
     if (node.type === 'skill') {
@@ -93,9 +93,9 @@ export async function invokeWorkflowForAgentChat(
 
 export function loadEnabledAgentWorkflows(agentId: string | undefined): Workflow[] {
   if (!agentId) return [];
-  const agent = dbOperations.getCollection<Agent>('agents').find((a: Agent) => a.id === agentId);
+  const agent = agentRepository.list().find((a: Agent) => a.id === agentId);
   if (!agent?.workflowIds?.length) return [];
-  const all = dbOperations.getCollection<Workflow>('workflows');
+  const all = workflowRepository.list();
   return agent.workflowIds
     .map((id: string) => all.find((w: Workflow) => w.id === id))
     .filter((w: Workflow | undefined): w is Workflow => Boolean(w && w.enabled));

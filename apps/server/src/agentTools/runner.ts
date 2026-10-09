@@ -1,5 +1,4 @@
 import type { Agent, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
-import { dbOperations } from '../db/index.js';
 import type { OllamaAdapter, OllamaChatApiMessage } from '../adapters/ollama.js';
 import { MAX_TOOL_ROUNDS, MGMT_MUTATION_TOOL_IDS, MGMT_SKILL_READ, TOOL_SYSTEM_HINT } from './constants.js';
 import { buildOllamaToolsFromSkills, invokeSkillForAgentChat } from './skillTools.js';
@@ -7,6 +6,7 @@ import { buildOllamaToolsFromWorkflows, invokeWorkflowForAgentChat } from './wor
 import { handleUserMgmtIntent, safeBuildManagementTools } from './managementTools.js';
 import { safeBuildProjectTools } from './projectTools.js';
 import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './utils.js';
+import { skillRepository } from '../services/repositories/index.js';
 
 export async function runAgentToolChat(options: {
   adapter: OllamaAdapter;
@@ -52,7 +52,7 @@ export async function runAgentToolChat(options: {
   const allWorkflowsById = new Map(options.workflows.map((w) => [w.id, w]));
 
   // Snapshot of skills before any tool calls, for hallucination verification
-  const skillsSnapshot = new Set(dbOperations.getCollection<Skill>('skills').map((s) => `${s.id}:${s.name}`));
+  const skillsSnapshot = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
 
   const ollamaMessages: OllamaChatApiMessage[] = [];
   if (options.baseMessages[0]?.role === 'system') {
@@ -113,7 +113,7 @@ export async function runAgentToolChat(options: {
 
       // If this was a read-only operation, just return the data directly
       if (mgmtResult.toolName === MGMT_SKILL_READ) {
-        const allSkills = dbOperations.getCollection<Skill>('skills');
+        const allSkills = skillRepository.list();
         const skillName = extractQuotedName(lastUserMsg.content);
         let responseText: string;
         if (skillName) {
@@ -208,7 +208,7 @@ export async function runAgentToolChat(options: {
               const out = await invokeSkillForAgentChat(skill, args, options.apiBaseUrl);
               toolContent = typeof out === 'string' ? out : JSON.stringify(out);
               const newRuns = (skill.runs7d ?? 0) + 1;
-              dbOperations.updateInCollection<Skill>('skills', skill.id, {
+              skillRepository.update(skill.id, {
                 runs7d: newRuns,
                 usedBy: Math.max(skill.usedBy ?? 0, 1),
               } as Partial<Skill>);
@@ -245,7 +245,7 @@ export async function runAgentToolChat(options: {
     .pop()?.content ?? 'I exceeded the maximum number of tool call rounds. Please try breaking your request into smaller steps.';
 
   // â”€â”€ Final DB-verified check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  const skillsAfter = new Set(dbOperations.getCollection<Skill>('skills').map((s) => `${s.id}:${s.name}`));
+  const skillsAfter = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
   const skillsChanged =
     skillsSnapshot.size !== skillsAfter.size ||
     !Array.from(skillsSnapshot).every((key) => skillsAfter.has(key));

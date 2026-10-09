@@ -7,9 +7,13 @@
  * forgotten). Each entry is applied once, in order, inside a transaction, and
  * recorded in `applied_migrations`.
  *
- * To change the schema: update `schema.ts`, add a new entry here with the DDL
- * (`npx drizzle-kit generate` produces equivalent SQL for review), and never
- * edit an entry that has already shipped.
+ * To change the schema: update `schema.ts`, add a new entry here with the DDL,
+ * and never edit an entry that has already shipped.
+ *
+ * The DDL is written by hand rather than generated: `drizzle-kit` cannot run
+ * against the `drizzle-orm` release candidate this app pins — its CLI imports a
+ * `drizzle-orm/_relations` subpath that the rc no longer ships. `drizzle-orm`
+ * itself (the typed query builder) is what the store is built on.
  */
 
 export interface Migration {

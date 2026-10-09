@@ -1,4 +1,4 @@
-import { dbOperations } from '../../db/index.js';
+import { settingsRepository } from '../repositories/index.js';
 
 /**
  * Auth is opt-in and local-first: the app is fully open until the first
@@ -10,9 +10,9 @@ import { dbOperations } from '../../db/index.js';
 export const AUTH_SETTING_KEY = 'auth.enabled';
 
 export function isAuthEnabled(): boolean {
-  return dbOperations.getSetting<boolean>(AUTH_SETTING_KEY) === true;
+  return settingsRepository.get<boolean>(AUTH_SETTING_KEY) === true;
 }
 
 export function setAuthEnabled(enabled: boolean): void {
-  dbOperations.setSetting(AUTH_SETTING_KEY, enabled);
+  settingsRepository.set(AUTH_SETTING_KEY, enabled);
 }

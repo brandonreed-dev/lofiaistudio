@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { dbOperations } from '../../db/index.js';
 import type { CloudProviderConfig, ApiResponse, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
 import {
@@ -8,13 +7,14 @@ import {
   refreshCloudAdapterRegistry,
 } from '../../services/cloudProviderRegistry.js';
 import { decrypt, encrypt } from '../../services/cloudKeys.js';
+import { cloudProviderRepository } from '../../services/repositories/index.js';
 
 export function createCloudProvidersRouter(): Router {
   const router = Router();
 
   // GET /api/cloud-providers - List all configured cloud providers (without exposing full API keys)
   router.get('/', (_req: Request, res: Response) => {
-    const providers = dbOperations.getCollection<CloudProviderConfig>('cloudProviders');
+    const providers = cloudProviderRepository.list();
     // Mask API keys for security
     const masked = providers.map((p) => ({
       ...p,
@@ -26,7 +26,7 @@ export function createCloudProvidersRouter(): Router {
 
   // GET /api/cloud-providers/:id - Get a specific provider config
   router.get('/:id', (req: Request, res: Response) => {
-    const providers = dbOperations.getCollection<CloudProviderConfig>('cloudProviders');
+    const providers = cloudProviderRepository.list();
     const provider = providers.find((p) => p.id === req.params.id);
     if (!provider) {
       const response: ApiResponse<null> = { success: false, error: 'Provider not found' };
@@ -47,14 +47,14 @@ export function createCloudProvidersRouter(): Router {
     const { id } = req.params;
     const { apiKey, baseUrl } = req.body as { apiKey?: string; baseUrl?: string };
 
-    const providers = dbOperations.getCollection<CloudProviderConfig>('cloudProviders');
+    const providers = cloudProviderRepository.list();
     const existing = providers.find((p) => p.id === id);
 
     if (existing) {
       const update: Partial<CloudProviderConfig> = { id: id as CloudProviderConfig['id'] };
       if (apiKey) update.apiKey = encrypt(apiKey);
       if (baseUrl !== undefined) update.baseUrl = baseUrl;
-      dbOperations.updateInCollection('cloudProviders', id, update);
+      cloudProviderRepository.update(id, update);
     } else {
       // Create new provider entry
       const newProvider: CloudProviderConfig = {
@@ -64,7 +64,7 @@ export function createCloudProvidersRouter(): Router {
         baseUrl,
         supportedModalities: req.body.supportedModalities || [],
       };
-      dbOperations.addToCollection('cloudProviders', newProvider);
+      cloudProviderRepository.add(newProvider);
     }
 
     const response: ApiResponse<{ id: string }> = { success: true, data: { id } };
@@ -104,7 +104,7 @@ export function createCloudProvidersRouter(): Router {
 
   // DELETE /api/cloud-providers/:id - Remove a provider config
   router.delete('/:id', (req: Request, res: Response) => {
-    dbOperations.deleteFromCollection('cloudProviders', req.params.id);
+    cloudProviderRepository.remove(req.params.id);
     refreshCloudAdapterRegistry();
     const response: ApiResponse<{ id: string }> = { success: true, data: { id: req.params.id } };
     res.json(response);
@@ -113,7 +113,7 @@ export function createCloudProvidersRouter(): Router {
   // POST /api/cloud-providers/:id/validate - Test a provider connection
   router.post('/:id/validate', async (req: Request, res: Response) => {
     try {
-      const providers = dbOperations.getCollection<CloudProviderConfig>('cloudProviders');
+      const providers = cloudProviderRepository.list();
       const provider = providers.find((p) => p.id === req.params.id);
       if (!provider || !provider.apiKey) {
         const response: ApiResponse<null> = { success: false, error: 'Provider not configured' };

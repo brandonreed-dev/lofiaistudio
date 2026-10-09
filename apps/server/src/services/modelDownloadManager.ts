@@ -14,8 +14,8 @@ import type {
   Modality,
   StartDownloadRequest,
 } from '@lofiaistudio/shared';
-import { dbOperations } from '../db/index.js';
 import { modelsRoot } from './modelsDir.js';
+import { downloadRepository, settingsRepository } from './repositories/index.js';
 
 const HF_API_BASE = 'https://huggingface.co/api';
 const HF_RESOLVE_BASE = 'https://huggingface.co';
@@ -353,7 +353,7 @@ export class ModelDownloadManager extends EventEmitter {
   // ============================================
 
   private hfHeaders(): Record<string, string> {
-    const token = dbOperations.getSetting<string>('huggingface.token')
+    const token = settingsRepository.get<string>('huggingface.token')
       ?? process.env.HUGGINGFACE_TOKEN
       ?? process.env.HF_TOKEN;
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -455,13 +455,13 @@ export class ModelDownloadManager extends EventEmitter {
   // ============================================
 
   listDownloads(): ModelDownloadJob[] {
-    return [...dbOperations.getCollection<ModelDownloadJob>('downloads')].sort(
+    return [...downloadRepository.list()].sort(
       (a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)
     );
   }
 
   getDownload(id: string): ModelDownloadJob | undefined {
-    return dbOperations.getCollection<ModelDownloadJob>('downloads').find((job) => job.id === id);
+    return downloadRepository.list().find((job) => job.id === id);
   }
 
   async startDownload(request: StartDownloadRequest): Promise<ModelDownloadJob> {
@@ -557,14 +557,14 @@ export class ModelDownloadManager extends EventEmitter {
   // ============================================
 
   private persistNew(job: ModelDownloadJob): void {
-    dbOperations.addToCollection('downloads', { ...job });
+    downloadRepository.add({ ...job });
   }
 
   private updateJob(job: ModelDownloadJob, patch: Partial<ModelDownloadJob>): ModelDownloadJob {
     const updated: ModelDownloadJob = { ...job, ...patch, updatedAt: this.now() };
-    const result = dbOperations.updateInCollection<ModelDownloadJob>('downloads', job.id, updated);
+    const result = downloadRepository.update(job.id, updated);
     if (!result) {
-      dbOperations.addToCollection('downloads', { ...updated });
+      downloadRepository.add({ ...updated });
     }
     Object.assign(job, updated);
     return job;

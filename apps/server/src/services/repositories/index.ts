@@ -1,0 +1,123 @@
+import type {
+  ActivityEvent,
+  Agent,
+  AppSettings,
+  ChatFolder,
+  ChatMessage,
+  ChatSession,
+  CloudProviderConfig,
+  EmailAccountConfig,
+  Integration,
+  InboxMessage,
+  ModelDownloadJob,
+  Organization,
+  OrganizationMember,
+  Project,
+  ScheduledEmail,
+  Skill,
+  TaskSchedule,
+  User,
+  UserSession,
+  Webhook,
+  Workflow,
+  WorkflowResult,
+  WorkflowRun,
+  WorkflowVersion,
+} from '@lofiaistudio/shared';
+import { dbOperations } from '../../db/index.js';
+import { collectionRepository } from './collection.js';
+
+export { collectionRepository } from './collection.js';
+export type { CollectionRepository } from './collection.js';
+
+/**
+ * Every repository the server uses, mapped once from domain name to store
+ * collection. This is the **only** module that should know a collection name;
+ * routes, services, agent tools, the WebSocket layer and the scheduler import
+ * from here (enforced by `repositories/layering.test.ts`).
+ */
+
+// ── Orchestration ──
+
+export const agentRepository = collectionRepository<Agent>('agents');
+export const workflowRepository = collectionRepository<Workflow>('workflows');
+export const workflowRunRepository = collectionRepository<WorkflowRun>('workflowRuns');
+export const workflowResultRepository = collectionRepository<WorkflowResult>('workflowResults');
+export const workflowVersionRepository = collectionRepository<WorkflowVersion>('workflowVersions');
+export const skillRepository = collectionRepository<Skill>('skills');
+export const taskRepository = collectionRepository<TaskSchedule>('tasks');
+export const projectRepository = collectionRepository<Project>('projects');
+export const integrationRepository = collectionRepository<Integration>('integrations');
+export const webhookRepository = collectionRepository<Webhook>('webhooks');
+export const activityRepository = collectionRepository<ActivityEvent>('activity');
+
+// ── Chat ──
+
+/** A stored message carries the session it belongs to; the shared type does not. */
+export type StoredChatMessage = ChatMessage & { sessionId: string };
+
+export const chatSessionRepository = collectionRepository<ChatSession>('chatSessions');
+export const chatMessageRepository = collectionRepository<StoredChatMessage>('chatMessages');
+export const chatFolderRepository = collectionRepository<ChatFolder>('chatFolders');
+
+/** Session/message helpers, so callers never filter a collection by hand. */
+export const chatRepository = {
+  listSessions: () => chatSessionRepository.list(),
+  addSession: (session: ChatSession) => chatSessionRepository.add(session),
+  listMessagesForSession: (sessionId: string) =>
+    chatMessageRepository.list().filter((message) => message.sessionId === sessionId),
+  addMessage: (message: StoredChatMessage) => chatMessageRepository.add(message),
+};
+
+// ── Models & runtimes ──
+
+export const downloadRepository = collectionRepository<ModelDownloadJob>('downloads');
+export const cloudProviderRepository = collectionRepository<CloudProviderConfig>('cloudProviders');
+
+// ── Inbox ──
+
+
+export const inboxAccountRepository = collectionRepository<EmailAccountConfig>('inboxAccounts');
+export const inboxMessageRepository = collectionRepository<InboxMessage>('inboxMessages');
+export const scheduledEmailRepository = collectionRepository<ScheduledEmail>('scheduledEmails');
+/** Writing-style rows: loose objects, no id (see `EmailAIService`). */
+export const emailTagRepository = collectionRepository<Record<string, unknown>>('emailTags');
+
+// ── Accounts ──
+
+export const userRepository = collectionRepository<User>('users');
+export const sessionRepository = collectionRepository<UserSession>('sessions');
+export const organizationRepository = collectionRepository<Organization>('organizations');
+export const organizationMemberRepository = collectionRepository<OrganizationMember>('organizationMembers');
+
+// ── Settings & runtime state ──
+
+/** The `app` settings record (the one the Settings panel edits). */
+export const appSettingsRepository = {
+  get: () => dbOperations.getSetting<AppSettings>('app'),
+  save: (settings: AppSettings) => dbOperations.setSetting('app', settings),
+};
+
+/** Arbitrary keyed settings (`auth.enabled`, `huggingface.token`, …). */
+export const settingsRepository = {
+  get: <T>(key: string): T | undefined => dbOperations.getSetting<T>(key),
+  set: (key: string, value: unknown): void => dbOperations.setSetting(key, value),
+};
+
+export const runtimeConnectionRepository = {
+  get: (type: string) => dbOperations.getRuntimeConnection(type),
+  set: (type: string, connection: unknown): void => dbOperations.setRuntimeConnection(type, connection),
+};
+
+// ── Legacy pseudo-collections ──
+
+export const jobRepository = {
+  list: () => dbOperations.getJobs(),
+  add: (job: Record<string, unknown>) => dbOperations.addJob(job),
+  update: (id: string, patch: Record<string, unknown>) => dbOperations.updateJob(id, patch),
+};
+
+export const usageLogRepository = {
+  list: () => dbOperations.getUsageLog(),
+  add: (entry: Record<string, unknown>) => dbOperations.addUsageLog(entry),
+};

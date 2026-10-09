@@ -7,11 +7,10 @@
 
 import nodemailer from 'nodemailer';
 import type { EmailAccountConfig, ComposeEmailRequest, ScheduledEmail } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import { v4 as uuidv4 } from 'uuid';
 import { buildSmtpTransportConfig } from './emailAuth.js';
+import { scheduledEmailRepository } from '../repositories/index.js';
 
-type CollectionName = 'inboxAccounts' | 'inboxMessages' | 'scheduledEmails' | 'emailTags';
 
 // ── Types ──
 
@@ -67,7 +66,7 @@ class EmailSendService {
       createdAt: new Date().toISOString(),
     };
 
-    dbOperations.addToCollection('scheduledEmails', scheduled);
+    scheduledEmailRepository.add(scheduled);
 
     return scheduled;
   }
@@ -76,7 +75,7 @@ class EmailSendService {
    * Get all scheduled emails.
    */
   getScheduledEmails(): ScheduledEmail[] {
-    return dbOperations.getCollection<Record<string, unknown>>('scheduledEmails') as unknown as ScheduledEmail[];
+    return scheduledEmailRepository.list();
   }
 
   /**
@@ -89,10 +88,8 @@ class EmailSendService {
     scheduledId: string,
     updates: { scheduledAt?: string; composeRequest?: ComposeEmailRequest }
   ): ScheduledEmail | null {
-    const scheduledEmails = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails' as CollectionName);
-    const existing = scheduledEmails.find((e: Record<string, unknown>) => e.id === scheduledId) as
-      | ScheduledEmail
-      | undefined;
+    const scheduledEmails = scheduledEmailRepository.list();
+    const existing = scheduledEmails.find((e) => e.id === scheduledId);
     if (!existing) return null;
     if (existing.status !== 'pending') return null;
 
@@ -103,7 +100,7 @@ class EmailSendService {
         ? { ...existing.composeRequest, ...updates.composeRequest }
         : existing.composeRequest,
     };
-    dbOperations.updateInCollection<ScheduledEmail>('scheduledEmails', scheduledId, updated);
+    scheduledEmailRepository.update(scheduledId, updated);
     return updated;
   }
 
@@ -111,10 +108,10 @@ class EmailSendService {
    * Cancel a scheduled email.
    */
   cancelScheduledEmail(scheduledId: string): boolean {
-    const scheduledEmails = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails' as CollectionName);
-    const filtered = scheduledEmails.filter((e: Record<string, unknown>) => e.id !== scheduledId);
+    const scheduledEmails = scheduledEmailRepository.list();
+    const filtered = scheduledEmails.filter((e) => e.id !== scheduledId);
     if (filtered.length !== scheduledEmails.length) {
-      dbOperations.setCollection('scheduledEmails' as CollectionName, filtered);
+      scheduledEmailRepository.replace(filtered);
       return true;
     }
     return false;
@@ -150,9 +147,9 @@ class EmailSendService {
       }
     }
 
-    // Persist status updates
-    const allScheduled = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails');
-    dbOperations.setCollection('scheduledEmails', allScheduled);
+    // Persist status updates. `list()` hands back a fresh copy, so write the
+        // array the loop actually mutated — re-reading here would save unmutated rows.
+        scheduledEmailRepository.replace(scheduledEmails);
 
     return sent;
   }

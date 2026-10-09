@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
+import { chatFolderRepository, chatMessageRepository, chatSessionRepository } from '../../services/repositories/index.js';
 
 /**
  * Chat session & message CRUD + search + summarization API.
@@ -26,7 +26,7 @@ export function createChatRouter(): Router {
 
   /** List all sessions (sorted by updatedAt desc) */
   router.get('/sessions', (_req, res) => {
-    const sessions = dbOperations.getCollection<ChatSession>('chatSessions')
+    const sessions = chatSessionRepository.list()
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
     res.json({ success: true, data: sessions });
   });
@@ -52,13 +52,13 @@ export function createChatRouter(): Router {
       createdAt: now,
       updatedAt: now,
     };
-    dbOperations.addToCollection<ChatSession>('chatSessions', session);
+    chatSessionRepository.add(session);
     res.status(201).json({ success: true, data: session });
   });
 
   /** Get a single session */
   router.get('/sessions/:id', (req, res) => {
-    const sessions = dbOperations.getCollection<ChatSession>('chatSessions');
+    const sessions = chatSessionRepository.list();
     const session = sessions.find((s) => s.id === req.params.id);
     if (!session) {
       res.status(404).json({ success: false, error: 'Session not found' });
@@ -81,7 +81,7 @@ export function createChatRouter(): Router {
       }
     }
 
-    const updated = dbOperations.updateInCollection<ChatSession>('chatSessions', req.params.id, filtered as Partial<ChatSession>);
+    const updated = chatSessionRepository.update(req.params.id, filtered as Partial<ChatSession>);
     if (!updated) {
       res.status(404).json({ success: false, error: 'Session not found' });
       return;
@@ -92,15 +92,15 @@ export function createChatRouter(): Router {
   /** Delete a session and its messages */
   router.delete('/sessions/:id', (req, res) => {
     const sessionId = req.params.id;
-    const deleted = dbOperations.deleteFromCollection('chatSessions', sessionId);
+    const deleted = chatSessionRepository.remove(sessionId);
     if (!deleted) {
       res.status(404).json({ success: false, error: 'Session not found' });
       return;
     }
     // Also delete all messages for this session
-    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const allMessages = chatMessageRepository.list();
     const remaining = allMessages.filter((m) => m.sessionId !== sessionId);
-    dbOperations.setCollection('chatMessages', remaining as unknown as Record<string, unknown>[]);
+    chatMessageRepository.replace(remaining);
     
     res.json({ success: true, data: true });
   });
@@ -110,7 +110,7 @@ export function createChatRouter(): Router {
   /** Get messages for a session */
   router.get('/sessions/:id/messages', (req, res) => {
     const sessionId = req.params.id;
-    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const allMessages = chatMessageRepository.list();
     const messages = allMessages.filter((m) => m.sessionId === sessionId);
     res.json({ success: true, data: messages });
   });
@@ -136,14 +136,14 @@ export function createChatRouter(): Router {
       agentAvatarUrl: body.agentAvatarUrl ?? undefined,
     };
 
-    dbOperations.addToCollection('chatMessages', message);
+    chatMessageRepository.add(message);
 
     // Update session message count & updatedAt
-    const sessions = dbOperations.getCollection<ChatSession>('chatSessions');
+    const sessions = chatSessionRepository.list();
     const sessionIdx = sessions.findIndex((s) => s.id === sessionId);
     if (sessionIdx >= 0) {
       const now = new Date().toISOString();
-      dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, {
+      chatSessionRepository.update(sessionId, {
         messageCount: (sessions[sessionIdx].messageCount || 0) + 1,
         updatedAt: now,
       } as Partial<ChatSession>);
@@ -155,7 +155,7 @@ export function createChatRouter(): Router {
   /** Update a message (content edit, reactions, tool calls) */
   router.put('/sessions/:id/messages/:messageId', (req, res) => {
     const { id: sessionId, messageId } = req.params;
-    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const allMessages = chatMessageRepository.list();
     const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
     if (!existing) {
       res.status(404).json({ success: false, error: 'Message not found' });
@@ -171,7 +171,7 @@ export function createChatRouter(): Router {
       }
     }
 
-    const updated = dbOperations.updateInCollection<ChatMessage & { sessionId: string }>('chatMessages', messageId, updates);
+    const updated = chatMessageRepository.update(messageId, updates);
     if (!updated) {
       res.status(404).json({ success: false, error: 'Message not found' });
       return;
@@ -179,7 +179,7 @@ export function createChatRouter(): Router {
 
     // Touch the parent session so its ordering stays fresh.
     const now = new Date().toISOString();
-    dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, { updatedAt: now } as Partial<ChatSession>);
+    chatSessionRepository.update(sessionId, { updatedAt: now } as Partial<ChatSession>);
 
     res.json({ success: true, data: updated });
   });
@@ -187,20 +187,20 @@ export function createChatRouter(): Router {
   /** Delete a single message */
   router.delete('/sessions/:id/messages/:messageId', (req, res) => {
     const { id: sessionId, messageId } = req.params;
-    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const allMessages = chatMessageRepository.list();
     const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
     if (!existing) {
       res.status(404).json({ success: false, error: 'Message not found' });
       return;
     }
 
-    dbOperations.deleteFromCollection('chatMessages', messageId);
+    chatMessageRepository.remove(messageId);
 
-    const sessions = dbOperations.getCollection<ChatSession>('chatSessions');
+    const sessions = chatSessionRepository.list();
     const sessionIdx = sessions.findIndex((s) => s.id === sessionId);
     if (sessionIdx >= 0) {
       const now = new Date().toISOString();
-      dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, {
+      chatSessionRepository.update(sessionId, {
         messageCount: Math.max(0, (sessions[sessionIdx].messageCount || 0) - 1),
         updatedAt: now,
       } as Partial<ChatSession>);
@@ -217,7 +217,7 @@ export function createChatRouter(): Router {
     const sessionId = req.query.sessionId as string | undefined;
     const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
 
-    let messages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    let messages = chatMessageRepository.list();
 
     if (sessionId) {
       messages = messages.filter((m) => m.sessionId === sessionId);
@@ -239,14 +239,14 @@ export function createChatRouter(): Router {
   /** Generate a summary for a session using the configured LLM */
   router.post('/sessions/:id/summarize', async (req, res) => {
     const sessionId = req.params.id;
-    const sessions = dbOperations.getCollection<ChatSession>('chatSessions');
+    const sessions = chatSessionRepository.list();
     const session = sessions.find((s) => s.id === sessionId);
     if (!session) {
       res.status(404).json({ success: false, error: 'Session not found' });
       return;
     }
 
-    const allMessages = dbOperations.getCollection<ChatMessage & { sessionId: string }>('chatMessages');
+    const allMessages = chatMessageRepository.list();
     const messages = allMessages.filter((m) => m.sessionId === sessionId);
     if (messages.length === 0) {
       res.json({ success: true, data: { summary: 'Empty conversation.' } });
@@ -288,7 +288,7 @@ export function createChatRouter(): Router {
       const summary = data.message?.content || 'Could not generate summary.';
 
       // Persist summary
-      dbOperations.updateInCollection<ChatSession>('chatSessions', sessionId, {
+      chatSessionRepository.update(sessionId, {
         summary,
       } as Partial<ChatSession>);
 
@@ -309,7 +309,7 @@ export function createFolderRouter(): Router {
   const router = Router();
 
   router.get('/', (_req, res) => {
-    const folders = dbOperations.getCollection<ChatFolder>('chatFolders');
+    const folders = chatFolderRepository.list();
     res.json({ success: true, data: folders });
   });
 
@@ -324,13 +324,13 @@ export function createFolderRouter(): Router {
       createdAt: now,
       updatedAt: now,
     };
-    dbOperations.addToCollection<ChatFolder>('chatFolders', folder);
+    chatFolderRepository.add(folder);
     res.status(201).json({ success: true, data: folder });
   });
 
   router.put('/:id', (req, res) => {
     const updates = req.body || {};
-    const updated = dbOperations.updateInCollection<ChatFolder>('chatFolders', req.params.id, {
+    const updated = chatFolderRepository.update(req.params.id, {
       ...updates,
       updatedAt: new Date().toISOString(),
     } as Partial<ChatFolder>);
@@ -339,7 +339,7 @@ export function createFolderRouter(): Router {
   });
 
   router.delete('/:id', (req, res) => {
-    const deleted = dbOperations.deleteFromCollection('chatFolders', req.params.id);
+    const deleted = chatFolderRepository.remove(req.params.id);
     if (!deleted) return res.status(404).json({ success: false, error: 'Folder not found' });
     res.json({ success: true, data: true });
   });

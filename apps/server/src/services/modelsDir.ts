@@ -1,7 +1,7 @@
 import { join } from 'path';
 import type { AppSettings } from '@lofiaistudio/shared';
-import { dbOperations } from '../db/index.js';
 import { defaultModelsRoot } from './paths.js';
+import { appSettingsRepository } from './repositories/index.js';
 
 /**
  * Where managed model weights live.
@@ -31,7 +31,7 @@ export function modelsRoot(): string {
   const override = process.env[MODELS_DIR_ENV]?.trim();
   if (override) return override;
 
-  const configured = dbOperations.getSetting<AppSettings>('app')?.modelsDir?.trim();
+  const configured = appSettingsRepository.get()?.modelsDir?.trim();
   if (configured) return configured;
 
   return defaultModelsRoot();

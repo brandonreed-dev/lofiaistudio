@@ -1,17 +1,17 @@
-import { dbOperations } from '../db/index.js';
 import type { TaskSchedule } from '@lofiaistudio/shared';
 import { computeNextRunAt } from './cronParser.js';
 import { selfOrigin } from '../services/selfOrigin.js';
+import { taskRepository } from '../services/repositories/index.js';
 
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
-    const tasks = dbOperations.getCollection<TaskSchedule>('tasks');
+    const tasks = taskRepository.list();
     const due = tasks.filter(
       (task) => task.enabled && task.workflowId && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now()
     );
 
     for (const task of due) {
-      dbOperations.updateInCollection<TaskSchedule>('tasks', task.id, {
+      taskRepository.update(task.id, {
         nextRunAt: computeNextRunAt(task.cron),
         updatedAt: new Date().toISOString(),
       });

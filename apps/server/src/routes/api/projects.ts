@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import type { Agent, Project, Workflow, ActivityEvent } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
+import type { Project } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
+import { activityRepository, agentRepository, projectRepository, workflowRepository } from '../../services/repositories/index.js';
 
 /**
  * Project CRUD + per-project summary.
@@ -19,11 +19,11 @@ export function createProjectsRouter(): Router {
   // Per-project summary (counts + recent activity)
   router.get('/:projectId/summary', async (req, res) => {
     try {
-      const project = dbOperations.getCollection<Project>('projects').find((p) => p.id === req.params.projectId);
+      const project = projectRepository.list().find((p) => p.id === req.params.projectId);
       if (!project) return fail(res, 'Project not found', 404);
-      const workflows = dbOperations.getCollection<Workflow>('workflows').filter((w) => w.project === project.id);
-      const agents = dbOperations.getCollection<Agent>('agents').filter((a) => a.project === project.id);
-      const activity = dbOperations.getCollection<ActivityEvent>('activity').filter((a) => a.projectId === project.id);
+      const workflows = workflowRepository.list().filter((w) => w.project === project.id);
+      const agents = agentRepository.list().filter((a) => a.project === project.id);
+      const activity = activityRepository.list().filter((a) => a.projectId === project.id);
       const summary = {
         project,
         workflows: workflows.length,

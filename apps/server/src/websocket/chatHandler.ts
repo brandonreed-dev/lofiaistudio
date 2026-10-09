@@ -1,9 +1,9 @@
 import { WebSocket } from 'ws';
 import { OllamaAdapter } from '../adapters/ollama.js';
-import { dbOperations } from '../db/index.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
-import type { Agent, ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
+import { agentRepository } from '../services/repositories/index.js';
 
 /**
  * Minimal contract `handleChatMessage` needs from a runtime.
@@ -51,7 +51,7 @@ export async function handleChatMessage(
 
   const apiBaseUrl = selfOrigin(port);
   const agentIdStr = typeof agentId === 'string' ? agentId : undefined;
-  const agent = agentIdStr ? dbOperations.getCollection<Agent>('agents').find((a) => a.id === agentIdStr) : undefined;
+  const agent = agentIdStr ? agentRepository.list().find((a) => a.id === agentIdStr) : undefined;
   const skills = loadEnabledAgentSkills(agentIdStr);
   const workflows = loadEnabledAgentWorkflows(agentIdStr);
 

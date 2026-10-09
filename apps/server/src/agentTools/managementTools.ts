@@ -1,8 +1,8 @@
 import type { Agent, Skill } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
-import { dbOperations } from '../db/index.js';
 import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ, MGMT_SKILL_UPDATE } from './constants.js';
 import { extractQuotedName, findSkillByIdOrName, normalizeQuery } from './utils.js';
+import { skillRepository } from '../services/repositories/index.js';
 
 /**
  * Pre-process a user message for skill management intent.
@@ -25,12 +25,12 @@ export function handleUserMgmtIntent(
     const skillName = extractQuotedName(text) ?? text.replace(/^(delete|remove)\s+(the\s+)?skill\s+/i, '').trim();
     if (skillName) {
       // Try direct ID match first, then case-insensitive name
-      let result = dbOperations.deleteFromCollection('skills', skillName);
+      let result = skillRepository.remove(skillName);
       if (!result) {
-        const allSkills = dbOperations.getCollection<Skill>('skills');
+        const allSkills = skillRepository.list();
         const skill = allSkills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
         if (skill) {
-          result = dbOperations.deleteFromCollection('skills', skill.id);
+          result = skillRepository.remove(skill.id);
         }
       }
       if (result) {
@@ -40,7 +40,7 @@ export function handleUserMgmtIntent(
         };
       } else {
         // Skill not found — list available skills to help the user
-        const allSkills = dbOperations.getCollection<Skill>('skills');
+        const allSkills = skillRepository.list();
         const names = allSkills.map((s) => s.name);
         return {
           toolName: MGMT_SKILL_DELETE,
@@ -89,7 +89,7 @@ export function handleUserMgmtIntent(
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;
-      dbOperations.addToCollection('skills', skill);
+      skillRepository.add(skill);
       return {
         toolName: MGMT_SKILL_CREATE,
         toolContent: JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name } }),
@@ -102,7 +102,7 @@ export function handleUserMgmtIntent(
   if (agent.capabilities.skillUpdate && /^update\b/i.test(lower)) {
     const skillName = extractQuotedName(text) ?? text.replace(/^update\s+(the\s+)?skill\s+/i, '').split(/\s+(?:to|with|set)/i)[0].trim();
     if (skillName) {
-      const allSkills = dbOperations.getCollection<Skill>('skills');
+      const allSkills = skillRepository.list();
       const skill = findSkillByIdOrName(allSkills, skillName);
       if (skill) {
         const updates: Partial<Skill> = {};
@@ -125,7 +125,7 @@ export function handleUserMgmtIntent(
         if (/\bdisabled?\b/i.test(lower)) updates.enabled = false;
 
         if (Object.keys(updates).length > 0) {
-          dbOperations.updateInCollection('skills', skill.id, { ...updates, updatedAt: new Date().toISOString() });
+          skillRepository.update(skill.id, { ...updates, updatedAt: new Date().toISOString() });
           return {
             toolName: MGMT_SKILL_UPDATE,
             toolContent: JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name, updates } }),
@@ -148,7 +148,7 @@ export function handleUserMgmtIntent(
   if (agent.capabilities.skillRead) {
     // Listing all skills
     if (/^(?:list|show|what|do you have)\b/i.test(lower) && /\bskills?\b/i.test(lower)) {
-      const allSkills = dbOperations.getCollection<Skill>('skills');
+      const allSkills = skillRepository.list();
       return {
         toolName: MGMT_SKILL_READ,
         toolContent: JSON.stringify({
@@ -167,7 +167,7 @@ export function handleUserMgmtIntent(
     if (/(?:do you see|is there|find|look up)\b.*\bskill\b/i.test(lower)) {
       const skillName = extractQuotedName(text);
       if (skillName) {
-        const allSkills = dbOperations.getCollection<Skill>('skills');
+        const allSkills = skillRepository.list();
         const skill = findSkillByIdOrName(allSkills, skillName);
         if (skill) {
           return {
@@ -217,7 +217,7 @@ export function buildManagementTools(agent: Agent): {
       },
     });
     handlers.set(MGMT_SKILL_READ, async (args) => {
-      const allSkills = dbOperations.getCollection<Skill>('skills');
+      const allSkills = skillRepository.list();
       if (args.skillName) {
         const skill = findSkillByIdOrName(allSkills, String(args.skillName));
         if (!skill) return { error: `Skill "${args.skillName}" not found.` };
@@ -291,7 +291,7 @@ export function buildManagementTools(agent: Agent): {
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;
-      dbOperations.addToCollection('skills', skill);
+      skillRepository.add(skill);
       return { success: true, skill: { id: skill.id, name: skill.name } };
     });
   }
@@ -330,7 +330,7 @@ export function buildManagementTools(agent: Agent): {
       // Try identifier first, then fall back to name (LLMs often drop "identifier" on subsequent calls)
       const query = normalizeQuery(args.identifier) || normalizeQuery(args.name);
       if (!query) return { error: 'A valid skill name or ID is required for updating. Please provide the name of the skill you want to update.' };
-      const allSkills = dbOperations.getCollection<Skill>('skills');
+      const allSkills = skillRepository.list();
       const skill = findSkillByIdOrName(allSkills, query);
       if (!skill) return { error: `Skill "${query}" not found.` };
       const updates: Partial<Skill> = {};
@@ -344,7 +344,7 @@ export function buildManagementTools(agent: Agent): {
           (updates as any)[key] = args[key];
         }
       }
-      dbOperations.updateInCollection('skills', skill.id, updates);
+      skillRepository.update(skill.id, updates);
       return { success: true, skill: { id: skill.id, name: updates.name ?? skill.name } };
     });
   }
@@ -381,14 +381,14 @@ export function buildManagementTools(agent: Agent): {
         };
       }
       // Try direct ID match first, then case-insensitive name match
-      let result = dbOperations.deleteFromCollection('skills', query);
+      let result = skillRepository.remove(query);
       if (!result) {
-        const allSkills = dbOperations.getCollection<Skill>('skills');
+        const allSkills = skillRepository.list();
         const skill = allSkills.find(
           (s) => s.name.toLowerCase() === query.toLowerCase()
         );
         if (skill) {
-          result = dbOperations.deleteFromCollection('skills', skill.id);
+          result = skillRepository.remove(skill.id);
         } else {
           return { error: `Skill "${query}" not found.` };
         }

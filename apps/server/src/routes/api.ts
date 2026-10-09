@@ -16,9 +16,9 @@ import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
 import { modelContentTypeFor } from '../services/outputMimeTypes.js';
-import { dbOperations } from '../db/index.js';
 import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
+import { settingsRepository } from '../services/repositories/index.js';
 
 /** Static options applied to both output mounts so 3D files serve correctly. */
 const outputStaticOptions = {
@@ -57,7 +57,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/code', createCodeRouter(outputsDir()));
 
   // Users & organizations — admin-only when auth is enforced.
-  const enforceAuth = dbOperations.getSetting<boolean>('auth.enabled') === true;
+  const enforceAuth = settingsRepository.get<boolean>('auth.enabled') === true;
   if (enforceAuth) {
     router.use('/users', requireAuth, requireRole('owner', 'admin'));
     router.use('/organizations', requireAuth, requireRole('owner', 'admin'));

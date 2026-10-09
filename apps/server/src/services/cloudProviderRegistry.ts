@@ -1,7 +1,7 @@
 import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { CloudAdapterRegistry, createCloudAdapters } from '../adapters/cloud/index.js';
-import { dbOperations } from '../db/index.js';
 import { decrypt, migrateCiphertext } from './cloudKeys.js';
+import { cloudProviderRepository } from './repositories/index.js';
 
 /**
  * Single, long-lived cloud adapter registry.
@@ -22,14 +22,14 @@ export function refreshCloudAdapterRegistry(): CloudAdapterRegistry {
   const apiKeys: Record<string, string> = {};
   const baseUrls: Record<string, string | undefined> = {};
 
-  for (const provider of dbOperations.getCollection<CloudProviderConfig>('cloudProviders')) {
+  for (const provider of cloudProviderRepository.list()) {
     if (provider.apiKey) {
       // One-time upgrade: a key written before the AES-256-GCM migration is
       // re-encrypted in place the first time the registry is built (at startup,
       // and again after every key change).
       const stored = migrateCiphertext(provider.apiKey);
       if (stored !== provider.apiKey) {
-        dbOperations.updateInCollection<CloudProviderConfig>('cloudProviders', provider.id, { apiKey: stored });
+        cloudProviderRepository.update(provider.id, { apiKey: stored });
       }
       apiKeys[provider.id] = decrypt(stored);
     }

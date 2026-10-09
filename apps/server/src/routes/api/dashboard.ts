@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import type { ActivityEvent, Agent, DashboardSummary, Skill, Workflow, WorkflowRun } from '@lofiaistudio/shared';
+import type { DashboardSummary } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { dbOperations } from '../../db/index.js';
 import { createApiRouteHelpers } from './context.js';
+import { activityRepository, agentRepository, skillRepository, taskRepository, workflowRepository, workflowRunRepository } from '../../services/repositories/index.js';
 
 /**
  * Dashboard summary route.
@@ -23,19 +23,17 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
     try {
       const [runtimes, agents, workflows, skills, tasks, activity, runs] = await Promise.all([
         adapterRegistry.getStatuses(),
-        Promise.resolve(dbOperations.getCollection<Agent>('agents')),
-        Promise.resolve(dbOperations.getCollection<Workflow>('workflows')),
-        Promise.resolve(dbOperations.getCollection<Skill>('skills')),
-        Promise.resolve(dbOperations.getCollection<import('@lofiaistudio/shared').TaskSchedule>('tasks')),
+        Promise.resolve(agentRepository.list()),
+        Promise.resolve(workflowRepository.list()),
+        Promise.resolve(skillRepository.list()),
+        Promise.resolve(taskRepository.list()),
         Promise.resolve(
-          dbOperations
-            .getCollection<ActivityEvent>('activity')
+          activityRepository.list()
             .slice()
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         ),
         Promise.resolve(
-          dbOperations
-            .getCollection<WorkflowRun>('workflowRuns')
+          workflowRunRepository.list()
             .slice()
             .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         ),

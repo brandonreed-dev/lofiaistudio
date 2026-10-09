@@ -1,14 +1,14 @@
-import type { ActivityEvent, AppSettings, Model, RuntimeType, Skill, Workflow, WorkflowEdge, WorkflowNode, WorkflowResult, WorkflowRun } from '@lofiaistudio/shared';
+import type { ActivityEvent, Model, RuntimeType, Skill, Workflow, WorkflowEdge, WorkflowNode, WorkflowResult, WorkflowRun } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioAdapter, ImageAdapter, TextAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { CloudAdapter, CloudAdapterRegistry } from '../../adapters/cloud/index.js';
-import { dbOperations } from '../../db/index.js';
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
+import { appSettingsRepository, skillRepository, workflowRepository, workflowResultRepository, workflowRunRepository } from '../../services/repositories/index.js';
 
 type WorkflowRunnerHelpers = {
   now: () => string;
@@ -105,7 +105,7 @@ export function createWorkflowServices(
       input,
       output: {},
     };
-    dbOperations.addToCollection('workflowRuns', run);
+    workflowRunRepository.add(run);
     addActivity({
       type: 'workflow.run.started',
       title: 'Workflow started',
@@ -238,7 +238,7 @@ export function createWorkflowServices(
           );
         } else if (node.type === 'skill') {
           const skillId = String(node.config.skillId ?? '');
-          const skill = dbOperations.getCollection<Skill>('skills').find((s) => s.id === skillId);
+          const skill = skillRepository.list().find((s) => s.id === skillId);
           if (!skill || !skill.enabled) {
             output[node.id] = { skipped: true, reason: skill ? 'Skill disabled' : `Skill not found: ${skillId}` };
             continue;
@@ -256,7 +256,7 @@ export function createWorkflowServices(
               output[node.id] = { error: error instanceof Error ? error.message : String(error) };
             }
           } else if (skill.executionType === 'workflow' && skill.workflowId) {
-            const wf = dbOperations.getCollection<Workflow>('workflows').find((w) => w.id === skill.workflowId);
+            const wf = workflowRepository.list().find((w) => w.id === skill.workflowId);
             if (wf) {
               // Run the nested workflow in the background, we don't await it
               runWorkflow(wf, 'task', { ...(node.config.input ?? {}), ...(runInput ?? {}) }).catch(() => {});
@@ -271,7 +271,7 @@ export function createWorkflowServices(
           // Track usage
           const newRuns7d = (skill.runs7d ?? 0) + 1;
           const newUsedBy = Math.max(skill.usedBy ?? 0, 1);
-          dbOperations.updateInCollection<Skill>('skills', skill.id, { runs7d: newRuns7d, usedBy: newUsedBy } as Partial<Skill>);
+          skillRepository.update(skill.id, { runs7d: newRuns7d, usedBy: newUsedBy } as Partial<Skill>);
         } else if (node.type === 'output.note') {
           output[node.id] = { note: node.config.note ?? workflow.description };
         } else if (node.type === 'output.toast') {
@@ -294,7 +294,7 @@ export function createWorkflowServices(
           output[node.id] = { toast: message };
         } else if (node.type === 'output.file') {
           // Save output to a file on disk
-          const settings = dbOperations.getSetting<AppSettings>('app');
+          const settings = appSettingsRepository.get();
           // Falls back to the single source of truth for the outputs directory.
           // (This used to call `require('os')`, which is not defined in an ESM
           // module, so the fallback threw instead of writing the file.)
@@ -355,7 +355,7 @@ export function createWorkflowServices(
             data: data as Record<string, unknown>,
             createdAt: now(),
           };
-          dbOperations.addToCollection('workflowResults', result);
+          workflowResultRepository.add(result);
           output[node.id] = { saved: true, resultId: result.id, label };
         }
       }
@@ -387,7 +387,7 @@ export function createWorkflowServices(
           ? { provider: costProvider, estimatedCost: totalEstimatedCost, currency: costCurrency }
           : undefined;
 
-      const completed = dbOperations.updateInCollection<WorkflowRun>('workflowRuns', run.id, {
+      const completed = workflowRunRepository.update(run.id, {
         status: 'completed',
         completedAt: now(),
         output,
@@ -404,7 +404,7 @@ export function createWorkflowServices(
       });
       return completed ?? { ...run, status: 'completed', completedAt: now(), output, toastMessages: toasts.length > 0 ? toasts : undefined, costEstimate };
     } catch (error) {
-      const failed = dbOperations.updateInCollection<WorkflowRun>('workflowRuns', run.id, {
+      const failed = workflowRunRepository.update(run.id, {
         status: 'failed',
         completedAt: now(),
         error: error instanceof Error ? error.message : String(error),

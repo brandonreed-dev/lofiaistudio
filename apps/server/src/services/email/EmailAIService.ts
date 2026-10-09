@@ -12,7 +12,7 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import type { TextAdapter } from '../../adapters/base.js';
 import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn, SmartReplyOption, WritingStyle } from '@lofiaistudio/shared';
 import { parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
+import { emailTagRepository, inboxMessageRepository } from '../repositories/index.js';
 
 // -- Service --
 
@@ -138,7 +138,7 @@ export class EmailAIService {
       const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.2, maxTokens: 512 });
       const parsed = JSON.parse(this.cleanJsonResponse(raw)) as EmailClassification;
       this.cacheMessageAIResult(message.id, {
-        aiTags: JSON.stringify(parsed.tags),
+        aiTags: parsed.tags,
         aiUrgency: parsed.urgency,
         spamScore: parsed.spamScore,
       });
@@ -176,14 +176,14 @@ export class EmailAIService {
         extractedAt: new Date().toISOString(),
       };
 
-      const styles = dbOperations.getCollection<Record<string, unknown>>('emailTags');
+      const styles = emailTagRepository.list();
       const existingIdx = styles.findIndex((s: Record<string, unknown>) => s.accountId === accountId && s.type === 'writingStyle');
       if (existingIdx >= 0) {
         styles[existingIdx] = { ...style, type: 'writingStyle' } as unknown as Record<string, unknown>;
       } else {
         styles.push({ ...style, type: 'writingStyle' } as unknown as Record<string, unknown>);
       }
-      dbOperations.setCollection('emailTags', styles);
+      emailTagRepository.replace(styles);
       return style;
     } catch {
       return { accountId, vocabulary: [], tone: 'neutral', commonPhrases: [], avgSentenceLength: 15, extractedAt: new Date().toISOString() };
@@ -212,7 +212,7 @@ export class EmailAIService {
 
   /** Get cached AI summary for a message. */
   getCachedSummary(messageId: string): EmailAISummary | null {
-    const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+    const messages = inboxMessageRepository.list();
     const msg = messages.find((m) => m.id === messageId);
     if (!msg || !msg.aiSummary) return null;
     try { return JSON.parse(msg.aiSummary as string) as EmailAISummary; } catch { return null; }
@@ -220,11 +220,11 @@ export class EmailAIService {
 
   /** Cache AI results back onto the message record. */
   private cacheMessageAIResult(messageId: string, updates: Record<string, unknown>): void {
-    const messages = dbOperations.getCollection<Record<string, unknown>>('inboxMessages');
+    const messages = inboxMessageRepository.list();
     const idx = messages.findIndex((m) => m.id === messageId);
     if (idx >= 0) {
       messages[idx] = { ...messages[idx], ...updates };
-      dbOperations.setCollection('inboxMessages', messages);
+      inboxMessageRepository.replace(messages);
     }
   }
 }

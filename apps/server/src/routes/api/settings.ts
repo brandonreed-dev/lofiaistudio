@@ -2,7 +2,6 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { isAbsolute } from 'path';
 import type { AppSettings, ApiResponse, StoragePathsInfo } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
 import {
   dataDir,
   databaseDir,
@@ -15,6 +14,7 @@ import {
   outputsDir,
 } from '../../services/paths.js';
 import { modelsRoot } from '../../services/modelsDir.js';
+import { appSettingsRepository } from '../../services/repositories/index.js';
 
 /**
  * Application settings routes.
@@ -31,7 +31,7 @@ export function createSettingsRouter(): Router {
     try {
       const response: ApiResponse<AppSettings> = {
         success: true,
-        data: dbOperations.getSetting<AppSettings>('app')!,
+        data: appSettingsRepository.get()!,
       };
       res.json(response);
     } catch (error) {
@@ -78,7 +78,7 @@ export function createSettingsRouter(): Router {
   // Update settings
   router.put('/', async (req: Request, res: Response) => {
     try {
-      const current = dbOperations.getSetting<AppSettings>('app')!;
+      const current = appSettingsRepository.get()!;
       const patch = req.body as Partial<AppSettings>;
 
       // A relative models path would resolve against the server's working
@@ -97,7 +97,7 @@ export function createSettingsRouter(): Router {
       }
 
       const settings = { ...current, ...patch };
-      dbOperations.setSetting('app', settings);
+      appSettingsRepository.save(settings);
       const response: ApiResponse<AppSettings> = {
         success: true,
         data: settings,

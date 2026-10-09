@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import type { UserSession } from '@lofiaistudio/shared';
-import { dbOperations } from '../../db/index.js';
+import { sessionRepository } from '../repositories/index.js';
 
 /**
  * Session management backed by the local JSON store. Only a SHA-256 hash of
@@ -31,7 +31,7 @@ export function createSession(userId: string): CreatedSession {
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
     lastActiveAt: now.toISOString(),
   };
-  dbOperations.addToCollection<UserSession>('sessions', session);
+  sessionRepository.add(session);
   return { token, session };
 }
 
@@ -39,7 +39,7 @@ export function createSession(userId: string): CreatedSession {
 export function getSessionByToken(token: string | undefined): UserSession | undefined {
   if (!token) return undefined;
   const hash = hashToken(token);
-  const sessions = dbOperations.getCollection<UserSession>('sessions');
+  const sessions = sessionRepository.list();
   const session = sessions.find((s) => s.tokenHash === hash && !s.revokedAt);
   if (!session) return undefined;
   if (new Date(session.expiresAt).getTime() < Date.now()) {
@@ -50,7 +50,7 @@ export function getSessionByToken(token: string | undefined): UserSession | unde
 }
 
 export function revokeSession(sessionId: string): boolean {
-  return dbOperations.updateInCollection<UserSession>('sessions', sessionId, {
+  return sessionRepository.update(sessionId, {
     revokedAt: new Date().toISOString(),
   }) !== undefined;
 }
@@ -59,9 +59,9 @@ export function revokeSession(sessionId: string): boolean {
 export function revokeAllSessions(userId: string): number {
   const revokedAt = new Date().toISOString();
   let count = 0;
-  for (const session of dbOperations.getCollection<UserSession>('sessions')) {
+  for (const session of sessionRepository.list()) {
     if (session.userId === userId && !session.revokedAt) {
-      dbOperations.updateInCollection<UserSession>('sessions', session.id, { revokedAt });
+      sessionRepository.update(session.id, { revokedAt });
       count += 1;
     }
   }
@@ -70,14 +70,14 @@ export function revokeAllSessions(userId: string): number {
 
 /** Sliding-expiry touch so active sessions never go stale mid-use. */
 export function touchSession(sessionId: string): void {
-  dbOperations.updateInCollection<UserSession>('sessions', sessionId, {
+  sessionRepository.update(sessionId, {
     lastActiveAt: new Date().toISOString(),
   });
 }
 
 export function pruneExpiredSessions(): number {
   const cutoff = Date.now();
-  const sessions = dbOperations.getCollection<UserSession>('sessions');
+  const sessions = sessionRepository.list();
   let pruned = 0;
   for (const session of sessions) {
     if (!session.revokedAt && new Date(session.expiresAt).getTime() < cutoff) {

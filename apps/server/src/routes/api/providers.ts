@@ -4,8 +4,8 @@ import type { Modality, ProviderDescriptor } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS, RUNTIME_LABELS } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
-import { dbOperations } from '../../db/index.js';
 import { createApiRouteHelpers } from './context.js';
+import { cloudProviderRepository } from '../../services/repositories/index.js';
 
 /**
  * Provider directory routes.
@@ -65,10 +65,8 @@ export function createProvidersRouter(deps: ProvidersRouterDeps): Router {
       // see what's available before adding a key.
       const configured = new Set(cloudAdapterRegistry.getAll().map((adapter) => adapter.provider));
       const stored = new Set(
-        dbOperations
-          .getCollection<{ id?: string }>('cloudProviders')
+        cloudProviderRepository.list()
           .map((provider) => provider.id)
-          .filter((id): id is string => typeof id === 'string')
       );
 
       for (const provider of Object.values(CLOUD_PROVIDERS)) {
