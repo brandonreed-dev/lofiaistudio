@@ -245,57 +245,55 @@ export function GroupChatPanel() {
   };
 
   return (
-    <div className="orch-view" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-7 pb-12 pt-6">
       {/* Header */}
-      <div className="orch-view-header">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">Group Chat</h1>
-          <p className="orch-view-subtitle">
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Group Chat</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
             Multi-agent group conversations. Add agents to a room and they'll coordinate and share context.
           </p>
         </div>
-        <div className="orch-view-actions">
-          <button className="orch-btn primary" onClick={() => setShowCreate(true)} disabled={agents.length === 0}>
+        <div className="flex shrink-0 items-center gap-2">
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => setShowCreate(true)} disabled={agents.length === 0}>
             <Plus />New Room
           </button>
         </div>
       </div>
 
       {/* Room Selector / Chat Area */}
-      <div style={{ display: 'flex', gap: 14, flex: 1, minHeight: 0 }}>
+      <div className="flex min-h-0 flex-1 gap-3.5">
         {/* Room list sidebar */}
-        <div className="orch-card" style={{ width: 240, flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
-          <div className="orch-card-header">
-            <div className="orch-card-title">
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex w-60 shrink-0 flex-col">
+          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+            <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
               <Users size={14} />Rooms
             </div>
-            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{Object.keys(rooms).length}</span>
+            <span className="text-xs text-[var(--text-2)]">{Object.keys(rooms).length}</span>
           </div>
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div className="flex-1 overflow-auto">
             {Object.values(rooms).length === 0 && (
-              <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-2)', fontSize: 13 }}>
+              <div className="p-4 text-center text-[13px] text-[var(--text-2)]">
                 No group rooms yet. Create one to start a multi-agent conversation.
               </div>
             )}
             {Object.values(rooms).map(room => (
               <div
                 key={room.id}
-                className={`orch-row${room.id === currentRoomId ? ' active' : ''}`}
-                style={{ cursor: 'pointer' }}
+                className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer${room.id === currentRoomId ? ' bg-[var(--bg-2)]' : ''}`}
                 onClick={() => setCurrentRoom(room.id)}
               >
-                <div className="orch-row-icon">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
                   <MessageSquare size={14} />
                 </div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title" style={{ fontSize: 13 }}>{room.name}</div>
-                  <div className="orch-row-sub" style={{ fontSize: 11 }}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold">{room.name}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
                     {room.agentIds.length} agent{room.agentIds.length !== 1 ? 's' : ''} &middot; {room.messages.length} messages
                   </div>
                 </div>
                 <button
-                  className="orch-icon-btn"
-                  style={{ width: 20, height: 20 }}
+                  className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   onClick={(e) => { e.stopPropagation(); deleteRoom(room.id); }}
                 >
                   <Trash2 size={10} />
@@ -307,41 +305,40 @@ export function GroupChatPanel() {
 
         {/* Chat Area */}
         {currentRoom ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+          <div className="flex min-w-0 flex-1 flex-col gap-3.5">
             {/* Room header */}
-            <div className="orch-card" style={{ padding: '10px 14px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors px-3.5 py-2.5">
+              <div className="flex items-center justify-between">
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
                     {currentRoom.name}
-                    <span className={`orch-chip ${isJudgeJury ? 'purple' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10 }}>
+                    <span className={`inline-flex items-center gap-1 rounded-xl border px-2 py-0.5 text-[10px] font-semibold ${isJudgeJury ? 'border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}>
                       {isJudgeJury ? <Gavel size={10} /> : <Scale size={10} />}
                       {GROUP_CHAT_MODE_LABELS[roomConfig?.mode ?? 'round-robin']}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
+                  <div className="mt-0.5 text-xs text-[var(--text-2)]">
                     {currentRoom.description || 'No description'} &middot; {currentRoom.messages.length} messages
                     {isJudgeJury && roomConfig && (
                       <> &middot; {roomConfig.maxRounds} review cycle{roomConfig.maxRounds !== 1 ? 's' : ''} &middot; max {roomConfig.maxTurns} messages</>
                     )}
                   </div>
                 </div>
-                <button className="orch-btn xs ghost" onClick={() => setShowSettings(!showSettings)}>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowSettings(!showSettings)}>
                   <Settings size={12} />Settings
                 </button>
               </div>
 
               {/* Judge & Jury: the judge presides over the bench */}
               {isJudgeJury && (
-                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)' }}>Judge</span>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] uppercase tracking-[0.4px] text-[var(--text-3)]">Judge</span>
                   {judgeAgent ? (
-                    <div className="orch-chip purple" style={{ display: 'flex', alignItems: 'center', gap: 4 }} title={`${judgeAgent.name} — ${judgeAgent.role}`}>
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]" title={`${judgeAgent.name} — ${judgeAgent.role}`}>
                       <AgentAvatar agent={judgeAgent} size={14} />
                       <span>{judgeAgent.name}</span>
                       <button
-                        className="orch-icon-btn"
-                        style={{ width: 14, height: 14 }}
+                        className="relative flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                         title="Remove Judge"
                         onClick={() => removeAgentFromCurrentRoom(judgeAgent.id)}
                       >
@@ -349,23 +346,21 @@ export function GroupChatPanel() {
                       </button>
                     </div>
                   ) : (
-                    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                    <span className="text-[11px] text-[var(--text-3)]">
                       none selected — room runs as round-robin
                     </span>
                   )}
-                  <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)', marginLeft: 4 }}>Jury</span>
+                  <span className="ml-1 text-[10px] uppercase tracking-[0.4px] text-[var(--text-3)]">Jury</span>
                   {juryAgents.map(agent => (
                     <div
                       key={agent.id}
-                      className="orch-chip purple"
-                      style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
                       title={`${agent.name} - ${agent.role}`}
                     >
                       <AgentAvatar agent={agent} size={14} />
                       <span>{agent.name}</span>
                       <button
-                        className="orch-icon-btn"
-                        style={{ width: 14, height: 14 }}
+                        className="relative flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                         onClick={() => removeAgentFromCurrentRoom(agent.id)}
                       >
                         <X size={8} />
@@ -376,26 +371,24 @@ export function GroupChatPanel() {
               )}
 
               {/* Agent chips */}
-              <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {(isJudgeJury ? juryPool : roomAgents).map(agent => (
                   <div
                     key={agent.id}
-                    className="orch-chip purple"
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)] cursor-pointer"
                     title={`${agent.name} - ${agent.role}`}
                   >
                     <AgentAvatar agent={agent} size={14} />
                     <span>{agent.name}</span>
                     <button
-                      className="orch-icon-btn"
-                      style={{ width: 14, height: 14 }}
+                      className="relative flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                       onClick={() => removeAgentFromCurrentRoom(agent.id)}
                     >
                       <X size={8} />
                     </button>
                   </div>
                 ))}
-                <button className="orch-btn xs ghost" onClick={() => setShowAgentSelector(true)}>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowAgentSelector(true)}>
                   <Plus size={10} />Add Agent
                 </button>
               </div>
@@ -403,42 +396,38 @@ export function GroupChatPanel() {
 
             {/* Orchestration Progress Bar */}
             {isGenerating && currentSpeakingAgentId && (
-              <div className="orch-card" style={{
-                padding: '6px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                borderLeft: roomAgents.find(a => a.id === currentSpeakingAgentId) ? 
-                  `3px solid ${(() => {
-                    const a = roomAgents.find(ra => ra.id === currentSpeakingAgentId);
-                    return a ? a.colorB : 'var(--accent)';
-                  })()}` : '3px solid var(--accent)',
-              }}>
-                <Bot size={14} style={{ flexShrink: 0, color: 'var(--accent)' }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
-                    fontSize: 12, fontWeight: 600, color: 'var(--text-1)',
-                    display: 'flex', alignItems: 'center', gap: 6,
-                  }}>
-                    <span style={{
-                      display: 'inline-block',
-                      width: 8, height: 8,
-                      borderRadius: '50%',
-                      background: (() => {
+              <div
+                className={`rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex items-center gap-2.5 border-l-[3px] px-3.5 py-1.5`}
+                style={{
+                  borderLeftColor: roomAgents.find(a => a.id === currentSpeakingAgentId)
+                    ? (() => {
                         const a = roomAgents.find(ra => ra.id === currentSpeakingAgentId);
-                        return a ? `linear-gradient(135deg, ${a.colorA}, ${a.colorB})` : 'var(--accent)';
-                      })(),
-                      animation: 'pulse 1.2s ease-in-out infinite',
-                    }} />
+                        return a ? a.colorB : 'var(--accent)';
+                      })()
+                    : 'var(--accent)',
+                }}
+              >
+                <Bot size={14} className="shrink-0 text-[var(--accent)]" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-1)]">
+                    <span
+                      className="inline-block h-2 w-2 animate-[pulse_1.2s_ease-in-out_infinite] rounded-full"
+                      style={{
+                        background: (() => {
+                          const a = roomAgents.find(ra => ra.id === currentSpeakingAgentId);
+                          return a ? `linear-gradient(135deg, ${a.colorA}, ${a.colorB})` : 'var(--accent)';
+                        })(),
+                      }}
+                    />
                     {currentSpeakingAgentId === roomConfig?.judgeAgentId
                       ? 'Judge is speaking...'
                       : `${roomAgents.find(a => a.id === currentSpeakingAgentId)?.name || 'Agent'} is speaking...`}
                   </div>
                   {(turnProgress || lastJudgeDecision?.reason) && (
-                    <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>
+                    <div className="mt-px text-[11px] text-[var(--text-3)]">
                       {turnProgress}
                       {lastJudgeDecision?.reason && isJudgeJury && (
-                        <span style={{ color: 'var(--accent-2)' }}>{turnProgress ? ' • ' : ''}{lastJudgeDecision.reason}</span>
+                        <span className="text-[var(--accent-2)]">{turnProgress ? ' • ' : ''}{lastJudgeDecision.reason}</span>
                       )}
                     </div>
                   )}
@@ -447,12 +436,12 @@ export function GroupChatPanel() {
             )}
 
             {/* Messages */}
-            <div className="orch-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col overflow-hidden">
+              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
                 {currentRoom.messages.length === 0 && (
-                  <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 32 }}>
-                    <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>Start a group conversation</p>
-                    <p style={{ fontSize: 13 }}>
+                  <div className="p-8 text-center text-[var(--text-2)]">
+                    <p className="mb-1 text-[15px] font-semibold">Start a group conversation</p>
+                    <p className="text-[13px]">
                       {isJudgeJury
                         ? 'Send a task — the Judge plans the work, calls the right juror for each step, and stops when it is done.'
                         : 'Send a message and all agents in the room will respond.'}
@@ -463,64 +452,37 @@ export function GroupChatPanel() {
                 {currentRoom.messages.map((message) => (
                   <div
                     key={message.id}
-                    style={{
-                      display: 'flex',
-                      gap: 10,
-                      flexDirection: message.role === 'user' ? 'row-reverse' : 'row',
-                      alignItems: 'flex-start',
-                    }}
+                    className="flex items-start gap-2.5"
+                    style={{ flexDirection: message.role === 'user' ? 'row-reverse' : 'row' }}
                   >
                     {/* Avatar */}
                     <div
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-[var(--text-0)]"
                       style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: '50%',
                         background: message.agentColor
                           ? message.agentColor
                           : message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 10,
-                        fontWeight: 700,
-                        color: 'var(--text-0)',
-                        flexShrink: 0,
                       }}
                     >
                       {message.role === 'user' ? 'U' : (message.agentName?.[0] || 'A')}
                     </div>
 
                     {/* Message */}
-                    <div style={{ maxWidth: '80%', minWidth: 0 }}>
+                    <div className="min-w-0 max-w-[80%]">
                       {message.agentName && (
-                        <div style={{
-                          fontSize: 11, fontWeight: 600,
-                          color: 'var(--accent-2)', marginBottom: 2, marginLeft: 2,
-                        }}>
+                        <div className="mb-0.5 ml-0.5 text-[11px] font-semibold text-[var(--accent-2)]">
                           {message.agentName}
                         </div>
                       )}
                       <div
-                        style={{
-                          borderRadius: 10,
-                          padding: '10px 14px',
-                          background: message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
-                          color: 'var(--text-1)',
-                          position: 'relative',
-                          lineHeight: 1.5,
-                          fontSize: 13.5,
-                        }}
+                        className="relative rounded-[10px] px-3.5 py-2.5 text-[13.5px] leading-[1.5]"
+                        style={{ background: message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)', color: 'var(--text-1)' }}
                       >
-                        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                        <div className="whitespace-pre-wrap break-words">
                           {message.content || (message.role === 'assistant' && isGenerating ? (streamingContents[message.id] || '...') : '')}
                         </div>
                       </div>
-                      <div style={{
-                        display: 'flex', alignItems: 'center', gap: 4,
-                        marginTop: 2, fontSize: 10, color: 'var(--text-3)',
-                        padding: '0 4px', height: 18,
-                      }}>
+                      <div className="mt-0.5 flex h-[18px] items-center gap-1 px-1 text-[10px] text-[var(--text-3)]">
                         <span>{formatTime(message.timestamp)}</span>
                       </div>
                     </div>
@@ -532,8 +494,8 @@ export function GroupChatPanel() {
             </div>
 
             {/* Input */}
-            <div className="orch-card" style={{ padding: 14 }}>
-              <div style={{ display: 'flex', gap: 8 }}>
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
+              <div className="flex gap-2">
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -541,45 +503,32 @@ export function GroupChatPanel() {
                   placeholder={isJudgeJury
                     ? 'Send a task — the Judge will decide who speaks...'
                     : 'Send a message to all agents...'}
-                  style={{
-                    flex: 1,
-                    resize: 'none',
-                    borderRadius: 8,
-                    border: '1px solid var(--border-c)',
-                    background: 'var(--bg-2)',
-                    padding: '8px 12px',
-                    fontSize: 13.5,
-                    color: 'var(--text-1)',
-                    outline: 'none',
-                    minHeight: 40,
-                    lineHeight: 1.5,
-                  }}
+                  className="min-h-10 flex-1 resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
                   rows={1}
                   disabled={isGenerating}
                 />
                 <button
-                  className="orch-btn primary"
-                  style={{ height: 40 }}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] h-10"
                   onClick={handleSend}
                   disabled={!input.trim() || isGenerating}
                 >
                   {isGenerating ? <Square size={16} /> : <Send size={16} />}
                 </button>
               </div>
-              <div style={{ marginTop: 6, fontSize: 11, color: 'var(--text-3)' }}>
+              <div className="mt-1.5 text-[11px] text-[var(--text-3)]">
                 Message will be sent to all {roomAgents.length} agent{roomAgents.length !== 1 ? 's' : ''} in the room
               </div>
             </div>
           </div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 32 }}>
-              <Users size={48} style={{ opacity: 0.3, margin: '0 auto 16px' }} />
-              <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>Select a room or create one</p>
-              <p style={{ fontSize: 13 }}>
+          <div className="flex flex-1 items-center justify-center">
+            <div className="p-8 text-center text-[var(--text-2)]">
+              <Users size={48} className="mx-auto mb-4 opacity-30" />
+              <p className="mb-1 text-[15px] font-semibold">Select a room or create one</p>
+              <p className="text-[13px]">
                 Group chats let multiple agents collaborate on tasks together.
               </p>
-              <button className="orch-btn primary" style={{ marginTop: 16 }} onClick={() => setShowCreate(true)}>
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-4" onClick={() => setShowCreate(true)}>
                 <Plus />Create Room
               </button>
             </div>
@@ -607,16 +556,13 @@ export function GroupChatPanel() {
 
       {/* Add Agent to Room Dialog */}
       {showAgentSelector && currentRoom && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0,0,0,0.5)',
-        }}>
-          <div className="orch-card" style={{ width: 360 }}>
-            <div className="orch-card-header">
-              <div className="orch-card-title">Add Agent to Room</div>
-              <button className="orch-icon-btn" onClick={() => setShowAgentSelector(false)}><X size={16} /></button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Add Agent to Room</div>
+              <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => setShowAgentSelector(false)}><X size={16} /></button>
             </div>
-            <div className="orch-card-body" style={{ maxHeight: 320, overflow: 'auto' }}>
+            <div className="max-h-80 overflow-auto p-4">
               <AgentPicker
                 agents={availableAgents}
                 selectedIds={[]}
