@@ -1,4 +1,5 @@
 import { triggerDownload, useAppDialog } from '@/components/ui/dialog';
+import { useCollection, createEntity, deleteEntity } from '@/lib/queries/collections';
 import { EmptyState } from '@/components/ui/feedback';
 import { useStarredIds, useItemTags } from '@/components/ui/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +10,9 @@ import { Code2, Cpu, Download, Globe, MoreHorizontal, Play, Plus, Star, Tag as T
 type Tab = 'installed' | 'custom' | 'marketplace' | 'categories';
 
 export function SkillsPanel() {
-  const { skills, workflows, loadCollection, openDrawer, createEntity, deleteEntity, pushToast } = useOrchestrationStore();
+  const { openDrawer, pushToast } = useOrchestrationStore();
+  const { data: skills = [] } = useCollection('skills');
+  const { data: workflows = [] } = useCollection('workflows');
   const [tab, setTab] = useState<Tab>('installed');
   const [filter, setFilter] = useState('');
   const [cat, setCat] = useState('All categories');
@@ -18,11 +21,7 @@ export function SkillsPanel() {
   const [showStarsOnly, setShowStarsOnly] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    loadCollection('skills');
-    loadCollection('workflows');
-  }, [loadCollection]);
-
+  
   const { starredIds, toggle: toggleStar, isStarred } = useStarredIds('skills');
   const { addTag, removeTag, getTags } = useItemTags('skills');
   const dialog = useAppDialog();

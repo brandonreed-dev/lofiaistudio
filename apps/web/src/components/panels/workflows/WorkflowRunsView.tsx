@@ -1,20 +1,20 @@
 import { Field } from '@/components/ui/field';
+import { refreshCollections } from '@/lib/queries/collections';
+import { useWorkflowRuns } from '@/lib/queries/collections';
 import { useEffect, useState } from 'react';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Play } from 'lucide-react';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 /** Run-history list with auto-refresh polling and a selectable detail pane. */
 export function RunListWithPolling() {
-  const { workflowRuns, loadAll } = useOrchestrationStore();
+  const { data: workflowRuns = [] } = useWorkflowRuns();
   const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(null);
 
   // Poll every 5 seconds while the runs tab is active
   useEffect(() => {
-    loadAll();
-    const interval = setInterval(loadAll, 5000);
+    const interval = setInterval(() => void refreshCollections(), 5000);
     return () => clearInterval(interval);
-  }, [loadAll]);
+  }, []);
 
   return (
     <div className="orch-grid" style={{ gridTemplateColumns: selectedRun ? '1fr 320px' : '1fr', gap: 14 }}>

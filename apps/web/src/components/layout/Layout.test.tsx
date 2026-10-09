@@ -32,7 +32,6 @@ const orchestrState = vi.hoisted(() => ({
   workflows: [],
   skills: [],
   tasks: [],
-  loadAll: vi.fn(),
   setCommandOpen: vi.fn(),
   agentChatOpen: false,
   setAgentChatOpen: vi.fn(),
@@ -66,6 +65,22 @@ vi.mock('@/lib/queries/runtimes', () => ({
 
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: () => ({ user: null, logout: vi.fn() }),
+}));
+
+const collectionsActions = vi.hoisted(() => ({
+  createEntity: vi.fn(async (c: string, p: unknown) => ({ id: 'e1', ...(p as object) })),
+  updateEntity: vi.fn(async (c: string, id: string, p: unknown) => ({ id, ...(p as object) })),
+  deleteEntity: vi.fn(async () => undefined),
+  runWorkflow: vi.fn(async () => ({})),
+  runTask: vi.fn(async () => ({})),
+  refreshCollections: vi.fn(),
+}));
+
+vi.mock('@/lib/queries/collections', () => ({
+  useCollection: () => ({ data: [] }),
+  useWorkflowRuns: () => ({ data: [] }),
+  useUsers: () => ({ data: [] }),
+  ...collectionsActions,
 }));
 
 vi.mock('@/stores/orchestrationStore', () => ({
@@ -107,6 +122,5 @@ describe('Layout bootstrap', () => {
     renderLayout();
 
     expect(runtimeState.connectRuntimes).toHaveBeenCalled();
-    expect(orchestrState.loadAll).toHaveBeenCalled();
   });
 });

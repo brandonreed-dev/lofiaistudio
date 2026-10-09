@@ -1,4 +1,5 @@
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
+import { useCollection, useUsers } from '@/lib/queries/collections';
 import { useMemo, useState } from 'react';
 import { Activity, List as ListIcon, } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
@@ -13,23 +14,22 @@ export function ActivityPanel() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
-    const {
-      projects, integrations, users, openDrawer, loadAll,
-      updateEntity, deleteEntity,
-      pushToast, agents, workflows, isLoading, error: orchestrationError,
-    } = useOrchestrationStore();
+    const { openDrawer, pushToast } = useOrchestrationStore();
+    const { data: projects = [] } = useCollection('projects');
+    const { data: integrations = [] } = useCollection('integrations');
+    const { data: users = [] } = useUsers();
+    const { data: agents = [] } = useCollection('agents');
+    const { data: workflows = [] } = useCollection('workflows');
   // Only the loading gate needs an unfiltered list; the content fetches its own.
-  const { data: activity = [] } = useActivity();
-
-  const loading = isLoading && activity.length === 0;
+  const { data: activity = [], isLoading, error, refetch } = useActivity();
 
   return (
     <div className="orch-view">
       <PageHeader title="Activity" subtitle="Logging and observability" />
-      {loading ? (
+      {isLoading ? (
         <LoadingState />
-      ) : orchestrationError ? (
-        <ErrorState title="Error loading data" message={orchestrationError} onRetry={loadAll} />
+      ) : error ? (
+        <ErrorState title="Error loading data" message={error.message} onRetry={() => void refetch()} />
       ) : (
         <ActivityPanelContent />
       )}
@@ -44,11 +44,12 @@ function ActivityPanelContent() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
-    const {
-      projects, integrations, users, openDrawer, loadAll,
-      updateEntity, deleteEntity,
-      pushToast, agents, workflows, isLoading, error: orchestrationError,
-    } = useOrchestrationStore();
+    const { openDrawer, pushToast } = useOrchestrationStore();
+    const { data: projects = [] } = useCollection('projects');
+    const { data: integrations = [] } = useCollection('integrations');
+    const { data: users = [] } = useUsers();
+    const { data: agents = [] } = useCollection('agents');
+    const { data: workflows = [] } = useCollection('workflows');
 
   const ACTIVITY_TYPE_LABELS: Record<string, string> = {
   'resource.sync.completed': 'Resource Sync',

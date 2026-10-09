@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useCollection } from '@/lib/queries/collections';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Play, Cpu, Wrench, GitBranch, Bell, Layers, Users, Workflow } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -22,7 +22,9 @@ export function PalettePanel({
   onSelect: (id: string) => void;
   onAddNode: (type: string, label: string, config?: Record<string, unknown>) => void;
 }) {
-  const { skills, workflows: allWf, agents } = useOrchestrationStore();
+  const { data: skills = [] } = useCollection('skills');
+  const { data: allWf = [] } = useCollection('workflows');
+  const { data: agents = [] } = useCollection('agents');
   const enabledSkills = skills.filter((s) => s.enabled);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);

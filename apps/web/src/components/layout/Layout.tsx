@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { useCollection } from '@/lib/queries/collections';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
@@ -26,11 +27,6 @@ export function Layout() {
   const { mutate: connectRuntimes } = useConnectRuntimes();
   const { user, logout } = useAuthStore();
   const {
-    agents,
-    workflows,
-    skills,
-    tasks,
-    loadAll,
     setCommandOpen,
     agentChatOpen: chatOpen,
     setAgentChatOpen: setChatOpen,
@@ -40,6 +36,10 @@ export function Layout() {
     dismissToast,
     openDrawer,
   } = useOrchestrationStore();
+  const { data: agents = [] } = useCollection('agents');
+  const { data: workflows = [] } = useCollection('workflows');
+  const { data: skills = [] } = useCollection('skills');
+  const { data: tasks = [] } = useCollection('tasks');
   const [collapsed, setCollapsed] = useState(false);
   const { theme, setTheme } = useAppStore();
 
@@ -48,8 +48,7 @@ export function Layout() {
   // must be populated up front rather than lazily on each panel's first visit.
   useEffect(() => {
     void connectRuntimes();
-    void loadAll();
-  }, [connectRuntimes, loadAll]);
+  }, [connectRuntimes]);
 
   useEffect(() => {
     const root = document.documentElement;

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCollection, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
 import {
@@ -9,7 +10,8 @@ import {
 import { ProjectEditorPanel } from './ProjectEditorPanel';
 
 export function ProjectEditor({ project, onSelect }: { project: Project; onSelect?: (id: string) => void }) {
-  const { projects, updateEntity, pushToast } = useOrchestrationStore();
+  const { pushToast } = useOrchestrationStore();
+  const { data: projects = [] } = useCollection('projects');
 
   const handleSave = React.useCallback(async (_project: Project, _nodes: Node[], _edges: Edge[]) => {
     const projectNodes: ProjectNode[] = _nodes.map((n) => ({

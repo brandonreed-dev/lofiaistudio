@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCollection, runWorkflow } from '@/lib/queries/collections';
 import { useNavigate } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -6,7 +7,8 @@ import { pathForView } from '@/routes/routePaths';
 
 export 
 function CommandPalette() {
-  const { commandOpen, setCommandOpen, openDrawer, runWorkflow, workflows } = useOrchestrationStore();
+  const { commandOpen, setCommandOpen, openDrawer } = useOrchestrationStore();
+  const { data: workflows = [] } = useCollection('workflows');
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const commands = [

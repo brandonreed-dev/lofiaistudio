@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { createEntity } from '@/lib/queries/collections';
+import { useCollection, useUsers, updateEntity, deleteEntity } from '@/lib/queries/collections';
 import { Activity, Archive, CheckCircle, Globe, Grid3X3, List as ListIcon, Package, PauseCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 import { useNavigate } from 'react-router-dom';
@@ -7,11 +9,12 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 export function ProjectsPanel() {
 
 
-  const {
-    projects, integrations, users, openDrawer, loadAll,
-    updateEntity, deleteEntity,
-    pushToast, agents, workflows, isLoading, error: orchestrationError,
-  } = useOrchestrationStore();
+  const { openDrawer, pushToast } = useOrchestrationStore();
+  const { data: projects = [] } = useCollection('projects');
+  const { data: integrations = [] } = useCollection('integrations');
+  const { data: users = [] } = useUsers();
+  const { data: agents = [] } = useCollection('agents');
+  const { data: workflows = [] } = useCollection('workflows');
 
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [projectTab, setProjectTab] = useState<'grid' | 'list'>('grid');
@@ -66,7 +69,7 @@ export function ProjectsPanel() {
   const handleDuplicateProject = async (projectId: string) => {
     const project = projects.find((p) => p.id === projectId);
     if (!project) return;
-    await useOrchestrationStore.getState().createEntity('projects', {
+    await createEntity('projects', {
       name: `${project.name} (copy)`,
       description: project.description,
       status: 'active',

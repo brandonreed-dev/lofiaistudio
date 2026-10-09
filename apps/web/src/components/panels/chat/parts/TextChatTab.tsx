@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
+import { useCollection } from '@/lib/queries/collections';
 import { useModels } from '@/lib/queries/models';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { ChatMessage } from '../../../chat/ChatMessage.js';
@@ -48,7 +49,7 @@ export function TextChatTab() {
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const selectedProvider = useModelStore((s) => s.selectedProvider.text);
   const { data: textModels = [] } = useModels('text');
-  const agents = useOrchestrationStore((s) => s.agents);
+  const { data: agents = [] } = useCollection('agents');
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);

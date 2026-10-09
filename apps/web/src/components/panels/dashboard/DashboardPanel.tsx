@@ -34,7 +34,7 @@ export function DashboardPanel() {
   const navigate = useNavigate();
   const { data: runtimes = [] } = useRuntimes();
   const { mutate: connectRuntimes } = useConnectRuntimes();
-  const { openDrawer, runWorkflow } = useOrchestrationStore();
+  const { openDrawer } = useOrchestrationStore();
   const { data: summary, refetch: refreshSummary } = useDashboardSummary();
 
   const recentRuns = summary?.recentRuns ?? [];

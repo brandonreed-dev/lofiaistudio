@@ -1,4 +1,5 @@
 import { Field } from '@/components/ui/field';
+import { useCollection } from '@/lib/queries/collections';
 import { useCallback, useEffect, useState } from 'react';
 import type { Webhook } from '@lofiaistudio/shared';
 import { Clock, Globe, Plus } from 'lucide-react';
@@ -17,7 +18,8 @@ interface ScheduleTask {
 
 /** Triggers view: HTTP webhooks + schedule triggers with polling. */
 export function TriggersView() {
-  const { workflows, loadAll, pushToast } = useOrchestrationStore();
+  const { pushToast } = useOrchestrationStore();
+  const { data: workflows = [] } = useCollection('workflows');
   const [webhooks, setWebhooks] = useState<Webhook[]>([]);
   const [tasks, setTasks] = useState<ScheduleTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,14 +82,13 @@ export function TriggersView() {
         setFormName('');
         setFormWorkflowId('');
         fetchAll();
-        loadAll();
       } else {
         pushToast('Failed to create webhook');
       }
     } catch {
       pushToast('Failed to create webhook');
     }
-  }, [formName, formWorkflowId, pushToast, fetchAll, loadAll]);
+  }, [formName, formWorkflowId, pushToast, fetchAll]);
 
   const toggleWebhook = useCallback(async (wh: Webhook) => {
     try {

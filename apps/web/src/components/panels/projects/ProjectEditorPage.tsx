@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
+import { useCollection } from '@/lib/queries/collections';
 import { useParams } from 'react-router-dom';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ProjectEditor } from './ProjectEditor';
 
 /**
@@ -10,14 +10,9 @@ import { ProjectEditor } from './ProjectEditor';
  */
 export function ProjectEditorPage() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { projects, loadAll } = useOrchestrationStore();
+  const { data: projects = [] } = useCollection('projects');
   const project = projects.find((p) => p.id === projectId);
 
-  useEffect(() => {
-    if (!project) {
-      loadAll();
-    }
-  }, [project, loadAll]);
 
   if (!project) {
     return (

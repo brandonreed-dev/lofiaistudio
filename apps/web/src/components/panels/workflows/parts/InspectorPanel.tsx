@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
+import { useCollection } from '@/lib/queries/collections';
 import type { Node, Edge } from '@xyflow/react';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { Field } from '@/components/ui/field';
 import { Play, Save, Download } from 'lucide-react';
 import { renderConfigFields } from './nodeConfigEditors';
@@ -27,7 +27,8 @@ export function InspectorPanel({
   onRun: () => void;
   saving: boolean;
 }) {
-  const { skills, workflows: allWorkflows } = useOrchestrationStore();
+  const { data: skills = [] } = useCollection('skills');
+  const { data: allWorkflows = [] } = useCollection('workflows');
   // Derive the live node data from the nodes array to avoid stale references
   const liveNode = selectedNode ? nodes.find((n) => n.id === selectedNode.id) ?? null : null;
   const nodeConfig = liveNode?.data?.config as Record<string, unknown> | undefined;

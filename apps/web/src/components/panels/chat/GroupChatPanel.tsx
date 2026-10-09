@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useCollection } from '@/lib/queries/collections';
 import { useGroupChatStore } from '@/stores';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { openGroupChatStream } from '@/lib/services/groupChatService';
 import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Gavel, Scale } from 'lucide-react';
 import type { GroupChatMessage } from '@lofiaistudio/shared';
@@ -43,7 +43,7 @@ export function GroupChatPanel() {
     turnProgress,
   } = useGroupChatStore();
 
-  const { agents, loadCollection } = useOrchestrationStore();
+  const { data: agents = [] } = useCollection('agents');
   const [input, setInput] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [showAgentSelector, setShowAgentSelector] = useState(false);
@@ -57,10 +57,7 @@ export function GroupChatPanel() {
     groupStreamRef.current = null;
   }, []);
 
-  useEffect(() => {
-    void loadCollection('agents');
-  }, [loadCollection]);
-
+  
   // Restore persisted rooms once on mount.
   useEffect(() => {
     hydrateRooms();

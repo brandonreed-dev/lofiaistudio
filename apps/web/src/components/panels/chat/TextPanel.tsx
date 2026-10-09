@@ -4,7 +4,6 @@ import { Settings, Download, FileText, MessageSquare, Plus, Users, Search } from
 import { GroupChatPanel } from './GroupChatPanel.js';
 import { ConversationSearch } from './ConversationSearch.js';
 import { useChatStore } from '@/stores/chatStore';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { TextPanelTab } from './types.js';
 import { TextChatTab } from './parts/TextChatTab.js';
 import { TextParamsPanel } from './parts/TextParamsPanel.js';
@@ -31,7 +30,6 @@ export function TextPanel() {
   const contextDocs = useChatStore((s) => s.contextDocs);
   const serverLoaded = useChatStore((s) => s.serverLoaded);
   const hydrateFromServer = useChatStore((s) => s.hydrateFromServer);
-  const loadCollection = useOrchestrationStore((s) => s.loadCollection);
 
   const messages = useMemo(
     () => (currentSessionId ? sessions[currentSessionId] || [] : []),
@@ -40,10 +38,7 @@ export function TextPanel() {
 
   // ── Panel setup effects ─────────────────────────────────────────────
 
-  useEffect(() => {
-    void loadCollection('agents');
-  }, [loadCollection]);
-
+  
   // Create a session if none exists — only after hydration has settled,
   // otherwise a fresh empty session is spawned before the hydrated one
   // (with its history) arrives.

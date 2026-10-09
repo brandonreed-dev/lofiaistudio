@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useCollection } from '@/lib/queries/collections';
+import { createEntity, updateEntity } from '@/lib/queries/collections';
 import { useAllModels } from '@/lib/queries/models';
 import { X } from 'lucide-react';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
@@ -10,14 +12,14 @@ type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Proj
 export function QuickDrawer() {
   const store = useOrchestrationStore();
   const models = useAllModels();
-  const { drawerKind, drawerEntityId, closeDrawer, createEntity, updateEntity, loadCollection } = store;
+  const { drawerKind, drawerEntityId, closeDrawer } = store;
+  const { data: agents = [] } = useCollection('agents');
+  const { data: workflows = [] } = useCollection('workflows');
+  const { data: skills = [] } = useCollection('skills');
+  const { data: tasks = [] } = useCollection('tasks');
+  const { data: projects = [] } = useCollection('projects');
+  const { data: integrations = [] } = useCollection('integrations');
 
-  useEffect(() => {
-    if (drawerKind === 'agent' || drawerKind === 'quick-create') {
-      void loadCollection('skills');
-      void loadCollection('workflows');
-    }
-  }, [drawerKind, loadCollection]);
 
   const collections = {
     agent: 'agents',
@@ -28,12 +30,12 @@ export function QuickDrawer() {
     integration: 'integrations',
   } as const;
   const data = {
-    agent: store.agents,
-    workflow: store.workflows,
-    skill: store.skills,
-    task: store.tasks,
-    project: store.projects,
-    integration: store.integrations,
+    agent: agents,
+    workflow: workflows,
+    skill: skills,
+    task: tasks,
+    project: projects,
+    integration: integrations,
   };
 
   if (!drawerKind) return null;
@@ -278,8 +280,8 @@ export function QuickDrawer() {
               <div className="orch-field">
                 <span>Skills</span>
                 <div className="orch-check-list">
-                  {store.skills.length > 0 ? (
-                    store.skills.map((skill) => (
+                  {skills.length > 0 ? (
+                    skills.map((skill) => (
                       <label className="orch-check-row" key={skill.id}>
                         <input
                           type="checkbox"
@@ -301,8 +303,8 @@ export function QuickDrawer() {
               <div className="orch-field">
                 <span>Workflows</span>
                 <div className="orch-check-list">
-                  {store.workflows.length > 0 ? (
-                    store.workflows.map((wf) => (
+                  {workflows.length > 0 ? (
+                    workflows.map((wf) => (
                       <label className="orch-check-row" key={wf.id}>
                         <input
                           type="checkbox"

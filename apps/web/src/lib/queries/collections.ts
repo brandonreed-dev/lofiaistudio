@@ -1,0 +1,142 @@
+import { useQuery } from '@tanstack/react-query';
+import type {
+  Agent,
+  Integration,
+  Project,
+  Skill,
+  TaskSchedule,
+  User,
+  Workflow,
+  WorkflowRun,
+} from '@lofiaistudio/shared';
+import { api } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+
+/**
+ * The orchestration collections and the CRUD that used to live in `orchestrationStore`.
+ *
+ * Reads are queries, keyed per collection; the actions are plain async functions rather
+ * than hooks so their call sites keep their existing shape (`await createEntity(name,
+ * payload)`). They invalidate the `['collection']` prefix — every collection the view is
+ * watching — and push their toasts through the UI slice. `loadAll()`'s blanket "reload
+ * every collection after every write" becomes "refetch what is on screen".
+ */
+
+export type CollectionName =
+  | 'agents'
+  | 'workflows'
+  | 'skills'
+  | 'tasks'
+  | 'projects'
+  | 'integrations'
+  | 'users';
+
+export type EntityOf<K extends CollectionName> = {
+  agents: Agent;
+  workflows: Workflow;
+  skills: Skill;
+  tasks: TaskSchedule;
+  projects: Project;
+  integrations: Integration;
+  users: User;
+}[K];
+
+export const collectionKeys = {
+  /** `['collection', name]`; invalidating `['collection']` hits every list. */
+  name: (name: CollectionName) => ['collection', name] as const,
+  workflowRuns: ['collection', 'workflow-runs'] as const,
+};
+
+/** One collection, keyed by name. */
+export function useCollection<K extends CollectionName>(name: K) {
+  return useQuery({
+    queryKey: collectionKeys.name(name),
+    queryFn: () => api<EntityOf<K>[]>(`/api/${name}`),
+  });
+}
+
+/** The workflow-runs list; its endpoint is `/api/workflow-runs`, not a collection name. */
+export function useWorkflowRuns() {
+  return useQuery({
+    queryKey: collectionKeys.workflowRuns,
+    queryFn: () => api<WorkflowRun[]>('/api/workflow-runs'),
+  });
+}
+
+/** Users, which the server may not expose yet — a missing endpoint means an empty list. */
+export function useUsers() {
+  return useQuery({
+    queryKey: collectionKeys.name('users'),
+    queryFn: () => api<User[]>('/api/users'),
+    retry: false,
+  });
+}
+
+function pushToast(message: string): void {
+  useOrchestrationStore.getState().pushToast(message);
+}
+
+/** Invalidate every collection — the retry hook for a view whose data failed to load. */
+export function refreshCollections(): void {
+  void queryClient.invalidateQueries({ queryKey: ['collection'] });
+}
+
+/** Create an entity in a collection. */
+export async function createEntity<K extends CollectionName>(
+  collection: K,
+  payload: Partial<EntityOf<K>>,
+): Promise<EntityOf<K>> {
+  const entity = await api<EntityOf<K>>(`/api/${collection}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  refreshCollections();
+  pushToast('Created successfully');
+  return entity;
+}
+
+/** Update an entity in a collection. */
+export async function updateEntity<K extends CollectionName>(
+  collection: K,
+  id: string,
+  payload: Partial<EntityOf<K>>,
+): Promise<EntityOf<K>> {
+  const entity = await api<EntityOf<K>>(`/api/${collection}/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  refreshCollections();
+  pushToast('Saved changes');
+  return entity;
+}
+
+/** Delete an entity from a collection. */
+export async function deleteEntity<K extends CollectionName>(collection: K, id: string): Promise<void> {
+  await api<boolean>(`/api/${collection}/${id}`, { method: 'DELETE' });
+  refreshCollections();
+  pushToast('Deleted');
+}
+
+/** Run a workflow, then refresh; surface the run's own toast messages. */
+export async function runWorkflow(id: string): Promise<WorkflowRun> {
+  const run = await api<WorkflowRun>(`/api/workflows/${id}/run`, {
+    method: 'POST',
+    body: JSON.stringify({ trigger: 'manual' }),
+  });
+  refreshCollections();
+  pushToast(`${run.workflowName} ${run.status}`);
+  for (const toast of run.toastMessages ?? []) pushToast(toast);
+  return run;
+}
+
+/** Run a scheduled task, then refresh. */
+export async function runTask(id: string): Promise<WorkflowRun> {
+  const run = await api<WorkflowRun>(`/api/tasks/${id}/run`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+  refreshCollections();
+  pushToast(`${run.workflowName} ${run.status}`);
+  return run;
+}

@@ -1,4 +1,5 @@
 import { EmptyState, PageHeader, relativeTime } from '@/components/ui/feedback';
+import { useCollection, useWorkflowRuns, runTask } from '@/lib/queries/collections';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { WorkflowRun } from '@lofiaistudio/shared';
@@ -39,15 +40,16 @@ function buildHeatmap(runs: WorkflowRun[]): string[][] {
 }
 
 export function TasksPanel() {
-  const { tasks, workflows, agents, workflowRuns, loadAll, openDrawer, runTask } = useOrchestrationStore();
+  const { openDrawer } = useOrchestrationStore();
+  const { data: tasks = [] } = useCollection('tasks');
+  const { data: workflows = [] } = useCollection('workflows');
+  const { data: agents = [] } = useCollection('agents');
+  const { data: workflowRuns = [] } = useWorkflowRuns();
   const [tab, setTab] = useState<Tab>('scheduled');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [workflowFilter, setWorkflowFilter] = useState<string>('all');
 
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
+  
   const scheduledTasks = useMemo(() => tasks.filter((t) => !!t.cron && t.enabled), [tasks]);
   const heatmap = useMemo(() => buildHeatmap(workflowRuns), [workflowRuns]);
 

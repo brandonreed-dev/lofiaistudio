@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useCollection } from '@/lib/queries/collections';
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
 import {
   useNodesState, useEdgesState, addEdge,
@@ -15,7 +15,8 @@ export function useProjectEditor(props: {
   saving: boolean;
 }) {
   const { project, onSave, saving } = props;
-  const { agents, workflows } = useOrchestrationStore();
+  const { data: agents = [] } = useCollection('agents');
+  const { data: workflows = [] } = useCollection('workflows');
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);

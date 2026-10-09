@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCollection, useWorkflowRuns, runWorkflow, createEntity, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Workflow as WorkflowType, Skill, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
 import { convertComfyUI, convertN8N } from '@lofiaistudio/shared';
@@ -29,7 +30,10 @@ import { nodeTypes } from './palette';
 
 
 export function WorkflowsPanel() {
-  const { workflows, workflowRuns, skills, loadAll, openDrawer, runWorkflow, createEntity, updateEntity, pushToast } = useOrchestrationStore();
+  const { openDrawer, pushToast } = useOrchestrationStore();
+  const { data: workflows = [] } = useCollection('workflows');
+  const { data: workflowRuns = [] } = useWorkflowRuns();
+  const { data: skills = [] } = useCollection('skills');
   const [tab, setTab] = useState<Tab>('editor');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState('All categories');
@@ -37,10 +41,7 @@ export function WorkflowsPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const comfySkillCacheRef = useRef<Map<string, string>>(new Map());
 
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
+  
   useEffect(() => {
     for (const skill of skills) {
       if (skill.category === 'ComfyUI') {

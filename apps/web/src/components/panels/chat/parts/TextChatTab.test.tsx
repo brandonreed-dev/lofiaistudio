@@ -35,6 +35,22 @@ vi.mock('@/stores', () => ({
 
 const pushToast = vi.fn();
 
+const collectionsActions = vi.hoisted(() => ({
+  createEntity: vi.fn(async (c: string, p: unknown) => ({ id: 'e1', ...(p as object) })),
+  updateEntity: vi.fn(async (c: string, id: string, p: unknown) => ({ id, ...(p as object) })),
+  deleteEntity: vi.fn(async () => undefined),
+  runWorkflow: vi.fn(async () => ({})),
+  runTask: vi.fn(async () => ({})),
+  refreshCollections: vi.fn(),
+}));
+
+vi.mock('@/lib/queries/collections', () => ({
+  useCollection: () => ({ data: [] }),
+  useWorkflowRuns: () => ({ data: [] }),
+  useUsers: () => ({ data: [] }),
+  ...collectionsActions,
+}));
+
 vi.mock('@/stores/orchestrationStore', () => ({
   useOrchestrationStore: (selector: (state: unknown) => unknown) =>
     selector({ agents: [] as Agent[], pushToast }),

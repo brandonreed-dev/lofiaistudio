@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/ui/feedback';
+import { useCollection, updateEntity } from '@/lib/queries/collections';
 import { useStarredIds, useItemTags } from '@/components/ui/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -10,7 +11,9 @@ type Tab = 'all' | 'active' | 'idle' | 'disabled';
 type SortOption = 'name' | 'runs' | 'status' | 'model';
 
 export function AgentsPanel() {
-  const { agents, skills, loadCollection, openDrawer, updateEntity, setAgentChatOpen, setSelectedAgentChatId } = useOrchestrationStore();
+  const { openDrawer, setAgentChatOpen, setSelectedAgentChatId } = useOrchestrationStore();
+  const { data: agents = [] } = useCollection('agents');
+  const { data: skills = [] } = useCollection('skills');
   const [tab, setTab] = useState<Tab>('all');
   const [filter, setFilter] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
@@ -19,11 +22,7 @@ export function AgentsPanel() {
   const [tagInput, setTagInput] = useState('');
   const [taggingAgentId, setTaggingAgentId] = useState<string | null>(null);
 
-  useEffect(() => {
-    void loadCollection('agents');
-    void loadCollection('skills');
-  }, [loadCollection]);
-
+  
   const { starredIds, toggle: toggleStar, isStarred } = useStarredIds('agents');
   const { addTag, removeTag, getTags } = useItemTags('agents');
 
