@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { TaskSchedule, Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
+import { parseCron } from '../../scheduler/cronParser.js';
 import { taskRepository, workflowRepository } from '../../services/repositories/index.js';
 
 /**
@@ -23,7 +24,24 @@ export function createTasksRouter(deps: TasksRouterDeps): Router {
   const { respond, fail, now, createCrudRoutes } = createApiRouteHelpers(router);
   const { runWorkflow } = deps;
 
-  createCrudRoutes<TaskSchedule>('/', 'tasks');
+  /**
+   * Refuse to store a schedule the scheduler cannot read.
+   *
+   * The next run is computed from this string, so an expression that does not parse
+   * leaves a task that can never fire — better to reject the write and say why. The
+   * scheduler still guards its own tick, for data written before this check existed.
+   */
+  createCrudRoutes<TaskSchedule>('/', 'tasks', (body, existing) => {
+    const cron = 'cron' in body ? body.cron : existing?.cron;
+    if (cron === undefined) return undefined;
+    if (typeof cron !== 'string') return 'cron must be a string';
+    try {
+      parseCron(cron);
+      return undefined;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
 
   // Run a task's underlying workflow now
   router.post('/:id/run', async (req, res) => {

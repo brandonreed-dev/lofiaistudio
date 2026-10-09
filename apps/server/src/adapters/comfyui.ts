@@ -16,9 +16,7 @@ import {
   type ComfyApiWorkflow,
 } from '../services/comfyWorkflowLibrary.js';
 import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
-import { persistModel3DOutputs } from '../services/model3dOutputs.js';
-import { persistImageOutputs } from '../services/imageOutputs.js';
-import { persistVideoOutputs } from '../services/videoOutputs.js';
+import { persistOutputs } from '../services/outputs.js';
 import { classifyComfyOutputs } from '../services/comfyOutputs.js';
 import { v4 as uuidv4 } from 'uuid';
 import { createLogger } from '../services/logger.js';
@@ -361,7 +359,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      images: await persistImageOutputs(outputs.images, { seed }),
+      images: await persistOutputs('images', outputs.images, { seed }),
       seeds: [seed],
     };
   }
@@ -389,7 +387,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      images: await persistImageOutputs(outputs.images, { seed }),
+      images: await persistOutputs('images', outputs.images, { seed }),
       seeds: [seed],
     };
   }
@@ -600,7 +598,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      videoFile: (await persistVideoOutputs([outputs.videos[0]], { seed }))[0],
+      videoFile: (await persistOutputs('videos', [outputs.videos[0]], { seed }))[0],
       duration: frames / fps,
       frames,
     };
@@ -629,7 +627,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      videoFile: (await persistVideoOutputs([outputs.videos[0]], { seed }))[0],
+      videoFile: (await persistOutputs('videos', [outputs.videos[0]], { seed }))[0],
       duration: frames / fps,
       frames,
     };
@@ -876,7 +874,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      modelFiles: await persistModel3DOutputs(outputs.models, { seed }),
+      modelFiles: await persistOutputs('3d', outputs.models, { seed }),
       seeds: [seed],
     };
   }
@@ -905,7 +903,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     }
 
     return {
-      modelFiles: await persistModel3DOutputs(outputs.models, { seed }),
+      modelFiles: await persistOutputs('3d', outputs.models, { seed }),
       seeds: [seed],
     };
   }

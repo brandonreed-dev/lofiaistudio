@@ -20,9 +20,7 @@ import {
   type TextAdapter,
   type VideoAdapter,
 } from './base.js';
-import { persistImageOutputs } from '../services/imageOutputs.js';
-import { persistVideoOutputs } from '../services/videoOutputs.js';
-import { persistAudioOutput } from '../services/audioOutputs.js';
+import { persistOutputBytes, persistOutputs } from '../services/outputs.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('unsloth');
@@ -669,7 +667,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
         `unsloth-${record.id}.png`
       )
     );
-    const images = await persistImageOutputs(urls, { seed, fetchImpl: this.authedFetch });
+    const images = await persistOutputs('images', urls, { seed, fetchImpl: this.authedFetch });
     return { images, seeds: records.map((record) => record.seed ?? seed) };
   }
 
@@ -742,7 +740,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
         `unsloth-${record.id}.mp4`
       ),
     ];
-    const [videoFile] = await persistVideoOutputs(urls, { seed, fetchImpl: this.authedFetch });
+    const [videoFile] = await persistOutputs('videos', urls, { seed, fetchImpl: this.authedFetch });
 
     return {
       videoFile,
@@ -840,7 +838,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     if (bytes.length === 0) throw new Error('Unsloth returned empty audio');
 
     return {
-      audioFile: persistAudioOutput(bytes, { filename: 'unsloth-speech' }),
+      audioFile: persistOutputBytes('audio', bytes, { filename: 'unsloth-speech' }),
       duration: 0,
     };
   }

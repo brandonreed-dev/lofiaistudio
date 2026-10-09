@@ -119,7 +119,21 @@ export function createApiRouteHelpers(router: Router) {
     return activity;
   };
 
-  const createCrudRoutes = <T extends CrudEntity>(path: string, collection: CrudCollection) => {
+  /**
+   * Extra per-collection check on create/update bodies. Returns a message to reject the
+   * request with a 400, or `undefined` to accept. For fields the generic schema cannot
+   * judge — a cron expression is just a string to zod, but not to the scheduler.
+   *
+   * On update the *existing* record is passed too, so a partial update can be validated
+   * against the result it would produce rather than the body alone.
+   */
+  type CrudValidator<T> = (body: Record<string, unknown>, existing?: T) => string | undefined;
+
+  const createCrudRoutes = <T extends CrudEntity>(
+    path: string,
+    collection: CrudCollection,
+    validate?: CrudValidator<T>,
+  ) => {
     // Normalize the `:id` suffix so root-mounted routers (path '/') don't
     // produce a double slash (`//:id`), which Express never matches.
     const idPath = path.endsWith('/') ? `${path}:id` : `${path}/:id`;
@@ -136,6 +150,9 @@ export function createApiRouteHelpers(router: Router) {
 
       const stamp = now();
       const record = body as Record<string, unknown>;
+      const problem = validate?.(record);
+      if (problem) return fail(res, problem, 400);
+
       const entity = {
         ...record,
         id: typeof record.id === 'string' && record.id ? record.id : uuidv4(),
@@ -159,6 +176,10 @@ export function createApiRouteHelpers(router: Router) {
     router.put(idPath, (req: Request, res: Response) => {
       const body = parseBody(res, crudUpdateSchema(), req.body);
       if (!body) return;
+
+      const existing = repository.list().find((entry) => entry.id === req.params.id);
+      const problem = validate?.(body as Record<string, unknown>, existing);
+      if (problem) return fail(res, problem, 400);
 
       const updated = repository.update(req.params.id, {
         ...body,

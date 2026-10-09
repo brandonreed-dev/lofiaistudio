@@ -14,8 +14,20 @@ export function startTaskScheduler(port: string | number) {
     );
 
     for (const task of due) {
+      let nextRunAt: string;
+      try {
+        nextRunAt = computeNextRunAt(task.cron);
+      } catch (error) {
+        // A stored schedule this parser rejects can never fire, and leaving it due would
+        // run the workflow every tick. Disable it and say why: the task list shows it as
+        // off, and the log names the expression.
+        log.error({ err: error }, `Disabling task with an unsupported schedule: ${task.name}`);
+        taskRepository.update(task.id, { enabled: false, updatedAt: new Date().toISOString() });
+        continue;
+      }
+
       taskRepository.update(task.id, {
-        nextRunAt: computeNextRunAt(task.cron),
+        nextRunAt,
         updatedAt: new Date().toISOString(),
       });
 
