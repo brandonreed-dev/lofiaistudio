@@ -72,13 +72,8 @@ export function ChatMessage({
     <div
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => setShowActions(false)}
-      style={{
-        display: 'flex',
-        gap: 10,
-        flexDirection: isUser ? 'row-reverse' : 'row',
-        alignItems: 'flex-start',
-        position: 'relative',
-      }}
+      className="relative flex items-start gap-2.5"
+      style={{ flexDirection: isUser ? 'row-reverse' : 'row' }}
     >
       {/* Avatar */}
       <Avatar
@@ -90,60 +85,47 @@ export function ChatMessage({
       />
 
       {/* Message Bubble */}
-      <div style={{ maxWidth: '80%', minWidth: 0 }}>
+      <div className="min-w-0 max-w-[80%]">
         {/* Agent name label */}
         {message.agentName && (
-          <div style={{
-            fontSize: 11, fontWeight: 600, color: message.agentColor || 'var(--text-2)',
-            marginBottom: 2, marginLeft: isUser ? 'auto' : 2,
-            textAlign: isUser ? 'right' : 'left',
-          }}>
+          <div
+            className="mb-0.5 text-[11px] font-semibold"
+            style={{
+              color: message.agentColor || 'var(--text-2)',
+              marginLeft: isUser ? 'auto' : 2,
+              textAlign: isUser ? 'right' : 'left',
+            }}
+          >
             {message.agentName}
           </div>
         )}
 
         {/* Reply indicator */}
         {message.replyToId && (
-          <div style={{
-            fontSize: 10, color: 'var(--text-3)', marginBottom: 2,
-            paddingLeft: 8, borderLeft: '2px solid var(--border-c)',
-          }}>
+          <div className="mb-0.5 border-l-2 border-[var(--border-c)] pl-2 text-[10px] text-[var(--text-3)]">
             Replying to a message
           </div>
         )}
 
         {/* Bubble */}
         <div
-          style={{
-            borderRadius: 10,
-            padding: '10px 14px',
-            background: isUser ? 'var(--accent)' : 'var(--bg-3)',
-            color: 'var(--text-1)',
-            position: 'relative',
-            lineHeight: 1.5,
-            fontSize: 13.5,
-          }}
-          className="orch-msg-group"
+          className="relative rounded-[10px] px-3.5 py-2.5 text-[13.5px] leading-[1.5] transition-shadow hover:shadow-[0_1px_6px_rgba(0,0,0,0.2)]"
+          style={{ background: isUser ? 'var(--accent)' : 'var(--bg-3)', color: 'var(--text-1)' }}
         >
           {isEditing ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="flex flex-col gap-1.5">
               <textarea
                 ref={editRef}
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
-                style={{
-                  width: '100%', minHeight: 60, resize: 'vertical',
-                  borderRadius: 6, border: '1px solid var(--border-c)',
-                  background: 'var(--bg-2)', padding: '6px 8px',
-                  fontSize: 13, color: 'var(--text-1)', outline: 'none',
-                }}
+                className="min-h-[60px] w-full resize-y rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2 py-1.5 text-[13px] text-[var(--text-1)] outline-none"
                 autoFocus
               />
-              <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                <button className="orch-btn xs ghost" onClick={handleCancelEdit}>
+              <div className="flex justify-end gap-1">
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={handleCancelEdit}>
                   <X size={12} />Cancel
                 </button>
-                <button className="orch-btn xs primary" onClick={handleSaveEdit}>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSaveEdit}>
                   <Check size={12} />Save
                 </button>
               </div>
@@ -154,7 +136,7 @@ export function ChatMessage({
 
               {/* Edited indicator */}
               {message.edited && (
-                <span style={{ fontSize: 10, color: 'var(--text-3)', marginLeft: 4 }}>(edited)</span>
+                <span className="ml-1 text-[10px] text-[var(--text-3)]">(edited)</span>
               )}
 
               {/* Tool calls */}
@@ -167,20 +149,18 @@ export function ChatMessage({
         </div>
 
         {/* Timestamp + Actions */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 6,
-          marginTop: 2, fontSize: 10, color: 'var(--text-3)',
-          justifyContent: isUser ? 'flex-end' : 'flex-start',
-          padding: '0 4px', height: 20,
-        }}>
+        <div
+          className="mt-0.5 flex h-5 items-center gap-1.5 px-1 text-[10px] text-[var(--text-3)]"
+          style={{ justifyContent: isUser ? 'flex-end' : 'flex-start' }}
+        >
           <span>{formatTime(message.timestamp)}</span>
           {showActions && !isEditing && (
-            <div style={{ display: 'flex', gap: 2, marginLeft: 4 }}>
-              <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Copy" onClick={() => copyToClipboard(message.content)}>
+            <div className="ml-1 flex gap-0.5">
+              <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Copy" onClick={() => copyToClipboard(message.content)}>
                 <Copy size={10} />
               </button>
               {!isUser && extractCodeBlocks(message.content).length > 0 && (
-                <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Copy code blocks" onClick={() => {
+                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Copy code blocks" onClick={() => {
                   const blocks = extractCodeBlocks(message.content);
                   const allCode = blocks.map(b => b.code).join('\n\n');
                   copyToClipboard(allCode);
@@ -188,11 +168,11 @@ export function ChatMessage({
                   <Code2 size={10} />
                 </button>
               )}
-              <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Download" onClick={() => downloadAsFile(message.content)}>
+              <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Download" onClick={() => downloadAsFile(message.content)}>
                 <Download size={10} />
               </button>
               {isUser && onEdit && (
-                <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Edit" onClick={() => { setEditText(message.content); setIsEditing(true); }}>
+                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Edit" onClick={() => { setEditText(message.content); setIsEditing(true); }}>
                   <Edit2 size={10} />
                 </button>
               )}
@@ -200,12 +180,12 @@ export function ChatMessage({
                 <VoiceOutput text={displayContent || ''} ttsModelId={ttsModelId} />
               )}
               {onReply && (
-                <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Reply" onClick={() => onReply(message.id)}>
+                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Reply" onClick={() => onReply(message.id)}>
                   <Reply size={10} />
                 </button>
               )}
               {onDelete && (
-                <button className="orch-icon-btn" style={{ width: 18, height: 18 }} title="Delete" onClick={() => onDelete(message.id)}>
+                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete" onClick={() => onDelete(message.id)}>
                   <X size={10} />
                 </button>
               )}

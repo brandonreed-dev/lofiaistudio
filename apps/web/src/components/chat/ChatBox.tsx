@@ -165,10 +165,10 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
   };
 
   return (
-    <div className="orch-chat-panel open">
-      <div className="orch-chat-head">
+    <div className="fixed bottom-[136px] right-[18px] z-[75] flex h-[min(560px,calc(100vh-170px))] w-[min(380px,calc(100vw-36px))] flex-col overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]">
+      <div className="flex items-center gap-2 border-b border-[var(--border-c)] p-2.5">
         {participant ? (
-          <div className="orch-chat-person">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Avatar
               imageUrl={participant.avatarImageUrl}
               label={participant.avatar}
@@ -178,22 +178,22 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
               borderRadius="8px"
               fontSize={13}
               color="white"
-              className="orch-chat-avatar"
+              className="shrink-0"
             />
-            <div className="orch-chat-meta">
-              <strong>{participant.name}</strong>
-              <span>{participant.role}</span>
+            <div className="flex min-w-0 flex-1 flex-col leading-tight">
+              <strong className="text-[13px]">{participant.name}</strong>
+              <span className="truncate text-[11.5px] text-[var(--text-2)]">{participant.role}</span>
             </div>
           </div>
         ) : (
-          <div className="orch-chat-meta">
-            <strong>Chat</strong>
-            <span>No participant selected</span>
+          <div className="flex min-w-0 flex-1 flex-col leading-tight">
+            <strong className="text-[13px]">Chat</strong>
+            <span className="truncate text-[11.5px] text-[var(--text-2)]">No participant selected</span>
           </div>
         )}
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className="flex gap-1">
           <button
-            className="orch-icon-btn"
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
             title="Open in Text Panel"
             onClick={() => {
               navigate('/text');
@@ -202,27 +202,28 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           >
             <MessageSquare size={16} />
           </button>
-          <button className="orch-icon-btn" onClick={onClose}>
+          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}>
             <X />
           </button>
         </div>
       </div>
 
-      <div className="orch-chat-body">
+      <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
         {messages.map((message) => (
-          <div className={`orch-chat-msg ${message.role === 'user' ? 'you' : 'them'}`} key={message.id}>
+          <div className={`max-w-[82%] rounded-[10px] px-2.5 py-2 text-[13px] ${message.role === 'user' ? 'self-end bg-[var(--accent)] text-white' : 'self-start bg-[var(--bg-3)] text-[var(--text-1)]'}`} key={message.id}>
             {message.content || (message.role === 'assistant' && isGenerating ? streamingContent || '...' : '')}
           </div>
         ))}
-        {error && <div className="orch-chat-error">{error}</div>}
+        {error && <div className="max-w-[90%] self-center rounded-md border border-[rgba(239,68,68,0.22)] bg-[rgba(239,68,68,0.1)] px-2.5 py-2 text-xs text-[var(--red)]">{error}</div>}
         <div ref={messagesEndRef} />
       </div>
 
-        <div className="orch-chat-input">
-        {/* <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6, padding: '0 2px' }}>
+        <div className="flex gap-2 border-t border-[var(--border-c)] p-2.5">
+        {/* <div className="mb-1.5 px-0.5 text-[10px] text-[var(--text-3)]">
           Agent skills run via the model&apos;s tool API (Ollama). Use a tool-capable model for real Reddit/API results.
         </div> */}
         <textarea
+          className="max-h-[90px] min-h-[38px] flex-1 resize-y rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[var(--text-0)] outline-none"
           value={draft}
           disabled={!participant || isGenerating}
           onChange={(event) => setDraft(event.target.value)}
@@ -234,7 +235,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           }}
           placeholder={participant ? `Message ${participant.name}...` : 'No chat participant selected'}
         />
-        <button className="orch-btn primary" disabled={!draft.trim() || !participant || isGenerating} onClick={send}>
+        <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" disabled={!draft.trim() || !participant || isGenerating} onClick={send}>
           {isGenerating ? 'Sending' : 'Send'}
         </button>
       </div>

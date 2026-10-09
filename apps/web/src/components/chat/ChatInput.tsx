@@ -167,7 +167,7 @@ export function ChatInput({
   }, [value, onChange, onVoiceTranscription]);
 
   return (
-    <div className="orch-card" style={{ padding: 14, position: 'relative' }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative p-3.5">
       {/* Mention popover */}
       {showMentions && filterAgents(agents, mentionQuery).length > 0 && (
         <Popover>
@@ -178,7 +178,7 @@ export function ChatInput({
               onHover={() => setMentionIndex(i)}
               onClick={() => selectAgent(agent)}
             >
-              <div className="orch-row-icon">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
                 <Avatar
                   size={22}
                   colorA={agent.colorA}
@@ -188,9 +188,9 @@ export function ChatInput({
                   color="white"
                 />
               </div>
-              <div className="orch-row-main">
-                <div className="orch-row-title" style={{ fontSize: 13 }}>{agent.name}</div>
-                <div className="orch-row-sub" style={{ fontSize: 11 }}>{agent.role} &middot; {agent.model}</div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[13px] font-semibold">{agent.name}</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">{agent.role} &middot; {agent.model}</div>
               </div>
             </PopoverItem>
           ))}
@@ -207,39 +207,26 @@ export function ChatInput({
               onHover={() => setMentionIndex(i)}
               onClick={() => selectCommand(cmd)}
             >
-              <div style={{ fontWeight: 600, fontSize: 13 }}>/{cmd.name}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-2)' }}>{cmd.description}</div>
+              <div className="text-[13px] font-semibold">/{cmd.name}</div>
+              <div className="text-[11px] text-[var(--text-2)]">{cmd.description}</div>
             </PopoverItem>
           ))}
         </Popover>
       )}
 
       {/* Input area */}
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="flex gap-2">
         <textarea
           ref={inputRef}
           value={value}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          style={{
-            flex: 1,
-            resize: 'none',
-            borderRadius: 8,
-            border: '1px solid var(--border-c)',
-            background: 'var(--bg-2)',
-            padding: '8px 12px',
-            fontSize: 13.5,
-            color: 'var(--text-1)',
-            outline: 'none',
-            minHeight: 40,
-            maxHeight: 200,
-            lineHeight: 1.5,
-          }}
+          className="max-h-[200px] min-h-10 flex-1 resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
           rows={1}
           disabled={disabled || isGenerating}
         />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="flex flex-col gap-1">
           {onVoiceTranscription && (
             <VoiceInput
               onTranscription={handleTranscription}
@@ -248,8 +235,7 @@ export function ChatInput({
             />
           )}
           <button
-            className="orch-btn primary"
-            style={{ height: 40, minWidth: 40 }}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] h-10 min-w-10"
             onClick={onSubmit}
             title={isGenerating ? 'Stop generating' : 'Send'}
             // While generating the button stops the stream, so it stays
@@ -262,25 +248,22 @@ export function ChatInput({
       </div>
 
       {/* Bottom toolbar */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        marginTop: 8, fontSize: 12, color: 'var(--text-2)',
-      }}>
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-2)]">
+        <div className="flex items-center gap-1">
           <button
-            className="orch-btn xs ghost"
+            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
           >
             <Upload size={12} />Attach
           </button>
           {agents.length > 0 && (
-            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+            <span className="text-[11px] text-[var(--text-3)]">
               @mention an agent to invoke
             </span>
           )}
         </div>
-        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+        <span className="text-[11px] text-[var(--text-3)]">
           Enter to send &middot; Shift+Enter for newline
         </span>
       </div>
@@ -290,7 +273,7 @@ export function ChatInput({
         type="file"
         accept=".txt,.md,.pdf,.csv,.json,.js,.ts,.py,.jsx,.tsx"
         multiple
-        style={{ display: 'none' }}
+        className="hidden"
         onChange={(e) => onFileUpload?.(e.target.files!)}
       />
     </div>

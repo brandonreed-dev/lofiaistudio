@@ -56,13 +56,12 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
   }, [text, ttsModelId, isPlaying]);
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+    <div className="inline-flex items-center gap-1">
       <button
-        className="orch-icon-btn"
+        className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
         onClick={playTTS}
         disabled={disabled || isLoading || !text.trim()}
         title={isPlaying ? 'Stop' : 'Read aloud'}
-        style={{ width: 24, height: 24 }}
       >
         {isLoading ? (
           <Loader2 size={12} className="spin" />
@@ -73,7 +72,7 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
         )}
       </button>
       {error && (
-        <span style={{ fontSize: 10, color: 'var(--red, #e74c3c)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="max-w-[150px] truncate text-[10px] text-[var(--red,#e74c3c)]">
           {error}
         </span>
       )}

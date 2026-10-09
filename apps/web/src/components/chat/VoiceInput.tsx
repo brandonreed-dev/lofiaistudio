@@ -91,9 +91,9 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
   }, []);
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+    <div className="flex items-center gap-1">
       <button
-        className={`orch-voice-btn${isRecording ? ' recording' : ''}`}
+        className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${isRecording ? 'animate-[pulse-red_1.5s_infinite] border-[var(--red)] bg-[rgba(239,68,68,0.1)] text-[var(--red)]' : 'border-[var(--border-c)] bg-[var(--bg-2)] text-[var(--text-2)] hover:border-[var(--accent)] hover:bg-[var(--bg-3)] hover:text-[var(--accent)]'}`}
         onClick={isRecording ? stopRecording : startRecording}
         disabled={disabled || isProcessing}
         title={isRecording ? 'Stop recording' : 'Start voice input'}
@@ -107,7 +107,7 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
         )}
       </button>
       {error && (
-        <span style={{ fontSize: 11, color: 'var(--red, #e74c3c)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span className="max-w-[200px] truncate text-[11px] text-[var(--red,#e74c3c)]">
           {error}
         </span>
       )}
