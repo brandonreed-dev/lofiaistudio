@@ -43,7 +43,8 @@ export function sanitizeHtml(value: string): string {
 
   const doc = new DOMParser().parseFromString(value, 'text/html');
 
-  // ponytail: allow only common email-reading markup; upgrade to a full sanitizer if inline media/CSS is needed.
+  // Allow only common email-reading markup; upgrade to a full sanitizer if inline
+  // media/CSS ever needs to survive.
   for (const element of Array.from(doc.body.querySelectorAll('*'))) {
     const tagName = element.tagName.toLowerCase();
     if (!ALLOWED_TAGS.has(tagName)) {

@@ -375,7 +375,7 @@ export function renderConfigFields({
               value={(nodeConfig?.skillId as string) ?? ''}
               onChange={(e) => updateConfig('skillId', e.target.value)}
             >
-              <option value="">Select skillâ€¦</option>
+              <option value="">Select skill…</option>
               {skills.filter((s) => s.enabled).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -421,7 +421,7 @@ export function renderConfigFields({
       );
     }
 
-    // â”€â”€â”€ New node type config forms â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── New node type config forms ────────────────────────────────────────
 
     if (nodeType === 'logic.branch') {
       return (
@@ -545,7 +545,7 @@ export function renderConfigFields({
         <>
           <Field label="Workflow">
             <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.workflowId as string) ?? ''} onChange={(e) => updateConfig('workflowId', e.target.value)}>
-              <option value="">Select workflowâ€¦</option>
+              <option value="">Select workflow…</option>
               {allWorkflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </Field>
@@ -626,7 +626,7 @@ export function renderConfigFields({
                     title={`Remove ${key}`}
                     onClick={() => removeConfigKey(key)}
                   >
-                    âœ•
+                    ✕
                   </button>
                 </div>
               </Field>

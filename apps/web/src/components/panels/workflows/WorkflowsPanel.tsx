@@ -96,7 +96,7 @@ export function WorkflowsPanel() {
     setSaving(false);
   }, [updateEntity, pushToast]);
 
-  // Import JSON: orchestration format â†’ store, external format â†’ convert + store
+  // Import JSON: orchestration format → store, external format → convert + store
   const ensureComfySkills = useCallback(async (classTypes: string[]) => {
     const skillIdsByName = new Map(skills.map((skill) => [skill.name, skill.id]));
     for (const [name, id] of comfySkillCacheRef.current.entries()) {
@@ -196,7 +196,7 @@ export function WorkflowsPanel() {
             nodes: converted.nodes,
             edges: converted.edges,
           }).catch(() => pushToast(`Failed to convert ${file.name}`));
-          pushToast(`Converted ${EXT_FORMAT_LABEL[format]} â†’ editable workflow: ${nativeName}`);
+          pushToast(`Converted ${EXT_FORMAT_LABEL[format]} → editable workflow: ${nativeName}`);
         } else {
           pushToast(`Failed to convert ${file.name}; read-only JSON imports are discarded`);
         }

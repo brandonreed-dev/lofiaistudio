@@ -19,6 +19,6 @@ export function writeJsonStorage(
   try {
     storage.setItem(key, JSON.stringify(value));
   } catch {
-    // ponytail: local preferences are best-effort; upgrade path is surfaced persistence errors.
+    // Local preferences are best-effort; callers surface persistence errors.
   }
 }
