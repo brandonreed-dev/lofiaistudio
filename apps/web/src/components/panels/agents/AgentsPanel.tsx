@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/ui/feedback';
 import { useCollection, updateEntity } from '@/lib/queries/collections';
-import { useStarredIds, useItemTags } from '@/components/ui/hooks';
+import { useAgentListPrefs } from '@/stores/listPrefsStore';
 import { useEffect, useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Agent, Skill } from '@lofiaistudio/shared';
@@ -23,8 +23,7 @@ export function AgentsPanel() {
   const [taggingAgentId, setTaggingAgentId] = useState<string | null>(null);
 
   
-  const { starredIds, toggle: toggleStar, isStarred } = useStarredIds('agents');
-  const { addTag, removeTag, getTags } = useItemTags('agents');
+  const { toggleStar, isStarred, addTag, removeTag, getTags } = useAgentListPrefs();
 
   const counts = useMemo(
     () => ({

@@ -1,7 +1,7 @@
 import { triggerDownload, useAppDialog } from '@/components/ui/dialog';
 import { useCollection, createEntity, deleteEntity } from '@/lib/queries/collections';
 import { EmptyState } from '@/components/ui/feedback';
-import { useStarredIds, useItemTags } from '@/components/ui/hooks';
+import { useSkillListPrefs } from '@/stores/listPrefsStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill } from '@lofiaistudio/shared';
@@ -22,8 +22,7 @@ export function SkillsPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   
-  const { starredIds, toggle: toggleStar, isStarred } = useStarredIds('skills');
-  const { addTag, removeTag, getTags } = useItemTags('skills');
+  const { toggleStar, isStarred, addTag, removeTag, getTags } = useSkillListPrefs();
   const dialog = useAppDialog();
 
   const visible = useMemo(() => {

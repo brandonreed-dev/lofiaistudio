@@ -30,6 +30,16 @@ export const STORAGE_KEYS = {
     promptTemplates: 'localai-model3d-templates',
     starredIds: 'localai-model3d-starredIds',
   },
+  agents: {
+    /** Legacy keys from the retired `useStarredIds('agents')` / `useItemTags('agents')`. */
+    starredIds: 'localai-agents-starredIds',
+    tags: 'localai-agents-tags',
+  },
+  skills: {
+    /** Legacy keys from the retired `useStarredIds('skills')` / `useItemTags('skills')`. */
+    starredIds: 'localai-skills-starredIds',
+    tags: 'localai-skills-tags',
+  },
   groupChat: {
     rooms: 'localai-groupchat-rooms',
   },
