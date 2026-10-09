@@ -1,6 +1,7 @@
 import { EmptyState, relativeTime } from '@/components/ui/feedback';
 import { useEffect, useMemo, useState } from 'react';
-import { useAppStore, useRuntimeStore } from '@/stores';
+import { useAppStore } from '@/stores';
+import { useConnectRuntimes, useRuntimes } from '@/lib/queries/runtimes';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import {
   Activity,
@@ -30,7 +31,8 @@ export function DashboardPanel() {
   const [range, setRange] = useState<(typeof TIME_RANGES)[number]>('7d');
   const { executionMode } = useAppStore();
   const navigate = useNavigate();
-  const { runtimes, connectRuntimes } = useRuntimeStore();
+  const { data: runtimes = [] } = useRuntimes();
+  const { mutate: connectRuntimes } = useConnectRuntimes();
   const { summary, loadSummary, openDrawer, runWorkflow } = useOrchestrationStore();
 
   useEffect(() => {

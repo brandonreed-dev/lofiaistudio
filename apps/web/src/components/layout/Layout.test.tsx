@@ -56,9 +56,12 @@ const appState = vi.hoisted(() => ({
 
 vi.mock('@/stores', () => ({
   useAppStore: () => appState,
-  useRuntimeStore: () => runtimeState,
   // `type View` is erased at compile time; only the label map is a runtime value.
   VIEW_LABELS: {},
+}));
+
+vi.mock('@/lib/queries/runtimes', () => ({
+  useConnectRuntimes: () => ({ mutate: runtimeState.connectRuntimes }),
 }));
 
 vi.mock('@/stores/authStore', () => ({

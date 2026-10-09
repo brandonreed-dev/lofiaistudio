@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
-import { useAppStore, useRuntimeStore, VIEW_LABELS, type View } from '@/stores';
+import { useAppStore, VIEW_LABELS, type View } from '@/stores';
+import { useConnectRuntimes } from '@/lib/queries/runtimes';
 import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -22,7 +23,7 @@ function PanelLoading() {
 export function Layout() {
   const navigate = useNavigate();
   const { executionMode } = useAppStore();
-  const { connectRuntimes } = useRuntimeStore();
+  const { mutate: connectRuntimes } = useConnectRuntimes();
   const { user, logout } = useAuthStore();
   const {
     agents,

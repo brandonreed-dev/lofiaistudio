@@ -1,11 +1,12 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
-import { useRuntimeStore } from '@/stores';
+import { useConnectRuntimes, useRuntimes } from '@/lib/queries/runtimes';
 import { RUNTIME_LABELS } from '@lofiaistudio/shared';
 import { RefreshCw, Server } from 'lucide-react';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 
 export function ServersPanel() {
-  const { runtimes, connectRuntimes, error } = useRuntimeStore();
+  const { data: runtimes = [], error } = useRuntimes();
+  const { mutate: connectRuntimes } = useConnectRuntimes();
   return (
     <div className="orch-view">
       <PageHeader
@@ -17,14 +18,14 @@ export function ServersPanel() {
         <div className="orch-card-title">
           <Server size={20} /> Runtime Servers
         </div>
-        <button className="orch-btn primary" onClick={connectRuntimes}>
+        <button className="orch-btn primary" onClick={() => connectRuntimes()}>
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
       <div className="orch-card-body">
         {error && (
           <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 12 }}>
-            Error: {error}
+            Error: {error.message}
           </div>
         )}
         {runtimes.length === 0 ? (

@@ -4,17 +4,18 @@ import { ServersPanel } from './ServersPanel';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 
 /**
- * Harness for the runtime store. `ServersPanel` reads `runtimes`/`error` and
- * invokes `connectRuntimes` when the user hits Refresh, so all three are faked.
+ * Harness for the runtimes query. `ServersPanel` reads `data`/`error` and invokes the
+ * connect mutation when the user hits Refresh, so all three are faked.
  */
 const storeState = vi.hoisted(() => ({
   runtimes: [] as RuntimeStatus[],
   connectRuntimes: vi.fn(),
-  error: null as string | null,
+  error: null as Error | null,
 }));
 
-vi.mock('@/stores', () => ({
-  useRuntimeStore: () => storeState,
+vi.mock('@/lib/queries/runtimes', () => ({
+  useRuntimes: () => ({ data: storeState.runtimes, error: storeState.error }),
+  useConnectRuntimes: () => ({ mutate: storeState.connectRuntimes }),
 }));
 
 describe('ServersPanel', () => {
