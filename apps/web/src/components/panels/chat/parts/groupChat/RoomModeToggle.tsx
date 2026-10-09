@@ -15,23 +15,22 @@ export function RoomModeToggle({
 }) {
   return (
     <div>
-      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', marginBottom: 6, display: 'block' }}>
+      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
         Conversation Mode
       </label>
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="flex gap-1.5">
         {(['round-robin', 'judge-jury'] as GroupChatMode[]).map((value) => (
           <button
             key={value}
             type="button"
-            className={`orch-btn${mode === value ? ' primary' : ''}`}
-            style={{ flex: 1 }}
+            className={mode === value ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]' : 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors'}
             onClick={() => onChange(value)}
           >
             {GROUP_CHAT_MODE_LABELS[value]}
           </button>
         ))}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+      <div className="mt-1 text-[11px] text-[var(--text-3)]">
         {mode === 'round-robin'
           ? 'Every agent in the room speaks each round, in order.'
           : 'A Judge orchestrates the jury: it plans, delegates, reviews and decides when to stop.'}
@@ -58,10 +57,10 @@ export function LimitSlider({
 }) {
   return (
     <div>
-      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)', display: 'block', marginBottom: 6 }}>
+      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
         {label}
       </label>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div className="flex items-center gap-2.5">
         <input
           type="range"
           min={min}
@@ -69,13 +68,12 @@ export function LimitSlider({
           step={1}
           value={value}
           onChange={(e) => onChange(parseInt(e.target.value, 10))}
-          style={{ flex: 1 }}
         />
-        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--accent)', minWidth: 24, textAlign: 'center' }}>
+        <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">
           {value}
         </span>
       </div>
-      {hint && <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>{hint}</div>}
+      {hint && <div className="mt-1 text-[11px] text-[var(--text-3)]">{hint}</div>}
     </div>
   );
 }

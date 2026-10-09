@@ -46,9 +46,9 @@ export function AgentPicker({
   maxHeight = 240,
 }: AgentPickerProps) {
   return (
-    <div style={{ maxHeight, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div className="flex flex-col gap-0.5 overflow-auto" style={{ maxHeight }}>
       {agents.length === 0 && (
-        <div style={{ padding: 12, textAlign: 'center', color: 'var(--text-2)', fontSize: 13 }}>
+        <div className="p-3 text-center text-[13px] text-[var(--text-2)]">
           {emptyMessage}
         </div>
       )}
@@ -58,7 +58,7 @@ export function AgentPicker({
         return (
           <div
             key={agent.id}
-            className="orch-row"
+            className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
             style={{
               cursor: disabled ? 'not-allowed' : 'pointer',
               opacity: disabled ? 0.45 : 1,
@@ -68,14 +68,14 @@ export function AgentPicker({
               if (!disabled) onToggle(agent.id);
             }}
           >
-            <div className="orch-row-icon">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
               <AgentAvatar agent={agent} />
             </div>
-            <div className="orch-row-main">
-              <div className="orch-row-title" style={{ fontSize: 13 }}>{agent.name}</div>
-              <div className="orch-row-sub" style={{ fontSize: 11 }}>{agent.role}</div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-[13px] font-semibold">{agent.name}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">{agent.role}</div>
             </div>
-            {selected && <div style={{ color: 'var(--accent)', fontSize: 14 }}>✓</div>}
+            {selected && <div className="text-sm text-[var(--accent)]">✓</div>}
           </div>
         );
       })}
