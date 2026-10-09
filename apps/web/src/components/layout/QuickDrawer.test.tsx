@@ -85,7 +85,7 @@ describe('QuickDrawer', () => {
   it('calls closeDrawer when the overlay is clicked', () => {
     render(<QuickDrawer />);
 
-    fireEvent.click(document.querySelector('.orch-drawer-overlay')!);
+    fireEvent.click(screen.getByTestId('drawer-overlay'));
     expect(closeDrawer).toHaveBeenCalled();
   });
 
