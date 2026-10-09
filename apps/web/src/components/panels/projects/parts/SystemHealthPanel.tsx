@@ -7,15 +7,10 @@ import { Activity } from 'lucide-react';
 function RuntimeStatusDot({ connected }: { connected: boolean }) {
   return (
     <span
+      className="mr-1.5 inline-block h-2 w-2 shrink-0 rounded-full"
       style={{
-        display: 'inline-block',
-        width: 8,
-        height: 8,
-        borderRadius: '50%',
         background: connected ? '#28a745' : '#dc3545',
         boxShadow: connected ? '0 0 6px rgba(40, 167, 69, 0.6)' : 'none',
-        marginRight: 6,
-        flexShrink: 0,
       }}
     />
   );
@@ -62,75 +57,65 @@ export function SystemHealthPanel() {
   const totalModels = runtimes.reduce((sum, r) => sum + (r.models?.length ?? 0), 0);
 
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
       <div
-        className="orch-card-header"
-        style={{ cursor: 'pointer' }}
+        className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
       >
-        <div className="orch-card-title">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
           <Activity size={14} /> System Health
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-[var(--text-3)]">
             {loading ? '...' : `${connected}/${runtimes.length}`}
           </span>
           <button
-            className="orch-icon-btn"
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-xs"
             title="Refresh"
             onClick={(e) => { e.stopPropagation(); fetchStatus(); }}
-            style={{ fontSize: 12 }}
           >
             &#x21bb;
           </button>
         </div>
       </div>
       {expanded && (
-        <div className="orch-card-body" style={{ padding: '8px 12px' }}>
+        <div className="px-3 py-2">
           {/* Summary */}
-          <div style={{ display: 'flex', gap: 10, marginBottom: 10, fontSize: 11 }}>
-            <span style={{ color: 'var(--text-2)' }}>
-              <span style={{ color: '#28a745', fontWeight: 600 }}>{connected}</span> connected
+          <div className="mb-2.5 flex gap-2.5 text-[11px]">
+            <span className="text-[var(--text-2)]">
+              <span className="font-semibold text-[#28a745]">{connected}</span> connected
             </span>
-            <span style={{ color: 'var(--text-3)' }}>·</span>
-            <span style={{ color: 'var(--text-2)' }}>
-              <span style={{ fontWeight: 600 }}>{totalModels}</span> models
+            <span className="text-[var(--text-3)]">·</span>
+            <span className="text-[var(--text-2)]">
+              <span className="font-semibold">{totalModels}</span> models
             </span>
           </div>
           {/* Runtime list */}
           {runtimes.length === 0 && (
-            <div style={{ fontSize: 11, color: 'var(--text-3)', padding: '4px 0' }}>
+            <div className="py-1 text-[11px] text-[var(--text-3)]">
               No runtimes discovered.
             </div>
           )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div className="flex flex-col gap-1">
             {runtimes.map((rt) => (
               <div
                 key={rt.type}
+                className="flex items-center gap-1.5 rounded px-1.5 py-[5px] text-[11.5px]"
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '5px 6px',
-                  borderRadius: 4,
                   background: rt.connected ? 'rgba(40,167,69,0.06)' : 'rgba(220,53,69,0.06)',
-                  fontSize: 11.5,
                 }}
               >
                 <RuntimeStatusDot connected={rt.connected} />
-                <span style={{ fontWeight: 500, flex: 1, minWidth: 0 }}>
+                <span className="min-w-0 flex-1 font-medium">
                   {RUNTIME_LABELS[rt.type] ?? rt.type}
                 </span>
-                <span style={{ color: 'var(--text-3)', fontSize: 10, whiteSpace: 'nowrap' }}>
+                <span className="whitespace-nowrap text-[10px] text-[var(--text-3)]">
                   {rt.models?.length ?? 0} models
                 </span>
                 <span
+                  className="whitespace-nowrap text-[9px] font-semibold uppercase"
                   style={{
-                    fontSize: 9,
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
                     color: rt.connected ? '#28a745' : '#dc3545',
-                    whiteSpace: 'nowrap',
                   }}
                 >
                   {rt.connected ? 'UP' : 'DOWN'}
