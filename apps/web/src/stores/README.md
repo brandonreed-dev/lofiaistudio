@@ -64,9 +64,10 @@ Rules of thumb:
 
 - `appStore` — execution mode, cloud switch, theme. Navigation types live in
   `routes/viewTypes.ts` (the URL is the source of truth, see `routes/router.tsx`).
-- `orchestrationStore` — server collections + CRUD; UI-only state (drawer,
-  command palette, agent chat, toasts) is composed from
-  `orchestrationUi.ts`. Activity file export lives in
+- `orchestrationStore` — UI-only orchestration state (drawer, command palette,
+  agent chat, toasts) composed from `orchestrationUi.ts`. The server collections
+  and their CRUD moved out to TanStack Query hooks in
+  `lib/queries/collections.ts`. Activity file export lives in
   `lib/services/activityExport.ts`.
 - `modelStore` — model catalog/downloads state; the WebSocket connection lives
   in `lib/services/downloadEvents.ts`.
@@ -74,6 +75,11 @@ Rules of thumb:
   `lib/services/chatService.ts` (no raw `fetch` in stores).
 - `audioStore` / `imageStore` / `videoStore` / `model3dStore` — modality
   generators composed from the shared slices plus domain state.
+- `listPrefsStore` — client-only star/tag preferences for the entity-list panels
+  (`useAgentListPrefs`, `useSkillListPrefs`), each built from the shared
+  `createStarredSlice`/`createTaggingSlice`. Two small stores rather than one
+  because the slice factories expose fixed field names (`starredIds`, `tags`)
+  that would collide if two entity kinds shared a store.
 - `inboxStore`, `storageStore`, `codeStore`, `runtimeStore`, `settingsStore`,
   `groupChatStore` — single-domain stores using `api()` for I/O.
 
@@ -84,5 +90,5 @@ Rules of thumb:
 - Store behavior tests: `codeStore.test.ts`, `model3dStore.test.ts` follow the
   `setState`/`getState` + mocked `api` pattern.
 
-Run: `npm run test` from `apps/web` (the root `npm test` script is currently
-broken due to a vitest/vite version mismatch at the root install).
+Run `npm test` from the repo root (it fans out across workspaces via
+`scripts/test-all.mjs`), or `npm run test` from `apps/web` for just the web suite.
