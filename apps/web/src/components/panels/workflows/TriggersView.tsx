@@ -121,71 +121,71 @@ export function TriggersView() {
   const runningTaskCount = tasks.filter((t) => t.enabled).length;
 
   if (loading) {
-    return <div className="orch-card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>Loading triggers...</div>;
+    return <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">Loading triggers...</div>;
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="flex flex-col gap-5">
       {/* Webhooks */}
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title"><Globe size={14} />Webhooks</div>
-          <button className="orch-btn primary sm" onClick={() => setShowForm(!showForm)}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Globe size={14} />Webhooks</div>
+          <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => setShowForm(!showForm)}>
             <Plus size={12} />{showForm ? 'Cancel' : 'Add webhook'}
           </button>
         </div>
 
         {showForm && (
-          <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderBottom: '1px solid var(--border-c)' }}>
+          <div className="flex flex-col gap-2.5 border-b border-[var(--border-c)] p-4">
             <Field label="Webhook name">
-              <input className="orch-input" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g. GitHub push" />
+              <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g. GitHub push" />
             </Field>
             <Field label="Workflow">
-              <select className="orch-select" value={formWorkflowId} onChange={(e) => setFormWorkflowId(e.target.value)}>
+              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={formWorkflowId} onChange={(e) => setFormWorkflowId(e.target.value)}>
                 <option value="">Select a workflow...</option>
                 {workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
             </Field>
             <div>
-              <button className="orch-btn primary" onClick={createWebhook} disabled={!formName || !formWorkflowId}>
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={createWebhook} disabled={!formName || !formWorkflowId}>
                 <Plus size={12} />Create webhook
               </button>
             </div>
           </div>
         )}
 
-        <div className="orch-list">
+        <div className="flex flex-col">
           {webhooks.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
+            <div className="p-6 text-center text-[var(--text-2)]">
               No webhooks configured. Create one to trigger a workflow via HTTP POST.
             </div>
           )}
           {webhooks.map((wh) => {
             const wf = workflows.find((w) => w.id === wh.workflowId);
             return (
-              <div className="orch-row" key={wh.id}>
-                <div className="orch-row-icon"><Globe size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">
+              <div className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" key={wh.id}>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Globe size={14} /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                     {wh.name}
-                    <span className={`orch-chip ${wh.enabled ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>
+                    <span className={`${wh.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}>
                       {wh.enabled ? 'active' : 'disabled'}
                     </span>
                   </div>
-                  <div className="orch-row-sub">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
                     Triggers: {wf?.name ?? '(deleted workflow)'}
                     {wh.lastTriggeredAt && <span>· Last triggered: {new Date(wh.lastTriggeredAt).toLocaleString()}</span>}
                   </div>
                 </div>
                 {wh.enabled && (
-                  <button className="orch-btn xs" onClick={() => copyUrl(wh.token)} title="Copy webhook URL">
+                  <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => copyUrl(wh.token)} title="Copy webhook URL">
                     Copy URL
                   </button>
                 )}
-                <button className="orch-btn xs ghost" onClick={() => toggleWebhook(wh)}>
+                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => toggleWebhook(wh)}>
                   {wh.enabled ? 'Disable' : 'Enable'}
                 </button>
-                <button className="orch-icon-btn" title="Delete" onClick={() => deleteWebhook(wh.id)} style={{ color: 'var(--text-3)' }}>✕</button>
+                <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]" title="Delete" onClick={() => deleteWebhook(wh.id)}>✕</button>
               </div>
             );
           })}
@@ -193,38 +193,38 @@ export function TriggersView() {
       </div>
 
       {/* Schedule Triggers */}
-      <div className="orch-card">
-        <div className="orch-card-header">
-          <div className="orch-card-title"><Clock size={14} />Schedule triggers</div>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Clock size={14} />Schedule triggers</div>
+          <span className="text-xs text-[var(--text-2)]">
             {runningTaskCount} active · auto-refreshing
           </span>
         </div>
-        <div className="orch-list">
+        <div className="flex flex-col">
           {tasks.length === 0 && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-2)' }}>
+            <div className="p-6 text-center text-[var(--text-2)]">
               No schedule triggers configured. Create one via the Tasks panel.
             </div>
           )}
           {tasks.map((task) => {
             const wf = workflows.find((w) => w.id === task.workflowId);
             return (
-              <div className="orch-row" key={task.id}>
-                <div className="orch-row-icon"><Clock size={14} /></div>
-                <div className="orch-row-main">
-                  <div className="orch-row-title">
+              <div className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" key={task.id}>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Clock size={14} /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                     {task.name}
-                    <span className={`orch-chip ${task.enabled ? 'green' : 'amber'}`} style={{ marginLeft: 6 }}>
+                    <span className={`${task.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}>
                       {task.enabled ? 'active' : 'paused'}
                     </span>
                     {task.lastStatus && (
-                      <span className={`orch-chip ${task.lastStatus === 'failed' ? 'red' : task.lastStatus === 'completed' ? 'green' : 'amber'}`} style={{ marginLeft: 4 }}>
+                      <span className={`${task.lastStatus === 'failed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)]' : task.lastStatus === 'completed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1`}>
                         {task.lastStatus}
                       </span>
                     )}
                   </div>
-                  <div className="orch-row-sub">
-                    <span className="orch-code">{task.cron}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                    <span className="rounded-[3px] bg-[var(--bg-3)] px-1.5 py-px font-mono text-[11px] text-[var(--text-1)]">{task.cron}</span>
                     {wf?.name && <> · {wf.name}</>}
                     {task.nextRunAt && <> · Next: {new Date(task.nextRunAt).toLocaleString()}</>}
                   </div>
