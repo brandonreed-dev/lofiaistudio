@@ -26,7 +26,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-db-test-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
-const { CONFIG_DIR, dbOperations, initializeDatabase } = await import('./index.js');
+const { dbOperations, initializeDatabase } = await import('./index.js');
+const { dataDir, dbPath } = await import('../services/paths.js');
 const { LOFIAISTUDIO_PROJECT_ID } = await import('../seed/lofiaistudio-project.js');
 
 type Row = Record<string, unknown>;
@@ -43,8 +44,9 @@ describe('db/index', () => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('resolves the config dir from LOFIAISTUDIO_CONFIG_DIR', () => {
-    expect(CONFIG_DIR).toBe(configDir);
+  it('pins both the media root and the store location to LOFIAISTUDIO_CONFIG_DIR', () => {
+    expect(dataDir()).toBe(configDir);
+    expect(dbPath()).toBe(join(configDir, 'lofiaistudio.json'));
     expect(existsSync(configDir)).toBe(true);
   });
 
@@ -179,7 +181,7 @@ describe('db/index', () => {
     it('writes every mutation through to lofiaistudio.json', () => {
       dbOperations.addToCollection('agents', { id: 'agent-persisted', name: 'Persisted' });
 
-      const onDisk = JSON.parse(readFileSync(join(configDir, 'lofiaistudio.json'), 'utf-8')) as {
+      const onDisk = JSON.parse(readFileSync(dbPath(), 'utf-8')) as {
         agents: Row[];
       };
       expect(onDisk.agents.some((a) => a.id === 'agent-persisted')).toBe(true);

@@ -1,40 +1,115 @@
+import envPaths from 'env-paths';
 import { existsSync, mkdirSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 
 /**
- * Single source of truth for the Studio's on-disk directories.
+ * Single source of truth for every on-disk location.
  *
- * Resolution order for the config dir:
- *  1. `LOFIAISTUDIO_CONFIG_DIR` — the explicit override. Load-bearing: the
- *     server test suite and the integration harness point it at a tmpdir, and
- *     operators use it to relocate the whole store.
- *  2. `~/.lofiaistudio` — the historical default.
+ * Two *separate* roots, because they have different lifecycles:
  *
- * Resolution is **lazy** (functions rather than module-level constants) for two
- * reasons: a caller that sets the env var after import still gets the right
- * directory, and the per-platform `env-paths` default + one-time migration can
- * be slotted in as a single change here (Step 2) without touching call sites.
+ *  1. **Media root** (`dataDir()`) — models, outputs, uploads, workflows.
+ *     Defaults to `~/.lofiaistudio`, exactly where existing installs keep them,
+ *     so nothing moves for current users. It can be huge (multi-GB weights), so
+ *     it is user-configurable and deliberately kept out of the store's backups.
+ *
+ *  2. **Database dir** (`databaseDir()`) — the store file and its encryption
+ *     key. Defaults to the per-platform `env-paths` *data* directory
+ *     (`%LOCALAPPDATA%\lofi-ai-studio\Data` on Windows,
+ *     `~/.local/share/lofi-ai-studio` on Linux, `~/Library/Application Support`
+ *     on macOS), i.e. **outside** the home dotfolder. The store is small,
+ *     changes constantly, and is the thing worth backing up on its own — see
+ *     `services/storeMigration.ts` for the one-time relocation.
+ *
+ * Resolution is **lazy** (functions, not constants) so a caller that sets an env
+ * var after import still resolves correctly.
+ *
+ * Precedence, per root:
+ *   media:    `LOFIAISTUDIO_DATA_DIR`    -> `LOFIAISTUDIO_CONFIG_DIR` -> `~/.lofiaistudio`
+ *   database: `LOFIAISTUDIO_DB_DIR`      -> `LOFIAISTUDIO_CONFIG_DIR` -> env-paths data
+ *
+ * `LOFIAISTUDIO_CONFIG_DIR` stays the **master override** that pins *both*
+ * roots, which is what the test suite, the integration harness and operators
+ * rely on for full isolation.
  */
 
-/** Name of the historical directory under the user's home. */
-const LEGACY_DIR_NAME = '.lofiaistudio';
+/** Folder name under the user's home that holds user media. */
+export const LEGACY_DIR_NAME = '.lofiaistudio';
 
-/** Absolute path to the Studio config dir (store, keys, outputs). */
-export function configDir(): string {
-  const override = process.env.LOFIAISTUDIO_CONFIG_DIR?.trim();
-  if (override) return override;
+/** App name used for the per-platform `env-paths` directories. */
+export const APP_NAME = 'lofi-ai-studio';
+
+/** Store file name (JSON today; SQLite after Step 5). */
+export const STORE_FILE_NAME = 'lofiaistudio.json';
+
+/** Encryption-key file name; lives beside the store. */
+export const KEY_FILE_NAME = 'encryption.key';
+
+/** Per-platform directories from `env-paths`. */
+export function appPaths(): Record<'data' | 'config' | 'cache' | 'log' | 'temp', string> {
+  return envPaths(APP_NAME, { suffix: '' });
+}
+
+/** `~/.lofiaistudio` — the historical root, still the default for media. */
+export function defaultDataDir(): string {
   return join(homedir(), LEGACY_DIR_NAME);
 }
 
-/** Absolute path to the store file (JSON today, SQLite after Step 5). */
+/** The per-platform env-paths directory the store lives in by default. */
+export function defaultDatabaseDir(): string {
+  return appPaths().data;
+}
+
+function trimmed(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+/** Master override that pins both roots (tests, integration harness, operators). */
+function masterOverride(): string | undefined {
+  return trimmed('LOFIAISTUDIO_CONFIG_DIR');
+}
+
+/**
+ * Root for user media: `models/`, `outputs/`, `uploads/`, `workflows/`.
+ * Defaults to `~/.lofiaistudio` so existing installs keep their files.
+ */
+export function dataDir(): string {
+  return trimmed('LOFIAISTUDIO_DATA_DIR') ?? masterOverride() ?? defaultDataDir();
+}
+
+/**
+ * Directory holding the store file and its encryption key. Defaults to the
+ * per-platform `env-paths` data dir, outside the home dotfolder.
+ *
+ * The key lives beside the store on purpose: it decrypts what is *in* the
+ * store, so splitting them risks a store/key mismatch after a partial restore.
+ */
+export function databaseDir(): string {
+  return trimmed('LOFIAISTUDIO_DB_DIR') ?? masterOverride() ?? defaultDatabaseDir();
+}
+
+/**
+ * True when the location was explicitly configured, in which case the caller has
+ * already chosen where things live and the legacy-store migration must not run.
+ */
+export function isLocationOverridden(): boolean {
+  return Boolean(masterOverride() ?? trimmed('LOFIAISTUDIO_DB_DIR'));
+}
+
+/** Absolute path to the store file. */
 export function dbPath(): string {
-  return join(configDir(), 'lofiaistudio.json');
+  return join(databaseDir(), STORE_FILE_NAME);
+}
+
+/** Absolute path to the encryption-key file. */
+export function encryptionKeyPath(): string {
+  return join(databaseDir(), KEY_FILE_NAME);
 }
 
 /** Absolute path to the generated-media root. */
 export function outputsDir(): string {
-  return join(configDir(), 'outputs');
+  return join(dataDir(), 'outputs');
 }
 
 /**
@@ -44,7 +119,7 @@ export function outputsDir(): string {
  * settings so weights can live on a larger drive) overrides it at the call site.
  */
 export function defaultModelsDir(modality: string): string {
-  return join(configDir(), 'models', modality);
+  return join(dataDir(), 'models', modality);
 }
 
 /** Create `dir` (recursively) if it does not exist, and return it. */

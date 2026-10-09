@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
-import { dirname, join } from 'path';
-import { configDir, ensureDir } from './paths.js';
+import { dirname } from 'path';
+import { encryptionKeyPath, ensureDir } from './paths.js';
 
 /**
  * Where the AES-256-GCM data-encryption key (DEK) comes from.
@@ -183,13 +183,15 @@ export class KeychainKeyProvider implements KeyProvider {
 }
 
 /**
- * Key in a `0600` file under the config dir. This is the fallback that always
- * works, including on headless Linux and inside containers without a keychain.
+ * Key in a `0600` file beside the store. This is the fallback that always works,
+ * including on headless Linux and inside containers without a keychain. It sits
+ * next to the store on purpose: the key decrypts what is *in* the store, so the
+ * two must travel together.
  */
 export class FileKeyProvider implements KeyProvider {
   readonly name = 'file';
 
-  constructor(private readonly filePath: string = join(configDir(), KEY_FILE_NAME)) {}
+  constructor(private readonly filePath: string = encryptionKeyPath()) {}
 
   getKey(): Buffer {
     if (existsSync(this.filePath)) {

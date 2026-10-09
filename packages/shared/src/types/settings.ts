@@ -26,3 +26,39 @@ export interface AppSettings {
     video?: VideoGenerationParams;
   };
 }
+
+/**
+ * Where the Studio keeps things on disk.
+ *
+ * The two roots are independent on purpose: the store is small, changes
+ * constantly and is worth backing up on its own, while the media root can hold
+ * multi-GB model weights that are better left out of those backups.
+ *
+ * This is **reported, not stored**: the data directory cannot be a setting
+ * inside the store, because the store lives in the directory being located.
+ * Both roots are configured through environment variables (see `envVars`).
+ */
+export interface StoragePathsInfo {
+  /** Root for models, outputs, uploads and workflows. Defaults to `~/.lofiaistudio`. */
+  dataDir: string;
+  /** Directory holding the store file and its encryption key (per-platform data dir). */
+  databaseDir: string;
+  /** The default media root, shown when the user has overridden it. */
+  defaultDataDir: string;
+  /** The default store directory (from `env-paths`), shown when overridden. */
+  defaultDatabaseDir: string;
+  /** Absolute path to the store file. */
+  storePath: string;
+  /** Absolute path to the encryption-key file (kept beside the store). */
+  encryptionKeyPath: string;
+  /** Absolute path to generated media. */
+  outputsDir: string;
+  /** True when an environment variable pins the location (legacy migration is skipped). */
+  overridden: boolean;
+  /** Names of the environment variables that control each root. */
+  envVars: {
+    data: string;
+    database: string;
+    master: string;
+  };
+}

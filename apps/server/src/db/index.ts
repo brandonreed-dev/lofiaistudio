@@ -1,16 +1,17 @@
-import { join } from 'path';
+import { dirname } from 'path';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { createLoFiAIStudioProject, LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
-import { configDir, dbPath, ensureDir } from '../services/paths.js';
+import { dbPath, ensureDir, outputsDir } from '../services/paths.js';
+import { migrateLegacyStore } from '../services/storeMigration.js';
 
-// Directory resolution lives in `services/paths.ts` (single source of truth).
-// Captured once at import time, as before, so every consumer of the exported
-// `CONFIG_DIR` sees a stable value for the process lifetime.
-const CONFIG_DIR = configDir();
+// The store lives in the per-platform env-paths data dir by default (outside
+// `~/.lofiaistudio`); see `services/paths.ts`. The one-time relocation must run
+// before anything reads the store, and is a no-op once it has happened, when the
+// location was explicitly configured, or on a fresh install.
+migrateLegacyStore();
+
 const DB_PATH = dbPath();
-
-// Ensure config directory exists
-ensureDir(CONFIG_DIR);
+ensureDir(dirname(DB_PATH));
 
 // Simple JSON file-based storage
 interface Database {
@@ -301,7 +302,7 @@ export function initializeDatabase(): void {
       qwen3Audio: 'http://localhost:8001',
       a1111: 'http://localhost:7860',
     },
-    outputDir: join(CONFIG_DIR, 'outputs'),
+    outputDir: outputsDir(),
     theme: 'system',
     cloudProviders: [],
     defaultParams: {
@@ -549,5 +550,3 @@ export const dbOperations = {
     return changed;
   },
 };
-
-export { CONFIG_DIR };

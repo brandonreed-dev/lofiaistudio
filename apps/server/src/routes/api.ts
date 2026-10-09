@@ -16,8 +16,8 @@ import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
 import { modelContentTypeFor } from '../services/outputMimeTypes.js';
-import { dbOperations, CONFIG_DIR } from '../db/index.js';
-import { join } from 'path';
+import { dbOperations } from '../db/index.js';
+import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
 
 /** Static options applied to both output mounts so 3D files serve correctly. */
@@ -54,7 +54,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/auth', createAuthRouter());
 
   // Code editor workspace routes (self-contained module, own root resolution)
-  router.use('/code', createCodeRouter(join(CONFIG_DIR, 'outputs')));
+  router.use('/code', createCodeRouter(outputsDir()));
 
   // Users & organizations — admin-only when auth is enforced.
   const enforceAuth = dbOperations.getSetting<boolean>('auth.enabled') === true;
@@ -79,7 +79,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/chat/folders', createFolderRouter());
 
   // Static file serving for output directories
-  const lofiaistudioOutputs = join(CONFIG_DIR, 'outputs');
+  const lofiaistudioOutputs = outputsDir();
   if (existsSync(lofiaistudioOutputs)) {
     // `/files/lofiaistudio` matches the Storage panel's source id; the
     // `/files/lofoaistudio` spelling is kept as an alias so previously

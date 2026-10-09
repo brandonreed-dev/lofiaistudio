@@ -6,9 +6,9 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { CloudProvidersPanel } from '../integrations/CloudProvidersPanel.js';
 
 export function SettingsPanel() {
-  const { settings, isLoading, fetchSettings, updateSettings } = useSettingsStore();
+  const { settings, storagePaths, isLoading, fetchSettings, fetchStoragePaths, updateSettings } = useSettingsStore();
   const { pushToast } = useOrchestrationStore();
-  const { theme: appTheme, setTheme: setAppTheme } = useAppStore();
+  const { setTheme: setAppTheme } = useAppStore();
 
   const [runtimes, setRuntimes] = useState({ ollama: '', comfyui: '', unsloth: '', unslothApiKey: '', qwen3Audio: '', a1111: '' });
   const [theme, setLocalTheme] = useState<'light' | 'dark' | 'system'>('system');
@@ -22,7 +22,8 @@ export function SettingsPanel() {
 
   useEffect(() => {
     fetchSettings();
-  }, [fetchSettings]);
+    fetchStoragePaths();
+  }, [fetchSettings, fetchStoragePaths]);
 
   useEffect(() => {
     if (settings) {
@@ -170,6 +171,19 @@ export function SettingsPanel() {
     width: 80,
   };
 
+  const hintStyle: React.CSSProperties = {
+    fontSize: 12,
+    color: 'var(--text-3)',
+    marginTop: 6,
+    marginBottom: 0,
+  };
+
+  const codeStyle: React.CSSProperties = {
+    background: 'var(--bg-3)',
+    padding: '1px 4px',
+    borderRadius: 3,
+  };
+
   return (
     <div className="orch-view">
       <PageHeader title="Settings" subtitle="Configure runtimes, defaults, and preferences" />
@@ -218,20 +232,54 @@ export function SettingsPanel() {
         </div>
       </div>
 
-      {/* ─── OUTPUT DIRECTORY ──────────────────────── */}
+      {/* ─── STORAGE LOCATIONS ─────────────────────── */}
       <div className="orch-card">
         <div className="orch-card-header">
-          <div className="orch-card-title"><HardDrive size={16} /> Output Directory</div>
+          <div className="orch-card-title"><HardDrive size={16} /> Storage Locations</div>
         </div>
-        <div className="orch-card-body">
-          <label style={labelStyle}>Current output path</label>
-          <input
-            style={{ ...inputStyle, opacity: 0.7 }}
-            value={settings?.outputDir ?? '~/.lofiaistudio/outputs'}
-            readOnly
-          />
-          <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>
-            Output directory is configured on the server. Edit <code style={{ background: 'var(--bg-3)', padding: '1px 4px', borderRadius: 3 }}>~/.lofiaistudio/lofiaistudio.json</code> to change it.
+        <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label style={labelStyle}>Media — models, outputs, uploads, workflows</label>
+            <input
+              style={{ ...inputStyle, opacity: 0.7 }}
+              value={storagePaths?.dataDir ?? '~/.lofiaistudio'}
+              readOnly
+            />
+            <p style={hintStyle}>
+              Defaults to <code style={codeStyle}>{storagePaths?.defaultDataDir ?? '~/.lofiaistudio'}</code>. Set{' '}
+              <code style={codeStyle}>{storagePaths?.envVars.data ?? 'LOFIAISTUDIO_DATA_DIR'}</code> to keep model
+              weights on a larger drive.
+            </p>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Database &amp; encryption key</label>
+            <input
+              style={{ ...inputStyle, opacity: 0.7 }}
+              value={storagePaths?.databaseDir ?? ''}
+              readOnly
+            />
+            <p style={hintStyle}>
+              Kept outside <code style={codeStyle}>~/.lofiaistudio</code> so the store can be backed up without the
+              weights. Set <code style={codeStyle}>{storagePaths?.envVars.database ?? 'LOFIAISTUDIO_DB_DIR'}</code> to
+              move it.
+            </p>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Generated media</label>
+            <input
+              style={{ ...inputStyle, opacity: 0.7 }}
+              value={storagePaths?.outputsDir ?? settings?.outputDir ?? ''}
+              readOnly
+            />
+          </div>
+
+          <p style={hintStyle}>
+            These come from the server's environment and need a restart to change. Setting{' '}
+            <code style={codeStyle}>{storagePaths?.envVars.master ?? 'LOFIAISTUDIO_CONFIG_DIR'}</code> pins both roots
+            at once.
+            {storagePaths?.overridden ? ' A location override is currently active.' : ''}
           </p>
         </div>
       </div>

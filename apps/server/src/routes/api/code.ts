@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync } from 'fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'path';
 import type { ApiResponse } from '@lofiaistudio/shared';
-import { CONFIG_DIR } from '../../db/index.js';
+import { outputsDir } from '../../services/paths.js';
 
 /**
  * Code-editor workspace routes.
@@ -26,7 +26,7 @@ function fail(res: Response, message: string, status = 400) {
 export function createCodeRouter(workspaceRoot?: string): Router {
   const router = Router();
 
-  const codeRoot = () => workspaceRoot || join(CONFIG_DIR, 'outputs');
+  const codeRoot = () => workspaceRoot || outputsDir();
 
   const safeCodePath = (rel: string): string | null => {
     const root = codeRoot();

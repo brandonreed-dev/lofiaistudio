@@ -1,3 +1,6 @@
+// Must be first: pins the store to a tmp dir before the route tree (and thus
+// `db/index.ts`) resolves any path. See test-utils/isolatedStore.ts.
+import '../test-utils/isolatedStore.js';
 import express from 'express';
 import request from 'supertest';
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -11,7 +14,13 @@ import { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } from '..
 describe('API integration (registerApiRoutes)', () => {
   let app: express.Express;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    // Seed the (isolated) store so `/api/settings` has an `app` settings record
+    // to return. Without this the route's `getSetting('app')!` yields undefined
+    // and the assertion below passes only against a developer's live store.
+    const { initializeDatabase } = await import('../db/index.js');
+    initializeDatabase();
+
     app = express();
     app.use(express.json());
 
@@ -39,6 +48,24 @@ describe('API integration (registerApiRoutes)', () => {
     const res = await request(app).get('/api/settings').expect(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data).toBeDefined();
+  });
+
+  it('GET /api/settings/storage-paths reports the resolved media and store roots', async () => {
+    const res = await request(app).get('/api/settings/storage-paths').expect(200);
+    expect(res.body.success).toBe(true);
+
+    const data = res.body.data;
+    // This harness pins LOFIAISTUDIO_CONFIG_DIR, which sets both roots.
+    expect(data.overridden).toBe(true);
+    expect(data.dataDir).toBe(data.databaseDir);
+    expect(data.storePath.startsWith(data.databaseDir)).toBe(true);
+    expect(data.outputsDir.startsWith(data.dataDir)).toBe(true);
+    expect(data.encryptionKeyPath.startsWith(data.databaseDir)).toBe(true);
+    expect(data.envVars).toEqual({
+      data: 'LOFIAISTUDIO_DATA_DIR',
+      database: 'LOFIAISTUDIO_DB_DIR',
+      master: 'LOFIAISTUDIO_CONFIG_DIR',
+    });
   });
 
   it('POST /api/responses for text modality returns generated text', async () => {

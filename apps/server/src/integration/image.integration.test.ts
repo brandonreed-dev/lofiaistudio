@@ -1,3 +1,6 @@
+// Must be first: pins the store to a tmp dir before the route tree (and thus
+// `db/index.ts`) resolves any path. See test-utils/isolatedStore.ts.
+import '../test-utils/isolatedStore.js';
 import express from 'express';
 import request from 'supertest';
 import { describe, it, expect, beforeAll } from 'vitest';

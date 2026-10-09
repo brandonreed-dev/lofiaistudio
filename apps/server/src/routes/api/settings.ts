@@ -1,13 +1,23 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { AppSettings, ApiResponse } from '@lofiaistudio/shared';
+import type { AppSettings, ApiResponse, StoragePathsInfo } from '@lofiaistudio/shared';
 import { dbOperations } from '../../db/index.js';
+import {
+  dataDir,
+  databaseDir,
+  dbPath,
+  defaultDataDir,
+  defaultDatabaseDir,
+  encryptionKeyPath,
+  isLocationOverridden,
+  outputsDir,
+} from '../../services/paths.js';
 
 /**
  * Application settings routes.
  *
  * Mounted at `/settings`, so the public paths are
- * `GET /api/settings` and `PUT /api/settings`.
+ * `GET /api/settings`, `PUT /api/settings` and `GET /api/settings/storage-paths`.
  */
 
 export function createSettingsRouter(): Router {
@@ -28,6 +38,36 @@ export function createSettingsRouter(): Router {
       };
       res.status(500).json(response);
     }
+  });
+
+  /**
+   * Report where the Studio keeps things on disk.
+   *
+   * Read-only by design: the data directory cannot be a stored setting, because
+   * the store lives inside the directory being located. It is configured with
+   * environment variables, and the panel surfaces both the resolved paths and
+   * the variable names that control them.
+   */
+  router.get('/storage-paths', (_req: Request, res: Response) => {
+    const response: ApiResponse<StoragePathsInfo> = {
+      success: true,
+      data: {
+        dataDir: dataDir(),
+        databaseDir: databaseDir(),
+        defaultDataDir: defaultDataDir(),
+        defaultDatabaseDir: defaultDatabaseDir(),
+        storePath: dbPath(),
+        encryptionKeyPath: encryptionKeyPath(),
+        outputsDir: outputsDir(),
+        overridden: isLocationOverridden(),
+        envVars: {
+          data: 'LOFIAISTUDIO_DATA_DIR',
+          database: 'LOFIAISTUDIO_DB_DIR',
+          master: 'LOFIAISTUDIO_CONFIG_DIR',
+        },
+      },
+    };
+    res.json(response);
   });
 
   // Update settings
