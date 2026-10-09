@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
  * Characterization tests for the workflow execution engine.
@@ -78,8 +79,8 @@ const outputOf = (run: unknown) => (run as { output: Record<string, Record<strin
 const storedRun = (id: string) => dbOperations.getCollection<Row>('workflowRuns').find((r) => r.id === id);
 
 describe('workflowRunner', () => {
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(configDir);
   });
 
   describe('run lifecycle', () => {

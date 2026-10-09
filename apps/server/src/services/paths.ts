@@ -39,8 +39,15 @@ export const LEGACY_DIR_NAME = '.lofiaistudio';
 /** App name used for the per-platform `env-paths` directories. */
 export const APP_NAME = 'lofi-ai-studio';
 
-/** Store file name (JSON today; SQLite after Step 5). */
-export const STORE_FILE_NAME = 'lofiaistudio.json';
+/** SQLite store file name. */
+export const DATABASE_FILE_NAME = 'lofiaistudio.db';
+
+/**
+ * The pre-SQLite JSON store. Only used for the one-time import (and by the
+ * legacy-store relocation in `services/storeMigration.ts`); after the import it
+ * is archived beside the database.
+ */
+export const LEGACY_STORE_FILE_NAME = 'lofiaistudio.json';
 
 /** Encryption-key file name; lives beside the store. */
 export const KEY_FILE_NAME = 'encryption.key';
@@ -97,9 +104,14 @@ export function isLocationOverridden(): boolean {
   return Boolean(masterOverride() ?? trimmed('LOFIAISTUDIO_DB_DIR'));
 }
 
-/** Absolute path to the store file. */
+/** Absolute path to the SQLite store. */
 export function dbPath(): string {
-  return join(databaseDir(), STORE_FILE_NAME);
+  return join(databaseDir(), DATABASE_FILE_NAME);
+}
+
+/** Absolute path to the pre-SQLite JSON store (imported once, then archived). */
+export function legacyStorePath(): string {
+  return join(databaseDir(), LEGACY_STORE_FILE_NAME);
 }
 
 /** Absolute path to the encryption-key file. */

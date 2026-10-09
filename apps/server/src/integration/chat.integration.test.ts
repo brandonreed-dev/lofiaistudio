@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 /**
  * Integration tests for the chat session/message CRUD + search API.
@@ -25,8 +26,8 @@ describe('Chat API integration (createChatRouter)', () => {
     app.use('/api/chat', createChatRouter());
   });
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(root);
   });
 
   it('creates, lists, and fetches sessions', async () => {

@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, rmSync } from 'fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,8 +28,8 @@ import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-db-test-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
-const { dbOperations, initializeDatabase } = await import('./index.js');
-const { dataDir, dbPath } = await import('../services/paths.js');
+const { dbOperations, initializeDatabase, closeDatabase } = await import('./index.js');
+const { DATABASE_FILE_NAME, dataDir, dbPath } = await import('../services/paths.js');
 const { LOFIAISTUDIO_PROJECT_ID } = await import('../seed/lofiaistudio-project.js');
 
 type Row = Record<string, unknown>;
@@ -42,12 +43,14 @@ describe('db/index', () => {
   });
 
   afterAll(() => {
+    // Close first: an open handle keeps the directory locked on Windows.
+    closeDatabase();
     rmSync(configDir, { recursive: true, force: true });
   });
 
   it('pins both the media root and the store location to LOFIAISTUDIO_CONFIG_DIR', () => {
     expect(dataDir()).toBe(configDir);
-    expect(dbPath()).toBe(join(configDir, 'lofiaistudio.json'));
+    expect(dbPath()).toBe(join(configDir, DATABASE_FILE_NAME));
     expect(existsSync(configDir)).toBe(true);
   });
 
@@ -179,13 +182,58 @@ describe('db/index', () => {
   });
 
   describe('persistence', () => {
-    it('writes every mutation through to lofiaistudio.json', () => {
+    it('writes each mutation through to the SQLite store', () => {
       dbOperations.addToCollection('agents', { id: 'agent-persisted', name: 'Persisted' });
 
-      const onDisk = JSON.parse(readFileSync(dbPath(), 'utf-8')) as {
-        agents: Row[];
-      };
-      expect(onDisk.agents.some((a) => a.id === 'agent-persisted')).toBe(true);
+      // Read it back through a *separate* connection: that proves it reached the
+      // file rather than living in a process-local cache.
+      const probe = new DatabaseSync(dbPath());
+      try {
+        const rows = probe
+          .prepare("SELECT data FROM collections WHERE name = 'agents'")
+          .all() as Array<{ data: string }>;
+        const agents = rows.map((row) => JSON.parse(row.data) as Row);
+        expect(agents.some((agent) => agent.id === 'agent-persisted')).toBe(true);
+      } finally {
+        probe.close();
+      }
+    });
+
+    it('updates one row in place instead of rewriting the whole store', () => {
+      dbOperations.addToCollection('skills', { id: 'skill-row-check', name: 'Row check' });
+
+      const before = new DatabaseSync(dbPath());
+      const seqBefore = before
+        .prepare("SELECT seq FROM collections WHERE name = 'skills' AND id = ?")
+        .get('skill-row-check') as { seq: number };
+      before.close();
+
+      dbOperations.updateInCollection('skills', 'skill-row-check', { name: 'Renamed' });
+
+      const probe = new DatabaseSync(dbPath());
+      try {
+        const after = probe
+          .prepare("SELECT seq, data FROM collections WHERE name = 'skills' AND id = ?")
+          .get('skill-row-check') as { seq: number; data: string };
+        // The row keeps its position, so collection order is stable across edits.
+        expect(after.seq).toBe(seqBefore.seq);
+        expect(JSON.parse(after.data).name).toBe('Renamed');
+      } finally {
+        probe.close();
+      }
+    });
+
+    it('stores only one row per entity (no whole-collection duplication)', () => {
+      dbOperations.addToCollection('webhooks', { id: 'wh-row-check', url: 'https://example.test' });
+      const probe = new DatabaseSync(dbPath());
+      try {
+        const row = probe
+          .prepare("SELECT COUNT(*) AS n FROM collections WHERE name = 'webhooks' AND id = ?")
+          .get('wh-row-check') as { n: number };
+        expect(Number(row.n)).toBe(1);
+      } finally {
+        probe.close();
+      }
     });
   });
 });

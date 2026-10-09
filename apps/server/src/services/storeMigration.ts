@@ -1,8 +1,9 @@
 import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import {
+  DATABASE_FILE_NAME,
   KEY_FILE_NAME,
-  STORE_FILE_NAME,
+  LEGACY_STORE_FILE_NAME,
   databaseDir,
   defaultDataDir,
   ensureDir,
@@ -29,7 +30,7 @@ import {
  */
 
 /** Files that belong to the store and therefore relocate with it. */
-export const STORE_FILES = [STORE_FILE_NAME, KEY_FILE_NAME] as const;
+export const STORE_FILES = [LEGACY_STORE_FILE_NAME, KEY_FILE_NAME] as const;
 
 export interface MigrationResult {
   /** True when at least one file was copied to the new location. */
@@ -75,6 +76,13 @@ export function migrateLegacyStore(options: MigrateOptions = {}): MigrationResul
 
   if (overridden) return skip('store location was explicitly configured');
   if (sourceDir === targetDir) return skip('source and target are the same directory');
+
+  // Once the SQLite store exists the JSON is historical. Without this the legacy
+  // JSON would be re-copied from the old location on every start after the
+  // one-time import archived it — a pointless 30 MB copy per boot.
+  if (existsSync(join(targetDir, DATABASE_FILE_NAME))) {
+    return skip('store already migrated to SQLite');
+  }
 
   const pending = STORE_FILES.filter(
     (name) => existsSync(join(sourceDir, name)) && !existsSync(join(targetDir, name)),

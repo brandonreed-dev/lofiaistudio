@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 // Isolated config dir — set before the dynamic db import so the module captures it.
 const configDir = mkdtempSync(join(tmpdir(), 'localai-inbox-test-'));
@@ -220,13 +221,22 @@ beforeAll(() => {
   app.use('/api/inbox', createInboxRouter());
 });
 
+/**
+ * File-level teardown. This must **not** live inside a `describe`: the store is
+ * process-wide, so closing it at the end of the first suite left every later
+ * suite in this file querying a closed database.
+ */
+afterAll(async () => {
+  stopAllAccountSync();
+  await cleanupIsolatedStore(configDir);
+});
+
 describe('Inbox API integration (email accounts, connection test, compose)', () => {
   let accountId = '';
 
   afterAll(() => {
     // Live watches hold sockets and timers: shut them down with the suite.
     stopAllAccountSync();
-    rmSync(configDir, { recursive: true, force: true });
   });
 
   beforeEach(() => {

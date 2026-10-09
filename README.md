@@ -134,9 +134,19 @@ This will start:
 
 ### Configuration
 
-The application stores configuration in `~/.lofiaistudio/`:
-- `lofiaistudio.json` — local JSON data store (settings, jobs, chats, agents, workflows, and more)
-- `outputs/` — generated outputs
+The application stores its data in two places:
+
+- **Database** — SQLite (`lofiaistudio.db`) in the per-platform data directory
+  (`%LOCALAPPDATA%\lofi-ai-studio\Data` on Windows, `~/.local/share/lofi-ai-studio`
+  on Linux, `~/Library/Application Support/lofi-ai-studio` on macOS). Stores
+  settings, chats, agents, workflows and more. Override with
+  `LOFIAISTUDIO_DB_DIR`.
+- **Media** — `~/.lofiaistudio/`: `models/`, `outputs/`, `uploads/`,
+  `workflows/`. Override with `LOFIAISTUDIO_DATA_DIR`.
+
+Set `LOFIAISTUDIO_CONFIG_DIR` to pin both at once. Installs upgrading from the
+pre-SQLite JSON store are imported automatically once, and the original JSON is
+kept beside the database as `lofiaistudio.json.imported-<timestamp>`.
 
 Runtime endpoints can be configured via environment variables:
 - `OLLAMA_ENDPOINT` — Ollama API endpoint (default: `http://localhost:11434`)

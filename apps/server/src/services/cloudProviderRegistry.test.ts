@@ -3,6 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { legacyEncryptSecret } from '../test-utils/legacyCipher.js';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 /**
  * `cloudProviderRegistry` is the point where stored (encrypted) cloud keys are
@@ -29,8 +30,8 @@ describe('cloudProviderRegistry', () => {
     resetCloudAdapterRegistry();
   });
 
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(configDir);
   });
 
   it('re-encrypts a legacy key in place on first use', () => {

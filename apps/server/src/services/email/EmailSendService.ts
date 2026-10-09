@@ -67,9 +67,7 @@ class EmailSendService {
       createdAt: new Date().toISOString(),
     };
 
-    const scheduledEmails = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails');
-    scheduledEmails.push(scheduled as unknown as Record<string, unknown>);
-    dbOperations.setCollection('scheduledEmails' as CollectionName, dbOperations.getCollection('scheduledEmails' as CollectionName));
+    dbOperations.addToCollection('scheduledEmails', scheduled);
 
     return scheduled;
   }
@@ -92,10 +90,10 @@ class EmailSendService {
     updates: { scheduledAt?: string; composeRequest?: ComposeEmailRequest }
   ): ScheduledEmail | null {
     const scheduledEmails = dbOperations.getCollection<Record<string, unknown>>('scheduledEmails' as CollectionName);
-    const index = scheduledEmails.findIndex((e: Record<string, unknown>) => e.id === scheduledId);
-    if (index === -1) return null;
-
-    const existing = scheduledEmails[index] as unknown as ScheduledEmail;
+    const existing = scheduledEmails.find((e: Record<string, unknown>) => e.id === scheduledId) as
+      | ScheduledEmail
+      | undefined;
+    if (!existing) return null;
     if (existing.status !== 'pending') return null;
 
     const updated: ScheduledEmail = {
@@ -105,8 +103,7 @@ class EmailSendService {
         ? { ...existing.composeRequest, ...updates.composeRequest }
         : existing.composeRequest,
     };
-    scheduledEmails[index] = updated as unknown as Record<string, unknown>;
-    dbOperations.setCollection('scheduledEmails' as CollectionName, dbOperations.getCollection('scheduledEmails' as CollectionName));
+    dbOperations.updateInCollection<ScheduledEmail>('scheduledEmails', scheduledId, updated);
     return updated;
   }
 

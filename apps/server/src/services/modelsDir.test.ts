@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 /**
  * `services/modelsDir.ts` resolves the models root. It is the one directory
@@ -29,8 +30,8 @@ describe('services/modelsDir', () => {
     setConfiguredRoot(undefined);
   });
 
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(configDir);
   });
 
   it('exports the env var name it honours', () => {

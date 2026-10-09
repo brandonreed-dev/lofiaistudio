@@ -6,6 +6,7 @@ import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { ProviderDescriptor } from '@lofiaistudio/shared';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
  * `GET /api/providers` is the single source of truth for the panels' Provider
@@ -68,8 +69,8 @@ beforeAll(async () => {
   }));
 });
 
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+afterAll(async () => {
+  await cleanupIsolatedStore(root);
 });
 
 async function fetchProviders(query = ''): Promise<ProviderDescriptor[]> {

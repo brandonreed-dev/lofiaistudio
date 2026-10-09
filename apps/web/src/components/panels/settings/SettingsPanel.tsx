@@ -496,7 +496,7 @@ export function SettingsPanel() {
         <div className="orch-card-body" style={{ fontSize: 13, lineHeight: 1.8 }}>
           <div><strong>LoFi AI Studio</strong> — Local First AI orchestration platform</div>
           <div><strong>License:</strong> MIT</div>
-          <div><strong>Database:</strong> <code style={{ background: 'var(--bg-3)', padding: '1px 4px', borderRadius: 3 }}>~/.lofiaistudio/lofiaistudio.json</code></div>
+          <div><strong>Database:</strong> <code style={codeStyle}>{storagePaths?.storePath ?? 'SQLite (see Storage Locations)'}</code></div>
           <div style={{ marginTop: 8 }}>
             <a href="https://github.com/brandonreed-dev/lofiaistudio" target="_blank" rel="noopener noreferrer" className="orch-btn xs" style={{ textDecoration: 'none' }}>
               View on GitHub

@@ -1,9 +1,30 @@
 import { dirname } from 'path';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, readFileSync, renameSync } from 'fs';
+import { DatabaseSync } from 'node:sqlite';
+import { and, eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-sqlite';
 import { createLoFiAIStudioProject, LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
 import { JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_NAME, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
-import { dbPath, ensureDir, outputsDir } from '../services/paths.js';
+import { dbPath, ensureDir, legacyStorePath, outputsDir } from '../services/paths.js';
 import { migrateLegacyStore } from '../services/storeMigration.js';
+import { collections, runtimeConnections, settings } from './schema.js';
+import { applyMigrations } from './migrations.js';
+
+/**
+ * The Studio store: SQLite via `drizzle-orm/node-sqlite` on Node's built-in
+ * `node:sqlite`, replacing the single JSON file. Two problems motivated it:
+ *
+ *  - **Write amplification.** Every mutation rewrote the entire file — the live
+ *    install here had grown to ~30 MB, so each chat message cost a 30 MB write.
+ *    A mutation is now one row upsert.
+ *  - **Silent data loss.** A corrupt file was caught, logged, and replaced with
+ *    an empty database; the next write then overwrote the unreadable file. A
+ *    store that cannot be opened is now a hard error and the file is untouched.
+ *
+ * `dbOperations` keeps the exact shape it had over the JSON store, so no caller
+ * changed: it hands back whole collections and callers filter in memory (see
+ * `db/schema.ts` for why rows are JSON blobs).
+ */
 
 // The store lives in the per-platform env-paths data dir by default (outside
 // `~/.lofiaistudio`); see `services/paths.ts`. The one-time relocation must run
@@ -14,68 +35,58 @@ migrateLegacyStore();
 const DB_PATH = dbPath();
 ensureDir(dirname(DB_PATH));
 
-// Simple JSON file-based storage
-interface Database {
-  settings: Record<string, unknown>;
-  jobs: Record<string, unknown>[];
-  downloads: Record<string, unknown>[];
-  chatSessions: Record<string, unknown>[];
-  chatMessages: Record<string, unknown>[];
-  runtimeConnections: Record<string, unknown>;
-  cloudProviders: unknown[];
-  usageLog: unknown[];
-  agents: Record<string, unknown>[];
-  workflows: Record<string, unknown>[];
-  workflowRuns: Record<string, unknown>[];
-  workflowResults: Record<string, unknown>[];
-  skills: Record<string, unknown>[];
-  tasks: Record<string, unknown>[];
-  activity: Record<string, unknown>[];
-  projects: Record<string, unknown>[];
-  integrations: Record<string, unknown>[];
-  webhooks: Record<string, unknown>[];
-  workflowVersions: Record<string, unknown>[];
-  chatFolders: Record<string, unknown>[];
-  inboxAccounts: Record<string, unknown>[];
-  inboxMessages: Record<string, unknown>[];
-  scheduledEmails: Record<string, unknown>[];
-  emailTags: Record<string, unknown>[];
-  organizations: Record<string, unknown>[];
-  organizationMembers: Record<string, unknown>[];
-  users: Record<string, unknown>[];
-  sessions: Record<string, unknown>[];
+function now(): string {
+  return new Date().toISOString();
 }
 
-const defaultDatabase: Database = {
-  settings: {},
-  jobs: [],
-  downloads: [],
-  chatSessions: [],
-  chatMessages: [],
-  runtimeConnections: {},
-  cloudProviders: [],
-  usageLog: [],
-  agents: [],
-  workflows: [],
-  workflowRuns: [],
-  workflowResults: [],
-  skills: [],
-  tasks: [],
-  activity: [],
-  projects: [],
-  integrations: [],
-  webhooks: [],
-  workflowVersions: [],
-  chatFolders: [],
-  inboxAccounts: [],
-  inboxMessages: [],
-  scheduledEmails: [],
-  emailTags: [],
-  organizations: [],
-  organizationMembers: [],
-  users: [],
-  sessions: [],
-};
+/**
+ * Open the store.
+ *
+ * A file that is not a valid SQLite database is a **hard error**. The JSON store
+ * caught parse failures and silently started empty, which turned a recoverable
+ * problem into data loss. Nothing is written here, so the file is left exactly
+ * as it was for the user to inspect or move aside.
+ */
+function openStore(): DatabaseSync {
+  let database: DatabaseSync | undefined;
+  try {
+    database = new DatabaseSync(DB_PATH);
+    // WAL keeps reads non-blocking while writing; NORMAL is the usual
+    // durability/performance balance for a single-process local app.
+    database.exec('PRAGMA journal_mode = WAL');
+    database.exec('PRAGMA synchronous = NORMAL');
+    return database;
+  } catch (error) {
+    // Release the handle: on Windows an open handle keeps the file locked, and a
+    // caller that wants to move the bad file aside must be able to.
+    try {
+      database?.close();
+    } catch {
+      /* The handle is unusable anyway. */
+    }
+    throw new Error(
+      `Could not open the Studio store at ${DB_PATH} as a SQLite database (${
+        error instanceof Error ? error.message : String(error)
+      }). The file has been left untouched — move it aside to start with an empty store.`,
+    );
+  }
+}
+
+const sqlite = openStore();
+applyMigrations(sqlite, (message) => console.log(message));
+
+const db = drizzle({ client: sqlite });
+
+/** Close the store. Used by tests and by graceful shutdown. */
+export function closeDatabase(): void {
+  sqlite.close();
+}
+
+/**
+ * Internal store names: the CRUD collections plus the two legacy
+ * pseudo-collections (`jobs`, `usageLog`) that predate the generic collection API.
+ */
+type StoreName = CollectionName | 'jobs' | 'usageLog';
 
 type CollectionName =
   | 'agents'
@@ -103,28 +114,119 @@ type CollectionName =
   | 'users'
   | 'sessions';
 
-function loadDatabase(): Database {
+/** Insert or replace one entity row. */
+function upsertRow(name: StoreName, id: string, entity: unknown): void {
+  const data = JSON.stringify(entity);
+  const updatedAt = now();
+  db.insert(collections)
+    .values({ name, id, data, updatedAt })
+    .onConflictDoUpdate({
+      target: [collections.name, collections.id],
+      set: { data, updatedAt },
+    })
+    .run();
+}
+
+function upsertSetting(key: string, value: unknown): void {
+  const encoded = JSON.stringify(value);
+  db.insert(settings)
+    .values({ key, value: encoded })
+    .onConflictDoUpdate({ target: settings.key, set: { value: encoded } })
+    .run();
+}
+
+function upsertRuntimeConnection(type: string, value: unknown): void {
+  const encoded = JSON.stringify(value);
+  db.insert(runtimeConnections)
+    .values({ type, value: encoded })
+    .onConflictDoUpdate({ target: runtimeConnections.type, set: { value: encoded } })
+    .run();
+}
+
+/**
+ * One-time import of the pre-SQLite JSON store.
+ *
+ * Only runs when the database has no rows yet, so it can never overwrite live
+ * data. The JSON file is **renamed, never deleted** (to
+ * `<name>.imported-<timestamp>`) so the user keeps a copy and a later start
+ * cannot re-import it.
+ */
+function importLegacyStore(): void {
+  const legacyPath = legacyStorePath();
+  if (!existsSync(legacyPath)) return;
+
+  const alreadyPopulated = db.select({ id: collections.id }).from(collections).limit(1).all().length > 0;
+  if (alreadyPopulated) return;
+
+  const raw = readFileSync(legacyPath, 'utf-8');
+  let parsed: Record<string, unknown>;
   try {
-    if (existsSync(DB_PATH)) {
-      const data = readFileSync(DB_PATH, 'utf-8');
-      return { ...defaultDatabase, ...JSON.parse(data) };
+    parsed = JSON.parse(raw) as Record<string, unknown>;
+  } catch (error) {
+    throw new Error(
+      `The legacy JSON store at ${legacyPath} is not valid JSON (${
+        error instanceof Error ? error.message : String(error)
+      }). Nothing was imported; repair or move the file and restart.`,
+    );
+  }
+
+  let rows = 0;
+  sqlite.exec('BEGIN');
+  try {
+    for (const [name, value] of Object.entries(parsed)) {
+      if (Array.isArray(value)) {
+        for (const entry of value) {
+          if (!entry || typeof entry !== 'object') continue;
+          const entity = entry as Record<string, unknown>;
+          const id = typeof entity.id === 'string' && entity.id ? entity.id : `imported-${rows + 1}`;
+          upsertRow(name as StoreName, id, entity);
+          rows += 1;
+        }
+        continue;
+      }
+
+      if (value && typeof value === 'object') {
+        // `settings` and `runtimeConnections` were plain objects, not arrays.
+        for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+          if (name === 'settings') upsertSetting(key, entry);
+          else if (name === 'runtimeConnections') upsertRuntimeConnection(key, entry);
+          else upsertRow(name as StoreName, key, entry);
+          rows += 1;
+        }
+      }
     }
+    sqlite.exec('COMMIT');
   } catch (error) {
-    console.error('Failed to load database:', error);
+    sqlite.exec('ROLLBACK');
+    throw new Error(
+      `Importing the legacy JSON store failed and was rolled back: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
   }
-  return { ...defaultDatabase };
+
+  const archivePath = `${legacyPath}.imported-${now().replace(/[:.]/g, '-')}`;
+  renameSync(legacyPath, archivePath);
+  console.log(`Imported ${rows} rows from ${legacyPath}; the original is kept as ${archivePath}.`);
 }
 
-export function saveDatabase(db: Database): void {
-  try {
-    writeFileSync(DB_PATH, JSON.stringify(db, null, 2));
-  } catch (error) {
-    console.error('Failed to save database:', error);
-  }
-}
+importLegacyStore();
 
-function now(): string {
-  return new Date().toISOString();
+/**
+ * Read a whole collection in insertion order.
+ *
+ * Order is part of the contract — chat messages, activity and the seeded agents
+ * are rendered in creation order. Rows carry a monotonic `seq`, and an upsert
+ * leaves it alone, so order survives updates.
+ */
+function readCollection<T>(name: StoreName): T[] {
+  return db
+    .select({ data: collections.data })
+    .from(collections)
+    .where(eq(collections.name, name))
+    .orderBy(collections.seq)
+    .all()
+    .map((row) => JSON.parse(row.data) as T);
 }
 
 function createJayneAgent(createdAt: string, overrides: Record<string, unknown> = {}) {
@@ -277,9 +379,6 @@ function createDefaults() {
   return { agents, skills, workflows, tasks, projects, integrations, activity };
 }
 
-// In-memory database instance
-const db = loadDatabase();
-
 const DEFAULT_CAPABILITIES = {
   skillRead: false,
   skillCreate: false,
@@ -340,99 +439,104 @@ export function initializeDatabase(): void {
   };
 
   // Initialize settings if not present
-  if (!db.settings.app) {
-    db.settings.app = defaultSettings;
-    saveDatabase(db);
+  if (!dbOperations.getSetting('app')) {
+    dbOperations.setSetting('app', defaultSettings);
   }
 
   const defaults = createDefaults();
-  let changed = false;
-  for (const [key, value] of Object.entries(defaults) as [CollectionName, Record<string, unknown>[]][]) {
-    if (!Array.isArray(db[key]) || db[key].length === 0) {
-      db[key] = value;
-      changed = true;
+  for (const [name, seedRows] of Object.entries(defaults) as [CollectionName, Record<string, unknown>[]][]) {
+    if (readCollection(name).length === 0) {
+      dbOperations.setCollection(name, seedRows);
     }
   }
-  if (changed) {
-    saveDatabase(db);
-  }
 
-  const existingJayne = db.agents.find((agent) => agent.id === JAYNE_AGENT_ID);
+  const agents = dbOperations.getCollection<Record<string, unknown>>('agents');
+  const existingJayne = agents.find((agent) => agent.id === JAYNE_AGENT_ID);
   if (!existingJayne) {
-    db.agents = [createJayneAgent(now()), ...db.agents];
-    saveDatabase(db);
+    dbOperations.setCollection('agents', [createJayneAgent(now()), ...agents]);
   } else if (!('systemPrompt' in existingJayne) || !Array.isArray(existingJayne.skillIds)) {
-    db.agents = db.agents.map((agent) =>
-      agent.id === JAYNE_AGENT_ID ? createJayneAgent(now(), agent) : agent
+    dbOperations.setCollection(
+      'agents',
+      agents.map((agent) => (agent.id === JAYNE_AGENT_ID ? createJayneAgent(now(), agent) : agent)),
     );
-    saveDatabase(db);
   }
 
   // Migration: ensure all agents have capabilities field with all keys
-  const agentsNeedCapabilities = db.agents.some(
+  const currentAgents = dbOperations.getCollection<Record<string, unknown>>('agents');
+  const agentsNeedCapabilities = currentAgents.some(
     (agent) => !agent.capabilities || typeof agent.capabilities !== 'object'
   );
   if (agentsNeedCapabilities) {
-    db.agents = db.agents.map((agent) => ({
-      ...agent,
-      capabilities: agent.capabilities && typeof agent.capabilities === 'object'
-        ? agent.capabilities
-        : { ...DEFAULT_CAPABILITIES },
-    }));
-    saveDatabase(db);
+    dbOperations.setCollection(
+      'agents',
+      currentAgents.map((agent) => ({
+        ...agent,
+        capabilities: agent.capabilities && typeof agent.capabilities === 'object'
+          ? agent.capabilities
+          : { ...DEFAULT_CAPABILITIES },
+      })),
+    );
   } else {
     // Migration: backfill projectRead/projectWrite on agents with older capabilities
-    const agentsNeedProjectCaps = db.agents.some(
+    const agentsNeedProjectCaps = currentAgents.some(
       (agent) => agent.capabilities && typeof agent.capabilities === 'object' &&
         ((agent.capabilities as Record<string, unknown>).projectRead === undefined ||
          (agent.capabilities as Record<string, unknown>).projectWrite === undefined)
     );
     if (agentsNeedProjectCaps) {
-      db.agents = db.agents.map((agent) => {
-        if (!agent.capabilities || typeof agent.capabilities !== 'object') return agent;
-        const caps = agent.capabilities as Record<string, unknown>;
-        return {
-          ...agent,
-          capabilities: {
-            skillRead: caps.skillRead ?? false,
-            skillCreate: caps.skillCreate ?? false,
-            skillUpdate: caps.skillUpdate ?? false,
-            skillDelete: caps.skillDelete ?? false,
-            projectRead: caps.projectRead ?? false,
-            projectWrite: caps.projectWrite ?? false,
-          },
-        };
-      });
-      saveDatabase(db);
+      dbOperations.setCollection(
+        'agents',
+        currentAgents.map((agent) => {
+          if (!agent.capabilities || typeof agent.capabilities !== 'object') return agent;
+          const caps = agent.capabilities as Record<string, unknown>;
+          return {
+            ...agent,
+            capabilities: {
+              skillRead: caps.skillRead ?? false,
+              skillCreate: caps.skillCreate ?? false,
+              skillUpdate: caps.skillUpdate ?? false,
+              skillDelete: caps.skillDelete ?? false,
+              projectRead: caps.projectRead ?? false,
+              projectWrite: caps.projectWrite ?? false,
+            },
+          };
+        }),
+      );
     }
   }
 
-  const missingWorkflowCategories = db.workflows.some((workflow) => !workflow.category);
+  const workflows = dbOperations.getCollection<Record<string, unknown>>('workflows');
+  const missingWorkflowCategories = workflows.some((workflow) => !workflow.category);
   if (missingWorkflowCategories) {
-    db.workflows = db.workflows.map((workflow) => ({
-      ...workflow,
-      category: typeof workflow.category === 'string' && workflow.category.trim() ? workflow.category : 'General',
-    }));
-    saveDatabase(db);
+    dbOperations.setCollection(
+      'workflows',
+      workflows.map((workflow) => ({
+        ...workflow,
+        category: typeof workflow.category === 'string' && workflow.category.trim() ? workflow.category : 'General',
+      })),
+    );
   }
 
   // Migration: ensure the LoFi AI Studio self-referential project exists
-  const existingLsProject = db.projects.find(
-    (p) => p.id === LOFIAISTUDIO_PROJECT_ID
-  ) as Record<string, unknown> | undefined;
+  const projects = dbOperations.getCollection<Record<string, unknown>>('projects');
+  const existingLsProject = projects.find((p) => p.id === LOFIAISTUDIO_PROJECT_ID);
   if (!existingLsProject) {
-    const lsProject = createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>;
-    db.projects.push(lsProject);
-    saveDatabase(db);
+    dbOperations.setCollection('projects', [
+      ...projects,
+      createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>,
+    ]);
     console.log('Seeded Lofi AI Studio self-referential project.');
   } else if (!existingLsProject.nodes || !Array.isArray(existingLsProject.nodes) || existingLsProject.nodes.length === 0) {
     // Migration: backfill nodes/edges for upgraded databases that had the old empty project
     const fresh = createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>;
-    const idx = db.projects.findIndex((p) => p.id === LOFIAISTUDIO_PROJECT_ID);
-    if (idx !== -1) {
-      db.projects[idx] = { ...existingLsProject, nodes: fresh.nodes, edges: fresh.edges };
-      saveDatabase(db);
-    }
+    dbOperations.setCollection(
+      'projects',
+      projects.map((project) =>
+        project.id === LOFIAISTUDIO_PROJECT_ID
+          ? { ...existingLsProject, nodes: fresh.nodes, edges: fresh.edges }
+          : project,
+      ),
+    );
   }
 
   // Ensure output directory exists
@@ -442,85 +546,114 @@ export function initializeDatabase(): void {
   console.log(`Database initialized at: ${DB_PATH}`);
 }
 
-// Database operations
+/** Delete every row of a collection. */
+function deleteCollection(name: StoreName): void {
+  db.delete(collections).where(eq(collections.name, name)).run();
+}
+
+/** Replace a collection's rows with `items`, atomically. */
+function replaceCollection(name: StoreName, items: Record<string, unknown>[]): void {
+  sqlite.exec('BEGIN');
+  try {
+    deleteCollection(name);
+    for (const [index, item] of items.entries()) {
+      const id = typeof item?.id === 'string' && item.id ? item.id : `${name}-${index}`;
+      upsertRow(name, id, item);
+    }
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function readSetting<T>(key: string): T | undefined {
+  const row = db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get();
+  return row ? (JSON.parse(row.value) as T) : undefined;
+}
+
+function readRuntimeConnection(type: string): unknown {
+  const row = db
+    .select({ value: runtimeConnections.value })
+    .from(runtimeConnections)
+    .where(eq(runtimeConnections.type, type))
+    .get();
+  return row ? JSON.parse(row.value) : undefined;
+}
+
+/**
+ * Store operations.
+ *
+ * The shape is deliberately identical to the JSON-store version so no caller had
+ * to change. One behavioural difference matters: a returned collection is a
+ * **copy** parsed from rows, not the live array. Code that mutated the returned
+ * array in place and relied on a later write to persist it must now call
+ * `setCollection` / `updateInCollection` explicitly (the email services did this
+ * and were updated in the same change).
+ */
 export const dbOperations = {
   // Settings
-  getSetting: <T>(key: string): T | undefined => {
-    return db.settings[key] as T | undefined;
-  },
-  
-  setSetting: (key: string, value: unknown): void => {
-    db.settings[key] = value;
-    saveDatabase(db);
-  },
-  
-  // Jobs
-  getJobs: () => db.jobs,
-  
-  addJob: (job: Record<string, unknown>) => {
-    db.jobs.push(job);
-    saveDatabase(db);
-  },
-  
-  updateJob: (id: string, updates: Record<string, unknown>) => {
-    const index = db.jobs.findIndex((j: Record<string, unknown>) => j.id === id);
-    if (index !== -1) {
-      db.jobs[index] = { ...db.jobs[index], ...updates };
-      saveDatabase(db);
-    }
-  },
-  
-  // Chat sessions
-  getChatSessions: () => db.chatSessions,
-  
-  addChatSession: (session: Record<string, unknown>) => {
-    db.chatSessions.push(session);
-    saveDatabase(db);
-  },
-  
-  // Chat messages
-  getChatMessages: (sessionId: string) => {
-    return db.chatMessages.filter(
-      (m: Record<string, unknown>) => m.sessionId === sessionId
-    );
-  },
-  
-  addChatMessage: (message: Record<string, unknown>) => {
-    db.chatMessages.push(message);
-    saveDatabase(db);
-  },
-  
-  // Runtime connections
-  getRuntimeConnection: (type: string) => {
-    return db.runtimeConnections[type];
-  },
-  
-  setRuntimeConnection: (type: string, connection: unknown) => {
-    db.runtimeConnections[type] = connection;
-    saveDatabase(db);
-  },
-  
-  // Usage log
-  addUsageLog: (entry: unknown) => {
-    db.usageLog.push(entry);
-    saveDatabase(db);
-  },
-  
-  getUsageLog: () => db.usageLog,
+  getSetting: readSetting,
 
-  // Generic orchestration collections
-  getCollection: <T = Record<string, unknown>>(name: CollectionName): T[] => {
-    return db[name] as T[];
+  setSetting: (key: string, value: unknown): void => {
+    upsertSetting(key, value);
   },
+
+  // Jobs (legacy pseudo-collection)
+  getJobs: () => readCollection<Record<string, unknown>>('jobs'),
+
+  addJob: (job: Record<string, unknown>) => {
+    upsertRow('jobs', String(job.id), job);
+  },
+
+  updateJob: (id: string, updates: Record<string, unknown>) => {
+    const existing = readCollection<Record<string, unknown>>('jobs').find((job) => job.id === id);
+    if (existing) upsertRow('jobs', id, { ...existing, ...updates });
+  },
+
+  // Chat sessions
+  getChatSessions: () => readCollection<Record<string, unknown>>('chatSessions'),
+
+  addChatSession: (session: Record<string, unknown>) => {
+    upsertRow('chatSessions', String(session.id), session);
+  },
+
+  // Chat messages
+  getChatMessages: (sessionId: string) =>
+    readCollection<Record<string, unknown>>('chatMessages').filter((m) => m.sessionId === sessionId),
+
+  addChatMessage: (message: Record<string, unknown>) => {
+    upsertRow('chatMessages', String(message.id), message);
+  },
+
+  // Runtime connections
+  getRuntimeConnection: (type: string) => readRuntimeConnection(type),
+
+  setRuntimeConnection: (type: string, connection: unknown) => {
+    upsertRuntimeConnection(type, connection);
+  },
+
+  // Usage log (legacy pseudo-collection)
+  addUsageLog: (entry: unknown) => {
+    const record = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+    const id =
+      typeof record.id === 'string' && record.id
+        ? record.id
+        : `usage-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    upsertRow('usageLog', id, entry);
+  },
+
+  getUsageLog: () => readCollection<Record<string, unknown>>('usageLog'),
+
+  // Generic collections
+  getCollection: <T = Record<string, unknown>>(name: CollectionName): T[] => readCollection<T>(name),
 
   setCollection: (name: CollectionName, items: Record<string, unknown>[]): void => {
-    (db[name] as Record<string, unknown>[]) = items;
-    saveDatabase(db);
+    replaceCollection(name, items);
   },
 
   addToCollection: <T extends { id: string }>(name: CollectionName, item: T): T => {
-    (db[name] as Record<string, unknown>[]).push(item as unknown as Record<string, unknown>);
-    saveDatabase(db);
+    upsertRow(name, item.id, item);
     return item;
   },
 
@@ -529,22 +662,18 @@ export const dbOperations = {
     id: string,
     updates: Partial<T>
   ): T | undefined => {
-    const collection = db[name] as Record<string, unknown>[];
-    const index = collection.findIndex((item) => item.id === id);
-    if (index === -1) return undefined;
-    const updated = { ...collection[index], ...updates, id } as unknown as T;
-    collection[index] = updated;
-    saveDatabase(db);
+    const existing = readCollection<Record<string, unknown>>(name).find((item) => item.id === id);
+    if (!existing) return undefined;
+    const updated = { ...existing, ...(updates as Record<string, unknown>), id } as unknown as T;
+    upsertRow(name, id, updated);
     return updated;
   },
 
   deleteFromCollection: (name: CollectionName, id: string): boolean => {
-    const collection = db[name] as Record<string, unknown>[];
-    const before = collection.length;
-    const filtered = collection.filter((item) => item.id !== id);
-    db[name] = filtered as never;
-    const changed = filtered.length !== before;
-    if (changed) saveDatabase(db);
-    return changed;
+    const result = db
+      .delete(collections)
+      .where(and(eq(collections.name, name), eq(collections.id, id)))
+      .run();
+    return Number(result.changes ?? 0) > 0;
   },
 };

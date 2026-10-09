@@ -2,49 +2,34 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { DATABASE_FILE_NAME } from '../services/paths.js';
 
 /**
- * Characterization tests for a **corrupt** store file.
+ * A store file that cannot be opened must be a **hard error**.
  *
- * Today `loadDatabase()` catches the parse error, logs it, and returns an empty
- * database — so a truncated/unparseable `lofiaistudio.json` silently resets the
- * whole workspace, and the first subsequent mutation overwrites the file with
- * that empty state. Both are data-loss bugs.
- *
- * Step 5 (SQLite + Drizzle) must flip the first assertion below into a **hard
- * error** that surfaces to the user and preserves a backup. This file exists so
- * that change is deliberate and visible rather than accidental.
+ * The JSON store caught the parse failure, logged it, and carried on with an
+ * empty database — and the next write then overwrote the unreadable file. That
+ * turned a recoverable problem into silent data loss, so the SQLite store
+ * refuses to start and leaves the file exactly as it found it.
  */
 
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-db-corrupt-'));
-const dbPath = join(configDir, 'lofiaistudio.json');
-const CORRUPT = '{ "agents": [ this is not valid json';
+const storePath = join(configDir, DATABASE_FILE_NAME);
+const CORRUPT = 'this is definitely not a sqlite database';
 
-writeFileSync(dbPath, CORRUPT, 'utf-8');
+writeFileSync(storePath, CORRUPT, 'utf-8');
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
-
-const { dbOperations } = await import('./index.js');
 
 describe('db/index with a corrupt store file', () => {
   afterAll(() => {
     rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('silently starts from an empty database when the file cannot be parsed', () => {
-    expect(dbOperations.getCollection('agents')).toEqual([]);
-    expect(dbOperations.getCollection('skills')).toEqual([]);
-    expect(dbOperations.getSetting('app')).toBeUndefined();
+  it('refuses to open instead of silently starting from an empty store', async () => {
+    await expect(import('./index.js')).rejects.toThrow(/Could not open the Studio store/);
   });
 
-  it('leaves the corrupt file untouched until the first write', () => {
-    expect(readFileSync(dbPath, 'utf-8')).toBe(CORRUPT);
-  });
-
-  it('then overwrites the unreadable file on the next mutation (the data-loss path)', () => {
-    dbOperations.setSetting('probe', true);
-
-    const onDisk = readFileSync(dbPath, 'utf-8');
-    expect(onDisk).not.toContain('this is not valid json');
-    expect((JSON.parse(onDisk) as { settings: Record<string, unknown> }).settings.probe).toBe(true);
+  it('leaves the unreadable file untouched (nothing is overwritten)', () => {
+    expect(readFileSync(storePath, 'utf-8')).toBe(CORRUPT);
   });
 });

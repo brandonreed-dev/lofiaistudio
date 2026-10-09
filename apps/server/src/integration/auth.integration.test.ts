@@ -1,10 +1,11 @@
 import express from 'express';
 import request from 'supertest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Router } from 'express';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 // Isolated config dir — set before the dynamic db import so the module captures it.
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-auth-integration-'));
@@ -63,7 +64,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
         // ignore cleanup failures
       }
     }
-    rmSync(configDir, { recursive: true, force: true });
+    await cleanupIsolatedStore(configDir);
   });
 
   it('reports auth disabled and registration open on a fresh install', async () => {

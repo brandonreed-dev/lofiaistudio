@@ -73,12 +73,12 @@ const nodes: ProjectNode[] = [
   {
     id: 'ls-db',
     type: 'database',
-    label: 'JSON File Database',
+    label: 'SQLite Database',
     x: 620,
     y: 220,
     config: {
       dbType: 'sqlite',
-      description: 'Persistent JSON file at ~/.lofiaistudio/lofiaistudio.json. Stores agents, workflows, projects, etc.',
+      description: 'Persistent SQLite database (lofiaistudio.db) in the per-platform data directory. Stores agents, workflows, projects, etc.',
     },
   },
   // ── Secrets ──

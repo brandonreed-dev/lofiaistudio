@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, afterAll } from 'vitest';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 // Isolated config dir — must be set before the (dynamic) db import so the
 // module captures the tmp path at load time.
@@ -13,8 +14,8 @@ const { setAuthEnabled, isAuthEnabled } = await import('./state.js');
 const { dbOperations } = await import('../../db/index.js');
 
 describe('auth sessions', () => {
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(configDir);
   });
 
   it('creates a session and resolves it by raw token', () => {

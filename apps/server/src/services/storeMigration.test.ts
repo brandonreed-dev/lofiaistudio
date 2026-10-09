@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { KEY_FILE_NAME, STORE_FILE_NAME } from './paths.js';
+import { KEY_FILE_NAME, DATABASE_FILE_NAME, LEGACY_STORE_FILE_NAME } from './paths.js';
 import { migrateLegacyStore } from './storeMigration.js';
 
 /**
@@ -31,35 +31,35 @@ describe('services/storeMigration', () => {
   });
 
   it('copies the store and its key to the new location', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
     writeFileSync(join(sourceDir, KEY_FILE_NAME), 'a2V5', 'utf-8');
 
     const result = migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
 
     expect(result.migrated).toBe(true);
-    expect(result.files.sort()).toEqual([KEY_FILE_NAME, STORE_FILE_NAME].sort());
-    expect(readFileSync(join(targetDir, STORE_FILE_NAME), 'utf-8')).toBe('{"agents":[]}');
+    expect(result.files.sort()).toEqual([KEY_FILE_NAME, LEGACY_STORE_FILE_NAME].sort());
+    expect(readFileSync(join(targetDir, LEGACY_STORE_FILE_NAME), 'utf-8')).toBe('{"agents":[]}');
     expect(readFileSync(join(targetDir, KEY_FILE_NAME), 'utf-8')).toBe('a2V5');
   });
 
   it('leaves the originals in place', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
 
     migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
 
-    expect(existsSync(join(sourceDir, STORE_FILE_NAME))).toBe(true);
+    expect(existsSync(join(sourceDir, LEGACY_STORE_FILE_NAME))).toBe(true);
   });
 
   it('leaves no staging files behind', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{"agents":[]}', 'utf-8');
 
     migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
 
-    expect(existsSync(join(targetDir, `${STORE_FILE_NAME}.migrating`))).toBe(false);
+    expect(existsSync(join(targetDir, `${LEGACY_STORE_FILE_NAME}.migrating`))).toBe(false);
   });
 
   it('does not touch media directories (models/outputs stay put)', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
     mkdirSync(join(sourceDir, 'models', 'text'), { recursive: true });
     writeFileSync(join(sourceDir, 'models', 'text', 'big.gguf'), 'weights', 'utf-8');
     mkdirSync(join(sourceDir, 'outputs'), { recursive: true });
@@ -73,7 +73,7 @@ describe('services/storeMigration', () => {
   });
 
   it('is idempotent — a second run copies nothing', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
 
     expect(migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent }).migrated).toBe(true);
     const second = migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
@@ -83,20 +83,20 @@ describe('services/storeMigration', () => {
   });
 
   it('never overwrites a file that already exists at the new location', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{"old":true}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{"old":true}', 'utf-8');
     mkdirSync(targetDir, { recursive: true });
-    writeFileSync(join(targetDir, STORE_FILE_NAME), '{"new":true}', 'utf-8');
+    writeFileSync(join(targetDir, LEGACY_STORE_FILE_NAME), '{"new":true}', 'utf-8');
 
     const result = migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
 
     expect(result.migrated).toBe(false);
-    expect(readFileSync(join(targetDir, STORE_FILE_NAME), 'utf-8')).toBe('{"new":true}');
+    expect(readFileSync(join(targetDir, LEGACY_STORE_FILE_NAME), 'utf-8')).toBe('{"new":true}');
   });
 
   it('still copies a missing key when the store is already migrated', () => {
     writeFileSync(join(sourceDir, KEY_FILE_NAME), 'legacy-key', 'utf-8');
     mkdirSync(targetDir, { recursive: true });
-    writeFileSync(join(targetDir, STORE_FILE_NAME), '{"new":true}', 'utf-8');
+    writeFileSync(join(targetDir, LEGACY_STORE_FILE_NAME), '{"new":true}', 'utf-8');
 
     const result = migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
 
@@ -106,7 +106,7 @@ describe('services/storeMigration', () => {
   });
 
   it('skips entirely when the location was explicitly configured', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
 
     const result = migrateLegacyStore({ sourceDir, targetDir, overridden: true, log: silent });
 
@@ -115,8 +115,21 @@ describe('services/storeMigration', () => {
     expect(existsSync(targetDir)).toBe(false);
   });
 
+  it('skips when the store has already been migrated to SQLite', () => {
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
+    mkdirSync(targetDir, { recursive: true });
+    writeFileSync(join(targetDir, DATABASE_FILE_NAME), '', 'utf-8');
+
+    const result = migrateLegacyStore({ sourceDir, targetDir, overridden: false, log: silent });
+
+    expect(result.migrated).toBe(false);
+    expect(result.skippedReason).toMatch(/already migrated to SQLite/);
+    // The JSON is left where it is rather than copied again.
+    expect(existsSync(join(targetDir, LEGACY_STORE_FILE_NAME))).toBe(false);
+  });
+
   it('skips when source and target are the same directory', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
 
     const result = migrateLegacyStore({ sourceDir, targetDir: sourceDir, overridden: false, log: silent });
 
@@ -132,7 +145,7 @@ describe('services/storeMigration', () => {
   });
 
   it('fails loudly (without corrupting the target) when the copy cannot complete', () => {
-    writeFileSync(join(sourceDir, STORE_FILE_NAME), '{}', 'utf-8');
+    writeFileSync(join(sourceDir, LEGACY_STORE_FILE_NAME), '{}', 'utf-8');
     const fileAsDir = join(root, 'not-a-directory');
     writeFileSync(fileAsDir, 'x', 'utf-8');
 

@@ -1,10 +1,11 @@
 import express from 'express';
 import request from 'supertest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Router } from 'express';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 // Isolated config dir — set before the dynamic db import so the module captures it.
 const configDir = mkdtempSync(join(tmpdir(), 'localai-users-test-'));
@@ -71,7 +72,7 @@ describe('Users API integration (auth-gated CRUD)', () => {
         // ignore
       }
     }
-    rmSync(configDir, { recursive: true, force: true });
+    await cleanupIsolatedStore(configDir);
   });
 
   it('rejects unauthenticated access to the users collection', async () => {

@@ -6,6 +6,7 @@ import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { AudioParams } from '@lofiaistudio/shared';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
  * `POST /api/audio/synthesize` + `/transcribe` resolution.
@@ -76,8 +77,8 @@ beforeAll(async () => {
   app.use('/api/audio', createAudioRouter({ adapterRegistry: adapterRegistry as never }));
 });
 
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+afterAll(async () => {
+  await cleanupIsolatedStore(root);
 });
 
 describe('POST /api/audio/synthesize', () => {

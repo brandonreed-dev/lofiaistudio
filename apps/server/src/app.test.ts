@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
@@ -8,6 +8,7 @@ const configDir = mkdtempSync(join(tmpdir(), 'lofi-studio-test-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
 import { vi } from 'vitest';
+import { cleanupIsolatedStore } from './test-utils/cleanupStore.js';
 
 // Mock the shared package for tests to avoid requiring the built package during test discovery
 vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
@@ -30,8 +31,8 @@ vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
 const { createApp } = await import('./app');
 
 describe('createApp', () => {
-  afterAll(() => {
-    rmSync(configDir, { recursive: true, force: true });
+  afterAll(async () => {
+    await cleanupIsolatedStore(configDir);
   });
 
   it('serves health and settings without touching the user config dir', async () => {

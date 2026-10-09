@@ -4,7 +4,7 @@ import { join } from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   KEY_FILE_NAME,
-  STORE_FILE_NAME,
+  DATABASE_FILE_NAME,
   dataDir,
   databaseDir,
   dbPath,
@@ -62,7 +62,7 @@ describe('services/paths', () => {
       expect(database).toBe(defaultDatabaseDir());
       expect(database.startsWith(join(homedir(), '.lofiaistudio'))).toBe(false);
       expect(database.toLowerCase()).toContain('lofi-ai-studio');
-      expect(dbPath()).toBe(join(database, STORE_FILE_NAME));
+      expect(dbPath()).toBe(join(database, DATABASE_FILE_NAME));
       expect(encryptionKeyPath()).toBe(join(database, KEY_FILE_NAME));
     });
 
@@ -80,7 +80,7 @@ describe('services/paths', () => {
 
       expect(dataDir()).toBe(override);
       expect(databaseDir()).toBe(override);
-      expect(dbPath()).toBe(join(override, STORE_FILE_NAME));
+      expect(dbPath()).toBe(join(override, DATABASE_FILE_NAME));
       expect(encryptionKeyPath()).toBe(join(override, KEY_FILE_NAME));
       expect(outputsDir()).toBe(join(override, 'outputs'));
       expect(isLocationOverridden()).toBe(true);
@@ -104,7 +104,7 @@ describe('services/paths', () => {
       process.env.LOFIAISTUDIO_DB_DIR = store;
 
       expect(databaseDir()).toBe(store);
-      expect(dbPath()).toBe(join(store, STORE_FILE_NAME));
+      expect(dbPath()).toBe(join(store, DATABASE_FILE_NAME));
       // Media stays at the historical default.
       expect(dataDir()).toBe(join(homedir(), '.lofiaistudio'));
       expect(isLocationOverridden()).toBe(true);

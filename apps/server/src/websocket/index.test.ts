@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 
 /**
  * End-to-end checks for the /ws router: model resolution, chat streaming,
@@ -109,7 +110,7 @@ beforeAll(async () => {
 afterAll(async () => {
   wss.close();
   await new Promise<void>((resolve) => httpServer.close(() => resolve()));
-  rmSync(root, { recursive: true, force: true });
+  await cleanupIsolatedStore(root);
 });
 
 describe('createWebSocketServer /ws router', () => {

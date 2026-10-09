@@ -36,8 +36,6 @@ import {
 import type { ImapAccountFields, ImapFetchedMessage } from './imapClient.js';
 import { DEFAULT_INBOX_LIMIT, mapImapFolder, planSyncFolders } from './imapFolders.js';
 
-type CollectionName = 'inboxAccounts' | 'inboxMessages' | 'scheduledEmails' | 'emailTags';
-
 // ── Types ──
 
 interface SyncResult {
@@ -128,7 +126,7 @@ export class EmailSyncService {
     } else {
       accounts.push(config as unknown as Record<string, unknown>);
     }
-    this.persist('inboxAccounts');
+    dbOperations.setCollection('inboxAccounts', accounts);
   }
 
   async testConnection(config: Partial<EmailAccountConfig>): Promise<EmailConnectionTestResult> {
@@ -523,7 +521,7 @@ export class EmailSyncService {
         added++;
       }
     }
-    this.persist('inboxMessages');
+    dbOperations.setCollection('inboxMessages', existingMessages);
 
     // Fire-and-forget AI classification for newly added messages
     if (this.adapterRegistry && added > 0) {
@@ -568,26 +566,21 @@ export class EmailSyncService {
         // Non-critical; continue
       }
     }
-    this.persist('inboxMessages');
+    dbOperations.setCollection('inboxMessages', messages);
   }
 
   private updateLastSync(accountId: string): void {
     const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
     const account = accounts.find((a: Record<string, unknown>) => a.id === accountId);
-    if (account) { account.lastSyncAt = new Date().toISOString(); account.status = 'connected'; account.lastError = undefined; this.persist('inboxAccounts'); }
+    if (account) { account.lastSyncAt = new Date().toISOString(); account.status = 'connected'; account.lastError = undefined; dbOperations.setCollection('inboxAccounts', accounts); }
   }
 
   private updateAccountError(accountId: string, error: string): void {
     const accounts = dbOperations.getCollection<Record<string, unknown>>('inboxAccounts');
     const account = accounts.find((a: Record<string, unknown>) => a.id === accountId);
-    if (account) { account.lastError = error; account.status = 'disconnected'; this.persist('inboxAccounts'); }
+    if (account) { account.lastError = error; account.status = 'disconnected'; dbOperations.setCollection('inboxAccounts', accounts); }
   }
 
-  private persist(collectionName: CollectionName): void {
-    // Re-set the collection to trigger saveDatabase internally
-    const collection = dbOperations.getCollection(collectionName);
-    dbOperations.setCollection(collectionName, collection);
-  }
 }
 
 export const emailSyncService = new EmailSyncService();
