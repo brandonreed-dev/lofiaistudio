@@ -32,7 +32,7 @@ export function renderConfigFields({
         <>
           <Field label="Execution target">
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.cloudProvider as string) ?? ''}
               onChange={(e) => {
                 const value = e.target.value;
@@ -49,7 +49,7 @@ export function renderConfigFields({
           {(nodeConfig?.cloudProvider as string | undefined) && (
             <Field label="Cloud model">
               <input
-                className="orch-input"
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                 value={(nodeConfig?.cloudModel as string) ?? ''}
                 onChange={(e) => updateConfig('cloudModel', e.target.value)}
                 placeholder="e.g. gpt-4o, claude-3-5-sonnet-20241022, deepseek-chat"
@@ -58,7 +58,7 @@ export function renderConfigFields({
           )}
           <Field label="Model ID">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.modelId as string) ?? ''}
               onChange={(e) => updateConfig('modelId', e.target.value)}
               placeholder="e.g. llama3.2"
@@ -66,7 +66,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Prompt">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.prompt as string) ?? ''}
               onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -75,7 +75,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Temperature">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={0}
               max={2}
@@ -86,7 +86,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Max tokens">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={4096}
@@ -97,7 +97,7 @@ export function renderConfigFields({
           </Field>
           <Field label="System prompt">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={2}
               value={(nodeConfig?.systemPrompt as string) ?? ''}
               onChange={(e) => updateConfig('systemPrompt', e.target.value)}
@@ -113,7 +113,7 @@ export function renderConfigFields({
         <>
           <Field label="Execution target">
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.cloudProvider as string) ?? ''}
               onChange={(e) => {
                 const value = e.target.value;
@@ -130,7 +130,7 @@ export function renderConfigFields({
           {(nodeConfig?.cloudProvider as string | undefined) && (
             <Field label="Cloud model">
               <input
-                className="orch-input"
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                 value={(nodeConfig?.cloudModel as string) ?? ''}
                 onChange={(e) => updateConfig('cloudModel', e.target.value)}
                 placeholder="e.g. dall-e-3, stable-diffusion-xl"
@@ -139,7 +139,7 @@ export function renderConfigFields({
           )}
           <Field label="Model ID">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.modelId as string) ?? ''}
               onChange={(e) => updateConfig('modelId', e.target.value)}
               placeholder="e.g. sdxl"
@@ -147,7 +147,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Prompt">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.prompt as string) ?? ''}
               onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -156,7 +156,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Negative prompt">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={2}
               value={(nodeConfig?.negativePrompt as string) ?? ''}
               onChange={(e) => updateConfig('negativePrompt', e.target.value)}
@@ -165,7 +165,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Steps">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={150}
@@ -175,7 +175,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Width">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={64}
               max={2048}
@@ -186,7 +186,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Height">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={64}
               max={2048}
@@ -197,7 +197,7 @@ export function renderConfigFields({
           </Field>
           <Field label="CFG Scale">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={30}
@@ -215,7 +215,7 @@ export function renderConfigFields({
         <>
           <Field label="Model ID">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.modelId as string) ?? ''}
               onChange={(e) => updateConfig('modelId', e.target.value)}
               placeholder="e.g. svd"
@@ -223,7 +223,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Prompt">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.prompt as string) ?? ''}
               onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -232,7 +232,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Frames">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={256}
@@ -242,7 +242,7 @@ export function renderConfigFields({
           </Field>
           <Field label="FPS">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={60}
@@ -259,7 +259,7 @@ export function renderConfigFields({
         <>
           <Field label="Text">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.text as string) ?? ''}
               onChange={(e) => updateConfig('text', e.target.value)}
@@ -274,7 +274,7 @@ export function renderConfigFields({
       return (
         <Field label="Note text">
           <textarea
-            className="orch-textarea"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             rows={3}
             value={(nodeConfig?.note as string) ?? ''}
             onChange={(e) => updateConfig('note', e.target.value)}
@@ -289,14 +289,14 @@ export function renderConfigFields({
         <>
           <Field label="Toast message">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.message as string) ?? ''}
               onChange={(e) => updateConfig('message', e.target.value)}
               placeholder="e.g. Task complete! Check the results."
             />
           </Field>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <div className="text-[11px] text-[var(--text-3)]">
             Use {'{{'}nodeId.field{'}}'} to reference upstream outputs, e.g. {'{{'}node-abc.text{'}}'}
           </div>
         </>
@@ -308,7 +308,7 @@ export function renderConfigFields({
         <>
           <Field label="Filename">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.filename as string) ?? 'results.json'}
               onChange={(e) => updateConfig('filename', e.target.value)}
               placeholder="e.g. results.json"
@@ -316,7 +316,7 @@ export function renderConfigFields({
           </Field>
           <Field label="Format">
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.format as string) ?? 'json'}
               onChange={(e) => updateConfig('format', e.target.value)}
             >
@@ -326,13 +326,13 @@ export function renderConfigFields({
           </Field>
           <Field label="Data selector (optional)">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.dataSelector as string) ?? ''}
               onChange={(e) => updateConfig('dataSelector', e.target.value)}
               placeholder="e.g. node-abc.text"
             />
           </Field>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <div className="text-[11px] text-[var(--text-3)]">
             Leave data selector empty to save the full workflow output.
           </div>
         </>
@@ -344,7 +344,7 @@ export function renderConfigFields({
         <>
           <Field label="Label">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.label as string) ?? ''}
               onChange={(e) => updateConfig('label', e.target.value)}
               placeholder="e.g. My saved result"
@@ -352,13 +352,13 @@ export function renderConfigFields({
           </Field>
           <Field label="Data selector (optional)">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.dataSelector as string) ?? ''}
               onChange={(e) => updateConfig('dataSelector', e.target.value)}
               placeholder="e.g. node-abc.text"
             />
           </Field>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <div className="text-[11px] text-[var(--text-3)]">
             Saves to the workflow results collection. Leave selector empty to save full output.
           </div>
         </>
@@ -371,7 +371,7 @@ export function renderConfigFields({
         <>
           <Field label="Skill">
             <select
-              className="orch-select"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               value={(nodeConfig?.skillId as string) ?? ''}
               onChange={(e) => updateConfig('skillId', e.target.value)}
             >
@@ -384,14 +384,14 @@ export function renderConfigFields({
             </select>
           </Field>
           {selectedSkillDef?.endpoint && (
-            <div style={{ fontSize: 11, color: 'var(--text-3)', wordBreak: 'break-all' }}>
-              URL template: <span style={{ fontFamily: "'JetBrains Mono', monospace" }}>{selectedSkillDef.endpoint}</span>
+            <div className="break-all text-[11px] text-[var(--text-3)]">
+              URL template: <span className="font-mono">{selectedSkillDef.endpoint}</span>
             </div>
           )}
           <Field label="Input (JSON for URL placeholders + POST body)">
             <textarea
               key={`${selectedNode?.id}-${String(nodeConfig?.skillId ?? '')}`}
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
               rows={8}
               defaultValue={JSON.stringify((nodeConfig?.input as Record<string, unknown>) ?? {}, null, 2)}
               onChange={(e) => {
@@ -402,7 +402,6 @@ export function renderConfigFields({
                   /* wait for valid JSON */
                 }
               }}
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
             />
           </Field>
         </>
@@ -413,7 +412,7 @@ export function renderConfigFields({
       return (
         <Field label="Cron expression">
           <input
-            className="orch-input"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             value={(nodeConfig?.cron as string) ?? ''}
             onChange={(e) => updateConfig('cron', e.target.value)}
             placeholder="e.g. 0 6 * * *"
@@ -429,14 +428,14 @@ export function renderConfigFields({
         <>
           <Field label="Condition (JS expression)">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={3}
               value={(nodeConfig?.condition as string) ?? ''}
               onChange={(e) => updateConfig('condition', e.target.value)}
               placeholder="e.g. output.text.length > 100"
             />
           </Field>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <div className="text-[11px] text-[var(--text-3)]">
             Use {'{{'}nodeId.field{'}}'} to reference upstream outputs. If true, follows the first output; otherwise the second.
           </div>
         </>
@@ -448,19 +447,18 @@ export function renderConfigFields({
         <>
           <Field label="Iterable (JSON array)">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
               rows={3}
               value={JSON.stringify((nodeConfig?.iterable as unknown[]) ?? [], null, 2)}
               onChange={(e) => {
                 try { updateConfig('iterable', JSON.parse(e.target.value || '[]')); } catch {/* ignore */}
               }}
               placeholder='["item1", "item2", "item3"]'
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
             />
           </Field>
           <Field label="Max iterations">
             <input
-              className="orch-input"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               type="number"
               min={1}
               max={1000}
@@ -477,15 +475,14 @@ export function renderConfigFields({
         <>
           <Field label="Transform expression (JS)">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
               rows={4}
               value={(nodeConfig?.expression as string) ?? ''}
               onChange={(e) => updateConfig('expression', e.target.value)}
               placeholder="e.g. (input) => ({ result: input.toUpperCase() })"
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
             />
           </Field>
-          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+          <div className="text-[11px] text-[var(--text-3)]">
             Receives upstream data as `input` parameter. Return transformed data.
           </div>
         </>
@@ -496,7 +493,7 @@ export function renderConfigFields({
       return (
         <>
           <Field label="Merge strategy">
-            <select className="orch-select" value={(nodeConfig?.strategy as string) ?? 'concat'} onChange={(e) => updateConfig('strategy', e.target.value)}>
+            <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.strategy as string) ?? 'concat'} onChange={(e) => updateConfig('strategy', e.target.value)}>
               <option value="concat">Concatenate</option>
               <option value="merge">Deep merge</option>
               <option value="first">Use first</option>
@@ -511,14 +508,14 @@ export function renderConfigFields({
       return (
         <>
           <Field label="To">
-            <input className="orch-input" value={(nodeConfig?.to as string) ?? ''} onChange={(e) => updateConfig('to', e.target.value)} placeholder="user@example.com" />
+            <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.to as string) ?? ''} onChange={(e) => updateConfig('to', e.target.value)} placeholder="user@example.com" />
           </Field>
           <Field label="Subject">
-            <input className="orch-input" value={(nodeConfig?.subject as string) ?? ''} onChange={(e) => updateConfig('subject', e.target.value)} placeholder="Workflow result" />
+            <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.subject as string) ?? ''} onChange={(e) => updateConfig('subject', e.target.value)} placeholder="Workflow result" />
           </Field>
           <Field label="Body template">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
               rows={4}
               value={(nodeConfig?.body as string) ?? ''}
               onChange={(e) => updateConfig('body', e.target.value)}
@@ -533,7 +530,7 @@ export function renderConfigFields({
       return (
         <Field label="Comment text">
           <textarea
-            className="orch-textarea"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
             rows={4}
             value={(nodeConfig?.text as string) ?? ''}
             onChange={(e) => updateConfig('text', e.target.value)}
@@ -547,20 +544,19 @@ export function renderConfigFields({
       return (
         <>
           <Field label="Workflow">
-            <select className="orch-select" value={(nodeConfig?.workflowId as string) ?? ''} onChange={(e) => updateConfig('workflowId', e.target.value)}>
+            <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.workflowId as string) ?? ''} onChange={(e) => updateConfig('workflowId', e.target.value)}>
               <option value="">Select workflowâ€¦</option>
               {allWorkflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </Field>
           <Field label="Input mapping (JSON)">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
               rows={3}
               value={JSON.stringify((nodeConfig?.inputMapping as Record<string, unknown>) ?? {}, null, 2)}
               onChange={(e) => {
                 try { updateConfig('inputMapping', JSON.parse(e.target.value || '{}')); } catch {/* ignore */}
               }}
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
             />
           </Field>
         </>
@@ -572,10 +568,10 @@ export function renderConfigFields({
       return (
         <>
           <Field label="URL">
-            <input className="orch-input" value={(nodeConfig?.url as string) ?? ''} onChange={(e) => updateConfig('url', e.target.value)} placeholder="https://api.example.com/data" />
+            <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(nodeConfig?.url as string) ?? ''} onChange={(e) => updateConfig('url', e.target.value)} placeholder="https://api.example.com/data" />
           </Field>
           <Field label="Method">
-            <select className="orch-select" value={method} onChange={(e) => updateConfig('method', e.target.value)}>
+            <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={method} onChange={(e) => updateConfig('method', e.target.value)}>
               <option value="GET">GET</option>
               <option value="POST">POST</option>
               <option value="PUT">PUT</option>
@@ -585,25 +581,23 @@ export function renderConfigFields({
           {method !== 'GET' && (
             <Field label="Body (JSON)">
               <textarea
-                className="orch-textarea"
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
                 rows={4}
                 value={JSON.stringify((nodeConfig?.body as Record<string, unknown>) ?? {}, null, 2)}
                 onChange={(e) => {
                   try { updateConfig('body', JSON.parse(e.target.value || '{}')); } catch {/* ignore */}
                 }}
-                style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
               />
             </Field>
           )}
           <Field label="Headers (JSON)">
             <textarea
-              className="orch-textarea"
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
               rows={3}
               value={JSON.stringify((nodeConfig?.headers as Record<string, string>) ?? {}, null, 2)}
               onChange={(e) => {
                 try { updateConfig('headers', JSON.parse(e.target.value || '{}')); } catch {/* ignore */}
               }}
-              style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
             />
           </Field>
         </>
@@ -621,17 +615,16 @@ export function renderConfigFields({
             const val = nodeConfig[key];
             return (
               <Field key={key} label={key}>
-                <div style={{ display: 'flex', gap: 4 }}>
+                <div className="flex gap-1">
                   <input
-                    className="orch-input"
+                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                     value={String(val ?? '')}
                     onChange={(e) => updateConfig(key, e.target.value)}
                   />
                   <button
-                    className="orch-icon-btn"
+                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] shrink-0 text-sm text-[var(--text-3)]"
                     title={`Remove ${key}`}
                     onClick={() => removeConfigKey(key)}
-                    style={{ flexShrink: 0, fontSize: 14, color: 'var(--text-3)' }}
                   >
                     âœ•
                   </button>
@@ -646,7 +639,7 @@ export function renderConfigFields({
     return (
       <Field label="Config (JSON)">
         <textarea
-          className="orch-textarea"
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
           rows={4}
           value={JSON.stringify(nodeConfig ?? {}, null, 2)}
           onChange={(e) => {
@@ -664,7 +657,6 @@ export function renderConfigFields({
               }
             } catch { /* invalid JSON - don't update */ }
           }}
-          style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
         />
       </Field>
     );
