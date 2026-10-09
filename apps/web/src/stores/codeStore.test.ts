@@ -1,18 +1,27 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { useCodeStore } from './codeStore';
+import { apiFail, apiOk, http, server, installMsw } from '@/test/msw';
 
-const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
-
-const okJson = (data: unknown) => ({
-  ok: true,
-  status: 200,
-  json: async () => ({ success: true, data }),
-});
+/**
+ * The store reaches `/api/code/*` through `api()`, so the endpoints are stubbed at the
+ * wire with MSW: the store runs its real request/parse path, and a call to an endpoint no
+ * handler covers fails the test instead of passing quietly.
+ *
+ * The previous version assigned duck-typed objects (`{ ok, status, json }`) to
+ * `global.fetch`; those were not `Response`s, so nothing below the store was exercised.
+ */
+installMsw(
+  http.get('/api/code/root', () => apiOk({ root: '/tmp/workspace' })),
+  http.get('/api/code/files', () =>
+    apiOk([{ name: 'main.ts', path: 'main.ts', type: 'file', size: 12 }]),
+  ),
+  http.get('/api/code/file', () => apiOk({ name: 'a.ts', content: 'hello' })),
+  http.post('/api/code/file', () => apiOk({ ok: true, path: 'a.ts' })),
+  http.delete('/api/code/file', () => apiOk({ ok: true })),
+);
 
 describe('useCodeStore (code)', () => {
   beforeEach(() => {
-    mockFetch.mockReset();
     useCodeStore.setState({
       connected: false,
       root: null,
@@ -26,14 +35,6 @@ describe('useCodeStore (code)', () => {
   });
 
   it('loadWorkspace fetches root and the cwd file listing', async () => {
-    mockFetch.mockImplementation(async (path: string) => {
-      if (path === '/api/code/root') return okJson({ root: '/tmp/workspace' });
-      if (String(path).startsWith('/api/code/files?path=')) {
-        return okJson([{ name: 'main.ts', path: 'main.ts', type: 'file', size: 12 }]);
-      }
-      return okJson(null);
-    });
-
     await useCodeStore.getState().loadWorkspace();
 
     const s = useCodeStore.getState();
@@ -47,8 +48,6 @@ describe('useCodeStore (code)', () => {
   });
 
   it('openFile dedupes an already-open buffer', async () => {
-    mockFetch.mockResolvedValue(okJson({ name: 'a.ts', content: 'hello' }));
-
     await useCodeStore.getState().openFile('a.ts');
     expect(useCodeStore.getState().buffers).toHaveLength(1);
     const firstId = useCodeStore.getState().buffers[0]?.id;
@@ -60,24 +59,17 @@ describe('useCodeStore (code)', () => {
   });
 
   it('updateBuffer marks dirty and saveBuffer clears it', async () => {
-    mockFetch.mockResolvedValue(okJson({ name: 'a.ts', content: 'hello' }));
     await useCodeStore.getState().openFile('a.ts');
     const id = useCodeStore.getState().buffers[0]!.id;
 
     useCodeStore.getState().updateBuffer(id, 'hello world');
     expect(useCodeStore.getState().buffers[0]!.modified).toBe(true);
 
-    mockFetch.mockResolvedValue(okJson({ ok: true, path: 'a.ts' }));
     await useCodeStore.getState().saveBuffer(id);
     expect(useCodeStore.getState().buffers[0]!.modified).toBe(false);
-    expect(mockFetch).toHaveBeenCalledWith(
-      '/api/code/file',
-      expect.objectContaining({ method: 'POST' })
-    );
   });
 
   it('deleteFile removes the buffer and refreshes the cwd listing', async () => {
-    mockFetch.mockResolvedValue(okJson({ name: 'a.ts', content: '' }));
     await useCodeStore.getState().openFile('a.ts');
     const id = useCodeStore.getState().buffers[0]!.id;
     useCodeStore.getState().setActiveBuffer(id);
@@ -87,6 +79,14 @@ describe('useCodeStore (code)', () => {
     const s = useCodeStore.getState();
     expect(s.buffers).toHaveLength(0);
     expect(s.activeBufferId).toBeNull();
-    expect(mockFetch).toHaveBeenCalledWith('/api/code/file?path=a.ts', expect.objectContaining({ method: 'DELETE' }));
+  });
+
+  it('surfaces a failed request instead of throwing', async () => {
+    server.use(http.get('/api/code/root', () => apiFail('workspace unavailable', 500)));
+
+    await useCodeStore.getState().loadWorkspace();
+
+    expect(useCodeStore.getState().connected).toBe(false);
+    expect(useCodeStore.getState().lastError).toBe('workspace unavailable');
   });
 });

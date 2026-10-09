@@ -1,22 +1,55 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ApiError, api } from './api';
+import { apiFail, apiOk, http, server, installMsw } from '@/test/msw';
+
+/**
+ * `api()` is the envelope decoder, so these run against the real wire contract: a
+ * handler returns exactly what the server returns, and the client parses it for real.
+ */
+installMsw();
 
 describe('api', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('unwraps successful API responses', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data: { ok: true } }))));
+    server.use(http.get('/api/example', () => apiOk({ ok: true })));
+
     await expect(api('/api/example')).resolves.toEqual({ ok: true });
   });
 
   it('throws ApiError for failed API responses', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ success: false, error: 'nope' }), { status: 400 }))
+    server.use(http.get('/api/example', () => apiFail('nope', 400)));
+
+    await expect(api('/api/example')).rejects.toMatchObject<ApiError>({
+      name: 'ApiError',
+      message: 'nope',
+      status: 400,
+    });
+  });
+
+  it('throws on a 200 that still carries a failure envelope', async () => {
+    server.use(http.get('/api/example', () => apiFail('not allowed', 200)));
+
+    await expect(api('/api/example')).rejects.toMatchObject<ApiError>({
+      message: 'not allowed',
+      status: 200,
+    });
+  });
+
+  it('sends the request through the given init', async () => {
+    let method = '';
+    let body = '';
+    server.use(
+      http.post('/api/example', async ({ request }) => {
+        method = request.method;
+        body = await request.text();
+        return apiOk({ created: true });
+      }),
     );
 
-    await expect(api('/api/example')).rejects.toMatchObject<ApiError>({ name: 'ApiError', message: 'nope', status: 400 });
+    await expect(api('/api/example', { method: 'POST', body: JSON.stringify({ a: 1 }) })).resolves.toEqual({
+      created: true,
+    });
+    expect(method).toBe('POST');
+    expect(body).toBe('{"a":1}');
   });
 });
+
