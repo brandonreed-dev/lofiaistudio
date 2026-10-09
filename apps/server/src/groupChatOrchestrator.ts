@@ -9,6 +9,7 @@ import type {
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
 import { chunkTextForStream } from './agentTools/utils.js';
+import { selfOrigin } from './services/selfOrigin.js';
 import {
   MAX_JUDGE_PARSE_FAILURES,
   buildJudgeDecisionPrompt,
@@ -499,7 +500,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           skills,
           workflows,
           agent: fullAgent,
-          apiBaseUrl: process.env.LOFIAI_API_SELF_ORIGIN ?? 'http://127.0.0.1:3001',
+          apiBaseUrl: selfOrigin(),
           onToken: (token: string) => {
             this.emitToken(agent, messageId, token);
           },

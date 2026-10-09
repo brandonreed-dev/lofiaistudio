@@ -1,6 +1,7 @@
 import { dbOperations } from '../db/index.js';
 import type { TaskSchedule } from '@lofiaistudio/shared';
 import { computeNextRunAt } from './cronParser.js';
+import { selfOrigin } from '../services/selfOrigin.js';
 
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
@@ -16,7 +17,7 @@ export function startTaskScheduler(port: string | number) {
       });
 
       try {
-        await fetch(`http://127.0.0.1:${port}/api/tasks/${task.id}/run`, {
+        await fetch(`${selfOrigin(port)}/api/tasks/${task.id}/run`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ input: { scheduled: true } }),

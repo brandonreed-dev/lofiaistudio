@@ -3,6 +3,7 @@ import { OllamaAdapter } from '../adapters/ollama.js';
 import { dbOperations } from '../db/index.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type { Agent, ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+import { selfOrigin } from '../services/selfOrigin.js';
 
 /**
  * Minimal contract `handleChatMessage` needs from a runtime.
@@ -48,7 +49,7 @@ export async function handleChatMessage(
     ? [{ role: 'system' as const, content: systemPrompt, id: 'system', timestamp: new Date() }, ...messages]
     : messages;
 
-  const apiBaseUrl = process.env.LOFIAI_API_SELF_ORIGIN ?? `http://127.0.0.1:${port}`;
+  const apiBaseUrl = selfOrigin(port);
   const agentIdStr = typeof agentId === 'string' ? agentId : undefined;
   const agent = agentIdStr ? dbOperations.getCollection<Agent>('agents').find((a) => a.id === agentIdStr) : undefined;
   const skills = loadEnabledAgentSkills(agentIdStr);

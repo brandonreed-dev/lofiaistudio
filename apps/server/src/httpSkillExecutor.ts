@@ -1,4 +1,5 @@
 import type { Skill } from '@lofiaistudio/shared';
+import { selfOrigin } from './services/selfOrigin.js';
 // runtime helpers from shared are imported dynamically inside the function to avoid top-level module resolution during tests
 
 const EXTERNAL_HTTP_USER_AGENT = 'LoFiAIStudio/1.0 (+https://github.com/lofiaistudio)';
@@ -8,8 +9,7 @@ export function resolveSkillFetchUrl(maybeRelative: string): string {
   const t = maybeRelative.trim();
   if (/^https?:\/\//i.test(t)) return t;
   if (t.startsWith('/')) {
-    const origin = process.env.LOFIAI_API_SELF_ORIGIN ?? `http://127.0.0.1:${process.env.PORT ?? 3001}`;
-    return `${origin.replace(/\/$/, '')}${t}`;
+    return `${selfOrigin()}${t}`;
   }
   return t;
 }
