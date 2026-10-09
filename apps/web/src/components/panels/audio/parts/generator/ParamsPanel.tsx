@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useAudioStore } from '@/stores/audioStore';
-import { useModelStore } from '@/stores';
+import { useProviders } from '@/lib/queries/providers';
 import { ProviderSelect } from '../../../shared/ProviderSelect';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
 import { AudioTemplateSaveDialog } from '../templates/AudioTemplateSaveDialog';
@@ -38,7 +38,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   const setSttProvider = useAudioStore((s) => s.setSttProvider);
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
   const setTtsProvider = useAudioStore((s) => s.setTtsProvider);
-  const providers = useModelStore((s) => s.providers);
+  const { data: providers = [] } = useProviders('audio');
   const savedConfigs = useAudioStore((s) => s.savedConfigs);
   const loadConfigIntoGenerator = useAudioStore((s) => s.loadConfigIntoGenerator);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');

@@ -3,6 +3,7 @@ import { Save } from 'lucide-react';
 import { Field } from '../../../ui/field.js';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
+import { useProviders } from '@/lib/queries/providers';
 import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId, type TextGenerationParams } from '@lofiaistudio/shared';
 import { textParamSchema, type TextParamField } from './textRuntimeParams.js';
 import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types.js';
@@ -104,9 +105,7 @@ export function TextParamsPanel() {
   const textModels = useModelStore((s) => s.models.text);
 
   // Provider directory + selection (chosen before the model).
-  const providers = useModelStore((s) => s.providers);
-  const providersLoading = useModelStore((s) => s.providersLoading);
-  const fetchProviders = useModelStore((s) => s.fetchProviders);
+  const { data: providers = [], isLoading: providersLoading } = useProviders('text');
   const selectedProvider = useModelStore((s) => s.selectedProvider.text);
   const setSelectedProvider = useModelStore((s) => s.setSelectedProvider);
   const cloudModels = useModelStore((s) => s.cloudModels);
@@ -116,10 +115,6 @@ export function TextParamsPanel() {
 
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-
-  useEffect(() => {
-    void fetchProviders('text');
-  }, [fetchProviders]);
 
   const localProviders = useMemo(() => providers.filter((p) => p.kind === 'local'), [providers]);
   const cloudProviders = useMemo(() => providers.filter((p) => p.kind === 'cloud'), [providers]);

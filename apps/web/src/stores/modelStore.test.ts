@@ -28,8 +28,6 @@ describe('modelStore (models used by chat and other panels)', () => {
       models: { text: [], image: [], audio: [], video: [], '3d': [] },
       selectedModel: { text: null, image: null, audio: null, video: null, '3d': null },
       selectedProvider: { text: null, image: null, audio: null, video: null, '3d': null },
-      providers: [],
-      providersLoading: false,
       cloudModels: {},
       cloudModelsDegraded: {},
       cloudModelsLoading: null,

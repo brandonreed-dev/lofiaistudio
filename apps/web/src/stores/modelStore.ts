@@ -8,7 +8,6 @@ import type {
   StartDownloadRequest,
   CloudCatalogModel,
   CloudModelCatalogResponse,
-  ProviderDescriptor,
   ProviderId,
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
@@ -43,11 +42,8 @@ interface ModelState {
   fetchModels: (modality: Modality) => Promise<void>;
 
   // ── Providers (local runtime adapters + cloud providers) ──────────────
-  /** Providers with a key configured *or* a local adapter registered. */
-  providers: ProviderDescriptor[];
-  providersLoading: boolean;
-  /** Fetches the provider directory for one modality (`GET /api/providers`). */
-  fetchProviders: (modality: Modality) => Promise<void>;
+  // The provider directory is server state: see `lib/queries/providers.ts`, which keys
+  // it per modality. One shared array let the audio and chat panels clobber each other.
   /** The provider chosen *before* the model, per modality. */
   selectedProvider: Record<Modality, ProviderId | null>;
   setSelectedProvider: (modality: Modality, provider: ProviderId | null) => void;
@@ -174,22 +170,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
   setIsLoading: (loading) => set({ isLoading: loading }),
 
   // ── Providers ────────────────────────────────────────────────────────
-  providers: [],
-  providersLoading: false,
   selectedProvider: readJsonStorage<Record<Modality, ProviderId | null>>(
     STORAGE_KEYS.chat.selectedProvider,
     EMPTY_PROVIDER_SELECTION
   ),
-
-  fetchProviders: async (modality) => {
-    set({ providersLoading: true });
-    try {
-      const providers = await api<ProviderDescriptor[]>(`/api/providers?modality=${modality}`);
-      set({ providers, providersLoading: false });
-    } catch {
-      set({ providersLoading: false });
-    }
-  },
 
   setSelectedProvider: (modality, provider) => set((state) => {
     const selectedProvider = { ...state.selectedProvider, [modality]: provider };

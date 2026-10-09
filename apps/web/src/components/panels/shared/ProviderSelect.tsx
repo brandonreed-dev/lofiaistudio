@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Field } from '@/components/ui/field';
 import { useModelStore } from '@/stores';
+import { useProviders } from '@/lib/queries/providers';
 import { RUNTIME_LABELS, type Modality, type ProviderId, type RuntimeType } from '@lofiaistudio/shared';
 
 /**
@@ -32,13 +33,8 @@ export function ProviderSelect({
   label = 'Provider',
   only,
 }: ProviderSelectProps) {
-  const providers = useModelStore((s) => s.providers);
-  const providersLoading = useModelStore((s) => s.providersLoading);
-  const fetchProviders = useModelStore((s) => s.fetchProviders);
-
-  useEffect(() => {
-    void fetchProviders(modality);
-  }, [fetchProviders, modality]);
+  // Server state: fetched and cached per modality by the query itself.
+  const { data: providers = [], isLoading: providersLoading } = useProviders(modality);
 
   const options = useMemo(
     () =>
