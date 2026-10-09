@@ -8,8 +8,8 @@ export function ProjectsPanel() {
 
 
   const {
-    activity, projects, integrations, users, openDrawer, loadAll,
-    loadFilteredActivity, exportFilteredActivity, updateEntity, deleteEntity,
+    projects, integrations, users, openDrawer, loadAll,
+    updateEntity, deleteEntity,
     pushToast, agents, workflows, isLoading, error: orchestrationError,
   } = useOrchestrationStore();
 

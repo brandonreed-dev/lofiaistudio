@@ -1,0 +1,47 @@
+import { useQuery } from '@tanstack/react-query';
+import type { ActivityEvent, DashboardSummary } from '@lofiaistudio/shared';
+import { api } from '@/lib/api';
+
+/**
+ * Dashboard aggregates and the activity log — server state, so they live in the query
+ * cache rather than in `orchestrationStore`.
+ *
+ * Both used to be loaded by the store's `loadAll()` (nine requests in one Promise.all,
+ * including the collections that are still the store's business) and, for the dashboard,
+ * by a second `loadSummary()` that re-fetched the same three endpoints. Each view now
+ * asks for what it renders, and the activity filters are part of the cache key, so
+ * changing a filter is a new query rather than a full reload of unrelated data.
+ */
+
+export const orchestrationKeys = {
+  /** `params` is folded into the key, so each filter combination caches separately. */
+  activity: (search: string) => ['activity', search] as const,
+  summary: ['dashboard-summary'] as const,
+};
+
+/** Serialise activity filters the way the endpoint expects (empty values dropped). */
+export function activitySearch(params: Record<string, string | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) query.set(key, value);
+  }
+  return query.toString();
+}
+
+/** The activity log (`GET /api/activity`), optionally filtered. */
+export function useActivity(params: Record<string, string | undefined> = {}) {
+  const search = activitySearch(params);
+
+  return useQuery({
+    queryKey: orchestrationKeys.activity(search),
+    queryFn: () => api<ActivityEvent[]>(`/api/activity${search ? `?${search}` : ''}`),
+  });
+}
+
+/** Dashboard counts, recent runs and recent activity (`GET /api/dashboard/summary`). */
+export function useDashboardSummary() {
+  return useQuery({
+    queryKey: orchestrationKeys.summary,
+    queryFn: () => api<DashboardSummary>('/api/dashboard/summary'),
+  });
+}

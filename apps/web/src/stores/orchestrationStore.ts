@@ -1,8 +1,6 @@
 import { create } from 'zustand';
 import type {
-  ActivityEvent,
   Agent,
-  DashboardSummary,
   Integration,
   Project,
   Skill,
@@ -12,7 +10,6 @@ import type {
   WorkflowRun,
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
-import { exportFilteredActivity as exportActivityToDownload } from '@/lib/services/activityExport';
 import { createOrchestrationUiSlice, type DrawerKind, type OrchestrationUiSlice, type Toast } from './orchestrationUi';
 
 // Re-exported for backward compatibility with existing `@/stores/orchestrationStore` imports
@@ -46,15 +43,10 @@ interface OrchestrationState extends OrchestrationUiSlice {
   projects: Project[];
   integrations: Integration[];
   users: User[];
-  activity: ActivityEvent[];
-  summary: DashboardSummary | null;
   isLoading: boolean;
   error: string | null;
 
   loadAll: () => Promise<void>;
-  loadSummary: () => Promise<void>;
-  loadFilteredActivity: (params: Record<string, string | undefined>) => Promise<ActivityEvent[]>;
-  exportFilteredActivity: (params: Record<string, string | undefined>, format: 'csv' | 'json') => Promise<void>;
   loadCollection: <K extends CollectionName>(collection: K) => Promise<EntityMap[K][]>;
   createEntity: <K extends CollectionName>(collection: K, payload: Partial<EntityMap[K]>) => Promise<EntityMap[K]>;
   updateEntity: <K extends CollectionName>(
@@ -82,31 +74,11 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => {
     projects: [],
     integrations: [],
     users: [],
-    activity: [],
-    summary: null,
     isLoading: false,
     error: null,
 
     // UI state + actions via the shared slice
     ...uiSlice,
-
-    loadFilteredActivity: async (params) => {
-      set({ isLoading: true, error: null });
-      try {
-        const query = new URLSearchParams();
-        Object.entries(params).forEach(([key, value]) => {
-          if (value) query.set(key, value);
-        });
-        const activity = await api<ActivityEvent[]>(`/api/activity?${query.toString()}`);
-        set({ activity, isLoading: false });
-        return activity;
-      } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to load activity', isLoading: false });
-        return [];
-      }
-    },
-
-    exportFilteredActivity: (params, format) => exportActivityToDownload(params, format),
 
   loadAll: async () => {
     set({ isLoading: true, error: null });
@@ -119,8 +91,6 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => {
         tasks,
         projects,
         integrations,
-        activity,
-        summary,
       ] = await Promise.all([
         api<Agent[]>('/api/agents'),
         api<Workflow[]>('/api/workflows'),
@@ -129,8 +99,6 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => {
         api<TaskSchedule[]>('/api/tasks'),
         api<Project[]>('/api/projects'),
         api<Integration[]>('/api/integrations'),
-        api<ActivityEvent[]>('/api/activity'),
-        api<DashboardSummary>('/api/dashboard/summary'),
       ]);
       let users: User[] = [];
       try {
@@ -147,22 +115,11 @@ export const useOrchestrationStore = create<OrchestrationState>((set, get) => {
         projects,
         integrations,
         users,
-        activity,
-        summary,
         isLoading: false,
       });
     } catch (error) {
       set({ error: error instanceof Error ? error.message : 'Failed to load orchestration data', isLoading: false });
     }
-  },
-
-  loadSummary: async () => {
-    const [summary, activity, workflowRuns] = await Promise.all([
-      api<DashboardSummary>('/api/dashboard/summary'),
-      api<ActivityEvent[]>('/api/activity'),
-      api<WorkflowRun[]>('/api/workflow-runs'),
-    ]);
-    set({ summary, activity, workflowRuns });
   },
 
   loadCollection: async (collection) => {

@@ -1,8 +1,9 @@
 import { EmptyState, relativeTime } from '@/components/ui/feedback';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppStore } from '@/stores';
 import { useConnectRuntimes, useRuntimes } from '@/lib/queries/runtimes';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useDashboardSummary } from '@/lib/queries/orchestration';
 import {
   Activity,
   AlertTriangle,
@@ -33,11 +34,8 @@ export function DashboardPanel() {
   const navigate = useNavigate();
   const { data: runtimes = [] } = useRuntimes();
   const { mutate: connectRuntimes } = useConnectRuntimes();
-  const { summary, loadSummary, openDrawer, runWorkflow } = useOrchestrationStore();
-
-  useEffect(() => {
-    loadSummary();
-  }, [loadSummary]);
+  const { openDrawer, runWorkflow } = useOrchestrationStore();
+  const { data: summary, refetch: refreshSummary } = useDashboardSummary();
 
   const recentRuns = summary?.recentRuns ?? [];
   const activity = summary?.activity ?? [];
@@ -92,7 +90,7 @@ export function DashboardPanel() {
             className="orch-btn sm"
             onClick={() => {
               connectRuntimes();
-              loadSummary();
+              void refreshSummary();
             }}
           >
             <RefreshCw />

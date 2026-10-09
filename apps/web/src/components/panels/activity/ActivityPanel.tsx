@@ -1,8 +1,10 @@
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Activity, List as ListIcon, } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useActivity } from '@/lib/queries/orchestration';
+import { exportFilteredActivity as exportActivity } from '@/lib/services/activityExport';
 
 export function ActivityPanel() {
   const [search, setSearch] = useState('');
@@ -12,10 +14,12 @@ export function ActivityPanel() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
     const {
-      activity, projects, integrations, users, openDrawer, loadAll,
-      loadFilteredActivity, exportFilteredActivity, updateEntity, deleteEntity,
+      projects, integrations, users, openDrawer, loadAll,
+      updateEntity, deleteEntity,
       pushToast, agents, workflows, isLoading, error: orchestrationError,
     } = useOrchestrationStore();
+  // Only the loading gate needs an unfiltered list; the content fetches its own.
+  const { data: activity = [] } = useActivity();
 
   const loading = isLoading && activity.length === 0;
 
@@ -41,8 +45,8 @@ function ActivityPanelContent() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
     const {
-      activity, projects, integrations, users, openDrawer, loadAll,
-      loadFilteredActivity, exportFilteredActivity, updateEntity, deleteEntity,
+      projects, integrations, users, openDrawer, loadAll,
+      updateEntity, deleteEntity,
       pushToast, agents, workflows, isLoading, error: orchestrationError,
     } = useOrchestrationStore();
 
@@ -79,18 +83,26 @@ function getTimeRangeMs(range: TimeRange): number {
   const [selectedEnvironment, setSelectedEnvironment] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // The filters are the query key, so changing one is a new query rather than a reload
+  // of everything the panel happens to share a store with.
+  const activityParams = useMemo(
+    () => ({
+      from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(),
+      projectId: selectedProject === 'all' ? undefined : selectedProject,
+      environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment,
+      q: searchQuery || undefined,
+      types: selectedTypes.length ? selectedTypes.join(',') : undefined,
+      limit: '500',
+    }),
+    [timeRange, selectedProject, selectedEnvironment, searchQuery, selectedTypes],
+  );
+  const { data: activity = [] } = useActivity(activityParams);
+
   const filteredActivity = useMemo(() => {
     if (!selectedTypes.length) return activity;
     const allowed = new Set(selectedTypes);
     return activity.filter((event: ActivityEvent) => allowed.has(event.type));
   }, [activity, selectedTypes]);
-
-  useEffect(() => {
-    const from = new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString();
-    loadFilteredActivity({ from, projectId: selectedProject === 'all' ? undefined : selectedProject, environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment, q: searchQuery || undefined, types: selectedTypes.length ? selectedTypes.join(',') : undefined, limit: '500' });
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ timeRange, selectedProject, selectedEnvironment, searchQuery, selectedTypes, loadFilteredActivity]);
 
 const COMPANY_COLORS: Record<string, string> = {
   'resource.sync.completed': '#8884d8',
@@ -153,8 +165,8 @@ const COMPANY_COLORS: Record<string, string> = {
                 <option value="environment.staging">Staging</option>
                 <option value="environment.prod">Production</option>
               </select>
-              <button className="orch-btn xs" onClick={() => exportFilteredActivity({ from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(), projectId: selectedProject === 'all' ? undefined : selectedProject, environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment, q: searchQuery || undefined, limit: '1000' }, 'csv')}>Export CSV</button>
-              <button className="orch-btn xs" onClick={() => exportFilteredActivity({ from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(), projectId: selectedProject === 'all' ? undefined : selectedProject, environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment, q: searchQuery || undefined, limit: '1000' }, 'json')}>Export JSON</button>
+              <button className="orch-btn xs" onClick={() => exportActivity({ from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(), projectId: selectedProject === 'all' ? undefined : selectedProject, environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment, q: searchQuery || undefined, limit: '1000' }, 'csv')}>Export CSV</button>
+              <button className="orch-btn xs" onClick={() => exportActivity({ from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(), projectId: selectedProject === 'all' ? undefined : selectedProject, environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment, q: searchQuery || undefined, limit: '1000' }, 'json')}>Export JSON</button>
             </div>
           </div>
           <div className="orch-card-body" style={{ padding: '20px' }}>
