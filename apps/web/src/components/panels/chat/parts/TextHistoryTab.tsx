@@ -113,27 +113,27 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
   }, [hydrateFromServer]);
 
   return (
-    <div className="orch-card">
-      <div className="orch-card-header">
-        <div className="orch-card-title">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
           <MessageSquare size={14} />Chat History
         </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button className="orch-btn xs" onClick={() => setShowFolderManager((prev: boolean) => !prev)}>
+        <div className="flex items-center gap-1.5">
+          <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowFolderManager((prev: boolean) => !prev)}>
             {showFolderManager ? 'Hide Folders' : 'Folders'}
           </button>
-          <button className="orch-btn xs" onClick={handleExportJson}>
+          <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={handleExportJson}>
             Export JSON
           </button>
-          <label className="orch-btn xs" style={{ cursor: 'pointer' }}>
+          <label className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors cursor-pointer">
             Import JSON
-            <input type="file" accept=".json" style={{ display: 'none' }} onChange={(e) => {
+            <input type="file" accept=".json" className="hidden" onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) void handleImportJson(file);
               e.target.value = '';
             }} />
           </label>
-          <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+          <span className="text-xs text-[var(--text-2)]">
             {sessionCount} session{sessionCount !== 1 ? 's' : ''}
           </span>
         </div>
@@ -144,9 +144,9 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
           onClose={() => setShowFolderManager(false)}
           onRefresh={refreshHistory}
         />
-      )}      <div className="orch-history-card">
+      )}      <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
         {sessionEntries.length === 0 && (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-2)' }}>
+          <div className="p-8 text-center text-[var(--text-2)]">
             No chat sessions yet. Start a new chat to begin.
           </div>
         )}
@@ -164,24 +164,23 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
 
           return (
             <div
-              className={`orch-row${isCurrent ? ' active' : ''}`}
+              className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${isCurrent ? ' bg-[var(--bg-2)]' : ''}`}
               key={sessionId}
-              style={{ cursor: 'pointer' }}
               onClick={() => {
                 if (isEditing) return;
                 setCurrentSession(sessionId);
                 onOpenChat();
               }}
             >
-              <div className="orch-row-icon">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
                 <MessageSquare size={14} />
               </div>
-              <div className="orch-row-main">
+              <div className="min-w-0 flex-1">
                 {isEditing ? (
-                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', width: '100%' }}
+                  <div className="flex w-full items-center gap-1"
                        onClick={(e) => e.stopPropagation()}>
                     <input
-                      className="orch-input"
+                      className="w-full flex-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-1.5 py-[3px] text-xs text-[var(--text-0)] outline-none transition-colors"
                       value={editSessionName}
                       onChange={(e) => setEditSessionName(e.target.value)}
                       onBlur={() => handleSaveRename(sessionId)}
@@ -190,16 +189,15 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                         if (e.key === 'Escape') { setEditingSessionId(null); setEditSessionName(''); }
                       }}
                       autoFocus
-                      style={{ fontSize: 12, padding: '3px 6px', flex: 1 }}
                     />
                   </div>
                 ) : (
                   <>
-                    <div className="orch-row-title">
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                       {sessionId.slice(0, 8)}
-                      {isCurrent && <span className="orch-chip green" style={{ marginLeft: 6 }}>current</span>}
+                      {isCurrent && <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)] ml-1.5">current</span>}
                     </div>
-                    <div className="orch-row-sub">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
                       {msgCount} message{msgCount !== 1 ? 's' : ''}
                       {timeStr && <span> · {timeStr}</span>}
                       {preview && <span> · {preview}</span>}
@@ -208,9 +206,9 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                 )}
               </div>
               {!isEditing && (
-                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                <div className="flex items-center gap-1">
                   <button
-                    className="orch-btn xs"
+                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleStartRename(sessionId, sessionId.slice(0, 8));
@@ -221,7 +219,7 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                   </button>
                   {msgCount > 0 && (
                     <button
-                      className="orch-btn xs"
+                      className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleBranchSession(sessionId);
@@ -232,7 +230,7 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                     </button>
                   )}
                   <button
-                    className="orch-btn xs"
+                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleSelectSession(sessionId);

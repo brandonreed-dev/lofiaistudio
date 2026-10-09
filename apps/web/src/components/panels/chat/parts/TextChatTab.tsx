@@ -238,36 +238,33 @@ export function TextChatTab() {
     if (e.target) e.target.value = '';
   }, [addContextDoc]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-3.5">
       {/* Messages */}
-      <div className="orch-card" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div className="orch-card-header">
-          <div className="orch-card-title">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
             <MessageSquare size={14} />
             {currentSessionId ? `Session ${currentSessionId.slice(0, 8)}` : 'New Chat'}
           </div>
           {currentSessionId && (
-            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
+            <span className="text-xs text-[var(--text-2)]">
               {messages.length} message{messages.length !== 1 ? 's' : ''}
-              {memory.enabled && <span style={{ marginLeft: 6, color: 'var(--accent)' }}>· Memory: {memory.mode}</span>}
+              {memory.enabled && <span className="ml-1.5 text-[var(--accent)]">· Memory: {memory.mode}</span>}
             </span>
           )}
         </div>
         {/* Model load progress: first generation on a local runtime waits for
             the weights; show it explicitly so the stream doesn't look dead. */}
         {loadingModel && (
-          <div style={{
-            padding: '6px 16px', fontSize: 12, color: 'var(--text-2)',
-            background: 'var(--bg-2)', borderBottom: '1px solid var(--border-c)',
-          }}>
+          <div className="border-b border-[var(--border-c)] bg-[var(--bg-2)] px-4 py-1.5 text-xs text-[var(--text-2)]">
             Loading {loadingModel.name}… first load can take a minute or more.
           </div>
         )}
-        <div className="orch-chat-messages" style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
           {messages.length === 0 && (
-            <div style={{ textAlign: 'center', color: 'var(--text-2)', padding: 32 }}>
-              <p style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>Start a conversation</p>
-              <p style={{ fontSize: 13 }}>
+            <div className="p-8 text-center text-[var(--text-2)]">
+              <p className="mb-1 text-[15px] font-semibold">Start a conversation</p>
+              <p className="text-[13px]">
                 Send a message to begin chatting with {selectedTextModel || 'a model'}
               </p>
             </div>
@@ -289,15 +286,10 @@ export function TextChatTab() {
           ))}
 
           {replyToId && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '6px 12px', background: 'var(--bg-3)', borderRadius: 8,
-              fontSize: 12, color: 'var(--text-2)',
-            }}>
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--bg-3)] px-3 py-1.5 text-xs text-[var(--text-2)]">
               <span>Replying to message...</span>
               <button
-                className="orch-icon-btn"
-                style={{ width: 18, height: 18, marginLeft: 'auto' }}
+                className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] ml-auto"
                 onClick={() => setReplyToId(null)}
               >
                 ✕
@@ -311,14 +303,14 @@ export function TextChatTab() {
 
       {/* Context Documents Display */}
       {contextDocs.length > 0 && (
-        <div className="orch-card" style={{ padding: '8px 12px' }}>
-          <div className="orch-context-chips">
+        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors px-3 py-2">
+          <div className="flex flex-wrap gap-1.5">
             {contextDocs.map((doc) => (
-              <div key={doc.id} className="orch-context-chip">
+              <div key={doc.id} className="flex items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-[3px] text-xs transition-colors">
                 <FileText size={12} />
-                <span style={{ maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.name}</span>
-                <button className="orch-icon-btn" style={{ width: 16, height: 16 }} onClick={() => removeContextDoc(doc.id)}>
-                  <span style={{ fontSize: 10 }}>✕</span>
+                <span className="max-w-[100px] truncate">{doc.name}</span>
+                <button className="relative flex h-4 w-4 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => removeContextDoc(doc.id)}>
+                  <span className="text-[10px]">✕</span>
                 </button>
               </div>
             ))}
