@@ -7,19 +7,17 @@ export function ModeToggle() {
   const setMode = useModel3DStore((s) => s.setMode);
 
   return (
-    <div className="orch-card" style={{ padding: '10px 14px' }}>
-      <div style={{ display: 'flex', gap: 1, background: 'var(--bg-3)', borderRadius: 8, padding: 2 }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors px-3.5 py-2.5">
+      <div className="flex gap-0.5 rounded-lg bg-[var(--bg-3)] p-0.5">
         <button
-          className={`orch-btn sm${mode === 'text-to-3d' ? '' : ' ghost'}`}
+          className={mode === 'text-to-3d' ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors' : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
           onClick={() => setMode('text-to-3d')}
-          style={mode === 'text-to-3d' ? { background: 'var(--accent)', color: '#fff' } : undefined}
         >
           <Sparkles size={14} />Text to 3D
         </button>
         <button
-          className={`orch-btn sm${mode === 'image-to-3d' ? '' : ' ghost'}`}
+          className={mode === 'image-to-3d' ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors' : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
           onClick={() => setMode('image-to-3d')}
-          style={mode === 'image-to-3d' ? { background: 'var(--accent)', color: '#fff' } : undefined}
         >
           <Box size={14} />Image to 3D
         </button>
