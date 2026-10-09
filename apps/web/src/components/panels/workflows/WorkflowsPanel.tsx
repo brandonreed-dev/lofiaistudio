@@ -222,39 +222,39 @@ export function WorkflowsPanel() {
   const allCount = workflows.length;
 
   return (
-    <div className="orch-view">
-      <div className="orch-view-header">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">Workflows</h1>
-          <p className="orch-view-subtitle">Visual node graphs that chain skills, models, and logic. ComfyUI-style for everything.</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Workflows</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Visual node graphs that chain skills, models, and logic. ComfyUI-style for everything.</p>
         </div>
-        <div className="orch-view-actions">
+        <div className="flex shrink-0 items-center gap-2">
           {selected && tab === 'editor' && (
             <>
-              <button className="orch-btn" onClick={() => exportWorkflow(selected)}><Download size={14} />Export</button>
+              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => exportWorkflow(selected)}><Download size={14} />Export</button>
             </>
           )}
-          <button className="orch-btn" onClick={() => fileRef.current?.click()}><Upload size={14} />Import</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => fileRef.current?.click()}><Upload size={14} />Import</button>
           <input
             ref={fileRef}
             type="file"
             accept=".json"
             multiple
-            style={{ display: 'none' }}
+            className="hidden"
             onChange={(e) => { importFiles(e.target.files); e.target.value = ''; }}
           />
-          <button className="orch-btn primary" onClick={() => openDrawer('workflow')}><Plus />New workflow</button>
+          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => openDrawer('workflow')}><Plus />New workflow</button>
         </div>
       </div>
 
-      <div className="orch-subtabs">
-        <button className={`orch-subtab${tab === 'editor' ? ' active' : ''}`} onClick={() => setTab('editor')}>Editor</button>
-        <button className={`orch-subtab${tab === 'all' ? ' active' : ''}`} onClick={() => setTab('all')}>All workflows <span className="count">{allCount}</span></button>
-        <button className={`orch-subtab${tab === 'marketplace' ? ' active' : ''}`} onClick={() => setTab('marketplace')}>Marketplace</button>
-        <button className={`orch-subtab${tab === 'categories' ? ' active' : ''}`} onClick={() => setTab('categories')}>Categories</button>
-        <button className={`orch-subtab${tab === 'runs' ? ' active' : ''}`} onClick={() => setTab('runs')}>Runs <span className="count">{workflowRuns.length}</span></button>
-        <button className={`orch-subtab${tab === 'triggers' ? ' active' : ''}`} onClick={() => setTab('triggers')}>Triggers</button>
-        <button className={`orch-subtab${tab === 'versions' ? ' active' : ''}`} onClick={() => setTab('versions')}>Versions</button>
+      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
+        <button className={tab === 'editor' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('editor')}>Editor</button>
+        <button className={tab === 'all' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('all')}>All workflows <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{allCount}</span></button>
+        <button className={tab === 'marketplace' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('marketplace')}>Marketplace</button>
+        <button className={tab === 'categories' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('categories')}>Categories</button>
+        <button className={tab === 'runs' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('runs')}>Runs <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{workflowRuns.length}</span></button>
+        <button className={tab === 'triggers' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('triggers')}>Triggers</button>
+        <button className={tab === 'versions' ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors' : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'} onClick={() => setTab('versions')}>Versions</button>
       </div>
 
       {tab === 'editor' && (
@@ -270,7 +270,7 @@ export function WorkflowsPanel() {
                   saving={saving}
                 />
               </ReactFlowProvider>
-            : <div className="orch-card" style={{ padding: 48, textAlign: 'center', color: 'var(--text-2)' }}>
+            : <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-12 text-center text-[var(--text-2)]">
                 No workflow selected. Create a new one or import a JSON file.
               </div>
       )}
