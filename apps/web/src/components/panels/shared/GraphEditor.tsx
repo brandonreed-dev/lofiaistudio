@@ -110,30 +110,30 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
   );
 
   return (
-    <div className="orch-grid" style={{ gridTemplateColumns: '220px 1fr 280px', gap: 14 }}>
-      <div className="orch-card" style={{ height: 'fit-content' }}>
-        <div className="orch-card-header"><div className="orch-card-title">Node palette</div></div>
-        <div style={{ padding: 8 }}>
-          <select className="orch-select" style={{ marginBottom: 8 }} disabled>
+    <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Node palette</div></div>
+        <div className="p-2">
+          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2" disabled>
             <option>{title}</option>
           </select>
           {paletteSections.map((section) => (
-            <div key={section.title} style={{ fontSize: 10.5, color: 'var(--text-3)', fontWeight: 700, textTransform: 'uppercase', padding: '8px 4px 4px' }}>
+            <div key={section.title} className="px-1 pb-1 pt-2 text-[10.5px] font-bold uppercase text-[var(--text-3)]">
               {section.title}
             </div>
           ))}
         </div>
       </div>
 
-      <div className="orch-card" style={{ overflow: 'hidden' }}>
-        <div className="orch-wf-toolbar" style={{ zIndex: 10 }}>
-          <span className="orch-card-title">{title}</span>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-            <button className="orch-btn" onClick={onExport}><span style={{ fontSize: 12 }}>Export</span></button>
-            <button className="orch-btn primary" onClick={onSave} disabled={saving}><span style={{ fontSize: 12 }}>Save</span></button>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors overflow-hidden">
+        <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
+          <span className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">{title}</span>
+          <div className="ml-auto flex gap-2">
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onExport}><span className="text-xs">Export</span></button>
+            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={onSave} disabled={saving}><span className="text-xs">Save</span></button>
           </div>
         </div>
-        <div ref={reactFlowWrapper} style={{ height: 500 }}>
+        <div ref={reactFlowWrapper} className="h-[500px]">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -158,7 +158,7 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
               nodeStrokeColor="var(--border-strong)"
               nodeColor="var(--bg-4)"
               maskColor="rgba(0,0,0,0.35)"
-              style={{ border: '1px solid var(--border-c)', borderRadius: 6 }}
+              className="rounded-md border border-[var(--border-c)]"
             />
           </ReactFlow>
         </div>
@@ -184,9 +184,9 @@ function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { s
 
   if (!selected) {
     return (
-      <div className="orch-card" style={{ height: 'fit-content' }}>
-        <div className="orch-card-header"><div className="orch-card-title">Inspector</div></div>
-        <div className="orch-card-body" style={{ color: 'var(--text-2)', fontSize: 13, textAlign: 'center', padding: 16 }}>
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div></div>
+        <div className="p-4 text-center text-[13px] text-[var(--text-2)]">
           Select a node to inspect its properties
         </div>
       </div>
@@ -195,21 +195,21 @@ function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { s
 
   const data = selected.data as Record<string, unknown>;
   return (
-    <div className="orch-card" style={{ height: 'fit-content' }}>
-      <div className="orch-card-header"><div className="orch-card-title">Inspector</div></div>
-      <div className="orch-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div></div>
+      <div className="flex flex-col gap-3 p-4">
         <div>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Label</label>
-          <input className="orch-input" value={(data.label as string) ?? ''} onChange={(e) => updateNodeData('label', e.target.value)} />
+          <label className="text-xs font-semibold text-[var(--text-1)]">Label</label>
+          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(data.label as string) ?? ''} onChange={(e) => updateNodeData('label', e.target.value)} />
         </div>
         <div>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Type</label>
-          <input className="orch-input" value={(data.nodeType as string) ?? ''} readOnly />
+          <label className="text-xs font-semibold text-[var(--text-1)]">Type</label>
+          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(data.nodeType as string) ?? ''} readOnly />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-1)' }}>Config (JSON)</label>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-semibold text-[var(--text-1)]">Config (JSON)</label>
           <textarea
-            className="orch-textarea"
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-0)] outline-none transition-colors"
             rows={10}
             value={JSON.stringify((data.config as Record<string, unknown>) ?? {}, null, 2)}
             onChange={(e) => {
@@ -218,8 +218,8 @@ function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { s
                 updateNodeData('config', parsed);
               } catch { /* ignore invalid JSON */ }
             }}
-            style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}
           />
+
         </div>
       </div>
     </div>
