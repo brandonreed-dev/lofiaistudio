@@ -36,6 +36,10 @@
     "typescript": "^5.3.3",
     "vitest": "^4.1.10"
   },
+  "overrides": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
