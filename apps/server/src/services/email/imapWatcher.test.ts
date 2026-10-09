@@ -1,3 +1,7 @@
+// Must be first: pins the store to a tmp dir before the module under test (and thus
+// `db/index.ts`) resolves any path. Without it this file opened the developer's real
+// store, and a full parallel run could collide with another worker doing the same.
+import { isolatedStoreDir } from '../../test-utils/isolatedStore.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
 import { ImapWatcher } from './imapWatcher.js';

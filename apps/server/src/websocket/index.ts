@@ -3,9 +3,10 @@ import { createServer } from 'http';
 import type { IncomingMessage } from 'http';
 import type { AdapterRegistry } from '../adapters/index.js';
 import type { RuntimeAdapter } from '../adapters/base.js';
+import { asChatCapable, type ChatCapableAdapter } from '../adapters/base.js';
 import type { CloudAdapterRegistry } from '../adapters/cloud/index.js';
 import { OllamaAdapter } from '../adapters/ollama.js';
-import { handleChatMessage, type ChatCapableAdapter } from './chatHandler.js';
+import { handleChatMessage } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { CloudProvider, GroupChatServerRequest, RuntimeType } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS, RUNTIME_LABELS } from '@lofiaistudio/shared';
@@ -25,16 +26,6 @@ const log = createLogger('websocket');
 /** True when `id` names a cloud provider (as opposed to a local runtime). */
 function isCloudProviderId(id: string): id is CloudProvider {
   return Object.prototype.hasOwnProperty.call(CLOUD_PROVIDERS, id);
-}
-
-/**
- * Narrow a generic adapter to the streaming-chat contract. Adapters that
- * cannot chat (image/audio/video/3D only) return `undefined`.
- */
-function asChatCapable(adapter: RuntimeAdapter): ChatCapableAdapter | undefined {
-  return typeof (adapter as { chat?: unknown }).chat === 'function'
-    ? (adapter as unknown as ChatCapableAdapter)
-    : undefined;
 }
 
 interface ChatTargetRequest {

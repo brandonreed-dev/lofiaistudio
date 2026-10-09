@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { comfyWorkflowImportRequestSchema, videoImageToVideoRequestSchema, videoTextToVideoRequestSchema } from '@lofiaistudio/shared';
+import { videoImageToVideoRequestSchema, videoTextToVideoRequestSchema } from '@lofiaistudio/shared';
 import type { RuntimeType, VideoGenerationParams } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { comfyWorkflowLibrary } from '../../services/comfyWorkflowLibrary.js';
 import { resolveVideoModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
+import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
 /**
  * Video generation routes (text-to-video & image-to-video) plus the saved
@@ -30,49 +30,12 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
   // ── Saved ComfyUI workflows (API-format JSON) ────────────────────────
-
-  // List workflows from the Studio dir + ComfyUI's own saved workflows.
-  router.get('/workflows', (_req: Request, res: Response) => {
-    try {
-      respond(res, comfyWorkflowLibrary.listWorkflows());
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  // Import a workflow (API or UI format JSON) into the Studio-managed dir.
-  router.post('/workflows', (req: Request, res: Response) => {
-    try {
-      const body = parseBody(res, comfyWorkflowImportRequestSchema, req.body);
-      if (!body) return;
-      const { name, workflow } = body;
-      if (!workflow) {
-        return fail(res, 'workflow (the ComfyUI workflow JSON) is required', 400);
-      }
-      const imported = comfyWorkflowLibrary.importWorkflow(name || 'imported_workflow', workflow);
-      addActivity({
-        type: 'workflow.imported',
-        title: 'ComfyUI workflow imported',
-        message: `${imported.name} (${imported.nodeCount} nodes) is available for video generation.`,
-        tone: 'purple',
-        entityType: 'workflow',
-        entityId: imported.id,
-      });
-      respond(res, imported, 201);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
-
-  // Delete a Studio-managed workflow (ComfyUI-native ones are read-only).
-  router.delete('/workflows/:id', (req: Request, res: Response) => {
-    try {
-      const ok = comfyWorkflowLibrary.deleteWorkflow(decodeURIComponent(req.params.id));
-      if (!ok) return fail(res, 'Workflow not found', 404);
-      respond(res, true);
-    } catch (error) {
-      fail(res, error);
-    }
+  //
+  // One `workflows/comfyui/` directory serves every modality, so the three
+  // handlers live in comfyWorkflowRoutes.ts rather than in each router.
+  registerComfyWorkflowRoutes(router, { respond, fail, parseBody, addActivity }, {
+    purpose: 'video generation',
+    tone: 'purple',
   });
 
   // Text-to-video generation

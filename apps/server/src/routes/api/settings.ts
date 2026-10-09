@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { isAbsolute } from 'path';
-import type { AppSettings, ApiResponse, StoragePathsInfo } from '@lofiaistudio/shared';
+import type { AppSettings, StoragePathsInfo } from '@lofiaistudio/shared';
 import {
   dataDir,
   databaseDir,
@@ -15,6 +15,7 @@ import {
 } from '../../services/paths.js';
 import { modelsRoot } from '../../services/modelsDir.js';
 import { appSettingsRepository } from '../../services/repositories/index.js';
+import { fail, respond } from './context.js';
 
 /**
  * Application settings routes.
@@ -29,17 +30,9 @@ export function createSettingsRouter(): Router {
   // Get settings
   router.get('/', async (_req: Request, res: Response) => {
     try {
-      const response: ApiResponse<AppSettings> = {
-        success: true,
-        data: appSettingsRepository.get()!,
-      };
-      res.json(response);
+      respond(res, appSettingsRepository.get()!);
     } catch (error) {
-      const response: ApiResponse<null> = {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-      res.status(500).json(response);
+      fail(res, error instanceof Error ? error.message : 'Unknown error');
     }
   });
 
@@ -52,9 +45,7 @@ export function createSettingsRouter(): Router {
    * the variable names that control them.
    */
   router.get('/storage-paths', (_req: Request, res: Response) => {
-    const response: ApiResponse<StoragePathsInfo> = {
-      success: true,
-      data: {
+    respond(res, {
         dataDir: dataDir(),
         databaseDir: databaseDir(),
         defaultDataDir: defaultDataDir(),
@@ -70,9 +61,7 @@ export function createSettingsRouter(): Router {
           database: 'LOFIAISTUDIO_DB_DIR',
           master: 'LOFIAISTUDIO_CONFIG_DIR',
         },
-      },
-    };
-    res.json(response);
+      });
   });
 
   // Update settings
@@ -87,28 +76,16 @@ export function createSettingsRouter(): Router {
       if (patch.modelsDir !== undefined) {
         const trimmed = String(patch.modelsDir).trim();
         if (trimmed && !isAbsolute(trimmed)) {
-          const invalid: ApiResponse<null> = {
-            success: false,
-            error: 'modelsDir must be an absolute path (for example D:\\lofi-models)',
-          };
-          return res.status(400).json(invalid);
+          return fail(res, 'modelsDir must be an absolute path (for example D:\\lofi-models)', 400);
         }
         patch.modelsDir = trimmed || undefined;
       }
 
       const settings = { ...current, ...patch };
       appSettingsRepository.save(settings);
-      const response: ApiResponse<AppSettings> = {
-        success: true,
-        data: settings,
-      };
-      res.json(response);
+      respond(res, settings);
     } catch (error) {
-      const response: ApiResponse<null> = {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-      res.status(500).json(response);
+      fail(res, error instanceof Error ? error.message : 'Unknown error');
     }
   });
 

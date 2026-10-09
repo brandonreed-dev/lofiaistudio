@@ -3,8 +3,21 @@ import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
 import { chatFolderRepository, chatMessageRepository, chatSessionRepository } from '../../services/repositories/index.js';
 import { createLogger } from '../../services/logger.js';
+import { createApiRouteHelpers } from './context.js';
+import type { AdapterRegistry } from '../../adapters/index.js';
+import { asChatCapable } from '../../adapters/base.js';
 
 const log = createLogger('chat');
+
+/** Instruction used by the summarize endpoint. */
+const SUMMARY_PROMPT =
+  'Summarize the following conversation in 2-3 sentences. Focus on key decisions, topics discussed, and outcomes.';
+
+export interface ChatRouterDeps {
+  adapterRegistry: AdapterRegistry;
+  /** Model used when the session does not name one (`DEFAULT_TEXT_MODEL`). */
+  defaultModel?: string;
+}
 
 /**
  * Chat session & message CRUD + search + summarization API.
@@ -22,8 +35,10 @@ const log = createLogger('chat');
  *   GET    /api/chat/search?q=&sessionId=&limit= — search messages
  *   POST   /api/chat/sessions/:id/summarize     — generate summary via LLM
  */
-export function createChatRouter(): Router {
+export function createChatRouter(deps: ChatRouterDeps): Router {
   const router = Router();
+  const { respond, fail } = createApiRouteHelpers(router);
+  const { adapterRegistry, defaultModel } = deps;
 
   // ── Sessions ──────────────────────────────────────────────────────
 
@@ -31,7 +46,7 @@ export function createChatRouter(): Router {
   router.get('/sessions', (_req, res) => {
     const sessions = chatSessionRepository.list()
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-    res.json({ success: true, data: sessions });
+    respond(res, sessions);
   });
 
   /** Create a new session */
@@ -56,7 +71,7 @@ export function createChatRouter(): Router {
       updatedAt: now,
     };
     chatSessionRepository.add(session);
-    res.status(201).json({ success: true, data: session });
+    respond(res, session, 201);
   });
 
   /** Get a single session */
@@ -64,10 +79,10 @@ export function createChatRouter(): Router {
     const sessions = chatSessionRepository.list();
     const session = sessions.find((s) => s.id === req.params.id);
     if (!session) {
-      res.status(404).json({ success: false, error: 'Session not found' });
+      fail(res, 'Session not found', 404);
       return;
     }
-    res.json({ success: true, data: session });
+    respond(res, session);
   });
 
   /** Update session metadata */
@@ -86,10 +101,10 @@ export function createChatRouter(): Router {
 
     const updated = chatSessionRepository.update(req.params.id, filtered as Partial<ChatSession>);
     if (!updated) {
-      res.status(404).json({ success: false, error: 'Session not found' });
+      fail(res, 'Session not found', 404);
       return;
     }
-    res.json({ success: true, data: updated });
+    respond(res, updated);
   });
 
   /** Delete a session and its messages */
@@ -97,7 +112,7 @@ export function createChatRouter(): Router {
     const sessionId = req.params.id;
     const deleted = chatSessionRepository.remove(sessionId);
     if (!deleted) {
-      res.status(404).json({ success: false, error: 'Session not found' });
+      fail(res, 'Session not found', 404);
       return;
     }
     // Also delete all messages for this session
@@ -105,7 +120,7 @@ export function createChatRouter(): Router {
     const remaining = allMessages.filter((m) => m.sessionId !== sessionId);
     chatMessageRepository.replace(remaining);
     
-    res.json({ success: true, data: true });
+    respond(res, true);
   });
 
   // ── Messages ──────────────────────────────────────────────────────
@@ -115,7 +130,7 @@ export function createChatRouter(): Router {
     const sessionId = req.params.id;
     const allMessages = chatMessageRepository.list();
     const messages = allMessages.filter((m) => m.sessionId === sessionId);
-    res.json({ success: true, data: messages });
+    respond(res, messages);
   });
 
   /** Add a message to a session */
@@ -152,7 +167,7 @@ export function createChatRouter(): Router {
       } as Partial<ChatSession>);
     }
 
-    res.status(201).json({ success: true, data: message });
+    respond(res, message, 201);
   });
 
   /** Update a message (content edit, reactions, tool calls) */
@@ -161,7 +176,7 @@ export function createChatRouter(): Router {
     const allMessages = chatMessageRepository.list();
     const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
     if (!existing) {
-      res.status(404).json({ success: false, error: 'Message not found' });
+      fail(res, 'Message not found', 404);
       return;
     }
 
@@ -176,7 +191,7 @@ export function createChatRouter(): Router {
 
     const updated = chatMessageRepository.update(messageId, updates);
     if (!updated) {
-      res.status(404).json({ success: false, error: 'Message not found' });
+      fail(res, 'Message not found', 404);
       return;
     }
 
@@ -184,7 +199,7 @@ export function createChatRouter(): Router {
     const now = new Date().toISOString();
     chatSessionRepository.update(sessionId, { updatedAt: now } as Partial<ChatSession>);
 
-    res.json({ success: true, data: updated });
+    respond(res, updated);
   });
 
   /** Delete a single message */
@@ -193,7 +208,7 @@ export function createChatRouter(): Router {
     const allMessages = chatMessageRepository.list();
     const existing = allMessages.find((m) => m.id === messageId && m.sessionId === sessionId);
     if (!existing) {
-      res.status(404).json({ success: false, error: 'Message not found' });
+      fail(res, 'Message not found', 404);
       return;
     }
 
@@ -209,7 +224,7 @@ export function createChatRouter(): Router {
       } as Partial<ChatSession>);
     }
 
-    res.json({ success: true, data: true });
+    respond(res, true);
   });
 
   // ── Search ─────────────────────────────────────────────────────────
@@ -234,71 +249,60 @@ export function createChatRouter(): Router {
     messages.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     messages = messages.slice(0, limit);
 
-    res.json({ success: true, data: messages });
+    respond(res, messages);
   });
 
   // ── Summarization ─────────────────────────────────────────────────
 
-  /** Generate a summary for a session using the configured LLM */
+  /**
+   * Summarize a session.
+   *
+   * Resolved through the adapter registry rather than posting to Ollama directly:
+   * the session may sit on any local runtime or a cloud provider, and the old
+   * hardcoded \`gemma2:2b\` fallback quietly ignored the model the user picked.
+   */
   router.post('/sessions/:id/summarize', async (req, res) => {
-    const sessionId = req.params.id;
-    const sessions = chatSessionRepository.list();
-    const session = sessions.find((s) => s.id === sessionId);
-    if (!session) {
-      res.status(404).json({ success: false, error: 'Session not found' });
-      return;
+    const session = chatSessionRepository.list().find((entry) => entry.id === req.params.id);
+    if (!session) return fail(res, 'Session not found', 404);
+
+    const messages = chatMessageRepository.list().filter((m) => m.sessionId === session.id);
+    if (messages.length === 0) return respond(res, { summary: 'Empty conversation.' });
+
+    const modelId = session.modelId || defaultModel;
+    if (!modelId) {
+      return fail(res, 'No model selected for this chat, and no default text model is configured.', 400);
     }
 
-    const allMessages = chatMessageRepository.list();
-    const messages = allMessages.filter((m) => m.sessionId === sessionId);
-    if (messages.length === 0) {
-      res.json({ success: true, data: { summary: 'Empty conversation.' } });
-      return;
+    const match = await adapterRegistry.findModel(modelId);
+    const adapter = match ? asChatCapable(match.adapter) : undefined;
+    if (!match || !adapter) {
+      return fail(res, `No connected text model '${modelId}' to summarize with.`, 400);
     }
 
-    // Build conversation text for summarization (last 40 messages max)
-    const conversationText = messages
+    // The last 40 messages: enough context for a summary without an unbounded prompt.
+    const conversation = messages
       .slice(-40)
-      .map((m) => `${m.role === 'user' ? 'User' : (m.agentName || 'Assistant')}: ${m.content}`)
+      .map((m) => `${m.role === 'user' ? 'User' : m.agentName || 'Assistant'}: ${m.content}`)
       .join('\n');
 
     try {
-      const response = await fetch(
-        process.env.OLLAMA_ENDPOINT || 'http://localhost:11434/api/chat',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: session.modelId || 'gemma2:2b',
-            messages: [
-              {
-                role: 'system',
-                content: 'Summarize the following conversation in 2-3 sentences. Focus on key decisions, topics discussed, and outcomes.',
-              },
-              { role: 'user', content: conversationText },
-            ],
-            stream: false,
-            options: { temperature: 0.3, num_predict: 256 },
-          }),
-        }
-      );
+      const summary = (
+        await adapter.chat(
+          match.model.id,
+          [
+            { id: 'summary-system', role: 'system', content: SUMMARY_PROMPT, timestamp: new Date() },
+            { id: 'summary-user', role: 'user', content: conversation, timestamp: new Date() },
+          ],
+          { temperature: 0.3, maxTokens: 256 },
+        )
+      ).trim();
 
-      if (!response.ok) {
-        throw new Error(`Ollama returned ${response.status}`);
-      }
-
-      const data = await response.json() as { message?: { content: string } };
-      const summary = data.message?.content || 'Could not generate summary.';
-
-      // Persist summary
-      chatSessionRepository.update(sessionId, {
-        summary,
-      } as Partial<ChatSession>);
-
-      res.json({ success: true, data: { summary } });
+      const text = summary || 'Could not generate summary.';
+      chatSessionRepository.update(session.id, { summary: text, updatedAt: new Date().toISOString() });
+      return respond(res, { summary: text });
     } catch (error) {
-      log.error({ err: error }, 'Failed to summarize session:');
-      res.status(500).json({ success: false, error: 'Failed to generate summary' });
+      log.error({ err: error }, 'Failed to summarize session');
+      return fail(res, 'Failed to generate summary');
     }
   });
 
@@ -310,10 +314,11 @@ export function createChatRouter(): Router {
  */
 export function createFolderRouter(): Router {
   const router = Router();
+  const { respond, fail } = createApiRouteHelpers(router);
 
   router.get('/', (_req, res) => {
     const folders = chatFolderRepository.list();
-    res.json({ success: true, data: folders });
+    respond(res, folders);
   });
 
   router.post('/', (req, res) => {
@@ -328,7 +333,7 @@ export function createFolderRouter(): Router {
       updatedAt: now,
     };
     chatFolderRepository.add(folder);
-    res.status(201).json({ success: true, data: folder });
+    respond(res, folder, 201);
   });
 
   router.put('/:id', (req, res) => {
@@ -337,14 +342,14 @@ export function createFolderRouter(): Router {
       ...updates,
       updatedAt: new Date().toISOString(),
     } as Partial<ChatFolder>);
-    if (!updated) return res.status(404).json({ success: false, error: 'Folder not found' });
-    res.json({ success: true, data: updated });
+    if (!updated) return fail(res, 'Folder not found', 404);
+    respond(res, updated);
   });
 
   router.delete('/:id', (req, res) => {
     const deleted = chatFolderRepository.remove(req.params.id);
-    if (!deleted) return res.status(404).json({ success: false, error: 'Folder not found' });
-    res.json({ success: true, data: true });
+    if (!deleted) return fail(res, 'Folder not found', 404);
+    respond(res, true);
   });
 
   return router;

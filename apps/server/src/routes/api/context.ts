@@ -62,21 +62,28 @@ export interface ApiRouterContext {
   getVideoModel: (modelId: string, runtime?: RuntimeType) => Promise<{ adapter: VideoAdapter; model: Model } | undefined>;
 }
 
+/**
+ * Response envelopes.
+ *
+ * Standalone functions rather than closures over a router, so middleware — which has
+ * no router of its own — writes the same shape as every route. `createApiRouteHelpers`
+ * hands the same two functions back to routers.
+ */
+export function respond<T>(res: Response, data: T, status = 200): Response {
+  const response: ApiResponse<T> = { success: true, data };
+  return res.status(status).json(response);
+}
+
+export function fail(res: Response, error: unknown, status = 500): Response {
+  const response: ApiResponse<null> = {
+    success: false,
+    error: error instanceof Error ? error.message : String(error),
+  };
+  return res.status(status).json(response);
+}
+
 export function createApiRouteHelpers(router: Router) {
   const now = () => new Date().toISOString();
-
-  const respond = <T>(res: Response, data: T, status = 200) => {
-    const response: ApiResponse<T> = { success: true, data };
-    return res.status(status).json(response);
-  };
-
-  const fail = (res: Response, error: unknown, status = 500) => {
-    const response: ApiResponse<null> = {
-      success: false,
-      error: error instanceof Error ? error.message : String(error),
-    };
-    return res.status(status).json(response);
-  };
 
   /**
    * Validate a request body. Writes a 400 listing the offending fields and

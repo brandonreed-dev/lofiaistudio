@@ -1,8 +1,8 @@
 import { Router, type Request, type Response } from 'express';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync } from 'fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'path';
-import type { ApiResponse } from '@lofiaistudio/shared';
 import { outputsDir } from '../../services/paths.js';
+import { fail, respond } from './context.js';
 
 /**
  * Code-editor workspace routes.
@@ -14,14 +14,6 @@ import { outputsDir } from '../../services/paths.js';
 
 const MAX_CODE_FILE_BYTES = 512 * 1024;
 const CODE_HIDDEN_DIRS = new Set(['node_modules', '.git', '.next', '.cache', 'dist', 'out', 'build']);
-
-function respond<T>(res: Response, data: T, status = 200) {
-  res.status(status).json({ success: true, data } satisfies ApiResponse<T>);
-}
-
-function fail(res: Response, message: string, status = 400) {
-  res.status(status).json({ success: false, error: message } satisfies ApiResponse<null>);
-}
 
 export function createCodeRouter(workspaceRoot?: string): Router {
   const router = Router();
@@ -48,7 +40,7 @@ export function createCodeRouter(workspaceRoot?: string): Router {
     try {
       const rel = String(req.query.path ?? '');
       const dir = safeCodePath(rel);
-      if (!dir) return fail(res, 'Invalid path');
+      if (!dir) return fail(res, 'Invalid path', 400);
       if (!existsSync(dir)) return fail(res, 'Directory not found', 404);
       const entries = readdirSync(dir, { withFileTypes: true })
         .filter((e) => !e.name.startsWith('.') && !CODE_HIDDEN_DIRS.has(e.name))
@@ -85,10 +77,10 @@ export function createCodeRouter(workspaceRoot?: string): Router {
     try {
       const rel = String(req.query.path ?? '');
       const file = safeCodePath(rel);
-      if (!file || !rel) return fail(res, 'Invalid path');
+      if (!file || !rel) return fail(res, 'Invalid path', 400);
       if (!existsSync(file)) return fail(res, 'File not found', 404);
       const st = statSync(file);
-      if (st.isDirectory()) return fail(res, 'Path is a directory');
+      if (st.isDirectory()) return fail(res, 'Path is a directory', 400);
       if (st.size > MAX_CODE_FILE_BYTES) return fail(res, `File too large (${st.size} bytes)`, 413);
       const buf = readFileSync(file);
       if (buf.indexOf(0) !== -1) return fail(res, 'Binary file not supported', 415);
@@ -107,10 +99,10 @@ export function createCodeRouter(workspaceRoot?: string): Router {
   router.post('/file', (req: Request, res: Response) => {
     try {
       const { path: rel, content } = (req.body ?? {}) as { path?: unknown; content?: unknown };
-      if (typeof rel !== 'string' || !rel.trim()) return fail(res, 'Missing path');
-      if (typeof content !== 'string') return fail(res, 'Missing content');
+      if (typeof rel !== 'string' || !rel.trim()) return fail(res, 'Missing path', 400);
+      if (typeof content !== 'string') return fail(res, 'Missing content', 400);
       const file = safeCodePath(rel);
-      if (!file) return fail(res, 'Invalid path');
+      if (!file) return fail(res, 'Invalid path', 400);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content, 'utf8');
       respond(res, { ok: true, path: rel });
@@ -123,9 +115,9 @@ export function createCodeRouter(workspaceRoot?: string): Router {
     try {
       const rel = String(req.query.path ?? '');
       const file = safeCodePath(rel);
-      if (!file || !rel) return fail(res, 'Invalid path');
+      if (!file || !rel) return fail(res, 'Invalid path', 400);
       if (!existsSync(file)) return fail(res, 'File not found', 404);
-      if (statSync(file).isDirectory()) return fail(res, 'Cannot delete a directory');
+      if (statSync(file).isDirectory()) return fail(res, 'Cannot delete a directory', 400);
       unlinkSync(file);
       respond(res, { ok: true });
     } catch (error) {
@@ -137,11 +129,11 @@ export function createCodeRouter(workspaceRoot?: string): Router {
     try {
       const { oldPath, newPath } = (req.body ?? {}) as { oldPath?: unknown; newPath?: unknown };
       if (typeof oldPath !== 'string' || typeof newPath !== 'string' || !oldPath.trim() || !newPath.trim()) {
-        return fail(res, 'Missing oldPath or newPath');
+        return fail(res, 'Missing oldPath or newPath', 400);
       }
       const oldAbs = safeCodePath(oldPath);
       const newAbs = safeCodePath(newPath);
-      if (!oldAbs || !newAbs) return fail(res, 'Invalid path');
+      if (!oldAbs || !newAbs) return fail(res, 'Invalid path', 400);
       if (!existsSync(oldAbs)) return fail(res, 'Source not found', 404);
       if (existsSync(newAbs)) return fail(res, 'Destination already exists', 409);
       mkdirSync(dirname(newAbs), { recursive: true });

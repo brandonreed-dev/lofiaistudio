@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { workflowRepository, workflowResultRepository, workflowRunRepository, workflowVersionRepository } from '../../services/repositories/index.js';
+import { buildComfyWorkflow } from '../../services/comfyWorkflowManifest.js';
 
 /**
  * Workflow routes: CRUD, version snapshots, and one-off execution.
@@ -31,6 +32,30 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
 
   // CRUD for /workflows (GET/POST/PUT/:id/DELETE/:id)
   createCrudRoutes<Workflow>('/', 'workflows');
+
+  // ComfyUI-native view of a workflow: the API-format graph to queue, plus a manifest
+  // of the inputs a client may tune (the panel renders one control per entry).
+  //
+  // Replaces the old `workflowComfyUI.ts`, which called its own API over a relative
+  // URL — Node's fetch rejects those, so the route could only ever answer 500.
+  router.get('/:id/comfyui', (req, res) => {
+    try {
+      const workflow = workflowRepository.list().find((entry) => entry.id === req.params.id);
+      if (!workflow) return fail(res, `Workflow not found: ${req.params.id}`, 404);
+
+      const { comfyWorkflow, parameterManifest } = buildComfyWorkflow(workflow);
+      respond(res, {
+        workflowId: workflow.id,
+        name: workflow.name,
+        description: workflow.description,
+        comfyWorkflow,
+        parameterManifest,
+        lastUsed: workflow.updatedAt,
+      });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
 
   // Save a version snapshot for a workflow
   router.post('/:workflowId/versions', async (req, res) => {
@@ -133,17 +158,19 @@ export function createWorkflowHistoryRouters(): {
 } {
   const resultsRouter = Router();
   const runsRouter = Router();
+  // Built once per router rather than per request, which is what the handlers used
+  // to do.
+  const { respond: respondResults, fail: failResults } = createApiRouteHelpers(resultsRouter);
+  const { respond: respondRuns, fail: failRuns } = createApiRouteHelpers(runsRouter);
 
   resultsRouter.get('/', (_req, res) => {
     try {
       const results = workflowResultRepository.list()
         .slice()
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const { respond } = createApiRouteHelpers(resultsRouter);
-      respond(res, results);
+      respondResults(res, results);
     } catch (error) {
-      const { fail } = createApiRouteHelpers(resultsRouter);
-      fail(res, error);
+      failResults(res, error);
     }
   });
 
@@ -152,11 +179,9 @@ export function createWorkflowHistoryRouters(): {
       const runs = workflowRunRepository.list()
         .slice()
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-      const { respond } = createApiRouteHelpers(runsRouter);
-      respond(res, runs);
+      respondRuns(res, runs);
     } catch (error) {
-      const { fail } = createApiRouteHelpers(runsRouter);
-      fail(res, error);
+      failRuns(res, error);
     }
   });
 

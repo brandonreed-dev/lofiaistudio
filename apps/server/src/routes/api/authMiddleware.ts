@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { Role } from '@lofiaistudio/shared';
 import { getSessionByToken, touchSession } from '../../services/auth/sessions.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
+import { fail } from './context.js';
 
 /**
  * Express auth middleware. Attaches the resolved `user` (and the raw session
@@ -29,13 +30,13 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   const token = bearerTokenFrom(req);
   const session = token ? getSessionByToken(token) : undefined;
   if (!token || !session) {
-    res.status(401).json({ success: false, error: 'Authentication required' });
+    fail(res, 'Authentication required', 401);
     return;
   }
   const user = userRepository.list()
     .find((u) => u.id === session.userId && u.status === 'active');
   if (!user) {
-    res.status(401).json({ success: false, error: 'Account not found or disabled' });
+    fail(res, 'Account not found or disabled', 401);
     return;
   }
   (req as AuthenticatedRequest).user = user;
@@ -49,11 +50,11 @@ export function requireRole(...allowed: Role[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const authenticated = (req as AuthenticatedRequest).user;
     if (!authenticated) {
-      res.status(401).json({ success: false, error: 'Authentication required' });
+      fail(res, 'Authentication required', 401);
       return;
     }
     if (!allowed.includes(authenticated.role)) {
-      res.status(403).json({ success: false, error: `Requires role: ${allowed.join(' or ')}` });
+      fail(res, `Requires role: ${allowed.join(' or ')}`, 403);
       return;
     }
     next();

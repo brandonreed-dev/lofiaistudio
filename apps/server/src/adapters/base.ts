@@ -41,6 +41,34 @@ export interface RuntimeAdapter {
   onModelStatus?(listener: RuntimeModelStatusListener): () => void;
 }
 
+/**
+ * Minimal contract for streaming chat.
+ *
+ * Both local `TextAdapter`s and cloud `CloudAdapter`s satisfy it, which lets one
+ * handler serve local runtimes and cloud providers without wrapper objects. It lives
+ * here rather than in the WebSocket layer because the chat routes need it too.
+ */
+export interface ChatCapableAdapter {
+  chat(
+    modelId: string,
+    messages: ChatMessage[],
+    params: TextGenerationParams,
+    onToken?: (token: string) => void,
+    /** Aborted when the client disconnects or the request times out. */
+    signal?: AbortSignal
+  ): Promise<string>;
+}
+
+/**
+ * Narrow a generic adapter to the chat contract. Adapters that cannot chat
+ * (image/audio/video/3D only) return `undefined`.
+ */
+export function asChatCapable(adapter: RuntimeAdapter): ChatCapableAdapter | undefined {
+  return typeof (adapter as { chat?: unknown }).chat === 'function'
+    ? (adapter as unknown as ChatCapableAdapter)
+    : undefined;
+}
+
 // Text model adapter interface
 export interface TextAdapter extends RuntimeAdapter {
   // Chat completion with streaming support

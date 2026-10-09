@@ -15,6 +15,7 @@ import { isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
 import { bearerTokenFrom, requireAuth, type AuthenticatedRequest } from './authMiddleware.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { authRateLimit } from '../../services/rateLimit.js';
+import { fail, respond } from './context.js';
 
 /**
  * Strip credentials before a user leaves the server.
@@ -29,14 +30,6 @@ export function toPublicUser(user: StoredUser): User {
 
 function now(): string {
   return new Date().toISOString();
-}
-
-function fail(res: Response, message: string, status = 500) {
-  return res.status(status).json({ success: false, error: message } satisfies ApiResponse<null>);
-}
-
-function respond<T>(res: Response, data: T, status = 200) {
-  return res.status(status).json({ success: true, data } satisfies ApiResponse<T>);
 }
 
 export function createAuthRouter(): Router {

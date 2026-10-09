@@ -3,7 +3,6 @@ import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
 import { registerApiRoutes } from './api/registerApiRoutes.js';
 import { createWorkflowServices } from './api/workflowRunner.js';
-import { createWorkflowComfyUIRouter } from './api/workflowComfyUI.js';
 import { createStorageRouter } from './api/storage.js';
 import { createChatRouter, createFolderRouter } from './api/chat.js';
 import { createCloudProvidersRouter } from './api/cloudProviders.js';
@@ -20,6 +19,7 @@ import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
 import { settingsRepository } from '../services/repositories/index.js';
 import { transportSecurity } from '../services/transportSecurity.js';
+import { config } from '../config.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('api');
@@ -75,8 +75,8 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/users', createUsersRouter());
   router.use('/organizations', createOrganizationsRouter());
 
-  // Workflow ComfyUI manifest route
-  router.use('/workflows', createWorkflowComfyUIRouter());
+  // Workflow ComfyUI manifest + the rest of the workflow surface live in
+  // `registerApiRoutes` (see workflows.ts).
 
   // Cloud providers routes
   router.use('/cloud-providers', createCloudProvidersRouter());
@@ -85,7 +85,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/storage', createStorageRouter());
 
   // Chat session/message CRUD
-  router.use('/chat', createChatRouter());
+  router.use('/chat', createChatRouter({ adapterRegistry, defaultModel: config.defaultTextModel }));
   router.use('/chat/folders', createFolderRouter());
 
   // Static file serving for output directories

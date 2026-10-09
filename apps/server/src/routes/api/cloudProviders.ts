@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { CloudProviderConfig, ApiResponse, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
+import type { CloudProviderConfig, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
 import {
   getCloudAdapterRegistry,
@@ -8,6 +8,7 @@ import {
 } from '../../services/cloudProviderRegistry.js';
 import { decrypt, encrypt } from '../../services/cloudKeys.js';
 import { cloudProviderRepository } from '../../services/repositories/index.js';
+import { fail, respond } from './context.js';
 
 export function createCloudProvidersRouter(): Router {
   const router = Router();
@@ -20,8 +21,7 @@ export function createCloudProvidersRouter(): Router {
       ...p,
       apiKey: p.apiKey ? `${p.apiKey.slice(0, 8)}...${p.apiKey.slice(-4)}` : undefined,
     }));
-    const response: ApiResponse<CloudProviderConfig[]> = { success: true, data: masked };
-    res.json(response);
+    respond(res, masked);
   });
 
   // GET /api/cloud-providers/:id - Get a specific provider config
@@ -29,17 +29,12 @@ export function createCloudProvidersRouter(): Router {
     const providers = cloudProviderRepository.list();
     const provider = providers.find((p) => p.id === req.params.id);
     if (!provider) {
-      const response: ApiResponse<null> = { success: false, error: 'Provider not found' };
-      return res.status(404).json(response);
+      return fail(res, 'Provider not found', 404);
     }
-    const response: ApiResponse<CloudProviderConfig> = {
-      success: true,
-      data: {
-        ...provider,
-        apiKey: provider.apiKey ? `${provider.apiKey.slice(0, 8)}...${provider.apiKey.slice(-4)}` : undefined,
-      },
-    };
-    res.json(response);
+    respond(res, {
+      ...provider,
+      apiKey: provider.apiKey ? `${provider.apiKey.slice(0, 8)}...${provider.apiKey.slice(-4)}` : undefined,
+    });
   });
 
   // PUT /api/cloud-providers/:id - Save/update a provider config (with API key)
@@ -67,8 +62,7 @@ export function createCloudProvidersRouter(): Router {
       cloudProviderRepository.add(newProvider);
     }
 
-    const response: ApiResponse<{ id: string }> = { success: true, data: { id } };
-    res.json(response);
+    respond(res, { id });
 
     // Keys changed → rebuild the shared adapter registry in place so the new
     // key is usable immediately (chat, workflows, and text routes) without a
@@ -83,22 +77,14 @@ export function createCloudProvidersRouter(): Router {
       const modality = (typeof req.query.modality === 'string' ? req.query.modality : 'text') as Modality;
       const providerId = req.params.id as CloudProviderConfig['id'];
       const result = await listCloudModels(getCloudAdapterRegistry(), providerId, modality);
-      const response: ApiResponse<CloudModelCatalogResponse> = {
-        success: true,
-        data: {
-          provider: providerId,
-          modality,
-          models: result.models,
-          degraded: result.degraded,
-        },
-      };
-      res.json(response);
+      respond(res, {
+        provider: providerId,
+        modality,
+        models: result.models,
+        degraded: result.degraded,
+      });
     } catch (error) {
-      const response: ApiResponse<null> = {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to list cloud models',
-      };
-      res.status(400).json(response);
+      fail(res, error instanceof Error ? error.message : 'Failed to list cloud models', 400);
     }
   });
 
@@ -106,8 +92,7 @@ export function createCloudProvidersRouter(): Router {
   router.delete('/:id', (req: Request, res: Response) => {
     cloudProviderRepository.remove(req.params.id);
     refreshCloudAdapterRegistry();
-    const response: ApiResponse<{ id: string }> = { success: true, data: { id: req.params.id } };
-    res.json(response);
+    respond(res, { id: req.params.id });
   });
 
   // POST /api/cloud-providers/:id/validate - Test a provider connection
@@ -116,26 +101,19 @@ export function createCloudProvidersRouter(): Router {
       const providers = cloudProviderRepository.list();
       const provider = providers.find((p) => p.id === req.params.id);
       if (!provider || !provider.apiKey) {
-        const response: ApiResponse<null> = { success: false, error: 'Provider not configured' };
-        return res.status(404).json(response);
+        return fail(res, 'Provider not configured', 404);
       }
 
       const adapter = getCloudAdapterRegistry().get(provider.id);
 
       if (!adapter) {
-        const response: ApiResponse<null> = { success: false, error: `No adapter for provider: ${provider.id}` };
-        return res.status(400).json(response);
+        return fail(res, `No adapter for provider: ${provider.id}`, 400);
       }
 
       const valid = await adapter.validateConnection();
-      const response: ApiResponse<{ valid: boolean }> = { success: true, data: { valid } };
-      res.json(response);
+      respond(res, { valid });
     } catch (error) {
-      const response: ApiResponse<null> = {
-        success: false,
-        error: error instanceof Error ? error.message : 'Validation failed',
-      };
-      res.status(500).json(response);
+      fail(res, error instanceof Error ? error.message : 'Validation failed');
     }
   });
 

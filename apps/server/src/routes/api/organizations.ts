@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import type { Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import type { ApiResponse, OrganizationMember } from '@lofiaistudio/shared';
+import type { OrganizationMember } from '@lofiaistudio/shared';
 import { organizationMemberRepository, organizationRepository } from '../../services/repositories/index.js';
+import { fail, respond } from './context.js';
 
 /**
  * Organizations routes.
@@ -14,14 +15,6 @@ import { organizationMemberRepository, organizationRepository } from '../../serv
 
 function now(): string {
   return new Date().toISOString();
-}
-
-function respond<T>(res: Response, data: T, status = 200) {
-  res.status(status).json({ success: true, data } satisfies ApiResponse<T>);
-}
-
-function fail(res: Response, message: string, status = 500) {
-  res.status(status).json({ success: false, error: message } satisfies ApiResponse<null>);
 }
 
 export function createOrganizationsRouter(): Router {

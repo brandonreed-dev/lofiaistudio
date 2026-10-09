@@ -7,6 +7,7 @@ import multer from 'multer';
 import { resolveComfyUIOutputDir } from '../../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../../services/unslothPaths.js';
 import { isModel3DExtension } from '../../services/outputMimeTypes.js';
+import { createApiRouteHelpers } from './context.js';
 
 export interface StorageFileInfo {
   name: string;
@@ -104,6 +105,7 @@ function scanDirectory(dirPath: string, basePath: string): StorageFileInfo[] {
 
 export function createStorageRouter(): Router {
   const router = Router();
+  const { respond, fail } = createApiRouteHelpers(router);
 
   // List available sources
   router.get('/sources', (_req, res) => {
@@ -113,8 +115,7 @@ export function createStorageRouter(): Router {
       path,
       exists: existsSync(path),
     }));
-    const response: ApiResponse<typeof sources> = { success: true, data: sources };
-    res.json(response);
+    respond(res, sources);
   });
 
   // List files in a directory for a given source
@@ -125,31 +126,27 @@ export function createStorageRouter(): Router {
       const sourceRoot = SOURCE_DIRS[sourceId];
 
       if (!sourceRoot) {
-        return res.status(400).json({ success: false, error: `Unknown source: ${sourceId}` });
+        return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
       if (!existsSync(sourceRoot)) {
-        return res.json({ success: true, data: { source: sourceId, path: '', files: [], error: 'Directory not found' } });
+        return respond(res, { source: sourceId, path: '', files: [], error: 'Directory not found' });
       }
 
       // Resolve the target directory, ensuring we stay within sourceRoot
       const targetDir = resolve(join(sourceRoot, subPath));
       if (!targetDir.startsWith(resolve(sourceRoot))) {
-        return res.status(403).json({ success: false, error: 'Path traversal denied' });
+        return fail(res, 'Path traversal denied', 403);
       }
 
       const files = scanDirectory(targetDir, sourceRoot);
-      const response: ApiResponse<{ source: string; path: string; files: StorageFileInfo[] }> = {
-        success: true,
-        data: {
-          source: sourceId,
-          path: subPath,
-          files,
-        },
-      };
-      res.json(response);
+      respond(res, {
+        source: sourceId,
+        path: subPath,
+        files,
+      });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
@@ -158,17 +155,17 @@ export function createStorageRouter(): Router {
     try {
       const filePath = req.query.path as string;
       if (!filePath) {
-        return res.status(400).json({ success: false, error: 'path query parameter required' });
+        return fail(res, 'path query parameter required', 400);
       }
       if (!existsSync(filePath)) {
-        return res.status(404).json({ success: false, error: 'File not found' });
+        return fail(res, 'File not found', 404);
       }
       const content = readFileSync(filePath, 'utf-8');
       let parsed: unknown = content;
       try { parsed = JSON.parse(content); } catch { /* keep as string */ }
-      res.json({ success: true, data: { content: parsed } });
+      respond(res, { content: parsed });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
@@ -177,15 +174,15 @@ export function createStorageRouter(): Router {
     try {
       const filePath = req.query.path as string;
       if (!filePath) {
-        return res.status(400).json({ success: false, error: 'path query parameter required' });
+        return fail(res, 'path query parameter required', 400);
       }
       if (!existsSync(filePath)) {
-        return res.status(404).json({ success: false, error: 'File not found' });
+        return fail(res, 'File not found', 404);
       }
       unlinkSync(filePath);
-      res.json({ success: true, data: true });
+      respond(res, true);
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
@@ -198,16 +195,16 @@ export function createStorageRouter(): Router {
       const sourceRoot = SOURCE_DIRS[sourceId];
 
       if (!sourceRoot) {
-        return res.status(400).json({ success: false, error: `Unknown source: ${sourceId}` });
+        return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
       if (!req.file) {
-        return res.status(400).json({ success: false, error: 'No file provided' });
+        return fail(res, 'No file provided', 400);
       }
 
       const targetDir = resolve(join(sourceRoot, subPath));
       if (!targetDir.startsWith(resolve(sourceRoot))) {
-        return res.status(403).json({ success: false, error: 'Path traversal denied' });
+        return fail(res, 'Path traversal denied', 403);
       }
 
       if (!existsSync(targetDir)) {
@@ -218,9 +215,9 @@ export function createStorageRouter(): Router {
       writeFileSync(destPath, readFileSync(req.file.path));
       unlinkSync(req.file.path); // Clean up temp file
 
-      res.json({ success: true, data: { path: destPath, name: req.file.originalname } });
+      respond(res, { path: destPath, name: req.file.originalname });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
@@ -233,22 +230,22 @@ export function createStorageRouter(): Router {
       const sourceRoot = SOURCE_DIRS[sourceId];
 
       if (!sourceRoot) {
-        return res.status(400).json({ success: false, error: `Unknown source: ${sourceId}` });
+        return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
       if (!folderName) {
-        return res.status(400).json({ success: false, error: 'Folder name required' });
+        return fail(res, 'Folder name required', 400);
       }
 
       const targetDir = resolve(join(sourceRoot, subPath, folderName));
       if (!targetDir.startsWith(resolve(sourceRoot))) {
-        return res.status(403).json({ success: false, error: 'Path traversal denied' });
+        return fail(res, 'Path traversal denied', 403);
       }
 
       mkdirSync(targetDir, { recursive: true });
-      res.json({ success: true, data: { path: targetDir, name: folderName } });
+      respond(res, { path: targetDir, name: folderName });
     } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error' });
+      fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
