@@ -5,8 +5,9 @@ import { startTaskScheduler } from './scheduler/index.js';
 import { startEmailScheduler } from './scheduler/emailScheduler.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
 import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
+import { config } from './config.js';
 
-const PORT = process.env.PORT || 3001;
+const PORT = config.port;
 
 // Create Express app with middleware, routes, and adapter registry
 const { app, adapterRegistry } = createApp();
