@@ -152,20 +152,20 @@ export function InboxPanel() {
   });
 
   return (
-    <div className="orch-view">
-      <div className="orch-view-header">
+    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+      <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="orch-view-title">Inbox</h1>
-          <p className="orch-view-subtitle">Messages from your connected email accounts.</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Inbox</h1>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Messages from your connected email accounts.</p>
         </div>
-        <div className="orch-view-actions">
-          <button onClick={openCompose} className="orch-btn primary" title="Compose">
+        <div className="flex shrink-0 items-center gap-2">
+          <button onClick={openCompose} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" title="Compose">
             <Send size={14} />Compose
           </button>
-          <button onClick={() => setAccountModal({ open: true, account: null })} className="orch-btn" title="Connect Email Account">
+          <button onClick={() => setAccountModal({ open: true, account: null })} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" title="Connect Email Account">
             <Plus size={14} />
           </button>
-          <button onClick={() => void syncAllAccounts()} className="orch-btn" title="Sync All Accounts">
+          <button onClick={() => void syncAllAccounts()} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" title="Sync All Accounts">
             <Download size={14} />
           </button>
           <button
@@ -174,7 +174,7 @@ export function InboxPanel() {
               void loadSummary();
               void loadWatchStatus();
             }}
-            className="orch-btn"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
             title="Refresh"
           >
             <RefreshCw size={14} />
@@ -183,7 +183,7 @@ export function InboxPanel() {
       </div>
 
       {/* Folders render side by side above the message area. */}
-      <div className="orch-folder-strip" data-testid="folder-strip">
+      <div className="mb-3.5 flex flex-wrap items-center gap-1.5" data-testid="folder-strip">
         {FOLDER_ORDER.map((key) => {
           const FolderIcon = FOLDER_META[key].icon;
           // Starred is a flag query, so its badge would be a different fetch;
@@ -194,17 +194,17 @@ export function InboxPanel() {
               key={key}
               onClick={() => setFolder(key)}
               aria-pressed={folder === key}
-              className={`orch-folder-tab${folder === key ? ' active' : ''}`}
+              className={`inline-flex h-8 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-md border px-3 text-[12.5px] font-semibold transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] ${folder === key ? 'border-[var(--border-strong)] bg-[var(--bg-3)] text-[var(--text-0)]' : 'border-[var(--border-c)] bg-[var(--bg-1)] text-[var(--text-2)]'}`}
             >
               <FolderIcon size={14} />
               <span>{FOLDER_META[key].label}</span>
-              {count > 0 && <span className="count">{count}</span>}
+              {count > 0 && <span className={`rounded-lg px-1.5 py-px text-[11px] font-semibold ${folder === key ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-3)] text-[var(--text-2)]'}`}>{count}</span>}
             </button>
           );
         })}
       </div>
 
-      <div className="orch-grid orch-grid-inbox">
+      <div className="grid gap-3.5 xl:grid-cols-[280px_minmax(0,1fr)]">
         <div>
           <AccountRail
             onEditAccount={(account) => setAccountModal({ open: true, account })}
@@ -213,7 +213,7 @@ export function InboxPanel() {
           <ScheduledEmails onFeedback={pushToast} />
         </div>
 
-        <div className="orch-grid orch-grid-2-1">
+        <div className="grid gap-3.5 xl:grid-cols-[2fr_1fr]">
           <MessageList selectedMessageId={selectedMessageId} onSelect={selectMessage} />
           <MessageDetail message={selectedMessage} onReply={openReply} onFeedback={pushToast} />
         </div>

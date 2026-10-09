@@ -145,17 +145,17 @@ describe('folder navigation', () => {
     render(<InboxPanel />);
 
     const strip = folderStrip();
-    expect(strip.className).toContain('orch-folder-strip');
+    expect(strip.className).toContain('flex-wrap');
 
     const labels = ['Inbox', 'Sent', 'Drafts', 'Starred', 'Archive', 'Trash'];
     const tabs = labels.map((label) => within(strip).getByRole('button', { name: new RegExp(label) }));
     expect(tabs).toHaveLength(6);
     for (const tab of tabs) {
-      expect(tab.className).toContain('orch-folder-tab');
-      // the regression rendered folders as vertical `.orch-row` list items
-      expect(tab.className).not.toContain('orch-row');
+      // each folder is a horizontal pill, not a stacked full-width row
+      expect(tab.className).toContain('inline-flex');
+      expect(tab.className).toContain('h-8');
     }
-    expect(strip.closest('.orch-list')).toBeNull();
+    expect(strip.closest('ul, ol')).toBeNull();
   });
 
   it('marks the active folder and switches folder on click', () => {
