@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 /**
  * Unified avatar: image-first, gradient/initial fallback.
@@ -34,14 +35,9 @@ export function Avatar({
     width: size,
     height: size,
     borderRadius,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
     fontSize: fontSize ?? Math.max(9, Math.round(size * 0.36)),
     fontWeight: 700,
     color: color ?? 'var(--text-0)',
-    flexShrink: 0,
-    overflow: 'hidden',
   };
 
   if (imageUrl) {
@@ -55,7 +51,7 @@ export function Avatar({
   }
 
   return (
-    <div className={className} style={style} title={title}>
+    <div className={cn('flex shrink-0 items-center justify-center overflow-hidden', className)} style={style} title={title}>
       {imageUrl ? (
         <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       ) : (

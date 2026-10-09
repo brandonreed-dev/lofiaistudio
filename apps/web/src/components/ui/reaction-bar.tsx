@@ -13,44 +13,34 @@ export function ReactionBar({ reactions, onReact, messageId }: {
   if (!onReact) return null;
 
   return (
-    <div style={{ display: 'flex', gap: 2, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="mt-1 flex flex-wrap items-center gap-0.5">
       {reactions && Object.entries(reactions).map(([emoji, users]) => (
         <button
           key={emoji}
           onClick={() => onReact(messageId, emoji)}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 2,
-            padding: '1px 5px', borderRadius: 8, border: '1px solid var(--border-c)',
-            background: users.includes('self') ? 'var(--accent)' : 'transparent',
-            color: 'var(--text-1)', cursor: 'pointer', fontSize: 11, lineHeight: '16px',
-          }}
+          className={`inline-flex cursor-pointer items-center gap-0.5 rounded-lg border px-1.5 py-px text-[11px] leading-4 ${
+            users.includes('self')
+              ? 'border-transparent bg-primary text-primary-foreground'
+              : 'border-[var(--border-c)] bg-transparent text-[var(--text-1)]'
+          }`}
         >
           <span>{emoji}</span>
-          <span style={{ fontSize: 10 }}>{users.length}</span>
+          <span className="text-[10px]">{users.length}</span>
         </button>
       ))}
       <button
         onClick={() => setShowPicker(!showPicker)}
-        style={{
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          width: 20, height: 20, borderRadius: 8, border: '1px solid var(--border-c)',
-          background: 'transparent', cursor: 'pointer', color: 'var(--text-3)',
-          fontSize: 12, lineHeight: 1,
-        }}
+        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-c)] bg-transparent text-xs leading-none text-[var(--text-3)]"
       >
         +
       </button>
       {showPicker && (
-        <div style={{ display: 'flex', gap: 2, marginLeft: 4 }}>
+        <div className="ml-1 flex gap-0.5">
           {EMOJI_REACTIONS.map(emoji => (
             <button
               key={emoji}
               onClick={() => { onReact(messageId, emoji); setShowPicker(false); }}
-              style={{
-                width: 22, height: 22, borderRadius: 6, border: 'none',
-                background: 'var(--bg-3)', cursor: 'pointer', fontSize: 13,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}
+              className="flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md bg-secondary text-[13px]"
             >
               {emoji}
             </button>

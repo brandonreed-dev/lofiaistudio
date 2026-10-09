@@ -6,14 +6,7 @@ import type { ReactNode } from 'react';
  */
 export function Popover({ children }: { children: ReactNode }) {
   return (
-    <div
-      style={{
-        position: 'absolute', bottom: '100%', left: 14, right: 14,
-        maxHeight: 200, overflow: 'auto', background: 'var(--bg-3)',
-        border: '1px solid var(--border-c)', borderRadius: 8,
-        boxShadow: 'var(--shadow-lg)', zIndex: 30, marginBottom: 4,
-      }}
-    >
+    <div className="absolute bottom-full left-3.5 right-3.5 z-30 mb-1 max-h-[200px] overflow-auto rounded-lg border bg-secondary shadow-[var(--shadow-lg)]">
       {children}
     </div>
   );
@@ -33,11 +26,9 @@ export function PopoverItem({
 }) {
   return (
     <div
-      className="orch-row"
-      style={{
-        cursor: 'pointer', padding: '8px 12px',
-        background: selected ? 'var(--bg-4)' : 'transparent',
-      }}
+      className={`flex cursor-pointer items-center gap-3 border-b px-3 py-2 transition-colors ${
+        selected ? 'bg-[var(--bg-4)]' : 'bg-transparent'
+      }`}
       onMouseEnter={onHover}
       onClick={onClick}
     >
