@@ -158,7 +158,49 @@ textarea already handles ArrowUp/ArrowDown/Enter. It also cost the track's third
 scoped rule decision — `click-events-have-key-events` cannot express "the owner
 handles the keys", so that single warning is suppressed inline with the reason.
 
-Axe assertions still cover only six suites.
+### Extending the runtime half
+
+Axe assertions covered six suites when the tooling landed and 29 by the end of
+this stretch (`4a53d34`, `4c51ee5`, `32aba00`). Every suite that renders a
+component now has one, except `feedback.test.tsx`, which tests pure functions.
+
+That work found **eleven more real violations**, three of them `critical`, none of
+which the linter had ever reported:
+
+- **Markdown lists.** `MarkdownRenderer` emitted bare `<li>` elements with no
+  `<ul>`/`<ol>`, so every list in a chat reply was invalid HTML *and* invisible as
+  a list to a screen reader. `wrapList` now groups runs into real lists.
+- **`LimitSlider`** (four call sites) and `TextParamsPanel`'s sliders were raw
+  `<input type="range">` inside a `Field`. `Field` passes its id down by context,
+  and a raw input cannot read it — so the labels were orphaned. Both now use
+  `useId` + `htmlFor`.
+- **`EmailAccountModal`** had unlabelled Port and TLS-toggle inputs, three unnamed
+  selects, two icon-only password-reveal buttons, and two `<label>`s that wrapped a
+  checkbox while the caption sat in a sibling `span`. `OAuthSignInSection`'s tenant
+  select came along with it.
+- **`CodePanel`** and **`ModelsPanel`** had unnamed icon-only buttons and filter
+  selects.
+- **`QuickDrawer`** had two: Radix's `Dialog.Content asChild` on an `<aside>`
+  (which does not allow `role="dialog"`) and a `<strong>` title (which does not
+  allow the `role="heading"` Radix applies).
+
+The generalisable lesson is that the two halves of the tooling find *different*
+things, and this stretch made that concrete rather than theoretical. Every one of
+the eleven was invisible to `jsx-a11y` — including the eight placeholder-only
+inputs, which axe itself tolerates and which only got fixed because the same shape
+was being corrected a few lines away.
+
+**Two of the finds were the assertion measuring the test rather than the
+component**, which is worth remembering when adding one:
+
+- Layout's store mock stubbed `VIEW_LABELS: {}`, so every nav link genuinely had no
+  accessible name — in the test only. The mock now uses the real map.
+- `CodePanel` stubs `CodeEditor` with a bare `<textarea>`, so the unnamed form
+  element belonged to the stub.
+
+That is the same trap `test/axe.ts` documents for `color-contrast` and `region`: an
+assertion is only as good as what it renders. Both were fixed by making the mock
+faithful, not by weakening the assertion.
 
 **All 13 hand-rolled modals are on Radix** — the largest single a11y win in the
 close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`, `fdb4787`). No
