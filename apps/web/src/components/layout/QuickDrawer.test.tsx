@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QuickDrawer } from '@/components/layout/QuickDrawer';
 
@@ -82,10 +82,28 @@ describe('QuickDrawer', () => {
     expect(screen.getByText('Quick Create')).toBeDefined();
   });
 
-  it('calls closeDrawer when the overlay is clicked', () => {
+  it('calls closeDrawer when the overlay is clicked', async () => {
     render(<QuickDrawer />);
 
-    fireEvent.click(screen.getByTestId('drawer-overlay'));
+    // Radix attaches its outside-`pointerdown` listener inside a `setTimeout(…, 0)`,
+    // so the events must be dispatched on a later tick. With `button: 0` Radix also
+    // *defers* to the following `click` rather than dismissing on the pointerdown
+    // itself, and jsdom leaves `button` undefined unless it is passed explicitly.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const overlay = screen.getByTestId('drawer-overlay');
+    fireEvent.pointerDown(overlay, { button: 0 });
+    fireEvent.click(overlay);
+    expect(closeDrawer).toHaveBeenCalled();
+  });
+
+  it('closes on Escape', () => {
+    render(<QuickDrawer />);
+
+    // Free with the Radix migration, and the reason the hand-rolled overlay was
+    // replaced: Escape closes the drawer without a bespoke key handler.
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(closeDrawer).toHaveBeenCalled();
   });
 
