@@ -371,9 +371,9 @@ export function renderConfigFields({
           </div>
         )}
         <Field label="Input (JSON for URL placeholders + POST body)">
-          <textarea
+          <Textarea
             key={`${selectedNode?.id}-${String(nodeConfig?.skillId ?? '')}`}
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+            className="font-mono text-[11px]"
             rows={8}
             defaultValue={JSON.stringify((nodeConfig?.input as Record<string, unknown>) ?? {}, null, 2)}
             onChange={(e) => {

@@ -16,6 +16,7 @@ import { QuickDrawer } from './QuickDrawer';
 import { CheckMark } from './CheckMark';
 import { NAV, breadcrumbGroupFor } from './navigation';
 import { pathForView } from '@/routes/routePaths';
+import { Input } from '@/components/ui/input';
 
 function PanelLoading() {
   return <div className="p-6 text-[var(--text-2)]">Loading...</div>;
@@ -253,9 +254,9 @@ export function Layout() {
 
         <div className="relative ml-auto max-w-[520px] flex-1">
           <Search className="absolute left-[11px] top-[9px] h-4 w-4 text-[var(--text-3)]" />
-          <input
+          <Input
             type="text"
-            className="h-[34px] w-full rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-2)] px-9 text-[var(--text-0)] outline-none transition-colors placeholder:text-[var(--text-3)] focus:border-[var(--accent)] focus:bg-[var(--bg-3)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.15)]"
+            className="h-[34px] rounded-[10px] px-9 placeholder:text-[var(--text-3)] focus:border-[var(--accent)] focus:bg-[var(--bg-3)] focus:shadow-[0_0_0_3px_rgba(124,92,255,0.15)]"
             placeholder="Search agents, skills, workflows, models..."
             onFocus={() => setCommandOpen(true)}
           />

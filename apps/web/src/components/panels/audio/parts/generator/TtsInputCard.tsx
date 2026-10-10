@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { FolderOpen, FileText, Trash2 } from 'lucide-react';
 import { useAudioStore } from '@/stores/audioStore';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 
 /**
  * TTS text input with prompt-template menu. The template menu state is local —
@@ -93,11 +93,11 @@ export function TtsInputCard() {
             </button>
           </div>
         </div>
-        <textarea
+        <Textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Enter text to convert to speech..."
-          className="min-h-[60px] w-full resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
+          className="min-h-[60px]"
           rows={4}
           disabled={isProcessing}
         />

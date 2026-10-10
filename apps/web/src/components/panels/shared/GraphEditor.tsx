@@ -10,7 +10,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 
 export type GraphNodeType = {
   type: string;
@@ -231,8 +231,8 @@ function Inspector<TNode extends Node>({
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-semibold text-[var(--text-1)]">Config (JSON)</label>
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="font-mono text-[11px]"
             rows={10}
             value={JSON.stringify((data.config as Record<string, unknown>) ?? {}, null, 2)}
             onChange={(e) => {

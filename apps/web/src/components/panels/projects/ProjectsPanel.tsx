@@ -15,7 +15,7 @@ import {
 
 import { useNavigate } from 'react-router-dom';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 
 export function ProjectsPanel() {
   const { openDrawer, pushToast } = useOrchestrationStore();
@@ -153,11 +153,11 @@ export function ProjectsPanel() {
         ))}
       </div>
       <div className="flex items-center gap-2 px-4 py-2">
-        <input
+        <Input
           placeholder="Search projects..."
           value={projectFilter}
           onChange={(e) => setProjectFilter(e.target.value)}
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+          className="flex-1"
         />
         <Select className="w-auto" value={projectEnvFilter} onChange={(e) => setProjectEnvFilter(e.target.value)}>
           <option value="all">All environments</option>

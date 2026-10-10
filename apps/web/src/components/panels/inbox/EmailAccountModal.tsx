@@ -12,6 +12,7 @@ import type {
 import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { OAuthSignInSection } from './OAuthSignInSection';
+import { Input, Select } from '@/components/ui/input';
 
 interface EmailAccountModalProps {
   isOpen: boolean;
@@ -234,8 +235,6 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
     void onSave(outgoingConfig, oauthSessionId);
     onClose();
   };
-  const ic =
-    'w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors';
   const lb = 'block text-xs font-medium mb-1';
 
   return (
@@ -393,8 +392,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
               <div className="space-y-3">
                 <div>
                   <label className={lb}>Email Address</label>
-                  <input
-                    className={ic}
+                  <Input
                     type="email"
                     placeholder="you@example.com"
                     value={config.email}
@@ -404,8 +402,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={lb}>IMAP Server</label>
-                    <input
-                      className={ic}
+                    <Input
                       placeholder="imap.example.com"
                       value={config.imapHost}
                       onChange={(e) => updateConfig({ imapHost: e.target.value })}
@@ -413,8 +410,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                   </div>
                   <div>
                     <label className={lb}>Port</label>
-                    <input
-                      className={ic}
+                    <Input
                       type="number"
                       value={config.imapPort}
                       onChange={(e) => updateConfig({ imapPort: parseInt(e.target.value) || 993 })}
@@ -424,20 +420,18 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={lb}>Security</label>
-                    <select
-                      className={ic}
+                    <Select
                       value={config.imapSecurity}
                       onChange={(e) => updateConfig({ imapSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
                     >
                       <option value="ssl">SSL/TLS</option>
                       <option value="starttls">STARTTLS</option>
                       <option value="none">None</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className={lb}>Username</label>
-                    <input
-                      className={ic}
+                    <Input
                       placeholder={config.email || 'username'}
                       value={config.imapUsername}
                       onChange={(e) => updateConfig({ imapUsername: e.target.value })}
@@ -448,8 +442,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                   <div>
                     <label className={lb}>{guidance.passwordLabel}</label>
                     <div className="relative">
-                      <input
-                        className={ic}
+                      <Input
                         type={showImapPassword ? 'text' : 'password'}
                         placeholder={guidance.passwordLabel}
                         value={config.imapPassword}
@@ -471,7 +464,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 )}
                 <div className="flex items-center gap-3">
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input
+                    <Input
                       type="checkbox"
                       checked={config.allowInvalidCert === true}
                       onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })}
@@ -488,8 +481,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={lb}>SMTP Server</label>
-                    <input
-                      className={ic}
+                    <Input
                       placeholder="smtp.example.com"
                       value={config.smtpHost}
                       onChange={(e) => updateConfig({ smtpHost: e.target.value })}
@@ -497,8 +489,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                   </div>
                   <div>
                     <label className={lb}>Port</label>
-                    <input
-                      className={ic}
+                    <Input
                       type="number"
                       value={config.smtpPort}
                       onChange={(e) => updateConfig({ smtpPort: parseInt(e.target.value) || 587 })}
@@ -508,20 +499,18 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={lb}>Security</label>
-                    <select
-                      className={ic}
+                    <Select
                       value={config.smtpSecurity}
                       onChange={(e) => updateConfig({ smtpSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
                     >
                       <option value="starttls">STARTTLS</option>
                       <option value="ssl">SSL/TLS</option>
                       <option value="none">None</option>
-                    </select>
+                    </Select>
                   </div>
                   <div>
                     <label className={lb}>Username</label>
-                    <input
-                      className={ic}
+                    <Input
                       placeholder={config.email || 'username'}
                       value={config.smtpUsername}
                       onChange={(e) => updateConfig({ smtpUsername: e.target.value })}
@@ -532,8 +521,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                   <div>
                     <label className={lb}>{guidance.passwordLabel}</label>
                     <div className="relative">
-                      <input
-                        className={ic}
+                      <Input
                         type={showSmtpPassword ? 'text' : 'password'}
                         placeholder={guidance.passwordLabel}
                         value={config.smtpPassword}
@@ -559,8 +547,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
               <div className="space-y-3">
                 <div>
                   <label className={lb}>Account Label</label>
-                  <input
-                    className={ic}
+                  <Input
                     placeholder="My Email"
                     value={config.label}
                     onChange={(e) => updateConfig({ label: e.target.value })}
@@ -568,7 +555,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input
+                    <Input
                       type="checkbox"
                       checked={config.syncEnabled}
                       onChange={(e) => updateConfig({ syncEnabled: e.target.checked })}
@@ -581,8 +568,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 {config.syncEnabled && (
                   <div>
                     <label className={lb}>Sync Interval</label>
-                    <select
-                      className={ic}
+                    <Select
                       value={config.syncIntervalMinutes}
                       onChange={(e) => updateConfig({ syncIntervalMinutes: parseInt(e.target.value) })}
                     >
@@ -591,7 +577,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <option value={15}>Every 15 min</option>
                       <option value={30}>Every 30 min</option>
                       <option value={60}>Every hour</option>
-                    </select>
+                    </Select>
                   </div>
                 )}
               </div>

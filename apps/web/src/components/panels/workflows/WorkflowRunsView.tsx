@@ -4,7 +4,7 @@ import { useWorkflowRuns } from '@/lib/queries/collections';
 import { useEffect, useState } from 'react';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Play } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 
 /** Run-history list with auto-refresh polling and a selectable detail pane. */
 export function RunListWithPolling() {
@@ -93,18 +93,13 @@ export function RunListWithPolling() {
             )}
             {selectedRun.error && (
               <Field label="Error">
-                <textarea
-                  className={`w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors text-[var(--red)]`}
-                  rows={3}
-                  value={selectedRun.error}
-                  readOnly
-                />
+                <Textarea className={`text-[var(--red)]`} rows={3} value={selectedRun.error} readOnly />
               </Field>
             )}
             {selectedRun.output && Object.keys(selectedRun.output).length > 0 && (
               <Field label="Output">
-                <textarea
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 font-mono text-[11px] text-[var(--text-0)] outline-none transition-colors"
+                <Textarea
+                  className="font-mono text-[11px]"
                   rows={8}
                   value={JSON.stringify(selectedRun.output, null, 2)}
                   readOnly

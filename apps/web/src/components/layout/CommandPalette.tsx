@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { pathForView } from '@/routes/routePaths';
+import { Input } from '@/components/ui/input';
 
 export function CommandPalette() {
   const { commandOpen, setCommandOpen, openDrawer } = useOrchestrationStore();
@@ -46,13 +47,13 @@ export function CommandPalette() {
           <Dialog.Description className="sr-only">Search for a command and press Enter to run it.</Dialog.Description>
           <div className="flex items-center gap-2.5 border-b border-[var(--border-c)] p-3">
             <Search className="h-4 w-4 text-[var(--text-2)]" />
-            <input
+            <Input
               autoFocus
               aria-label="Search commands"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search commands..."
-              className="flex-1 border-0 bg-transparent text-[var(--text-0)] outline-none"
+              className="flex-1 border-0 bg-transparent"
             />
             <Dialog.Close asChild>
               <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]">

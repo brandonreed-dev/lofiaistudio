@@ -18,6 +18,7 @@ import {
   Tag as TagIcon,
 } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
+import { Input, Select } from '@/components/ui/input';
 
 type Tab = 'all' | 'active' | 'idle' | 'disabled';
 type SortOption = 'name' | 'runs' | 'status' | 'model';
@@ -143,28 +144,24 @@ export function AgentsPanel() {
       </div>
 
       <div className="mb-3.5 flex items-center gap-2">
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors h-8 w-60"
+        <Input
+          className="h-8 w-60"
           placeholder="Filter agents..."
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors h-8 w-auto"
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortOption)}
-        >
+        <Select className="h-8 w-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)}>
           <option value="name">Name</option>
           <option value="runs">Run count</option>
           <option value="status">Status</option>
           <option value="model">Model</option>
-        </select>
-        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors h-8 w-auto">
+        </Select>
+        <Select className="h-8 w-auto">
           <option>All projects</option>
           {[...new Set(agents.map((agent) => agent.project))].map((project) => (
             <option key={project}>{project}</option>
           ))}
-        </select>
+        </Select>
         {agents.some((a) => isStarred(a.id)) && (
           <button
             className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold text-[var(--text-0)] transition-colors ${showStarsOnly ? 'border-[var(--border-c)] bg-[var(--bg-3)]' : 'border-transparent bg-transparent hover:bg-[var(--bg-3)]'}`}
@@ -412,8 +409,8 @@ function AgentCard({
               className="absolute bottom-full right-0 z-10 mb-1 flex gap-1 rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.2)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[120px] px-1.5 py-[3px] text-xs"
+              <Input
+                className="w-[120px] px-1.5 py-[3px] text-xs"
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder="Add tag..."

@@ -2,7 +2,7 @@ import { Image as ImageIcon, Search, Download, Star, Trash2 } from 'lucide-react
 import { useImageStore } from '@/stores/imageStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { batchDownloadImages } from '../../hooks/useImageDownloads';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 
 /**
  * History card header + search/sort controls and bulk actions
@@ -66,8 +66,8 @@ export function HistoryToolbar({ onClearAll }: { onClearAll: () => void }) {
         <div className="flex gap-2 border-b border-[var(--border-c)] px-3.5 py-2">
           <div className="relative flex-1">
             <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-2)]" />
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] py-2 pl-7 pr-2.5 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
+              className="pl-7 pr-2.5"
               placeholder="Search by prompt or tag..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

@@ -16,7 +16,7 @@ import {
 } from '@/lib/queries/downloads';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { CatalogFile, CatalogModel, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 
 type PanelTab = 'installed' | 'catalog' | 'downloads';
 
@@ -223,11 +223,11 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
       {tab === 'installed' && (
         <>
           <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
-            <input
+            <Input
               placeholder="Search models..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-[120px] flex-1"
+              className="min-w-[120px] flex-1"
             />
             <Select className="w-[100px]" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
               {modalities.map((m) => (
@@ -527,12 +527,12 @@ function CatalogTab() {
   return (
     <div>
       <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
-        <input
+        <Input
           placeholder={modality === 'audio' ? 'Search HuggingFace (ONNX)…' : 'Search HuggingFace (GGUF)…'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-40 flex-1"
+          className="min-w-40 flex-1"
         />
         <Select
           className="w-[110px]"
@@ -556,12 +556,12 @@ function CatalogTab() {
 
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-c)] px-4 py-2 text-xs text-[var(--text-3)]">
         <span>Ollama registry:</span>
-        <input
+        <Input
           placeholder="e.g. llama3.2:1b"
           value={ollamaTag}
           onChange={(e) => setOllamaTag(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void handleOllamaPull()}
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[180px]"
+          className="w-[180px]"
         />
         <button
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"

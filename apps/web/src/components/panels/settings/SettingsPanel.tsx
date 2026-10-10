@@ -5,6 +5,7 @@ import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { CloudProvidersPanel } from '@/components/panels/integrations/CloudProvidersPanel';
+import { Input, Select } from '@/components/ui/input';
 
 export function SettingsPanel() {
   const { settings, storagePaths, isLoading, fetchSettings, fetchStoragePaths, updateSettings } = useSettingsStore();
@@ -218,8 +219,9 @@ export function SettingsPanel() {
     );
   }
 
-  const inputStyle =
-    'w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-1)] outline-none transition-colors';
+  // The control styling itself now lives in the `Input` primitive; this is only
+  // the difference from it (these fields use the lighter body text colour).
+  const inputStyle = 'text-[var(--text-1)]';
 
   const labelStyle = 'block text-xs text-[var(--text-2)]';
 
@@ -246,7 +248,7 @@ export function SettingsPanel() {
                 <label className={`${labelStyle} w-[100px] capitalize`}>
                   {rt === 'qwen3Audio' ? 'Qwen3 Audio' : rt === 'unsloth' ? 'Unsloth' : rt}
                 </label>
-                <input
+                <Input
                   className={`${inputStyle} flex-1`}
                   value={runtimes[rt]}
                   onChange={(e) => setRuntimes((prev) => ({ ...prev, [rt]: e.target.value }))}
@@ -264,7 +266,7 @@ export function SettingsPanel() {
             ))}
             <div className="flex items-center gap-2.5">
               <label className={`${labelStyle} w-[100px]`}>Unsloth key</label>
-              <input
+              <Input
                 className={`${inputStyle} flex-1`}
                 type="password"
                 placeholder="sk-unsloth-… (blank on keyless installs)"
@@ -294,7 +296,7 @@ export function SettingsPanel() {
           <div className="flex flex-col gap-3.5 p-4">
             <div>
               <label className={`${labelStyle} mb-1`}>Media — models, outputs, uploads, workflows</label>
-              <input
+              <Input
                 className={`${inputStyle} opacity-70`}
                 value={storagePaths?.dataDir ?? '~/.lofiaistudio'}
                 readOnly
@@ -308,7 +310,7 @@ export function SettingsPanel() {
 
             <div>
               <label className={`${labelStyle} mb-1`}>Database &amp; encryption key</label>
-              <input className={`${inputStyle} opacity-70`} value={storagePaths?.databaseDir ?? ''} readOnly />
+              <Input className={`${inputStyle} opacity-70`} value={storagePaths?.databaseDir ?? ''} readOnly />
               <p className={hintStyle}>
                 Kept outside <code className={codeStyle}>~/.lofiaistudio</code> so the store can be backed up without
                 the weights. Set{' '}
@@ -318,7 +320,7 @@ export function SettingsPanel() {
 
             <div>
               <label className={`${labelStyle} mb-1`}>Generated media</label>
-              <input
+              <Input
                 className={`${inputStyle} opacity-70`}
                 value={storagePaths?.outputsDir ?? settings?.outputDir ?? ''}
                 readOnly
@@ -328,7 +330,7 @@ export function SettingsPanel() {
             <div>
               <label className={`${labelStyle} mb-1`}>Models directory</label>
               <div className="flex gap-2">
-                <input
+                <Input
                   className={inputStyle}
                   value={modelsDir}
                   placeholder={storagePaths?.defaultModelsDir ?? '~/.lofiaistudio/models'}
@@ -458,7 +460,7 @@ export function SettingsPanel() {
                               ? 'Max Tokens'
                               : 'Temperature'}
                     </label>
-                    <input
+                    <Input
                       className={smallInput}
                       type="number"
                       step={key === 'topK' || key === 'maxTokens' ? 1 : 0.05}
@@ -485,7 +487,7 @@ export function SettingsPanel() {
                     <label className={`${labelStyle} mb-1`}>
                       {key === 'cfgScale' ? 'CFG Scale' : key === 'batchSize' ? 'Batch Size' : key}
                     </label>
-                    <input
+                    <Input
                       className={smallInput}
                       type="number"
                       step={key === 'cfgScale' ? 0.5 : 1}
@@ -496,7 +498,7 @@ export function SettingsPanel() {
                 ))}
                 <div>
                   <label className={`${labelStyle} mb-1`}>Sampler</label>
-                  <select
+                  <Select
                     className={inputStyle}
                     value={imageParams.sampler}
                     onChange={(e) => setImageParams((prev) => ({ ...prev, sampler: e.target.value }))}
@@ -506,11 +508,11 @@ export function SettingsPanel() {
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className={`${labelStyle} mb-1`}>Scheduler</label>
-                  <select
+                  <Select
                     className={inputStyle}
                     value={imageParams.scheduler}
                     onChange={(e) => setImageParams((prev) => ({ ...prev, scheduler: e.target.value }))}
@@ -520,7 +522,7 @@ export function SettingsPanel() {
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <button
@@ -537,7 +539,7 @@ export function SettingsPanel() {
               <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
                 <div>
                   <label className={`${labelStyle} mb-1`}>Language</label>
-                  <input
+                  <Input
                     className={smallInput}
                     value={audioParams.language}
                     onChange={(e) => setAudioParams((prev) => ({ ...prev, language: e.target.value }))}
@@ -545,7 +547,7 @@ export function SettingsPanel() {
                 </div>
                 <div>
                   <label className={`${labelStyle} mb-1`}>Speed</label>
-                  <input
+                  <Input
                     className={smallInput}
                     type="number"
                     step={0.1}
@@ -555,7 +557,7 @@ export function SettingsPanel() {
                 </div>
                 <div>
                   <label className={`${labelStyle} mb-1`}>Pitch</label>
-                  <input
+                  <Input
                     className={smallInput}
                     type="number"
                     step={0.1}
@@ -565,7 +567,7 @@ export function SettingsPanel() {
                 </div>
                 <div>
                   <label className={`${labelStyle} mb-1`}>Output Format</label>
-                  <select
+                  <Select
                     className={inputStyle}
                     value={audioParams.outputFormat}
                     onChange={(e) =>
@@ -577,7 +579,7 @@ export function SettingsPanel() {
                         {f}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <button
@@ -595,7 +597,7 @@ export function SettingsPanel() {
                 {(['steps', 'cfgScale', 'width', 'height', 'frames', 'fps'] as const).map((key) => (
                   <div key={key}>
                     <label className={`${labelStyle} mb-1`}>{key === 'cfgScale' ? 'CFG Scale' : key}</label>
-                    <input
+                    <Input
                       className={smallInput}
                       type="number"
                       step={key === 'cfgScale' ? 0.5 : 1}
@@ -606,7 +608,7 @@ export function SettingsPanel() {
                 ))}
                 <div>
                   <label className={`${labelStyle} mb-1`}>Sampler</label>
-                  <select
+                  <Select
                     className={inputStyle}
                     value={videoParams.sampler}
                     onChange={(e) => setVideoParams((prev) => ({ ...prev, sampler: e.target.value }))}
@@ -616,11 +618,11 @@ export function SettingsPanel() {
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className={`${labelStyle} mb-1`}>Scheduler</label>
-                  <select
+                  <Select
                     className={inputStyle}
                     value={videoParams.scheduler}
                     onChange={(e) => setVideoParams((prev) => ({ ...prev, scheduler: e.target.value }))}
@@ -630,7 +632,7 @@ export function SettingsPanel() {
                         {s}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <button
