@@ -12,9 +12,7 @@ import { apiFail, apiOk, http, server, installMsw } from '@/test/msw';
  */
 installMsw(
   http.get('/api/code/root', () => apiOk({ root: '/tmp/workspace' })),
-  http.get('/api/code/files', () =>
-    apiOk([{ name: 'main.ts', path: 'main.ts', type: 'file', size: 12 }]),
-  ),
+  http.get('/api/code/files', () => apiOk([{ name: 'main.ts', path: 'main.ts', type: 'file', size: 12 }])),
   http.get('/api/code/file', () => apiOk({ name: 'a.ts', content: 'hello' })),
   http.post('/api/code/file', () => apiOk({ ok: true, path: 'a.ts' })),
   http.delete('/api/code/file', () => apiOk({ ok: true })),
@@ -41,9 +39,7 @@ describe('useCodeStore (code)', () => {
     expect(s.connected).toBe(true);
     expect(s.root).toBe('/tmp/workspace');
     expect(s.cwd).toBe('');
-    expect(s.entries).toEqual([
-      expect.objectContaining({ name: 'main.ts', path: 'main.ts', type: 'file' }),
-    ]);
+    expect(s.entries).toEqual([expect.objectContaining({ name: 'main.ts', path: 'main.ts', type: 'file' })]);
     expect(s.lastError).toBeNull();
   });
 

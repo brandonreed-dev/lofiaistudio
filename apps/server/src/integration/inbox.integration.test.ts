@@ -303,7 +303,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     expect(res.body.data.success).toBe(true);
     // The hierarchy as the server names it, roles included.
     expect(res.body.data.imap.folders).toEqual(
-      expect.arrayContaining(['INBOX', 'Sent Items', 'Archive', 'Deleted Items'])
+      expect.arrayContaining(['INBOX', 'Sent Items', 'Archive', 'Deleted Items']),
     );
     expect(res.body.data.smtp).toBeNull();
   });
@@ -315,7 +315,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
       .expect(200);
 
     expect(res.body.data.warnings).toEqual(
-      expect.arrayContaining([expect.stringMatching(/IMAP password is required/)])
+      expect.arrayContaining([expect.stringMatching(/IMAP password is required/)]),
     );
   });
 
@@ -366,7 +366,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     await flushWatcher();
 
     const status = (await apiRequest(app).get('/api/inbox/watchers').expect(200)).body.data.find(
-      (entry: { accountId: string }) => entry.accountId === watchedId
+      (entry: { accountId: string }) => entry.accountId === watchedId,
     );
     expect(status).toMatchObject({ phase: 'watching', mailbox: 'INBOX', attempts: 0 });
     // The mailbox is actually selected, which is what enables IDLE.
@@ -389,7 +389,7 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     await flushWatcher();
 
     const status = (await apiRequest(app).get('/api/inbox/watchers').expect(200)).body.data.find(
-      (entry: { accountId: string }) => entry.accountId === failingId
+      (entry: { accountId: string }) => entry.accountId === failingId,
     );
     expect(status).toMatchObject({ phase: 'retrying', attempts: 1 });
     expect(status.nextRetryAt).toBeTruthy();
@@ -397,7 +397,6 @@ describe('Inbox API integration (email accounts, connection test, compose)', () 
     await apiRequest(app).delete(`/api/inbox/accounts/${failingId}`).expect(200);
   });
 });
-
 
 describe('Inbox message actions (read, star, move, attachments)', () => {
   let accountId = '';
@@ -424,7 +423,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
         Buffer.from('hello attachment').toString('base64'),
         '--BOUND--',
         '',
-      ].join('\r\n')
+      ].join('\r\n'),
     );
 
   beforeEach(async () => {
@@ -530,7 +529,7 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
         '',
         'Body text',
         '',
-      ].join('\r\n')
+      ].join('\r\n'),
     );
 
     const created = await apiRequest(app)
@@ -568,17 +567,34 @@ describe('Inbox message actions (read, star, move, attachments)', () => {
     const flaggedId = created.body.data.id as string;
 
     dbOperations.setCollection('inboxMessages', [
-      { id: 'flag-1', accountId: flaggedId, folder: 'inbox', starred: true, read: false, createdAt: '2024-01-02T00:00:00.000Z' },
-      { id: 'flag-2', accountId: flaggedId, folder: 'inbox', starred: false, read: false, createdAt: '2024-01-01T00:00:00.000Z' },
+      {
+        id: 'flag-1',
+        accountId: flaggedId,
+        folder: 'inbox',
+        starred: true,
+        read: false,
+        createdAt: '2024-01-02T00:00:00.000Z',
+      },
+      {
+        id: 'flag-2',
+        accountId: flaggedId,
+        folder: 'inbox',
+        starred: false,
+        read: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
     ]);
 
-    const starred = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&folder=starred`).expect(200)).body.data;
+    const starred = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&folder=starred`).expect(200))
+      .body.data;
     expect(starred.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
 
-    const unread = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&unread=true`).expect(200)).body.data;
+    const unread = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&unread=true`).expect(200))
+      .body.data;
     expect(unread.map((m: { id: string }) => m.id)).toEqual(['flag-1', 'flag-2']);
 
-    const limited = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&limit=1`).expect(200)).body.data;
+    const limited = (await apiRequest(app).get(`/api/inbox/messages?accountId=${flaggedId}&limit=1`).expect(200)).body
+      .data;
     expect(limited.map((m: { id: string }) => m.id)).toEqual(['flag-1']);
   });
 
@@ -665,7 +681,11 @@ describe('Scheduled email management', () => {
 describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   const jsonResponse = (payload: unknown, status = 200) =>
     ({ ok: status < 400, status, json: async () => payload }) as Response;
-  const idToken = ['h', Buffer.from(JSON.stringify({ preferred_username: 'brandon@contoso.com' })).toString('base64url'), 's'].join('.');
+  const idToken = [
+    'h',
+    Buffer.from(JSON.stringify({ preferred_username: 'brandon@contoso.com' })).toString('base64url'),
+    's',
+  ].join('.');
 
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -686,7 +706,13 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   /** Run start → poll so the session holds tokens, and return its id. */
   async function completeSignIn(): Promise<string> {
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({ device_code: 'dc-1', user_code: 'CODE-1', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 5 })
+      jsonResponse({
+        device_code: 'dc-1',
+        user_code: 'CODE-1',
+        verification_uri: 'https://microsoft.com/devicelogin',
+        expires_in: 900,
+        interval: 5,
+      }),
     );
     const start = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/start')
@@ -697,12 +723,14 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     expect(JSON.stringify(start.body)).not.toMatch(/access_token|refresh_token/i);
 
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({ access_token: 'secret-access', refresh_token: 'secret-refresh', expires_in: 3600, id_token: idToken })
+      jsonResponse({
+        access_token: 'secret-access',
+        refresh_token: 'secret-refresh',
+        expires_in: 3600,
+        id_token: idToken,
+      }),
     );
-    const done = await apiRequest(app)
-      .post('/api/inbox/oauth/microsoft/device/poll')
-      .send({ sessionId })
-      .expect(200);
+    const done = await apiRequest(app).post('/api/inbox/oauth/microsoft/device/poll').send({ sessionId }).expect(200);
 
     expect(done.body.data.status).toBe('complete');
     expect(done.body.data.account.email).toBe('brandon@contoso.com');
@@ -711,7 +739,9 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   }
 
   it('reports pending while the user has not entered the code', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ device_code: 'dc-p', user_code: 'CODE-P', expires_in: 900, interval: 5 }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ device_code: 'dc-p', user_code: 'CODE-P', expires_in: 900, interval: 5 }),
+    );
     const start = await apiRequest(app)
       .post('/api/inbox/oauth/microsoft/device/start')
       .send({ clientId: 'client-1' })
@@ -762,10 +792,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     h.imapMode = 'auth-error';
     h.smtpMode = 'disabled';
 
-    const res = await apiRequest(app)
-      .post('/api/inbox/accounts/test')
-      .send(outlookAccount)
-      .expect(200);
+    const res = await apiRequest(app).post('/api/inbox/accounts/test').send(outlookAccount).expect(200);
 
     const result = res.body.data;
     expect(result.imap.success).toBe(false);
@@ -793,10 +820,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
     expect(saved.smtpPassword).toBeUndefined();
 
     // The session is single-use: it cannot hand the tokens out a second time.
-    const again = await apiRequest(app)
-      .post('/api/inbox/oauth/microsoft/device/poll')
-      .send({ sessionId })
-      .expect(200);
+    const again = await apiRequest(app).post('/api/inbox/oauth/microsoft/device/poll').send({ sessionId }).expect(200);
     expect(again.body.data.status).toBe('expired');
 
     await apiRequest(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
@@ -891,7 +915,6 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
   });
 });
 
-
 describe('Modern Auth diagnostics and recovery', () => {
   const jsonResponse = (payload: unknown, status = 200) =>
     ({ ok: status < 400, status, json: async () => payload }) as Response;
@@ -978,7 +1001,9 @@ describe('Modern Auth diagnostics and recovery', () => {
     // The first attempt fails on credentials; the retry must succeed.
     h.imapFailures = 1;
 
-    fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: mailToken, refresh_token: 'refresh-2', expires_in: 3600 }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ access_token: mailToken, refresh_token: 'refresh-2', expires_in: 3600 }),
+    );
 
     const res = await apiRequest(app).post(`/api/inbox/accounts/${accountId}/sync`).expect(200);
 
@@ -1005,4 +1030,3 @@ describe('Modern Auth diagnostics and recovery', () => {
     await apiRequest(app).delete(`/api/inbox/accounts/${accountId}`).expect(200);
   });
 });
-

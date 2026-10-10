@@ -34,10 +34,13 @@ import { createWorkflowsRouter, createWorkflowHistoryRouters } from './workflows
  * @param context - Shared context (router, adapterRegistry, helpers, etc.)
  * @param options - Optional overrides (e.g. `loadShared` for tests)
  */
-export function registerApiRoutes(context: ApiRouterContext, options?: {
-  loadShared?: () => Promise<any>;
-  codeWorkspaceRoot?: string;
-}): void {
+export function registerApiRoutes(
+  context: ApiRouterContext,
+  options?: {
+    loadShared?: () => Promise<any>;
+    codeWorkspaceRoot?: string;
+  },
+): void {
   const { router, adapterRegistry, cloudAdapterRegistry, runWorkflow } = context;
   const loadShared = options?.loadShared ?? (async () => await import('@lofiaistudio/shared'));
 

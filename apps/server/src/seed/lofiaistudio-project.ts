@@ -78,7 +78,8 @@ const nodes: ProjectNode[] = [
     y: 220,
     config: {
       dbType: 'sqlite',
-      description: 'Persistent SQLite database (lofiaistudio.db) in the per-platform data directory. Stores agents, workflows, projects, etc.',
+      description:
+        'Persistent SQLite database (lofiaistudio.db) in the per-platform data directory. Stores agents, workflows, projects, etc.',
     },
   },
   // ── Secrets ──
@@ -202,7 +203,7 @@ export function createLoFiAIStudioProject(createdAt: string): Project {
     id: LOFIAISTUDIO_PROJECT_ID,
     name: 'LoFi AI Studio',
     description:
-      'Self-referential reference project that models Lofi AI Studio\'s own architecture. Use this as a starting point to understand how the application works and how to structure your own projects.',
+      "Self-referential reference project that models Lofi AI Studio's own architecture. Use this as a starting point to understand how the application works and how to structure your own projects.",
     status: 'active',
     environment: 'local',
     members: [],

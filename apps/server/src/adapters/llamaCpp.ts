@@ -191,7 +191,10 @@ const GGUF_HEADER_SCAN_LIMIT = 1 << 20; // 1 MiB
 
 /** Minimal cursor over a GGUF header buffer. Throws past the end. */
 class GgufCursor {
-  constructor(private readonly buf: Buffer, public pos = 0) {}
+  constructor(
+    private readonly buf: Buffer,
+    public pos = 0,
+  ) {}
 
   private get remaining(): number {
     return this.buf.length - this.pos;
@@ -315,7 +318,7 @@ function errorMessage(error: unknown): string {
  */
 function isMemoryError(error: unknown): boolean {
   return /unable to allocate|out of (vram|memory)|not enough memory|failed to allocate|insufficient .*memory/i.test(
-    errorMessage(error)
+    errorMessage(error),
   );
 }
 
@@ -495,7 +498,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       const notice = setInterval(() => {
         log.info(
           `still resolving the engine after ${Math.round((Date.now() - startedAt) / 1000)}s ` +
-            `(gpu=${gpu === false ? 'cpu' : 'auto'}) — the first run may be validating/downloading binaries`
+            `(gpu=${gpu === false ? 'cpu' : 'auto'}) — the first run may be validating/downloading binaries`,
         );
       }, ENGINE_NOTICE_MS);
       return llamaCpp
@@ -503,7 +506,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
         .then((engine) => {
           log.info(
             `engine ready in ${Date.now() - startedAt}ms ` +
-              `(backend=${engine.gpu ?? (gpu === false ? 'cpu' : 'auto')})`
+              `(backend=${engine.gpu ?? (gpu === false ? 'cpu' : 'auto')})`,
           );
           return engine;
         })
@@ -519,14 +522,14 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
               reject(
                 new Error(
                   `llama.cpp engine resolution exceeded ${Math.round(timeoutMs / 1000)}s ` +
-                    '(a stalled GPU binary validation or a slow first-run download)'
-                )
+                    '(a stalled GPU binary validation or a slow first-run download)',
+                ),
               ),
-            timeoutMs
+            timeoutMs,
           );
           void promise.then(
             () => clearTimeout(timer),
-            () => clearTimeout(timer)
+            () => clearTimeout(timer),
           );
         }),
       ]);
@@ -541,9 +544,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       } catch (error) {
         lastError = error;
         if (gpu !== false) {
-          log.warn(
-            `GPU engine unavailable (${errorMessage(error)}) — retrying with CPU-only inference`
-          );
+          log.warn(`GPU engine unavailable (${errorMessage(error)}) — retrying with CPU-only inference`);
           this._gpuMode = 'cpu';
         }
       }
@@ -583,8 +584,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       } catch {
         // File vanished mid-scan.
       }
-      const status =
-        this._activeModelId === file ? 'loaded' : this._loadingModelId === file ? 'loading' : 'unloaded';
+      const status = this._activeModelId === file ? 'loaded' : this._loadingModelId === file ? 'loading' : 'unloaded';
       return [
         {
           id: file,
@@ -631,7 +631,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       const llamaCpp = await this.module();
       log.info(`native engine module imported in ${Date.now() - moduleStartedAt}ms`);
       const { model, context } = await this.loadWithWatchdog(modelId, () =>
-        this.loadRuntime(llamaCpp, modelId, target)
+        this.loadRuntime(llamaCpp, modelId, target),
       );
       const session = new llamaCpp.LlamaChatSession({ contextSequence: context.getSequence() });
 
@@ -641,8 +641,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       this._activeModelId = modelId;
       this._connected = true;
       log.info(
-        `loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` +
-          `(${this._gpuMode === 'cpu' ? 'CPU-only' : 'GPU'})`
+        `loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` + `(${this._gpuMode === 'cpu' ? 'CPU-only' : 'GPU'})`,
       );
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
       return true;
@@ -656,9 +655,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       });
       // Give the propagated error model context: raw native messages like
       // "Failed to create context" are meaningless to the client otherwise.
-      throw error instanceof Error
-        ? new Error(`Failed to load '${modelId}' on llama.cpp: ${message}`)
-        : error;
+      throw error instanceof Error ? new Error(`Failed to load '${modelId}' on llama.cpp: ${message}`) : error;
     } finally {
       this._loadingModelId = null;
     }
@@ -673,7 +670,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
    */
   private async loadWithWatchdog(
     modelId: string,
-    load: () => Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }>
+    load: () => Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }>,
   ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
     const timeoutMs = loadTimeoutMs();
     let timedOut = false;
@@ -686,8 +683,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
           new Error(
             `llama.cpp stalled while loading '${modelId}' (no result after ` +
               `${Math.round(timeoutMs / 1000)}s) — the GPU may be out of memory or its driver wedged. ` +
-              'Free VRAM or pick a smaller model and retry (TEXT_LOAD_TIMEOUT_MS tunes this limit)'
-          )
+              'Free VRAM or pick a smaller model and retry (TEXT_LOAD_TIMEOUT_MS tunes this limit)',
+          ),
         );
       }, timeoutMs);
     });
@@ -710,7 +707,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
               // Model may already be gone.
             }
           },
-          () => undefined
+          () => undefined,
         );
       }
     }
@@ -727,7 +724,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   private async loadRuntime(
     llamaCpp: LlamaCppModule,
     modelId: string,
-    modelPath: string
+    modelPath: string,
   ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
     /** One attempt, watched for stalls (progress-based, see `loadStallMs`). */
     const attempt = async (): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> => {
@@ -737,9 +734,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       const stallTimer = setInterval(() => {
         if (Date.now() - lastProgressAt < stallMs) return;
         clearInterval(stallTimer);
-        log.warn(
-          `'${modelId}': no load progress for ${Math.round(stallMs / 1000)}s — aborting this attempt`
-        );
+        log.warn(`'${modelId}': no load progress for ${Math.round(stallMs / 1000)}s — aborting this attempt`);
         controller.abort(new LoadStallError(`llama.cpp load of '${modelId}' stalled`));
       }, 1000);
 
@@ -760,7 +755,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     } catch (error) {
       if (this._gpuMode === 'auto' && (isMemoryError(error) || isLoadStall(error))) {
         log.warn(
-          `'${modelId}' could not be loaded on the GPU (${errorMessage(error)}) — retrying with CPU-only inference`
+          `'${modelId}' could not be loaded on the GPU (${errorMessage(error)}) — retrying with CPU-only inference`,
         );
         this._gpuMode = 'cpu';
         // Drop the GPU engine *and* its cached resolution so the retry builds a
@@ -780,7 +775,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     llamaCpp: LlamaCppModule,
     modelId: string,
     modelPath: string,
-    watch: { signal: AbortSignal; onProgress: () => void }
+    watch: { signal: AbortSignal; onProgress: () => void },
   ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
     if (!this._llama) {
       // First call resolves/validates (and may download) the native binary and
@@ -872,7 +867,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<string> {
     return this.runExclusive(async () => {
       await this.ensureLoaded(modelId);
@@ -889,7 +884,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<string> {
     const session = this._session;
     if (!session) {
@@ -969,7 +964,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
 
     log.info(
       `'${modelId}': generating from ${mapped.length} message(s)` +
-        (params.maxTokens !== undefined ? `, maxTokens=${params.maxTokens}` : '')
+        (params.maxTokens !== undefined ? `, maxTokens=${params.maxTokens}` : ''),
     );
 
     generationOptions.onResponseChunk = (chunk: LlamaChatResponseChunk): void => {
@@ -1039,7 +1034,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       log.info(
         `'${modelId}': still evaluating — no output after ` +
           `${FIRST_OUTPUT_NOTICE_MS / 1000}s (a contended GPU, a partially offloaded model, ` +
-          'or a long prompt can delay the first token)'
+          'or a long prompt can delay the first token)',
       );
     }, FIRST_OUTPUT_NOTICE_MS);
     const armWatchdog = () => {
@@ -1073,7 +1068,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       log.info(
         `'${modelId}': first output after ` +
           `${firstOutputAt ? `${firstOutputAt}ms` : 'never'} — reply=${result.length} chars, ` +
-          `reasoning=${reasoning.length} chars, finished in ${Date.now() - startedAt}ms`
+          `reasoning=${reasoning.length} chars, finished in ${Date.now() - startedAt}ms`,
       );
       // A healthy generation streams tokens; an empty reply means the model
       // produced nothing usable, which used to look like a silent client-side
@@ -1090,7 +1085,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       if (reasoning.trim()) {
         log.warn(
           `'${modelId}' produced no reply text — the token budget went entirely to reasoning; ` +
-            'returning the reasoning (raise Max Tokens for a final answer)'
+            'returning the reasoning (raise Max Tokens for a final answer)',
         );
         return `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}`;
       }
@@ -1116,7 +1111,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(
         `llama.cpp produced no output for '${modelId}' — the model file may be defective, ` +
           'the runtime context may be degraded, or the model was given no room to reply ' +
-          '(try unloading/reloading the model, raising Max Tokens, or another model)'
+          '(try unloading/reloading the model, raising Max Tokens, or another model)',
       );
     } catch (error) {
       // A wedged evaluation aborts out of `prompt()` (nothing had streamed, so
@@ -1138,14 +1133,14 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<string> {
     return this.chat(
       modelId,
       [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
       params,
       onToken,
-      signal
+      signal,
     );
   }
 }

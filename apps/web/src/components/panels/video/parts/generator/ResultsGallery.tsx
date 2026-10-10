@@ -17,7 +17,12 @@ export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Film size={14} />Results</div></div>
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <Film size={14} />
+          Results
+        </div>
+      </div>
       <div className="flex-1 overflow-y-auto p-3">
         {videos.length === 0 ? (
           <div className="p-10 text-center text-[var(--text-2)]">
@@ -34,18 +39,27 @@ export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
               >
                 <video src={video.url} className="aspect-video w-full object-cover" />
                 <div className="absolute right-1.5 top-1.5 flex gap-1">
-                  <StarButton id={video.id} className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors" />
+                  <StarButton
+                    id={video.id}
+                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
+                  />
                   <button
                     className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    onClick={(e) => { e.stopPropagation(); onLoadVideoConfig(video); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onLoadVideoConfig(video);
+                    }}
                   >
                     <RotateCcw size={12} />
                   </button>
                   <button
                     className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Download video"
-                    onClick={(e) => { e.stopPropagation(); downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`);
+                    }}
                   >
                     <Download size={12} />
                   </button>

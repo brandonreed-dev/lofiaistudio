@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import {
-  persistOutputBytes,
-  persistOutputs,
-  STUDIO_OUTPUT_URL_PREFIX,
-  type OutputKind,
-} from './outputs.js';
+import { persistOutputBytes, persistOutputs, STUDIO_OUTPUT_URL_PREFIX, type OutputKind } from './outputs.js';
 
 /**
  * The archiver writes into `LOFIAISTUDIO_CONFIG_DIR/outputs/<kind>/...`, so each test
@@ -35,8 +30,7 @@ afterEach(() => {
 const okResponse = (bytes: number[] = [1, 2, 3, 4]) =>
   vi.fn(async () => new Response(new Uint8Array(bytes), { status: 200 }));
 
-const assetUrl = (filename: string) =>
-  `http://localhost:8188/view?filename=${filename}&type=output`;
+const assetUrl = (filename: string) => `http://localhost:8188/view?filename=${filename}&type=output`;
 
 /** The URL-based kinds and the extension each one falls back to. */
 const KIND_CASES: Array<{ kind: OutputKind; file: string; fallbackExtension: string }> = [
@@ -111,9 +105,7 @@ describe('persistOutputs', () => {
 
         expect(url.endsWith(`render%20output${fallbackExtension}`)).toBe(true);
         const folders = readdirSync(join(root, 'outputs', kind));
-        expect(readdirSync(join(root, 'outputs', kind, folders[0]))).toEqual([
-          `render output${fallbackExtension}`,
-        ]);
+        expect(readdirSync(join(root, 'outputs', kind, folders[0]))).toEqual([`render output${fallbackExtension}`]);
       });
     });
   }

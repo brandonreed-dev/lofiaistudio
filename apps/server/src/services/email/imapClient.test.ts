@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_IMAP_SSL_PORT,
-  DEFAULT_IMAP_STARTTLS_PORT,
-} from './emailAuth.js';
-import {
-  IMAP_TEST_TIMEOUT_MS,
-  buildImapClientOptions,
-  describeCapabilities,
-} from './imapClient.js';
+import { DEFAULT_IMAP_SSL_PORT, DEFAULT_IMAP_STARTTLS_PORT } from './emailAuth.js';
+import { IMAP_TEST_TIMEOUT_MS, buildImapClientOptions, describeCapabilities } from './imapClient.js';
 
 /**
  * The connection options that decide whether an Outlook OAuth account can work
@@ -78,7 +71,7 @@ describe('buildImapClientOptions', () => {
     });
   });
 
-  it('bounds every attempt with the caller\'s timeout and stays quiet in logs', () => {
+  it("bounds every attempt with the caller's timeout and stays quiet in logs", () => {
     const options = buildImapClientOptions(outlookBase, { timeoutMs: 5_000 });
 
     expect(options.connectionTimeout).toBe(5_000);

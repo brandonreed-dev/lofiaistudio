@@ -21,9 +21,7 @@ const ollamaAdapter = {
   endpoint: 'http://localhost:11434',
   isConnected: () => true,
   getSupportedModalities: () => ['text'],
-  getModels: async () => [
-    { id: 'gemma3', name: 'gemma3', modality: 'text', status: 'loaded', runtime: 'ollama' },
-  ],
+  getModels: async () => [{ id: 'gemma3', name: 'gemma3', modality: 'text', status: 'loaded', runtime: 'ollama' }],
 };
 
 const comfyAdapter = {
@@ -31,9 +29,7 @@ const comfyAdapter = {
   endpoint: 'http://localhost:8188',
   isConnected: () => false,
   getSupportedModalities: () => ['image'],
-  getModels: async () => [
-    { id: 'flux', name: 'flux', modality: 'image', status: 'unloaded', runtime: 'comfyui' },
-  ],
+  getModels: async () => [{ id: 'flux', name: 'flux', modality: 'image', status: 'unloaded', runtime: 'comfyui' }],
 };
 
 /** Fails to enumerate models — must not hide the provider from the list. */
@@ -42,7 +38,9 @@ const brokenAdapter = {
   endpoint: 'http://localhost:7860',
   isConnected: () => false,
   getSupportedModalities: () => ['image', 'text'],
-  getModels: async () => { throw new Error('offline'); },
+  getModels: async () => {
+    throw new Error('offline');
+  },
 };
 
 const adapterRegistry = {
@@ -63,10 +61,13 @@ beforeAll(async () => {
   ({ createProvidersRouter } = await import('./providers.js'));
 
   app = express();
-  app.use('/api/providers', createProvidersRouter({
-    adapterRegistry: adapterRegistry as never,
-    cloudAdapterRegistry: cloudAdapterRegistry as never,
-  }));
+  app.use(
+    '/api/providers',
+    createProvidersRouter({
+      adapterRegistry: adapterRegistry as never,
+      cloudAdapterRegistry: cloudAdapterRegistry as never,
+    }),
+  );
 });
 
 afterAll(async () => {

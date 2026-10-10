@@ -36,7 +36,12 @@ function AppDialog({
   onCancel: () => void;
 }) {
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open) onCancel(); }}>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[70vh] w-[420px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border bg-card text-card-foreground shadow-lg focus:outline-none">
@@ -46,9 +51,7 @@ function AppDialog({
           </div>
           <div className="flex flex-col gap-3 overflow-y-auto px-4 py-3">
             {state.message && (
-              <div className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground">
-                {state.message}
-              </div>
+              <div className="whitespace-pre-wrap break-words text-[13px] text-muted-foreground">{state.message}</div>
             )}
             {state.mode === 'prompt' && (
               <input
@@ -57,12 +60,16 @@ function AppDialog({
                 value={input}
                 placeholder={state.placeholder}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') onConfirm(); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onConfirm();
+                }}
               />
             )}
             <div className="flex justify-end gap-2">
               {state.mode !== 'info' && (
-                <Button variant="outline" onClick={onCancel}>Cancel</Button>
+                <Button variant="outline" onClick={onCancel}>
+                  Cancel
+                </Button>
               )}
               <Button variant={state.danger ? 'destructive' : 'default'} onClick={onConfirm}>
                 {state.confirmLabel ?? (state.mode === 'confirm' ? 'Confirm' : 'OK')}
@@ -88,7 +95,9 @@ export function useAppDialog() {
   const open = (mode: DialogState['mode'], options: AppDialogOptions): Promise<unknown> =>
     new Promise((resolve) => setDialog({ ...options, mode, resolve }));
 
-  const info = async (options: AppDialogOptions) => { await open('info', options); };
+  const info = async (options: AppDialogOptions) => {
+    await open('info', options);
+  };
   const confirm = (options: AppDialogOptions) => open('confirm', options) as Promise<boolean>;
   const prompt = (options: AppDialogOptions) => {
     setInput(options.defaultValue ?? '');

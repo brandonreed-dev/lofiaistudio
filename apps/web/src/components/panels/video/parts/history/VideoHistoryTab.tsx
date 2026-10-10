@@ -21,7 +21,7 @@ export function VideoHistoryTab({ onLoadVideoConfig }: { onLoadVideoConfig: (vid
 
   const filteredAndSortedHistory = useMemo(
     () => filterAndSortVideoHistory(history, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
-    [history, searchQuery, sortBy, showStarsOnly, isStarred, getTags]
+    [history, searchQuery, sortBy, showStarsOnly, isStarred, getTags],
   );
 
   const handleClearAll = () => {
@@ -39,13 +39,11 @@ export function VideoHistoryTab({ onLoadVideoConfig }: { onLoadVideoConfig: (vid
             <div className="p-8 text-center text-[var(--text-2)]">
               {searchQuery ? 'No videos match your search.' : 'No videos generated yet.'}
             </div>
-          ) : filteredAndSortedHistory.map((video) => (
-            <HistoryRow
-              key={video.id}
-              video={video}
-              selected={selectedResult?.data.id === video.id}
-            />
-          ))}
+          ) : (
+            filteredAndSortedHistory.map((video) => (
+              <HistoryRow key={video.id} video={video} selected={selectedResult?.data.id === video.id} />
+            ))
+          )}
         </div>
       </div>
       <ResultDetail onLoadVideoConfig={onLoadVideoConfig} />

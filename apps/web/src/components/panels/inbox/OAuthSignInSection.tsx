@@ -56,7 +56,7 @@ export function OAuthSignInSection({
   const cancelEmailSignIn = useInboxStore((state) => state.cancelEmailSignIn);
 
   const [state, setState] = useState<SignInState>(
-    signedInEmail ? { phase: 'complete', email: signedInEmail } : { phase: 'idle' }
+    signedInEmail ? { phase: 'complete', email: signedInEmail } : { phase: 'idle' },
   );
 
   const begin = useCallback(async () => {
@@ -129,7 +129,6 @@ export function OAuthSignInSection({
     );
   }
 
-
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -192,7 +191,11 @@ export function OAuthSignInSection({
       )}
 
       {state.phase === 'waiting' ? (
-        <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={cancel}>
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-xs font-semibold text-[var(--text-0)] transition-colors"
+          onClick={cancel}
+        >
           Cancel sign-in
         </button>
       ) : (
@@ -209,4 +212,3 @@ export function OAuthSignInSection({
     </div>
   );
 }
-

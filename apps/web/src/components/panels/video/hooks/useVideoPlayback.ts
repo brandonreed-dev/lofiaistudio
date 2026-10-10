@@ -18,17 +18,20 @@ export function useVideoPlayback() {
   const currentlyPlaying = useVideoStore((s) => s.currentlyPlaying);
   const setCurrentlyPlaying = useVideoStore((s) => s.setCurrentlyPlaying);
 
-  const togglePlayback = useCallback((url: string, id: string) => {
-    const video = getVideoElement();
-    if (currentlyPlaying === id) {
-      video.pause();
-      setCurrentlyPlaying(null);
-    } else {
-      video.src = url;
-      void video.play();
-      setCurrentlyPlaying(id);
-    }
-  }, [currentlyPlaying, setCurrentlyPlaying]);
+  const togglePlayback = useCallback(
+    (url: string, id: string) => {
+      const video = getVideoElement();
+      if (currentlyPlaying === id) {
+        video.pause();
+        setCurrentlyPlaying(null);
+      } else {
+        video.src = url;
+        void video.play();
+        setCurrentlyPlaying(id);
+      }
+    },
+    [currentlyPlaying, setCurrentlyPlaying],
+  );
 
   return { currentlyPlaying, togglePlayback };
 }

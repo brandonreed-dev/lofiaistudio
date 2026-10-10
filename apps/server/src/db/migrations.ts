@@ -61,10 +61,7 @@ export interface MigrationDatabase {
  * ids are skipped. Throws (rolling back) if a migration fails, so a partial
  * schema is never recorded as done.
  */
-export function applyMigrations(
-  database: MigrationDatabase,
-  log: (message: string) => void = () => {},
-): string[] {
+export function applyMigrations(database: MigrationDatabase, log: (message: string) => void = () => {}): string[] {
   database.exec(`
     CREATE TABLE IF NOT EXISTS applied_migrations (
       id TEXT PRIMARY KEY,

@@ -18,13 +18,21 @@ export function ReferenceImageCard() {
               alt="Reference"
               className="h-16 w-16 rounded-lg border border-[var(--border-c)] object-cover"
             />
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={removeReferenceImage}>
-              <X size={14} />Remove
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+              onClick={removeReferenceImage}
+            >
+              <X size={14} />
+              Remove
             </button>
           </>
         ) : (
-          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => fileInputRef.current?.click()}>
-            <Upload size={14} />Upload Image
+          <button
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={14} />
+            Upload Image
           </button>
         )}
         <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileUpload} hidden />

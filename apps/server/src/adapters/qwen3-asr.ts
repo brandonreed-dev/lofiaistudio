@@ -37,7 +37,7 @@ export class Qwen3ASRAdapter extends Qwen3AudioAdapterBase implements SttAdapter
   async transcribe(
     modelId: string,
     audioData: string,
-    params: AudioParams
+    params: AudioParams,
   ): Promise<{ text: string; duration: number }> {
     const response = await fetch(`${this._endpoint}/transcribe`, {
       method: 'POST',
@@ -55,7 +55,7 @@ export class Qwen3ASRAdapter extends Qwen3AudioAdapterBase implements SttAdapter
       throw new Error(`Qwen3 ASR transcription failed: HTTP ${response.status} - ${errorText}`);
     }
 
-    const result = await response.json() as Qwen3TranscribeResponse;
+    const result = (await response.json()) as Qwen3TranscribeResponse;
     return {
       text: result.text.trim(),
       duration: result.duration ?? 0,

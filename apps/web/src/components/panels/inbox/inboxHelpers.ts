@@ -136,7 +136,7 @@ const STATUS_COLORS = {
  */
 export function accountStatusMeta(
   account: Pick<EmailAccountConfig, 'status' | 'lastError' | 'lastSyncAt'>,
-  status?: InboxSyncStatus
+  status?: InboxSyncStatus,
 ): AccountStatusMeta {
   if (status?.syncing) {
     return { dotColor: STATUS_COLORS.syncing, tone: 'syncing', title: 'Syncing', detail: 'Syncing…' };
@@ -176,9 +176,7 @@ export function accountStatusMeta(
  * ones are history — the panel counts them, it does not offer to edit them.
  */
 export function pendingScheduledEmails<T extends { status: string; scheduledAt: string }>(emails: T[]): T[] {
-  return emails
-    .filter((email) => email.status === 'pending')
-    .sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1));
+  return emails.filter((email) => email.status === 'pending').sort((a, b) => (a.scheduledAt < b.scheduledAt ? -1 : 1));
 }
 
 /**
@@ -187,14 +185,20 @@ export function pendingScheduledEmails<T extends { status: string; scheduledAt: 
  */
 export function describeScheduledEmail(
   email: { scheduledAt: string; status?: string; error?: string },
-  now: Date = new Date()
+  now: Date = new Date(),
 ): string {
   const when = new Date(email.scheduledAt);
   if (Number.isNaN(when.getTime())) return 'Unknown send time';
 
   const minutes = Math.round((when.getTime() - now.getTime()) / 60_000);
   const relative =
-    minutes <= 0 ? 'any moment' : minutes < 60 ? `in ${minutes} min` : minutes < 1440 ? `in ${Math.round(minutes / 60)} h` : `in ${Math.round(minutes / 1440)} d`;
+    minutes <= 0
+      ? 'any moment'
+      : minutes < 60
+        ? `in ${minutes} min`
+        : minutes < 1440
+          ? `in ${Math.round(minutes / 60)} h`
+          : `in ${Math.round(minutes / 1440)} d`;
 
   const label = `${when.toLocaleString()} (${relative})`;
   if (email.status === 'failed') return `${label} — failed: ${email.error ?? 'unknown error'}`;

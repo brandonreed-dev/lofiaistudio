@@ -8,10 +8,7 @@ export function filterAgents(agents: Agent[], query: string): Agent[] {
   if (!query) return agents;
   const q = query.toLowerCase();
   return agents.filter(
-    (a) =>
-      a.name.toLowerCase().includes(q) ||
-      a.role.toLowerCase().includes(q) ||
-      a.model.toLowerCase().includes(q)
+    (a) => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q) || a.model.toLowerCase().includes(q),
   );
 }
 

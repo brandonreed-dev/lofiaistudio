@@ -17,7 +17,7 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
   const executionMode = useAppStore((s) => s.executionMode);
 
   const selectedName = selectedModelId
-    ? imageList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId
+    ? (imageList.find((m) => m.id === selectedModelId)?.name ?? selectedModelId)
     : 'No model selected';
 
   // ComfyUI image renders can take a while — show elapsed time so the wait is legible.
@@ -48,7 +48,9 @@ export function ActionCard({ onGenerate }: ActionCardProps) {
             {elapsed > 0 && ` (${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')})`}
           </>
         ) : (
-          <><Sparkles size={16} /> Generate</>
+          <>
+            <Sparkles size={16} /> Generate
+          </>
         )}
       </button>
     </div>

@@ -1,7 +1,7 @@
-import type { 
-  Model, 
-  RuntimeType, 
-  RuntimeStatus, 
+import type {
+  Model,
+  RuntimeType,
+  RuntimeStatus,
   Modality,
   TextGenerationParams,
   ImageGenerationParams,
@@ -9,7 +9,7 @@ import type {
   VideoGenerationParams,
   Model3DGenerationParams,
   ModelStatus,
-  ChatMessage 
+  ChatMessage,
 } from '@lofiaistudio/shared';
 
 // Base adapter interface that all runtime adapters must implement
@@ -17,20 +17,20 @@ export interface RuntimeAdapter {
   // Runtime identification
   readonly type: RuntimeType;
   readonly endpoint: string;
-  
+
   // Connection management
   connect(): Promise<boolean>;
   disconnect(): Promise<void>;
   isConnected(): boolean;
-  
+
   // Status and health
   getStatus(): Promise<RuntimeStatus>;
-  
+
   // Model management
   getModels(): Promise<Model[]>;
   loadModel(modelId: string): Promise<boolean>;
   unloadModel(modelId: string): Promise<boolean>;
-  
+
   // Modality support
   getSupportedModalities(): Modality[];
 
@@ -55,7 +55,7 @@ export interface ChatCapableAdapter {
     params: TextGenerationParams,
     onToken?: (token: string) => void,
     /** Aborted when the client disconnects or the request times out. */
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<string>;
 }
 
@@ -76,15 +76,15 @@ export interface TextAdapter extends RuntimeAdapter {
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string>;
-  
+
   // Single completion
   complete(
     modelId: string,
     prompt: string,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string>;
 }
 
@@ -95,16 +95,16 @@ export interface ImageAdapter extends RuntimeAdapter {
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }>;
-  
+
   // Image-to-image transformation
   imageToImage(
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }>;
 }
 
@@ -116,20 +116,12 @@ export interface ImageAdapter extends RuntimeAdapter {
  * which direction an adapter really supports.
  */
 export interface SttAdapter extends RuntimeAdapter {
-  transcribe(
-    modelId: string,
-    audioFile: string,
-    params: AudioParams
-  ): Promise<{ text: string; duration: number }>;
+  transcribe(modelId: string, audioFile: string, params: AudioParams): Promise<{ text: string; duration: number }>;
 }
 
 /** Text-to-speech. See {@link SttAdapter} for why the two are separate. */
 export interface TtsAdapter extends RuntimeAdapter {
-  synthesize(
-    modelId: string,
-    text: string,
-    params: AudioParams
-  ): Promise<{ audioFile: string; duration: number }>;
+  synthesize(modelId: string, text: string, params: AudioParams): Promise<{ audioFile: string; duration: number }>;
 }
 
 // Video model adapter interface
@@ -140,7 +132,7 @@ export interface VideoAdapter extends RuntimeAdapter {
     prompt: string,
     params: VideoGenerationParams,
     /** Optional negative prompt; runtimes without one ignore it. */
-    negativePrompt?: string | null
+    negativePrompt?: string | null,
   ): Promise<{ videoFile: string; duration: number; frames: number }>;
 
   // Image-to-video generation
@@ -149,7 +141,7 @@ export interface VideoAdapter extends RuntimeAdapter {
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
   ): Promise<{ videoFile: string; duration: number; frames: number }>;
 }
 
@@ -160,16 +152,16 @@ export interface Model3DAdapter extends RuntimeAdapter {
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: Model3DGenerationParams
+    params: Model3DGenerationParams,
   ): Promise<{ modelFiles: string[]; seeds: number[] }>;
-  
+
   // Image-to-3D generation
   imageTo3D(
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: Model3DGenerationParams
+    params: Model3DGenerationParams,
   ): Promise<{ modelFiles: string[]; seeds: number[] }>;
 }
 
@@ -202,15 +194,15 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
   protected _connected: boolean = false;
   protected _models: Model[] = [];
   private _statusListeners = new Set<RuntimeModelStatusListener>();
-  
+
   constructor(endpoint: string) {
     this._endpoint = endpoint;
   }
-  
+
   get endpoint(): string {
     return this._endpoint;
   }
-  
+
   isConnected(): boolean {
     return this._connected;
   }
@@ -222,7 +214,9 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
    */
   onModelStatus(listener: RuntimeModelStatusListener): () => void {
     this._statusListeners.add(listener);
-    return () => { this._statusListeners.delete(listener); };
+    return () => {
+      this._statusListeners.delete(listener);
+    };
   }
 
   protected emitModelStatus(event: RuntimeModelStatusEvent): void {
@@ -234,7 +228,7 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
       }
     }
   }
-  
+
   abstract connect(): Promise<boolean>;
   abstract disconnect(): Promise<void>;
   abstract getStatus(): Promise<RuntimeStatus>;
@@ -242,7 +236,7 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
   abstract loadModel(modelId: string): Promise<boolean>;
   abstract unloadModel(modelId: string): Promise<boolean>;
   abstract getSupportedModalities(): Modality[];
-  
+
   // Helper method for making HTTP requests
   protected async fetchJson<T>(path: string, options?: RequestInit): Promise<T> {
     const url = `${this._endpoint}${path}`;
@@ -253,46 +247,43 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
         ...options?.headers,
       },
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-    
+
     return response.json() as Promise<T>;
   }
-  
+
   // Helper for streaming responses
-  protected async *streamResponse(
-    path: string, 
-    body: unknown
-  ): AsyncGenerator<string> {
+  protected async *streamResponse(path: string, body: unknown): AsyncGenerator<string> {
     const url = `${this._endpoint}${path}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-    
+
     const reader = response.body?.getReader();
     if (!reader) {
       throw new Error('No response body');
     }
-    
+
     const decoder = new TextDecoder();
     let buffer = '';
-    
+
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      
+
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
-      
+
       for (const line of lines) {
         if (line.startsWith('data: ')) {
           const data = line.slice(6);

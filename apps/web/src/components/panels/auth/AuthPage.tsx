@@ -73,110 +73,147 @@ export function AuthPage() {
             </div>
           </div>
         </div>
-        {renderForm({ effectiveMode, mode, setMode, name, setName, email, setEmail, password, setPassword, error, submitting, submit, canRegister, status })}
+        {renderForm({
+          effectiveMode,
+          mode,
+          setMode,
+          name,
+          setName,
+          email,
+          setEmail,
+          password,
+          setPassword,
+          error,
+          submitting,
+          submit,
+          canRegister,
+          status,
+        })}
       </div>
     </div>
   );
-interface AuthFormProps {
-  effectiveMode: 'login' | 'register';
-  mode: 'login' | 'register';
-  setMode: (mode: 'login' | 'register') => void;
-  name: string;
-  setName: (value: string) => void;
-  email: string;
-  setEmail: (value: string) => void;
-  password: string;
-  setPassword: (value: string) => void;
-  error: string | null;
-  submitting: boolean;
-  submit: (event: FormEvent) => void;
-  canRegister: boolean;
-  status: { enabled: boolean } | null;
-}
+  interface AuthFormProps {
+    effectiveMode: 'login' | 'register';
+    mode: 'login' | 'register';
+    setMode: (mode: 'login' | 'register') => void;
+    name: string;
+    setName: (value: string) => void;
+    email: string;
+    setEmail: (value: string) => void;
+    password: string;
+    setPassword: (value: string) => void;
+    error: string | null;
+    submitting: boolean;
+    submit: (event: FormEvent) => void;
+    canRegister: boolean;
+    status: { enabled: boolean } | null;
+  }
 
-function renderForm(props: AuthFormProps) {
-  const {
-    effectiveMode, mode, setMode, name, setName, email, setEmail, password,
-    setPassword, error, submitting, submit, canRegister, status,
-  } = props;
+  function renderForm(props: AuthFormProps) {
+    const {
+      effectiveMode,
+      mode,
+      setMode,
+      name,
+      setName,
+      email,
+      setEmail,
+      password,
+      setPassword,
+      error,
+      submitting,
+      submit,
+      canRegister,
+      status,
+    } = props;
 
-  return (
-    <form className="grid gap-3 p-6" onSubmit={submit}>
-      {status && !status.enabled && (
-        <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] justify-self-start">
-          Local-first: sign-in is off until you create an account
-        </div>
-      )}
+    return (
+      <form className="grid gap-3 p-6" onSubmit={submit}>
+        {status && !status.enabled && (
+          <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] justify-self-start">
+            Local-first: sign-in is off until you create an account
+          </div>
+        )}
 
-      {effectiveMode === 'register' && (
+        {effectiveMode === 'register' && (
+          <label className="grid gap-1">
+            <span className="text-xs text-[var(--text-2)]">Name</span>
+            <input
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ada Lovelace"
+              autoComplete="name"
+              required
+            />
+          </label>
+        )}
+
         <label className="grid gap-1">
-          <span className="text-xs text-[var(--text-2)]">Name</span>
+          <span className="text-xs text-[var(--text-2)]">Email</span>
           <input
             className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Ada Lovelace"
-            autoComplete="name"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            autoComplete="email"
             required
           />
         </label>
-      )}
 
-      <label className="grid gap-1">
-        <span className="text-xs text-[var(--text-2)]">Email</span>
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          autoComplete="email"
-          required
-        />
-      </label>
+        <label className="grid gap-1">
+          <span className="text-xs text-[var(--text-2)]">Password</span>
+          <input
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="At least 8 characters"
+            autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'}
+            minLength={8}
+            required
+          />
+        </label>
 
-      <label className="grid gap-1">
-        <span className="text-xs text-[var(--text-2)]">Password</span>
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="At least 8 characters"
-          autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'}
-          minLength={8}
-          required
-        />
-      </label>
+        {error && (
+          <div className="rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 text-[13px] text-[var(--red)]">
+            {error}
+          </div>
+        )}
 
-      {error && (
-        <div className="rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 text-[13px] text-[var(--red)]">
-          {error}
-        </div>
-      )}
-
-      <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1 justify-center" type="submit" disabled={submitting}>
-        {submitting ? <Loader2 className="animate-spin" size={14} /> : effectiveMode === 'register' ? <UserPlus size={14} /> : <LogIn size={14} />}
-        {effectiveMode === 'register' ? 'Create account' : 'Sign in'}
-        {!submitting && <ArrowRight size={14} />}
-      </button>
-
-      {canRegister && (
         <button
-          type="button"
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] justify-center"
-          onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1 justify-center"
+          type="submit"
+          disabled={submitting}
         >
-          {mode === 'register' ? 'Already have an account? Sign in' : 'Create a new account'}
+          {submitting ? (
+            <Loader2 className="animate-spin" size={14} />
+          ) : effectiveMode === 'register' ? (
+            <UserPlus size={14} />
+          ) : (
+            <LogIn size={14} />
+          )}
+          {effectiveMode === 'register' ? 'Create account' : 'Sign in'}
+          {!submitting && <ArrowRight size={14} />}
         </button>
-      )}
 
-      {!canRegister && (
-        <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold mt-1 justify-self-center">
-          Registration is closed — ask an owner or admin to create your account
-        </div>
-      )}
-    </form>
-  );
-}
+        {canRegister && (
+          <button
+            type="button"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] justify-center"
+            onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
+          >
+            {mode === 'register' ? 'Already have an account? Sign in' : 'Create a new account'}
+          </button>
+        )}
+
+        {!canRegister && (
+          <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold mt-1 justify-self-center">
+            Registration is closed — ask an owner or admin to create your account
+          </div>
+        )}
+      </form>
+    );
+  }
 }

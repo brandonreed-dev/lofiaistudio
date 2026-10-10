@@ -1,9 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import {
-  ModelDownloadManager,
-  modalityForPipelineTag,
-  quantizationForFileName,
-} from './modelDownloadManager.js';
+import { ModelDownloadManager, modalityForPipelineTag, quantizationForFileName } from './modelDownloadManager.js';
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -45,22 +41,24 @@ describe('quantizationForFileName', () => {
 
 describe('ModelDownloadManager.searchCatalog', () => {
   it('normalizes HuggingFace results and filters by modality', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
-      {
-        id: 'bartowski/Qwen2.5-0.5B-Instruct-GGUF',
-        pipeline_tag: 'text-generation',
-        downloads: 12345,
-        likes: 42,
-        tags: ['gguf', 'license:apache-2.0'],
-      },
-      {
-        id: 'someone/video-model',
-        pipeline_tag: 'text-to-video',
-        downloads: 10,
-        likes: 1,
-        tags: [],
-      },
-    ]));
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        {
+          id: 'bartowski/Qwen2.5-0.5B-Instruct-GGUF',
+          pipeline_tag: 'text-generation',
+          downloads: 12345,
+          likes: 42,
+          tags: ['gguf', 'license:apache-2.0'],
+        },
+        {
+          id: 'someone/video-model',
+          pipeline_tag: 'text-to-video',
+          downloads: 10,
+          likes: 1,
+          tags: [],
+        },
+      ]),
+    );
     const manager = new ModelDownloadManager({ fetchImpl });
 
     const all = await manager.searchCatalog('qwen');
@@ -89,14 +87,18 @@ describe('ModelDownloadManager.searchCatalog', () => {
   it('searches both speech directions for the audio modality', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse([
-        { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
-      ]))
-      .mockResolvedValueOnce(jsonResponse([
-        { id: 'Xenova/mms-tts-eng', pipeline_tag: 'text-to-speech', downloads: 50, tags: [] },
-        // A repo returned by both pages must appear once.
-        { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
-      ]));
+      .mockResolvedValueOnce(
+        jsonResponse([
+          { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse([
+          { id: 'Xenova/mms-tts-eng', pipeline_tag: 'text-to-speech', downloads: 50, tags: [] },
+          // A repo returned by both pages must appear once.
+          { id: 'Xenova/whisper-tiny', pipeline_tag: 'automatic-speech-recognition', downloads: 100, tags: [] },
+        ]),
+      );
     const manager = new ModelDownloadManager({ fetchImpl });
 
     const audio = await manager.searchCatalog('mms', 'audio');
@@ -112,10 +114,12 @@ describe('ModelDownloadManager.searchCatalog', () => {
   });
 
   it('maps GGUF tree entries to catalog files with quantization', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
-      { path: 'sub/Qwen2.5-Q4_K_M.gguf', size: 100, lfs: { size: 398_000_000 } },
-      { path: 'README.md', size: 42 },
-    ]));
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        { path: 'sub/Qwen2.5-Q4_K_M.gguf', size: 100, lfs: { size: 398_000_000 } },
+        { path: 'README.md', size: 42 },
+      ]),
+    );
     const manager = new ModelDownloadManager({ fetchImpl });
     const files = await manager.getRepoFiles('bartowski/Qwen2.5-0.5B-Instruct-GGUF');
     expect(files).toHaveLength(1);
@@ -128,13 +132,15 @@ describe('ModelDownloadManager.searchCatalog', () => {
   });
 
   it('lists ONNX/transformers.js assets for audio repos instead of GGUF weights', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
-      { path: 'config.json', size: 800 },
-      { path: 'onnx/encoder_model.onnx', size: 100, lfs: { size: 30_000_000 } },
-      { path: 'onnx/decoder_model_merged.onnx_data', size: 200 },
-      { path: 'README.md', size: 42 },
-      { path: 'pytorch_model.bin', size: 400 },
-    ]));
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        { path: 'config.json', size: 800 },
+        { path: 'onnx/encoder_model.onnx', size: 100, lfs: { size: 30_000_000 } },
+        { path: 'onnx/decoder_model_merged.onnx_data', size: 200 },
+        { path: 'README.md', size: 42 },
+        { path: 'pytorch_model.bin', size: 400 },
+      ]),
+    );
     const manager = new ModelDownloadManager({ fetchImpl });
 
     const files = await manager.getRepoFiles('Xenova/whisper-tiny', 'audio');
@@ -154,22 +160,20 @@ describe('ModelDownloadManager.searchCatalog', () => {
   });
 
   it('includes voice packs for voice-capable TTS repos', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse([
-      { path: 'config.json', size: 800 },
-      { path: 'onnx/model_quantized.onnx', size: 100, lfs: { size: 38_000_000 } },
-      { path: 'voices/F1.bin', size: 522_240, lfs: { size: 522_240 } },
-      // Full-precision *model* weights stay out: only the voices/ packs come in.
-      { path: 'pytorch_model.bin', size: 400 },
-    ]));
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        { path: 'config.json', size: 800 },
+        { path: 'onnx/model_quantized.onnx', size: 100, lfs: { size: 38_000_000 } },
+        { path: 'voices/F1.bin', size: 522_240, lfs: { size: 522_240 } },
+        // Full-precision *model* weights stay out: only the voices/ packs come in.
+        { path: 'pytorch_model.bin', size: 400 },
+      ]),
+    );
     const manager = new ModelDownloadManager({ fetchImpl });
 
     const files = await manager.getRepoFiles('onnx-community/Supertonic-TTS-ONNX', 'audio');
 
-    expect(files.map((file) => file.path)).toEqual([
-      'config.json',
-      'onnx/model_quantized.onnx',
-      'voices/F1.bin',
-    ]);
+    expect(files.map((file) => file.path)).toEqual(['config.json', 'onnx/model_quantized.onnx', 'voices/F1.bin']);
   });
 
   it('passes the repoId as a literal path to the Hub (no %2F encoding)', async () => {

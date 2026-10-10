@@ -38,7 +38,7 @@ export interface FetchResponseLike {
 /** Injectable alternative to the default internal HTTP client. */
 export type DownloadFetch = (
   url: string,
-  options?: { headers?: Record<string, string>; signal?: AbortSignal }
+  options?: { headers?: Record<string, string>; signal?: AbortSignal },
 ) => Promise<FetchResponseLike>;
 
 /**
@@ -47,14 +47,17 @@ export type DownloadFetch = (
  * IPv6 path, so we go through `node:https`/`node:http` with `family: 4`.
  * Follows redirects (HF `resolve` URLs redirect to a CDN) and honors aborts.
  */
-function nodeHfFetch(url: string, options: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<FetchResponseLike> {
+function nodeHfFetch(
+  url: string,
+  options: { headers?: Record<string, string>; signal?: AbortSignal } = {},
+): Promise<FetchResponseLike> {
   return nodeFetchInternal(url, options, HF_MAX_REDIRECTS);
 }
 
 function nodeFetchInternal(
   url: string,
   options: { headers?: Record<string, string>; signal?: AbortSignal },
-  redirectsLeft: number
+  redirectsLeft: number,
 ): Promise<FetchResponseLike> {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
@@ -107,7 +110,7 @@ function nodeFetchInternal(
             return JSON.parse(new TextDecoder().decode(buffer));
           },
         });
-      }
+      },
     );
     req.on('error', reject);
     const onAbort = () => req.destroy(new Error('Download aborted'));
@@ -176,10 +179,7 @@ const AUDIO_PIPELINE_TAGS = [
 ] as const;
 
 /** Maps raw HuggingFace search entries to catalog models. */
-function toCatalogModels(
-  items: Array<Record<string, unknown>>,
-  audioSearch: boolean,
-): CatalogModel[] {
+function toCatalogModels(items: Array<Record<string, unknown>>, audioSearch: boolean): CatalogModel[] {
   return items.map((item) => {
     const repoId = String(item.id ?? item.modelId ?? '');
     const pipelineTag = typeof item.pipeline_tag === 'string' ? item.pipeline_tag : undefined;
@@ -356,9 +356,8 @@ export class ModelDownloadManager extends EventEmitter {
   // ============================================
 
   private hfHeaders(): Record<string, string> {
-    const token = settingsRepository.get<string>('huggingface.token')
-      ?? process.env.HUGGINGFACE_TOKEN
-      ?? process.env.HF_TOKEN;
+    const token =
+      settingsRepository.get<string>('huggingface.token') ?? process.env.HUGGINGFACE_TOKEN ?? process.env.HF_TOKEN;
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
@@ -417,9 +416,7 @@ export class ModelDownloadManager extends EventEmitter {
   }
 
   /** One HuggingFace model-search page (raw API entries). */
-  private async searchHubModels(
-    params: URLSearchParams,
-  ): Promise<Array<Record<string, unknown>>> {
+  private async searchHubModels(params: URLSearchParams): Promise<Array<Record<string, unknown>>> {
     const response = await this.fetchImpl(`${HF_API_BASE}/models?${params.toString()}`, {
       headers: this.hfHeaders(),
     });
@@ -458,9 +455,7 @@ export class ModelDownloadManager extends EventEmitter {
   // ============================================
 
   listDownloads(): ModelDownloadJob[] {
-    return [...downloadRepository.list()].sort(
-      (a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)
-    );
+    return [...downloadRepository.list()].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   }
 
   getDownload(id: string): ModelDownloadJob | undefined {
@@ -473,7 +468,7 @@ export class ModelDownloadManager extends EventEmitter {
         job.source === request.source &&
         job.repoId === request.repoId &&
         job.fileId === request.fileId &&
-        ['queued', 'downloading', 'paused'].includes(job.status)
+        ['queued', 'downloading', 'paused'].includes(job.status),
     );
     if (existing) return existing;
 
@@ -488,11 +483,7 @@ export class ModelDownloadManager extends EventEmitter {
       // Audio downloads feed the built-in transformers.js engine; text GGUF
       // feeds llama.cpp; Ollama registry pulls stay owned by Ollama.
       targetRuntime:
-        request.source === 'ollama-registry'
-          ? 'ollama'
-          : request.modality === 'audio'
-            ? 'transformers'
-            : 'llama-cpp',
+        request.source === 'ollama-registry' ? 'ollama' : request.modality === 'audio' ? 'transformers' : 'llama-cpp',
       bytesTotal: request.size ?? 0,
       bytesDone: 0,
       speedBps: 0,
@@ -665,7 +656,7 @@ export class ModelDownloadManager extends EventEmitter {
     });
     if (response.status === 401 || response.status === 403) {
       throw new Error(
-        `HuggingFace returned HTTP ${response.status} — the repo may be gated. Add a HuggingFace token in Settings (huggingface.token).`
+        `HuggingFace returned HTTP ${response.status} — the repo may be gated. Add a HuggingFace token in Settings (huggingface.token).`,
       );
     }
     if (!response.ok && response.status !== 206) {
@@ -757,9 +748,7 @@ export class ModelDownloadManager extends EventEmitter {
           resolve();
         } else {
           reject(
-            new Error(
-              `"ollama pull ${job.repoId}" exited with code ${code}. Is the Ollama CLI installed and in PATH?`
-            )
+            new Error(`"ollama pull ${job.repoId}" exited with code ${code}. Is the Ollama CLI installed and in PATH?`),
           );
         }
       });
@@ -769,6 +758,3 @@ export class ModelDownloadManager extends EventEmitter {
 
 /** Shared singleton used by API routes and the WebSocket broadcaster. */
 export const modelDownloadManager = new ModelDownloadManager();
-
-
-

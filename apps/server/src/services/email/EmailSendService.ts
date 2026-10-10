@@ -11,7 +11,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { buildSmtpTransportConfig } from './emailAuth.js';
 import { scheduledEmailRepository } from '../repositories/index.js';
 
-
 // ── Types ──
 
 interface SendResult {
@@ -86,7 +85,7 @@ class EmailSendService {
    */
   updateScheduledEmail(
     scheduledId: string,
-    updates: { scheduledAt?: string; composeRequest?: ComposeEmailRequest }
+    updates: { scheduledAt?: string; composeRequest?: ComposeEmailRequest },
   ): ScheduledEmail | null {
     const scheduledEmails = scheduledEmailRepository.list();
     const existing = scheduledEmails.find((e) => e.id === scheduledId);
@@ -148,8 +147,8 @@ class EmailSendService {
     }
 
     // Persist status updates. `list()` hands back a fresh copy, so write the
-        // array the loop actually mutated — re-reading here would save unmutated rows.
-        scheduledEmailRepository.replace(scheduledEmails);
+    // array the loop actually mutated — re-reading here would save unmutated rows.
+    scheduledEmailRepository.replace(scheduledEmails);
 
     return sent;
   }

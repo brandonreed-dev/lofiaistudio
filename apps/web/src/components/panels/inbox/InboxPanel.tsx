@@ -61,18 +61,18 @@ export function InboxPanel() {
   }, [loadEmailAccounts, loadSummary, loadScheduledEmails, loadWatchStatus]);
 
   const visibleMessages = useMemo(() => {
-    const loaded = selectedAccountId ? messages[selectedAccountId] ?? [] : messages['all'] ?? [];
+    const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
     return filterMessages(loaded, searchQuery);
   }, [messages, searchQuery, selectedAccountId]);
 
   const selectedMessage = useMemo(
     () => visibleMessages.find((message) => message.id === selectedMessageId) ?? null,
-    [visibleMessages, selectedMessageId]
+    [visibleMessages, selectedMessageId],
   );
 
   const replyToMessage = useMemo(
     () => visibleMessages.find((message) => message.id === replyToMessageId) ?? null,
-    [replyToMessageId, visibleMessages]
+    [replyToMessageId, visibleMessages],
   );
 
   /** Opening a message marks it read — in the mailbox as well as locally. */
@@ -81,7 +81,7 @@ export function InboxPanel() {
       setSelectedMessageId(message.id);
       if (!message.read) void markRead(message.id, true);
     },
-    [markRead]
+    [markRead],
   );
 
   const openCompose = () => {
@@ -159,13 +159,26 @@ export function InboxPanel() {
           <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Messages from your connected email accounts.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button onClick={openCompose} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" title="Compose">
-            <Send size={14} />Compose
+          <button
+            onClick={openCompose}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+            title="Compose"
+          >
+            <Send size={14} />
+            Compose
           </button>
-          <button onClick={() => setAccountModal({ open: true, account: null })} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" title="Connect Email Account">
+          <button
+            onClick={() => setAccountModal({ open: true, account: null })}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+            title="Connect Email Account"
+          >
             <Plus size={14} />
           </button>
-          <button onClick={() => void syncAllAccounts()} className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" title="Sync All Accounts">
+          <button
+            onClick={() => void syncAllAccounts()}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+            title="Sync All Accounts"
+          >
             <Download size={14} />
           </button>
           <button
@@ -198,7 +211,13 @@ export function InboxPanel() {
             >
               <FolderIcon size={14} />
               <span>{FOLDER_META[key].label}</span>
-              {count > 0 && <span className={`rounded-lg px-1.5 py-px text-[11px] font-semibold ${folder === key ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-3)] text-[var(--text-2)]'}`}>{count}</span>}
+              {count > 0 && (
+                <span
+                  className={`rounded-lg px-1.5 py-px text-[11px] font-semibold ${folder === key ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-3)] text-[var(--text-2)]'}`}
+                >
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}

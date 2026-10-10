@@ -18,12 +18,7 @@ import type {
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { emailSendService } from './EmailSendService.js';
 import { emailOAuthService, inspectAccessToken, validateMailToken } from './emailOAuth.js';
-import {
-  DEFAULT_IMAP_SSL_PORT,
-  hasOAuthToken,
-  normalizeEmailError,
-  validateEmailAccountConfig,
-} from './emailAuth.js';
+import { DEFAULT_IMAP_SSL_PORT, hasOAuthToken, normalizeEmailError, validateEmailAccountConfig } from './emailAuth.js';
 import {
   IMAP_SYNC_TIMEOUT_MS,
   IMAP_TEST_TIMEOUT_MS,
@@ -84,7 +79,6 @@ interface RawEmailMessage {
 
 // ── Failure reporting ──
 
-
 /** Message of an unknown thrown value, for log/`errors[]` lines. */
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -111,8 +105,7 @@ export class EmailSyncService {
 
   getEmailAccounts(): EmailAccountConfig[] {
     const accounts = inboxAccountRepository.list();
-    return accounts
-      .filter((a) => isEmailProvider(a.provider));
+    return accounts.filter((a) => isEmailProvider(a.provider));
   }
 
   getEmailAccount(accountId: string): EmailAccountConfig | null {
@@ -163,7 +156,7 @@ export class EmailSyncService {
       success,
       imap,
       smtp,
-      hint: success ? undefined : imapHint?.message ?? smtpHint?.message,
+      hint: success ? undefined : (imapHint?.message ?? smtpHint?.message),
       smtpHint: success ? undefined : smtpHint?.message,
       warnings: warnings.length > 0 ? warnings : undefined,
     };
@@ -171,7 +164,7 @@ export class EmailSyncService {
 
   /** Connect, list the mailbox hierarchy and disconnect. */
   private async testImapConnection(
-    config: Partial<ImapAccountFields>
+    config: Partial<ImapAccountFields>,
   ): Promise<{ success: boolean; error?: string; folders?: string[]; diagnostics: EmailImapDiagnostics }> {
     const session = createImapSession(config, { timeoutMs: IMAP_TEST_TIMEOUT_MS });
 
@@ -198,10 +191,7 @@ export class EmailSyncService {
   }
 
   /** Everything we can report about an attempt without touching the token itself. */
-  private describeImapAttempt(
-    config: Partial<ImapAccountFields>,
-    capabilities?: string[]
-  ): EmailImapDiagnostics {
+  private describeImapAttempt(config: Partial<ImapAccountFields>, capabilities?: string[]): EmailImapDiagnostics {
     // Derived from the same options the client actually connects with, so the
     // diagnostics can never disagree with the attempt.
     const options = buildImapClientOptions(config);
@@ -281,7 +271,7 @@ export class EmailSyncService {
     accountId: string,
     account: EmailAccountConfig,
     folder?: string,
-    limit?: number
+    limit?: number,
   ): Promise<SyncResult> {
     const errors: string[] = [];
     const session = createImapSession(account, { timeoutMs: IMAP_SYNC_TIMEOUT_MS });
@@ -406,8 +396,8 @@ export class EmailSyncService {
         contentId: att.contentId,
         inline: !!att.contentId,
       })),
-      inReplyTo: Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : (parsed.inReplyTo || undefined),
-      references: Array.isArray(parsed.references) ? parsed.references : (parsed.references ? [parsed.references] : []),
+      inReplyTo: Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : parsed.inReplyTo || undefined,
+      references: Array.isArray(parsed.references) ? parsed.references : parsed.references ? [parsed.references] : [],
     };
   }
 
@@ -426,7 +416,9 @@ export class EmailSyncService {
     if (!account || !account.syncEnabled) return;
     this.stopPeriodicSync(accountId);
     const intervalMs = (account.syncIntervalMinutes || 5) * 60 * 1000;
-    const timer = setInterval(() => { this.syncAccount(accountId).catch(() => {}); }, intervalMs);
+    const timer = setInterval(() => {
+      this.syncAccount(accountId).catch(() => {});
+    }, intervalMs);
     // The poll is a fallback, not a reason to keep the process alive.
     timer.unref?.();
     this.syncTimers.set(accountId, timer);
@@ -434,11 +426,16 @@ export class EmailSyncService {
 
   stopPeriodicSync(accountId: string): void {
     const timer = this.syncTimers.get(accountId);
-    if (timer) { clearInterval(timer); this.syncTimers.delete(accountId); }
+    if (timer) {
+      clearInterval(timer);
+      this.syncTimers.delete(accountId);
+    }
   }
 
   stopAllPeriodicSync(): void {
-    for (const [, timer] of this.syncTimers) { clearInterval(timer); }
+    for (const [, timer] of this.syncTimers) {
+      clearInterval(timer);
+    }
     this.syncTimers.clear();
   }
 
@@ -473,7 +470,7 @@ export class EmailSyncService {
     accountId: string,
     provider: InboxMessage['provider'],
     folderPath: string,
-    messages: RawEmailMessage[]
+    messages: RawEmailMessage[],
   ): { added: number; updated: number } {
     const existingMessages = inboxMessageRepository.list();
     const folder = mapImapFolder(folderPath);
@@ -482,9 +479,7 @@ export class EmailSyncService {
     let updated = 0;
 
     for (const raw of messages) {
-      const existingIdx = existingMessages.findIndex((m) =>
-        m.accountId === accountId && this.isSameMessage(m, raw)
-      );
+      const existingIdx = existingMessages.findIndex((m) => m.accountId === accountId && this.isSameMessage(m, raw));
       const existing = existingMessages[existingIdx];
       const seenInThisPass = Boolean(existing?.lastSeenAt && existing.lastSeenAt === this.passStartedAt);
       const keepsFolder = seenInThisPass && existing?.providerFolder !== folderPath;
@@ -554,9 +549,7 @@ export class EmailSyncService {
     const { emailAIService } = await import('./EmailAIService.js');
     const messages = inboxMessageRepository.list();
     for (const raw of rawMessages) {
-      const msg = messages.find(
-        (m) => m.providerUid === raw.uid && m.accountId === accountId
-      );
+      const msg = messages.find((m) => m.providerUid === raw.uid && m.accountId === accountId);
       if (!msg || msg.aiTags) continue; // Skip already classified
       try {
         const classification = await emailAIService.classifyMessage(msg);
@@ -574,15 +567,23 @@ export class EmailSyncService {
   private updateLastSync(accountId: string): void {
     const accounts = inboxAccountRepository.list();
     const account = accounts.find((a) => a.id === accountId);
-    if (account) { account.lastSyncAt = new Date().toISOString(); account.status = 'connected'; account.lastError = undefined; inboxAccountRepository.replace(accounts); }
+    if (account) {
+      account.lastSyncAt = new Date().toISOString();
+      account.status = 'connected';
+      account.lastError = undefined;
+      inboxAccountRepository.replace(accounts);
+    }
   }
 
   private updateAccountError(accountId: string, error: string): void {
     const accounts = inboxAccountRepository.list();
     const account = accounts.find((a) => a.id === accountId);
-    if (account) { account.lastError = error; account.status = 'disconnected'; inboxAccountRepository.replace(accounts); }
+    if (account) {
+      account.lastError = error;
+      account.status = 'disconnected';
+      inboxAccountRepository.replace(accounts);
+    }
   }
-
 }
 
 export const emailSyncService = new EmailSyncService();

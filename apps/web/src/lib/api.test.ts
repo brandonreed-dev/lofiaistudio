@@ -52,4 +52,3 @@ describe('api', () => {
     expect(body).toBe('{"a":1}');
   });
 });
-

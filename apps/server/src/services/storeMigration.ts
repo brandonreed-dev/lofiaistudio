@@ -87,9 +87,7 @@ export function migrateLegacyStore(options: MigrateOptions = {}): MigrationResul
     return skip('store already migrated to SQLite');
   }
 
-  const pending = STORE_FILES.filter(
-    (name) => existsSync(join(sourceDir, name)) && !existsSync(join(targetDir, name)),
-  );
+  const pending = STORE_FILES.filter((name) => existsSync(join(sourceDir, name)) && !existsSync(join(targetDir, name)));
   if (pending.length === 0) {
     return skip('nothing to move (already migrated, or no legacy store)');
   }

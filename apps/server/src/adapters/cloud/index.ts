@@ -1,4 +1,12 @@
-import type { CloudProvider, Modality, TextGenerationParams, ImageGenerationParams, VideoGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
+import type {
+  CloudProvider,
+  Modality,
+  TextGenerationParams,
+  ImageGenerationParams,
+  VideoGenerationParams,
+  ChatMessage,
+  CloudCatalogModel,
+} from '@lofiaistudio/shared';
 import { OpenAIAdapter } from './openai.js';
 import { AnthropicAdapter } from './anthropic.js';
 import { DeepseekAdapter } from './deepseek.js';
@@ -27,14 +35,14 @@ export interface CloudAdapter {
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string>;
 
   complete(
     modelId: string,
     prompt: string,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string>;
 
   // Image generation (for providers that support it)
@@ -42,20 +50,20 @@ export interface CloudAdapter {
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }>;
 
   // Speech-to-text and text-to-speech (OpenAI-compatible providers).
   transcribe?(
     modelId: string,
     audioData: string,
-    params: { language?: string; translate?: boolean }
+    params: { language?: string; translate?: boolean },
   ): Promise<{ text: string }>;
 
   synthesize?(
     modelId: string,
     text: string,
-    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string }
+    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string },
   ): Promise<{ audioData: string }>;
 
   /**
@@ -69,7 +77,7 @@ export interface CloudAdapter {
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
   ): Promise<{ videoFile: string; duration: number; frames: number }>;
 
   imageToVideo?(
@@ -77,7 +85,7 @@ export interface CloudAdapter {
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
   ): Promise<{ videoFile: string; duration: number; frames: number }>;
 }
 
@@ -132,7 +140,7 @@ export class CloudAdapterRegistry {
  */
 export function createCloudAdapters(
   apiKeys: Record<string, string>,
-  baseUrls: Record<string, string | undefined> = {}
+  baseUrls: Record<string, string | undefined> = {},
 ): CloudAdapter[] {
   const adapters: CloudAdapter[] = [];
 
@@ -157,7 +165,7 @@ export function createCloudAdapters(
 
 export function createCloudAdapterRegistry(
   apiKeys: Record<string, string>,
-  baseUrls: Record<string, string | undefined> = {}
+  baseUrls: Record<string, string | undefined> = {},
 ): CloudAdapterRegistry {
   const registry = new CloudAdapterRegistry();
   registry.replaceAll(createCloudAdapters(apiKeys, baseUrls));

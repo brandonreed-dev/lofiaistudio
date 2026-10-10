@@ -1,4 +1,10 @@
-import type { CloudProvider, Modality, TextGenerationParams, ChatMessage, CloudCatalogModel } from '@lofiaistudio/shared';
+import type {
+  CloudProvider,
+  Modality,
+  TextGenerationParams,
+  ChatMessage,
+  CloudCatalogModel,
+} from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
 
 export class AnthropicAdapter implements CloudAdapter {
@@ -50,8 +56,8 @@ export class AnthropicAdapter implements CloudAdapter {
       data?: Array<{ id?: string; display_name?: string }>;
     };
     return (data.data ?? [])
-      .filter((entry): entry is { id: string; display_name?: string } =>
-        typeof entry.id === 'string' && entry.id.length > 0
+      .filter(
+        (entry): entry is { id: string; display_name?: string } => typeof entry.id === 'string' && entry.id.length > 0,
       )
       .map((entry) => ({
         id: entry.id,
@@ -65,7 +71,7 @@ export class AnthropicAdapter implements CloudAdapter {
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     // Extract system prompt if present
     const systemMessages = messages.filter((m) => m.role === 'system');
@@ -109,7 +115,7 @@ export class AnthropicAdapter implements CloudAdapter {
       throw new Error(`Anthropic API error (${response.status}): ${error}`);
     }
 
-    const data = await response.json() as { content?: Array<{ text?: string }> };
+    const data = (await response.json()) as { content?: Array<{ text?: string }> };
     return data.content?.[0]?.text ?? '';
   }
 
@@ -117,20 +123,12 @@ export class AnthropicAdapter implements CloudAdapter {
     modelId: string,
     prompt: string,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
-    return this.chat(
-      modelId,
-      [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
-      params,
-      onToken
-    );
+    return this.chat(modelId, [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }], params, onToken);
   }
 
-  private async streamChat(
-    body: Record<string, unknown>,
-    onToken: (token: string) => void
-  ): Promise<string> {
+  private async streamChat(body: Record<string, unknown>, onToken: (token: string) => void): Promise<string> {
     const response = await fetch(`${this.baseUrl}/messages`, {
       method: 'POST',
       headers: {

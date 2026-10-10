@@ -146,7 +146,10 @@ describe('API integration (registerApiRoutes)', () => {
       const noName = await apiRequest(app).post('/api/agents').send({ role: 'helper' }).expect(400);
       expect(noName.body.error).toMatch(/name/);
 
-      const arrayBody = await apiRequest(app).post('/api/agents').send([{ name: 'x' }]).expect(400);
+      const arrayBody = await apiRequest(app)
+        .post('/api/agents')
+        .send([{ name: 'x' }])
+        .expect(400);
       expect(arrayBody.body.error).toMatch(/Invalid request body/);
     });
 

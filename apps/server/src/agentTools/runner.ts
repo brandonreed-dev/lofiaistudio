@@ -57,9 +57,7 @@ export async function runAgentToolChat(options: {
       role: 'system',
       content: `${options.baseMessages[0].content}\n\n${cleanHint}`,
     });
-    ollamaMessages.push(
-      ...options.baseMessages.slice(1).map((m) => ({ role: m.role, content: m.content }))
-    );
+    ollamaMessages.push(...options.baseMessages.slice(1).map((m) => ({ role: m.role, content: m.content })));
   } else {
     ollamaMessages.push({ role: 'system', content: TOOL_SYSTEM_HINT });
     ollamaMessages.push(...options.baseMessages.map((m) => ({ role: m.role, content: m.content })));
@@ -132,7 +130,7 @@ export async function runAgentToolChat(options: {
         options.modelId,
         ollamaMessages,
         options.params,
-        allTools
+        allTools,
       );
       resultMessage = response.message;
     } catch (err) {
@@ -221,20 +219,24 @@ export async function runAgentToolChat(options: {
     round++;
   }
   // If we exhausted all rounds but still have partial conversation, return the last assistant text
-  const lastText = ollamaMessages
-    .filter((m): m is { role: 'assistant'; content: string } => m.role === 'assistant' && typeof m.content === 'string')
-    .pop()?.content ?? 'I exceeded the maximum number of tool call rounds. Please try breaking your request into smaller steps.';
+  const lastText =
+    ollamaMessages
+      .filter(
+        (m): m is { role: 'assistant'; content: string } => m.role === 'assistant' && typeof m.content === 'string',
+      )
+      .pop()?.content ??
+    'I exceeded the maximum number of tool call rounds. Please try breaking your request into smaller steps.';
   // â”€â”€ Final DB-verified check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const skillsAfter = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
   const skillsChanged =
-    skillsSnapshot.size !== skillsAfter.size ||
-    !Array.from(skillsSnapshot).every((key) => skillsAfter.has(key));
+    skillsSnapshot.size !== skillsAfter.size || !Array.from(skillsSnapshot).every((key) => skillsAfter.has(key));
   if (
     /\b(creat(ed|e)|delet(e|ed)|remov(e|ed)|updat(e|ed))\b/i.test(lastText) &&
     /\b(skill|skills)\b/i.test(lastText) &&
     !skillsChanged
   ) {
-    const correctedText = 'I was unable to complete that management operation. The skill database was not modified. Please check that the skill name is correct and try again, or use the Skills panel in the UI to manage skills directly.';
+    const correctedText =
+      'I was unable to complete that management operation. The skill database was not modified. Please check that the skill name is correct and try again, or use the Skills panel in the UI to manage skills directly.';
     for (const chunk of chunkTextForStream(correctedText)) {
       options.onToken(chunk);
     }

@@ -47,11 +47,7 @@ export function AgentPicker({
 }: AgentPickerProps) {
   return (
     <div className="flex flex-col gap-0.5 overflow-auto" style={{ maxHeight }}>
-      {agents.length === 0 && (
-        <div className="p-3 text-center text-[13px] text-[var(--text-2)]">
-          {emptyMessage}
-        </div>
-      )}
+      {agents.length === 0 && <div className="p-3 text-center text-[13px] text-[var(--text-2)]">{emptyMessage}</div>}
       {agents.map((agent) => {
         const selected = selectedIds.includes(agent.id);
         const disabled = disabledIds.includes(agent.id);
@@ -73,7 +69,9 @@ export function AgentPicker({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[13px] font-semibold">{agent.name}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">{agent.role}</div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
+                {agent.role}
+              </div>
             </div>
             {selected && <div className="text-sm text-[var(--accent)]">✓</div>}
           </div>

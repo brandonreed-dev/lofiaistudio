@@ -47,20 +47,27 @@ export function ScheduledEmails({ onFeedback }: ScheduledEmailsProps) {
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
       <div className="flex items-center justify-between gap-2.5 px-4 py-3.5">
-        <div
-          className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-3)]"
-        >
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-3)]">
           Scheduled
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">{pending.length}</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
+          {pending.length}
+        </span>
       </div>
       <div className="flex flex-col">
         {pending.slice(0, 5).map((email) => (
-          <div key={email.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full">
+          <div
+            key={email.id}
+            className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full"
+          >
             <Clock size={14} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-[13.5px] font-semibold">{email.composeRequest.subject || '(no subject)'}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{describeScheduledEmail(email)}</div>
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                {email.composeRequest.subject || '(no subject)'}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                {describeScheduledEmail(email)}
+              </div>
             </div>
             <button
               onClick={() => void reschedule(email.id, email.composeRequest.subject, email.scheduledAt)}
@@ -84,9 +91,7 @@ export function ScheduledEmails({ onFeedback }: ScheduledEmailsProps) {
           <div className="p-3 text-center text-xs text-[var(--text-3)]">No scheduled emails.</div>
         )}
         {pending.length > 5 && (
-          <div className="p-2 text-center text-[10px] text-[var(--text-3)]">
-            +{pending.length - 5} more waiting
-          </div>
+          <div className="p-2 text-center text-[10px] text-[var(--text-3)]">+{pending.length - 5} more waiting</div>
         )}
       </div>
       {dialog.dialog}

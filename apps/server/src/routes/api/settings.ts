@@ -46,22 +46,22 @@ export function createSettingsRouter(): Router {
    */
   router.get('/storage-paths', (_req: Request, res: Response) => {
     respond(res, {
-        dataDir: dataDir(),
-        databaseDir: databaseDir(),
-        defaultDataDir: defaultDataDir(),
-        defaultDatabaseDir: defaultDatabaseDir(),
-        storePath: dbPath(),
-        encryptionKeyPath: encryptionKeyPath(),
-        outputsDir: outputsDir(),
-        modelsDir: modelsRoot(),
-        defaultModelsDir: defaultModelsRoot(),
-        overridden: isLocationOverridden(),
-        envVars: {
-          data: 'LOFIAISTUDIO_DATA_DIR',
-          database: 'LOFIAISTUDIO_DB_DIR',
-          master: 'LOFIAISTUDIO_CONFIG_DIR',
-        },
-      });
+      dataDir: dataDir(),
+      databaseDir: databaseDir(),
+      defaultDataDir: defaultDataDir(),
+      defaultDatabaseDir: defaultDatabaseDir(),
+      storePath: dbPath(),
+      encryptionKeyPath: encryptionKeyPath(),
+      outputsDir: outputsDir(),
+      modelsDir: modelsRoot(),
+      defaultModelsDir: defaultModelsRoot(),
+      overridden: isLocationOverridden(),
+      envVars: {
+        data: 'LOFIAISTUDIO_DATA_DIR',
+        database: 'LOFIAISTUDIO_DB_DIR',
+        master: 'LOFIAISTUDIO_CONFIG_DIR',
+      },
+    });
   });
 
   // Update settings

@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
-import { chatFolderRepository, chatMessageRepository, chatSessionRepository } from '../../services/repositories/index.js';
+import {
+  chatFolderRepository,
+  chatMessageRepository,
+  chatSessionRepository,
+} from '../../services/repositories/index.js';
 import { createLogger } from '../../services/logger.js';
 import { createApiRouteHelpers } from './context.js';
 import type { AdapterRegistry } from '../../adapters/index.js';
@@ -44,7 +48,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
   /** List all sessions (sorted by updatedAt desc) */
   router.get('/sessions', (_req, res) => {
-    const sessions = chatSessionRepository.list()
+    const sessions = chatSessionRepository
+      .list()
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
     respond(res, sessions);
   });
@@ -89,9 +94,18 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   router.put('/sessions/:id', (req, res) => {
     const now = new Date().toISOString();
     const updates = req.body || {};
-    const allowedFields = ['name', 'modelId', 'systemPrompt', 'parameters', 'memory',
-      'folderId', 'pinnedMessageIds', 'tags', 'summary'];
-    
+    const allowedFields = [
+      'name',
+      'modelId',
+      'systemPrompt',
+      'parameters',
+      'memory',
+      'folderId',
+      'pinnedMessageIds',
+      'tags',
+      'summary',
+    ];
+
     const filtered: Record<string, unknown> = { updatedAt: now };
     for (const field of allowedFields) {
       if (field in updates) {
@@ -119,7 +133,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const allMessages = chatMessageRepository.list();
     const remaining = allMessages.filter((m) => m.sessionId !== sessionId);
     chatMessageRepository.replace(remaining);
-    
+
     respond(res, true);
   });
 
@@ -137,7 +151,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   router.post('/sessions/:id/messages', (req, res) => {
     const sessionId = req.params.id;
     const body = req.body || {};
-    
+
     const message: ChatMessage & { sessionId: string } = {
       id: body.id ?? uuidv4(),
       sessionId,
@@ -231,7 +245,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
   /** Search messages across all sessions or within a specific session */
   router.get('/search', (req, res) => {
-    const q = (req.query.q as string || '').toLowerCase().trim();
+    const q = ((req.query.q as string) || '').toLowerCase().trim();
     const sessionId = req.query.sessionId as string | undefined;
     const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
 

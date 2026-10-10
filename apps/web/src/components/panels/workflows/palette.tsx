@@ -96,23 +96,65 @@ export const NODE_TYPE_ICON: Record<string, string> = {
 
 export const PALETTE_ITEMS: PaletteItem[] = [
   { type: 'trigger.manual', label: 'Manual Trigger', icon: <Play size={13} />, color: '#28a745', category: 'Triggers' },
-  { type: 'trigger.schedule', label: 'Schedule (Cron)', icon: <Clock size={13} />, color: '#28a745', category: 'Triggers' },
+  {
+    type: 'trigger.schedule',
+    label: 'Schedule (Cron)',
+    icon: <Clock size={13} />,
+    color: '#28a745',
+    category: 'Triggers',
+  },
   { type: 'model.text', label: 'Text LLM', icon: <Cpu size={13} />, color: '#e83e8c', category: 'AI Models' },
   { type: 'model.image', label: 'Image Gen', icon: <ImageIcon size={13} />, color: '#e83e8c', category: 'AI Models' },
   { type: 'model.video', label: 'Video Gen', icon: <Play size={13} />, color: '#e83e8c', category: 'AI Models' },
-  { type: 'model.audio.tts', label: 'Voice Synthesizer', icon: <Mic2 size={13} />, color: '#e83e8c', category: 'AI Models' },
-  { type: 'model.audio.stt', label: 'Speech-to-Text', icon: <Mic2 size={13} />, color: '#e83e8c', category: 'AI Models' },
-  { type: 'logic.branch', label: 'Branch/Conditional', icon: <GitBranch size={13} />, color: '#0dcaf0', category: 'Logic' },
+  {
+    type: 'model.audio.tts',
+    label: 'Voice Synthesizer',
+    icon: <Mic2 size={13} />,
+    color: '#e83e8c',
+    category: 'AI Models',
+  },
+  {
+    type: 'model.audio.stt',
+    label: 'Speech-to-Text',
+    icon: <Mic2 size={13} />,
+    color: '#e83e8c',
+    category: 'AI Models',
+  },
+  {
+    type: 'logic.branch',
+    label: 'Branch/Conditional',
+    icon: <GitBranch size={13} />,
+    color: '#0dcaf0',
+    category: 'Logic',
+  },
   { type: 'logic.loop', label: 'Loop/Foreach', icon: <Repeat size={13} />, color: '#0dcaf0', category: 'Logic' },
   { type: 'logic.transform', label: 'Transform', icon: <Code2 size={13} />, color: '#0dcaf0', category: 'Logic' },
   { type: 'logic.merge', label: 'Merge/Join', icon: <GitMerge size={13} />, color: '#0dcaf0', category: 'Logic' },
-  { type: 'output.toast', label: 'Toast Notification', icon: <Bell size={13} />, color: '#ffc658', category: 'Outputs' },
+  {
+    type: 'output.toast',
+    label: 'Toast Notification',
+    icon: <Bell size={13} />,
+    color: '#ffc658',
+    category: 'Outputs',
+  },
   { type: 'output.note', label: 'Note', icon: <BookOpen size={13} />, color: '#ffc658', category: 'Outputs' },
   { type: 'output.file', label: 'Save to File', icon: <Save size={13} />, color: '#ffc658', category: 'Outputs' },
-  { type: 'output.database', label: 'Save to Database', icon: <Database size={13} />, color: '#ffc658', category: 'Outputs' },
+  {
+    type: 'output.database',
+    label: 'Save to Database',
+    icon: <Database size={13} />,
+    color: '#ffc658',
+    category: 'Outputs',
+  },
   { type: 'output.email', label: 'Email', icon: <Mail size={13} />, color: '#ffc658', category: 'Outputs' },
   { type: 'utility.comment', label: 'Comment', icon: <BookOpen size={13} />, color: '#6c757d', category: 'Utility' },
-  { type: 'utility.subworkflow', label: 'Sub-workflow', icon: <Layers size={13} />, color: '#6c757d', category: 'Utility' },
+  {
+    type: 'utility.subworkflow',
+    label: 'Sub-workflow',
+    icon: <Layers size={13} />,
+    color: '#6c757d',
+    category: 'Utility',
+  },
   { type: 'utility.http', label: 'HTTP Request', icon: <Globe size={13} />, color: '#6c757d', category: 'Utility' },
 ];
 
@@ -121,8 +163,12 @@ export const PALETTE_CATEGORIES = ['Triggers', 'AI Models', 'Skills', 'Logic', '
 function WorkflowNodeComponent({ data, selected }: NodeProps) {
   const headColor = data.nodeType ? (NODE_TYPE_COLOR[data.nodeType as string] ?? 'skill') : 'skill';
   return (
-    <div className={`relative w-[180px] cursor-move select-none rounded-[10px] border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-2)] text-xs shadow-[var(--shadow-md)] ${selected ? 'border-[var(--accent)] shadow-[0_0_0_3px_rgba(124,92,255,0.2)]' : ''}`}>
-      <div className={`flex items-center gap-1.5 rounded-t-lg border-b border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 font-semibold text-white ${HEAD_GRADIENT[headColor]}`}>
+    <div
+      className={`relative w-[180px] cursor-move select-none rounded-[10px] border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-2)] text-xs shadow-[var(--shadow-md)] ${selected ? 'border-[var(--accent)] shadow-[0_0_0_3px_rgba(124,92,255,0.2)]' : ''}`}
+    >
+      <div
+        className={`flex items-center gap-1.5 rounded-t-lg border-b border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 font-semibold text-white ${HEAD_GRADIENT[headColor]}`}
+      >
         <span className="text-[11px] opacity-70">{NODE_TYPE_ICON[data.nodeType as string] ?? 'skill'}</span>
         {data.label as string}
       </div>

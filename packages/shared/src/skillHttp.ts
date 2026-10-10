@@ -5,7 +5,7 @@
 export function mergeHttpSkillParams(
   defaults: Record<string, unknown> | undefined,
   nodeInput: Record<string, unknown> | undefined,
-  workflowInput: Record<string, unknown> | undefined
+  workflowInput: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
   return {
     ...(defaults ?? {}),
@@ -20,7 +20,7 @@ export function mergeHttpSkillParams(
  */
 export function applyHttpEndpointTemplate(
   endpoint: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
 ): { url: string; error?: string } {
   const unresolved = new Set<string>();
   const url = endpoint.replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key: string) => {

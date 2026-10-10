@@ -47,9 +47,7 @@ describe('useProviders', () => {
 
   it('keeps each modality in its own cache entry', async () => {
     // The store held one array for all modalities, so these two clobbered each other.
-    mockApi.mockImplementation(async (path: string) =>
-      path.includes('audio') ? audioProviders : textProviders,
-    );
+    mockApi.mockImplementation(async (path: string) => (path.includes('audio') ? audioProviders : textProviders));
     const { client, Wrapper } = makeWrapper();
 
     const text = renderHook(() => useProviders('text'), { wrapper: Wrapper });

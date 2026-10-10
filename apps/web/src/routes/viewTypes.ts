@@ -61,5 +61,5 @@ export const VIEW_LABELS: Record<View, string> = {
   reports: 'Reports',
   plugins: 'Plugins',
   posts: 'Posts',
-  issues: 'Issues'
+  issues: 'Issues',
 };

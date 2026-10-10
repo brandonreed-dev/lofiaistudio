@@ -20,29 +20,38 @@ describe('response converters', () => {
     expect(chat.maxOutputTokens).toBe(64);
     expect(Array.isArray(chat.input)).toBe(true);
 
-    expect(imageToResponseRequest({ modelId: 'sdxl', prompt: 'desk' }).providerOptions.localai.operation).toBe('text-to-image');
-    expect(videoToResponseRequest({ modelId: 'wan', prompt: 'pan', referenceImage: 'data:image/png;base64,abc' }).providerOptions.localai.operation).toBe('image-to-video');
+    expect(imageToResponseRequest({ modelId: 'sdxl', prompt: 'desk' }).providerOptions.localai.operation).toBe(
+      'text-to-image',
+    );
+    expect(
+      videoToResponseRequest({ modelId: 'wan', prompt: 'pan', referenceImage: 'data:image/png;base64,abc' })
+        .providerOptions.localai.operation,
+    ).toBe('image-to-video');
   });
 
   it('extracts response outputs', () => {
-    expect(responseOutputText({
-      id: 'r',
-      object: 'response',
-      createdAt: new Date(0).toISOString(),
-      model: 'm',
-      status: 'completed',
-      provider: 'local',
-      output: [{ type: 'message', id: 'o', role: 'assistant', content: [{ type: 'output_text', text: 'ok' }] }],
-    })).toBe('ok');
+    expect(
+      responseOutputText({
+        id: 'r',
+        object: 'response',
+        createdAt: new Date(0).toISOString(),
+        model: 'm',
+        status: 'completed',
+        provider: 'local',
+        output: [{ type: 'message', id: 'o', role: 'assistant', content: [{ type: 'output_text', text: 'ok' }] }],
+      }),
+    ).toBe('ok');
 
-    expect(responseImages({
-      id: 'r',
-      object: 'response',
-      createdAt: new Date(0).toISOString(),
-      model: 'm',
-      status: 'completed',
-      provider: 'local',
-      output: [{ type: 'image_generation_call', id: 'i', result: 'data:image/png;base64,x', seed: 7 }],
-    })).toEqual({ images: ['data:image/png;base64,x'], seeds: [7] });
+    expect(
+      responseImages({
+        id: 'r',
+        object: 'response',
+        createdAt: new Date(0).toISOString(),
+        model: 'm',
+        status: 'completed',
+        provider: 'local',
+        output: [{ type: 'image_generation_call', id: 'i', result: 'data:image/png;base64,x', seed: 7 }],
+      }),
+    ).toEqual({ images: ['data:image/png;base64,x'], seeds: [7] });
   });
 });

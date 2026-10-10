@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import type { Project } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
-import { activityRepository, agentRepository, projectRepository, workflowRepository } from '../../services/repositories/index.js';
+import {
+  activityRepository,
+  agentRepository,
+  projectRepository,
+  workflowRepository,
+} from '../../services/repositories/index.js';
 
 /**
  * Project CRUD + per-project summary.

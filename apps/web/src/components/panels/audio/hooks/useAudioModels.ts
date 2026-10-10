@@ -49,9 +49,7 @@ export function resolveSelection(
   provider: string | null,
   selected: string | null,
 ): string | null {
-  const resolvable = models.some(
-    (model) => model.id === selected && (!provider || model.runtime === provider),
-  );
+  const resolvable = models.some((model) => model.id === selected && (!provider || model.runtime === provider));
   if (resolvable) return selected;
   return pickModel(models, provider)?.id ?? null;
 }

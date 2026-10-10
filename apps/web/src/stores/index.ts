@@ -5,7 +5,6 @@ export { useAppStore } from './appStore';
 export type { View } from '@/routes/viewTypes';
 export { VIEW_LABELS } from '@/routes/viewTypes';
 
-
 export { useModelStore, repoFilesKey } from './modelStore';
 
 export { useChatStore } from './chatStore';

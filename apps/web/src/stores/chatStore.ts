@@ -1,12 +1,13 @@
 import { create } from 'zustand';
-import type {
-  ChatMessage,
-  TextGenerationParams,
-  ChatMemoryConfig,
-  ToolCallInfo,
-} from '@lofiaistudio/shared';
+import type { ChatMessage, TextGenerationParams, ChatMemoryConfig, ToolCallInfo } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
-import { createStreamingSlice, addReactionToMessages, removeReactionFromMessages, STORAGE_KEYS, type StreamingSlice } from './shared';
+import {
+  createStreamingSlice,
+  addReactionToMessages,
+  removeReactionFromMessages,
+  STORAGE_KEYS,
+  type StreamingSlice,
+} from './shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { useModelStore } from './modelStore';
 import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
@@ -29,7 +30,9 @@ export interface ChatContextDoc {
 
 /** Fire-and-forget persistence of message updates (edits, reactions). */
 function persistMessageUpdate(sessionId: string, messageId: string, updates: ChatMessageUpdates): void {
-  void updateChatMessage(sessionId, messageId, updates).catch(() => { /* ignore */ });
+  void updateChatMessage(sessionId, messageId, updates).catch(() => {
+    /* ignore */
+  });
 }
 
 interface ChatState extends StreamingSlice {
@@ -115,7 +118,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
             // Skip sessions whose messages cannot be loaded
             return null;
           }
-        })
+        }),
       );
 
       set((state) => {
@@ -145,9 +148,10 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   parameters: DEFAULT_TEXT_PARAMS,
 
   memory: { ...DEFAULT_MEMORY_CONFIG, enabled: false, mode: 'window', windowSize: 50, summaryFrequency: 30 },
-  setMemory: (config) => set((state) => ({
-    memory: { ...state.memory, ...config },
-  })),
+  setMemory: (config) =>
+    set((state) => ({
+      memory: { ...state.memory, ...config },
+    })),
 
   sttModel: null,
   setSttModel: (model) => set({ sttModel: model }),
@@ -196,57 +200,62 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     writeJsonStorage(STORAGE_KEYS.chat.templates, get().templates);
   },
 
-  addReaction: (sessionId, messageId, emoji) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    const updatedMessages = addReactionToMessages(messages, messageId, emoji);
-    persistMessageUpdate(sessionId, messageId, { reactions: updatedMessages.find((m) => m.id === messageId)?.reactions });
-    return {
-      sessions: { ...state.sessions, [sessionId]: updatedMessages },
-    };
-  }),
+  addReaction: (sessionId, messageId, emoji) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const updatedMessages = addReactionToMessages(messages, messageId, emoji);
+      persistMessageUpdate(sessionId, messageId, {
+        reactions: updatedMessages.find((m) => m.id === messageId)?.reactions,
+      });
+      return {
+        sessions: { ...state.sessions, [sessionId]: updatedMessages },
+      };
+    }),
 
-  removeReaction: (sessionId, messageId, emoji) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    const updatedMessages = removeReactionFromMessages(messages, messageId, emoji);
-    persistMessageUpdate(sessionId, messageId, { reactions: updatedMessages.find((m) => m.id === messageId)?.reactions });
-    return {
-      sessions: { ...state.sessions, [sessionId]: updatedMessages },
-    };
-  }),
+  removeReaction: (sessionId, messageId, emoji) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const updatedMessages = removeReactionFromMessages(messages, messageId, emoji);
+      persistMessageUpdate(sessionId, messageId, {
+        reactions: updatedMessages.find((m) => m.id === messageId)?.reactions,
+      });
+      return {
+        sessions: { ...state.sessions, [sessionId]: updatedMessages },
+      };
+    }),
 
-  editMessage: (sessionId, messageId, newContent) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    const updatedMessages = messages.map(msg =>
-      msg.id === messageId ? { ...msg, content: newContent, edited: true } : msg
-    );
-    persistMessageUpdate(sessionId, messageId, { content: newContent, edited: true });
-    return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
-  }),
-
-  setToolCalls: (sessionId, messageId, toolCalls) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    const updatedMessages = messages.map(msg =>
-      msg.id === messageId ? { ...msg, toolCalls } : msg
-    );
-    return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
-  }),
-
-  updateToolCall: (sessionId, messageId, toolName, update) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    const updatedMessages = messages.map(msg => {
-      if (msg.id !== messageId) return msg;
-      const toolCalls = (msg.toolCalls || []).map(tc =>
-        tc.name === toolName ? { ...tc, ...update } : tc
+  editMessage: (sessionId, messageId, newContent) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const updatedMessages = messages.map((msg) =>
+        msg.id === messageId ? { ...msg, content: newContent, edited: true } : msg,
       );
-      return { ...msg, toolCalls };
-    });
-    return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
-  }),
+      persistMessageUpdate(sessionId, messageId, { content: newContent, edited: true });
+      return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    }),
+
+  setToolCalls: (sessionId, messageId, toolCalls) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const updatedMessages = messages.map((msg) => (msg.id === messageId ? { ...msg, toolCalls } : msg));
+      return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    }),
+
+  updateToolCall: (sessionId, messageId, toolName, update) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const updatedMessages = messages.map((msg) => {
+        if (msg.id !== messageId) return msg;
+        const toolCalls = (msg.toolCalls || []).map((tc) => (tc.name === toolName ? { ...tc, ...update } : tc));
+        return { ...msg, toolCalls };
+      });
+      return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    }),
 
   createSession: async () => {
     const sessionId = crypto.randomUUID();
@@ -256,7 +265,9 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     }));
     try {
       await createChatSession(sessionId);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return sessionId;
   },
 
@@ -272,7 +283,9 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     if (options?.persist === false) return;
     try {
       await saveChatMessage(sessionId, message);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   },
 
   updateMessage: async (sessionId, messageId, content) => {
@@ -280,9 +293,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     set((state) => {
       const messages = state.sessions[sessionId];
       if (!messages) return state;
-      const nextMessages = messages.map((msg) =>
-        msg.id === messageId ? { ...msg, content } : msg
-      );
+      const nextMessages = messages.map((msg) => (msg.id === messageId ? { ...msg, content } : msg));
       updated = nextMessages.find((msg) => msg.id === messageId);
       return { sessions: { ...state.sessions, [sessionId]: nextMessages } };
     });
@@ -293,28 +304,34 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     if (updated) {
       try {
         await saveChatMessage(sessionId, updated);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   },
 
-  removeMessage: (sessionId, messageId) => set((state) => {
-    const messages = state.sessions[sessionId];
-    if (!messages) return state;
-    // Best-effort persistence: unknown ids (e.g. never-persisted streaming
-    // placeholders) 404 on the server and are ignored.
-    void deleteChatMessage(sessionId, messageId).catch(() => { /* ignore */ });
-    return {
-      sessions: {
-        ...state.sessions,
-        [sessionId]: messages.filter((message) => message.id !== messageId),
-      },
-    };
-  }),
+  removeMessage: (sessionId, messageId) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      // Best-effort persistence: unknown ids (e.g. never-persisted streaming
+      // placeholders) 404 on the server and are ignored.
+      void deleteChatMessage(sessionId, messageId).catch(() => {
+        /* ignore */
+      });
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: messages.filter((message) => message.id !== messageId),
+        },
+      };
+    }),
 
   setSystemPrompt: (prompt) => set({ systemPrompt: prompt }),
-  setParameters: (params) => set((state) => ({
-    parameters: { ...state.parameters, ...params },
-  })),
+  setParameters: (params) =>
+    set((state) => ({
+      parameters: { ...state.parameters, ...params },
+    })),
 
   // Composer state
   input: '',
@@ -324,10 +341,12 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   // Context documents
   contextDocs: [],
-  addContextDoc: (doc) => set((state) => ({
-    contextDocs: [...state.contextDocs, doc],
-  })),
-  removeContextDoc: (id) => set((state) => ({
-    contextDocs: state.contextDocs.filter((doc) => doc.id !== id),
-  })),
+  addContextDoc: (doc) =>
+    set((state) => ({
+      contextDocs: [...state.contextDocs, doc],
+    })),
+  removeContextDoc: (id) =>
+    set((state) => ({
+      contextDocs: state.contextDocs.filter((doc) => doc.id !== id),
+    })),
 }));

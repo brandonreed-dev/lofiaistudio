@@ -43,87 +43,87 @@ interface N8nWorkflow {
 
 const COMFYUI_TYPE_MAP: Record<string, WorkflowNodeType> = {
   // Trigger / input
-  'NeoG_Simple_Webcam_Easy':       'trigger.manual',
-  'WD14Tagger|pysssss':            'skill',
+  NeoG_Simple_Webcam_Easy: 'trigger.manual',
+  'WD14Tagger|pysssss': 'skill',
 
   // Text models
-  'CLIPTextEncode':                 'skill',
-  'CLIPTextEncodeSD3':              'skill',
-  'CLIPTextEncodeFlux':             'skill',
+  CLIPTextEncode: 'skill',
+  CLIPTextEncodeSD3: 'skill',
+  CLIPTextEncodeFlux: 'skill',
 
   // Image generation / model.image
-  'KSampler':                       'model.image',
-  'KSamplerAdvanced':               'model.image',
-  'SamplerCustom':                  'model.image',
-  'SamplerCustomAdvanced':          'model.image',
-  'Efficient Sampler':              'model.image',
-  'FluxGuidance':                   'model.image',
-  'BasicScheduler':                 'model.image',
-  'SDTurboScheduler':               'model.image',
+  KSampler: 'model.image',
+  KSamplerAdvanced: 'model.image',
+  SamplerCustom: 'model.image',
+  SamplerCustomAdvanced: 'model.image',
+  'Efficient Sampler': 'model.image',
+  FluxGuidance: 'model.image',
+  BasicScheduler: 'model.image',
+  SDTurboScheduler: 'model.image',
 
   // Checkpoint / model loading
-  'CheckpointLoaderSimple':         'skill',
-  'UNETLoader':                     'skill',
-  'DualCLIPLoader':                 'skill',
-  'VAELoader':                      'skill',
-  'CLIPVisionLoader':               'skill',
-  'ControlNetLoader':               'skill',
-  'LoraLoader':                     'skill',
-  'LoraLoaderModelOnly':            'skill',
+  CheckpointLoaderSimple: 'skill',
+  UNETLoader: 'skill',
+  DualCLIPLoader: 'skill',
+  VAELoader: 'skill',
+  CLIPVisionLoader: 'skill',
+  ControlNetLoader: 'skill',
+  LoraLoader: 'skill',
+  LoraLoaderModelOnly: 'skill',
 
   // Image processing
-  'EmptyLatentImage':               'output.note',
-  'EmptySD3LatentImage':            'output.note',
-  'VAEDecode':                      'model.image',
-  'VAEEncode':                      'model.image',
-  'VAEEncodeForInpaint':            'model.image',
-  'VHS_VideoCombine':               'model.video',
-  'VHS_VideoCombineCrafter':        'model.video',
+  EmptyLatentImage: 'output.note',
+  EmptySD3LatentImage: 'output.note',
+  VAEDecode: 'model.image',
+  VAEEncode: 'model.image',
+  VAEEncodeForInpaint: 'model.image',
+  VHS_VideoCombine: 'model.video',
+  VHS_VideoCombineCrafter: 'model.video',
 
   // Preview / output
-  'SaveImage':                      'output.note',
-  'PreviewImage':                   'output.note',
+  SaveImage: 'output.note',
+  PreviewImage: 'output.note',
 
   // Audio
-  'SaveAudio':                      'model.audio.tts',
-  'VHS_Audio':                      'model.audio.tts',
+  SaveAudio: 'model.audio.tts',
+  VHS_Audio: 'model.audio.tts',
 
   // Upscaling / refinement
-  'UpscaleImage':                   'skill',
-  'ImageUpscaleWithModel':          'skill',
-  'ImageScale':                     'skill',
-  'ImageScaleToTotalPixels':        'skill',
+  UpscaleImage: 'skill',
+  ImageUpscaleWithModel: 'skill',
+  ImageScale: 'skill',
+  ImageScaleToTotalPixels: 'skill',
 
   // Mask / compositing
-  'MaskComposite':                  'skill',
-  'Composite':                      'skill',
-  'ImageCompositeMasked':           'skill',
-  'GrowMask':                       'skill',
+  MaskComposite: 'skill',
+  Composite: 'skill',
+  ImageCompositeMasked: 'skill',
+  GrowMask: 'skill',
 
   // Conditioning
-  'CLIPVisionEncode':               'skill',
-  'unCLIPConditioning':             'skill',
-  'ConditioningCombine':            'skill',
-  'ConditioningAverage':            'skill',
-  'ConditioningSetTimestepRange':   'skill',
+  CLIPVisionEncode: 'skill',
+  unCLIPConditioning: 'skill',
+  ConditioningCombine: 'skill',
+  ConditioningAverage: 'skill',
+  ConditioningSetTimestepRange: 'skill',
 };
 
 // ─── n8n type → WorkflowNodeType mapping ────────────────────────────────────
 
 const N8N_TYPE_MAP: Record<string, WorkflowNodeType> = {
-  'n8n-nodes-base.webhook':           'trigger.manual',
-  'n8n-nodes-base.scheduleTrigger':   'trigger.schedule',
-  'n8n-nodes-base.httpRequest':       'skill',
-  'n8n-nodes-base.set':              'skill',
-  'n8n-nodes-base.if':               'skill',
-  'n8n-nodes-base.switch':           'skill',
-  'n8n-nodes-base.code':             'skill',
-  'n8n-nodes-base.function':         'skill',
-  'n8n-nodes-base.openAi':           'model.text',
-  'n8n-nodes-base.stabilityAi':      'model.image',
-  'n8n-nodes-base.wait':             'skill',
-  'n8n-nodes-base.splitInBatches':   'skill',
-  'n8n-nodes-base.merge':            'skill',
+  'n8n-nodes-base.webhook': 'trigger.manual',
+  'n8n-nodes-base.scheduleTrigger': 'trigger.schedule',
+  'n8n-nodes-base.httpRequest': 'skill',
+  'n8n-nodes-base.set': 'skill',
+  'n8n-nodes-base.if': 'skill',
+  'n8n-nodes-base.switch': 'skill',
+  'n8n-nodes-base.code': 'skill',
+  'n8n-nodes-base.function': 'skill',
+  'n8n-nodes-base.openAi': 'model.text',
+  'n8n-nodes-base.stabilityAi': 'model.image',
+  'n8n-nodes-base.wait': 'skill',
+  'n8n-nodes-base.splitInBatches': 'skill',
+  'n8n-nodes-base.merge': 'skill',
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -254,9 +254,7 @@ export function convertComfyUI(
         const toUid = nodeIdMap.get(targetCkey);
         if (toUid && fromUid !== toUid) {
           // Check if this edge already exists
-          const exists = edges.some(
-            (e) => e.from === toUid && e.to === fromUid,
-          );
+          const exists = edges.some((e) => e.from === toUid && e.to === fromUid);
           if (!exists) {
             edges.push({
               id: generateId(),
@@ -342,9 +340,7 @@ export function convertN8N(
               const entry = conn as N8nConnectionEntry;
               const toUid = nodeIdMap.get(entry.node);
               if (toUid) {
-                const exists = edges.some(
-                  (e) => e.from === fromUid && e.to === toUid,
-                );
+                const exists = edges.some((e) => e.from === fromUid && e.to === toUid);
                 if (!exists) {
                   edges.push({
                     id: generateId(),

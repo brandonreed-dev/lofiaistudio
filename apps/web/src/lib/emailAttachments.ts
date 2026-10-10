@@ -36,7 +36,7 @@ export interface AttachmentDownloadResult {
 export async function downloadAttachment(
   messageId: string,
   index: number,
-  filename: string
+  filename: string,
 ): Promise<AttachmentDownloadResult> {
   try {
     const token = getAuthToken();

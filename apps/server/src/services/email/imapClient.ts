@@ -70,7 +70,7 @@ export interface BuildImapOptionsInput {
  */
 export function buildImapClientOptions(
   config: Partial<ImapAccountFields>,
-  input: BuildImapOptionsInput = {}
+  input: BuildImapOptionsInput = {},
 ): ImapFlowOptions {
   const security = config.imapSecurity ?? 'ssl';
   const user = config.imapUsername || config.email || '';
@@ -152,21 +152,16 @@ export interface ImapSession {
 }
 
 /** Create a session for an account. */
-export function createImapSession(
-  config: Partial<ImapAccountFields>,
-  input: BuildImapOptionsInput = {}
-): ImapSession {
+export function createImapSession(config: Partial<ImapAccountFields>, input: BuildImapOptionsInput = {}): ImapSession {
   const client = new ImapFlow(buildImapClientOptions(config, input));
   const byUid = { uid: true } as const;
 
   return {
     connect: () => client.connect(),
-    list: async () =>
-      (await client.list()).map((mailbox) => ({ path: mailbox.path, specialUse: mailbox.specialUse })),
+    list: async () => (await client.list()).map((mailbox) => ({ path: mailbox.path, specialUse: mailbox.specialUse })),
     getMailboxLock: (path) => client.getMailboxLock(path),
     mailboxExists: () => (typeof client.mailbox === 'object' && client.mailbox ? client.mailbox.exists : 0),
-    fetch: (range, options) =>
-      client.fetch(range, options as never) as unknown as AsyncIterable<ImapFetchedMessage>,
+    fetch: (range, options) => client.fetch(range, options as never) as unknown as AsyncIterable<ImapFetchedMessage>,
     fetchByUid: async (uid, options) => {
       const message = await client.fetchOne(uid, options as never, byUid);
       return (message || undefined) as ImapFetchedMessage | undefined;

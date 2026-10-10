@@ -52,7 +52,7 @@ export function buildOllamaToolsFromSkills(skills: Skill[]): {
 export async function invokeSkillForAgentChat(
   skill: Skill,
   rawArgs: Record<string, unknown>,
-  apiBaseUrl: string
+  apiBaseUrl: string,
 ): Promise<unknown> {
   if (skill.executionType === 'http' && skill.endpoint) {
     const { status, result } = await executeHttpSkillRequest(skill, rawArgs, {});
@@ -65,7 +65,7 @@ export async function invokeSkillForAgentChat(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ trigger: 'manual', input: rawArgs }),
-      }
+      },
     );
     const data = (await res.json()) as { success?: boolean; error?: string; data?: unknown };
     if (!data.success) {
@@ -81,7 +81,5 @@ export function loadEnabledAgentSkills(agentId: string | undefined): Skill[] {
   const agent = agentRepository.list().find((a) => a.id === agentId);
   if (!agent?.skillIds?.length) return [];
   const all = skillRepository.list();
-  return agent.skillIds
-    .map((id) => all.find((s) => s.id === id))
-    .filter((s): s is Skill => Boolean(s && s.enabled));
+  return agent.skillIds.map((id) => all.find((s) => s.id === id)).filter((s): s is Skill => Boolean(s && s.enabled));
 }

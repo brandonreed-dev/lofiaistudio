@@ -35,17 +35,20 @@ describe('audioTemplatesForMode', () => {
 
 describe('describeAudioTemplate', () => {
   it('summarises an STT template with an explicit language', () => {
-    expect(describeAudioTemplate(config({ mode: 'stt', params: { language: 'en' } })))
-      .toBe('Speech to Text · language en');
+    expect(describeAudioTemplate(config({ mode: 'stt', params: { language: 'en' } }))).toBe(
+      'Speech to Text · language en',
+    );
   });
 
   it('shows auto language and translate for a default STT template', () => {
-    expect(describeAudioTemplate(config({ mode: 'stt', params: { translate: true } })))
-      .toBe('Speech to Text · auto language · translate');
+    expect(describeAudioTemplate(config({ mode: 'stt', params: { translate: true } }))).toBe(
+      'Speech to Text · auto language · translate',
+    );
   });
 
   it('summarises a TTS template', () => {
-    expect(describeAudioTemplate(config({ mode: 'tts', params: { speed: 1.5, outputFormat: 'wav' } })))
-      .toBe('Text to Speech · speed 1.5x · WAV');
+    expect(describeAudioTemplate(config({ mode: 'tts', params: { speed: 1.5, outputFormat: 'wav' } }))).toBe(
+      'Text to Speech · speed 1.5x · WAV',
+    );
   });
 });

@@ -78,9 +78,7 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     };
 
     return (data.data ?? [])
-      .filter((entry): entry is { id: string; name?: string; context_length?: number } =>
-        typeof entry.id === 'string',
-      )
+      .filter((entry): entry is { id: string; name?: string; context_length?: number } => typeof entry.id === 'string')
       .filter((entry) => this.catalogFilter(entry.id))
       .map((entry) => ({
         id: entry.id,
@@ -141,19 +139,11 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     params: TextGenerationParams,
     onToken?: (token: string) => void,
   ): Promise<string> {
-    return this.chat(
-      modelId,
-      [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
-      params,
-      onToken,
-    );
+    return this.chat(modelId, [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }], params, onToken);
   }
 
   /** Stream a chat completion, accumulating the reply as it arrives. */
-  protected async streamChat(
-    body: Record<string, unknown>,
-    onToken: (token: string) => void,
-  ): Promise<string> {
+  protected async streamChat(body: Record<string, unknown>, onToken: (token: string) => void): Promise<string> {
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: this.headers(),

@@ -224,7 +224,7 @@ describe('TransformersAudioAdapter', () => {
     const adapter = new TransformersAudioAdapter(modelsDir);
     const wav = encodeWav(new Float32Array(1600), 16000);
     await expect(
-      adapter.transcribe('never-downloaded', `data:audio/wav;base64,${wav.toString('base64')}`, {})
+      adapter.transcribe('never-downloaded', `data:audio/wav;base64,${wav.toString('base64')}`, {}),
     ).rejects.toThrow(/Model files not found/);
   });
 
@@ -274,7 +274,7 @@ describe('TransformersAudioAdapter', () => {
 
   it('maps repo ids to sanitized directory names', () => {
     expect(TransformersAudioAdapter.repoModelDir(join(modelsDir, 'audio'), 'onnx-community/whisper-base')).toBe(
-      join(modelsDir, 'audio', 'whisper-base')
+      join(modelsDir, 'audio', 'whisper-base'),
     );
   });
 });

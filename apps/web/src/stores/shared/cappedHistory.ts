@@ -17,16 +17,13 @@ export interface CappedHistorySlice<TItem> {
  * @param options.revive Optional conversion applied to each entry loaded from
  *   storage (e.g. reviving ISO date strings back into `Date` objects).
  */
-export function createCappedHistorySlice<TStore extends object, TItem>(
-  options: {
-    storageKey: string;
-    limit: number;
-    getId?: (item: TItem) => string;
-    revive?: (raw: TItem) => TItem;
-  }
-): SliceCreator<TStore, CappedHistorySlice<TItem>> {
-  const getId =
-    options.getId ?? ((item: TItem) => (item as unknown as { id: string }).id);
+export function createCappedHistorySlice<TStore extends object, TItem>(options: {
+  storageKey: string;
+  limit: number;
+  getId?: (item: TItem) => string;
+  revive?: (raw: TItem) => TItem;
+}): SliceCreator<TStore, CappedHistorySlice<TItem>> {
+  const getId = options.getId ?? ((item: TItem) => (item as unknown as { id: string }).id);
 
   const implementation: SliceImplementation<CappedHistorySlice<TItem>> = (set) => ({
     history: (() => {

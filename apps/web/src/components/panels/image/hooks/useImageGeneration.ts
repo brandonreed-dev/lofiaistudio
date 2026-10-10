@@ -64,12 +64,27 @@ export function useImageGeneration() {
       pushToast(
         error instanceof ApiError
           ? error.message
-          : `Failed to generate image. Make sure the ${selectedProvider ?? 'selected'} runtime is running.`
+          : `Failed to generate image. Make sure the ${selectedProvider ?? 'selected'} runtime is running.`,
       );
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, referenceImage, selectedWorkflowId, isGenerating, selectedImageModel, selectedProvider, addImages, setSelectedImage, setSelectedHistoryImage, setViewMode, setIsGenerating, pushToast]);
+  }, [
+    prompt,
+    negativePrompt,
+    params,
+    referenceImage,
+    selectedWorkflowId,
+    isGenerating,
+    selectedImageModel,
+    selectedProvider,
+    addImages,
+    setSelectedImage,
+    setSelectedHistoryImage,
+    setViewMode,
+    setIsGenerating,
+    pushToast,
+  ]);
 
   return { generate };
 }

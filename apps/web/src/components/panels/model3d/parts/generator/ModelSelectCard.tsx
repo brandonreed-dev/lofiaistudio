@@ -17,7 +17,9 @@ export function ModelSelectCard() {
       >
         <option value="">Select a 3D model...</option>
         {model3DList.map((m) => (
-          <option key={m.id} value={m.id}>{m.name}</option>
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
         ))}
       </select>
       {model3DList.length === 0 && (

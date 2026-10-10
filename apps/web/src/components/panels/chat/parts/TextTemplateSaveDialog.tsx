@@ -30,7 +30,9 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Save Template</div>
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+            Save Template
+          </div>
         </div>
         <div className="flex flex-col gap-3 p-4">
           <input
@@ -40,7 +42,9 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
             onChange={(e) => setName(e.target.value)}
             placeholder="Template name..."
             autoFocus
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSave();
+            }}
           />
           <textarea
             className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
@@ -50,8 +54,19 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
             placeholder="Optional description..."
           />
           <div className="flex justify-end gap-2">
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onClose}>Cancel</button>
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSave} disabled={!name.trim()}>Save</button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={handleSave}
+              disabled={!name.trim()}
+            >
+              Save
+            </button>
           </div>
         </div>
       </div>

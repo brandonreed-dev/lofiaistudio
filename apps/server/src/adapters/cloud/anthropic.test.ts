@@ -30,7 +30,12 @@ describe('AnthropicAdapter', () => {
     const fakeJson = { content: [{ text: 'anthropic-text' }] };
     fetchMock.mockResolvedValue({ ok: true, json: async () => fakeJson });
     const adapter = new AnthropicAdapter(apiKey);
-    const out = await adapter.chat('claude-test', [{ id: 'u', role: 'user', content: 'hi' } as any], {}, undefined as any);
+    const out = await adapter.chat(
+      'claude-test',
+      [{ id: 'u', role: 'user', content: 'hi' } as any],
+      {},
+      undefined as any,
+    );
     expect(out).toBe('anthropic-text');
     const [_url, opts] = fetchMock.mock.calls[0];
     expect(_url).toContain('/messages');

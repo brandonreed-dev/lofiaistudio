@@ -29,10 +29,7 @@ const blankAsUndefined = (value: unknown): unknown => {
 
 const optionalText = z.preprocess(blankAsUndefined, z.string().optional());
 
-const optionalPort = z.preprocess(
-  blankAsUndefined,
-  z.coerce.number().int().min(1).max(65535).optional(),
-);
+const optionalPort = z.preprocess(blankAsUndefined, z.coerce.number().int().min(1).max(65535).optional());
 
 /** Port the server binds to when `PORT` is unset. */
 export const DEFAULT_PORT = 3001;

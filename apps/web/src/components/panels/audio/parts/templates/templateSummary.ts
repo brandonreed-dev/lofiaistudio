@@ -1,10 +1,7 @@
 import type { AudioMode, SavedAudioConfig } from '@/stores/audioStore';
 
 /** Templates belonging to one direction — STT templates in STT mode, and so on. */
-export function audioTemplatesForMode(
-  configs: SavedAudioConfig[],
-  mode: AudioMode,
-): SavedAudioConfig[] {
+export function audioTemplatesForMode(configs: SavedAudioConfig[], mode: AudioMode): SavedAudioConfig[] {
   return configs.filter((config) => config.mode === mode);
 }
 

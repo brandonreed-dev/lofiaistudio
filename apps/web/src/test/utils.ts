@@ -6,7 +6,7 @@ import { render } from '@testing-library/react';
 export async function waitFor(
   condition: () => boolean | Promise<boolean>,
   timeout = 5000,
-  interval = 100
+  interval = 100,
 ): Promise<void> {
   const startTime = Date.now();
   while (Date.now() - startTime < timeout) {

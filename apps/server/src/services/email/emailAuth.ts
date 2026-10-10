@@ -118,17 +118,29 @@ interface ErrorRule {
  *   only affects SMTP; the sign-in itself is fine.
  */
 const ERROR_RULES: ErrorRule[] = [
-  { code: 'smtp-auth-disabled', pattern: /smtp auth is disabled|smtpclientauthenticationdisabled|client was not authenticated|530[ -]5\.7\.139|smtp.*disabled/i },
+  {
+    code: 'smtp-auth-disabled',
+    pattern:
+      /smtp auth is disabled|smtpclientauthenticationdisabled|client was not authenticated|530[ -]5\.7\.139|smtp.*disabled/i,
+  },
   { code: 'mailbox-imap-disabled', pattern: /user is authenticated but not connected|not connected to the mailbox/i },
   // The plaintext LOGIN command is refused. Exchange advertises LOGINDISABLED
   // once basic auth is retired; a *password* account is a dead end here.
   { code: 'imap-login-disabled', pattern: /logindisabled|logging in is disabled|no supported authentication/i },
   { code: 'modern-auth-required', pattern: /mechanism is not supported|basic authentication/i },
   { code: 'tls-certificate', pattern: /self[ -]?signed|certificate|unable to verify|err_tls|ssl routines/i },
-  { code: 'invalid-credentials', pattern: /invalid credentials|invalid login|authenticate failed|authentication failed|login failed|auth failed|bad credentials/i },
+  {
+    code: 'invalid-credentials',
+    pattern:
+      /invalid credentials|invalid login|authenticate failed|authentication failed|login failed|auth failed|bad credentials/i,
+  },
   { code: 'host-not-found', pattern: /getaddrinfo|enotfound|eai_again|no such host|host not found/i },
   { code: 'timeout', pattern: /timed out|timeout|etimeout/i },
-  { code: 'unreachable', pattern: /econnrefused|econnreset|epipe|ehostunreach|enetunreach|connection refused|connection closed|unable to connect/i },
+  {
+    code: 'unreachable',
+    pattern:
+      /econnrefused|econnreset|epipe|ehostunreach|enetunreach|connection refused|connection closed|unable to connect/i,
+  },
 ];
 
 const GENERIC_SUMMARY = 'Check the server address, port and encryption mode, then try again.';
@@ -149,7 +161,8 @@ export function normalizeEmailError(raw: string | undefined | null, provider?: s
         code: 'smtp-auth-disabled',
         message:
           'The mail server has SMTP AUTH disabled for this mailbox, so sending is blocked. A Microsoft 365 admin can enable it per mailbox with Set-CASMailbox -SmtpClientAuthenticationDisabled $false.',
-        helpUrl: 'https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission',
+        helpUrl:
+          'https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission',
       };
     case 'mailbox-imap-disabled':
       return {
@@ -184,11 +197,20 @@ export function normalizeEmailError(raw: string | undefined | null, provider?: s
         message: `The server rejected these credentials. ${guidance.supportsAppPassword ? 'If your provider requires an app password, generate one and use it here instead of your account password.' : 'Use a valid access token for this provider.'}`,
       };
     case 'host-not-found':
-      return { code: 'host-not-found', message: `The mail server host could not be resolved. Check the server address. (${original})` };
+      return {
+        code: 'host-not-found',
+        message: `The mail server host could not be resolved. Check the server address. (${original})`,
+      };
     case 'timeout':
-      return { code: 'timeout', message: `The connection timed out. Check the host, the port/encryption mode and your network. (${original})` };
+      return {
+        code: 'timeout',
+        message: `The connection timed out. Check the host, the port/encryption mode and your network. (${original})`,
+      };
     case 'unreachable':
-      return { code: 'unreachable', message: `The mail server did not accept the connection. Check the port/encryption mode and any firewall. (${original})` };
+      return {
+        code: 'unreachable',
+        message: `The mail server did not accept the connection. Check the port/encryption mode and any firewall. (${original})`,
+      };
     default:
       return { code: 'unknown', message: original || GENERIC_SUMMARY };
   }
@@ -213,7 +235,9 @@ export function validateEmailAccountConfig(config: Partial<EmailAccountConfig>):
   }
 
   if (oauth && config.imapSecurity === 'none') {
-    warnings.push('OAuth2 requires SSL or STARTTLS — an unencrypted connection cannot complete the handshake. Consider using an app password instead.');
+    warnings.push(
+      'OAuth2 requires SSL or STARTTLS — an unencrypted connection cannot complete the handshake. Consider using an app password instead.',
+    );
   }
 
   if (config.smtpHost && !oauth && !config.smtpPassword) {
@@ -222,4 +246,3 @@ export function validateEmailAccountConfig(config: Partial<EmailAccountConfig>):
 
   return warnings;
 }
-

@@ -51,7 +51,9 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
     <div className="text-[13px] leading-[1.6] text-[var(--text-1)]">
       {/* Header: from / to */}
       <div className="mb-2 border-b border-[var(--border-c)] pb-2 text-[var(--text-3)]">
-        <div><strong>{message.from}</strong></div>
+        <div>
+          <strong>{message.from}</strong>
+        </div>
         {message.to && <div>To: {message.to}</div>}
         {message.cc && <div>Cc: {message.cc}</div>}
         <div className="mt-1 text-[11px] text-[var(--text-3)]">{new Date(message.createdAt).toLocaleString()}</div>
@@ -61,10 +63,23 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
       {cachedTags && (
         <div className="mb-3">
           {cachedTags.tags.map((tag: string) => (
-            <span key={tag} className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] mr-1">{tag}</span>
+            <span
+              key={tag}
+              className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] mr-1"
+            >
+              {tag}
+            </span>
           ))}
-          {cachedTags.urgency === 'high' && <span className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]">Urgent</span>}
-          {cachedTags.spam && <span className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">Spam</span>}
+          {cachedTags.urgency === 'high' && (
+            <span className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]">
+              Urgent
+            </span>
+          )}
+          {cachedTags.spam && (
+            <span className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
+              Spam
+            </span>
+          )}
         </div>
       )}
 
@@ -75,13 +90,17 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
             <Brain size={12} /> AI Summary
           </div>
           <ul className="m-0 pl-[18px] text-xs">
-            {cachedSummary.bullets.map((b, i) => <li key={i}>{b}</li>)}
+            {cachedSummary.bullets.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
           </ul>
           {cachedSummary.actionItems.length > 0 && (
             <div className="mt-1.5">
               <strong>Action items:</strong>
               <ul className="m-0 pl-[18px] text-xs">
-                {cachedSummary.actionItems.map((a, i) => <li key={i}>{a}</li>)}
+                {cachedSummary.actionItems.map((a, i) => (
+                  <li key={i}>{a}</li>
+                ))}
               </ul>
             </div>
           )}
@@ -89,7 +108,9 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
             <div className="mt-1.5">
               <strong>Deadlines:</strong>
               <ul className="m-0 pl-[18px] text-xs">
-                {cachedSummary.deadlines.map((d, i) => <li key={i}>{d}</li>)}
+                {cachedSummary.deadlines.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
               </ul>
             </div>
           )}
@@ -99,7 +120,9 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
       {/* Attachments */}
       {message.attachments && message.attachments.length > 0 && (
         <div className="mb-3 rounded bg-[var(--surface-2)] p-2">
-          <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-3)]">Attachments ({message.attachments.length})</div>
+          <div className="mb-1.5 text-[11px] font-semibold text-[var(--text-3)]">
+            Attachments ({message.attachments.length})
+          </div>
           <div className="flex flex-wrap gap-2">
             {message.attachments.map((att, i) => (
               <div key={i} className="flex items-center gap-1.5 rounded bg-[var(--surface-3)] p-1.5">
@@ -138,13 +161,13 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
         <div className="mb-3">
           {threadTurns.map((turn, i) => (
             <div key={i} className="mb-3" style={{ marginLeft: turn.level * 20, opacity: turn.level > 0 ? 0.7 : 1 }}>
-              {turn.meta && (
-                <div className="mb-1 text-[10px] text-[var(--text-3)]">{turn.meta}</div>
-              )}
+              {turn.meta && <div className="mb-1 text-[10px] text-[var(--text-3)]">{turn.meta}</div>}
               <div
                 className="text-[13px] leading-[1.6]"
                 dangerouslySetInnerHTML={{
-                  __html: message.bodyHtml ? sanitizeHtml(turn.bodyHtml || turn.bodyText) : plainTextToHtml(turn.bodyText),
+                  __html: message.bodyHtml
+                    ? sanitizeHtml(turn.bodyHtml || turn.bodyText)
+                    : plainTextToHtml(turn.bodyText),
                 }}
               />
             </div>

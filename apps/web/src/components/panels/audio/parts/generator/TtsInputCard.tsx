@@ -48,8 +48,12 @@ export function TtsInputCard() {
           <div className="flex gap-1">
             {promptTemplates.length > 0 && (
               <div className="relative">
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowTemplateMenu(!showTemplateMenu)}>
-                  <FolderOpen size={12} />Templates
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => setShowTemplateMenu(!showTemplateMenu)}
+                >
+                  <FolderOpen size={12} />
+                  Templates
                 </button>
                 {showTemplateMenu && (
                   <div className="absolute right-0 top-full z-10 min-w-[200px] rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
@@ -57,12 +61,18 @@ export function TtsInputCard() {
                       <div
                         key={t.id}
                         className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-[13px]"
-                        onClick={() => { setText(t.text); setShowTemplateMenu(false); }}
+                        onClick={() => {
+                          setText(t.text);
+                          setShowTemplateMenu(false);
+                        }}
                       >
                         <span className="flex-1">{t.name}</span>
                         <button
                           className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]"
-                          onClick={(e) => { e.stopPropagation(); deletePromptTemplate(t.id); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deletePromptTemplate(t.id);
+                          }}
                         >
                           <Trash2 size={12} />
                         </button>
@@ -72,8 +82,13 @@ export function TtsInputCard() {
                 )}
               </div>
             )}
-            <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowSaveTemplate(true)} title="Save as template">
-              <FileText size={12} />Save
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => setShowSaveTemplate(true)}
+              title="Save as template"
+            >
+              <FileText size={12} />
+              Save
             </button>
           </div>
         </div>
@@ -100,8 +115,18 @@ export function TtsInputCard() {
               onChange={(e) => setTemplateName(e.target.value)}
             />
             <div className="flex gap-1.5">
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSaveTemplate}>Save</button>
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowSaveTemplate(false)}>Cancel</button>
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+                onClick={handleSaveTemplate}
+              >
+                Save
+              </button>
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+                onClick={() => setShowSaveTemplate(false)}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         )}

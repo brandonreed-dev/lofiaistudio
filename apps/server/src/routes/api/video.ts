@@ -36,10 +36,14 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
   //
   // One `workflows/comfyui/` directory serves every modality, so the three
   // handlers live in comfyWorkflowRoutes.ts rather than in each router.
-  registerComfyWorkflowRoutes(router, { respond, fail, parseBody, addActivity }, {
-    purpose: 'video generation',
-    tone: 'purple',
-  });
+  registerComfyWorkflowRoutes(
+    router,
+    { respond, fail, parseBody, addActivity },
+    {
+      purpose: 'video generation',
+      tone: 'purple',
+    },
+  );
 
   // Text-to-video generation
   router.post('/text-to-video', async (req: Request, res: Response) => {
@@ -80,7 +84,14 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).videoToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime }),
+        (await loadShared()).videoToResponseRequest({
+          modelId,
+          prompt,
+          negativePrompt,
+          referenceImage,
+          params,
+          runtime,
+        }),
         {},
         cloudAdapterRegistry,
       );

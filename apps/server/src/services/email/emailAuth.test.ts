@@ -65,10 +65,12 @@ describe('buildSmtpTransportConfig', () => {
   });
 });
 
-
 describe('normalizeEmailError', () => {
   it('classifies the Outlook basic-auth refusal as requiring Modern Auth', () => {
-    const info = normalizeEmailError('AUTHENTICATE failed. Provided authentication mechanism is not supported.', 'outlook');
+    const info = normalizeEmailError(
+      'AUTHENTICATE failed. Provided authentication mechanism is not supported.',
+      'outlook',
+    );
 
     expect(info.code).toBe('modern-auth-required');
     expect(info.message).toMatch(/Microsoft retired basic authentication/);
@@ -83,7 +85,10 @@ describe('normalizeEmailError', () => {
   });
 
   it('explains SMTP AUTH being disabled separately from IMAP auth failures', () => {
-    const info = normalizeEmailError('535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled', 'outlook');
+    const info = normalizeEmailError(
+      '535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled',
+      'outlook',
+    );
     expect(info.code).toBe('smtp-auth-disabled');
     expect(info.message).toMatch(/SMTP AUTH disabled/);
   });
@@ -143,4 +148,3 @@ describe('validateEmailAccountConfig', () => {
     expect(warnings.some((warning) => /no sign-in has been completed/.test(warning))).toBe(true);
   });
 });
-

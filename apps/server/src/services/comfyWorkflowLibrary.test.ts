@@ -34,7 +34,21 @@ describe('ComfyWorkflowLibrary', () => {
   const API_WORKFLOW: ComfyApiWorkflow = {
     '1': { class_type: 'ImageOnlyCheckpointLoader', inputs: { ckpt_name: 'hunyuan_3d_v2.1.safetensors' } },
     '2': { class_type: 'LoadImage', inputs: { image: 'seed.png' } },
-    '7': { class_type: 'KSampler', inputs: { seed: 1, steps: 30, cfg: 5, sampler_name: 'euler', scheduler: 'normal', denoise: 1, model: ['3', 0], positive: ['6', 0], negative: ['6', 1], latent_image: ['4', 0] } },
+    '7': {
+      class_type: 'KSampler',
+      inputs: {
+        seed: 1,
+        steps: 30,
+        cfg: 5,
+        sampler_name: 'euler',
+        scheduler: 'normal',
+        denoise: 1,
+        model: ['3', 0],
+        positive: ['6', 0],
+        negative: ['6', 1],
+        latent_image: ['4', 0],
+      },
+    },
     '10': { class_type: 'SaveGLB', inputs: { filename_prefix: 'mesh/ComfyUI', image: '', mesh: ['9', 0] } },
   };
 
@@ -193,10 +207,12 @@ describe('applyWorkflowOverrides', () => {
     '1': { class_type: 'ImageOnlyCheckpointLoader', inputs: { ckpt_name: 'hunyuan_3d_v2.1.safetensors' } },
     '2': { class_type: 'LoadImage', inputs: { image: 'old.png' } },
     '4': { class_type: 'EmptyLatentHunyuan3Dv2', inputs: { resolution: 4096, batch_size: 1 } },
-    '7': { class_type: 'KSampler', inputs: { seed: 1, steps: 30, cfg: 5, sampler_name: 'euler', scheduler: 'normal', denoise: 1, model: ['3', 0] } },
+    '7': {
+      class_type: 'KSampler',
+      inputs: { seed: 1, steps: 30, cfg: 5, sampler_name: 'euler', scheduler: 'normal', denoise: 1, model: ['3', 0] },
+    },
     '8': { class_type: 'VAEDecodeHunyuan3D', inputs: { num_chunks: 8000, octree_resolution: 256, samples: ['7', 0] } },
     '9': { class_type: 'VoxelToMesh', inputs: { algorithm: 'surface net', threshold: 0.6, voxel: ['8', 0] } },
-
   };
 
   it('injects checkpoint, image, sampler, and 3D values by class_type', () => {
@@ -250,7 +266,15 @@ describe('applyWorkflowOverrides', () => {
     const workflow: ComfyApiWorkflow = {
       '4': {
         class_type: 'KSampler',
-        inputs: { seed: 1, steps: 20, cfg: 7.5, sampler_name: 'euler', scheduler: 'normal', denoise: 1.0, model: ['1', 0] },
+        inputs: {
+          seed: 1,
+          steps: 20,
+          cfg: 7.5,
+          sampler_name: 'euler',
+          scheduler: 'normal',
+          denoise: 1.0,
+          model: ['1', 0],
+        },
       },
       '5': { class_type: 'EmptyLatentImage', inputs: { width: 512, height: 512, batch_size: 1 } },
       '6': { class_type: 'VAEEncode', inputs: { pixels: ['4', 0] } },
@@ -294,7 +318,10 @@ describe('applyWorkflowOverrides', () => {
       '38': { class_type: 'CLIPLoader', inputs: { clip_name: 'old_clip.safetensors', type: 'wan', device: 'default' } },
       '39': { class_type: 'VAELoader', inputs: { vae_name: 'old_vae.safetensors' } },
       '48': { class_type: 'ModelSamplingSD3', inputs: { shift: 8, model: ['37', 0] } },
-      '55': { class_type: 'Wan22ImageToVideoLatent', inputs: { width: 768, height: 512, length: 81, batch_size: 1, vae: ['39', 0] } },
+      '55': {
+        class_type: 'Wan22ImageToVideoLatent',
+        inputs: { width: 768, height: 512, length: 81, batch_size: 1, vae: ['39', 0] },
+      },
       '57': { class_type: 'CreateVideo', inputs: { fps: 20, images: ['8', 0] } },
     };
 

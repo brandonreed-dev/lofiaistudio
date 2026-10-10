@@ -9,7 +9,6 @@ import { ReactionBar } from '@/components/ui/reaction-bar';
 import { formatTime } from '@/lib/format';
 import { extractCodeBlocks } from './chatHelpers';
 
-
 interface ChatMessageProps {
   message: ChatMessageType;
   isGenerating: boolean;
@@ -61,9 +60,8 @@ export function ChatMessage({
     setIsEditing(false);
   };
 
-  const displayContent = message.role === 'assistant' && isLast && isGenerating && !message.content
-    ? streamingContent
-    : message.content;
+  const displayContent =
+    message.role === 'assistant' && isLast && isGenerating && !message.content ? streamingContent : message.content;
 
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
@@ -122,11 +120,19 @@ export function ChatMessage({
                 autoFocus
               />
               <div className="flex justify-end gap-1">
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={handleCancelEdit}>
-                  <X size={12} />Cancel
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={handleCancelEdit}
+                >
+                  <X size={12} />
+                  Cancel
                 </button>
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSaveEdit}>
-                  <Check size={12} />Save
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+                  onClick={handleSaveEdit}
+                >
+                  <Check size={12} />
+                  Save
                 </button>
               </div>
             </div>
@@ -135,9 +141,7 @@ export function ChatMessage({
               <MarkdownRenderer content={displayContent || ''} streaming={isAssistant && isGenerating} />
 
               {/* Edited indicator */}
-              {message.edited && (
-                <span className="ml-1 text-[10px] text-[var(--text-3)]">(edited)</span>
-              )}
+              {message.edited && <span className="ml-1 text-[10px] text-[var(--text-3)]">(edited)</span>}
 
               {/* Tool calls */}
               {isAssistant && message.toolCalls && <ToolCallIndicator toolCalls={message.toolCalls} />}
@@ -156,36 +160,61 @@ export function ChatMessage({
           <span>{formatTime(message.timestamp)}</span>
           {showActions && !isEditing && (
             <div className="ml-1 flex gap-0.5">
-              <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Copy" onClick={() => copyToClipboard(message.content)}>
+              <button
+                className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                title="Copy"
+                onClick={() => copyToClipboard(message.content)}
+              >
                 <Copy size={10} />
               </button>
               {!isUser && extractCodeBlocks(message.content).length > 0 && (
-                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Copy code blocks" onClick={() => {
-                  const blocks = extractCodeBlocks(message.content);
-                  const allCode = blocks.map(b => b.code).join('\n\n');
-                  copyToClipboard(allCode);
-                }}>
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Copy code blocks"
+                  onClick={() => {
+                    const blocks = extractCodeBlocks(message.content);
+                    const allCode = blocks.map((b) => b.code).join('\n\n');
+                    copyToClipboard(allCode);
+                  }}
+                >
                   <Code2 size={10} />
                 </button>
               )}
-              <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Download" onClick={() => downloadAsFile(message.content)}>
+              <button
+                className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                title="Download"
+                onClick={() => downloadAsFile(message.content)}
+              >
                 <Download size={10} />
               </button>
               {isUser && onEdit && (
-                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Edit" onClick={() => { setEditText(message.content); setIsEditing(true); }}>
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Edit"
+                  onClick={() => {
+                    setEditText(message.content);
+                    setIsEditing(true);
+                  }}
+                >
                   <Edit2 size={10} />
                 </button>
               )}
-              {isAssistant && ttsModelId && (
-                <VoiceOutput text={displayContent || ''} ttsModelId={ttsModelId} />
-              )}
+              {isAssistant && ttsModelId && <VoiceOutput text={displayContent || ''} ttsModelId={ttsModelId} />}
               {onReply && (
-                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Reply" onClick={() => onReply(message.id)}>
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Reply"
+                  onClick={() => onReply(message.id)}
+                >
                   <Reply size={10} />
                 </button>
               )}
               {onDelete && (
-                <button className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete" onClick={() => onDelete(message.id)}>
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Delete"
+                  onClick={() => onDelete(message.id)}
+                >
                   <X size={10} />
                 </button>
               )}

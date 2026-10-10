@@ -42,10 +42,7 @@ describe('classifyComfyOutputs', () => {
       { videos: [asset('render_00010.mp4')] },
     ]);
 
-    expect(videos.map((v) => v.filename)).toEqual([
-      'LoFi_AI_Studio_00009.gif',
-      'render_00010.mp4',
-    ]);
+    expect(videos.map((v) => v.filename)).toEqual(['LoFi_AI_Studio_00009.gif', 'render_00010.mp4']);
   });
 
   it('collects 3D assets from meshes, glbs, and the newer 3d key', () => {
@@ -55,11 +52,7 @@ describe('classifyComfyOutputs', () => {
       { '3d': [asset('mesh_00003.glb')] },
     ]);
 
-    expect(models.map((m) => m.filename)).toEqual([
-      'mesh_00001.glb',
-      'mesh_00002.glb',
-      'mesh_00003.glb',
-    ]);
+    expect(models.map((m) => m.filename)).toEqual(['mesh_00001.glb', 'mesh_00002.glb', 'mesh_00003.glb']);
     expect(images).toEqual([]);
     expect(videos).toEqual([]);
   });

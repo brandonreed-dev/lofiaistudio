@@ -22,8 +22,7 @@ function cloudProvider(id: string): ProviderDescriptor {
   };
 }
 
-const keysFor = (provider: ProviderDescriptor | null): string[] =>
-  textParamSchema(provider).map((field) => field.key);
+const keysFor = (provider: ProviderDescriptor | null): string[] => textParamSchema(provider).map((field) => field.key);
 
 /**
  * The chat panel renders one set of controls per provider, so these pin which
@@ -33,15 +32,19 @@ const keysFor = (provider: ProviderDescriptor | null): string[] =>
 describe('textParamSchema', () => {
   it('gives llama.cpp and Ollama the llama.cpp sampler set', () => {
     for (const id of ['llama-cpp', 'ollama']) {
-      expect(keysFor(localProvider(id))).toEqual([
-        'temperature', 'topP', 'topK', 'repeatPenalty', 'maxTokens', 'seed',
-      ]);
+      expect(keysFor(localProvider(id))).toEqual(['temperature', 'topP', 'topK', 'repeatPenalty', 'maxTokens', 'seed']);
     }
   });
 
   it('adds the min-p extension only for Unsloth', () => {
     expect(keysFor(localProvider('unsloth'))).toEqual([
-      'temperature', 'topP', 'topK', 'minP', 'repeatPenalty', 'maxTokens', 'seed',
+      'temperature',
+      'topP',
+      'topK',
+      'minP',
+      'repeatPenalty',
+      'maxTokens',
+      'seed',
     ]);
     expect(keysFor(localProvider('llama-cpp'))).not.toContain('minP');
   });

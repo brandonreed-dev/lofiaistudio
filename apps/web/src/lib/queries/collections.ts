@@ -23,14 +23,7 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
  * every collection after every write" becomes "refetch what is on screen".
  */
 
-export type CollectionName =
-  | 'agents'
-  | 'workflows'
-  | 'skills'
-  | 'tasks'
-  | 'projects'
-  | 'integrations'
-  | 'users';
+export type CollectionName = 'agents' | 'workflows' | 'skills' | 'tasks' | 'projects' | 'integrations' | 'users';
 
 export type EntityOf<K extends CollectionName> = {
   agents: Agent;

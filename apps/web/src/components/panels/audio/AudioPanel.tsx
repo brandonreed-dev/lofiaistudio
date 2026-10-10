@@ -65,18 +65,37 @@ export function AudioPanel() {
       <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
           <h1 className="text-[22px] font-bold tracking-[-0.015em]">Audio</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Speech-to-text transcription and text-to-speech synthesis with built-in local models.</p>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
+            Speech-to-text transcription and text-to-speech synthesis with built-in local models.
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {tab === 'generator' && (
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowParams(!showParams)}>Parameters</button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+              onClick={() => setShowParams(!showParams)}
+            >
+              Parameters
+            </button>
           )}
         </div>
       </div>
       <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
-        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{history.length}</span></SubTab>
-        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>Templates <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{savedConfigs.length}</span></SubTab>
+        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>
+          Generator
+        </SubTab>
+        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
+          History{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {history.length}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>
+          Templates{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {savedConfigs.length}
+          </span>
+        </SubTab>
       </div>
       {tab === 'generator' && (
         <AudioGeneratorTab

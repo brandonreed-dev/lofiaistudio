@@ -26,14 +26,26 @@ export function CopyButton({ text, id, variant = 'icon' }: CopyButtonProps) {
 
   if (variant === 'button') {
     return (
-      <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
+      <button
+        className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleCopy();
+        }}
+      >
         {icon} Copy
       </button>
     );
   }
 
   return (
-    <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors" onClick={(e) => { e.stopPropagation(); handleCopy(); }}>
+    <button
+      className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
+      onClick={(e) => {
+        e.stopPropagation();
+        handleCopy();
+      }}
+    >
       {icon}
     </button>
   );

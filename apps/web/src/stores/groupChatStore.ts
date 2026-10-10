@@ -31,12 +31,7 @@ interface GroupChatState extends MultiStreamingSlice {
   turnProgress: string;
   lastJudgeDecision: JudgeDecisionSummary | null;
 
-  createRoom: (
-    name: string,
-    description: string,
-    agentIds: string[],
-    config?: GroupChatRoomConfig,
-  ) => string;
+  createRoom: (name: string, description: string, agentIds: string[], config?: GroupChatRoomConfig) => string;
   deleteRoom: (roomId: string) => void;
   setCurrentRoom: (roomId: string | null) => void;
   addAgentToRoom: (roomId: string, agentId: string) => void;
@@ -136,74 +131,78 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
 
   setJudgeDecision: (decision) => set({ lastJudgeDecision: decision }),
 
-  setRoomMode: (roomId, mode) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    if (mode !== 'judge-jury') return withRoomPatch(state, roomId, { mode });
+  setRoomMode: (roomId, mode) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      if (mode !== 'judge-jury') return withRoomPatch(state, roomId, { mode });
 
-    // Switching into Judge & Jury: keep an existing judge/jury when they are
-    // still valid, otherwise seed the jury with the whole roster so the room is
-    // always runnable straight away.
-    const judgeAgentId =
-      room.judgeAgentId && room.agentIds.includes(room.judgeAgentId) ? room.judgeAgentId : undefined;
-    const juryAgentIds = (room.juryAgentIds?.length ? room.juryAgentIds : room.agentIds).filter(
-      (id) => id !== judgeAgentId,
-    );
-    return withRoomPatch(state, roomId, {
-      mode,
-      judgeAgentId,
-      juryAgentIds,
-      maxRounds: clampMaxRounds(room.maxRounds),
-      maxTurns: clampMaxTurns(room.maxTurns),
-    });
-  }),
+      // Switching into Judge & Jury: keep an existing judge/jury when they are
+      // still valid, otherwise seed the jury with the whole roster so the room is
+      // always runnable straight away.
+      const judgeAgentId =
+        room.judgeAgentId && room.agentIds.includes(room.judgeAgentId) ? room.judgeAgentId : undefined;
+      const juryAgentIds = (room.juryAgentIds?.length ? room.juryAgentIds : room.agentIds).filter(
+        (id) => id !== judgeAgentId,
+      );
+      return withRoomPatch(state, roomId, {
+        mode,
+        judgeAgentId,
+        juryAgentIds,
+        maxRounds: clampMaxRounds(room.maxRounds),
+        maxTurns: clampMaxTurns(room.maxTurns),
+      });
+    }),
 
-  setRoomJudge: (roomId, judgeAgentId) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    // The Judge must be part of the roster so it can be resolved server-side.
-    const agentIds =
-      judgeAgentId && !room.agentIds.includes(judgeAgentId)
-        ? [...room.agentIds, judgeAgentId]
-        : room.agentIds;
-    return withRoomPatch(state, roomId, {
-      agentIds,
-      judgeAgentId: judgeAgentId ?? undefined,
-      juryAgentIds: (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId),
-    });
-  }),
+  setRoomJudge: (roomId, judgeAgentId) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      // The Judge must be part of the roster so it can be resolved server-side.
+      const agentIds =
+        judgeAgentId && !room.agentIds.includes(judgeAgentId) ? [...room.agentIds, judgeAgentId] : room.agentIds;
+      return withRoomPatch(state, roomId, {
+        agentIds,
+        judgeAgentId: judgeAgentId ?? undefined,
+        juryAgentIds: (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId),
+      });
+    }),
 
-  setRoomJury: (roomId, juryAgentIds) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const juryAgentIds2 = juryAgentIds.filter((id) => id !== room.judgeAgentId);
-    const agentIds = [...room.agentIds];
-    for (const id of juryAgentIds2) {
-      if (!agentIds.includes(id)) agentIds.push(id);
-    }
-    return withRoomPatch(state, roomId, { agentIds, juryAgentIds: juryAgentIds2 });
-  }),
+  setRoomJury: (roomId, juryAgentIds) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const juryAgentIds2 = juryAgentIds.filter((id) => id !== room.judgeAgentId);
+      const agentIds = [...room.agentIds];
+      for (const id of juryAgentIds2) {
+        if (!agentIds.includes(id)) agentIds.push(id);
+      }
+      return withRoomPatch(state, roomId, { agentIds, juryAgentIds: juryAgentIds2 });
+    }),
 
-  setRoomLimits: (roomId, limits) => set((state) =>
-    withRoomPatch(state, roomId, {
-      maxRounds: clampMaxRounds(limits.maxRounds),
-      maxTurns: clampMaxTurns(limits.maxTurns),
-    })),
+  setRoomLimits: (roomId, limits) =>
+    set((state) =>
+      withRoomPatch(state, roomId, {
+        maxRounds: clampMaxRounds(limits.maxRounds),
+        maxTurns: clampMaxTurns(limits.maxTurns),
+      }),
+    ),
 
-  updateRoomFromServer: (roomId, finalMessages) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    persistRooms({
-      ...state.rooms,
-      [roomId]: { ...room, messages: finalMessages, updatedAt: new Date() },
-    });
-    return {
-      rooms: {
+  updateRoomFromServer: (roomId, finalMessages) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      persistRooms({
         ...state.rooms,
         [roomId]: { ...room, messages: finalMessages, updatedAt: new Date() },
-      },
-    };
-  }),
+      });
+      return {
+        rooms: {
+          ...state.rooms,
+          [roomId]: { ...room, messages: finalMessages, updatedAt: new Date() },
+        },
+      };
+    }),
 
   createRoom: (name, description, agentIds, config) => {
     const roomId = crypto.randomUUID();
@@ -217,9 +216,7 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
       agentIds,
       mode,
       judgeAgentId,
-      juryAgentIds: isJudgeJury
-        ? (config?.juryAgentIds ?? []).filter((id) => id !== judgeAgentId)
-        : undefined,
+      juryAgentIds: isJudgeJury ? (config?.juryAgentIds ?? []).filter((id) => id !== judgeAgentId) : undefined,
       maxRounds: isJudgeJury ? clampMaxRounds(config?.maxRounds) : undefined,
       maxTurns: isJudgeJury ? clampMaxTurns(config?.maxTurns) : undefined,
       messages: [],
@@ -237,84 +234,89 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
     return roomId;
   },
 
-  deleteRoom: (roomId) => set((state) => {
-    const { [roomId]: _, ...rest } = state.rooms;
-    persistRooms(rest);
-    return {
-      rooms: rest,
-      currentRoomId: state.currentRoomId === roomId ? null : state.currentRoomId,
-    };
-  }),
+  deleteRoom: (roomId) =>
+    set((state) => {
+      const { [roomId]: _, ...rest } = state.rooms;
+      persistRooms(rest);
+      return {
+        rooms: rest,
+        currentRoomId: state.currentRoomId === roomId ? null : state.currentRoomId,
+      };
+    }),
 
   setCurrentRoom: (roomId) => set({ currentRoomId: roomId }),
 
-  addAgentToRoom: (roomId, agentId) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room || room.agentIds.includes(agentId)) return state;
-    const updated = { ...room, agentIds: [...room.agentIds, agentId], updatedAt: new Date() };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return {
-      rooms: { ...state.rooms, [roomId]: updated },
-    };
-  }),
+  addAgentToRoom: (roomId, agentId) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room || room.agentIds.includes(agentId)) return state;
+      const updated = { ...room, agentIds: [...room.agentIds, agentId], updatedAt: new Date() };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return {
+        rooms: { ...state.rooms, [roomId]: updated },
+      };
+    }),
 
-  removeAgentFromRoom: (roomId, agentId) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = { ...room, agentIds: room.agentIds.filter(id => id !== agentId), updatedAt: new Date() };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return {
-      rooms: { ...state.rooms, [roomId]: updated },
-    };
-  }),
+  removeAgentFromRoom: (roomId, agentId) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = { ...room, agentIds: room.agentIds.filter((id) => id !== agentId), updatedAt: new Date() };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return {
+        rooms: { ...state.rooms, [roomId]: updated },
+      };
+    }),
 
-  addMessage: (roomId, message) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = { ...room, messages: [...room.messages, message], updatedAt: new Date() };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return {
-      rooms: { ...state.rooms, [roomId]: updated },
-    };
-  }),
+  addMessage: (roomId, message) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = { ...room, messages: [...room.messages, message], updatedAt: new Date() };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return {
+        rooms: { ...state.rooms, [roomId]: updated },
+      };
+    }),
 
-  setMessageContent: (roomId, messageId, content) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = {
-      ...room,
-      messages: room.messages.map((msg) => (msg.id === messageId ? { ...msg, content } : msg)),
-      updatedAt: new Date(),
-    };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return { rooms: { ...state.rooms, [roomId]: updated } };
-  }),
+  setMessageContent: (roomId, messageId, content) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = {
+        ...room,
+        messages: room.messages.map((msg) => (msg.id === messageId ? { ...msg, content } : msg)),
+        updatedAt: new Date(),
+      };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return { rooms: { ...state.rooms, [roomId]: updated } };
+    }),
 
-  removeMessage: (roomId, messageId) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = {
-      ...room,
-      messages: room.messages.filter((msg) => msg.id !== messageId),
-      updatedAt: new Date(),
-    };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return { rooms: { ...state.rooms, [roomId]: updated } };
-  }),
+  removeMessage: (roomId, messageId) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = {
+        ...room,
+        messages: room.messages.filter((msg) => msg.id !== messageId),
+        updatedAt: new Date(),
+      };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return { rooms: { ...state.rooms, [roomId]: updated } };
+    }),
 
-  removeEmptyAssistantMessages: (roomId) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = {
-      ...room,
-      messages: room.messages.filter(
-        (msg) => !(msg.role === 'assistant' && !msg.content)
-      ),
-      updatedAt: new Date(),
-    };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return { rooms: { ...state.rooms, [roomId]: updated } };
-  }),
+  removeEmptyAssistantMessages: (roomId) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = {
+        ...room,
+        messages: room.messages.filter((msg) => !(msg.role === 'assistant' && !msg.content)),
+        updatedAt: new Date(),
+      };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return { rooms: { ...state.rooms, [roomId]: updated } };
+    }),
 
   hydrateRooms: () => {
     const raw = readJsonStorage<Record<string, GroupChatRoom>>(ROOMS_STORAGE_KEY, {});
@@ -326,33 +328,35 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
     set((state) => ({
       rooms: { ...state.rooms, ...rooms },
       // Keep an existing selection; otherwise fall back to the first room.
-      currentRoomId: state.currentRoomId ?? (Object.keys(rooms)[0] ?? null),
+      currentRoomId: state.currentRoomId ?? Object.keys(rooms)[0] ?? null,
     }));
   },
 
   setIsGenerating: (generating) => set({ isGenerating: generating }),
 
-  addReaction: (roomId, messageId, emoji) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = {
-      ...room,
-      messages: addReactionToMessages(room.messages, messageId, emoji),
-      updatedAt: new Date(),
-    };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return { rooms: { ...state.rooms, [roomId]: updated } };
-  }),
+  addReaction: (roomId, messageId, emoji) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = {
+        ...room,
+        messages: addReactionToMessages(room.messages, messageId, emoji),
+        updatedAt: new Date(),
+      };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return { rooms: { ...state.rooms, [roomId]: updated } };
+    }),
 
-  removeReaction: (roomId, messageId, emoji) => set((state) => {
-    const room = state.rooms[roomId];
-    if (!room) return state;
-    const updated = {
-      ...room,
-      messages: removeReactionFromMessages(room.messages, messageId, emoji),
-      updatedAt: new Date(),
-    };
-    persistRooms({ ...state.rooms, [roomId]: updated });
-    return { rooms: { ...state.rooms, [roomId]: updated } };
-  }),
+  removeReaction: (roomId, messageId, emoji) =>
+    set((state) => {
+      const room = state.rooms[roomId];
+      if (!room) return state;
+      const updated = {
+        ...room,
+        messages: removeReactionFromMessages(room.messages, messageId, emoji),
+        updatedAt: new Date(),
+      };
+      persistRooms({ ...state.rooms, [roomId]: updated });
+      return { rooms: { ...state.rooms, [roomId]: updated } };
+    }),
 }));

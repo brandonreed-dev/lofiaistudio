@@ -6,24 +6,20 @@ export const GROUP_CHAT_MODE_LABELS: Record<GroupChatMode, string> = {
 };
 
 /** Segmented control for choosing how the room decides who speaks next. */
-export function RoomModeToggle({
-  mode,
-  onChange,
-}: {
-  mode: GroupChatMode;
-  onChange: (mode: GroupChatMode) => void;
-}) {
+export function RoomModeToggle({ mode, onChange }: { mode: GroupChatMode; onChange: (mode: GroupChatMode) => void }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
-        Conversation Mode
-      </label>
+      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Conversation Mode</label>
       <div className="flex gap-1.5">
         {(['round-robin', 'judge-jury'] as GroupChatMode[]).map((value) => (
           <button
             key={value}
             type="button"
-            className={mode === value ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]' : 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors'}
+            className={
+              mode === value
+                ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]'
+                : 'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors'
+            }
             onClick={() => onChange(value)}
           >
             {GROUP_CHAT_MODE_LABELS[value]}
@@ -57,9 +53,7 @@ export function LimitSlider({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
-        {label}
-      </label>
+      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">{label}</label>
       <div className="flex items-center gap-2.5">
         <input
           type="range"
@@ -69,9 +63,7 @@ export function LimitSlider({
           value={value}
           onChange={(e) => onChange(parseInt(e.target.value, 10))}
         />
-        <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">
-          {value}
-        </span>
+        <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">{value}</span>
       </div>
       {hint && <div className="mt-1 text-[11px] text-[var(--text-3)]">{hint}</div>}
     </div>

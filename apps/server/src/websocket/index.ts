@@ -14,11 +14,7 @@ import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
 import { getSessionByToken } from '../services/auth/index.js';
-import {
-  tokenMatches,
-  TRANSPORT_TOKEN_HEADER,
-  TRANSPORT_TOKEN_QUERY,
-} from '../services/transportSecurity.js';
+import { tokenMatches, TRANSPORT_TOKEN_HEADER, TRANSPORT_TOKEN_QUERY } from '../services/transportSecurity.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('websocket');
@@ -62,7 +58,7 @@ interface ChatTarget {
 async function resolveChatTarget(
   adapterRegistry: AdapterRegistry,
   cloudAdapterRegistry: CloudAdapterRegistry | undefined,
-  request: ChatTargetRequest
+  request: ChatTargetRequest,
 ): Promise<ChatTarget | { error: string }> {
   const { modelId } = request;
   const requested = request.provider || request.runtime;
@@ -147,12 +143,11 @@ function launchTokenFromRequest(req: IncomingMessage): string | undefined {
   return new URLSearchParams(url.slice(queryIndex + 1)).get(TRANSPORT_TOKEN_QUERY) ?? undefined;
 }
 
-
 export function createWebSocketServer(
   server: ReturnType<typeof createServer>,
   adapterRegistry: AdapterRegistry,
   port: string | number,
-  cloudAdapterRegistry?: CloudAdapterRegistry
+  cloudAdapterRegistry?: CloudAdapterRegistry,
 ) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
@@ -226,13 +221,15 @@ export function createWebSocketServer(
             // The console is the only server-side trace of failed chats; keep
             // it informative (model, requested provider, reason).
             log.warn(
-              `Chat request failed for model '${payload.modelId}' (provider '${payload.provider ?? 'auto'}'): ${target.error}`
+              `Chat request failed for model '${payload.modelId}' (provider '${payload.provider ?? 'auto'}'): ${target.error}`,
             );
-            ws.send(JSON.stringify({
-              type: 'error',
-              requestId: payload.requestId,
-              error: target.error,
-            }));
+            ws.send(
+              JSON.stringify({
+                type: 'error',
+                requestId: payload.requestId,
+                error: target.error,
+              }),
+            );
             return;
           }
 
@@ -259,11 +256,13 @@ export function createWebSocketServer(
 
           const adapter = adapterRegistry.get('ollama');
           if (!adapter || !adapter.isConnected()) {
-            ws.send(JSON.stringify({
-              type: 'error',
-              requestId: payload.roomId,
-              error: 'Ollama adapter not connected',
-            }));
+            ws.send(
+              JSON.stringify({
+                type: 'error',
+                requestId: payload.roomId,
+                error: 'Ollama adapter not connected',
+              }),
+            );
             return;
           }
 

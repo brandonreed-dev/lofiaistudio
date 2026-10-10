@@ -44,7 +44,7 @@ export class OpenAIAdapter extends OpenAICompatibleAdapter {
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }> {
     const body: Record<string, unknown> = {
       model: modelId || 'dall-e-3',
@@ -80,7 +80,7 @@ export class OpenAIAdapter extends OpenAICompatibleAdapter {
   async transcribe(
     modelId: string,
     audioData: string,
-    params: { language?: string; translate?: boolean }
+    params: { language?: string; translate?: boolean },
   ): Promise<{ text: string }> {
     const form = new FormData();
     form.append('file', new Blob([audioDataToBuffer(audioData)], { type: 'audio/wav' }), 'audio.wav');
@@ -112,7 +112,7 @@ export class OpenAIAdapter extends OpenAICompatibleAdapter {
   async synthesize(
     modelId: string,
     text: string,
-    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string }
+    params: { speed?: number; pitch?: number; outputFormat?: string; voice?: string },
   ): Promise<{ audioData: string }> {
     const format = ['mp3', 'opus', 'aac', 'flac', 'wav', 'pcm'].includes(params.outputFormat ?? '')
       ? (params.outputFormat as string)

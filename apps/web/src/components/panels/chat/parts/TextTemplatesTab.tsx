@@ -41,14 +41,18 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><FileText size={14} />Templates</div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <FileText size={14} />
+          Templates
+        </div>
         <span className="text-xs text-[var(--text-2)]">
           {templates.length} template{templates.length !== 1 ? 's' : ''}
         </span>
       </div>
       <div className="p-4">
         <p className="mb-2.5 text-[11px] text-[var(--text-3)]">
-          Save your current provider, model, parameters, system prompt, voice models, summary format, and memory settings from Parameters → Save Template.
+          Save your current provider, model, parameters, system prompt, voice models, summary format, and memory
+          settings from Parameters → Save Template.
         </p>
         {templates.length === 0 ? (
           <EmptyState
@@ -58,19 +62,30 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
         ) : (
           <div className="flex flex-col">
             {templates.map((template) => (
-              <div key={template.id} className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" onClick={() => handleApply(template)}>
+              <div
+                key={template.id}
+                className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+                onClick={() => handleApply(template)}
+              >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13.5px] font-semibold">{template.name}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{describe(template)}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                    {describe(template)}
+                  </div>
                   {template.description && (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">{template.description}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
+                      {template.description}
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
                   <button
                     className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                     title="Delete this template"
-                    onClick={(e) => { e.stopPropagation(); deleteTemplate(template.id); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteTemplate(template.id);
+                    }}
                   >
                     <Trash2 size={12} />
                   </button>

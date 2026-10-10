@@ -19,7 +19,14 @@ import type {
   VideoGenerationParams,
 } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
-import type { SttAdapter, TtsAdapter, ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
+import type {
+  SttAdapter,
+  TtsAdapter,
+  ImageAdapter,
+  TextAdapter,
+  VideoAdapter,
+  Model3DAdapter,
+} from './adapters/base.js';
 import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
@@ -68,7 +75,9 @@ function responseBase(request: StudioResponseRequest, output: StudioResponseOutp
     status: 'completed',
     output,
     outputText: output
-      .flatMap((item) => item.type === 'message' ? item.content.map((part: { type: string; text?: string }) => part.text ?? '') : [])
+      .flatMap((item) =>
+        item.type === 'message' ? item.content.map((part: { type: string; text?: string }) => part.text ?? '') : [],
+      )
       .join(''),
     provider: request.provider ?? 'local',
     runtime: request.runtime ?? request.providerOptions?.localai?.runtime,
@@ -102,16 +111,12 @@ function contentImage(content: string | StudioResponseContent[]): string | undef
 }
 
 function inputItems(input: StudioResponseRequest['input']): StudioResponseInputItem[] {
-  return typeof input === 'string'
-    ? [{ type: 'message', role: 'user', content: input }]
-    : input;
+  return typeof input === 'string' ? [{ type: 'message', role: 'user', content: input }] : input;
 }
 
 function promptFromRequest(request: StudioResponseRequest): string {
   if (typeof request.input === 'string') return request.input;
-  const lastMessage = [...request.input]
-    .reverse()
-    .find((item) => item.type === 'message' && item.role !== 'system');
+  const lastMessage = [...request.input].reverse().find((item) => item.type === 'message' && item.role !== 'system');
   return lastMessage?.type === 'message' ? contentText(lastMessage.content) : '';
 }
 
@@ -127,8 +132,10 @@ function referenceImageFromRequest(request: StudioResponseRequest): string | und
 function messagesFromRequest(request: StudioResponseRequest): ChatMessage[] {
   const items = inputItems(request.input).filter((item) => item.type === 'message');
   const messages = items
-    .filter((item): item is StudioResponseInputItem & { role: 'system' | 'user' | 'assistant' } =>
-      item.role === 'system' || item.role === 'user' || item.role === 'assistant')
+    .filter(
+      (item): item is StudioResponseInputItem & { role: 'system' | 'user' | 'assistant' } =>
+        item.role === 'system' || item.role === 'user' || item.role === 'assistant',
+    )
     .map((item): ChatMessage => ({
       id: item.id ?? uuidv4(),
       role: item.role,
@@ -155,7 +162,7 @@ async function findModel(
   adapterRegistry: AdapterRegistry,
   modelId: string,
   modality: Model['modality'],
-  runtime?: RuntimeType
+  runtime?: RuntimeType,
 ) {
   const direct = await adapterRegistry.findModel(modelId, runtime);
   if (direct && direct.model.modality === modality) return direct;
@@ -165,7 +172,9 @@ async function findModel(
   // ponytail: fallback is an O(n) scan over local adapters; upgrade to indexed registry if model counts get large.
   for (const adapter of adapterRegistry.getAll()) {
     if (!adapter.getSupportedModalities().includes(modality)) continue;
-    const model = (await adapter.getModels()).find((entry) => entry.modality === modality && (!modelId || entry.id === modelId));
+    const model = (await adapter.getModels()).find(
+      (entry) => entry.modality === modality && (!modelId || entry.id === modelId),
+    );
     if (model) return { adapter, model };
   }
 
@@ -176,23 +185,25 @@ export async function runStudioResponse(
   adapterRegistry: AdapterRegistry,
   request: StudioResponseRequest,
   options: RunOptions = {},
-  cloudAdapterRegistry?: CloudAdapterRegistry
+  cloudAdapterRegistry?: CloudAdapterRegistry,
 ): Promise<StudioResponse> {
   const modality = request.modality ?? request.providerOptions?.localai?.modality ?? 'text';
   const runtime = request.runtime ?? request.providerOptions?.localai?.runtime;
 
   if (modality === 'text') {
     // Explicit cloud opt-in (request.provider set to a non-local provider).
-    const provider = typeof request.provider === 'string' && request.provider !== 'local'
-      ? (request.provider as CloudProvider)
-      : undefined;
+    const provider =
+      typeof request.provider === 'string' && request.provider !== 'local'
+        ? (request.provider as CloudProvider)
+        : undefined;
     if (provider && cloudAdapterRegistry) {
       const cloud = cloudAdapterRegistry.get(provider);
       if (cloud && cloud.supportedModalities.includes('text')) {
         const operation = request.providerOptions?.localai?.operation;
-        const text = operation === 'completion' || typeof request.input === 'string'
-          ? await cloud.complete(request.model, promptFromRequest(request), textParams(request), options.onTextDelta)
-          : await cloud.chat(request.model, messagesFromRequest(request), textParams(request), options.onTextDelta);
+        const text =
+          operation === 'completion' || typeof request.input === 'string'
+            ? await cloud.complete(request.model, promptFromRequest(request), textParams(request), options.onTextDelta)
+            : await cloud.chat(request.model, messagesFromRequest(request), textParams(request), options.onTextDelta);
 
         return responseBase(request, [
           {
@@ -213,9 +224,10 @@ export async function runStudioResponse(
 
     const adapter = match.adapter as TextAdapter;
     const operation = request.providerOptions?.localai?.operation;
-    const text = operation === 'completion' || typeof request.input === 'string'
-      ? await adapter.complete(match.model.id, promptFromRequest(request), textParams(request), options.onTextDelta)
-      : await adapter.chat(match.model.id, messagesFromRequest(request), textParams(request), options.onTextDelta);
+    const text =
+      operation === 'completion' || typeof request.input === 'string'
+        ? await adapter.complete(match.model.id, promptFromRequest(request), textParams(request), options.onTextDelta)
+        : await adapter.chat(match.model.id, messagesFromRequest(request), textParams(request), options.onTextDelta);
 
     return responseBase(request, [
       {
@@ -238,15 +250,24 @@ export async function runStudioResponse(
     const params = request.providerOptions?.localai?.image ?? {};
     const negativePrompt = request.providerOptions?.localai?.negativePrompt ?? null;
     const result = referenceImage
-      ? await adapter.imageToImage(match.model.id, prompt, negativePrompt, referenceImage, params as ImageGenerationParams)
+      ? await adapter.imageToImage(
+          match.model.id,
+          prompt,
+          negativePrompt,
+          referenceImage,
+          params as ImageGenerationParams,
+        )
       : await adapter.textToImage(match.model.id, prompt, negativePrompt, params as ImageGenerationParams);
 
-    return responseBase(request, result.images.map((image, index) => ({
-      type: 'image_generation_call',
-      id: uuidv4(),
-      result: image,
-      seed: result.seeds[index],
-    })));
+    return responseBase(
+      request,
+      result.images.map((image, index) => ({
+        type: 'image_generation_call',
+        id: uuidv4(),
+        result: image,
+        seed: result.seeds[index],
+      })),
+    );
   }
 
   if (modality === 'video') {
@@ -262,7 +283,13 @@ export async function runStudioResponse(
       const method = cloudReference ? cloud?.imageToVideo : cloud?.textToVideo;
       if (cloud && method) {
         const result = cloudReference
-          ? await cloud.imageToVideo!(request.model, promptFromRequest(request), cloudNegative, cloudReference, cloudParams)
+          ? await cloud.imageToVideo!(
+              request.model,
+              promptFromRequest(request),
+              cloudNegative,
+              cloudReference,
+              cloudParams,
+            )
           : await cloud.textToVideo!(request.model, promptFromRequest(request), cloudNegative, cloudParams);
         return responseBase(request, [
           {
@@ -287,7 +314,13 @@ export async function runStudioResponse(
     const params = request.providerOptions?.localai?.video ?? {};
     const negativePrompt = request.providerOptions?.localai?.negativePrompt ?? null;
     const result = referenceImage
-      ? await adapter.imageToVideo(match.model.id, prompt, negativePrompt, referenceImage, params as VideoGenerationParams)
+      ? await adapter.imageToVideo(
+          match.model.id,
+          prompt,
+          negativePrompt,
+          referenceImage,
+          params as VideoGenerationParams,
+        )
       : await adapter.textToVideo(match.model.id, prompt, params as VideoGenerationParams, negativePrompt);
 
     return responseBase(request, [
@@ -315,12 +348,15 @@ export async function runStudioResponse(
       ? await adapter.imageTo3D(match.model.id, prompt, negativePrompt, referenceImage, params)
       : await adapter.textTo3D(match.model.id, prompt, negativePrompt, params);
 
-    return responseBase(request, result.modelFiles.map((modelFile, index) => ({
-      type: '3d_generation_call',
-      id: uuidv4(),
-      result: modelFile,
-      seed: result.seeds[index],
-    })));
+    return responseBase(
+      request,
+      result.modelFiles.map((modelFile, index) => ({
+        type: '3d_generation_call',
+        id: uuidv4(),
+        result: modelFile,
+        seed: result.seeds[index],
+      })),
+    );
   }
 
   if (modality === 'audio') {
@@ -340,7 +376,7 @@ export async function runStudioResponse(
 async function runAudio(
   adapterRegistry: AdapterRegistry,
   request: StudioResponseRequest,
-  cloudAdapterRegistry?: CloudAdapterRegistry
+  cloudAdapterRegistry?: CloudAdapterRegistry,
 ): Promise<StudioResponse> {
   const audio = (request.providerOptions?.localai?.audio ?? {}) as {
     file?: string;
@@ -375,9 +411,7 @@ async function runAudio(
       });
       return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text: result.text }]);
     }
-    throw new Error(
-      `Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`,
-    );
+    throw new Error(`Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`);
   }
 
   if (speech) {
@@ -407,7 +441,7 @@ async function runAudio(
 export async function runStudioAudioTranscription(
   adapterRegistry: AdapterRegistry,
   request: StudioAudioTranscriptionRequest,
-  cloudAdapterRegistry?: CloudAdapterRegistry
+  cloudAdapterRegistry?: CloudAdapterRegistry,
 ) {
   const response = await runAudio(
     adapterRegistry,
@@ -428,7 +462,7 @@ export async function runStudioAudioTranscription(
         },
       },
     },
-    cloudAdapterRegistry
+    cloudAdapterRegistry,
   );
 
   const { text, duration } = responseTranscription(response);
@@ -438,7 +472,7 @@ export async function runStudioAudioTranscription(
 export async function runStudioAudioSpeech(
   adapterRegistry: AdapterRegistry,
   request: StudioAudioSpeechRequest,
-  cloudAdapterRegistry?: CloudAdapterRegistry
+  cloudAdapterRegistry?: CloudAdapterRegistry,
 ) {
   const response = await runAudio(
     adapterRegistry,
@@ -454,14 +488,18 @@ export async function runStudioAudioSpeech(
           modality: 'audio' as const,
           operation: 'speech' as const,
           runtime: request.runtime,
-          audio: { text: request.input, speed: request.speed, pitch: request.pitch, outputFormat: request.responseFormat },
+          audio: {
+            text: request.input,
+            speed: request.speed,
+            pitch: request.pitch,
+            outputFormat: request.responseFormat,
+          },
         },
       },
     },
-    cloudAdapterRegistry
+    cloudAdapterRegistry,
   );
 
   const speech = responseSpeech(response);
   return { type: 'audio_speech' as const, audioFile: speech?.audioFile ?? '', duration: speech?.duration ?? 0 };
 }
-

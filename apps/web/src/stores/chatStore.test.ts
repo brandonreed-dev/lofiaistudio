@@ -48,7 +48,10 @@ describe('chatStore message persistence', () => {
 
     expect(useChatStore.getState().sessions.s1).toHaveLength(1);
     expect(mocked.saveChatMessage).toHaveBeenCalledTimes(1);
-    expect(mocked.saveChatMessage).toHaveBeenCalledWith('s1', expect.objectContaining({ id: 'user-1', content: 'Hello' }));
+    expect(mocked.saveChatMessage).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ id: 'user-1', content: 'Hello' }),
+    );
   });
 
   it('addMessage with persist:false updates the store only (streaming placeholder)', async () => {
@@ -72,7 +75,10 @@ describe('chatStore message persistence', () => {
     expect(messages[0]).toMatchObject({ id: 'assistant-1', content: 'Final reply' });
     // The finished assistant reply is saved with its real content.
     expect(mocked.saveChatMessage).toHaveBeenCalledTimes(1);
-    expect(mocked.saveChatMessage).toHaveBeenCalledWith('s1', expect.objectContaining({ id: 'assistant-1', content: 'Final reply' }));
+    expect(mocked.saveChatMessage).toHaveBeenCalledWith(
+      's1',
+      expect.objectContaining({ id: 'assistant-1', content: 'Final reply' }),
+    );
   });
 
   it('updateMessage is a no-op for an unknown message id', async () => {
@@ -101,9 +107,7 @@ describe('chatStore message persistence', () => {
 
   it('hydrateFromServer loads all sessions and flags serverLoaded', async () => {
     mocked.fetchChatSessionIds.mockResolvedValue(['a', 'b']);
-    mocked.fetchSessionMessages
-      .mockResolvedValueOnce([userMessage({ id: 'm1' })])
-      .mockResolvedValueOnce([]);
+    mocked.fetchSessionMessages.mockResolvedValueOnce([userMessage({ id: 'm1' })]).mockResolvedValueOnce([]);
 
     await useChatStore.getState().hydrateFromServer();
 
@@ -188,7 +192,7 @@ describe('chatStore message persistence', () => {
     expect(mocked.updateChatMessage).toHaveBeenCalledWith(
       's1',
       'user-1',
-      expect.objectContaining({ reactions: expect.objectContaining({ '👍': ['self'] }) })
+      expect.objectContaining({ reactions: expect.objectContaining({ '👍': ['self'] }) }),
     );
   });
 
@@ -201,10 +205,6 @@ describe('chatStore message persistence', () => {
 
     expect(useChatStore.getState().sessions.s1[0].reactions?.['👍'] ?? []).not.toContain('self');
     // The helper deletes the emoji key once the last user removes it.
-    expect(mocked.updateChatMessage).toHaveBeenCalledWith(
-      's1',
-      'user-1',
-      expect.objectContaining({ reactions: {} })
-    );
+    expect(mocked.updateChatMessage).toHaveBeenCalledWith('s1', 'user-1', expect.objectContaining({ reactions: {} }));
   });
 });

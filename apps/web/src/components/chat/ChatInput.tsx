@@ -83,7 +83,7 @@ export function ChatInput({
     // Arrow up/down for mentions
     if (showMentions && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      setMentionIndex(prev => {
+      setMentionIndex((prev) => {
         const filtered = filterAgents(agents, mentionQuery);
         if (e.key === 'ArrowUp') return Math.max(0, prev - 1);
         return Math.min(filtered.length - 1, prev + 1);
@@ -94,7 +94,7 @@ export function ChatInput({
     // Arrow up/down for commands
     if (showCommands && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      setMentionIndex(prev => {
+      setMentionIndex((prev) => {
         if (e.key === 'ArrowUp') return Math.max(0, prev - 1);
         return Math.min(commands.length - 1, prev + 1);
       });
@@ -115,43 +115,57 @@ export function ChatInput({
     }
   };
 
-    const handleInput = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    onChange(newValue);
-
-    // @mention detection: active when the cursor sits in an un-completed `@query`.
-    const cursorPos = e.target.selectionStart || 0;
-    const mention = parseMention(newValue, cursorPos);
-    if (mention) {
-      setShowMentions(true);
-      setMentionQuery(mention.query);
-      setMentionIndex(0);
-    } else if (newValue === '/') {
-      setShowCommands(true);
-      setMentionIndex(0);
-    } else {
-      setShowMentions(false);
-      setShowCommands(false);
-    }
-  }, [onChange]);
-
-    const selectAgent = useCallback((agent: Agent) => {
-    const cursorPos = inputRef.current?.selectionStart || 0;
-    const beforeCursor = value.slice(0, cursorPos);
-    const atIndex = beforeCursor.lastIndexOf('@');
-    if (atIndex >= 0) {
-      const newValue = value.slice(0, atIndex) + `@${agent.name} ` + value.slice(cursorPos);
+  const handleInput = useCallback(
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      const newValue = e.target.value;
       onChange(newValue);
-    }
-    setShowMentions(false);
-    onAgentMention?.(agent);
-    inputRef.current?.focus();
-  }, [value, onChange, onAgentMention]);
+
+      // @mention detection: active when the cursor sits in an un-completed `@query`.
+      const cursorPos = e.target.selectionStart || 0;
+      const mention = parseMention(newValue, cursorPos);
+      if (mention) {
+        setShowMentions(true);
+        setMentionQuery(mention.query);
+        setMentionIndex(0);
+      } else if (newValue === '/') {
+        setShowCommands(true);
+        setMentionIndex(0);
+      } else {
+        setShowMentions(false);
+        setShowCommands(false);
+      }
+    },
+    [onChange],
+  );
+
+  const selectAgent = useCallback(
+    (agent: Agent) => {
+      const cursorPos = inputRef.current?.selectionStart || 0;
+      const beforeCursor = value.slice(0, cursorPos);
+      const atIndex = beforeCursor.lastIndexOf('@');
+      if (atIndex >= 0) {
+        const newValue = value.slice(0, atIndex) + `@${agent.name} ` + value.slice(cursorPos);
+        onChange(newValue);
+      }
+      setShowMentions(false);
+      onAgentMention?.(agent);
+      inputRef.current?.focus();
+    },
+    [value, onChange, onAgentMention],
+  );
 
   // Slash commands. Only commands with a real implementation are listed —
   // stubs that did nothing (`export`, `template`, `workflow`) were removed.
   const commands: SlashCommand[] = [
-    { id: 'clear', name: 'clear', description: 'Start a new conversation', action: () => { onChange(''); onClearConversation?.(); } },
+    {
+      id: 'clear',
+      name: 'clear',
+      description: 'Start a new conversation',
+      action: () => {
+        onChange('');
+        onClearConversation?.();
+      },
+    },
   ];
 
   const selectCommand = useCallback((cmd: SlashCommand) => {
@@ -160,11 +174,14 @@ export function ChatInput({
     inputRef.current?.focus();
   }, []);
 
-  const handleTranscription = useCallback((text: string) => {
-    const newValue = value ? value + ' ' + text : text;
-    onChange(newValue);
-    onVoiceTranscription?.(text);
-  }, [value, onChange, onVoiceTranscription]);
+  const handleTranscription = useCallback(
+    (text: string) => {
+      const newValue = value ? value + ' ' + text : text;
+      onChange(newValue);
+      onVoiceTranscription?.(text);
+    },
+    [value, onChange, onVoiceTranscription],
+  );
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative p-3.5">
@@ -190,7 +207,9 @@ export function ChatInput({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-[13px] font-semibold">{agent.name}</div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">{agent.role} &middot; {agent.model}</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
+                  {agent.role} &middot; {agent.model}
+                </div>
               </div>
             </PopoverItem>
           ))}
@@ -255,17 +274,12 @@ export function ChatInput({
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
           >
-            <Upload size={12} />Attach
+            <Upload size={12} />
+            Attach
           </button>
-          {agents.length > 0 && (
-            <span className="text-[11px] text-[var(--text-3)]">
-              @mention an agent to invoke
-            </span>
-          )}
+          {agents.length > 0 && <span className="text-[11px] text-[var(--text-3)]">@mention an agent to invoke</span>}
         </div>
-        <span className="text-[11px] text-[var(--text-3)]">
-          Enter to send &middot; Shift+Enter for newline
-        </span>
+        <span className="text-[11px] text-[var(--text-3)]">Enter to send &middot; Shift+Enter for newline</span>
       </div>
 
       <input

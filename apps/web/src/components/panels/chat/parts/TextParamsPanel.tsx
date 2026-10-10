@@ -5,7 +5,12 @@ import { Field } from '../../../ui/field';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
-import { RUNTIME_LABELS, type ProviderDescriptor, type ProviderId, type TextGenerationParams } from '@lofiaistudio/shared';
+import {
+  RUNTIME_LABELS,
+  type ProviderDescriptor,
+  type ProviderId,
+  type TextGenerationParams,
+} from '@lofiaistudio/shared';
 import { textParamSchema, type TextParamField } from './textRuntimeParams';
 import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types';
 import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
@@ -27,7 +32,11 @@ function decimalsFor(step?: number): number {
  * actually honours are rendered by the parent; this component just handles the
  * control styles (slider with live label, number input, seed with Random).
  */
-function SchemaParamField({ field, value, onChange }: {
+function SchemaParamField({
+  field,
+  value,
+  onChange,
+}: {
   field: TextParamField;
   value: number | undefined;
   onChange: (value: number | undefined) => void;
@@ -121,7 +130,7 @@ export function TextParamsPanel() {
   const cloudProviders = useMemo(() => providers.filter((p) => p.kind === 'cloud'), [providers]);
   const activeProvider = useMemo(
     () => providers.find((p) => p.id === selectedProvider) ?? null,
-    [providers, selectedProvider]
+    [providers, selectedProvider],
   );
   const cloudProviderSelected = isCloudProvider(activeProvider);
 
@@ -147,28 +156,31 @@ export function TextParamsPanel() {
   /** Models the selected provider can actually serve. */
   const providerModels = useMemo(
     () => (selectedProvider ? textModels.filter((m) => m.runtime === selectedProvider) : []),
-    [textModels, selectedProvider]
+    [textModels, selectedProvider],
   );
-  const cloudModelList = selectedProvider ? cloudModels[selectedProvider] ?? [] : [];
+  const cloudModelList = selectedProvider ? (cloudModels[selectedProvider] ?? []) : [];
 
-  const handleProviderChange = useCallback((value: string) => {
-    const next = (value || null) as ProviderId | null;
-    setSelectedProvider('text', next);
-    // A model from the previous provider is never valid for the new one.
-    setSelectedModel('text', null);
-    if (!next) return;
+  const handleProviderChange = useCallback(
+    (value: string) => {
+      const next = (value || null) as ProviderId | null;
+      setSelectedProvider('text', next);
+      // A model from the previous provider is never valid for the new one.
+      setSelectedModel('text', null);
+      if (!next) return;
 
-    const descriptor = providers.find((p) => p.id === next);
-    if (descriptor?.kind === 'cloud') {
-      void fetchCloudModels(next, 'text');
-      return;
-    }
+      const descriptor = providers.find((p) => p.id === next);
+      if (descriptor?.kind === 'cloud') {
+        void fetchCloudModels(next, 'text');
+        return;
+      }
 
-    // Local providers: preselect a usable model so chat keeps working.
-    const forProvider = textModels.filter((m) => m.runtime === next);
-    const first = forProvider.find((m) => m.status === 'loaded') ?? forProvider[0];
-    if (first) setSelectedModel('text', first.id);
-  }, [providers, textModels, setSelectedProvider, setSelectedModel, fetchCloudModels]);
+      // Local providers: preselect a usable model so chat keeps working.
+      const forProvider = textModels.filter((m) => m.runtime === next);
+      const first = forProvider.find((m) => m.status === 'loaded') ?? forProvider[0];
+      if (first) setSelectedModel('text', first.id);
+    },
+    [providers, textModels, setSelectedProvider, setSelectedModel, fetchCloudModels],
+  );
 
   const handleTemplateChange = (id: string) => {
     if (!id) return;
@@ -184,7 +196,7 @@ export function TextParamsPanel() {
   const modelSelect = (
     <select
       className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-      value={providerModels.some((m) => m.id === selectedTextModel) ? selectedTextModel ?? '' : ''}
+      value={providerModels.some((m) => m.id === selectedTextModel) ? (selectedTextModel ?? '') : ''}
       disabled={!selectedProvider}
       onChange={(e) => {
         const modelId = e.target.value || null;
@@ -195,12 +207,11 @@ export function TextParamsPanel() {
         if (model) setSelectedProvider('text', model.runtime);
       }}
     >
-      <option value="">
-        {selectedProvider ? 'Select a model…' : 'Choose a provider first'}
-      </option>
+      <option value="">{selectedProvider ? 'Select a model…' : 'Choose a provider first'}</option>
       {providerModels.map((m) => (
         <option key={`${m.runtime}:${m.id}`} value={m.id}>
-          {m.name}{m.status === 'loaded' ? ' (loaded)' : ''}
+          {m.name}
+          {m.status === 'loaded' ? ' (loaded)' : ''}
         </option>
       ))}
     </select>
@@ -219,11 +230,11 @@ export function TextParamsPanel() {
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={templates.length === 0}
           >
-            <option value="">
-              {templates.length === 0 ? 'No saved templates' : 'Select a template…'}
-            </option>
+            <option value="">{templates.length === 0 ? 'No saved templates' : 'Select a template…'}</option>
             {templates.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
             ))}
           </select>
         </Field>
@@ -240,7 +251,9 @@ export function TextParamsPanel() {
               <optgroup label="Local runtimes">
                 {localProviders.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}{p.connected ? '' : ' — offline'}{p.modelCount ? ` (${p.modelCount})` : ''}
+                    {p.name}
+                    {p.connected ? '' : ' — offline'}
+                    {p.modelCount ? ` (${p.modelCount})` : ''}
                   </option>
                 ))}
               </optgroup>
@@ -249,7 +262,8 @@ export function TextParamsPanel() {
               <optgroup label="Cloud providers">
                 {cloudProviders.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}{p.connected ? '' : ' — no API key'}
+                    {p.name}
+                    {p.connected ? '' : ' — no API key'}
                   </option>
                 ))}
               </optgroup>
@@ -257,7 +271,13 @@ export function TextParamsPanel() {
           </select>
           {activeProvider && (
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
-              <span className={activeProvider.connected ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'}>
+              <span
+                className={
+                  activeProvider.connected
+                    ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]'
+                    : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'
+                }
+              >
                 {activeProvider.connected ? 'Connected' : activeProvider.kind === 'cloud' ? 'No API key' : 'Offline'}
               </span>
               {activeProvider.kind === 'cloud'
@@ -288,7 +308,9 @@ export function TextParamsPanel() {
                 </button>
                 <datalist id="cloud-model-options">
                   {cloudModelList.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
                   ))}
                 </datalist>
               </div>
@@ -303,8 +325,8 @@ export function TextParamsPanel() {
               {modelSelect}
               {selectedProvider && providerModels.length === 0 && (
                 <div className="text-[11px] text-[var(--text-3)]">
-                  No models for this provider yet — pull/download one in Models → Catalog,
-                  or add an API key under Integrations → Cloud Providers.
+                  No models for this provider yet — pull/download one in Models → Catalog, or add an API key under
+                  Integrations → Cloud Providers.
                 </div>
               )}
             </div>
@@ -324,12 +346,21 @@ export function TextParamsPanel() {
         ))}
 
         <Field label="System Prompt">
-          <textarea className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" rows={4} value={systemPrompt}
-            onChange={(e) => setSystemPrompt(e.target.value)} placeholder="Optional system prompt..." />
+          <textarea
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            rows={4}
+            value={systemPrompt}
+            onChange={(e) => setSystemPrompt(e.target.value)}
+            placeholder="Optional system prompt..."
+          />
         </Field>
 
         <Field label="STT Model (Voice Input)">
-          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
+          <select
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            value={sttModel || ''}
+            onChange={(e) => setSttModel(e.target.value || null)}
+          >
             <option value="">Default STT Model</option>
             {sttModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
@@ -340,7 +371,11 @@ export function TextParamsPanel() {
         </Field>
 
         <Field label="TTS Model (Voice Output)">
-          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
+          <select
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            value={ttsModel || ''}
+            onChange={(e) => setTtsModel(e.target.value || null)}
+          >
             <option value="">Default TTS Model</option>
             {ttsModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
@@ -357,7 +392,9 @@ export function TextParamsPanel() {
             onChange={(e) => setSessionSummaryFormat(e.target.value as SessionSummaryFormat)}
           >
             {SESSION_SUMMARY_FORMATS.map((f) => (
-              <option key={f.value} value={f.value}>{f.label}</option>
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
             ))}
           </select>
         </Field>
@@ -367,7 +404,11 @@ export function TextParamsPanel() {
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold text-[var(--text-1)]">Enable Memory</span>
             <button
-              className={memory.enabled ? "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--accent)] after:left-[17px]" : "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--bg-4)] after:left-0.5"}
+              className={
+                memory.enabled
+                  ? "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--accent)] after:left-[17px]"
+                  : "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--bg-4)] after:left-0.5"
+              }
               onClick={() => setMemory({ enabled: !memory.enabled })}
             />
           </div>
@@ -420,7 +461,8 @@ export function TextParamsPanel() {
 
               <div className="mt-1 text-[11px] text-[var(--text-3)]">
                 {memory.mode === 'window' && `Only the last ${memory.windowSize} messages are included in context.`}
-                {memory.mode === 'summary' && `Messages are periodically summarized and injected into the system prompt.`}
+                {memory.mode === 'summary' &&
+                  `Messages are periodically summarized and injected into the system prompt.`}
                 {memory.mode === 'hybrid' && `Both a summary and the last ${memory.windowSize} messages are used.`}
               </div>
             </div>
@@ -431,7 +473,8 @@ export function TextParamsPanel() {
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
           onClick={() => setShowSaveTemplate(true)}
         >
-          <Save size={14} />Save Template
+          <Save size={14} />
+          Save Template
         </button>
 
         <TextTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />

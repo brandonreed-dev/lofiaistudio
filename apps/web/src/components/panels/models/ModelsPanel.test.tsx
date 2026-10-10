@@ -10,8 +10,23 @@ import type { CatalogFile, CatalogModel, Model } from '@lofiaistudio/shared';
 const storeState = vi.hoisted(() => ({
   models: {
     text: [
-      { id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M', modality: 'text', status: 'unloaded', runtime: 'llama-cpp', supportsStreaming: true, source: 'huggingface' },
-      { id: 'llama3.2-1b', name: 'llama3.2:1b', modality: 'text', status: 'unloaded', runtime: 'ollama', supportsStreaming: true },
+      {
+        id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+        name: 'Qwen2.5-0.5B-Instruct-Q4_K_M',
+        modality: 'text',
+        status: 'unloaded',
+        runtime: 'llama-cpp',
+        supportsStreaming: true,
+        source: 'huggingface',
+      },
+      {
+        id: 'llama3.2-1b',
+        name: 'llama3.2:1b',
+        modality: 'text',
+        status: 'unloaded',
+        runtime: 'ollama',
+        supportsStreaming: true,
+      },
     ] as Model[],
     image: [] as Model[],
     audio: [] as Model[],
@@ -94,10 +109,31 @@ const pushToast = vi.mocked(toastHarness.pushToast);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  storeState.selectedModel = { text: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', image: null, audio: null, video: null, '3d': null };
+  storeState.selectedModel = {
+    text: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+    image: null,
+    audio: null,
+    video: null,
+    '3d': null,
+  };
   storeState.models.text = [
-    { id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf', name: 'Qwen2.5-0.5B-Instruct-Q4_K_M', modality: 'text', status: 'unloaded', runtime: 'llama-cpp', supportsStreaming: true, source: 'huggingface' },
-    { id: 'llama3.2-1b', name: 'llama3.2:1b', modality: 'text', status: 'loaded', runtime: 'ollama', supportsStreaming: true },
+    {
+      id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+      name: 'Qwen2.5-0.5B-Instruct-Q4_K_M',
+      modality: 'text',
+      status: 'unloaded',
+      runtime: 'llama-cpp',
+      supportsStreaming: true,
+      source: 'huggingface',
+    },
+    {
+      id: 'llama3.2-1b',
+      name: 'llama3.2:1b',
+      modality: 'text',
+      status: 'loaded',
+      runtime: 'ollama',
+      supportsStreaming: true,
+    },
   ] as unknown as Model[];
   storeState.catalog = [];
   storeState.repoFiles = {};
@@ -253,20 +289,16 @@ describe('ModelsPanel — catalog file browsing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
 
     await waitFor(() => expect(startDownload.mutate).toHaveBeenCalledTimes(2));
-    expect(confirmDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Download all files' })
-    );
+    expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ title: 'Download all files' }));
     expect(startDownload.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ repoId: 'Xenova/whisper-tiny', fileId: 'onnx/encoder_model.onnx', modality: 'audio' })
+      expect.objectContaining({ repoId: 'Xenova/whisper-tiny', fileId: 'onnx/encoder_model.onnx', modality: 'audio' }),
     );
     expect(pushToast).toHaveBeenCalledWith('Queued 2 file(s) from Xenova/whisper-tiny');
   });
 
   it('fetches the file list first when Download all is used before browsing', async () => {
     storeState.catalog = [audioRepo];
-    fetchRepoFiles.mockResolvedValueOnce([
-      { path: 'onnx/model.onnx', fileName: 'model.onnx', size: 10 },
-    ]);
+    fetchRepoFiles.mockResolvedValueOnce([{ path: 'onnx/model.onnx', fileName: 'model.onnx', size: 10 }]);
     render(<ModelsPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
@@ -302,9 +334,7 @@ describe('ModelsPanel — catalog file browsing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Catalog' }));
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
 
-    await waitFor(() =>
-      expect(pushToast).toHaveBeenCalledWith('No downloadable files found in Xenova/whisper-tiny')
-    );
+    await waitFor(() => expect(pushToast).toHaveBeenCalledWith('No downloadable files found in Xenova/whisper-tiny'));
     expect(startDownload.mutate).not.toHaveBeenCalled();
     expect(startDownload.mutateAsync).not.toHaveBeenCalled();
   });

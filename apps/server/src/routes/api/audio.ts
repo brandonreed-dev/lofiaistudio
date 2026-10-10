@@ -114,7 +114,13 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       // Validated as a provider id; the resolver narrows to the local runtimes it
       // can actually serve and returns undefined for anything else.
       const runtime = body.runtime as RuntimeType | undefined;
-      const cloudResult = await cloudTranscribe(cloudAdapterRegistry, runtime, modelId, audioData, params as AudioParams | undefined);
+      const cloudResult = await cloudTranscribe(
+        cloudAdapterRegistry,
+        runtime,
+        modelId,
+        audioData,
+        params as AudioParams | undefined,
+      );
       if (cloudResult) {
         addActivity({
           type: 'runtime.audio.transcribed',
@@ -129,30 +135,18 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
 
       const match = await resolveSttModel(adapterRegistry, modelId, runtime);
       if (!match) {
-        return fail(
-          res,
-          await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId, runtime),
-          404,
-        );
+        return fail(res, await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId, runtime), 404);
       }
 
       if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
-        return fail(
-          res,
-          `Model ${match.model.id} does not support speech-to-text`,
-          400,
-        );
+        return fail(res, `Model ${match.model.id} does not support speech-to-text`, 400);
       }
 
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.transcribe(
-        match.model.id,
-        audioData,
-        params as AudioParams,
-      );
+      const result = await match.adapter.transcribe(match.model.id, audioData, params as AudioParams);
       addActivity({
         type: 'runtime.audio.transcribed',
         title: 'Audio transcribed',
@@ -174,7 +168,13 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       if (!body) return;
       const { modelId, text, params } = body;
       const runtime = body.runtime as RuntimeType | undefined;
-      const cloudResult = await cloudSynthesize(cloudAdapterRegistry, runtime, modelId, text, params as AudioParams | undefined);
+      const cloudResult = await cloudSynthesize(
+        cloudAdapterRegistry,
+        runtime,
+        modelId,
+        text,
+        params as AudioParams | undefined,
+      );
       if (cloudResult) {
         addActivity({
           type: 'runtime.audio.synthesized',
@@ -189,30 +189,18 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
 
       const match = await resolveTtsModel(adapterRegistry, modelId, runtime);
       if (!match) {
-        return fail(
-          res,
-          await audioModelNotFoundMessage(adapterRegistry, 'TTS', modelId, runtime),
-          404,
-        );
+        return fail(res, await audioModelNotFoundMessage(adapterRegistry, 'TTS', modelId, runtime), 404);
       }
 
       if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
-        return fail(
-          res,
-          `Model ${match.model.id} does not support text-to-speech`,
-          400,
-        );
+        return fail(res, `Model ${match.model.id} does not support text-to-speech`, 400);
       }
 
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.synthesize(
-        match.model.id,
-        text,
-        params as AudioParams,
-      );
+      const result = await match.adapter.synthesize(match.model.id, text, params as AudioParams);
       addActivity({
         type: 'runtime.audio.synthesized',
         title: 'Speech synthesized',
@@ -267,18 +255,10 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       // Delegate to the same logic as /api/audio/transcribe
       const match = await resolveSttModel(adapterRegistry, modelId);
       if (!match) {
-        return fail(
-          res,
-          await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId),
-          404,
-        );
+        return fail(res, await audioModelNotFoundMessage(adapterRegistry, 'STT', modelId), 404);
       }
       if (match.model.modality !== 'audio' || match.model.type !== 'stt') {
-        return fail(
-          res,
-          `Model ${match.model.id} does not support speech-to-text`,
-          400,
-        );
+        return fail(res, `Model ${match.model.id} does not support speech-to-text`, 400);
       }
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
@@ -312,24 +292,18 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       const resolvedModelId = model || modelId;
 
       // Cloud opt-in, same as /api/audio/synthesize (see cloudSynthesize).
-      const cloudResult = await cloudSynthesize(cloudAdapterRegistry, undefined, resolvedModelId, text, { speed: speed || 1 });
+      const cloudResult = await cloudSynthesize(cloudAdapterRegistry, undefined, resolvedModelId, text, {
+        speed: speed || 1,
+      });
       if (cloudResult) return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
 
       // Delegate to the same logic as /api/audio/synthesize
       const match = await resolveTtsModel(adapterRegistry, resolvedModelId);
       if (!match) {
-        return fail(
-          res,
-          await audioModelNotFoundMessage(adapterRegistry, 'TTS', resolvedModelId),
-          404,
-        );
+        return fail(res, await audioModelNotFoundMessage(adapterRegistry, 'TTS', resolvedModelId), 404);
       }
       if (match.model.modality !== 'audio' || match.model.type !== 'tts') {
-        return fail(
-          res,
-          `Model ${match.model.id} does not support text-to-speech`,
-          400,
-        );
+        return fail(res, `Model ${match.model.id} does not support text-to-speech`, 400);
       }
       if (!match.adapter.isConnected()) {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);

@@ -76,9 +76,20 @@ describe('ChatBox', () => {
     expect(screen.getByText('Reply from Alpha')).toBeTruthy();
 
     // Switch to Beta — Alpha's history must not leak in.
-    rerender(<ChatBox isOpen participant={participant({
-      id: 'p2', agentId: 'p2', name: 'Beta', avatar: 'B', colorA: '#333', colorB: '#444',
-    })} onClose={() => {}} />);
+    rerender(
+      <ChatBox
+        isOpen
+        participant={participant({
+          id: 'p2',
+          agentId: 'p2',
+          name: 'Beta',
+          avatar: 'B',
+          colorA: '#333',
+          colorB: '#444',
+        })}
+        onClose={() => {}}
+      />,
+    );
     expect(screen.getByText('Hi, I am Beta. How can I help?')).toBeTruthy();
     expect(screen.queryByText('Reply from Alpha')).toBeNull();
 
@@ -135,9 +146,20 @@ describe('ChatBox', () => {
     sendMessage('Hi');
     expect(dispose).not.toHaveBeenCalled();
 
-    rerender(<ChatBox isOpen participant={participant({
-      id: 'p2', agentId: 'p2', name: 'Beta', avatar: 'B', colorA: '#333', colorB: '#444',
-    })} onClose={() => {}} />);
+    rerender(
+      <ChatBox
+        isOpen
+        participant={participant({
+          id: 'p2',
+          agentId: 'p2',
+          name: 'Beta',
+          avatar: 'B',
+          colorA: '#333',
+          colorB: '#444',
+        })}
+        onClose={() => {}}
+      />,
+    );
 
     expect(dispose).toHaveBeenCalledTimes(1);
   });

@@ -32,8 +32,7 @@ export function collectionRepository<T>(name: CollectionName): CollectionReposit
     add: (item) => dbOperations.addToCollection(name, item) as T,
     update: (id, patch) =>
       dbOperations.updateInCollection<{ id: string } & T>(name, id, patch as Partial<{ id: string } & T>) as
-        | T
-        | undefined,
+        T | undefined,
     remove: (id) => dbOperations.deleteFromCollection(name, id),
     replace: (items) => dbOperations.setCollection(name, items as unknown as Record<string, unknown>[]),
   };

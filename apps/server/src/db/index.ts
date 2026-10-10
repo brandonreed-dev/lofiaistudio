@@ -327,10 +327,38 @@ function createDefaults() {
       category: 'Image',
       enabled: true,
       nodes: [
-        { id: 'node-trigger', type: 'trigger.schedule', label: 'Schedule trigger', x: 50, y: 60, config: { cron: '0 6 * * *' } },
-        { id: 'node-text', type: 'model.text', label: 'LLM concept', x: 350, y: 140, config: { prompt: 'Write a concise AI tools short concept.', temperature: 0.7 } },
-        { id: 'node-image', type: 'model.image', label: 'Thumbnail image', x: 650, y: 60, config: { prompt: 'A crisp YouTube thumbnail for a local AI tools channel' } },
-        { id: 'node-tts', type: 'model.audio.tts', label: 'Voiceover draft', x: 650, y: 240, config: { text: 'Local AI Studio generated this voiceover draft.' } },
+        {
+          id: 'node-trigger',
+          type: 'trigger.schedule',
+          label: 'Schedule trigger',
+          x: 50,
+          y: 60,
+          config: { cron: '0 6 * * *' },
+        },
+        {
+          id: 'node-text',
+          type: 'model.text',
+          label: 'LLM concept',
+          x: 350,
+          y: 140,
+          config: { prompt: 'Write a concise AI tools short concept.', temperature: 0.7 },
+        },
+        {
+          id: 'node-image',
+          type: 'model.image',
+          label: 'Thumbnail image',
+          x: 650,
+          y: 60,
+          config: { prompt: 'A crisp YouTube thumbnail for a local AI tools channel' },
+        },
+        {
+          id: 'node-tts',
+          type: 'model.audio.tts',
+          label: 'Voiceover draft',
+          x: 650,
+          y: 240,
+          config: { text: 'Local AI Studio generated this voiceover draft.' },
+        },
       ],
       edges: [
         { id: 'edge-1', from: 'node-trigger', to: 'node-text' },
@@ -349,7 +377,14 @@ function createDefaults() {
       enabled: true,
       nodes: [
         { id: 'node-manual', type: 'trigger.manual', label: 'Manual trigger', x: 80, y: 120, config: {} },
-        { id: 'node-note', type: 'output.note', label: 'Health note', x: 380, y: 120, config: { note: 'Runtime hub checked.' } },
+        {
+          id: 'node-note',
+          type: 'output.note',
+          label: 'Health note',
+          x: 380,
+          y: 120,
+          config: { note: 'Runtime hub checked.' },
+        },
       ],
       edges: [{ id: 'edge-health', from: 'node-manual', to: 'node-note' }],
       createdAt,
@@ -358,25 +393,97 @@ function createDefaults() {
   ];
 
   const tasks = [
-    { id: 'task-daily-shorts', name: 'Daily Shorts Pipeline', workflowId: 'workflow-daily-shorts', agentId: JAYNE_AGENT_ID, cron: '0 6 * * *', enabled: true, nextRunAt: new Date(Date.now() + 14 * 60 * 1000).toISOString(), lastStatus: 'completed', createdAt, updatedAt: createdAt },
-    { id: 'task-runtime-check', name: 'Runtime check', workflowId: 'workflow-runtime-check', cron: '*/30 * * * *', enabled: true, nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(), lastStatus: 'completed', createdAt, updatedAt: createdAt },
+    {
+      id: 'task-daily-shorts',
+      name: 'Daily Shorts Pipeline',
+      workflowId: 'workflow-daily-shorts',
+      agentId: JAYNE_AGENT_ID,
+      cron: '0 6 * * *',
+      enabled: true,
+      nextRunAt: new Date(Date.now() + 14 * 60 * 1000).toISOString(),
+      lastStatus: 'completed',
+      createdAt,
+      updatedAt: createdAt,
+    },
+    {
+      id: 'task-runtime-check',
+      name: 'Runtime check',
+      workflowId: 'workflow-runtime-check',
+      cron: '*/30 * * * *',
+      enabled: true,
+      nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      lastStatus: 'completed',
+      createdAt,
+      updatedAt: createdAt,
+    },
   ];
 
   const projects = [
-    { id: 'project-ai-clips', name: 'AI Clips', description: 'Short-form content powered by local models.', status: 'active', createdAt, updatedAt: createdAt },
-    { id: 'project-internal', name: 'Internal', description: 'Workspace automation and runtime checks.', status: 'active', createdAt, updatedAt: createdAt },
+    {
+      id: 'project-ai-clips',
+      name: 'AI Clips',
+      description: 'Short-form content powered by local models.',
+      status: 'active',
+      createdAt,
+      updatedAt: createdAt,
+    },
+    {
+      id: 'project-internal',
+      name: 'Internal',
+      description: 'Workspace automation and runtime checks.',
+      status: 'active',
+      createdAt,
+      updatedAt: createdAt,
+    },
     createLoFiAIStudioProject(createdAt),
   ];
 
   const integrations = [
-    { id: 'integration-comfyui', name: 'ComfyUI', category: 'Runtime', status: 'connected', createdAt, updatedAt: createdAt },
-    { id: 'integration-ollama', name: 'Ollama', category: 'Runtime', status: 'connected', createdAt, updatedAt: createdAt },
-    { id: 'integration-qwen3', name: 'Qwen3 Audio Wrapper', category: 'Runtime', status: 'connected', createdAt, updatedAt: createdAt },
+    {
+      id: 'integration-comfyui',
+      name: 'ComfyUI',
+      category: 'Runtime',
+      status: 'connected',
+      createdAt,
+      updatedAt: createdAt,
+    },
+    {
+      id: 'integration-ollama',
+      name: 'Ollama',
+      category: 'Runtime',
+      status: 'connected',
+      createdAt,
+      updatedAt: createdAt,
+    },
+    {
+      id: 'integration-qwen3',
+      name: 'Qwen3 Audio Wrapper',
+      category: 'Runtime',
+      status: 'connected',
+      createdAt,
+      updatedAt: createdAt,
+    },
   ];
 
   const activity = [
-    { id: 'activity-seed-1', type: 'system.seeded', title: 'MVP workspace initialized', message: 'Seeded agents, workflows, skills, and tasks for the orchestration MVP.', tone: 'green', entityType: 'workspace', createdAt },
-    { id: 'activity-seed-2', type: 'runtime.ready', title: 'Runtime hub ready', message: 'Ollama, ComfyUI, and Qwen3 audio endpoints are configured for local-first operation.', tone: 'cyan', entityType: 'runtime', createdAt },
+    {
+      id: 'activity-seed-1',
+      type: 'system.seeded',
+      title: 'MVP workspace initialized',
+      message: 'Seeded agents, workflows, skills, and tasks for the orchestration MVP.',
+      tone: 'green',
+      entityType: 'workspace',
+      createdAt,
+    },
+    {
+      id: 'activity-seed-2',
+      type: 'runtime.ready',
+      title: 'Runtime hub ready',
+      message: 'Ollama, ComfyUI, and Qwen3 audio endpoints are configured for local-first operation.',
+      tone: 'cyan',
+      entityType: 'runtime',
+      createdAt,
+    },
   ];
 
   return { agents, skills, workflows, tasks, projects, integrations, activity };
@@ -467,24 +574,27 @@ export function initializeDatabase(): void {
   // Migration: ensure all agents have capabilities field with all keys
   const currentAgents = dbOperations.getCollection<Record<string, unknown>>('agents');
   const agentsNeedCapabilities = currentAgents.some(
-    (agent) => !agent.capabilities || typeof agent.capabilities !== 'object'
+    (agent) => !agent.capabilities || typeof agent.capabilities !== 'object',
   );
   if (agentsNeedCapabilities) {
     dbOperations.setCollection(
       'agents',
       currentAgents.map((agent) => ({
         ...agent,
-        capabilities: agent.capabilities && typeof agent.capabilities === 'object'
-          ? agent.capabilities
-          : { ...DEFAULT_CAPABILITIES },
+        capabilities:
+          agent.capabilities && typeof agent.capabilities === 'object'
+            ? agent.capabilities
+            : { ...DEFAULT_CAPABILITIES },
       })),
     );
   } else {
     // Migration: backfill projectRead/projectWrite on agents with older capabilities
     const agentsNeedProjectCaps = currentAgents.some(
-      (agent) => agent.capabilities && typeof agent.capabilities === 'object' &&
+      (agent) =>
+        agent.capabilities &&
+        typeof agent.capabilities === 'object' &&
         ((agent.capabilities as Record<string, unknown>).projectRead === undefined ||
-         (agent.capabilities as Record<string, unknown>).projectWrite === undefined)
+          (agent.capabilities as Record<string, unknown>).projectWrite === undefined),
     );
     if (agentsNeedProjectCaps) {
       dbOperations.setCollection(
@@ -529,7 +639,11 @@ export function initializeDatabase(): void {
       createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>,
     ]);
     log.info('Seeded Lofi AI Studio self-referential project.');
-  } else if (!existingLsProject.nodes || !Array.isArray(existingLsProject.nodes) || existingLsProject.nodes.length === 0) {
+  } else if (
+    !existingLsProject.nodes ||
+    !Array.isArray(existingLsProject.nodes) ||
+    existingLsProject.nodes.length === 0
+  ) {
     // Migration: backfill nodes/edges for upgraded databases that had the old empty project
     const fresh = createLoFiAIStudioProject(now()) as unknown as Record<string, unknown>;
     dbOperations.setCollection(
@@ -663,7 +777,7 @@ export const dbOperations = {
   updateInCollection: <T extends { id: string }>(
     name: CollectionName,
     id: string,
-    updates: Partial<T>
+    updates: Partial<T>,
   ): T | undefined => {
     const existing = readCollection<Record<string, unknown>>(name).find((item) => item.id === id);
     if (!existing) return undefined;

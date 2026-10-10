@@ -36,10 +36,7 @@ describe('Chat API integration (createChatRouter)', () => {
   });
 
   it('creates, lists, and fetches sessions', async () => {
-    const created = await apiRequest(app)
-      .post('/api/chat/sessions')
-      .send({ id: 's1', name: 'Test chat' })
-      .expect(201);
+    const created = await apiRequest(app).post('/api/chat/sessions').send({ id: 's1', name: 'Test chat' }).expect(201);
     expect(created.body.data).toMatchObject({ id: 's1', name: 'Test chat' });
 
     const list = await apiRequest(app).get('/api/chat/sessions').expect(200);
@@ -93,10 +90,7 @@ describe('Chat API integration (createChatRouter)', () => {
   });
 
   it('searches by content and narrows by sessionId', async () => {
-    await apiRequest(app)
-      .post('/api/chat/sessions')
-      .send({ id: 's2', name: 'Other chat' })
-      .expect(201);
+    await apiRequest(app).post('/api/chat/sessions').send({ id: 's2', name: 'Other chat' }).expect(201);
     await apiRequest(app)
       .post('/api/chat/sessions/s2/messages')
       .send({ id: 'm3', role: 'user', content: 'special pineapple', timestamp: '2026-01-02T00:00:00.000Z' })
@@ -105,9 +99,7 @@ describe('Chat API integration (createChatRouter)', () => {
     const all = await apiRequest(app).get('/api/chat/search?q=pineapple').expect(200);
     expect(all.body.data.map((m: { id: string }) => m.id)).toEqual(['m3']);
 
-    const narrowed = await apiRequest(app)
-      .get('/api/chat/search?q=special&sessionId=s99')
-      .expect(200);
+    const narrowed = await apiRequest(app).get('/api/chat/search?q=special&sessionId=s99').expect(200);
     expect(narrowed.body.data).toEqual([]);
   });
 

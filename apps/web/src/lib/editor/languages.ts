@@ -13,8 +13,7 @@ import { langForPath } from '@/lib/languageIds';
 
 /** shiki lang id -> lazy CodeMirror language loader. */
 const LOADERS: Record<string, () => Promise<Extension>> = {
-  typescript: () =>
-    import('@codemirror/lang-javascript').then((m) => m.javascript({ typescript: true, jsx: true })),
+  typescript: () => import('@codemirror/lang-javascript').then((m) => m.javascript({ typescript: true, jsx: true })),
   javascript: () => import('@codemirror/lang-javascript').then((m) => m.javascript({ jsx: true })),
   json: () => import('@codemirror/lang-json').then((m) => m.json()),
   css: () => import('@codemirror/lang-css').then((m) => m.css()),

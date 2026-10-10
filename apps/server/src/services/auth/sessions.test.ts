@@ -9,7 +9,8 @@ import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-sessions-test-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
-const { createSession, getSessionByToken, revokeSession, revokeAllSessions, pruneExpiredSessions, hashToken } = await import('./sessions.js');
+const { createSession, getSessionByToken, revokeSession, revokeAllSessions, pruneExpiredSessions, hashToken } =
+  await import('./sessions.js');
 const { setAuthEnabled, isAuthEnabled } = await import('./state.js');
 const { dbOperations } = await import('../../db/index.js');
 

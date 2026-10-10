@@ -47,10 +47,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
 
   // Only the current direction's templates are offered — an STT template's
   // params/models are meaningless for TTS (and vice-versa).
-  const templates = useMemo(
-    () => audioTemplatesForMode(savedConfigs, mode),
-    [savedConfigs, mode],
-  );
+  const templates = useMemo(() => audioTemplatesForMode(savedConfigs, mode), [savedConfigs, mode]);
 
   const handleTemplateChange = (id: string) => {
     if (!id) return;
@@ -66,8 +63,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
 
   // Fall back to the runtime that owns the selected model so sessions saved
   // before providers existed keep working.
-  const effectiveProvider =
-    provider ?? kindModels.find((model) => model.id === selectedModel)?.runtime ?? null;
+  const effectiveProvider = provider ?? kindModels.find((model) => model.id === selectedModel)?.runtime ?? null;
   const isUnsloth = effectiveProvider === 'unsloth';
   const isTransformers = effectiveProvider === 'transformers';
 
@@ -76,10 +72,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   // downloads its ONNX models on demand. Without it a fresh install could never
   // select the built-in engine for text-to-speech (it has no model yet).
   const availableProviders = useMemo(
-    () =>
-      Array.from(
-        new Set<string>([...kindModels.map((model) => model.runtime), 'transformers']),
-      ) as ProviderId[],
+    () => Array.from(new Set<string>([...kindModels.map((model) => model.runtime), 'transformers'])) as ProviderId[],
     [kindModels],
   );
 
@@ -112,7 +105,13 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
-        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}><X size={12} />Close</button>
+        <button
+          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+          onClick={onClose}
+        >
+          <X size={12} />
+          Close
+        </button>
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
@@ -123,12 +122,12 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             disabled={templates.length === 0}
           >
             <option value="">
-              {templates.length === 0
-                ? `No saved ${isStt ? 'STT' : 'TTS'} templates`
-                : 'Select a template…'}
+              {templates.length === 0 ? `No saved ${isStt ? 'STT' : 'TTS'} templates` : 'Select a template…'}
             </option>
             {templates.map((config) => (
-              <option key={config.id} value={config.id}>{config.name}</option>
+              <option key={config.id} value={config.id}>
+                {config.name}
+              </option>
             ))}
           </select>
         </Field>
@@ -146,14 +145,16 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             onChange={(e) => setSelectedModel(e.target.value || null)}
             disabled={visibleModels.length === 0}
           >
-            {visibleModels.length === 0
-              ? <option value="">No {isStt ? 'STT' : 'TTS'} models available</option>
-              : visibleModels.map((model) => (
+            {visibleModels.length === 0 ? (
+              <option value="">No {isStt ? 'STT' : 'TTS'} models available</option>
+            ) : (
+              visibleModels.map((model) => (
                 <option key={`${model.runtime}:${model.id}`} value={model.id}>
                   {model.name} · {RUNTIME_LABELS[model.runtime] ?? model.runtime}
                   {offlineRuntimes.has(model.runtime) ? ' — offline' : ''}
                 </option>
-              ))}
+              ))
+            )}
           </select>
         </Field>
         {visibleModels.length === 0 && effectiveProvider && (
@@ -182,7 +183,11 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
         {isStt ? (
           <>
             <Field label="Language" hint={isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined}>
-              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
+              <select
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                value={params.language || 'auto'}
+                onChange={(e) => setParams({ language: e.target.value })}
+              >
                 <option value="auto">Auto Detect</option>
                 <option value="en">English</option>
                 <option value="es">Spanish</option>
@@ -204,7 +209,9 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                   checked={params.translate || false}
                   onChange={(e) => setParams({ translate: e.target.checked })}
                 />
-                <label htmlFor="translate" className="text-xs text-[var(--text-1)]">Translate to English</label>
+                <label htmlFor="translate" className="text-xs text-[var(--text-1)]">
+                  Translate to English
+                </label>
               </div>
             )}
           </>
@@ -214,7 +221,10 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               <>
                 <Field label={`Speed: ${params.speed || 1.0}x`}>
                   <input
-                    type="range" min="0.5" max="2" step="0.1"
+                    type="range"
+                    min="0.5"
+                    max="2"
+                    step="0.1"
                     value={params.speed || 1.0}
                     onChange={(e) => setParams({ speed: parseFloat(e.target.value) })}
                     className="w-full"
@@ -223,7 +233,10 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                 {!isTransformers && (
                   <Field label={`Pitch: ${params.pitch || 1.0}x`}>
                     <input
-                      type="range" min="0.5" max="2" step="0.1"
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
                       value={params.pitch || 1.0}
                       onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
                       className="w-full"
@@ -257,11 +270,11 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
           onClick={() => setShowSaveTemplate(true)}
         >
-          <Save size={14} />Save Template
+          <Save size={14} />
+          Save Template
         </button>
 
         <AudioTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
-
       </div>
     </div>
   );

@@ -35,7 +35,12 @@ describe('OpenAIAdapter', () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => fakeJson });
 
     const adapter = new OpenAIAdapter(apiKey);
-    const result = await adapter.chat('gpt-test', [{ id: 'u1', role: 'user', content: 'hi' } as any], {}, undefined as any);
+    const result = await adapter.chat(
+      'gpt-test',
+      [{ id: 'u1', role: 'user', content: 'hi' } as any],
+      {},
+      undefined as any,
+    );
     expect(result).toBe('hello');
 
     expect(fetchMock).toHaveBeenCalled();

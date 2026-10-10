@@ -42,7 +42,10 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
       const langLabel = lang ? `<div style="font-size:10px;color:var(--text-3);margin-bottom:4px;">${lang}</div>` : '';
       return `${langLabel}<pre style="background:var(--bg-2);border:1px solid var(--border-c);border-radius:6px;padding:10px;overflow-x:auto;font-family:monospace;font-size:12px;line-height:1.5;margin:8px 0;"><code>${code.replace(/\n$/, '')}</code></pre>`;
     });
-    html = html.replace(/`([^`]+)`/g, '<code style="background:var(--bg-2);border:1px solid var(--border-c);border-radius:4px;padding:1px 4px;font-family:monospace;font-size:0.9em;">$1</code>');
+    html = html.replace(
+      /`([^`]+)`/g,
+      '<code style="background:var(--bg-2);border:1px solid var(--border-c);border-radius:4px;padding:1px 4px;font-family:monospace;font-size:0.9em;">$1</code>',
+    );
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
     html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>');
@@ -51,7 +54,10 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
     html = html.replace(/^# (.+)$/gm, '<h1 style="font-size:18px;font-weight:700;margin:16px 0 6px;">$1</h1>');
     html = html.replace(/^[-*] (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
     html = html.replace(/^\d+\. (.+)$/gm, '<li style="margin-left:16px;list-style:decimal;">$1</li>');
-    html = html.replace(/^> (.+)$/gm, '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>');
+    html = html.replace(
+      /^> (.+)$/gm,
+      '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>',
+    );
     html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
       const safe = safeLinkUrl(url);
       if (!safe) return label;

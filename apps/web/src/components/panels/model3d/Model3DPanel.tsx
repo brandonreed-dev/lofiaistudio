@@ -81,12 +81,20 @@ export function Model3DPanel() {
           {tab === 'generator' && (
             <>
               {models.length > 0 && (
-                <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowSaveConfig(!showSaveConfig)}>
-                  <Save size={14} />Save Config
+                <button
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+                  onClick={() => setShowSaveConfig(!showSaveConfig)}
+                >
+                  <Save size={14} />
+                  Save Config
                 </button>
               )}
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowParams(!showParams)}>
-                <Settings size={14} />Parameters
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+                onClick={() => setShowParams(!showParams)}
+              >
+                <Settings size={14} />
+                Parameters
               </button>
             </>
           )}
@@ -94,9 +102,14 @@ export function Model3DPanel() {
       </div>
 
       <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
+        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>
+          Generator
+        </SubTab>
         <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
-          History <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{models.length}</span>
+          History{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {models.length}
+          </span>
         </SubTab>
       </div>
 

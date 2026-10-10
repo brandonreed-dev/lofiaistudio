@@ -105,7 +105,7 @@ export const useStorageStore = create<StorageState>((set, get) => ({
     try {
       const query = subPath ? `?path=${encodeURIComponent(subPath)}` : '';
       const result = await api<{ source: string; path: string; files: StorageFileInfo[] }>(
-        `/api/storage/list/${sourceId}${query}`
+        `/api/storage/list/${sourceId}${query}`,
       );
       set({
         files: result.files,
@@ -177,9 +177,11 @@ export const useStorageStore = create<StorageState>((set, get) => ({
 
   deleteFiles: async (files) => {
     try {
-      await Promise.all(files.map((file) =>
-        api<boolean>(`/api/storage/delete?path=${encodeURIComponent(file.path)}`, { method: 'DELETE' })
-      ));
+      await Promise.all(
+        files.map((file) =>
+          api<boolean>(`/api/storage/delete?path=${encodeURIComponent(file.path)}`, { method: 'DELETE' }),
+        ),
+      );
       // Refresh current directory once after the batch
       const { activeSourceId, currentPath } = get();
       if (activeSourceId) {

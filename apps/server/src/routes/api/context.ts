@@ -24,15 +24,7 @@ import type { ResolvedModel } from './modelResolver.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
-export type CrudEntity =
-  | Agent
-  | Workflow
-  | Skill
-  | TaskSchedule
-  | Project
-  | Integration
-  | Webhook
-  | User;
+export type CrudEntity = Agent | Workflow | Skill | TaskSchedule | Project | Integration | Webhook | User;
 
 export interface ApiRouterContext {
   router: Router;
@@ -43,7 +35,7 @@ export interface ApiRouterContext {
   respond: <T>(res: Response, data: T, status?: number) => Response;
   fail: (res: Response, error: unknown, status?: number) => Response;
   addActivity: (
-    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>
+    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>,
   ) => ActivityEvent;
   /**
    * Validate a request body against a schema. On failure it writes a 400 with a
@@ -57,10 +49,13 @@ export interface ApiRouterContext {
   runWorkflow: (
     workflow: Workflow,
     trigger: WorkflowRun['trigger'],
-    input?: Record<string, unknown>
+    input?: Record<string, unknown>,
   ) => Promise<WorkflowRun>;
   getTtsModel: (modelId: string, runtime?: RuntimeType) => Promise<ResolvedModel<TtsAdapter> | undefined>;
-  getVideoModel: (modelId: string, runtime?: RuntimeType) => Promise<{ adapter: VideoAdapter; model: Model } | undefined>;
+  getVideoModel: (
+    modelId: string,
+    runtime?: RuntimeType,
+  ) => Promise<{ adapter: VideoAdapter; model: Model } | undefined>;
 }
 
 /**
@@ -91,11 +86,7 @@ export function createApiRouteHelpers(router: Router) {
    * returns `undefined` when it does not match, so a caller can bail with
    * `if (!body) return;` instead of trusting a cast.
    */
-  const parseBody = <S extends z.ZodType>(
-    res: Response,
-    schema: S,
-    body: unknown,
-  ): z.output<S> | undefined => {
+  const parseBody = <S extends z.ZodType>(res: Response, schema: S, body: unknown): z.output<S> | undefined => {
     const parsed = schema.safeParse(body);
     if (parsed.success) return parsed.data;
     fail(res, `Invalid request body — ${formatIssues(parsed.error)}`, 400);
@@ -103,7 +94,7 @@ export function createApiRouteHelpers(router: Router) {
   };
 
   const addActivity = (
-    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>
+    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>,
   ): ActivityEvent => {
     const activity: ActivityEvent = {
       id: event.id ?? uuidv4(),

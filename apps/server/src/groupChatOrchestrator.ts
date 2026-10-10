@@ -1,11 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { Agent } from '@lofiaistudio/shared';
-import type {
-  GroupChatAgentInfo,
-  GroupChatMessage,
-  GroupChatMode,
-  GroupJudgeDecisionInfo,
-} from '@lofiaistudio/shared';
+import type { GroupChatAgentInfo, GroupChatMessage, GroupChatMode, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
 import { chunkTextForStream } from './agentTools/utils.js';
@@ -147,7 +142,6 @@ export class GroupChatOrchestrator {
     return this.messages;
   }
 
-
   /**
    * Judge & Jury: the Judge plans, delegates, reviews and stops. Returns
    * `null` when the room's judge/jury configuration is unusable so `run()` can
@@ -176,9 +170,10 @@ export class GroupChatOrchestrator {
 
     while (round <= this.maxRounds && turnIndex < this.maxTurns && !this.shouldStop()) {
       // ── 1. The Judge speaks (visible): plan on cycle 1, review afterwards.
-      const task = round === 1
-        ? 'Open the discussion: state your plan in one or two sentences, then delegate the first step.'
-        : `Review the reply from ${this.agentName(lastSpeakerId)} and decide the next step.`;
+      const task =
+        round === 1
+          ? 'Open the discussion: state your plan in one or two sentences, then delegate the first step.'
+          : `Review the reply from ${this.agentName(lastSpeakerId)} and decide the next step.`;
 
       const judgeTurn = await this.runJudgeTurn(judge, {
         round,
@@ -207,9 +202,7 @@ export class GroupChatOrchestrator {
 
       // ── 2. The chosen jury member speaks (visible).
       const chosen = judgeTurn.decision.agentId ? agentMap.get(judgeTurn.decision.agentId) : undefined;
-      const isValid = Boolean(
-        chosen && chosen.id !== judge.id && jury.some((a) => a.id === chosen.id),
-      );
+      const isValid = Boolean(chosen && chosen.id !== judge.id && jury.some((a) => a.id === chosen.id));
 
       let speaker: GroupChatAgentInfo | undefined = isValid ? chosen : undefined;
       if (!speaker) {
@@ -266,15 +259,7 @@ export class GroupChatOrchestrator {
       instruction: opts.instruction ?? '',
     });
     this.messages.push(message);
-    this.emitTurnEvent(
-      agent,
-      opts.round,
-      opts.turnIndex,
-      'completed',
-      messageId,
-      message.content,
-      opts.phase,
-    );
+    this.emitTurnEvent(agent, opts.round, opts.turnIndex, 'completed', messageId, message.content, opts.phase);
     return message;
   }
 
@@ -364,11 +349,7 @@ export class GroupChatOrchestrator {
   }
 
   /** Visible text used when the Judge emitted nothing but its directive. */
-  private defaultJudgeText(
-    decision: JudgeDecision,
-    judge: GroupChatAgentInfo,
-    jury: GroupChatAgentInfo[],
-  ): string {
+  private defaultJudgeText(decision: JudgeDecision, judge: GroupChatAgentInfo, jury: GroupChatAgentInfo[]): string {
     if (decision.action === 'stop') {
       return decision.reason || `${judge.name} has concluded the discussion.`;
     }
@@ -391,9 +372,7 @@ export class GroupChatOrchestrator {
 
   /** Windowed, speaker-attributed transcript shared by both modes. */
   private buildHistoryLines(): string[] {
-    const recentMessages = this.contextWindowSize > 0
-      ? this.messages.slice(-this.contextWindowSize)
-      : this.messages;
+    const recentMessages = this.contextWindowSize > 0 ? this.messages.slice(-this.contextWindowSize) : this.messages;
 
     const lines: string[] = [];
     for (const msg of recentMessages) {
@@ -411,9 +390,7 @@ export class GroupChatOrchestrator {
 
   /** Participant roster description, marking the speaking agent. */
   private buildRoster(agentId: string): string {
-    return this.agents
-      .map((a) => `- ${a.name}${a.id === agentId ? ' (you)' : ''}: ${a.role}`)
-      .join('\n');
+    return this.agents.map((a) => `- ${a.name}${a.id === agentId ? ' (you)' : ''}: ${a.role}`).join('\n');
   }
 
   private async executeAgentTurn(
@@ -456,7 +433,8 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       const capSkillDelete = agent.capabilities?.skillDelete ?? false;
       const capProjectRead = agent.capabilities?.projectRead ?? false;
       const capProjectWrite = agent.capabilities?.projectWrite ?? false;
-      const hasAgentLevelTools = capSkillRead || capSkillCreate || capSkillUpdate || capSkillDelete || capProjectRead || capProjectWrite;
+      const hasAgentLevelTools =
+        capSkillRead || capSkillCreate || capSkillUpdate || capSkillDelete || capProjectRead || capProjectWrite;
       const hasToolSkills = skills.length > 0;
       const hasToolWorkflows = workflows.length > 0;
       const hasTools = hasToolSkills || hasToolWorkflows || hasAgentLevelTools;
@@ -538,10 +516,12 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
   /** One streamed token for a turn's message. */
   private emitToken(agent: GroupChatAgentInfo, messageId: string, token: string): void {
     try {
-      this.ws.send(JSON.stringify({
-        type: 'group_token',
-        payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
-      }));
+      this.ws.send(
+        JSON.stringify({
+          type: 'group_token',
+          payload: { roomId: this.roomId, agentId: agent.id, messageId, token },
+        }),
+      );
     } catch {
       // WebSocket may be closed
     }
@@ -557,24 +537,26 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     phase: TurnPhase = 'jury',
   ): void {
     try {
-      this.ws.send(JSON.stringify({
-        type: 'group_turn',
-        payload: {
-          roomId: this.roomId,
-          agentId: agent.id,
-          agentName: agent.name,
-          round,
-          // In judge-jury mode the cycle budget is `maxRounds`; the round-robin
-          // `rounds` value is unrelated there.
-          totalRounds: this.mode === 'judge-jury' ? this.maxRounds : this.rounds,
-          turnIndex,
-          totalAgents: this.agentOrder.length,
-          status,
-          messageId,
-          phase,
-          ...(content !== undefined ? { content } : {}),
-        },
-      }));
+      this.ws.send(
+        JSON.stringify({
+          type: 'group_turn',
+          payload: {
+            roomId: this.roomId,
+            agentId: agent.id,
+            agentName: agent.name,
+            round,
+            // In judge-jury mode the cycle budget is `maxRounds`; the round-robin
+            // `rounds` value is unrelated there.
+            totalRounds: this.mode === 'judge-jury' ? this.maxRounds : this.rounds,
+            turnIndex,
+            totalAgents: this.agentOrder.length,
+            status,
+            messageId,
+            phase,
+            ...(content !== undefined ? { content } : {}),
+          },
+        }),
+      );
     } catch {
       // WebSocket may be closed
     }
@@ -588,9 +570,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       turnIndex: ctx.turnIndex,
       action: decision.action,
       decidedAgentId: decision.agentId,
-      decidedAgentName: decision.agentId
-        ? ctx.jury.find((a) => a.id === decision.agentId)?.name ?? null
-        : null,
+      decidedAgentName: decision.agentId ? (ctx.jury.find((a) => a.id === decision.agentId)?.name ?? null) : null,
       reason: decision.reason,
     };
     try {
@@ -602,13 +582,15 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
 
   private emitFinished(): void {
     try {
-      this.ws.send(JSON.stringify({
-        type: 'group_finished',
-        payload: {
-          roomId: this.roomId,
-          finalMessages: this.messages,
-        },
-      }));
+      this.ws.send(
+        JSON.stringify({
+          type: 'group_finished',
+          payload: {
+            roomId: this.roomId,
+            finalMessages: this.messages,
+          },
+        }),
+      );
     } catch {
       // WebSocket may be closed
     }

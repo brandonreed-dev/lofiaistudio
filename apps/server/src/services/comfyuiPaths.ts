@@ -48,9 +48,7 @@ export function resolveComfyUIUserWorkflowsDir(): string {
 }
 
 /** Kept for the historical import in storage.ts (output-dir based probe). */
-export const COMFYUI_OUTPUT_ALTERNATES = COMFYUI_ROOT_CANDIDATES.map((root) =>
-  join(root, 'output'),
-);
+export const COMFYUI_OUTPUT_ALTERNATES = COMFYUI_ROOT_CANDIDATES.map((root) => join(root, 'output'));
 
 /** Re-exported so callers can build sibling paths (e.g. `dirname(output)`). */
 export { dirname };

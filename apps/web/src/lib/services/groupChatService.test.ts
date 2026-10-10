@@ -46,7 +46,14 @@ const baseRequest: GroupChatStreamRequest = {
       colorB: '#222',
       skillIds: [],
       workflowIds: [],
-      capabilities: { skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false, projectRead: false, projectWrite: false },
+      capabilities: {
+        skillRead: false,
+        skillCreate: false,
+        skillUpdate: false,
+        skillDelete: false,
+        projectRead: false,
+        projectWrite: false,
+      },
     },
   ],
   agentOrder: ['agent-1'],
@@ -86,9 +93,7 @@ describe('openGroupChatStream', () => {
 
       socket.onopen!();
       expect(socket.send).toHaveBeenCalledTimes(1);
-      expect(socket.send).toHaveBeenCalledWith(
-        JSON.stringify({ type: 'group_chat', payload: baseRequest })
-      );
+      expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ type: 'group_chat', payload: baseRequest }));
       expect(cbs.onError).not.toHaveBeenCalled();
     } finally {
       window.localStorage.removeItem('localai-auth-token');
@@ -100,13 +105,26 @@ describe('openGroupChatStream', () => {
     openGroupChatStream(baseRequest, cbs);
     const socket = lastSocket();
 
-    const base = { roomId: 'room-1', agentId: 'agent-1', agentName: 'Alpha', round: 1, totalRounds: 2, turnIndex: 0, totalAgents: 1, messageId: 'msg-9' };
+    const base = {
+      roomId: 'room-1',
+      agentId: 'agent-1',
+      agentName: 'Alpha',
+      round: 1,
+      totalRounds: 2,
+      turnIndex: 0,
+      totalAgents: 1,
+      messageId: 'msg-9',
+    };
     socket.onmessage!({ data: JSON.stringify({ type: 'group_turn', payload: { ...base, status: 'started' } }) });
-    socket.onmessage!({ data: JSON.stringify({ type: 'group_turn', payload: { ...base, status: 'completed', content: 'final text' } }) });
+    socket.onmessage!({
+      data: JSON.stringify({ type: 'group_turn', payload: { ...base, status: 'completed', content: 'final text' } }),
+    });
 
     expect(cbs.onTurnStarted).toHaveBeenCalledTimes(1);
     expect(cbs.onTurnStarted).toHaveBeenCalledWith(expect.objectContaining({ status: 'started', messageId: 'msg-9' }));
-    expect(cbs.onTurnCompleted).toHaveBeenCalledWith(expect.objectContaining({ status: 'completed', content: 'final text' }));
+    expect(cbs.onTurnCompleted).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'completed', content: 'final text' }),
+    );
   });
 
   it('routes group_token events and group_finished with final messages', () => {
@@ -114,8 +132,21 @@ describe('openGroupChatStream', () => {
     openGroupChatStream(baseRequest, cbs);
     const socket = lastSocket();
 
-    socket.onmessage!({ data: JSON.stringify({ type: 'group_token', payload: { roomId: 'room-1', agentId: 'agent-1', messageId: 'msg-9', token: 'he' } }) });
-    socket.onmessage!({ data: JSON.stringify({ type: 'group_finished', payload: { roomId: 'room-1', finalMessages: [{ id: 'msg-9', role: 'assistant', content: 'hey', timestamp: new Date().toISOString() }] } }) });
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'group_token',
+        payload: { roomId: 'room-1', agentId: 'agent-1', messageId: 'msg-9', token: 'he' },
+      }),
+    });
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'group_finished',
+        payload: {
+          roomId: 'room-1',
+          finalMessages: [{ id: 'msg-9', role: 'assistant', content: 'hey', timestamp: new Date().toISOString() }],
+        },
+      }),
+    });
 
     expect(cbs.onToken).toHaveBeenCalledWith(expect.objectContaining({ messageId: 'msg-9', token: 'he' }));
     expect(cbs.onFinished).toHaveBeenCalledTimes(1);
@@ -177,9 +208,7 @@ describe('openGroupChatStream', () => {
     const socket = lastSocket();
     socket.onopen!();
 
-    expect(socket.send).toHaveBeenCalledWith(
-      JSON.stringify({ type: 'group_chat', payload: request })
-    );
+    expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ type: 'group_chat', payload: request }));
   });
 
   it('preserves the turn phase on group_turn events', () => {
@@ -190,13 +219,22 @@ describe('openGroupChatStream', () => {
     socket.onmessage!({
       data: JSON.stringify({
         type: 'group_turn',
-        payload: { roomId: 'room-1', agentId: 'judge-1', agentName: 'Nova', round: 1, totalRounds: 3, turnIndex: 0, totalAgents: 1, status: 'started', messageId: 'msg-j', phase: 'judge' },
+        payload: {
+          roomId: 'room-1',
+          agentId: 'judge-1',
+          agentName: 'Nova',
+          round: 1,
+          totalRounds: 3,
+          turnIndex: 0,
+          totalAgents: 1,
+          status: 'started',
+          messageId: 'msg-j',
+          phase: 'judge',
+        },
       }),
     });
 
-    expect(cbs.onTurnStarted).toHaveBeenCalledWith(
-      expect.objectContaining({ phase: 'judge', agentId: 'judge-1' })
-    );
+    expect(cbs.onTurnStarted).toHaveBeenCalledWith(expect.objectContaining({ phase: 'judge', agentId: 'judge-1' }));
   });
 
   it('routes group_judge_decision to onJudgeDecision without creating a turn', () => {
@@ -222,7 +260,7 @@ describe('openGroupChatStream', () => {
 
     expect(onJudgeDecision).toHaveBeenCalledTimes(1);
     expect(onJudgeDecision).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'speak', decidedAgentId: 'agent-1', reason: 'needs copy' })
+      expect.objectContaining({ action: 'speak', decidedAgentId: 'agent-1', reason: 'needs copy' }),
     );
     expect(cbs.onTurnStarted).not.toHaveBeenCalled();
     expect(cbs.onToken).not.toHaveBeenCalled();
@@ -237,9 +275,17 @@ describe('openGroupChatStream', () => {
       socket.onmessage!({
         data: JSON.stringify({
           type: 'group_judge_decision',
-          payload: { roomId: 'room-1', round: 1, turnIndex: 0, action: 'stop', decidedAgentId: null, decidedAgentName: null, reason: 'done' },
+          payload: {
+            roomId: 'room-1',
+            round: 1,
+            turnIndex: 0,
+            action: 'stop',
+            decidedAgentId: null,
+            decidedAgentName: null,
+            reason: 'done',
+          },
         }),
-      })
+      }),
     ).not.toThrow();
     expect(cbs.onError).not.toHaveBeenCalled();
   });

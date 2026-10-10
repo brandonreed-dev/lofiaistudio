@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  Modality,
-  ModelDownloadJob,
-  ModelStatusServerEvent,
-  StartDownloadRequest,
-} from '@lofiaistudio/shared';
+import type { Modality, ModelDownloadJob, ModelStatusServerEvent, StartDownloadRequest } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { initDownloadEvents as initDownloadEventsService } from '@/lib/services/downloadEvents';

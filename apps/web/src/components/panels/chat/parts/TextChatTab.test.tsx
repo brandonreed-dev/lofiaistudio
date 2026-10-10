@@ -52,8 +52,7 @@ vi.mock('@/lib/queries/collections', () => ({
 }));
 
 vi.mock('@/stores/orchestrationStore', () => ({
-  useOrchestrationStore: (selector: (state: unknown) => unknown) =>
-    selector({ agents: [] as Agent[], pushToast }),
+  useOrchestrationStore: (selector: (state: unknown) => unknown) => selector({ agents: [] as Agent[], pushToast }),
 }));
 
 const mocked = vi.mocked(chatService);
@@ -115,13 +114,19 @@ describe('TextChatTab submit flow', () => {
     expect(mocked.saveChatMessage).toHaveBeenCalledTimes(1);
     expect(mocked.saveChatMessage).toHaveBeenCalledWith('s1', expect.objectContaining({ content: 'Hello' }));
 
-    act(() => { callbacks.onToken('He'); });
+    act(() => {
+      callbacks.onToken('He');
+    });
     expect(useChatStore.getState().streamingContent).toBe('He');
 
-    act(() => { callbacks.onToken('llo'); });
+    act(() => {
+      callbacks.onToken('llo');
+    });
     expect(useChatStore.getState().streamingContent).toBe('Hello');
 
-    await act(async () => { callbacks.onComplete('Hello!'); });
+    await act(async () => {
+      callbacks.onComplete('Hello!');
+    });
 
     state = useChatStore.getState();
     expect(state.isGenerating).toBe(false);
@@ -132,7 +137,7 @@ describe('TextChatTab submit flow', () => {
     expect(mocked.saveChatMessage).toHaveBeenCalledTimes(2);
     expect(mocked.saveChatMessage).toHaveBeenLastCalledWith(
       's1',
-      expect.objectContaining({ id: request.requestId, content: 'Hello!' })
+      expect.objectContaining({ id: request.requestId, content: 'Hello!' }),
     );
   });
 
@@ -141,8 +146,12 @@ describe('TextChatTab submit flow', () => {
     submit('Hi');
 
     const { callbacks } = streamCall();
-    act(() => { callbacks.onToken('par'); });
-    act(() => { callbacks.onToken('tial'); });
+    act(() => {
+      callbacks.onToken('par');
+    });
+    act(() => {
+      callbacks.onToken('tial');
+    });
 
     // The last assistant bubble renders the in-flight stream content.
     const bubble = screen.getByText(/partial/);
@@ -154,7 +163,9 @@ describe('TextChatTab submit flow', () => {
     submit('Hello');
 
     const { callbacks, request } = streamCall();
-    await act(async () => { callbacks.onError('model exploded'); });
+    await act(async () => {
+      callbacks.onError('model exploded');
+    });
 
     const state = useChatStore.getState();
     expect(state.isGenerating).toBe(false);

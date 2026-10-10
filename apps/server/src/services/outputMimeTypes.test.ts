@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MODEL_3D_EXTENSIONS,
-  isModel3DExtension,
-  modelContentTypeFor,
-} from './outputMimeTypes.js';
+import { MODEL_3D_EXTENSIONS, isModel3DExtension, modelContentTypeFor } from './outputMimeTypes.js';
 
 /**
  * This table is the contract shared by the Storage panel's file filter, the

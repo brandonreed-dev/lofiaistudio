@@ -2,7 +2,12 @@ import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
-import { workflowRepository, workflowResultRepository, workflowRunRepository, workflowVersionRepository } from '../../services/repositories/index.js';
+import {
+  workflowRepository,
+  workflowResultRepository,
+  workflowRunRepository,
+  workflowVersionRepository,
+} from '../../services/repositories/index.js';
 import { buildComfyWorkflow } from '../../services/comfyWorkflowManifest.js';
 
 /**
@@ -90,7 +95,8 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   // List versions for a workflow (newest first)
   router.get('/:workflowId/versions', async (req, res) => {
     try {
-      const versions = workflowVersionRepository.list()
+      const versions = workflowVersionRepository
+        .list()
         .filter((v) => v.workflowId === req.params.workflowId)
         .sort((a, b) => Number(b.versionNumber) - Number(a.versionNumber));
       respond(res, versions);
@@ -103,9 +109,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   router.post('/:workflowId/versions/:versionId/restore', async (req, res) => {
     try {
       const versions = workflowVersionRepository.list();
-      const version = versions.find(
-        (v) => v.id === req.params.versionId && v.workflowId === req.params.workflowId
-      );
+      const version = versions.find((v) => v.id === req.params.versionId && v.workflowId === req.params.workflowId);
       if (!version) return fail(res, 'Version not found', 404);
 
       const updated = workflowRepository.update(req.params.workflowId, {
@@ -165,7 +169,8 @@ export function createWorkflowHistoryRouters(): {
 
   resultsRouter.get('/', (_req, res) => {
     try {
-      const results = workflowResultRepository.list()
+      const results = workflowResultRepository
+        .list()
         .slice()
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       respondResults(res, results);
@@ -176,7 +181,8 @@ export function createWorkflowHistoryRouters(): {
 
   runsRouter.get('/', (_req, res) => {
     try {
-      const runs = workflowRunRepository.list()
+      const runs = workflowRunRepository
+        .list()
         .slice()
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
       respondRuns(res, runs);
@@ -187,4 +193,3 @@ export function createWorkflowHistoryRouters(): {
 
   return { resultsRouter, runsRouter };
 }
-

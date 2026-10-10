@@ -24,16 +24,12 @@ describe('listCloudModels', () => {
   });
 
   it('throws an actionable error when the provider has no key', async () => {
-    await expect(listCloudModels(registryWith(undefined), 'openai', 'text')).rejects.toThrow(
-      'not configured'
-    );
+    await expect(listCloudModels(registryWith(undefined), 'openai', 'text')).rejects.toThrow('not configured');
   });
 
   it('rejects modalities the provider does not support', async () => {
     const adapter = cloudAdapter({ supportedModalities: ['text'] });
-    await expect(listCloudModels(registryWith(adapter), 'openai', 'image')).rejects.toThrow(
-      'does not support image'
-    );
+    await expect(listCloudModels(registryWith(adapter), 'openai', 'image')).rejects.toThrow('does not support image');
   });
 
   it('returns live models and caches them for subsequent calls', async () => {
@@ -57,7 +53,11 @@ describe('listCloudModels', () => {
 
   it('falls back to the curated list when the provider call fails', async () => {
     const registry = registryWith(
-      cloudAdapter({ listModels: async () => { throw new Error('429 rate limited'); } })
+      cloudAdapter({
+        listModels: async () => {
+          throw new Error('429 rate limited');
+        },
+      }),
     );
 
     const result = await listCloudModels(registry, 'openai', 'text');

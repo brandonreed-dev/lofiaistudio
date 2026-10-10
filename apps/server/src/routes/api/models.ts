@@ -80,7 +80,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
         repoId,
         typeof req.query.modality === 'string' && req.query.modality !== 'all'
           ? (req.query.modality as Modality)
-          : undefined
+          : undefined,
       );
       respond(res, files);
     } catch (error) {
@@ -96,13 +96,17 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
   // Start a new model download (HuggingFace file or Ollama registry pull)
   router.post('/downloads', async (req: Request, res: Response) => {
     try {
-      const { source, repoId, fileId, fileName, size, modality } =
-        req.body as Partial<StartDownloadRequest>;
+      const { source, repoId, fileId, fileName, size, modality } = req.body as Partial<StartDownloadRequest>;
       if (!source || !repoId || !fileId || !fileName || !modality) {
         return fail(res, 'source, repoId, fileId, fileName and modality are required', 400);
       }
       const job = await modelDownloadManager.startDownload({
-        source, repoId, fileId, fileName, size, modality,
+        source,
+        repoId,
+        fileId,
+        fileName,
+        size,
+        modality,
       });
       addActivity({
         type: 'models.download.started',
@@ -142,10 +146,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
   // Delete a downloaded model file
   router.delete('/local/:modality/:fileName', (req: Request, res: Response) => {
     try {
-      const deleted = modelDownloadManager.deleteLocalModel(
-        req.params.modality as Modality,
-        req.params.fileName
-      );
+      const deleted = modelDownloadManager.deleteLocalModel(req.params.modality as Modality, req.params.fileName);
       if (!deleted) {
         return fail(res, 'File not found', 404);
       }

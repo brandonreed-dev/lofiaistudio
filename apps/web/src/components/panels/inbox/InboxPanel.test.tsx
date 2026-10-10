@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InboxPanel } from './InboxPanel';
-import type { EmailAccountConfig, EmailClassification, EmailWatchStatus, InboxMessage, InboxSummary, ScheduledEmail } from '@lofiaistudio/shared';
+import type {
+  EmailAccountConfig,
+  EmailClassification,
+  EmailWatchStatus,
+  InboxMessage,
+  InboxSummary,
+  ScheduledEmail,
+} from '@lofiaistudio/shared';
 
 /**
  * Harness for the Inbox panel.
@@ -61,10 +68,9 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('@/stores/inboxStore', () => ({
-  useInboxStore: Object.assign(
-    (selector?: (state: unknown) => unknown) => (selector ? selector(h.store) : h.store),
-    { getState: () => h.store }
-  ),
+  useInboxStore: Object.assign((selector?: (state: unknown) => unknown) => (selector ? selector(h.store) : h.store), {
+    getState: () => h.store,
+  }),
 }));
 
 vi.mock('@/stores/orchestrationStore', () => ({
@@ -182,7 +188,9 @@ describe('folder navigation', () => {
 
 describe('account rail', () => {
   it('shows a Live badge while a mailbox watch is connected', () => {
-    h.store.watchStatus = { 'acc-outlook': { accountId: 'acc-outlook', phase: 'watching', attempts: 0, mailbox: 'INBOX' } };
+    h.store.watchStatus = {
+      'acc-outlook': { accountId: 'acc-outlook', phase: 'watching', attempts: 0, mailbox: 'INBOX' },
+    };
     render(<InboxPanel />);
 
     expect(screen.getByTestId('watch-live').textContent).toBe('Live');
@@ -240,7 +248,9 @@ describe('account rail', () => {
   });
 
   it('offers "sign in again" for an account whose sign-in was refused', () => {
-    h.store.emailAccounts = [outlookAccount({ status: 'needs_auth', authMethod: 'oauth2', lastError: 'Sign-in required' })];
+    h.store.emailAccounts = [
+      outlookAccount({ status: 'needs_auth', authMethod: 'oauth2', lastError: 'Sign-in required' }),
+    ];
     render(<InboxPanel />);
 
     // The rail names the repair action, and the form explains it.
@@ -297,7 +307,7 @@ describe('scheduled mail', () => {
     await waitFor(() =>
       expect(h.store.updateScheduledEmail).toHaveBeenCalledWith('sched-1', {
         scheduledAt: new Date('2030-01-01T09:00').toISOString(),
-      })
+      }),
     );
   });
 
@@ -347,7 +357,7 @@ describe('reading pane actions', () => {
     fireEvent.click(screen.getByTitle('AI Summarize'));
 
     await waitFor(() =>
-      expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('No text model is configured'))
+      expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('No text model is configured')),
     );
   });
 });
@@ -387,4 +397,3 @@ describe('message list', () => {
     expect(screen.getByRole('heading', { name: 'Compose' })).toBeTruthy();
   });
 });
-

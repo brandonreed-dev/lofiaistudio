@@ -1,8 +1,4 @@
-import type {
-  GroupChatMessage,
-  GroupChatServerRequest,
-  GroupJudgeDecisionInfo,
-} from '@lofiaistudio/shared';
+import type { GroupChatMessage, GroupChatServerRequest, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
 import { openStudioSocket } from '@/lib/services/ws';
 
 /**
@@ -57,10 +53,7 @@ export interface GroupChatStreamCallbacks {
  * Opens a WebSocket group-chat session to `/ws` and dispatches orchestration
  * events. Returns a `dispose` function the caller should invoke on unmount.
  */
-export function openGroupChatStream(
-  request: GroupChatStreamRequest,
-  callbacks: GroupChatStreamCallbacks
-): () => void {
+export function openGroupChatStream(request: GroupChatStreamRequest, callbacks: GroupChatStreamCallbacks): () => void {
   let settled = false;
 
   const handle = openStudioSocket({

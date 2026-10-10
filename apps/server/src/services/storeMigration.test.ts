@@ -149,8 +149,8 @@ describe('services/storeMigration', () => {
     const fileAsDir = join(root, 'not-a-directory');
     writeFileSync(fileAsDir, 'x', 'utf-8');
 
-    expect(() =>
-      migrateLegacyStore({ sourceDir, targetDir: fileAsDir, overridden: false, log: silent }),
-    ).toThrow(/Could not migrate/);
+    expect(() => migrateLegacyStore({ sourceDir, targetDir: fileAsDir, overridden: false, log: silent })).toThrow(
+      /Could not migrate/,
+    );
   });
 });

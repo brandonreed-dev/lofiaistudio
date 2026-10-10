@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  TARGET_SAMPLE_RATE,
-  audioDataToBuffer,
-  classifyModelDir,
-  decodeWav,
-  encodeWav,
-  resampleTo,
-} from './wav.js';
+import { TARGET_SAMPLE_RATE, audioDataToBuffer, classifyModelDir, decodeWav, encodeWav, resampleTo } from './wav.js';
 
 describe('WAV encode/decode round-trip', () => {
   it('round-trips 16-bit mono samples', () => {

@@ -37,10 +37,7 @@ export interface MailboxActionOutcome {
  * The token is refreshed first: an action is often the first thing an account
  * does in hours, and a stale bearer token would look like a user error.
  */
-async function withSession<T>(
-  account: EmailAccountConfig,
-  run: (session: ImapSession) => Promise<T>
-): Promise<T> {
+async function withSession<T>(account: EmailAccountConfig, run: (session: ImapSession) => Promise<T>): Promise<T> {
   const { account: fresh } = await emailOAuthService.ensureFreshToken(account);
   const session = createImapSession(fresh, { timeoutMs: IMAP_SYNC_TIMEOUT_MS });
   try {
@@ -63,7 +60,7 @@ const NO_UID_WARNING = 'This message was stored without an IMAP id, so only the 
 export async function applyMessageFlags(
   account: EmailAccountConfig,
   message: ActionTarget,
-  change: { add?: string[]; remove?: string[] }
+  change: { add?: string[]; remove?: string[] },
 ): Promise<MailboxActionOutcome> {
   if (!message.providerUid) return { applied: false, warning: NO_UID_WARNING };
 
@@ -96,7 +93,7 @@ export async function applyMessageFlags(
 export async function moveMessageToFolder(
   account: EmailAccountConfig,
   message: ActionTarget,
-  destination: InboxFolder
+  destination: InboxFolder,
 ): Promise<MailboxActionOutcome & { destinationPath?: string }> {
   if (!message.providerUid) return { applied: false, warning: NO_UID_WARNING };
 
@@ -155,7 +152,7 @@ export interface AttachmentResult {
 export async function fetchMessageAttachment(
   account: EmailAccountConfig,
   message: ActionTarget,
-  index: number
+  index: number,
 ): Promise<AttachmentResult> {
   if (!message.providerUid) {
     return { warning: 'This message was stored without an IMAP id, so its attachments cannot be retrieved.' };

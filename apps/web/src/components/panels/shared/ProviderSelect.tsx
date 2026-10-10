@@ -27,13 +27,7 @@ interface ProviderSelectProps {
 }
 
 /** Controlled provider dropdown with a connectivity chip. */
-export function ProviderSelect({
-  modality,
-  value,
-  onChange,
-  label = 'Provider',
-  only,
-}: ProviderSelectProps) {
+export function ProviderSelect({ modality, value, onChange, label = 'Provider', only }: ProviderSelectProps) {
   // Server state: fetched and cached per modality by the query itself.
   const { data: providers = [], isLoading: providersLoading } = useProviders(modality);
 
@@ -65,7 +59,13 @@ export function ProviderSelect({
       </select>
       {active && (
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
-          <span className={active.connected ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'}>
+          <span
+            className={
+              active.connected
+                ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]'
+                : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'
+            }
+          >
             {active.connected ? 'Connected' : 'Offline'}
           </span>
           {active.endpoint}
@@ -88,8 +88,7 @@ export function usePanelProvider(modality: Modality) {
   const selectedModel = useModelStore((s) => s.selectedModel[modality]);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
 
-  const effectiveProvider =
-    selectedProvider ?? models.find((model) => model.id === selectedModel)?.runtime ?? null;
+  const effectiveProvider = selectedProvider ?? models.find((model) => model.id === selectedModel)?.runtime ?? null;
 
   const providerModels = useMemo(
     () => (effectiveProvider ? models.filter((model) => model.runtime === effectiveProvider) : []),

@@ -63,11 +63,13 @@ export interface StudioResponseInputItem {
   id?: string;
   type: string;
   role?: 'system' | 'user' | 'assistant';
-  content: string | Array<{
-    type: string;
-    text?: string;
-    imageUrl?: string;
-  }>;
+  content:
+    | string
+    | Array<{
+        type: string;
+        text?: string;
+        imageUrl?: string;
+      }>;
 }
 
 export interface StudioResponseOutputItem {
@@ -106,15 +108,19 @@ export interface StudioResponse {
 
 export interface StudioResponseRequest {
   model: string;
-  input: string | Array<{
-    type: string;
-    role?: 'system' | 'user' | 'assistant';
-    content: string | Array<{
-      type: string;
-      text?: string;
-      imageUrl?: string;
-    }>;
-  }>;
+  input:
+    | string
+    | Array<{
+        type: string;
+        role?: 'system' | 'user' | 'assistant';
+        content:
+          | string
+          | Array<{
+              type: string;
+              text?: string;
+              imageUrl?: string;
+            }>;
+      }>;
   stream?: boolean;
   tools?: any[];
   runtime?: RuntimeType;

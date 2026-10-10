@@ -17,7 +17,8 @@ import { z } from 'zod';
  * All schemas are loose: unknown keys are preserved (see `common.ts`).
  */
 
-export type CrudCollection = 'agents' | 'workflows' | 'skills' | 'tasks' | 'projects' | 'integrations' | 'webhooks' | 'users';
+export type CrudCollection =
+  'agents' | 'workflows' | 'skills' | 'tasks' | 'projects' | 'integrations' | 'webhooks' | 'users';
 
 /** Collections whose create payload is known to carry a name. */
 const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([

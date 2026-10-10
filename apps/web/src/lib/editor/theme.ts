@@ -70,7 +70,7 @@ const darkChrome = EditorView.theme(
   {
     '&': { backgroundColor: 'var(--bg-1)', color: 'var(--text-1)' },
   },
-  { dark: true }
+  { dark: true },
 );
 
 /** Palette tuned for the dark editor background. */
@@ -121,9 +121,5 @@ const lightHighlight = HighlightStyle.define([
 
 /** Full editor theme (chrome + syntax colours) for the given mode. */
 export function editorTheme(isDark: boolean): Extension {
-  return [
-    chrome,
-    isDark ? darkChrome : [],
-    syntaxHighlighting(isDark ? darkHighlight : lightHighlight),
-  ];
+  return [chrome, isDark ? darkChrome : [], syntaxHighlighting(isDark ? darkHighlight : lightHighlight)];
 }

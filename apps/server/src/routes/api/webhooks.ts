@@ -40,14 +40,11 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
       const webhook = webhooks.find((w) => w.token === req.params.token && w.enabled);
       if (!webhook) return fail(res, 'Webhook not found or disabled', 404);
 
-      const workflow = workflowRepository.list()
-        .find((entry) => entry.id === webhook.workflowId);
+      const workflow = workflowRepository.list().find((entry) => entry.id === webhook.workflowId);
       if (!workflow) return fail(res, `Workflow not found: ${webhook.workflowId}`, 404);
 
       // Fire-and-forget: run the workflow in the background
-      runWorkflow(workflow, 'task', req.body).catch((err) =>
-        log.error({ err }, 'Webhook run failed')
-      );
+      runWorkflow(workflow, 'task', req.body).catch((err) => log.error({ err }, 'Webhook run failed'));
 
       // Update last triggered timestamp
       webhookRepository.update(webhook.id, {

@@ -1,10 +1,10 @@
-import type { 
-  Model, 
-  RuntimeStatus, 
+import type {
+  Model,
+  RuntimeStatus,
   Modality,
   TextModel,
   TextGenerationParams,
-  ChatMessage 
+  ChatMessage,
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
 import { readLines } from './sse.js';
@@ -78,15 +78,15 @@ interface OllamaResponse {
 
 export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
   readonly type = 'ollama' as const;
-  
+
   constructor(endpoint: string = 'http://localhost:11434') {
     super(endpoint);
   }
-  
+
   getSupportedModalities(): Modality[] {
     return ['text'];
   }
-  
+
   /**
    * Stream newline-delimited JSON, accumulating one text field.
    *
@@ -99,7 +99,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
   private async consumeJsonLines(
     response: Response,
     pick: (data: OllamaResponse) => string | undefined,
-    onToken: (token: string) => void
+    onToken: (token: string) => void,
   ): Promise<string> {
     let fullContent = '';
     for await (const line of readLines(response)) {
@@ -131,12 +131,12 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     this._connected = false;
     return false;
   }
-  
+
   async disconnect(): Promise<void> {
     this._connected = false;
     this._models = [];
   }
-  
+
   async getStatus(): Promise<RuntimeStatus> {
     const models = await this.getModels();
     return {
@@ -146,16 +146,16 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       models,
     };
   }
-  
+
   async getModels(): Promise<Model[]> {
     try {
       const response = await fetch(`${this._endpoint}/api/tags`);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      
-      const data = await response.json() as { models: OllamaModel[] };
-      
+
+      const data = (await response.json()) as { models: OllamaModel[] };
+
       this._models = data.models.map((model): TextModel => ({
         id: model.name,
         name: model.name,
@@ -171,14 +171,14 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
           details: model.details,
         },
       }));
-      
+
       return this._models;
     } catch (error) {
       log.error({ err: error }, 'Failed to fetch Ollama models:');
       return [];
     }
   }
-  
+
   async loadModel(modelId: string): Promise<boolean> {
     try {
       // Ollama loads models on-demand, but we can pull if not present
@@ -187,14 +187,14 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: modelId, stream: false }),
       });
-      
+
       return response.ok;
     } catch (error) {
       log.error({ err: error }, 'Failed to load Ollama model:');
       return false;
     }
   }
-  
+
   async unloadModel(modelId: string): Promise<boolean> {
     try {
       const response = await fetch(`${this._endpoint}/api/unload`, {
@@ -202,23 +202,23 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: modelId }),
       });
-      
+
       return response.ok;
     } catch (error) {
       log.error({ err: error }, 'Failed to unload Ollama model:');
       return false;
     }
   }
-  
+
   async chat(
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     const request: OllamaChatRequest = {
       model: modelId,
-      messages: messages.map(m => ({
+      messages: messages.map((m) => ({
         role: m.role,
         content: m.content,
       })),
@@ -233,7 +233,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         stop: params.stop,
       },
     };
-    
+
     if (onToken) {
       // Streaming mode
       return await this.streamChat(request, onToken);
@@ -244,12 +244,12 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...request, stream: false }),
       });
-      
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
-      const data = await response.json() as OllamaResponse;
+
+      const data = (await response.json()) as OllamaResponse;
       return data.message?.content || '';
     }
   }
@@ -261,7 +261,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     modelId: string,
     messages: OllamaChatApiMessage[],
     params: TextGenerationParams,
-    tools?: unknown[]
+    tools?: unknown[],
   ): Promise<{ message: OllamaChatApiMessage }> {
     const body: Record<string, unknown> = {
       model: modelId,
@@ -304,29 +304,26 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     }
     return { message: data.message };
   }
-  
-  private async streamChat(
-    request: OllamaChatRequest,
-    onToken: (token: string) => void
-  ): Promise<string> {
+
+  private async streamChat(request: OllamaChatRequest, onToken: (token: string) => void): Promise<string> {
     const response = await fetch(`${this._endpoint}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-    
+
     return this.consumeJsonLines(response, (data) => data.message?.content, onToken);
   }
-  
+
   async complete(
     modelId: string,
     prompt: string,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     const request: OllamaGenerateRequest = {
       model: modelId,
@@ -342,7 +339,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         stop: params.stop,
       },
     };
-    
+
     if (onToken) {
       return await this.streamGenerate(request, onToken);
     } else {
@@ -351,30 +348,27 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...request, stream: false }),
       });
-      
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
-      const data = await response.json() as OllamaResponse;
+
+      const data = (await response.json()) as OllamaResponse;
       return data.response || '';
     }
   }
-  
-  private async streamGenerate(
-    request: OllamaGenerateRequest,
-    onToken: (token: string) => void
-  ): Promise<string> {
+
+  private async streamGenerate(request: OllamaGenerateRequest, onToken: (token: string) => void): Promise<string> {
     const response = await fetch(`${this._endpoint}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
-    
+
     return this.consumeJsonLines(response, (data) => data.response, onToken);
   }
 }

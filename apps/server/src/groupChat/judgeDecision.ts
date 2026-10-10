@@ -102,9 +102,7 @@ export function resolveJuryAgent(
   // Loose match (e.g. the model wrote "Design" for "Design Agent") — only
   // accepted when it is unambiguous.
   const loose = candidates.filter(
-    (a) =>
-      needle.length >= 3 &&
-      (a.name.toLowerCase().includes(needle) || needle.includes(a.name.toLowerCase())),
+    (a) => needle.length >= 3 && (a.name.toLowerCase().includes(needle) || needle.includes(a.name.toLowerCase())),
   );
   return loose.length === 1 ? loose[0]! : null;
 }
@@ -185,9 +183,7 @@ export function parseJudgeDirective(raw: string, ctx: JudgeDecisionContext): Jud
   const instruction = typeof data.instruction === 'string' ? data.instruction.trim() : '';
 
   // Accept `{action:'stop'}`, `{decision:'stop'}` and `{next:'stop'}` shortcuts.
-  const rawAction = [data.action, data.decision, data.next].find((v) => typeof v === 'string') as
-    | string
-    | undefined;
+  const rawAction = [data.action, data.decision, data.next].find((v) => typeof v === 'string') as string | undefined;
   if (STOP_WORDS.has(rawAction?.trim().toLowerCase() ?? '')) {
     return { action: 'stop', agentId: null, reason, instruction, parsed: true };
   }
@@ -223,7 +219,7 @@ export function buildJudgeDecisionPrompt(
     .join('\n');
 
   const lastSpeaker = ctx.lastSpeakerId
-    ? ctx.jury.find((a) => a.id === ctx.lastSpeakerId)?.name ?? ctx.lastSpeakerId
+    ? (ctx.jury.find((a) => a.id === ctx.lastSpeakerId)?.name ?? ctx.lastSpeakerId)
     : 'none';
   const remaining = Math.max(0, ctx.maxTurns - ctx.turnIndex);
 

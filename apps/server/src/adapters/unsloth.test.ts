@@ -64,51 +64,71 @@ describe('UnslothAdapter', () => {
   });
 
   it('connects through the OpenAI-compatible model list and maps every model kind', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/v1/models')) {
-        return jsonResponse({ data: [{ id: 'unsloth/Qwen3-4B-GGUF', object: 'model', owned_by: 'local' }] });
-      }
-      if (url.includes('/api/inference/images/status')) {
-        return jsonResponse({ loaded: true, repo_id: 'unsloth/Qwen-Image-2.1-GGUF', family: 'qwen_image' });
-      }
-      if (url.includes('/api/inference/video/status')) {
-        return jsonResponse({ loaded: true, repo_id: 'unsloth/MiniMax-H3-GGUF', family: 'minimax_h3' });
-      }
-      if (url.includes('/api/inference/audio/stt/status')) {
-        return jsonResponse({ available: true, loaded_model: 'whisper-large-v3' });
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/v1/models')) {
+          return jsonResponse({ data: [{ id: 'unsloth/Qwen3-4B-GGUF', object: 'model', owned_by: 'local' }] });
+        }
+        if (url.includes('/api/inference/images/status')) {
+          return jsonResponse({ loaded: true, repo_id: 'unsloth/Qwen-Image-2.1-GGUF', family: 'qwen_image' });
+        }
+        if (url.includes('/api/inference/video/status')) {
+          return jsonResponse({ loaded: true, repo_id: 'unsloth/MiniMax-H3-GGUF', family: 'minimax_h3' });
+        }
+        if (url.includes('/api/inference/audio/stt/status')) {
+          return jsonResponse({ available: true, loaded_model: 'whisper-large-v3' });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
 
     const adapter = new UnslothAdapter('http://localhost:8888');
     await expect(adapter.connect()).resolves.toBe(true);
 
     const models = await adapter.getModels();
-    expect(models).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'unsloth/Qwen3-4B-GGUF', modality: 'text', runtime: 'unsloth' }),
-      expect.objectContaining({ id: 'unsloth/Qwen-Image-2.1-GGUF', modality: 'image', name: 'Qwen-Image-2.1 (GGUF)' }),
-      expect.objectContaining({ id: 'unsloth/MiniMax-H3-GGUF', modality: 'video' }),
-      expect.objectContaining({ id: 'whisper-large-v3', modality: 'audio', type: 'stt', status: 'loaded' }),
-      expect.objectContaining({ id: 'default', modality: 'audio', type: 'tts' }),
-    ]));
+    expect(models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'unsloth/Qwen3-4B-GGUF', modality: 'text', runtime: 'unsloth' }),
+        expect.objectContaining({
+          id: 'unsloth/Qwen-Image-2.1-GGUF',
+          modality: 'image',
+          name: 'Qwen-Image-2.1 (GGUF)',
+        }),
+        expect.objectContaining({ id: 'unsloth/MiniMax-H3-GGUF', modality: 'video' }),
+        expect.objectContaining({ id: 'whisper-large-v3', modality: 'audio', type: 'stt', status: 'loaded' }),
+        expect.objectContaining({ id: 'default', modality: 'audio', type: 'tts' }),
+      ]),
+    );
   });
 
   it('routes /v1/models media tasks to STT/TTS audio models instead of text', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/v1/models')) {
-        return jsonResponse({ data: [
-          { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
-          { id: 'unsloth/Spark-TTS-0.5B', object: 'model', task: 'text-to-speech', loaded: true },
-          { id: 'qwen3-asr-0.6b', object: 'model', task: 'automatic-speech-recognition', loaded: false, quant: 'Q8_0' },
-          { id: 'unsloth/Qwen-Image-2.1-GGUF', object: 'model', task: 'text-to-image' },
-        ] });
-      }
-      if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
-      if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
-      throw new Error(`Unexpected fetch: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/v1/models')) {
+          return jsonResponse({
+            data: [
+              { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
+              { id: 'unsloth/Spark-TTS-0.5B', object: 'model', task: 'text-to-speech', loaded: true },
+              {
+                id: 'qwen3-asr-0.6b',
+                object: 'model',
+                task: 'automatic-speech-recognition',
+                loaded: false,
+                quant: 'Q8_0',
+              },
+              { id: 'unsloth/Qwen-Image-2.1-GGUF', object: 'model', task: 'text-to-image' },
+            ],
+          });
+        }
+        if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
+        if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
 
     const adapter = new UnslothAdapter('http://localhost:8888');
     await adapter.connect();
@@ -118,38 +138,65 @@ describe('UnslothAdapter', () => {
     expect(models.filter((m) => m.modality === 'text').map((m) => m.id)).toEqual(['unsloth/Qwen3-4B-GGUF']);
 
     // The downloaded STT/TTS models surface with readable names, not a synthesized default.
-    expect(models).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'qwen3-asr-0.6b', modality: 'audio', type: 'stt', status: 'unloaded', name: 'Qwen3-ASR 0.6B' }),
-      expect.objectContaining({ id: 'unsloth/Spark-TTS-0.5B', modality: 'audio', type: 'tts', status: 'loaded', name: 'Spark-TTS 0.5B' }),
-    ]));
+    expect(models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'qwen3-asr-0.6b',
+          modality: 'audio',
+          type: 'stt',
+          status: 'unloaded',
+          name: 'Qwen3-ASR 0.6B',
+        }),
+        expect.objectContaining({
+          id: 'unsloth/Spark-TTS-0.5B',
+          modality: 'audio',
+          type: 'tts',
+          status: 'loaded',
+          name: 'Spark-TTS 0.5B',
+        }),
+      ]),
+    );
     expect(models.some((m) => m.modality === 'audio' && m.id === 'default')).toBe(false);
   });
 
   it('surfaces downloaded video models from /v1/models even when none is loaded', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/v1/models')) {
-        return jsonResponse({ data: [
-          { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
-          { id: 'unsloth/Wan2.2-T2V-A14B-GGUF', object: 'model', task: 'text-to-video', loaded: false, quant: 'Q8_0' },
-        ] });
-      }
-      if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
-      if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
-      if (url.includes('/api/inference/audio/stt/status')) {
-        return jsonResponse({ available: true, loaded_model: null, default_model: 'whisper-large-v3' });
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/v1/models')) {
+          return jsonResponse({
+            data: [
+              { id: 'unsloth/Qwen3-4B-GGUF', object: 'model' },
+              {
+                id: 'unsloth/Wan2.2-T2V-A14B-GGUF',
+                object: 'model',
+                task: 'text-to-video',
+                loaded: false,
+                quant: 'Q8_0',
+              },
+            ],
+          });
+        }
+        if (url.includes('/api/inference/images/status')) return jsonResponse({ loaded: false });
+        if (url.includes('/api/inference/video/status')) return jsonResponse({ loaded: false });
+        if (url.includes('/api/inference/audio/stt/status')) {
+          return jsonResponse({ available: true, loaded_model: null, default_model: 'whisper-large-v3' });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
 
     const adapter = new UnslothAdapter('http://localhost:8888');
     await adapter.connect();
     const models = await adapter.getModels();
 
     // A downloaded-but-unloaded video model is reported (status 'unloaded')...
-    expect(models).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'unsloth/Wan2.2-T2V-A14B-GGUF', modality: 'video', status: 'unloaded' }),
-    ]));
+    expect(models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'unsloth/Wan2.2-T2V-A14B-GGUF', modality: 'video', status: 'unloaded' }),
+      ]),
+    );
     // ...and never leaks into the text list.
     expect(models.filter((m) => m.modality === 'text').map((m) => m.id)).toEqual(['unsloth/Qwen3-4B-GGUF']);
   });
@@ -167,7 +214,12 @@ describe('UnslothAdapter', () => {
   });
 
   it('reports offline without throwing when the server is unreachable', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('ECONNREFUSED');
+      }),
+    );
 
     const adapter = new UnslothAdapter();
     await expect(adapter.connect()).resolves.toBe(false);
@@ -212,11 +264,14 @@ describe('UnslothAdapter', () => {
   });
 
   it('returns the message content for a non-streaming completion', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      expect(body.stream).toBe(false);
-      return jsonResponse({ choices: [{ message: { content: 'done' } }] });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        expect(body.stream).toBe(false);
+        return jsonResponse({ choices: [{ message: { content: 'done' } }] });
+      }),
+    );
 
     const adapter = new UnslothAdapter();
     await expect(adapter.complete('qwen-local', 'prompt', {})).resolves.toBe('done');
@@ -271,35 +326,41 @@ describe('UnslothAdapter', () => {
   });
 
   it('refuses to generate when the selected diffusion model is not the resident one', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/v1/models')) return jsonResponse({ data: [] });
-      if (url.includes('/api/inference/images/status')) {
-        return jsonResponse({ loaded: true, repo_id: 'unsloth/Other-Model' });
-      }
-      const empty = emptyStatusRoutes(url);
-      if (empty) return empty;
-      throw new Error(`Unexpected fetch: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/v1/models')) return jsonResponse({ data: [] });
+        if (url.includes('/api/inference/images/status')) {
+          return jsonResponse({ loaded: true, repo_id: 'unsloth/Other-Model' });
+        }
+        const empty = emptyStatusRoutes(url);
+        if (empty) return empty;
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
 
     const adapter = new UnslothAdapter();
-    await expect(
-      adapter.textToImage('unsloth/Qwen-Image-2.1-GGUF', 'a cat', null, {}),
-    ).rejects.toThrow(/has unsloth\/Other-Model loaded/);
+    await expect(adapter.textToImage('unsloth/Qwen-Image-2.1-GGUF', 'a cat', null, {})).rejects.toThrow(
+      /has unsloth\/Other-Model loaded/,
+    );
   });
 
   it('synthesizes speech into the Studio outputs directory', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.endsWith('/v1/audio/speech')) {
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-        expect(body).toMatchObject({ input: 'hello', response_format: 'wav' });
-        // 'default' means "whatever the app has resident" — no model field.
-        expect(body.model).toBeUndefined();
-        return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/v1/audio/speech')) {
+          const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          expect(body).toMatchObject({ input: 'hello', response_format: 'wav' });
+          // 'default' means "whatever the app has resident" — no model field.
+          expect(body.model).toBeUndefined();
+          return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
 
     const adapter = new UnslothAdapter();
     const result = await adapter.synthesize('default', 'hello', {});

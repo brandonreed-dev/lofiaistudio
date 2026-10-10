@@ -5,8 +5,7 @@ import { Search, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { pathForView } from '@/routes/routePaths';
 
-export 
-function CommandPalette() {
+export function CommandPalette() {
   const { commandOpen, setCommandOpen, openDrawer } = useOrchestrationStore();
   const { data: workflows = [] } = useCollection('workflows');
   const navigate = useNavigate();
@@ -32,11 +31,23 @@ function CommandPalette() {
 
   return (
     <div className="fixed inset-0 z-[80] bg-black/55" onClick={() => setCommandOpen(false)}>
-      <div className="fixed left-1/2 top-[12vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]" onClick={(event) => event.stopPropagation()}>
+      <div
+        className="fixed left-1/2 top-[12vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="flex items-center gap-2.5 border-b border-[var(--border-c)] p-3">
           <Search className="h-4 w-4 text-[var(--text-2)]" />
-          <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search commands..." className="flex-1 border-0 bg-transparent text-[var(--text-0)] outline-none" />
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => setCommandOpen(false)}>
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search commands..."
+            className="flex-1 border-0 bg-transparent text-[var(--text-0)] outline-none"
+          />
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            onClick={() => setCommandOpen(false)}
+          >
             <X />
           </button>
         </div>

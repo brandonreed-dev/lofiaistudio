@@ -161,7 +161,7 @@ describe('ImapWatcher', () => {
       () =>
         new Promise<{ errors: string[] }>((resolve) => {
           release = () => resolve({ errors: [] });
-        })
+        }),
     );
     const client = new FakeClient();
     const watcher = new ImapWatcher(host, { createClient: () => client, debounceMs: 100 });
@@ -256,7 +256,10 @@ describe('ImapWatcher', () => {
 
     // Signing in again re-arms the same watch instead of leaving it dead.
     host.getAccount.mockReturnValue(account());
-    host.ensureFreshToken.mockImplementation(async (value: EmailAccountConfig) => ({ account: value, refreshed: false }));
+    host.ensureFreshToken.mockImplementation(async (value: EmailAccountConfig) => ({
+      account: value,
+      refreshed: false,
+    }));
     watcher.watch('acc-1');
     await settle();
 

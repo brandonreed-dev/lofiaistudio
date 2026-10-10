@@ -108,7 +108,7 @@ function renderLayout() {
         children: [{ index: true, element: <div>child</div>, handle: { view: 'dashboard' } }],
       },
     ],
-    { initialEntries: ['/'] }
+    { initialEntries: ['/'] },
   );
   return render(<RouterProvider router={router} />);
 }

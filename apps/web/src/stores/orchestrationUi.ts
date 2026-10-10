@@ -5,15 +5,7 @@
  * of the data/CRUD code. A future two-store split can build on this boundary.
  */
 
-export type DrawerKind =
-  | 'agent'
-  | 'workflow'
-  | 'skill'
-  | 'task'
-  | 'project'
-  | 'integration'
-  | 'quick-create'
-  | null;
+export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'task' | 'project' | 'integration' | 'quick-create' | null;
 
 export interface Toast {
   id: string;
@@ -43,9 +35,7 @@ export interface OrchestrationUiDeps {
 
 type SetState<T> = (partial: Partial<T> | ((state: T) => Partial<T>)) => void;
 
-export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
-  deps: OrchestrationUiDeps
-) {
+export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(deps: OrchestrationUiDeps) {
   return (set: SetState<TStore>): OrchestrationUiSlice => ({
     drawerKind: null,
     drawerEntityId: null,
@@ -62,13 +52,16 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
 
     pushToast: (message) => {
       const id = crypto.randomUUID();
-      set((state) => ({ toasts: [...state.toasts, { id, message }] } as Partial<TStore>));
+      set((state) => ({ toasts: [...state.toasts, { id, message }] }) as Partial<TStore>);
       deps.scheduleToastDismiss(id);
     },
 
     dismissToast: (id) =>
-      set((state) => ({
-        toasts: state.toasts.filter((toast) => toast.id !== id),
-      } as Partial<TStore>)),
+      set(
+        (state) =>
+          ({
+            toasts: state.toasts.filter((toast) => toast.id !== id),
+          }) as Partial<TStore>,
+      ),
   });
 }

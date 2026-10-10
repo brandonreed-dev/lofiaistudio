@@ -8,13 +8,7 @@ import type { ModelStatus } from './models.js';
 /** Where model weights come from (download source). */
 export type ModelSource = 'huggingface' | 'ollama-registry';
 
-export type DownloadStatus =
-  | 'queued'
-  | 'downloading'
-  | 'paused'
-  | 'completed'
-  | 'error'
-  | 'cancelled';
+export type DownloadStatus = 'queued' | 'downloading' | 'paused' | 'completed' | 'error' | 'cancelled';
 
 /** A downloadable weight file inside a catalog repo. */
 export interface CatalogFile {

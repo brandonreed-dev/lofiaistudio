@@ -15,18 +15,17 @@ export interface SavedConfigsSlice<TConfig extends SavedConfigBase> {
   deleteConfig: (id: string) => void;
 }
 
-export function createSavedConfigsSlice<TStore extends object, TConfig extends SavedConfigBase>(
-  options: { storageKey: string; /** Newest entries first (default false = append). */ prepend?: boolean }
-): SliceCreator<TStore, SavedConfigsSlice<TConfig>> {
+export function createSavedConfigsSlice<TStore extends object, TConfig extends SavedConfigBase>(options: {
+  storageKey: string;
+  /** Newest entries first (default false = append). */ prepend?: boolean;
+}): SliceCreator<TStore, SavedConfigsSlice<TConfig>> {
   const implementation: SliceImplementation<SavedConfigsSlice<TConfig>> = (set, get) => ({
     savedConfigs: readJsonStorage<TConfig[]>(options.storageKey, []),
 
     addSavedConfig: (config) => {
       const created = { ...config, id: crypto.randomUUID(), createdAt: new Date().toISOString() } as TConfig;
       set((state) => ({
-        savedConfigs: options.prepend
-          ? [created, ...state.savedConfigs]
-          : [...state.savedConfigs, created],
+        savedConfigs: options.prepend ? [created, ...state.savedConfigs] : [...state.savedConfigs, created],
       }));
       writeJsonStorage(options.storageKey, get().savedConfigs);
       return created;

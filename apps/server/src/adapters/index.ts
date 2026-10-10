@@ -1,5 +1,13 @@
 export { BaseRuntimeAdapter } from './base.js';
-export type { RuntimeAdapter, TextAdapter, ImageAdapter, SttAdapter, TtsAdapter, VideoAdapter, Model3DAdapter } from './base.js';
+export type {
+  RuntimeAdapter,
+  TextAdapter,
+  ImageAdapter,
+  SttAdapter,
+  TtsAdapter,
+  VideoAdapter,
+  Model3DAdapter,
+} from './base.js';
 export { OllamaAdapter } from './ollama.js';
 export { ComfyUIAdapter } from './comfyui.js';
 export { UnslothAdapter } from './unsloth.js';
@@ -24,17 +32,17 @@ const log = createLogger('adapters');
 // Adapter registry - manages all runtime adapters
 export class AdapterRegistry {
   private adapters: Map<RuntimeType, RuntimeAdapter> = new Map();
-  
+
   // Register an adapter
   register(adapter: RuntimeAdapter): void {
     this.adapters.set(adapter.type, adapter);
   }
-  
+
   // Get an adapter by type
   get<T extends RuntimeAdapter>(type: RuntimeType): T | undefined {
     return this.adapters.get(type) as T | undefined;
   }
-  
+
   // Get all registered adapters
   getAll(): RuntimeAdapter[] {
     return Array.from(this.adapters.values());
@@ -42,7 +50,7 @@ export class AdapterRegistry {
 
   async findModel(
     modelId: string,
-    runtime?: RuntimeType
+    runtime?: RuntimeType,
   ): Promise<{ adapter: RuntimeAdapter; model: Model } | undefined> {
     if (runtime) {
       const adapter = this.get(runtime);
@@ -82,11 +90,11 @@ export class AdapterRegistry {
       return false;
     }
   }
-  
+
   // Connect to all adapters and return their statuses
   async connectAll(): Promise<RuntimeStatus[]> {
     const statuses: RuntimeStatus[] = [];
-    
+
     for (const adapter of this.adapters.values()) {
       try {
         await adapter.connect();
@@ -102,14 +110,14 @@ export class AdapterRegistry {
         });
       }
     }
-    
+
     return statuses;
   }
-  
+
   // Get status of all adapters
   async getStatuses(): Promise<RuntimeStatus[]> {
     const statuses: RuntimeStatus[] = [];
-    
+
     for (const adapter of this.adapters.values()) {
       try {
         const status = await adapter.getStatus();
@@ -124,7 +132,7 @@ export class AdapterRegistry {
         });
       }
     }
-    
+
     return statuses;
   }
 }
@@ -156,10 +164,10 @@ export function createAdapterRegistry(config: {
 
   // Register Ollama adapter (Text)
   registry.register(new OllamaAdapter(config.ollamaEndpoint));
-  
+
   // Register ComfyUI adapter (Image)
   registry.register(new ComfyUIAdapter(config.comfyuiEndpoint));
-  
+
   // Register Qwen3 adapters (Audio)
   registry.register(new Qwen3ASRAdapter(config.qwen3AudioEndpoint));
 
@@ -169,6 +177,6 @@ export function createAdapterRegistry(config: {
   // (text/image/video/audio), so it should only win when explicitly selected
   // as the provider — existing local-first ordering stays untouched.
   registry.register(new UnslothAdapter(config.unslothEndpoint, config.unslothApiKey));
-  
+
   return registry;
 }

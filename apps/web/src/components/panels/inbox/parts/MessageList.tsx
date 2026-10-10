@@ -29,7 +29,7 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
   }, [selectedAccountId, folder, loadMessages]);
 
   const visible = useMemo(() => {
-    const loaded = selectedAccountId ? messages[selectedAccountId] ?? [] : messages['all'] ?? [];
+    const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
     return filterMessages(loaded, searchQuery);
   }, [messages, searchQuery, selectedAccountId]);
 
@@ -61,11 +61,17 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
                 className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${selectedMessageId === message.id ? ' bg-[var(--bg-2)]' : ''}${!message.read ? ' font-semibold' : ''}`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
-                  <span data-testid="provider-dot" className="w-2 h-2 rounded-full" style={{ background: meta.color }} />
+                  <span
+                    data-testid="provider-dot"
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: meta.color }}
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13.5px] font-semibold">{message.from}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">{message.subject}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                    {message.subject}
+                  </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
                     {message.snippet ?? message.body}
                     <span className="float-right text-[10px] text-[var(--text-3)]">
@@ -75,7 +81,10 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
                   {tags.length > 0 && (
                     <div className="mt-1">
                       {tags.map((tag) => (
-                        <span key={tag} className="inline-flex h-4 items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-1.5 text-[10px] font-semibold text-[var(--blue)]">
+                        <span
+                          key={tag}
+                          className="inline-flex h-4 items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-1.5 text-[10px] font-semibold text-[var(--blue)]"
+                        >
                           {tag}
                         </span>
                       ))}

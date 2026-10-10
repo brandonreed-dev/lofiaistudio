@@ -54,16 +54,27 @@ export interface Model3DPresetConfig {
 }
 
 export const MODEL3D_PRESET_CONFIGS: Model3DPresetConfig[] = [
-  { id: 'quality', name: 'High Quality', label: 'Quality', params: { steps: 40, cfgScale: 8, textureResolution: 2048 } },
+  {
+    id: 'quality',
+    name: 'High Quality',
+    label: 'Quality',
+    params: { steps: 40, cfgScale: 8, textureResolution: 2048 },
+  },
   { id: 'fast', name: 'Fast Draft', label: 'Fast', params: { steps: 15, cfgScale: 6, textureResolution: 512 } },
-  { id: 'balanced', name: 'Balanced', label: 'Balanced', params: { steps: 25, cfgScale: 7.5, textureResolution: 1024 } },
+  {
+    id: 'balanced',
+    name: 'Balanced',
+    label: 'Balanced',
+    params: { steps: 25, cfgScale: 7.5, textureResolution: 1024 },
+  },
 ];
 
 /** @legacy alias re-exported from shared */
 export type Model3DDensity = 'compact' | 'comfortable' | 'spacious';
 
 interface Model3DState
-  extends ComfyWorkflowSlice,
+  extends
+    ComfyWorkflowSlice,
     GalleryDisplaySlice<'grid' | 'single'>,
     StarredSlice,
     SavedConfigsSlice<SavedModel3DConfig> {
@@ -91,7 +102,6 @@ interface Model3DState
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
 
-
   // Generated models
   models: GeneratedModel3D[];
   addModels: (models: GeneratedModel3D[]) => void;
@@ -114,7 +124,7 @@ interface Model3DState
     prompt: string,
     negativePrompt: string,
     mode: 'text-to-3d' | 'image-to-3d',
-    params: Model3DGenerationParams
+    params: Model3DGenerationParams,
   ) => void;
   loadConfigIntoGenerator: (config: SavedModel3DConfig) => void;
 }
@@ -122,9 +132,10 @@ interface Model3DState
 export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   // Parameters
   params: { ...DEFAULT_3D_PARAMS },
-  setParams: (newParams) => set((state) => ({
-    params: { ...state.params, ...newParams }
-  })),
+  setParams: (newParams) =>
+    set((state) => ({
+      params: { ...state.params, ...newParams },
+    })),
 
   // Prompts
   prompt: '',
@@ -148,26 +159,29 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
 
   // Generated models
   models: [],
-  addModels: (newModels) => set((state) => ({
-    models: [...newModels, ...state.models]
-  })),
-  addExternalModel: (url, name) => set((state) => {
-    const existing = state.models.find((m) => m.url === url);
-    if (existing) return { selectedModel: existing };
-    const entry: GeneratedModel3D = {
-      id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      url,
-      prompt: name,
-      params: { format: formatFromFilename(name) },
-      modelId: 'storage',
-      timestamp: new Date(),
-    };
-    return { models: [entry, ...state.models], selectedModel: entry };
-  }),
-  removeModel: (id) => set((state) => ({
-    models: state.models.filter((m) => m.id !== id),
-    selectedModel: state.selectedModel?.id === id ? null : state.selectedModel,
-  })),
+  addModels: (newModels) =>
+    set((state) => ({
+      models: [...newModels, ...state.models],
+    })),
+  addExternalModel: (url, name) =>
+    set((state) => {
+      const existing = state.models.find((m) => m.url === url);
+      if (existing) return { selectedModel: existing };
+      const entry: GeneratedModel3D = {
+        id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        url,
+        prompt: name,
+        params: { format: formatFromFilename(name) },
+        modelId: 'storage',
+        timestamp: new Date(),
+      };
+      return { models: [entry, ...state.models], selectedModel: entry };
+    }),
+  removeModel: (id) =>
+    set((state) => ({
+      models: state.models.filter((m) => m.id !== id),
+      selectedModel: state.selectedModel?.id === id ? null : state.selectedModel,
+    })),
   clearModels: () => set({ models: [], selectedModel: null }),
 
   // Selected model

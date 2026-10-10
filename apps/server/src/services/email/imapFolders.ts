@@ -121,7 +121,7 @@ export interface SyncFolderLimits {
  */
 export function planSyncFolders(
   mailboxes: Array<string | ImapMailboxRef>,
-  limits: SyncFolderLimits = {}
+  limits: SyncFolderLimits = {},
 ): SyncFolderTarget[] {
   const refs = mailboxes.map((mailbox) => (typeof mailbox === 'string' ? { path: mailbox } : mailbox));
   const inboxLimit = limits.inbox ?? DEFAULT_INBOX_LIMIT;
@@ -136,7 +136,7 @@ export function planSyncFolders(
       (candidate) =>
         candidate.path.toUpperCase() !== INBOX_PATH &&
         !isMirrorMailbox(candidate) &&
-        folderForMailbox(candidate) === folder
+        folderForMailbox(candidate) === folder,
     );
     if (!mailbox) continue;
     taken.add(folder);
@@ -152,17 +152,12 @@ export function planSyncFolders(
  * Returns `undefined` for `starred`, which has no mailbox on most servers — the
  * flag is written on the message wherever it already lives.
  */
-export function preferredPathFor(
-  folder: InboxFolder,
-  mailboxes: Array<string | ImapMailboxRef>
-): string | undefined {
+export function preferredPathFor(folder: InboxFolder, mailboxes: Array<string | ImapMailboxRef>): string | undefined {
   const refs = mailboxes.map((mailbox) => (typeof mailbox === 'string' ? { path: mailbox } : mailbox));
   if (folder === 'inbox') return INBOX_PATH;
   if (folder === 'starred') return refs.find((mailbox) => folderForMailbox(mailbox) === 'starred')?.path;
   return refs.find(
     (mailbox) =>
-      mailbox.path.toUpperCase() !== INBOX_PATH &&
-      !isMirrorMailbox(mailbox) &&
-      folderForMailbox(mailbox) === folder
+      mailbox.path.toUpperCase() !== INBOX_PATH && !isMirrorMailbox(mailbox) && folderForMailbox(mailbox) === folder,
   )?.path;
 }

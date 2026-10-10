@@ -22,7 +22,7 @@ export async function downloadImage(url: string, filename: string): Promise<void
 /** Downloads a set of images sequentially; optional toast when done. */
 export async function batchDownloadImages(
   images: GeneratedImage[],
-  pushToast?: (message: string) => void
+  pushToast?: (message: string) => void,
 ): Promise<void> {
   if (images.length === 0) return;
   for (const img of images) {
@@ -35,7 +35,7 @@ export async function batchDownloadImages(
 export function exportImageMetadata(
   images: GeneratedImage[],
   getTags: (id: string) => string[],
-  isStarred: (id: string) => boolean
+  isStarred: (id: string) => boolean,
 ): void {
   if (images.length === 0) return;
   const metadata = images.map((img) => ({

@@ -72,7 +72,10 @@ export function SystemHealthPanel() {
           <button
             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-xs"
             title="Refresh"
-            onClick={(e) => { e.stopPropagation(); fetchStatus(); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              fetchStatus();
+            }}
           >
             &#x21bb;
           </button>
@@ -92,9 +95,7 @@ export function SystemHealthPanel() {
           </div>
           {/* Runtime list */}
           {runtimes.length === 0 && (
-            <div className="py-1 text-[11px] text-[var(--text-3)]">
-              No runtimes discovered.
-            </div>
+            <div className="py-1 text-[11px] text-[var(--text-3)]">No runtimes discovered.</div>
           )}
           <div className="flex flex-col gap-1">
             {runtimes.map((rt) => (
@@ -106,9 +107,7 @@ export function SystemHealthPanel() {
                 }}
               >
                 <RuntimeStatusDot connected={rt.connected} />
-                <span className="min-w-0 flex-1 font-medium">
-                  {RUNTIME_LABELS[rt.type] ?? rt.type}
-                </span>
+                <span className="min-w-0 flex-1 font-medium">{RUNTIME_LABELS[rt.type] ?? rt.type}</span>
                 <span className="whitespace-nowrap text-[10px] text-[var(--text-3)]">
                   {rt.models?.length ?? 0} models
                 </span>

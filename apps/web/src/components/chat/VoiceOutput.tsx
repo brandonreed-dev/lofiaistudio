@@ -36,14 +36,14 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
       const audio = new Audio(result.audioFile);
       audioRef.current = audio;
       audio.onended = () => {
-          setIsPlaying(false);
-          audioRef.current = null;
-        };
+        setIsPlaying(false);
+        audioRef.current = null;
+      };
       audio.onerror = () => {
-          setIsPlaying(false);
-          audioRef.current = null;
-          setError('Failed to play audio');
-        };
+        setIsPlaying(false);
+        audioRef.current = null;
+        setError('Failed to play audio');
+      };
       audio.play();
       setIsPlaying(true);
     } catch (err) {
@@ -63,19 +63,9 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
         disabled={disabled || isLoading || !text.trim()}
         title={isPlaying ? 'Stop' : 'Read aloud'}
       >
-        {isLoading ? (
-          <Loader2 size={12} className="spin" />
-        ) : isPlaying ? (
-          <VolumeX size={12} />
-        ) : (
-          <Volume2 size={12} />
-        )}
+        {isLoading ? <Loader2 size={12} className="spin" /> : isPlaying ? <VolumeX size={12} /> : <Volume2 size={12} />}
       </button>
-      {error && (
-        <span className="max-w-[150px] truncate text-[10px] text-[var(--red,#e74c3c)]">
-          {error}
-        </span>
-      )}
+      {error && <span className="max-w-[150px] truncate text-[10px] text-[var(--red,#e74c3c)]">{error}</span>}
     </div>
   );
 }

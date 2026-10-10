@@ -44,13 +44,11 @@ export interface CloudModelListResult {
 export async function listCloudModels(
   registry: CloudAdapterRegistry,
   provider: CloudProvider,
-  modality: Modality
+  modality: Modality,
 ): Promise<CloudModelListResult> {
   const adapter = registry.get(provider);
   if (!adapter) {
-    throw new Error(
-      `Cloud provider "${provider}" is not configured — add an API key in the Integrations panel.`
-    );
+    throw new Error(`Cloud provider "${provider}" is not configured — add an API key in the Integrations panel.`);
   }
   if (!adapter.supportedModalities.includes(modality)) {
     throw new Error(`Cloud provider "${provider}" does not support ${modality}.`);

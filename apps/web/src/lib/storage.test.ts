@@ -12,6 +12,16 @@ describe('storage helpers', () => {
     writeJsonStorage('key', { value: 1 }, { setItem });
     expect(setItem).toHaveBeenCalledWith('key', '{"value":1}');
 
-    expect(() => writeJsonStorage('key', { value: 1 }, { setItem: () => { throw new Error('quota'); } })).not.toThrow();
+    expect(() =>
+      writeJsonStorage(
+        'key',
+        { value: 1 },
+        {
+          setItem: () => {
+            throw new Error('quota');
+          },
+        },
+      ),
+    ).not.toThrow();
   });
 });

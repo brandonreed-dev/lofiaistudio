@@ -4,7 +4,13 @@
 
 import type { Modality, ExecutionMode, CloudProvider } from './modality.js';
 import type { ChatMessage } from './chat.js';
-import type { TextGenerationParams, ImageGenerationParams, VideoGenerationParams, AudioParams, Model3DGenerationParams } from './params.js';
+import type {
+  TextGenerationParams,
+  ImageGenerationParams,
+  VideoGenerationParams,
+  AudioParams,
+  Model3DGenerationParams,
+} from './params.js';
 
 export type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 

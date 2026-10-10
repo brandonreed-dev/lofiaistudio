@@ -46,7 +46,7 @@ export function decodeWav(buffer: Buffer): DecodedAudio {
 
   const samples = new Float32Array(Math.floor(dataLength / (bitsPerSample / 8) / channels) * channels);
   let write = 0;
-  for (let i = 0; i < dataLength; ) {
+  for (let i = 0; i < dataLength;) {
     for (let ch = 0; ch < channels && i < dataLength; ch += 1) {
       let value = 0;
       if (audioFormat === 3 && bitsPerSample === 32) {
@@ -149,12 +149,18 @@ export function audioDataToBuffer(audioData: string): Buffer {
 export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined {
   try {
     const config = JSON.parse(configJson) as Record<string, unknown>;
-    const architectures = Array.isArray(config.architectures)
-      ? (config.architectures as string[]).join(' ')
-      : '';
+    const architectures = Array.isArray(config.architectures) ? (config.architectures as string[]).join(' ') : '';
     const haystack = `${architectures} ${String(config.model_type ?? '')}`.toLowerCase();
     if (haystack.includes('whisper') || haystack.includes('moonshine') || haystack.includes('wav2vec')) return 'stt';
-    if (haystack.includes('kokoro') || haystack.includes('vits') || haystack.includes('speecht5') || haystack.includes('supertonic') || haystack.includes('text-to-audio') || haystack.includes('musicgen')) return 'tts';
+    if (
+      haystack.includes('kokoro') ||
+      haystack.includes('vits') ||
+      haystack.includes('speecht5') ||
+      haystack.includes('supertonic') ||
+      haystack.includes('text-to-audio') ||
+      haystack.includes('musicgen')
+    )
+      return 'tts';
     return undefined;
   } catch {
     return undefined;

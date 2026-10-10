@@ -130,7 +130,9 @@ describe('request schemas', () => {
       for (const field of ['file', 'audio', 'audioData'] as const) {
         expect(legacySttRequestSchema.safeParse({ [field]: 'AAAA' }).success).toBe(true);
       }
-      expect(legacySttRequestSchema.safeParse({ model: 'qwen3-asr', audio: 'AAAA', language: 'en' }).success).toBe(true);
+      expect(legacySttRequestSchema.safeParse({ model: 'qwen3-asr', audio: 'AAAA', language: 'en' }).success).toBe(
+        true,
+      );
       expect(legacyTtsRequestSchema.safeParse({ text: 'hi', modelId: 'm', speed: 1.2 }).success).toBe(true);
       expect(legacyTtsRequestSchema.safeParse({ model: 'm' }).success).toBe(false);
     });

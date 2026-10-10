@@ -56,20 +56,28 @@ export interface PresetConfig {
 }
 
 export const PRESET_CONFIGS: PresetConfig[] = [
-  { id: 'sdxl-quality', name: 'SDXL Quality', label: 'Quality', params: { steps: 28, cfgScale: 7.5, sampler: 'dpmpp_2m', scheduler: 'karras', batchSize: 1 } },
-  { id: 'fast-draft', name: 'Fast Draft', label: 'Fast', params: { steps: 12, cfgScale: 6, sampler: 'euler', scheduler: 'normal', batchSize: 1 } },
-  { id: 'anime-style', name: 'Anime Style', label: 'Anime', params: { steps: 22, cfgScale: 7, sampler: 'dpmpp_2m_sde', scheduler: 'karras', batchSize: 1 } },
+  {
+    id: 'sdxl-quality',
+    name: 'SDXL Quality',
+    label: 'Quality',
+    params: { steps: 28, cfgScale: 7.5, sampler: 'dpmpp_2m', scheduler: 'karras', batchSize: 1 },
+  },
+  {
+    id: 'fast-draft',
+    name: 'Fast Draft',
+    label: 'Fast',
+    params: { steps: 12, cfgScale: 6, sampler: 'euler', scheduler: 'normal', batchSize: 1 },
+  },
+  {
+    id: 'anime-style',
+    name: 'Anime Style',
+    label: 'Anime',
+    params: { steps: 22, cfgScale: 7, sampler: 'dpmpp_2m_sde', scheduler: 'karras', batchSize: 1 },
+  },
 ];
 
 export type ImageSortOption =
-  | 'newest'
-  | 'oldest'
-  | 'seed-asc'
-  | 'seed-desc'
-  | 'resolution-asc'
-  | 'resolution-desc'
-  | 'steps-asc'
-  | 'steps-desc';
+  'newest' | 'oldest' | 'seed-asc' | 'seed-desc' | 'resolution-asc' | 'resolution-desc' | 'steps-asc' | 'steps-desc';
 
 /** @legacy alias kept for existing panel imports */
 export type SortOption = ImageSortOption;
@@ -78,7 +86,8 @@ export type SortOption = ImageSortOption;
 export type Density = 'compact' | 'comfortable' | 'spacious';
 
 interface ImageState
-  extends ComfyWorkflowSlice,
+  extends
+    ComfyWorkflowSlice,
     GalleryDisplaySlice<'grid' | 'single'>,
     SortFilterSlice<ImageSortOption>,
     StarredSlice,
@@ -133,7 +142,7 @@ interface ImageState
     prompt: string,
     negativePrompt: string,
     params: ImageGenerationParams,
-    description?: string
+    description?: string,
   ) => void;
   loadConfigIntoGenerator: (config: SavedImageConfig) => void;
 
@@ -141,17 +150,29 @@ interface ImageState
   workflowOverrides: Record<string, unknown>;
   setWorkflowOverrides: (overrides: Record<string, unknown>) => void;
   resetWorkflowOverrides: () => void;
-  workflowPresets: { id: string; name: string; workflowId: string; params: Partial<ImageGenerationParams>; overrides: Record<string, unknown> }[];
-  addWorkflowPreset: (preset: { name: string; workflowId: string; params: Partial<ImageGenerationParams>; overrides: Record<string, unknown> }) => void;
+  workflowPresets: {
+    id: string;
+    name: string;
+    workflowId: string;
+    params: Partial<ImageGenerationParams>;
+    overrides: Record<string, unknown>;
+  }[];
+  addWorkflowPreset: (preset: {
+    name: string;
+    workflowId: string;
+    params: Partial<ImageGenerationParams>;
+    overrides: Record<string, unknown>;
+  }) => void;
   deleteWorkflowPreset: (id: string) => void;
 }
 
 export const useImageStore = create<ImageState>()((set, get, api) => ({
   // Parameters
   params: DEFAULT_IMAGE_PARAMS,
-  setParams: (newParams) => set((state) => ({
-    params: { ...state.params, ...newParams }
-  })),
+  setParams: (newParams) =>
+    set((state) => ({
+      params: { ...state.params, ...newParams },
+    })),
 
   // Prompts
   prompt: '',
@@ -171,26 +192,28 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
 
   // Generated images
   images: [],
-  addImages: (newImages) => set((state) => ({
-    images: [...newImages, ...state.images]
-  })),
-  addExternalImage: (url, name) => set((state) => {
-    const existing = state.images.find((m) => m.url === url);
-    if (existing) return { selectedImage: existing, selectedHistoryImage: existing };
-    const entry: GeneratedImage = {
-      id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      url,
-      prompt: name,
-      params: {},
-      modelId: 'storage',
-      timestamp: new Date(),
-    };
-    return {
-      images: [entry, ...state.images],
-      selectedImage: entry,
-      selectedHistoryImage: entry,
-    };
-  }),
+  addImages: (newImages) =>
+    set((state) => ({
+      images: [...newImages, ...state.images],
+    })),
+  addExternalImage: (url, name) =>
+    set((state) => {
+      const existing = state.images.find((m) => m.url === url);
+      if (existing) return { selectedImage: existing, selectedHistoryImage: existing };
+      const entry: GeneratedImage = {
+        id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        url,
+        prompt: name,
+        params: {},
+        modelId: 'storage',
+        timestamp: new Date(),
+      };
+      return {
+        images: [entry, ...state.images],
+        selectedImage: entry,
+        selectedHistoryImage: entry,
+      };
+    }),
   clearImages: () => set({ images: [], selectedImage: null }),
 
   // Selected image

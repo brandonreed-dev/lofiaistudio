@@ -9,9 +9,6 @@
 @tailwind components;
 @tailwind utilities;
 
-
-
-
 :root {
   --bg-0: #f5f7fb;
   --bg-1: #ffffff;
@@ -72,7 +69,7 @@
    per-component changes.
    ============================================================ */
 @layer base {
-:root {
+  :root {
     --background: 220 43% 97%;
     --foreground: 221 39% 11%;
     --card: 0 0% 100%;
@@ -94,7 +91,7 @@
     --ring: 252 100% 68%;
     --radius: 0.5rem;
   }
-:root.dark {
+  :root.dark {
     --background: 230 23% 5%;
     --foreground: 220 43% 97%;
     --card: 225 21% 7%;
@@ -118,17 +115,21 @@
   }
 }
 @layer base {
-* {
+  * {
     @apply border-border;
   }
-html,
-body,
-#root {
+  html,
+  body,
+  #root {
     height: 100%;
   }
-body {
+  body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -234,8 +235,12 @@ body {
   animation: dashdraw 0.5s linear infinite;
 }
 @keyframes dashdraw {
-  from { stroke-dashoffset: 10; }
-  to { stroke-dashoffset: 0; }
+  from {
+    stroke-dashoffset: 10;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 .react-flow__handle-connecting {
   background: var(--accent);
@@ -290,18 +295,34 @@ body {
   display: none;
 }
 @keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(0.85); }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.85);
+  }
 }
 @keyframes pulse-red {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
 }
 /* Spinning animation for loading states */
 .spin {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }

@@ -11,16 +11,26 @@ export function ModeToggle() {
       <div className="flex items-center gap-2">
         <div className="flex gap-0.5 rounded-lg bg-[var(--bg-3)] p-0.5">
           <button
-            className={mode === 'stt' ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors' : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
+            className={
+              mode === 'stt'
+                ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors'
+                : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'
+            }
             onClick={() => setMode('stt')}
           >
-            <Mic size={14} />Speech to Text
+            <Mic size={14} />
+            Speech to Text
           </button>
           <button
-            className={mode === 'tts' ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors' : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
+            className={
+              mode === 'tts'
+                ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white transition-colors'
+                : 'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'
+            }
             onClick={() => setMode('tts')}
           >
-            <Volume2 size={14} />Text to Speech
+            <Volume2 size={14} />
+            Text to Speech
           </button>
         </div>
       </div>

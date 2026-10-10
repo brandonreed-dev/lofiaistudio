@@ -2,12 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { MAX_MAX_ROUNDS, MAX_MAX_TURNS, MIN_MAX_ROUNDS, MIN_MAX_TURNS } from '@lofiaistudio/shared';
-import {
-  defaultRoomLimits,
-  toggleId,
-  validateRoomDraft,
-  type RoomDraft,
-} from '@/lib/groupChat/roomConfig';
+import { defaultRoomLimits, toggleId, validateRoomDraft, type RoomDraft } from '@/lib/groupChat/roomConfig';
 import { AgentPicker } from './AgentPicker';
 import { LimitSlider, RoomModeToggle } from './RoomModeToggle';
 
@@ -48,8 +43,15 @@ export function CreateRoomDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors max-h-[85vh] w-[460px] overflow-auto">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Create Group Room</div>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}><X size={16} /></button>
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+            Create Group Room
+          </div>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
         </div>
         <div className="flex flex-col gap-3 p-4">
           <input
@@ -135,13 +137,20 @@ export function CreateRoomDialog({
             </>
           )}
 
-          {error && (
-            <div className="text-xs text-[var(--red,#e5484d)]">{error}</div>
-          )}
+          {error && <div className="text-xs text-[var(--red,#e5484d)]">{error}</div>}
 
           <div className="mt-2 flex justify-end gap-2">
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onClose}>Cancel</button>
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => onCreate(draft)} disabled={Boolean(error)}>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={() => onCreate(draft)}
+              disabled={Boolean(error)}
+            >
               Create Room
             </button>
           </div>

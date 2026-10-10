@@ -29,10 +29,14 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
   //
   // One `workflows/comfyui/` directory serves every modality, so the three
   // handlers live in comfyWorkflowRoutes.ts rather than in each router.
-  registerComfyWorkflowRoutes(router, { respond, fail, parseBody, addActivity }, {
-    purpose: '3D generation',
-    tone: 'green',
-  });
+  registerComfyWorkflowRoutes(
+    router,
+    { respond, fail, parseBody, addActivity },
+    {
+      purpose: '3D generation',
+      tone: 'green',
+    },
+  );
 
   // Text-to-3D generation
   router.post('/text-to-3d', async (req: Request, res: Response) => {
@@ -43,7 +47,7 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, params })
+        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, params }),
       );
       const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({
@@ -69,7 +73,7 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params })
+        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params }),
       );
       const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({

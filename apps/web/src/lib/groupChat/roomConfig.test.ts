@@ -37,8 +37,12 @@ function agentInfo(id: string, name: string): GroupChatAgentInfo {
     skillIds: [],
     workflowIds: [],
     capabilities: {
-      skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false,
-      projectRead: false, projectWrite: false,
+      skillRead: false,
+      skillCreate: false,
+      skillUpdate: false,
+      skillDelete: false,
+      projectRead: false,
+      projectWrite: false,
     },
   };
 }
@@ -70,13 +74,15 @@ describe('resolveRoomConfig', () => {
   });
 
   it('resolves a judge-jury room and drops a jury that is not on the roster', () => {
-    const config = resolveRoomConfig(room({
-      mode: 'judge-jury',
-      judgeAgentId: 'design-1',
-      juryAgentIds: ['design-1', 'dev-1', 'ghost'],
-      maxRounds: 99,
-      maxTurns: 0,
-    }));
+    const config = resolveRoomConfig(
+      room({
+        mode: 'judge-jury',
+        judgeAgentId: 'design-1',
+        juryAgentIds: ['design-1', 'dev-1', 'ghost'],
+        maxRounds: 99,
+        maxTurns: 0,
+      }),
+    );
 
     expect(config.mode).toBe('judge-jury');
     expect(config.judgeAgentId).toBe('design-1');
@@ -104,12 +110,10 @@ describe('validateRoomDraft / rosterForDraft / configForDraft', () => {
     const base = draft({ mode: 'judge-jury', agentIds: [], judgeAgentId: null, juryAgentIds: [] });
     expect(validateRoomDraft(base)).toBe('Select a Judge agent.');
     expect(validateRoomDraft({ ...base, judgeAgentId: 'j1' })).toBe('Select at least one jury agent.');
-    expect(
-      validateRoomDraft({ ...base, judgeAgentId: 'j1', juryAgentIds: ['j1'] }),
-    ).toBe('Select at least one jury agent.');
-    expect(
-      validateRoomDraft({ ...base, judgeAgentId: 'j1', juryAgentIds: ['d1', 'dev1'] }),
-    ).toBeNull();
+    expect(validateRoomDraft({ ...base, judgeAgentId: 'j1', juryAgentIds: ['j1'] })).toBe(
+      'Select at least one jury agent.',
+    );
+    expect(validateRoomDraft({ ...base, judgeAgentId: 'j1', juryAgentIds: ['d1', 'dev1'] })).toBeNull();
   });
 
   it('builds the roster and the persisted config for each mode', () => {
@@ -194,9 +198,9 @@ describe('buildOrchestrationRequest', () => {
 
 describe('buildTurnProgressText', () => {
   it('keeps the legacy round-robin wording', () => {
-    expect(
-      buildTurnProgressText({ mode: 'round-robin', round: 2, totalRounds: 3, turnIndex: 1, totalAgents: 4 }),
-    ).toBe('Round 2 of 3 • 2 of 4');
+    expect(buildTurnProgressText({ mode: 'round-robin', round: 2, totalRounds: 3, turnIndex: 1, totalAgents: 4 })).toBe(
+      'Round 2 of 3 • 2 of 4',
+    );
   });
 
   it('describes the judge-jury cycle, including the Judge decision', () => {

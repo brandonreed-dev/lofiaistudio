@@ -8,7 +8,7 @@ interface ReactableMessage {
 export function addReactionToMessages<M extends ReactableMessage>(
   messages: M[],
   messageId: string,
-  emoji: string
+  emoji: string,
 ): M[] {
   return messages.map((msg) => {
     if (msg.id !== messageId) return msg;
@@ -24,7 +24,7 @@ export function addReactionToMessages<M extends ReactableMessage>(
 export function removeReactionFromMessages<M extends ReactableMessage>(
   messages: M[],
   messageId: string,
-  emoji: string
+  emoji: string,
 ): M[] {
   return messages.map((msg) => {
     if (msg.id !== messageId) return msg;

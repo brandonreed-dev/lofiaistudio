@@ -223,11 +223,13 @@ describe('describeScheduledEmail', () => {
   });
 
   it('includes the failure when the send failed, and copes with a bad date', () => {
-    const failed = describeScheduledEmail({ scheduledAt: '2024-01-15T12:30:00.000Z', status: 'failed', error: 'SMTP said no' });
+    const failed = describeScheduledEmail({
+      scheduledAt: '2024-01-15T12:30:00.000Z',
+      status: 'failed',
+      error: 'SMTP said no',
+    });
     expect(failed).toContain('failed: SMTP said no');
 
     expect(describeScheduledEmail({ scheduledAt: 'not-a-date' })).toBe('Unknown send time');
   });
 });
-
-

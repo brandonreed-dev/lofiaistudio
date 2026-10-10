@@ -1,6 +1,27 @@
 import type { LucideIcon } from 'lucide-react';
 import type { View } from '@/stores';
-import { Activity, Boxes, Box, Clock, Code, CreditCard, Database, FolderKanban, Image as ImageIcon, KeyRound, LayoutDashboard, Mail, MessageSquare, Music, Server, Settings, Users, Video, Workflow, Wrench } from 'lucide-react';
+import {
+  Activity,
+  Boxes,
+  Box,
+  Clock,
+  Code,
+  CreditCard,
+  Database,
+  FolderKanban,
+  Image as ImageIcon,
+  KeyRound,
+  LayoutDashboard,
+  Mail,
+  MessageSquare,
+  Music,
+  Server,
+  Settings,
+  Users,
+  Video,
+  Workflow,
+  Wrench,
+} from 'lucide-react';
 
 export type NavItem = {
   view: View;

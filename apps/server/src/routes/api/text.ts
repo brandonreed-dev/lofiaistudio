@@ -35,12 +35,7 @@ export function createTextRouter(deps: TextRouterDeps): Router {
       const { chatToResponseRequest, responseOutputText } = await loadShared();
       const request = chatToResponseRequest({ modelId, messages, params });
       if (provider) request.provider = provider;
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        request,
-        {},
-        cloudAdapterRegistry
-      );
+      const studioResponse = await runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry);
       const result = responseOutputText(studioResponse);
       addActivity({
         type: 'runtime.text.completed',
@@ -65,12 +60,7 @@ export function createTextRouter(deps: TextRouterDeps): Router {
 
       const request = (await loadShared()).completionToResponseRequest({ modelId, prompt, params });
       if (provider) request.provider = provider;
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        request,
-        {},
-        cloudAdapterRegistry
-      );
+      const studioResponse = await runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry);
       const result = (await loadShared()).responseOutputText(studioResponse);
       addActivity({
         type: 'runtime.text.completed',

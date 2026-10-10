@@ -10,29 +10,57 @@ import { APP_ROUTES } from './routePaths';
 
 // Every routed view owns a page component, loaded lazily for code splitting.
 // `reports`/`posts`/`issues`/`plugins` are placeholders until built out.
-const DashboardPage = lazy(() => import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })));
+const DashboardPage = lazy(() =>
+  import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })),
+);
 const TextPage = lazy(() => import('@/components/panels/chat/TextPanel').then((m) => ({ default: m.TextPanel })));
 const ImagePage = lazy(() => import('@/components/panels/image/ImagePanel').then((m) => ({ default: m.ImagePanel })));
 const AudioPage = lazy(() => import('@/components/panels/audio/AudioPanel').then((m) => ({ default: m.AudioPanel })));
 const VideoPage = lazy(() => import('@/components/panels/video/VideoPanel').then((m) => ({ default: m.VideoPanel })));
-const Model3DPage = lazy(() => import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })));
+const Model3DPage = lazy(() =>
+  import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })),
+);
 const InboxPage = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
 const UsersPage = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
 const RolesPage = lazy(() => import('@/components/panels/roles/RolesPanel').then((m) => ({ default: m.RolesPanel })));
-const AgentsPage = lazy(() => import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })));
-const WorkflowsPage = lazy(() => import('@/components/panels/workflows/WorkflowsPanel').then((m) => ({ default: m.WorkflowsPanel })));
-const SkillsPage = lazy(() => import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })));
+const AgentsPage = lazy(() =>
+  import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })),
+);
+const WorkflowsPage = lazy(() =>
+  import('@/components/panels/workflows/WorkflowsPanel').then((m) => ({ default: m.WorkflowsPanel })),
+);
+const SkillsPage = lazy(() =>
+  import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })),
+);
 const TasksPage = lazy(() => import('@/components/panels/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
-const StoragePage = lazy(() => import('@/components/panels/storage/StoragePanel').then((m) => ({ default: m.StoragePanel })));
+const StoragePage = lazy(() =>
+  import('@/components/panels/storage/StoragePanel').then((m) => ({ default: m.StoragePanel })),
+);
 const CodePage = lazy(() => import('@/components/panels/code/CodePanel').then((m) => ({ default: m.CodePanel })));
-const ProjectsPage = lazy(() => import('@/components/panels/projects/ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })));
-const ServersPanel = lazy(() => import('@/components/panels/servers/ServersPanel').then((m) => ({ default: m.ServersPanel })));
-const ModelsPanel = lazy(() => import('@/components/panels/models/ModelsPanel').then((m) => ({ default: m.ModelsPanel })));
-const ActivityPanel = lazy(() => import('@/components/panels/activity/ActivityPanel').then((m) => ({ default: m.ActivityPanel })));
-const CloudProvidersPanel = lazy(() => import('@/components/panels/integrations/CloudProvidersPanel').then((m) => ({ default: m.CloudProvidersPanel })));
-const LicensePanel = lazy(() => import('@/components/panels/license/LicensePanel').then((m) => ({ default: m.LicensePanel })));
-const SettingsPanel = lazy(() => import('@/components/panels/settings/SettingsPanel').then((m) => ({ default: m.SettingsPanel })));
-const ComingSoonPanel = lazy(() => import('@/components/panels/comingsoon/ComingSoonPanel').then((m) => ({ default: m.ComingSoonPanel })));
+const ProjectsPage = lazy(() =>
+  import('@/components/panels/projects/ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })),
+);
+const ServersPanel = lazy(() =>
+  import('@/components/panels/servers/ServersPanel').then((m) => ({ default: m.ServersPanel })),
+);
+const ModelsPanel = lazy(() =>
+  import('@/components/panels/models/ModelsPanel').then((m) => ({ default: m.ModelsPanel })),
+);
+const ActivityPanel = lazy(() =>
+  import('@/components/panels/activity/ActivityPanel').then((m) => ({ default: m.ActivityPanel })),
+);
+const CloudProvidersPanel = lazy(() =>
+  import('@/components/panels/integrations/CloudProvidersPanel').then((m) => ({ default: m.CloudProvidersPanel })),
+);
+const LicensePanel = lazy(() =>
+  import('@/components/panels/license/LicensePanel').then((m) => ({ default: m.LicensePanel })),
+);
+const SettingsPanel = lazy(() =>
+  import('@/components/panels/settings/SettingsPanel').then((m) => ({ default: m.SettingsPanel })),
+);
+const ComingSoonPanel = lazy(() =>
+  import('@/components/panels/comingsoon/ComingSoonPanel').then((m) => ({ default: m.ComingSoonPanel })),
+);
 
 /**
  * Page component for each routed view. The special `project-editor` view has

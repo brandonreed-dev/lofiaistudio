@@ -16,19 +16,12 @@ interface ProjectEditorPanelProps {
 
 export function ProjectEditorPanel({ project, projects, onSelect, onSave, saving }: ProjectEditorPanelProps) {
   const t = useProjectEditor({ project, onSave, saving });
-  const {
-    agents, workflows, nodes, setNodes, edges, selectedNode,
-    handleSave,
-  } = t;
+  const { agents, workflows, nodes, setNodes, edges, selectedNode, handleSave } = t;
 
   return (
     <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
       {/* Palette Panel */}
-      <PalettePanel
-        projects={projects}
-        selectedId={project.id}
-        onSelect={onSelect}
-      />
+      <PalettePanel projects={projects} selectedId={project.id} onSelect={onSelect} />
 
       {/* React Flow Canvas */}
       <ProjectGraphEditor {...(t as any)} />
@@ -46,9 +39,7 @@ export function ProjectEditorPanel({ project, projects, onSelect, onSave, saving
           agents={agents}
           workflows={workflows}
         />
-        {project.id === 'project-lofiaistudio' && (
-          <SystemHealthPanel />
-        )}
+        {project.id === 'project-lofiaistudio' && <SystemHealthPanel />}
       </div>
     </div>
   );

@@ -1,4 +1,3 @@
-
 import { useCollection } from '@/lib/queries/collections';
 import { useParams } from 'react-router-dom';
 import { ProjectEditor } from './ProjectEditor';

@@ -7,9 +7,7 @@ export function normalizeQuery(value: unknown): string {
 export function findSkillByIdOrName(allSkills: Skill[], query: string): Skill | undefined {
   const normalized = normalizeQuery(query);
   if (!normalized) return undefined;
-  return allSkills.find(
-    (s) => s.id === normalized || s.name.toLowerCase() === normalized.toLowerCase()
-  );
+  return allSkills.find((s) => s.id === normalized || s.name.toLowerCase() === normalized.toLowerCase());
 }
 
 export function extractQuotedName(text: string): string | null {

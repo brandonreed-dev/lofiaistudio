@@ -36,8 +36,10 @@ export function createActivityRouter(): Router {
         const query = q.toLowerCase();
         collection = collection.filter((item) =>
           [item.title, item.message, item.type, item.entityType].some((field) =>
-            String(field ?? '').toLowerCase().includes(query)
-          )
+            String(field ?? '')
+              .toLowerCase()
+              .includes(query),
+          ),
         );
       }
       if (type) {

@@ -17,8 +17,17 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><SlidersHorizontal size={14} />Parameters</div>
-        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}><X size={12} />Close</button>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <SlidersHorizontal size={14} />
+          Parameters
+        </div>
+        <button
+          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+          onClick={onClose}
+        >
+          <X size={12} />
+          Close
+        </button>
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <div className="flex flex-wrap gap-1">
@@ -27,7 +36,11 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             return (
               <button
                 key={preset.id}
-                className={active ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2 text-xs font-semibold text-white transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'}
+                className={
+                  active
+                    ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--accent)] px-2 text-xs font-semibold text-white transition-colors'
+                    : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'
+                }
                 onClick={() => setParams(preset.params)}
                 title={preset.name}
               >

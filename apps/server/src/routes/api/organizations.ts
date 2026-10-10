@@ -31,8 +31,7 @@ export function createOrganizationsRouter(): Router {
 
   router.get('/:id', async (req, res) => {
     try {
-      const organization = organizationRepository.list()
-        .find((o) => o.id === req.params.id);
+      const organization = organizationRepository.list().find((o) => o.id === req.params.id);
       if (!organization) return fail(res, 'Organization not found', 404);
       respond(res, organization);
     } catch (error) {
@@ -79,8 +78,7 @@ export function createOrganizationsRouter(): Router {
 
   router.get('/:orgId/members', async (req, res) => {
     try {
-      const members = organizationMemberRepository.list()
-        .filter((m) => m.orgId === req.params.orgId);
+      const members = organizationMemberRepository.list().filter((m) => m.orgId === req.params.orgId);
       respond(res, members);
     } catch (error) {
       fail(res, error instanceof Error ? error.message : String(error));
@@ -104,9 +102,7 @@ export function createOrganizationsRouter(): Router {
   router.delete('/:orgId/members/:userId', async (req, res) => {
     try {
       const members = organizationMemberRepository.list();
-      const remaining = members.filter(
-        (m) => !(m.orgId === req.params.orgId && m.userId === req.params.userId)
-      );
+      const remaining = members.filter((m) => !(m.orgId === req.params.orgId && m.userId === req.params.userId));
       if (remaining.length === members.length) return fail(res, 'Member not found', 404);
       organizationMemberRepository.replace(remaining);
       respond(res, { success: true });
@@ -118,8 +114,7 @@ export function createOrganizationsRouter(): Router {
   router.put('/:orgId/members/:userId', async (req, res) => {
     try {
       const members = organizationMemberRepository.list();
-      const matches = (m: OrganizationMember) =>
-        m.orgId === req.params.orgId && m.userId === req.params.userId;
+      const matches = (m: OrganizationMember) => m.orgId === req.params.orgId && m.userId === req.params.userId;
       if (!members.some(matches)) return fail(res, 'Member not found', 404);
       const updated = members.map((m) => (matches(m) ? { ...m, ...req.body, updatedAt: now() } : m));
       organizationMemberRepository.replace(updated);

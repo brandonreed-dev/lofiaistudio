@@ -46,7 +46,7 @@ export interface ChatMessageUpdates {
 export async function updateChatMessage(
   sessionId: string,
   messageId: string,
-  updates: ChatMessageUpdates
+  updates: ChatMessageUpdates,
 ): Promise<void> {
   await api(`/api/chat/sessions/${sessionId}/messages/${messageId}`, {
     method: 'PUT',
@@ -70,7 +70,7 @@ export interface ChatSearchResult {
 /** Searches messages across all sessions or within one session. */
 export async function searchChatMessages(
   query: string,
-  options: { sessionId?: string | null; limit?: number } = {}
+  options: { sessionId?: string | null; limit?: number } = {},
 ): Promise<ChatSearchResult[]> {
   const url = new URL('/api/chat/search', window.location.origin);
   url.searchParams.set('q', query);
@@ -179,10 +179,7 @@ export interface ChatStreamCallbacks {
  * Opens a WebSocket chat session to `/ws` and streams back tokens.
  * Returns a `dispose` function the caller should invoke on unmount.
  */
-export function openChatStream(
-  request: ChatStreamRequest,
-  callbacks: ChatStreamCallbacks
-): () => void {
+export function openChatStream(request: ChatStreamRequest, callbacks: ChatStreamCallbacks): () => void {
   const handle = openStudioSocket({
     frame: { type: 'chat', payload: request },
     errorMessage: 'Unable to connect to the local chat runtime.',

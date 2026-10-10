@@ -19,7 +19,12 @@ interface VideoGeneratorTabProps {
  * in the stores; the parts only render them. The reference image is optional —
  * adding one flips the flow to image-to-video (see `videoModeFor`).
  */
-export function VideoGeneratorTab({ showParams, setShowParams, onLoadVideoConfig, onGenerate }: VideoGeneratorTabProps) {
+export function VideoGeneratorTab({
+  showParams,
+  setShowParams,
+  onLoadVideoConfig,
+  onGenerate,
+}: VideoGeneratorTabProps) {
   return (
     <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_280px]' : ''}`}>
       <div className="flex flex-col gap-3.5">
@@ -37,4 +42,3 @@ export function VideoGeneratorTab({ showParams, setShowParams, onLoadVideoConfig
     </div>
   );
 }
-

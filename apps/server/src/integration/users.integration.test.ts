@@ -17,7 +17,8 @@ const { createAuthRouter } = await import('../routes/api/auth.js');
 const { requireAuth, requireRole } = await import('../routes/api/authMiddleware.js');
 const { createUsersRouter } = await import('../routes/api/users.js');
 const { createOrganizationsRouter } = await import('../routes/api/organizations.js');
-const { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } = await import('../test-utils/sharedTestLoaders.js');
+const { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } =
+  await import('../test-utils/sharedTestLoaders.js');
 
 describe('Users API integration (auth-gated CRUD)', () => {
   let app: express.Express;
@@ -93,10 +94,7 @@ describe('Users API integration (auth-gated CRUD)', () => {
     expect(user.createdAt).toBeTruthy();
     expect(user.updatedAt).toBeTruthy();
 
-    const list = await apiRequest(app)
-      .get('/api/users')
-      .set('Authorization', `Bearer ${ownerToken}`)
-      .expect(200);
+    const list = await apiRequest(app).get('/api/users').set('Authorization', `Bearer ${ownerToken}`).expect(200);
     expect(list.body.success).toBe(true);
     expect(list.body.data.some((u: { id: string }) => u.id === user.id)).toBe(true);
 
@@ -107,24 +105,15 @@ describe('Users API integration (auth-gated CRUD)', () => {
       .expect(200);
     expect(update.body.data.name).toBe('Renamed Test User');
 
-    await apiRequest(app)
-      .delete(`/api/users/${user.id}`)
-      .set('Authorization', `Bearer ${ownerToken}`)
-      .expect(200);
+    await apiRequest(app).delete(`/api/users/${user.id}`).set('Authorization', `Bearer ${ownerToken}`).expect(200);
     const index = createdIds.indexOf(user.id);
     if (index !== -1) createdIds.splice(index, 1);
 
-    const after = await apiRequest(app)
-      .get('/api/users')
-      .set('Authorization', `Bearer ${ownerToken}`)
-      .expect(200);
+    const after = await apiRequest(app).get('/api/users').set('Authorization', `Bearer ${ownerToken}`).expect(200);
     expect(after.body.data.every((u: { id: string }) => u.id !== user.id)).toBe(true);
   });
 
   it('returns 404 when deleting a missing user', async () => {
-    await apiRequest(app)
-      .delete('/api/users/does-not-exist')
-      .set('Authorization', `Bearer ${ownerToken}`)
-      .expect(404);
+    await apiRequest(app).delete('/api/users/does-not-exist').set('Authorization', `Bearer ${ownerToken}`).expect(404);
   });
 });

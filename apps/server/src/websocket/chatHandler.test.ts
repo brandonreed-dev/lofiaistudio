@@ -23,12 +23,7 @@ function makeWs() {
 function makeAdapter() {
   return {
     isConnected: () => true,
-    chat: vi.fn(async (
-      _modelId: string,
-      _messages: unknown,
-      _params: unknown,
-      onToken: (token: string) => void
-    ) => {
+    chat: vi.fn(async (_modelId: string, _messages: unknown, _params: unknown, onToken: (token: string) => void) => {
       onToken('Hel');
       onToken('lo');
       return 'Hello';
@@ -82,9 +77,7 @@ describe('handleChatMessage (plain chat path)', () => {
 
     await handleChatMessage(ws, basePayload, adapter as never, 3001);
 
-    expect(sends).toEqual([
-      { type: 'error', requestId: 'req-1', error: 'adapter exploded' },
-    ]);
+    expect(sends).toEqual([{ type: 'error', requestId: 'req-1', error: 'adapter exploded' }]);
   });
 });
 
@@ -99,13 +92,7 @@ describe('handleChatMessage (tool-capable agents)', () => {
     ]);
     mockedRunAgentToolChat.mockResolvedValue('tool result');
 
-    await handleChatMessage(
-      ws,
-      { ...basePayload, agentId: 'agent-1' },
-      adapter as never,
-      3001,
-      ollama as never
-    );
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, adapter as never, 3001, ollama as never);
 
     expect(mockedRunAgentToolChat).toHaveBeenCalledTimes(1);
     expect(sends).toContainEqual({ type: 'complete', requestId: 'req-1', content: 'tool result' });
@@ -121,13 +108,9 @@ describe('handleChatMessage (tool-capable agents)', () => {
     ]);
     mockedRunAgentToolChat.mockRejectedValue(new Error('tool loop'));
 
-    await handleChatMessage(
-      ws,
-      { ...basePayload, agentId: 'agent-1' },
-      adapter as never,
-      3001,
-      { isConnected: () => true } as never
-    );
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, adapter as never, 3001, {
+      isConnected: () => true,
+    } as never);
 
     expect(adapter.chat).toHaveBeenCalledTimes(1);
   });

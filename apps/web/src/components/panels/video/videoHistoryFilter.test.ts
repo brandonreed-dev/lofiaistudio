@@ -20,7 +20,13 @@ const baseOptions: Omit<VideoHistoryFilterOptions, 'searchQuery' | 'sortBy' | 's
 
 describe('filterAndSortVideoHistory', () => {
   const history: GeneratedVideo[] = [
-    video({ id: 'a', prompt: 'sunset timelapse', timestamp: new Date('2026-01-03T00:00:00Z'), duration: 8, frames: 120 }),
+    video({
+      id: 'a',
+      prompt: 'sunset timelapse',
+      timestamp: new Date('2026-01-03T00:00:00Z'),
+      duration: 8,
+      frames: 120,
+    }),
     video({ id: 'b', prompt: 'ocean waves', timestamp: new Date('2026-01-02T00:00:00Z'), duration: 4, frames: 60 }),
     video({ id: 'c', prompt: 'city night', timestamp: new Date('2026-01-01T00:00:00Z'), duration: 12, frames: 90 }),
   ];
@@ -33,16 +39,38 @@ describe('filterAndSortVideoHistory', () => {
 
   it('sorts by duration and frames', () => {
     const opts = { ...baseOptions, searchQuery: '', showStarsOnly: false };
-    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'duration-asc' }).map((v) => v.id)).toEqual(['b', 'a', 'c']);
-    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'duration-desc' }).map((v) => v.id)).toEqual(['c', 'a', 'b']);
-    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'frames-asc' }).map((v) => v.id)).toEqual(['b', 'c', 'a']);
-    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'frames-desc' }).map((v) => v.id)).toEqual(['a', 'c', 'b']);
+    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'duration-asc' }).map((v) => v.id)).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'duration-desc' }).map((v) => v.id)).toEqual([
+      'c',
+      'a',
+      'b',
+    ]);
+    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'frames-asc' }).map((v) => v.id)).toEqual([
+      'b',
+      'c',
+      'a',
+    ]);
+    expect(filterAndSortVideoHistory(history, { ...opts, sortBy: 'frames-desc' }).map((v) => v.id)).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
   });
 
   it('filters by prompt and tags (case-insensitive)', () => {
     const opts = { ...baseOptions, sortBy: 'newest' as const, showStarsOnly: false };
     expect(filterAndSortVideoHistory(history, { ...opts, searchQuery: 'WAVES' }).map((v) => v.id)).toEqual(['b']);
-    expect(filterAndSortVideoHistory(history, { ...opts, searchQuery: 'night', getTags: (id) => (id === 'c' ? ['night'] : []) }).map((v) => v.id)).toEqual(['c']);
+    expect(
+      filterAndSortVideoHistory(history, {
+        ...opts,
+        searchQuery: 'night',
+        getTags: (id) => (id === 'c' ? ['night'] : []),
+      }).map((v) => v.id),
+    ).toEqual(['c']);
     expect(filterAndSortVideoHistory(history, { ...opts, searchQuery: 'nomatch', getTags: () => [] })).toEqual([]);
   });
 

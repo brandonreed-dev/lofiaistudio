@@ -82,7 +82,11 @@ export function WorkflowCard() {
         >
           <FilePlus2 size={14} /> {importing ? 'Importing…' : 'Import'}
         </button>
-        <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors" title="Rescan workflow directories" onClick={() => void fetchWorkflows()}>
+        <button
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors"
+          title="Rescan workflow directories"
+          onClick={() => void fetchWorkflows()}
+        >
           <Layers size={14} />
         </button>
       </div>
@@ -112,9 +116,7 @@ export function WorkflowCard() {
           )}
         </div>
       )}
-      {workflowsError && (
-        <span className="text-xs text-[var(--red)]">{workflowsError}</span>
-      )}
+      {workflowsError && <span className="text-xs text-[var(--red)]">{workflowsError}</span>}
       {!workflowsError && workflows.length === 0 && !workflowsLoading && (
         <span className="text-xs text-[var(--text-2)]">
           No saved workflows found. Save one in ComfyUI or use "Export (API)" and Import it here.

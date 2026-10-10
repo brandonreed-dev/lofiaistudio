@@ -17,7 +17,8 @@ const { createAuthRouter } = await import('../routes/api/auth.js');
 const { requireAuth, requireRole } = await import('../routes/api/authMiddleware.js');
 const { createUsersRouter } = await import('../routes/api/users.js');
 const { createOrganizationsRouter } = await import('../routes/api/organizations.js');
-const { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } = await import('../test-utils/sharedTestLoaders.js');
+const { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } =
+  await import('../test-utils/sharedTestLoaders.js');
 
 describe('Auth API integration (register + login + enforcement)', () => {
   let app: express.Express;
@@ -141,7 +142,7 @@ describe('Auth API integration (register + login + enforcement)', () => {
     expect(users.body.data.length).toBe(2);
   });
 
-it('logs in with correct credentials and returns a fresh token', async () => {
+  it('logs in with correct credentials and returns a fresh token', async () => {
     const ok = await apiRequest(app)
       .post('/api/auth/login')
       .send({ email: 'ADA@example.com', password: 'password123' })
@@ -179,10 +180,7 @@ it('logs in with correct credentials and returns a fresh token', async () => {
     expect(changed.body.success).toBe(true);
 
     // The old token is dead after the change.
-    await apiRequest(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${oldToken}`)
-      .expect(401);
+    await apiRequest(app).get('/api/auth/me').set('Authorization', `Bearer ${oldToken}`).expect(401);
 
     // The new password works.
     const login = await apiRequest(app)
@@ -194,14 +192,8 @@ it('logs in with correct credentials and returns a fresh token', async () => {
 
   it('logout invalidates the current token', async () => {
     const token = (globalThis as any).__authToken;
-    await apiRequest(app)
-      .post('/api/auth/logout')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(200);
-    await apiRequest(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(401);
+    await apiRequest(app).post('/api/auth/logout').set('Authorization', `Bearer ${token}`).expect(200);
+    await apiRequest(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
   });
 
   it('gates admin surfaces (users/orgs) behind auth and role', async () => {

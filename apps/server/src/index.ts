@@ -45,7 +45,7 @@ server.listen(PORT, HOST, () => {
   if (lanModeEnabled()) {
     log.warn(
       'LAN mode is ON: bound to 0.0.0.0 and the host/origin allowlists are relaxed. ' +
-        'The launch token is the only boundary — only enable this on a trusted network.'
+        'The launch token is the only boundary — only enable this on a trusted network.',
     );
   }
 
@@ -66,10 +66,12 @@ server.listen(PORT, HOST, () => {
   startAllAccountSync();
 
   // Attempt to connect to runtimes on startup
-  adapterRegistry.connectAll().then(statuses => {
+  adapterRegistry.connectAll().then((statuses) => {
     log.info('Runtime statuses:');
-    statuses.forEach(status => {
-      log.info(`  - ${status.type}: ${status.connected ? 'connected' : 'disconnected'} (${status.models.length} models)`);
+    statuses.forEach((status) => {
+      log.info(
+        `  - ${status.type}: ${status.connected ? 'connected' : 'disconnected'} (${status.models.length} models)`,
+      );
     });
   });
 });

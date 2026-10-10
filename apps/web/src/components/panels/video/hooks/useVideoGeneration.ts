@@ -53,19 +53,34 @@ export function useVideoGeneration() {
         frames: result.frames || 0,
       });
       setViewMode('grid');
-      pushToast(`Generated a ${result.frames || 0}-frame video${result.duration ? ` (${result.duration.toFixed(1)}s)` : ''}.`);
+      pushToast(
+        `Generated a ${result.frames || 0}-frame video${result.duration ? ` (${result.duration.toFixed(1)}s)` : ''}.`,
+      );
       setPrompt('');
     } catch (error) {
       console.error('Video generation error:', error);
       pushToast(
         error instanceof ApiError
           ? error.message
-          : 'Failed to generate video. Make sure the video runtime is connected.'
+          : 'Failed to generate video. Make sure the video runtime is connected.',
       );
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, referenceImage, selectedWorkflowId, isGenerating, selectedVideoModel, addVideo, setPrompt, setViewMode, setIsGenerating, pushToast]);
+  }, [
+    prompt,
+    negativePrompt,
+    params,
+    referenceImage,
+    selectedWorkflowId,
+    isGenerating,
+    selectedVideoModel,
+    addVideo,
+    setPrompt,
+    setViewMode,
+    setIsGenerating,
+    pushToast,
+  ]);
 
   return { generate };
 }

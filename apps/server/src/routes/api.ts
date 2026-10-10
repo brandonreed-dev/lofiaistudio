@@ -47,10 +47,14 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const cloudAdapterRegistry = getCloudAdapterRegistry();
 
   const helpers = createApiRouteHelpers(router);
-  const workflowServices = createWorkflowServices(adapterRegistry, {
-    now: helpers.now,
-    addActivity: helpers.addActivity,
-  }, cloudAdapterRegistry);
+  const workflowServices = createWorkflowServices(
+    adapterRegistry,
+    {
+      now: helpers.now,
+      addActivity: helpers.addActivity,
+    },
+    cloudAdapterRegistry,
+  );
 
   registerApiRoutes({
     router,

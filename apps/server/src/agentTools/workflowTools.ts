@@ -74,16 +74,13 @@ export function buildOllamaToolsFromWorkflows(workflows: Workflow[]): {
 export async function invokeWorkflowForAgentChat(
   workflow: Workflow,
   rawArgs: Record<string, unknown>,
-  apiBaseUrl: string
+  apiBaseUrl: string,
 ): Promise<unknown> {
-  const res = await fetch(
-    `${apiBaseUrl.replace(/\/$/, '')}/api/workflows/${encodeURIComponent(workflow.id)}/run`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trigger: 'manual', input: rawArgs }),
-    }
-  );
+  const res = await fetch(`${apiBaseUrl.replace(/\/$/, '')}/api/workflows/${encodeURIComponent(workflow.id)}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trigger: 'manual', input: rawArgs }),
+  });
   const data = (await res.json()) as { success?: boolean; error?: string; data?: unknown };
   if (!data.success) {
     throw new Error(data.error ?? `Workflow run failed (${res.status})`);

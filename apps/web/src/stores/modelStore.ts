@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import type { Modality, CatalogModel, CatalogFile, CloudCatalogModel, CloudModelCatalogResponse, ProviderId } from '@lofiaistudio/shared';
+import type {
+  Modality,
+  CatalogModel,
+  CatalogFile,
+  CloudCatalogModel,
+  CloudModelCatalogResponse,
+  ProviderId,
+} from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { STORAGE_KEYS } from './shared/storageKeys';
@@ -31,11 +38,7 @@ interface ModelState {
   selectedProvider: Record<Modality, ProviderId | null>;
   setSelectedProvider: (modality: Modality, provider: ProviderId | null) => void;
   /** Sets provider + model together so the two can never disagree. */
-  selectModelForProvider: (
-    modality: Modality,
-    provider: ProviderId | null,
-    modelId: string | null
-  ) => void;
+  selectModelForProvider: (modality: Modality, provider: ProviderId | null, modelId: string | null) => void;
 
   /** Cloud catalogs, keyed by provider id. */
   cloudModels: Partial<Record<string, CloudCatalogModel[]>>;
@@ -82,35 +85,35 @@ export function repoFilesKey(modality: Modality | undefined, repoId: string): st
  */
 export const useModelStore = create<ModelState>((set) => ({
   // Selections are persisted so chat reopens on the same provider + model.
-  selectedModel: readJsonStorage<Record<Modality, string | null>>(
-    STORAGE_KEYS.chat.selectedModel,
-    EMPTY_SELECTION
-  ),
-  setSelectedModel: (modality, modelId) => set((state) => {
-    const selectedModel = { ...state.selectedModel, [modality]: modelId };
-    writeJsonStorage(STORAGE_KEYS.chat.selectedModel, selectedModel);
-    return { selectedModel };
-  }),
+  selectedModel: readJsonStorage<Record<Modality, string | null>>(STORAGE_KEYS.chat.selectedModel, EMPTY_SELECTION),
+  setSelectedModel: (modality, modelId) =>
+    set((state) => {
+      const selectedModel = { ...state.selectedModel, [modality]: modelId };
+      writeJsonStorage(STORAGE_KEYS.chat.selectedModel, selectedModel);
+      return { selectedModel };
+    }),
 
   // ── Providers ────────────────────────────────────────────────────────
   selectedProvider: readJsonStorage<Record<Modality, ProviderId | null>>(
     STORAGE_KEYS.chat.selectedProvider,
-    EMPTY_PROVIDER_SELECTION
+    EMPTY_PROVIDER_SELECTION,
   ),
 
-  setSelectedProvider: (modality, provider) => set((state) => {
-    const selectedProvider = { ...state.selectedProvider, [modality]: provider };
-    writeJsonStorage(STORAGE_KEYS.chat.selectedProvider, selectedProvider);
-    return { selectedProvider };
-  }),
+  setSelectedProvider: (modality, provider) =>
+    set((state) => {
+      const selectedProvider = { ...state.selectedProvider, [modality]: provider };
+      writeJsonStorage(STORAGE_KEYS.chat.selectedProvider, selectedProvider);
+      return { selectedProvider };
+    }),
 
-  selectModelForProvider: (modality, provider, modelId) => set((state) => {
-    const selectedProvider = { ...state.selectedProvider, [modality]: provider };
-    const selectedModel = { ...state.selectedModel, [modality]: modelId };
-    writeJsonStorage(STORAGE_KEYS.chat.selectedProvider, selectedProvider);
-    writeJsonStorage(STORAGE_KEYS.chat.selectedModel, selectedModel);
-    return { selectedProvider, selectedModel };
-  }),
+  selectModelForProvider: (modality, provider, modelId) =>
+    set((state) => {
+      const selectedProvider = { ...state.selectedProvider, [modality]: provider };
+      const selectedModel = { ...state.selectedModel, [modality]: modelId };
+      writeJsonStorage(STORAGE_KEYS.chat.selectedProvider, selectedProvider);
+      writeJsonStorage(STORAGE_KEYS.chat.selectedModel, selectedModel);
+      return { selectedProvider, selectedModel };
+    }),
 
   cloudModels: {},
   cloudModelsDegraded: {},
@@ -120,7 +123,7 @@ export const useModelStore = create<ModelState>((set) => ({
     set({ cloudModelsLoading: provider });
     try {
       const result = await api<CloudModelCatalogResponse>(
-        `/api/cloud-providers/${encodeURIComponent(provider)}/models?modality=${modality}`
+        `/api/cloud-providers/${encodeURIComponent(provider)}/models?modality=${modality}`,
       );
       set((state) => ({
         cloudModels: { ...state.cloudModels, [provider]: result.models },
@@ -186,5 +189,4 @@ export const useModelStore = create<ModelState>((set) => ({
       return [];
     }
   },
-
 }));

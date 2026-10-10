@@ -77,9 +77,7 @@ describe('openChatStream', () => {
 
     socket.onopen!();
     expect(socket.send).toHaveBeenCalledTimes(1);
-    expect(socket.send).toHaveBeenCalledWith(
-      JSON.stringify({ type: 'chat', payload: baseRequest })
-    );
+    expect(socket.send).toHaveBeenCalledWith(JSON.stringify({ type: 'chat', payload: baseRequest }));
   });
 
   it('forwards the selected provider so the server can disambiguate the model', () => {
@@ -95,7 +93,7 @@ describe('openChatStream', () => {
     const socket = lastSocket();
     socket.onopen!();
     expect(socket.send).toHaveBeenCalledWith(
-      JSON.stringify({ type: 'chat', payload: { ...baseRequest, provider: 'ollama' } })
+      JSON.stringify({ type: 'chat', payload: { ...baseRequest, provider: 'ollama' } }),
     );
   });
 

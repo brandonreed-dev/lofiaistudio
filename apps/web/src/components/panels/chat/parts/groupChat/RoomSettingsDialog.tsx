@@ -38,7 +38,12 @@ export function RoomSettingsDialog({
           <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
             <Settings size={14} /> Room Settings
           </div>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}><X size={16} /></button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
         </div>
         <div className="flex flex-col gap-3.5 p-4">
           <RoomModeToggle mode={config.mode} onChange={(mode) => setRoomMode(room.id, mode)} />
@@ -46,9 +51,7 @@ export function RoomSettingsDialog({
           {!isJudgeJury && (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
-                  Conversation Rounds
-                </label>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Conversation Rounds</label>
                 <div className="flex items-center gap-2.5">
                   <input
                     type="range"
@@ -70,12 +73,13 @@ export function RoomSettingsDialog({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[var(--text-1)]">
-                  Turn Order
-                </label>
+                <label className="mb-1 block text-xs font-semibold text-[var(--text-1)]">Turn Order</label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {roomAgents.map((agent, i) => (
-                    <span key={agent.id} className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                    <span
+                      key={agent.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
+                    >
                       <AgentAvatar agent={agent} size={14} />
                       {i + 1}. {agent.name}
                     </span>
@@ -88,9 +92,7 @@ export function RoomSettingsDialog({
           {isJudgeJury && (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
-                  Judge Agent
-                </label>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Judge Agent</label>
                 <AgentPicker
                   agents={agents}
                   selectedIds={config.judgeAgentId ? [config.judgeAgentId] : []}

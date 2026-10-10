@@ -34,7 +34,7 @@ export function createResponsesRouter(deps: ResponsesRouterDeps): Router {
         adapterRegistry,
         body as StudioResponseRequest,
         {},
-        cloudAdapterRegistry
+        cloudAdapterRegistry,
       );
       respond(res, response);
     } catch (error) {

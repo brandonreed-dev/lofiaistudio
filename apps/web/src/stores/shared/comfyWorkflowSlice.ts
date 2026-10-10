@@ -51,7 +51,7 @@ function writeSelection(key: string, id: string): void {
 
 /** Builds the workflow-library slice for one modality. */
 export function createComfyWorkflowSlice<TStore extends object>(
-  modality: ComfyWorkflowModality
+  modality: ComfyWorkflowModality,
 ): SliceCreator<TStore, ComfyWorkflowSlice> {
   const service = comfyWorkflowService(modality);
   const storageKey = WORKFLOW_ID_STORAGE_KEYS[modality];

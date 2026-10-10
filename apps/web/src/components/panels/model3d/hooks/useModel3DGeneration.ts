@@ -56,7 +56,21 @@ export function useModel3DGeneration() {
     } finally {
       setIsGenerating(false);
     }
-  }, [prompt, negativePrompt, params, mode, referenceImage, selectedWorkflowId, isGenerating, selectedModelId, addModels, setSelectedModel, setViewMode, setIsGenerating, pushToast]);
+  }, [
+    prompt,
+    negativePrompt,
+    params,
+    mode,
+    referenceImage,
+    selectedWorkflowId,
+    isGenerating,
+    selectedModelId,
+    addModels,
+    setSelectedModel,
+    setViewMode,
+    setIsGenerating,
+    pushToast,
+  ]);
 
   return { generate };
 }

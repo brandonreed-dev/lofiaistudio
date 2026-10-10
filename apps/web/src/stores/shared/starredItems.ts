@@ -2,12 +2,7 @@ import type { StateCreator } from 'zustand';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 
 /** Standard creator signature for a slice of a plain (non-middleware) store. */
-export type SliceCreator<TStore extends object, TSlice> = StateCreator<
-  TStore,
-  [],
-  [],
-  TSlice
->;
+export type SliceCreator<TStore extends object, TSlice> = StateCreator<TStore, [], [], TSlice>;
 
 /**
  * Signature used inside slice factories: `set`/`get` are scoped to the slice
@@ -16,7 +11,7 @@ export type SliceCreator<TStore extends object, TSlice> = StateCreator<
  */
 export type SliceImplementation<TSlice> = (
   set: (partial: Partial<TSlice> | ((state: TSlice) => Partial<TSlice>)) => void,
-  get: () => TSlice
+  get: () => TSlice,
 ) => TSlice;
 
 /** Star/favorite tracking over a set of item ids, optionally persisted. */
@@ -27,12 +22,10 @@ export interface StarredSlice {
 }
 
 export function createStarredSlice<TStore extends object>(
-  options: { storageKey?: string } = {}
+  options: { storageKey?: string } = {},
 ): SliceCreator<TStore, StarredSlice> {
   const implementation: SliceImplementation<StarredSlice> = (set, get) => ({
-    starredIds: options.storageKey
-      ? new Set(readJsonStorage<string[]>(options.storageKey, []))
-      : new Set<string>(),
+    starredIds: options.storageKey ? new Set(readJsonStorage<string[]>(options.storageKey, [])) : new Set<string>(),
 
     toggleStar: (id) =>
       set((state) => {

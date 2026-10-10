@@ -88,11 +88,7 @@ export interface KeyringEntry {
   setPassword(password: string): void;
 }
 
-export type KeyringEntryConstructor = new (
-  service: string,
-  account: string,
-  options?: unknown,
-) => KeyringEntry;
+export type KeyringEntryConstructor = new (service: string, account: string, options?: unknown) => KeyringEntry;
 
 /** Service/account names the DEK is filed under in the OS credential store. */
 export const KEYRING_SERVICE = 'lofiaistudio';
@@ -229,9 +225,7 @@ export function selectKeyProvider(providers: KeyProvider[]): KeyProvider {
       throw error;
     }
   }
-  throw new Error(
-    `No encryption key provider is available (tried: ${providers.map((p) => p.name).join(', ')}).`,
-  );
+  throw new Error(`No encryption key provider is available (tried: ${providers.map((p) => p.name).join(', ')}).`);
 }
 
 let cachedProvider: KeyProvider | null = null;
@@ -239,11 +233,7 @@ let cachedProvider: KeyProvider | null = null;
 /** The process-wide provider: env override -> OS keychain -> `0600` file. */
 export function getKeyProvider(): KeyProvider {
   if (!cachedProvider) {
-    cachedProvider = selectKeyProvider([
-      new EnvKeyProvider(),
-      new KeychainKeyProvider(),
-      new FileKeyProvider(),
-    ]);
+    cachedProvider = selectKeyProvider([new EnvKeyProvider(), new KeychainKeyProvider(), new FileKeyProvider()]);
   }
   return cachedProvider;
 }

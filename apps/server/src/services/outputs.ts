@@ -66,8 +66,7 @@ const OUTPUT_KINDS: Record<OutputKind, OutputKindSpec> = {
 
 /** Studio outputs root, honouring the config-dir override used elsewhere. */
 export function studioOutputsDir(): string {
-  const configDir =
-    process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
+  const configDir = process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
   return join(configDir, 'outputs');
 }
 
@@ -117,10 +116,7 @@ function filenameForAsset(url: string, index: number, spec: OutputKindSpec): str
   }
 
   const ext = extname(candidate).toLowerCase();
-  const stem = safeStem(
-    candidate ? basename(candidate, extname(candidate)) : '',
-    `${spec.fallbackStem}-${index}`,
-  );
+  const stem = safeStem(candidate ? basename(candidate, extname(candidate)) : '', `${spec.fallbackStem}-${index}`);
   return `${stem}${spec.extensions.has(ext) ? ext : spec.fallbackExtension}`;
 }
 
@@ -208,9 +204,7 @@ export function persistOutputBytes(
   const folder = generationFolder(now, seed);
   const targetDir = join(studioOutputsDir(), kind, folder);
   const ext =
-    extension && spec.extensions.has(extension.toLowerCase())
-      ? extension.toLowerCase()
-      : spec.fallbackExtension;
+    extension && spec.extensions.has(extension.toLowerCase()) ? extension.toLowerCase() : spec.fallbackExtension;
   const name = `${safeStem(filename ?? spec.fallbackStem, spec.fallbackStem)}${ext}`;
 
   mkdirSync(targetDir, { recursive: true });

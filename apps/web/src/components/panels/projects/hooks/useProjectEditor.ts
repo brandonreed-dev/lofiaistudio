@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCollection } from '@/lib/queries/collections';
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
 import {
-  useNodesState, useEdgesState, addEdge,
-  type Connection, type Node, type Edge, type ReactFlowInstance,
+  useNodesState,
+  useEdgesState,
+  addEdge,
+  type Connection,
+  type Node,
+  type Edge,
+  type ReactFlowInstance,
 } from '@xyflow/react';
-import {
-  projectNodeToFlow, flowToProjectNode, generateId,
-} from '../parts/projectShared';
+import { projectNodeToFlow, flowToProjectNode, generateId } from '../parts/projectShared';
 
 export function useProjectEditor(props: {
   project: Project;
@@ -25,7 +28,10 @@ export function useProjectEditor(props: {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; node: Node } | null>(null);
 
   const flowNodes = useMemo(() => (project.nodes ?? []).map(projectNodeToFlow), [project.id, project.nodes]);
-  const flowEdges = useMemo(() => (project.edges ?? []).map((e) => ({ id: e.id, source: e.from, target: e.to, type: 'smoothstep' } as Edge)), [project.id, project.edges]);
+  const flowEdges = useMemo(
+    () => (project.edges ?? []).map((e) => ({ id: e.id, source: e.from, target: e.to, type: 'smoothstep' }) as Edge),
+    [project.id, project.edges],
+  );
   const [nodes, setNodes, onNodesChange] = useNodesState(flowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
 
@@ -40,31 +46,42 @@ export function useProjectEditor(props: {
     }
   }, [project.id, flowNodes, flowEdges, setNodes, setEdges]);
 
-  const validateConnection = useCallback((connection: Connection): string | null => {
-    const sourceId = connection.source;
-    const targetId = connection.target;
-    if (!sourceId || !targetId) return 'Invalid connection';
+  const validateConnection = useCallback(
+    (connection: Connection): string | null => {
+      const sourceId = connection.source;
+      const targetId = connection.target;
+      if (!sourceId || !targetId) return 'Invalid connection';
 
-    const src = nodes.find((n) => n.id === sourceId);
-    const tgt = nodes.find((n) => n.id === targetId);
-    if (!src || !tgt) return 'Node not found';
+      const src = nodes.find((n) => n.id === sourceId);
+      const tgt = nodes.find((n) => n.id === targetId);
+      if (!src || !tgt) return 'Node not found';
 
-    const sourceType = src.data.nodeType as string | undefined;
-    const targetType = tgt.data.nodeType as string | undefined;
+      const sourceType = src.data.nodeType as string | undefined;
+      const targetType = tgt.data.nodeType as string | undefined;
 
-    const sourceEnv = sourceType?.startsWith('environment') ? sourceType : (src.data.parentId ? (nodes.find((n) => n.id === src.data.parentId)?.data.nodeType as string | undefined) : undefined);
-    const targetEnv = targetType?.startsWith('environment') ? targetType : (tgt.data.parentId ? (nodes.find((n) => n.id === tgt.data.parentId)?.data.nodeType as string | undefined) : undefined);
+      const sourceEnv = sourceType?.startsWith('environment')
+        ? sourceType
+        : src.data.parentId
+          ? (nodes.find((n) => n.id === src.data.parentId)?.data.nodeType as string | undefined)
+          : undefined;
+      const targetEnv = targetType?.startsWith('environment')
+        ? targetType
+        : tgt.data.parentId
+          ? (nodes.find((n) => n.id === tgt.data.parentId)?.data.nodeType as string | undefined)
+          : undefined;
 
-    if (sourceEnv && targetEnv && sourceEnv !== targetEnv) {
-      return `Cross-environment connection blocked: ${sourceEnv} → ${targetEnv}`;
-    }
+      if (sourceEnv && targetEnv && sourceEnv !== targetEnv) {
+        return `Cross-environment connection blocked: ${sourceEnv} → ${targetEnv}`;
+      }
 
-    if (sourceType?.startsWith('environment') || targetType?.startsWith('environment')) {
-      return 'Environments cannot be directly connected';
-    }
+      if (sourceType?.startsWith('environment') || targetType?.startsWith('environment')) {
+        return 'Environments cannot be directly connected';
+      }
 
-    return null;
-  }, [nodes]);
+      return null;
+    },
+    [nodes],
+  );
 
   const onConnect = useCallback(
     (params: Connection) => {
@@ -75,7 +92,12 @@ export function useProjectEditor(props: {
       }
       setEdges((eds) =>
         addEdge(
-          { ...params, type: 'smoothstep', animated: false, style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 } },
+          {
+            ...params,
+            type: 'smoothstep',
+            animated: false,
+            style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 },
+          },
           eds,
         ),
       );
@@ -143,7 +165,12 @@ export function useProjectEditor(props: {
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `${project.name}.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    a.href = url;
+    a.download = `${project.name}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }, [nodes, edges, project]);
 
   useEffect(() => {
@@ -159,9 +186,7 @@ export function useProjectEditor(props: {
 
   const handleAddNode = (nodeType: string, label: string) => {
     const lastNode = nodes.length > 0 ? nodes[nodes.length - 1] : null;
-    const pos = lastNode
-      ? { x: lastNode.position.x + 220, y: lastNode.position.y }
-      : { x: 300, y: 60 };
+    const pos = lastNode ? { x: lastNode.position.x + 220, y: lastNode.position.y } : { x: 300, y: 60 };
     const finalPos = pos.x > 700 ? { x: 60, y: pos.y + 100 } : pos;
     const newNode: Node = {
       id: generateId(),
@@ -176,13 +201,24 @@ export function useProjectEditor(props: {
   const handleAutoLayout = useCallback(() => {
     if (nodes.length === 0) return;
     const sorted = [...nodes].sort((a, b) => {
-      const rank = (t?: string) => t?.startsWith('environment') ? 0 : t?.startsWith('container') ? 1 : t?.startsWith('service') ? 2 : t?.startsWith('endpoint') ? 3 : 4;
+      const rank = (t?: string) =>
+        t?.startsWith('environment')
+          ? 0
+          : t?.startsWith('container')
+            ? 1
+            : t?.startsWith('service')
+              ? 2
+              : t?.startsWith('endpoint')
+                ? 3
+                : 4;
       return rank(a.data.nodeType as string) - rank(b.data.nodeType as string) || a.position.x - b.position.x;
     });
-    setNodes(sorted.map((n, i) => ({
-      ...n,
-      position: { x: 40 + Math.floor(i / 6) * 280, y: 40 + (i % 6) * 140 },
-    })));
+    setNodes(
+      sorted.map((n, i) => ({
+        ...n,
+        position: { x: 40 + Math.floor(i / 6) * 280, y: 40 + (i % 6) * 140 },
+      })),
+    );
   }, [nodes, setNodes]);
 
   useEffect(() => {
@@ -254,18 +290,45 @@ export function useProjectEditor(props: {
 
   const envCount = nodes.filter((n) => (n.data.nodeType as string)?.startsWith('environment')).length;
   const containerCount = nodes.filter((n) => (n.data.nodeType as string)?.startsWith('container')).length;
-  const resourceCount = nodes.filter((n) => ['repo', 'database', 'vector.store', 'secrets'].includes(n.data.nodeType as string)).length;
+  const resourceCount = nodes.filter((n) =>
+    ['repo', 'database', 'vector.store', 'secrets'].includes(n.data.nodeType as string),
+  ).length;
 
   return {
-    project, agents, workflows, saving,
-    reactFlowWrapper, reactFlowInstance, setReactFlowInstance,
-    nodes, setNodes, edges, setEdges, onNodesChange, onEdgesChange,
-    selectedNode, setSelectedNode,
-    showAddMenu, setShowAddMenu, addMenuRef,
+    project,
+    agents,
+    workflows,
+    saving,
+    reactFlowWrapper,
+    reactFlowInstance,
+    setReactFlowInstance,
+    nodes,
+    setNodes,
+    edges,
+    setEdges,
+    onNodesChange,
+    onEdgesChange,
+    selectedNode,
+    setSelectedNode,
+    showAddMenu,
+    setShowAddMenu,
+    addMenuRef,
     contextMenu,
-    onConnect, onNodeClick, onPaneClick, onDragOver, onDrop,
-    deleteSelectedNode, handleSave, handleExport, handleAddNode, handleAutoLayout,
-    handleNodeContextMenu, handleContextMenuDelete, handleContextMenuDuplicate,
-    envCount, containerCount, resourceCount,
+    onConnect,
+    onNodeClick,
+    onPaneClick,
+    onDragOver,
+    onDrop,
+    deleteSelectedNode,
+    handleSave,
+    handleExport,
+    handleAddNode,
+    handleAutoLayout,
+    handleNodeContextMenu,
+    handleContextMenuDelete,
+    handleContextMenuDuplicate,
+    envCount,
+    containerCount,
+    resourceCount,
   };
 }

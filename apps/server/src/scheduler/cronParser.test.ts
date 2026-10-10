@@ -81,9 +81,7 @@ describe('computeNextRunAt', () => {
     });
 
     it('names the expression it rejected', () => {
-      expect(() => computeNextRunAt('nope', at(2026, 0, 5, 5, 0))).toThrow(
-        /Unsupported cron expression "nope"/,
-      );
+      expect(() => computeNextRunAt('nope', at(2026, 0, 5, 5, 0))).toThrow(/Unsupported cron expression "nope"/);
     });
   });
 });

@@ -27,7 +27,9 @@ describe('ConversationSearch', () => {
 
   it('does not search for an empty query', async () => {
     render(<ConversationSearch onClose={() => {}} onNavigate={() => {}} />);
-    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
     expect(searchChatMessages).not.toHaveBeenCalled();
   });
 
@@ -36,7 +38,9 @@ describe('ConversationSearch', () => {
     render(<ConversationSearch onClose={() => {}} onNavigate={onNavigate} currentSessionId="s1" />);
 
     fireEvent.change(screen.getByPlaceholderText(/Search messages/), { target: { value: 'hello' } });
-    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
 
     expect(searchChatMessages).toHaveBeenCalledTimes(1);
     expect(searchChatMessages).toHaveBeenCalledWith('hello', { sessionId: null, limit: 50 });
@@ -54,7 +58,9 @@ describe('ConversationSearch', () => {
     fireEvent.change(screen.getByPlaceholderText(/Search messages/), { target: { value: 'q' } });
     // Switch the scope dropdown to "Current session".
     fireEvent.change(screen.getByDisplayValue('All sessions'), { target: { value: 'current' } });
-    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
 
     expect(searchChatMessages).toHaveBeenCalledWith('q', { sessionId: 's9', limit: 50 });
   });

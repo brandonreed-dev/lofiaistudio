@@ -15,9 +15,9 @@ export interface SortFilterSlice<TSort extends string> {
   setShowStarsOnly: (show: boolean) => void;
 }
 
-export function createSortFilterSlice<TStore extends object, TSort extends string>(
-  options: { defaultSort: TSort }
-): SliceCreator<TStore, SortFilterSlice<TSort>> {
+export function createSortFilterSlice<TStore extends object, TSort extends string>(options: {
+  defaultSort: TSort;
+}): SliceCreator<TStore, SortFilterSlice<TSort>> {
   const implementation: SliceImplementation<SortFilterSlice<TSort>> = (set) => ({
     searchQuery: '',
     setSearchQuery: (searchQuery) => set({ searchQuery }),
@@ -37,9 +37,9 @@ export interface GalleryDisplaySlice<TViewMode extends string> {
   setDensity: (density: GalleryDensity) => void;
 }
 
-export function createGalleryDisplaySlice<TStore extends object, TViewMode extends string>(
-  options: { defaultViewMode: TViewMode }
-): SliceCreator<TStore, GalleryDisplaySlice<TViewMode>> {
+export function createGalleryDisplaySlice<TStore extends object, TViewMode extends string>(options: {
+  defaultViewMode: TViewMode;
+}): SliceCreator<TStore, GalleryDisplaySlice<TViewMode>> {
   const implementation: SliceImplementation<GalleryDisplaySlice<TViewMode>> = (set) => ({
     viewMode: options.defaultViewMode,
     setViewMode: (viewMode) => set({ viewMode }),

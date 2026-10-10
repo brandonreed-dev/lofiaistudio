@@ -38,8 +38,7 @@ export function useAudioGeneration() {
    */
   const runtimeFor = useCallback(
     (provider: string | null, modelId: string | null) => {
-      const owner =
-        audioModels.find((model) => model.id === modelId)?.runtime ?? null;
+      const owner = audioModels.find((model) => model.id === modelId)?.runtime ?? null;
       if (provider && owner && owner !== provider) return owner;
       return provider ?? owner;
     },
@@ -80,7 +79,21 @@ export function useAudioGeneration() {
     } finally {
       setIsProcessing(false);
     }
-  }, [audioDataUrl, audioFile, selectedSttModel, sttProvider, runtimeFor, params.language, params.translate, params.device, addTranscription, setAudioFile, setAudioDataUrl, setIsProcessing, setErrorMessage]);
+  }, [
+    audioDataUrl,
+    audioFile,
+    selectedSttModel,
+    sttProvider,
+    runtimeFor,
+    params.language,
+    params.translate,
+    params.device,
+    addTranscription,
+    setAudioFile,
+    setAudioDataUrl,
+    setIsProcessing,
+    setErrorMessage,
+  ]);
 
   const synthesize = useCallback(async () => {
     if (!text.trim() || !selectedTtsModel) return;
@@ -116,7 +129,20 @@ export function useAudioGeneration() {
     } finally {
       setIsProcessing(false);
     }
-  }, [text, selectedTtsModel, ttsProvider, runtimeFor, params.speed, params.pitch, params.outputFormat, params.device, addSynthesis, setText, setIsProcessing, setErrorMessage]);
+  }, [
+    text,
+    selectedTtsModel,
+    ttsProvider,
+    runtimeFor,
+    params.speed,
+    params.pitch,
+    params.outputFormat,
+    params.device,
+    addSynthesis,
+    setText,
+    setIsProcessing,
+    setErrorMessage,
+  ]);
 
   return { transcribe, synthesize };
 }

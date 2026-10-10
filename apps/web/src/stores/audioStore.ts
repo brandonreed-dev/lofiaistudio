@@ -45,8 +45,7 @@ export interface SynthesisResult {
 }
 
 export type AudioResult =
-  | { type: 'transcription'; data: TranscriptionResult }
-  | { type: 'synthesis'; data: SynthesisResult };
+  { type: 'transcription'; data: TranscriptionResult } | { type: 'synthesis'; data: SynthesisResult };
 
 export interface SavedAudioConfig {
   id: string;
@@ -69,7 +68,8 @@ export interface AudioPromptTemplate {
 }
 
 interface AudioState
-  extends SortFilterSlice<AudioSortOption>,
+  extends
+    SortFilterSlice<AudioSortOption>,
     StarredSlice,
     TaggingSlice,
     CappedHistorySlice<AudioResult>,
@@ -131,7 +131,7 @@ interface AudioState
     sttModelId?: string | null,
     ttsModelId?: string | null,
     text?: string,
-    description?: string
+    description?: string,
   ) => void;
   loadConfigIntoGenerator: (config: SavedAudioConfig) => void;
 
@@ -189,9 +189,10 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
     // runtimes ignore the field (only this engine runs ONNX locally).
     device: 'cpu',
   },
-  setParams: (newParams) => set((state) => ({
-    params: { ...state.params, ...newParams },
-  })),
+  setParams: (newParams) =>
+    set((state) => ({
+      params: { ...state.params, ...newParams },
+    })),
 
   // Processing state
   isProcessing: false,

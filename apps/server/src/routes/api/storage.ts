@@ -24,17 +24,14 @@ export interface StorageFileInfo {
 const home = homedir();
 
 const SOURCE_DIRS: Record<string, string> = {
-  'lofiaistudio': join(
-    process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(home, '.lofiaistudio'),
-    'outputs',
-  ),
+  lofiaistudio: join(process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(home, '.lofiaistudio'), 'outputs'),
   // Resolved through the shared ComfyUI helper so the Storage panel, the
   // workflow library, and the static `/files/comfyui` mount never disagree
   // about where ComfyUI lives.
-  'comfyui': resolveComfyUIOutputDir(),
+  comfyui: resolveComfyUIOutputDir(),
   // Unsloth Desktop persists generated media under `<studio root>/images`,
   // `/videos` and `/audio`; the studio root is browsable as one source.
-  'unsloth': resolveUnslothStudioRoot(),
+  unsloth: resolveUnslothStudioRoot(),
 };
 
 /** Human-readable labels for the Storage panel's source picker. */
@@ -162,7 +159,11 @@ export function createStorageRouter(): Router {
       }
       const content = readFileSync(filePath, 'utf-8');
       let parsed: unknown = content;
-      try { parsed = JSON.parse(content); } catch { /* keep as string */ }
+      try {
+        parsed = JSON.parse(content);
+      } catch {
+        /* keep as string */
+      }
       respond(res, { content: parsed });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error', 500);

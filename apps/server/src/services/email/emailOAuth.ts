@@ -98,7 +98,10 @@ const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const MAX_SESSION_MS = 30 * 60 * 1000;
 
 export class EmailOAuthError extends Error {
-  constructor(message: string, readonly code: string) {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
     super(message);
     this.name = 'EmailOAuthError';
   }
@@ -162,12 +165,12 @@ export function inspectAccessToken(accessToken: string | undefined): EmailTokenD
 
   const scopes = [
     ...(typeof claims.scp === 'string' ? claims.scp.split(/\s+/) : []),
-    ...(Array.isArray(claims.roles) ? (claims.roles as unknown[]).filter((r): r is string => typeof r === 'string') : []),
+    ...(Array.isArray(claims.roles)
+      ? (claims.roles as unknown[]).filter((r): r is string => typeof r === 'string')
+      : []),
   ].filter(Boolean);
 
-  const username = ['preferred_username', 'upn', 'unique_name', 'email'].find(
-    (key) => typeof claims[key] === 'string'
-  );
+  const username = ['preferred_username', 'upn', 'unique_name', 'email'].find((key) => typeof claims[key] === 'string');
   const exp = typeof claims.exp === 'number' ? new Date(claims.exp * 1000).toISOString() : undefined;
 
   return {
@@ -282,7 +285,7 @@ export class EmailOAuthService {
     if (!config.deviceCodeSupported) {
       throw new EmailOAuthError(
         `${config.label} sign-in is not enabled yet — use an app password for now.`,
-        'unsupported_provider'
+        'unsupported_provider',
       );
     }
     const clientId = (input.clientId ?? '').trim();
@@ -371,7 +374,8 @@ export class EmailOAuthService {
       }
 
       session.tokens = tokens;
-      session.email = emailFromToken(tokens.accessToken, typeof payload.id_token === 'string' ? payload.id_token : undefined) ?? '';
+      session.email =
+        emailFromToken(tokens.accessToken, typeof payload.id_token === 'string' ? payload.id_token : undefined) ?? '';
       return {
         status: 'complete',
         account: { email: session.email, expiresAt: session.tokens.expiresAt },
@@ -392,7 +396,6 @@ export class EmailOAuthService {
       return { status: 'error', error: (error as Error).message };
     }
   }
-
 
   /**
    * Attach a completed sign-in to an account config. Called for both "Test
@@ -512,4 +515,3 @@ export function normalizeOAuthFailure(error: unknown): string {
 }
 
 export const emailOAuthService = new EmailOAuthService();
-

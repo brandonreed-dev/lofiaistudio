@@ -175,7 +175,10 @@ function audioFriendlyName(entry: UnslothModelEntry): string {
     );
 }
 
-export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, ImageAdapter, VideoAdapter, SttAdapter, TtsAdapter {
+export class UnslothAdapter
+  extends BaseRuntimeAdapter
+  implements TextAdapter, ImageAdapter, VideoAdapter, SttAdapter, TtsAdapter
+{
   readonly type = 'unsloth' as const;
   private _apiKey: string;
 
@@ -281,24 +284,26 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     const status = await this.requestJson<UnslothDiffusionStatus>('/api/inference/images/status');
     if (!status.loaded || !status.repo_id) return [];
 
-    return [{
-      id: status.repo_id,
-      name: this.friendlyName(status.repo_id),
-      modality: 'image',
-      status: 'loaded',
-      runtime: 'unsloth',
-      defaultWidth: 1024,
-      defaultHeight: 1024,
-      maxBatchSize: 32,
-      metadata: {
-        family: status.family,
-        baseRepo: status.base_repo,
-        modelKind: status.model_kind,
-        ggufFilename: status.gguf_filename,
-        device: status.device,
-        dtype: status.dtype,
+    return [
+      {
+        id: status.repo_id,
+        name: this.friendlyName(status.repo_id),
+        modality: 'image',
+        status: 'loaded',
+        runtime: 'unsloth',
+        defaultWidth: 1024,
+        defaultHeight: 1024,
+        maxBatchSize: 32,
+        metadata: {
+          family: status.family,
+          baseRepo: status.base_repo,
+          modelKind: status.model_kind,
+          ggufFilename: status.gguf_filename,
+          device: status.device,
+          dtype: status.dtype,
+        },
       },
-    }];
+    ];
   }
 
   /**
@@ -342,19 +347,21 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     const status = await this.requestJson<UnslothVideoStatus>('/api/inference/video/status');
     if (!status.loaded || !status.repo_id) return [];
 
-    return [{
-      id: status.repo_id,
-      name: this.friendlyName(status.repo_id),
-      modality: 'video',
-      status: 'loaded',
-      runtime: 'unsloth',
-      metadata: {
-        family: status.family,
-        modelKind: status.model_kind,
-        ggufFilename: status.gguf_filename,
-        device: status.device,
+    return [
+      {
+        id: status.repo_id,
+        name: this.friendlyName(status.repo_id),
+        modality: 'video',
+        status: 'loaded',
+        runtime: 'unsloth',
+        metadata: {
+          family: status.family,
+          modelKind: status.model_kind,
+          ggufFilename: status.gguf_filename,
+          device: status.device,
+        },
       },
-    }];
+    ];
   }
 
   /**
@@ -382,11 +389,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     const audio: AudioModel[] = [];
     for (const entry of response.data ?? []) {
       const type =
-        entry.task === 'automatic-speech-recognition'
-          ? 'stt'
-          : entry.task === 'text-to-speech'
-            ? 'tts'
-            : null;
+        entry.task === 'automatic-speech-recognition' ? 'stt' : entry.task === 'text-to-speech' ? 'tts' : null;
       if (!type) continue;
       audio.push({
         id: entry.id,
@@ -446,9 +449,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     if (!model) return false;
     if (model.modality === 'text' || model.modality === 'audio') return true;
 
-    const path = model.modality === 'image'
-      ? '/api/inference/images/load'
-      : '/api/inference/video/load';
+    const path = model.modality === 'image' ? '/api/inference/images/load' : '/api/inference/video/load';
     try {
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loading' });
       const body: Record<string, unknown> = { model_path: modelId };
@@ -475,9 +476,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     if (!model) return false;
     if (model.modality === 'text' || model.modality === 'audio') return true;
 
-    const path = model.modality === 'image'
-      ? '/api/inference/images/unload'
-      : '/api/inference/video/unload';
+    const path = model.modality === 'image' ? '/api/inference/images/unload' : '/api/inference/video/unload';
     try {
       await this.requestJson(path, { method: 'POST' });
       model.status = 'unloaded';
@@ -495,13 +494,13 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     modelId: string,
     messages: ChatMessage[],
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     return this.chatCompletion(
       modelId,
       messages.map((message) => ({ role: message.role, content: message.content })),
       params,
-      onToken
+      onToken,
     );
   }
 
@@ -509,7 +508,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     modelId: string,
     prompt: string,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     return this.chatCompletion(modelId, [{ role: 'user', content: prompt }], params, onToken);
   }
@@ -523,7 +522,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     modelId: string,
     messages: Array<{ role: string; content: string }>,
     params: TextGenerationParams,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
   ): Promise<string> {
     const body = {
       model: modelId,
@@ -599,7 +598,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }> {
     return this.generateImages(modelId, { prompt, negativePrompt, params, initImage: null });
   }
@@ -609,7 +608,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }> {
     return this.generateImages(modelId, {
       prompt,
@@ -631,7 +630,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
       negativePrompt: string | null;
       params: ImageGenerationParams;
       initImage: string | null;
-    }
+    },
   ): Promise<{ images: string[]; seeds: number[] }> {
     await this.assertResidentModel('image', modelId);
     const seed = args.params.seed ?? Math.floor(Math.random() * 2147483647);
@@ -652,10 +651,10 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
       body.strength = args.params.strength ?? args.params.denoisingStrength ?? 0.7;
     }
 
-    const response = await this.requestJson<UnslothImageGenerateResponse>(
-      '/api/inference/images/generate',
-      { method: 'POST', body: JSON.stringify(body) }
-    );
+    const response = await this.requestJson<UnslothImageGenerateResponse>('/api/inference/images/generate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
     const records = response.images ?? [];
     if (records.length === 0) throw new Error('Unsloth did not return an image');
 
@@ -664,8 +663,8 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     const urls = records.map((record) =>
       this.assetUrl(
         record.url ?? `/api/inference/images/gallery/${encodeURIComponent(record.id)}/file`,
-        `unsloth-${record.id}.png`
-      )
+        `unsloth-${record.id}.png`,
+      ),
     );
     const images = await persistOutputs('images', urls, { seed, fetchImpl: this.authedFetch });
     return { images, seeds: records.map((record) => record.seed ?? seed) };
@@ -677,7 +676,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     modelId: string,
     prompt: string,
     params: VideoGenerationParams,
-    negativePrompt: string | null = null
+    negativePrompt: string | null = null,
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
     return this.generateVideo(modelId, { prompt, negativePrompt, params, firstFrame: null });
   }
@@ -687,7 +686,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
     return this.generateVideo(modelId, {
       prompt,
@@ -708,7 +707,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
       negativePrompt: string | null;
       params: VideoGenerationParams;
       firstFrame: string | null;
-    }
+    },
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
     await this.assertResidentModel('video', modelId);
     const seed = args.params.seed ?? Math.floor(Math.random() * 2147483647);
@@ -737,7 +736,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     const urls = [
       this.assetUrl(
         record.url ?? `/api/inference/video/gallery/${encodeURIComponent(record.id)}/file`,
-        `unsloth-${record.id}.mp4`
+        `unsloth-${record.id}.mp4`,
       ),
     ];
     const [videoFile] = await persistOutputs('videos', urls, { seed, fetchImpl: this.authedFetch });
@@ -759,9 +758,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     let sawActive = false;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const progress = await this.requestJson<UnslothVideoGenerateProgress>(
-        '/api/inference/video/generate-progress'
-      );
+      const progress = await this.requestJson<UnslothVideoGenerateProgress>('/api/inference/video/generate-progress');
       if (progress.active) sawActive = true;
 
       const video = progress.video;
@@ -784,7 +781,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
   async transcribe(
     modelId: string,
     audioFile: string,
-    params: AudioParams
+    params: AudioParams,
   ): Promise<{ text: string; duration: number }> {
     const { blob, filename } = await this.toAudioBlob(audioFile);
 
@@ -817,7 +814,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
   async synthesize(
     modelId: string,
     text: string,
-    _params: AudioParams
+    _params: AudioParams,
   ): Promise<{ audioFile: string; duration: number }> {
     const body: Record<string, unknown> = {
       input: text,
@@ -952,7 +949,7 @@ export class UnslothAdapter extends BaseRuntimeAdapter implements TextAdapter, I
     }
     if (match.id !== modelId) {
       throw new Error(
-        `Unsloth has ${match.id} loaded, not ${modelId}. Load ${modelId} in Unsloth (or pick ${match.id}).`
+        `Unsloth has ${match.id} loaded, not ${modelId}. Load ${modelId} in Unsloth (or pick ${match.id}).`,
       );
     }
   }

@@ -19,7 +19,12 @@ describe('OpenRouterAdapter', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => fakeJson });
     vi.stubGlobal('fetch', fetchMock);
     const adapter = new OpenRouterAdapter(apiKey);
-    const out = await adapter.chat('openai/gpt-4o-mini', [{ id: 'u', role: 'user', content: 'hi' }], {}, undefined as any);
+    const out = await adapter.chat(
+      'openai/gpt-4o-mini',
+      [{ id: 'u', role: 'user', content: 'hi' }],
+      {},
+      undefined as any,
+    );
     expect(out).toBe('hello from openrouter');
     const [url, opts] = fetchMock.mock.calls[0];
     expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');

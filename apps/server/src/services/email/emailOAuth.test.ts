@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EmailOAuthError, EmailOAuthService, OAUTH_PROVIDERS, emailFromToken, inspectAccessToken, mailboxFromIdToken, validateMailToken } from './emailOAuth.js';
+import {
+  EmailOAuthError,
+  EmailOAuthService,
+  OAUTH_PROVIDERS,
+  emailFromToken,
+  inspectAccessToken,
+  mailboxFromIdToken,
+  validateMailToken,
+} from './emailOAuth.js';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
 
 const CLIENT_ID = '11111111-2222-3333-4444-555555555555';
@@ -51,7 +59,7 @@ describe('provider configuration', () => {
         'offline_access',
         'https://outlook.office.com/IMAP.AccessAsUser.All',
         'https://outlook.office.com/SMTP.Send',
-      ])
+      ]),
     );
     expect(OAUTH_PROVIDERS.microsoft.deviceCodeSupported).toBe(true);
   });
@@ -65,7 +73,11 @@ describe('provider configuration', () => {
 
 describe('emailFromToken', () => {
   it('prefers the id_token but falls back to the access token claims', () => {
-    const accessToken = ['h', Buffer.from(JSON.stringify({ upn: 'brandon@outlook.com' })).toString('base64url'), 's'].join('.');
+    const accessToken = [
+      'h',
+      Buffer.from(JSON.stringify({ upn: 'brandon@outlook.com' })).toString('base64url'),
+      's',
+    ].join('.');
 
     expect(emailFromToken(accessToken)).toBe('brandon@outlook.com');
     expect(emailFromToken(accessToken, idTokenFor('other@outlook.com'))).toBe('other@outlook.com');
@@ -96,7 +108,7 @@ describe('startDeviceCode', () => {
         expires_in: 900,
         interval: 5,
         message: 'To sign in, use a web browser to enter the code ABCD-EFGH.',
-      })
+      }),
     );
 
     const challenge = await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID });
@@ -126,8 +138,12 @@ describe('startDeviceCode', () => {
   });
 
   it('requires a client id and refuses providers without device-code support', async () => {
-    await expect(service.startDeviceCode({ provider: 'microsoft', clientId: '  ' })).rejects.toThrow(/client.+ID is required/i);
-    await expect(service.startDeviceCode({ provider: 'google', clientId: CLIENT_ID })).rejects.toThrow(/not enabled yet/i);
+    await expect(service.startDeviceCode({ provider: 'microsoft', clientId: '  ' })).rejects.toThrow(
+      /client.+ID is required/i,
+    );
+    await expect(service.startDeviceCode({ provider: 'google', clientId: CLIENT_ID })).rejects.toThrow(
+      /not enabled yet/i,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -135,7 +151,7 @@ describe('startDeviceCode', () => {
 /** Start a sign-in and return its session id, with fetch primed for success. */
 async function signedInSession(): Promise<string> {
   fetchMock.mockResolvedValueOnce(
-    jsonResponse({ device_code: 'device-123', user_code: 'ABCD', expires_in: 900, interval: 5 })
+    jsonResponse({ device_code: 'device-123', user_code: 'ABCD', expires_in: 900, interval: 5 }),
   );
   const challenge = await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID });
   return challenge.sessionId;
@@ -157,7 +173,7 @@ describe('pollDeviceCode', () => {
         refresh_token: 'refresh-1',
         expires_in: 3600,
         id_token: idTokenFor('brandon@contoso.com'),
-      })
+      }),
     );
     const done = await service.pollDeviceCode(sessionId);
 
@@ -199,7 +215,7 @@ describe('applySession', () => {
   it('attaches the tokens, switches to oauth2 and drops stored passwords', async () => {
     const sessionId = await signedInSession();
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 })
+      jsonResponse({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }),
     );
     await service.pollDeviceCode(sessionId);
 
@@ -236,7 +252,6 @@ describe('applySession', () => {
   });
 });
 
-
 describe('ensureFreshToken', () => {
   const oauthAccount = (overrides: Partial<EmailAccountConfig> = {}) =>
     account({
@@ -269,7 +284,7 @@ describe('ensureFreshToken', () => {
 
   it('refreshes an expired token and keeps the new expiry', async () => {
     fetchMock.mockResolvedValueOnce(
-      jsonResponse({ access_token: 'fresh-token', refresh_token: 'refresh-2', expires_in: 3600 })
+      jsonResponse({ access_token: 'fresh-token', refresh_token: 'refresh-2', expires_in: 3600 }),
     );
 
     const result = await service.ensureFreshToken(oauthAccount());
@@ -317,7 +332,6 @@ describe('EmailOAuthError', () => {
   });
 });
 
-
 // ── Token inspection: diagnosing "AUTHENTICATE failed" with a valid sign-in ──
 
 const accessToken = (claims: Record<string, unknown>) =>
@@ -343,7 +357,9 @@ describe('inspectAccessToken', () => {
   });
 
   it('includes app roles and tolerates opaque tokens', () => {
-    expect(inspectAccessToken(accessToken({ aud: 'https://outlook.office.com', roles: ['Mail.Read'] })).scopes).toEqual(['Mail.Read']);
+    expect(inspectAccessToken(accessToken({ aud: 'https://outlook.office.com', roles: ['Mail.Read'] })).scopes).toEqual(
+      ['Mail.Read'],
+    );
     expect(inspectAccessToken('opaque-token')).toEqual({ decodable: false, scopes: [] });
     expect(inspectAccessToken(undefined)).toEqual({ decodable: false, scopes: [] });
   });
@@ -378,7 +394,9 @@ describe('validateMailToken', () => {
 
 describe('sign-in with a token for the wrong resource', () => {
   it('fails the poll with an actionable error instead of a working-looking sign-in', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }),
+    );
     const { sessionId } = await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: graphToken(), refresh_token: 'r', expires_in: 3600 }));
@@ -392,7 +410,9 @@ describe('sign-in with a token for the wrong resource', () => {
   });
 
   it('reports the diagnostics when the sign-in succeeds', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }),
+    );
     const { sessionId } = await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: mailToken(), refresh_token: 'r', expires_in: 3600 }));
@@ -403,11 +423,17 @@ describe('sign-in with a token for the wrong resource', () => {
   });
 
   it('still reports the mailbox when the response contains no id_token', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ device_code: 'dc', user_code: 'CODE', expires_in: 900, interval: 5 }),
+    );
     const { sessionId } = await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID });
 
     // No id_token: the address must come from the access token's own claims.
-    const token = accessToken({ aud: 'https://outlook.office.com', scp: 'IMAP.AccessAsUser.All', upn: 'brandon@outlook.com' });
+    const token = accessToken({
+      aud: 'https://outlook.office.com',
+      scp: 'IMAP.AccessAsUser.All',
+      upn: 'brandon@outlook.com',
+    });
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: token, refresh_token: 'r', expires_in: 3600 }));
     const result = await service.pollDeviceCode(sessionId);
 
@@ -449,4 +475,3 @@ describe('ensureFreshToken self-healing', () => {
     expect(result.account.lastError).toMatch(/Office 365 Exchange Online/);
   });
 });
-

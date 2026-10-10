@@ -100,7 +100,10 @@ export class ImapWatcher {
   private readonly mailbox: string;
   private readonly createClient: (account: EmailAccountConfig) => WatchableClient;
 
-  constructor(private readonly host: WatcherHost, options: WatcherOptions = {}) {
+  constructor(
+    private readonly host: WatcherHost,
+    options: WatcherOptions = {},
+  ) {
     this.debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
     this.baseBackoffMs = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
     this.maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
@@ -329,9 +332,7 @@ export class ImapWatcher {
 
 /** Adapt imapflow to the narrow `WatchableClient` surface the watcher drives. */
 function defaultClientFactory(account: EmailAccountConfig): WatchableClient {
-  const client = new ImapFlow(
-    buildImapClientOptions(account, { timeoutMs: IMAP_SYNC_TIMEOUT_MS, keepAlive: true })
-  );
+  const client = new ImapFlow(buildImapClientOptions(account, { timeoutMs: IMAP_SYNC_TIMEOUT_MS, keepAlive: true }));
 
   return {
     connect: () => client.connect(),

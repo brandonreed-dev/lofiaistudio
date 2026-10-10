@@ -46,4 +46,3 @@ export function apiRequest(app: Express): TransportRequest {
     delete: (url) => test.delete(url).set(transportHeaders),
   };
 }
-

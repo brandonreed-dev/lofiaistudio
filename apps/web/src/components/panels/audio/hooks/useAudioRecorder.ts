@@ -16,17 +16,20 @@ export function useAudioRecorder() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
-  const handleFileUpload = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setAudioFile(file);
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setAudioDataUrl(event.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }, [setAudioFile, setAudioDataUrl]);
+  const handleFileUpload = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setAudioFile(file);
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setAudioDataUrl(event.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    },
+    [setAudioFile, setAudioDataUrl],
+  );
 
   const startRecording = useCallback(async () => {
     try {

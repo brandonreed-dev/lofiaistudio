@@ -79,10 +79,7 @@ function decryptV1(payload: string): string {
     if (!ivB64 || !tagB64 || dataB64 === undefined) return '';
     const decipher = createDecipheriv('aes-256-gcm', dataKey(), Buffer.from(ivB64, 'base64'));
     decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(dataB64, 'base64')),
-      decipher.final(),
-    ]).toString('utf8');
+    return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]).toString('utf8');
   } catch {
     // Wrong key, tampered ciphertext, or a GCM auth-tag mismatch.
     return '';

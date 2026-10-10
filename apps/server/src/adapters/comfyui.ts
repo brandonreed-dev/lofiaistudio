@@ -198,28 +198,18 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   async getModels(): Promise<Model[]> {
     try {
       const [checkpointInfo, imageOnlyInfo, unetInfo, clipInfo, vaeInfo] = await Promise.all([
-        this.fetchObjectInfo<CheckpointLoaderInfo>('CheckpointLoaderSimple').catch(
-          (): CheckpointLoaderInfo => ({})
+        this.fetchObjectInfo<CheckpointLoaderInfo>('CheckpointLoaderSimple').catch((): CheckpointLoaderInfo => ({})),
+        this.fetchObjectInfo<ImageOnlyCheckpointLoaderInfo>('ImageOnlyCheckpointLoader').catch(
+          (): ImageOnlyCheckpointLoaderInfo => ({}),
         ),
-        this.fetchObjectInfo<ImageOnlyCheckpointLoaderInfo>(
-          'ImageOnlyCheckpointLoader'
-        ).catch((): ImageOnlyCheckpointLoaderInfo => ({})),
-        this.fetchObjectInfo<LoaderInfoResponse>('UNETLoader').catch(
-          (): LoaderInfoResponse => ({})
-        ),
-        this.fetchObjectInfo<LoaderInfoResponse>('CLIPLoader').catch(
-          (): LoaderInfoResponse => ({})
-        ),
-        this.fetchObjectInfo<LoaderInfoResponse>('VAELoader').catch(
-          (): LoaderInfoResponse => ({})
-        ),
+        this.fetchObjectInfo<LoaderInfoResponse>('UNETLoader').catch((): LoaderInfoResponse => ({})),
+        this.fetchObjectInfo<LoaderInfoResponse>('CLIPLoader').catch((): LoaderInfoResponse => ({})),
+        this.fetchObjectInfo<LoaderInfoResponse>('VAELoader').catch((): LoaderInfoResponse => ({})),
       ]);
 
-      const checkpoints =
-        checkpointInfo.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0] ?? [];
+      const checkpoints = checkpointInfo.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0] ?? [];
       // Image-only checkpoints (Hunyuan3D v2 etc.) live under their own loader.
-      const imageOnlyCheckpoints =
-        imageOnlyInfo.ImageOnlyCheckpointLoader?.input?.required?.ckpt_name?.[0] ?? [];
+      const imageOnlyCheckpoints = imageOnlyInfo.ImageOnlyCheckpointLoader?.input?.required?.ckpt_name?.[0] ?? [];
       const unets = unetInfo.UNETLoader?.input?.required?.unet_name?.[0] ?? [];
       const clips = clipInfo.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
       const vaes = vaeInfo.VAELoader?.input?.required?.vae_name?.[0] ?? [];
@@ -240,7 +230,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
       const wanClip = clips.find((name: string) => name.toLowerCase().includes('umt5'));
       const wanVae = vaes.find(
-        (name: string) => name.toLowerCase().includes('wan') && name.toLowerCase().includes('vae')
+        (name: string) => name.toLowerCase().includes('wan') && name.toLowerCase().includes('vae'),
       );
 
       const videoModels: VideoModel[] = unets
@@ -342,7 +332,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }> {
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
 
@@ -369,7 +359,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: ImageGenerationParams
+    params: ImageGenerationParams,
   ): Promise<{ images: string[]; seeds: number[] }> {
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
     const uploadedFilename = await this.uploadImageToComfyUI(referenceImage);
@@ -406,7 +396,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       prompt: string;
       negativePrompt: string | null;
       uploadedImage: string | null;
-    }
+    },
   ): Promise<ComfyUIWorkflow> {
     if (params.workflowId) {
       const base = comfyWorkflowLibrary.readWorkflow(params.workflowId);
@@ -442,7 +432,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   private sdxlTextToImageTemplate(
     modelId: string,
     params: ImageGenerationParams,
-    args: { seed: number; prompt: string; negativePrompt: string | null }
+    args: { seed: number; prompt: string; negativePrompt: string | null },
   ): ComfyUIWorkflow {
     return {
       '1': {
@@ -509,7 +499,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   private sdxlImageToImageTemplate(
     modelId: string,
     params: ImageGenerationParams,
-    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string }
+    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string },
   ): ComfyUIWorkflow {
     return {
       '1': {
@@ -581,7 +571,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     modelId: string,
     prompt: string,
     params: VideoGenerationParams,
-    negativePrompt: string | null = null
+    negativePrompt: string | null = null,
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
 
@@ -609,7 +599,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: VideoGenerationParams
+    params: VideoGenerationParams,
   ): Promise<{ videoFile: string; duration: number; frames: number }> {
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
     const uploadedImage = await this.uploadImageToComfyUI(referenceImage);
@@ -649,7 +639,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       prompt: string;
       negativePrompt: string | null;
       uploadedImage: string | null;
-    }
+    },
   ): Promise<{ workflow: ComfyUIWorkflow; frames: number; fps: number }> {
     const videoParams = params as ComfyVideoParams;
     const videoModel = await this.getVideoModel(modelId);
@@ -720,7 +710,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       vaeName: string;
       /** Selected video model — becomes the `UNETLoader.unet_name`. */
       unetName: string;
-    }
+    },
   ): ComfyUIWorkflow {
     return {
       '3': {
@@ -836,7 +826,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       /** Selected video model — becomes the `UNETLoader.unet_name`. */
       unetName: string;
     },
-    uploadedImage: string
+    uploadedImage: string,
   ): ComfyUIWorkflow {
     const workflow = this.wanTextToVideoTemplate(videoParams, args);
     const latent = workflow['55'];
@@ -856,7 +846,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     modelId: string,
     prompt: string,
     negativePrompt: string | null,
-    params: Model3DGenerationParams
+    params: Model3DGenerationParams,
   ): Promise<{ modelFiles: string[]; seeds: number[] }> {
     const model3D = await this.getModel3D(modelId);
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
@@ -884,7 +874,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     prompt: string,
     negativePrompt: string | null,
     referenceImage: string,
-    params: Model3DGenerationParams
+    params: Model3DGenerationParams,
   ): Promise<{ modelFiles: string[]; seeds: number[] }> {
     const model3D = await this.getModel3D(modelId);
     const seed = params.seed ?? Math.floor(Math.random() * 2147483647);
@@ -924,7 +914,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       prompt: string;
       negativePrompt: string | null;
       uploadedImage: string | null;
-    }
+    },
   ): Promise<ComfyUIWorkflow> {
     if (params.workflowId) {
       const base = comfyWorkflowLibrary.readWorkflow(params.workflowId);
@@ -947,7 +937,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     if (model3D.metadata?.loader === 'ImageOnlyCheckpointLoader') {
       if (!args.uploadedImage) {
         throw new Error(
-          `${model3D.id} is an image-to-3D checkpoint — switch to Image-to-3D mode (or select a workflow that supports text-to-3D).`
+          `${model3D.id} is an image-to-3D checkpoint — switch to Image-to-3D mode (or select a workflow that supports text-to-3D).`,
         );
       }
       const template = DEFAULT_COMFY_WORKFLOWS.find((w) => w.name === '3d_hunyuans3d');
@@ -976,7 +966,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   private trellisTextTo3DTemplate(
     model3D: Model3DModel,
     params: Model3DGenerationParams,
-    args: { seed: number; prompt: string; negativePrompt: string | null }
+    args: { seed: number; prompt: string; negativePrompt: string | null },
   ): ComfyUIWorkflow {
     const format = params.format || model3D.defaultFormat || 'glb';
     return {
@@ -1061,7 +1051,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   private trellisImageTo3DTemplate(
     model3D: Model3DModel,
     params: Model3DGenerationParams,
-    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string | null }
+    args: { seed: number; prompt: string; negativePrompt: string | null; uploadedImage: string | null },
   ): ComfyUIWorkflow {
     const format = params.format || model3D.defaultFormat || 'glb';
     return {
@@ -1149,7 +1139,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
   private async getModel3D(modelId: string): Promise<Model3DModel> {
     const model = (await this.getModels()).find(
-      (entry): entry is Model3DModel => entry.modality === '3d' && entry.id === modelId
+      (entry): entry is Model3DModel => entry.modality === '3d' && entry.id === modelId,
     );
 
     if (!model) {
@@ -1161,7 +1151,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
   private async getVideoModel(modelId: string): Promise<VideoModel> {
     const model = (await this.getModels()).find(
-      (entry): entry is VideoModel => entry.modality === 'video' && entry.id === modelId
+      (entry): entry is VideoModel => entry.modality === 'video' && entry.id === modelId,
     );
 
     if (!model) {
@@ -1170,7 +1160,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
     if (!model.metadata?.clipName || !model.metadata?.vaeName) {
       throw new Error(
-        `Video model ${modelId} is missing Wan dependencies. Make sure the UMT5 CLIP and Wan VAE are installed in ComfyUI.`
+        `Video model ${modelId} is missing Wan dependencies. Make sure the UMT5 CLIP and Wan VAE are installed in ComfyUI.`,
       );
     }
 
@@ -1185,10 +1175,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     return (await response.json()) as T;
   }
 
-  private async executeWorkflow(
-    workflow: ComfyUIWorkflow,
-    maxAttempts: number = 300
-  ): Promise<WorkflowOutputs> {
+  private async executeWorkflow(workflow: ComfyUIWorkflow, maxAttempts: number = 300): Promise<WorkflowOutputs> {
     const response = await fetch(`${this._endpoint}/prompt`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1242,10 +1229,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     return result.name;
   }
 
-  private async waitForCompletion(
-    promptId: string,
-    maxAttempts: number
-  ): Promise<WorkflowOutputs> {
+  private async waitForCompletion(promptId: string, maxAttempts: number): Promise<WorkflowOutputs> {
     let attempts = 0;
 
     while (attempts < maxAttempts) {

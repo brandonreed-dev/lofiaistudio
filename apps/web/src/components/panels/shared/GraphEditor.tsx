@@ -1,5 +1,14 @@
 import React, { useCallback, useState } from 'react';
-import { ReactFlow, MiniMap, Controls, type Connection, type Node, type Edge, type NodeTypes, type ReactFlowInstance } from '@xyflow/react';
+import {
+  ReactFlow,
+  MiniMap,
+  Controls,
+  type Connection,
+  type Node,
+  type Edge,
+  type NodeTypes,
+  type ReactFlowInstance,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
 export type GraphNodeType = {
@@ -59,12 +68,15 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
       } as unknown as TEdge;
       onEdgesChange((eds) => [...eds, edge]);
     },
-    [nodes, onEdgesChange, validateConnection]
+    [nodes, onEdgesChange, validateConnection],
   );
 
-  const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
-    onSelect(node.id ?? '');
-  }, [onSelect]);
+  const onNodeClick = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      onSelect(node.id ?? '');
+    },
+    [onSelect],
+  );
 
   const onPaneClick = useCallback(() => {
     onSelect('');
@@ -91,15 +103,20 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
       };
       onNodesChange((nds) => nds.concat(newNode as TNode));
     },
-    [reactFlowInstance, onNodesChange]
+    [reactFlowInstance, onNodesChange],
   );
 
   return (
     <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
-        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Node palette</div></div>
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Node palette</div>
+        </div>
         <div className="p-2">
-          <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2" disabled>
+          <select
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2"
+            disabled
+          >
             <option>{title}</option>
           </select>
           {paletteSections.map((section) => (
@@ -114,8 +131,19 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
         <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
           <span className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">{title}</span>
           <div className="ml-auto flex gap-2">
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={onExport}><span className="text-xs">Export</span></button>
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={onSave} disabled={saving}><span className="text-xs">Save</span></button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+              onClick={onExport}
+            >
+              <span className="text-xs">Export</span>
+            </button>
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={onSave}
+              disabled={saving}
+            >
+              <span className="text-xs">Save</span>
+            </button>
           </div>
         </div>
         <div ref={reactFlowWrapper} className="h-[500px]">
@@ -154,26 +182,36 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
   );
 }
 
-function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { selectedId: string | null; nodes: TNode[]; onNodesChange: React.Dispatch<React.SetStateAction<TNode[]>> }) {
+function Inspector<TNode extends Node>({
+  selectedId,
+  nodes,
+  onNodesChange,
+}: {
+  selectedId: string | null;
+  nodes: TNode[];
+  onNodesChange: React.Dispatch<React.SetStateAction<TNode[]>>;
+}) {
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
-  const updateNodeData = useCallback((key: string, value: unknown) => {
-    if (!selected) return;
-    onNodesChange((nds) =>
-      (nds as Node[]).map((n) =>
-        n.id === selected.id
-          ? { ...n, data: { ...(n.data as Record<string, unknown>), [key]: value } }
-          : n
-      ) as TNode[]
-    );
-  }, [selected, onNodesChange]);
+  const updateNodeData = useCallback(
+    (key: string, value: unknown) => {
+      if (!selected) return;
+      onNodesChange(
+        (nds) =>
+          (nds as Node[]).map((n) =>
+            n.id === selected.id ? { ...n, data: { ...(n.data as Record<string, unknown>), [key]: value } } : n,
+          ) as TNode[],
+      );
+    },
+    [selected, onNodesChange],
+  );
 
   if (!selected) {
     return (
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
-        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div></div>
-        <div className="p-4 text-center text-[13px] text-[var(--text-2)]">
-          Select a node to inspect its properties
+        <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div>
         </div>
+        <div className="p-4 text-center text-[13px] text-[var(--text-2)]">Select a node to inspect its properties</div>
       </div>
     );
   }
@@ -181,15 +219,25 @@ function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { s
   const data = selected.data as Record<string, unknown>;
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div></div>
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div>
+      </div>
       <div className="flex flex-col gap-3 p-4">
         <div>
           <label className="text-xs font-semibold text-[var(--text-1)]">Label</label>
-          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(data.label as string) ?? ''} onChange={(e) => updateNodeData('label', e.target.value)} />
+          <input
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            value={(data.label as string) ?? ''}
+            onChange={(e) => updateNodeData('label', e.target.value)}
+          />
         </div>
         <div>
           <label className="text-xs font-semibold text-[var(--text-1)]">Type</label>
-          <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={(data.nodeType as string) ?? ''} readOnly />
+          <input
+            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            value={(data.nodeType as string) ?? ''}
+            readOnly
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-semibold text-[var(--text-1)]">Config (JSON)</label>
@@ -201,10 +249,11 @@ function Inspector<TNode extends Node>({ selectedId, nodes, onNodesChange }: { s
               try {
                 const parsed = JSON.parse(e.target.value);
                 updateNodeData('config', parsed);
-              } catch { /* ignore invalid JSON */ }
+              } catch {
+                /* ignore invalid JSON */
+              }
             }}
           />
-
         </div>
       </div>
     </div>

@@ -57,34 +57,43 @@ const speech = audioSpeechToRequest({
 assert.equal(speech.input, 'Hi');
 assert.equal(speech.responseFormat, 'wav');
 
-assert.equal(responseOutputText({
-  id: 'r',
-  object: 'response',
-  createdAt: new Date(0).toISOString(),
-  model: 'm',
-  status: 'completed',
-  provider: 'local',
-  output: [{ type: 'message', id: 'o', role: 'assistant', content: [{ type: 'output_text', text: 'ok' }] }],
-}), 'ok');
+assert.equal(
+  responseOutputText({
+    id: 'r',
+    object: 'response',
+    createdAt: new Date(0).toISOString(),
+    model: 'm',
+    status: 'completed',
+    provider: 'local',
+    output: [{ type: 'message', id: 'o', role: 'assistant', content: [{ type: 'output_text', text: 'ok' }] }],
+  }),
+  'ok',
+);
 
-assert.deepEqual(responseImages({
-  id: 'r',
-  object: 'response',
-  createdAt: new Date(0).toISOString(),
-  model: 'm',
-  status: 'completed',
-  provider: 'local',
-  output: [{ type: 'image_generation_call', id: 'i', result: 'data:image/png;base64,x', seed: 7 }],
-}), { images: ['data:image/png;base64,x'], seeds: [7] });
+assert.deepEqual(
+  responseImages({
+    id: 'r',
+    object: 'response',
+    createdAt: new Date(0).toISOString(),
+    model: 'm',
+    status: 'completed',
+    provider: 'local',
+    output: [{ type: 'image_generation_call', id: 'i', result: 'data:image/png;base64,x', seed: 7 }],
+  }),
+  { images: ['data:image/png;base64,x'], seeds: [7] },
+);
 
-assert.deepEqual(responseVideo({
-  id: 'r',
-  object: 'response',
-  createdAt: new Date(0).toISOString(),
-  model: 'm',
-  status: 'completed',
-  provider: 'local',
-  output: [{ type: 'output_video', id: 'v', videoFile: 'video.mp4', duration: 1, frames: 20 }],
-}), { videoFile: 'video.mp4', duration: 1, frames: 20 });
+assert.deepEqual(
+  responseVideo({
+    id: 'r',
+    object: 'response',
+    createdAt: new Date(0).toISOString(),
+    model: 'm',
+    status: 'completed',
+    provider: 'local',
+    output: [{ type: 'output_video', id: 'v', videoFile: 'video.mp4', duration: 1, frames: 20 }],
+  }),
+  { videoFile: 'video.mp4', duration: 1, frames: 20 },
+);
 
 console.log('response converter self-check passed');

@@ -13,16 +13,7 @@ import { extname } from 'path';
  */
 
 /** Extensions treated as 3D assets, lower-case and dot-prefixed. */
-export const MODEL_3D_EXTENSIONS = new Set([
-  '.glb',
-  '.gltf',
-  '.obj',
-  '.ply',
-  '.stl',
-  '.fbx',
-  '.usdz',
-  '.splat',
-]);
+export const MODEL_3D_EXTENSIONS = new Set(['.glb', '.gltf', '.obj', '.ply', '.stl', '.fbx', '.usdz', '.splat']);
 
 /**
  * Explicit content types for the extensions the browser needs to recognise.

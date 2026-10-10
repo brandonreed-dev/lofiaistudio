@@ -15,9 +15,7 @@ describe('Navigation integrity', () => {
   });
 
   it('every NAV view exists in the View type', () => {
-    const appViews = new Set<string>(
-      Object.keys(AppViewLabels) as string[]
-    );
+    const appViews = new Set<string>(Object.keys(AppViewLabels) as string[]);
     for (const view of NAV.flatMap((g) => g.items.map((i) => i.view))) {
       expect(appViews.has(view)).toBe(true);
     }

@@ -51,8 +51,8 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
 
   const participantKey = participant ? `${participant.kind}:${participant.id}` : null;
   const messages = useMemo(
-    () => (participantKey ? messagesByParticipant[participantKey] ?? [] : []),
-    [messagesByParticipant, participantKey]
+    () => (participantKey ? (messagesByParticipant[participantKey] ?? []) : []),
+    [messagesByParticipant, participantKey],
   );
 
   useEffect(() => {
@@ -77,10 +77,13 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
     setStreamingContent('');
   }, [participant, participantKey]);
 
-  useEffect(() => () => {
-    streamDisposeRef.current?.();
-    streamDisposeRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      streamDisposeRef.current?.();
+      streamDisposeRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -139,7 +142,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           setMessagesByParticipant((current) => ({
             ...current,
             [participantKey]: (current[participantKey] ?? []).map((message) =>
-              message.id === assistantMessage.id ? { ...message, content: String(content) } : message
+              message.id === assistantMessage.id ? { ...message, content: String(content) } : message,
             ),
           }));
           setStreamingContent('');
@@ -160,7 +163,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           setIsGenerating(false);
           setStreamingContent('');
         },
-      }
+      },
     );
   };
 
@@ -202,7 +205,10 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           >
             <MessageSquare size={16} />
           </button>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={onClose}>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            onClick={onClose}
+          >
             <X />
           </button>
         </div>
@@ -210,11 +216,18 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
 
       <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
         {messages.map((message) => (
-          <div className={`max-w-[82%] rounded-[10px] px-2.5 py-2 text-[13px] ${message.role === 'user' ? 'self-end bg-[var(--accent)] text-white' : 'self-start bg-[var(--bg-3)] text-[var(--text-1)]'}`} key={message.id}>
+          <div
+            className={`max-w-[82%] rounded-[10px] px-2.5 py-2 text-[13px] ${message.role === 'user' ? 'self-end bg-[var(--accent)] text-white' : 'self-start bg-[var(--bg-3)] text-[var(--text-1)]'}`}
+            key={message.id}
+          >
             {message.content || (message.role === 'assistant' && isGenerating ? streamingContent || '...' : '')}
           </div>
         ))}
-        {error && <div className="max-w-[90%] self-center rounded-md border border-[rgba(239,68,68,0.22)] bg-[rgba(239,68,68,0.1)] px-2.5 py-2 text-xs text-[var(--red)]">{error}</div>}
+        {error && (
+          <div className="max-w-[90%] self-center rounded-md border border-[rgba(239,68,68,0.22)] bg-[rgba(239,68,68,0.1)] px-2.5 py-2 text-xs text-[var(--red)]">
+            {error}
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
@@ -232,7 +245,11 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
           }}
           placeholder={participant ? `Message ${participant.name}...` : 'No chat participant selected'}
         />
-        <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" disabled={!draft.trim() || !participant || isGenerating} onClick={send}>
+        <button
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          disabled={!draft.trim() || !participant || isGenerating}
+          onClick={send}
+        >
           {isGenerating ? 'Sending' : 'Send'}
         </button>
       </div>

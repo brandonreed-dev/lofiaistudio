@@ -25,23 +25,48 @@ describe('filterAndSortAudioHistory', () => {
   ];
 
   it('sorts newest first by default and oldest when requested', () => {
-    const newest = filterAndSortAudioHistory(history, { ...baseOptions, searchQuery: '', sortBy: 'newest', showStarsOnly: false });
+    const newest = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'newest',
+      showStarsOnly: false,
+    });
     expect(newest.map((r) => r.data.id)).toEqual(['t1', 's1', 't2']);
 
-    const oldest = filterAndSortAudioHistory(history, { ...baseOptions, searchQuery: '', sortBy: 'oldest', showStarsOnly: false });
+    const oldest = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'oldest',
+      showStarsOnly: false,
+    });
     expect(oldest.map((r) => r.data.id)).toEqual(['t2', 's1', 't1']);
   });
 
   it('sorts by duration in both directions', () => {
-    const asc = filterAndSortAudioHistory(history, { ...baseOptions, searchQuery: '', sortBy: 'duration-asc', showStarsOnly: false });
+    const asc = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'duration-asc',
+      showStarsOnly: false,
+    });
     expect(asc.map((r) => r.data.duration)).toEqual([2, 5, 10]);
 
-    const desc = filterAndSortAudioHistory(history, { ...baseOptions, searchQuery: '', sortBy: 'duration-desc', showStarsOnly: false });
+    const desc = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'duration-desc',
+      showStarsOnly: false,
+    });
     expect(desc.map((r) => r.data.duration)).toEqual([10, 5, 2]);
   });
 
   it('filters by text, file/voice name, and tags (case-insensitive)', () => {
-    const byText = filterAndSortAudioHistory(history, { ...baseOptions, searchQuery: 'HELLO', sortBy: 'newest', showStarsOnly: false });
+    const byText = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: 'HELLO',
+      sortBy: 'newest',
+      showStarsOnly: false,
+    });
     expect(byText.map((r) => r.data.id)).toEqual(['t1']);
 
     const byVoice = filterAndSortAudioHistory(history, {

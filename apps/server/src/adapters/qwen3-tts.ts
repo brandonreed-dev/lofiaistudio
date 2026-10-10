@@ -1,10 +1,6 @@
 import type { AudioModel, AudioParams } from '@lofiaistudio/shared';
 import type { TtsAdapter } from './base.js';
-import {
-  Qwen3AudioAdapterBase,
-  type Qwen3AudioConfig,
-  type Qwen3AudioModelResponse,
-} from './qwen3-audio.js';
+import { Qwen3AudioAdapterBase, type Qwen3AudioConfig, type Qwen3AudioModelResponse } from './qwen3-audio.js';
 
 interface Qwen3SynthesizeResponse {
   audio?: string;
@@ -41,19 +37,21 @@ export class Qwen3TTSAdapter extends Qwen3AudioAdapterBase implements TtsAdapter
 
   /** Older TTS builds advertise voices rather than models. */
   protected override voicesToModels(data: Qwen3AudioModelResponse): AudioModel[] {
-    return (data.voices ?? []).map((voice) => this.toAudioModel({
-      id: voice.id,
-      name: voice.name,
-      languages: voice.language ? [voice.language] : ['en'],
-      sampleRate: voice.sample_rate,
-      metadata: voice.metadata,
-    }));
+    return (data.voices ?? []).map((voice) =>
+      this.toAudioModel({
+        id: voice.id,
+        name: voice.name,
+        languages: voice.language ? [voice.language] : ['en'],
+        sampleRate: voice.sample_rate,
+        metadata: voice.metadata,
+      }),
+    );
   }
 
   async synthesize(
     modelId: string,
     text: string,
-    params: AudioParams
+    params: AudioParams,
   ): Promise<{ audioFile: string; duration: number }> {
     const response = await fetch(`${this._endpoint}/synthesize`, {
       method: 'POST',
@@ -75,7 +73,7 @@ export class Qwen3TTSAdapter extends Qwen3AudioAdapterBase implements TtsAdapter
     const contentType = response.headers.get('content-type') || '';
 
     if (contentType.includes('application/json')) {
-      const result = await response.json() as Qwen3SynthesizeResponse;
+      const result = (await response.json()) as Qwen3SynthesizeResponse;
       if (result.audioFile) {
         return {
           audioFile: result.audioFile,
@@ -100,11 +98,8 @@ export class Qwen3TTSAdapter extends Qwen3AudioAdapterBase implements TtsAdapter
     const base64Audio = audioBuffer.toString('base64');
     // `audio/mpeg` is the standard MIME for MP3, so checking only for the literal
     // `mp3` used to mislabel those bytes as `data:audio/wav` in the panel.
-    const format = contentType.includes('mp3') || contentType.includes('mpeg')
-      ? 'mp3'
-      : contentType.includes('ogg')
-        ? 'ogg'
-        : 'wav';
+    const format =
+      contentType.includes('mp3') || contentType.includes('mpeg') ? 'mp3' : contentType.includes('ogg') ? 'ogg' : 'wav';
 
     return {
       audioFile: `data:audio/${format};base64,${base64Audio}`,

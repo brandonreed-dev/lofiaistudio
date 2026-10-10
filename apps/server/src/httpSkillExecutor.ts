@@ -21,7 +21,7 @@ export function resolveSkillFetchUrl(maybeRelative: string): string {
 export async function executeHttpSkillRequest(
   skill: Skill,
   panelOrNodeInput: Record<string, unknown> | undefined,
-  workflowInput: Record<string, unknown> | undefined
+  workflowInput: Record<string, unknown> | undefined,
 ): Promise<{ status: number; result: unknown }> {
   const { mergeHttpSkillParams, applyHttpEndpointTemplate } = await import('@lofiaistudio/shared');
   const merged = mergeHttpSkillParams(skill.runInputDefaults, panelOrNodeInput, workflowInput);

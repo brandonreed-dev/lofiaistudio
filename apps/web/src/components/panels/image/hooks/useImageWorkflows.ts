@@ -5,8 +5,5 @@ import { useCollection } from '@/lib/queries/collections';
 export function useImageWorkflows() {
   const { data: workflows = [] } = useCollection('workflows');
 
-  return useMemo(
-    () => workflows.filter((wf) => wf.nodes.some((n) => n.type === 'model.image')),
-    [workflows]
-  );
+  return useMemo(() => workflows.filter((wf) => wf.nodes.some((n) => n.type === 'model.image')), [workflows]);
 }

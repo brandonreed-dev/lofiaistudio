@@ -2,7 +2,14 @@ import { Router } from 'express';
 import type { DashboardSummary } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { createApiRouteHelpers } from './context.js';
-import { activityRepository, agentRepository, skillRepository, taskRepository, workflowRepository, workflowRunRepository } from '../../services/repositories/index.js';
+import {
+  activityRepository,
+  agentRepository,
+  skillRepository,
+  taskRepository,
+  workflowRepository,
+  workflowRunRepository,
+} from '../../services/repositories/index.js';
 
 /**
  * Dashboard summary route.
@@ -28,14 +35,16 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         Promise.resolve(skillRepository.list()),
         Promise.resolve(taskRepository.list()),
         Promise.resolve(
-          activityRepository.list()
+          activityRepository
+            .list()
             .slice()
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         ),
         Promise.resolve(
-          workflowRunRepository.list()
+          workflowRunRepository
+            .list()
             .slice()
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
         ),
       ]);
       const dayAgo = Date.now() - 24 * 60 * 60 * 1000;

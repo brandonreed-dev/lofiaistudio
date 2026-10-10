@@ -37,14 +37,14 @@ ws.on('open', () => {
         params: { temperature: 0.7, topP: 0.9, topK: 40, repeatPenalty: 1.1, maxTokens: 2048 },
         requestId: 'probe-1',
       },
-    })
+    }),
   );
 });
 
 ws.on('message', (data) => {
   frames++;
   const text = data.toString();
-  let parsed: { type?: string; token?: string } = {};
+  let parsed = {};
   try {
     parsed = JSON.parse(text);
   } catch {
@@ -60,7 +60,7 @@ ws.on('message', (data) => {
   console.log(el(), 'FRAME', text.length > 300 ? `${text.slice(0, 300)}…` : text);
 });
 
-ws.on('error', (error) => console.log(el(), 'ERROR', (error as Error).message));
+ws.on('error', (error) => console.log(el(), 'ERROR', error.message));
 ws.on('close', () => console.log(el(), `CLOSE (frames=${frames} tokens=${tokens})`));
 
 setTimeout(() => {

@@ -29,10 +29,7 @@ export function TriggersView() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const [whRes, tasksRes] = await Promise.all([
-        fetch('/api/webhooks'),
-        fetch('/api/tasks'),
-      ]);
+      const [whRes, tasksRes] = await Promise.all([fetch('/api/webhooks'), fetch('/api/tasks')]);
       if (whRes.ok) {
         const whData = await whRes.json();
         setWebhooks(whData.data ?? []);
@@ -41,7 +38,9 @@ export function TriggersView() {
         const tData = await tasksRes.json();
         setTasks(tData.data ?? []);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     setLoading(false);
   }, []);
 
@@ -58,7 +57,9 @@ export function TriggersView() {
           const d = await res.json();
           setTasks(d.data ?? []);
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }, 10000);
     return () => clearInterval(interval);
   }, []);
@@ -100,28 +101,42 @@ export function TriggersView() {
       if (res.ok) {
         setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []);
 
-  const deleteWebhook = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/webhooks/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setWebhooks((prev) => prev.filter((w) => w.id !== id));
-        pushToast('Webhook deleted');
+  const deleteWebhook = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/webhooks/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setWebhooks((prev) => prev.filter((w) => w.id !== id));
+          pushToast('Webhook deleted');
+        }
+      } catch {
+        /* ignore */
       }
-    } catch { /* ignore */ }
-  }, [pushToast]);
+    },
+    [pushToast],
+  );
 
   const copyUrl = (token: string) => {
     const url = `${window.location.origin}/api/webhooks/trigger/${token}`;
-    navigator.clipboard.writeText(url).then(() => pushToast('Webhook URL copied')).catch(() => {});
+    navigator.clipboard
+      .writeText(url)
+      .then(() => pushToast('Webhook URL copied'))
+      .catch(() => {});
   };
 
   const runningTaskCount = tasks.filter((t) => t.enabled).length;
 
   if (loading) {
-    return <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">Loading triggers...</div>;
+    return (
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
+        Loading triggers...
+      </div>
+    );
   }
 
   return (
@@ -129,26 +144,51 @@ export function TriggersView() {
       {/* Webhooks */}
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Globe size={14} />Webhooks</div>
-          <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => setShowForm(!showForm)}>
-            <Plus size={12} />{showForm ? 'Cancel' : 'Add webhook'}
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+            <Globe size={14} />
+            Webhooks
+          </div>
+          <button
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+            onClick={() => setShowForm(!showForm)}
+          >
+            <Plus size={12} />
+            {showForm ? 'Cancel' : 'Add webhook'}
           </button>
         </div>
 
         {showForm && (
           <div className="flex flex-col gap-2.5 border-b border-[var(--border-c)] p-4">
             <Field label="Webhook name">
-              <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g. GitHub push" />
+              <input
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="e.g. GitHub push"
+              />
             </Field>
             <Field label="Workflow">
-              <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={formWorkflowId} onChange={(e) => setFormWorkflowId(e.target.value)}>
+              <select
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                value={formWorkflowId}
+                onChange={(e) => setFormWorkflowId(e.target.value)}
+              >
                 <option value="">Select a workflow...</option>
-                {workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                {workflows.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
               </select>
             </Field>
             <div>
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={createWebhook} disabled={!formName || !formWorkflowId}>
-                <Plus size={12} />Create webhook
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+                onClick={createWebhook}
+                disabled={!formName || !formWorkflowId}
+              >
+                <Plus size={12} />
+                Create webhook
               </button>
             </div>
           </div>
@@ -163,29 +203,51 @@ export function TriggersView() {
           {webhooks.map((wh) => {
             const wf = workflows.find((w) => w.id === wh.workflowId);
             return (
-              <div className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" key={wh.id}>
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Globe size={14} /></div>
+              <div
+                className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+                key={wh.id}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+                  <Globe size={14} />
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                     {wh.name}
-                    <span className={`${wh.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}>
+                    <span
+                      className={`${wh.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}
+                    >
                       {wh.enabled ? 'active' : 'disabled'}
                     </span>
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
                     Triggers: {wf?.name ?? '(deleted workflow)'}
-                    {wh.lastTriggeredAt && <span>· Last triggered: {new Date(wh.lastTriggeredAt).toLocaleString()}</span>}
+                    {wh.lastTriggeredAt && (
+                      <span>· Last triggered: {new Date(wh.lastTriggeredAt).toLocaleString()}</span>
+                    )}
                   </div>
                 </div>
                 {wh.enabled && (
-                  <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={() => copyUrl(wh.token)} title="Copy webhook URL">
+                  <button
+                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                    onClick={() => copyUrl(wh.token)}
+                    title="Copy webhook URL"
+                  >
                     Copy URL
                   </button>
                 )}
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => toggleWebhook(wh)}>
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => toggleWebhook(wh)}
+                >
                   {wh.enabled ? 'Disable' : 'Enable'}
                 </button>
-                <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]" title="Delete" onClick={() => deleteWebhook(wh.id)}>✕</button>
+                <button
+                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]"
+                  title="Delete"
+                  onClick={() => deleteWebhook(wh.id)}
+                >
+                  ✕
+                </button>
               </div>
             );
           })}
@@ -195,10 +257,11 @@ export function TriggersView() {
       {/* Schedule Triggers */}
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Clock size={14} />Schedule triggers</div>
-          <span className="text-xs text-[var(--text-2)]">
-            {runningTaskCount} active · auto-refreshing
-          </span>
+          <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+            <Clock size={14} />
+            Schedule triggers
+          </div>
+          <span className="text-xs text-[var(--text-2)]">{runningTaskCount} active · auto-refreshing</span>
         </div>
         <div className="flex flex-col">
           {tasks.length === 0 && (
@@ -209,22 +272,33 @@ export function TriggersView() {
           {tasks.map((task) => {
             const wf = workflows.find((w) => w.id === task.workflowId);
             return (
-              <div className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" key={task.id}>
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Clock size={14} /></div>
+              <div
+                className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+                key={task.id}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+                  <Clock size={14} />
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                     {task.name}
-                    <span className={`${task.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}>
+                    <span
+                      className={`${task.enabled ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1.5`}
+                    >
                       {task.enabled ? 'active' : 'paused'}
                     </span>
                     {task.lastStatus && (
-                      <span className={`${task.lastStatus === 'failed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)]' : task.lastStatus === 'completed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1`}>
+                      <span
+                        className={`${task.lastStatus === 'failed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)]' : task.lastStatus === 'completed' ? 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]' : 'inline-flex items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--amber)]'} ml-1`}
+                      >
                         {task.lastStatus}
                       </span>
                     )}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                    <span className="rounded-[3px] bg-[var(--bg-3)] px-1.5 py-px font-mono text-[11px] text-[var(--text-1)]">{task.cron}</span>
+                    <span className="rounded-[3px] bg-[var(--bg-3)] px-1.5 py-px font-mono text-[11px] text-[var(--text-1)]">
+                      {task.cron}
+                    </span>
                     {wf?.name && <> · {wf.name}</>}
                     {task.nextRunAt && <> · Next: {new Date(task.nextRunAt).toLocaleString()}</>}
                   </div>

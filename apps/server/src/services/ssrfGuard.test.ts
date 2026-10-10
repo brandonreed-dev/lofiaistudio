@@ -54,8 +54,6 @@ describe('isBlockedAddress', () => {
     ];
     for (const address of blocked) {
       expect(isBlockedAddress(address), address).toBe(true);
-
-
     }
   });
 
@@ -131,9 +129,11 @@ describe('safeFetch', () => {
   });
 
   it('refuses a redirect into the metadata address', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(safeFetch(`${PUBLIC}/start`)).rejects.toBeInstanceOf(BlockedTargetError);
@@ -141,9 +141,9 @@ describe('safeFetch', () => {
   });
 
   it('gives up on a redirect loop instead of following it forever', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(null, { status: 302, headers: { location: `${PUBLIC}/loop` } }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 302, headers: { location: `${PUBLIC}/loop` } }));
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(safeFetch(`${PUBLIC}/loop`)).rejects.toThrow(/Too many redirects/);

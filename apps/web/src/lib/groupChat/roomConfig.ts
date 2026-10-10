@@ -1,9 +1,4 @@
-import type {
-  GroupChatAgentInfo,
-  GroupChatMode,
-  GroupChatRoom,
-  GroupChatServerRequest,
-} from '@lofiaistudio/shared';
+import type { GroupChatAgentInfo, GroupChatMode, GroupChatRoom, GroupChatServerRequest } from '@lofiaistudio/shared';
 import { DEFAULT_MAX_ROUNDS, DEFAULT_MAX_TURNS, clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
 
 /**
@@ -43,13 +38,9 @@ type RoomConfigSource = Pick<
 export function resolveRoomConfig(room: RoomConfigSource): ResolvedRoomConfig {
   const mode: GroupChatMode = room.mode === 'judge-jury' ? 'judge-jury' : 'round-robin';
   const judgeAgentId =
-    mode === 'judge-jury' && room.judgeAgentId && room.agentIds.includes(room.judgeAgentId)
-      ? room.judgeAgentId
-      : null;
+    mode === 'judge-jury' && room.judgeAgentId && room.agentIds.includes(room.judgeAgentId) ? room.judgeAgentId : null;
 
-  const juryAgentIds = (room.juryAgentIds ?? []).filter(
-    (id) => id !== judgeAgentId && room.agentIds.includes(id),
-  );
+  const juryAgentIds = (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId && room.agentIds.includes(id));
 
   return {
     mode,

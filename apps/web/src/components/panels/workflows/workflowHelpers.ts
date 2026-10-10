@@ -55,7 +55,12 @@ export function comfySkillName(classType: string): string {
 }
 
 export function comfySkillId(classType: string): string {
-  return `skill-comfyui-${classType.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'node'}`;
+  return `skill-comfyui-${
+    classType
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'node'
+  }`;
 }
 
 export function extractComfyClassTypes(data: Record<string, unknown>): string[] {
@@ -98,7 +103,14 @@ export function createFluxImageWorkflow(): Partial<WorkflowType> {
           scheduler: 'normal',
         },
       },
-      { id: outputId, type: 'output.note', label: 'Image result', x: 640, y: 120, config: { note: 'Flux image generation completed.' } },
+      {
+        id: outputId,
+        type: 'output.note',
+        label: 'Image result',
+        x: 640,
+        y: 120,
+        config: { note: 'Flux image generation completed.' },
+      },
     ],
     edges: [
       { id: generateId(), from: triggerId, to: imageId },
@@ -127,14 +139,10 @@ export function workflowToFlow(workflow: WorkflowType): { nodes: Node[]; edges: 
 }
 
 /** React Flow nodes/edges → native Workflow. */
-export function flowToWorkflow(
-  workflow: WorkflowType,
-  flowNodes: Node[],
-  flowEdges: Edge[],
-): WorkflowType {
+export function flowToWorkflow(workflow: WorkflowType, flowNodes: Node[], flowEdges: Edge[]): WorkflowType {
   const nodes: WorkflowNode[] = flowNodes.map((n) => ({
     id: n.id,
-    type: (n.data.nodeType as string) as WorkflowNode['type'],
+    type: n.data.nodeType as string as WorkflowNode['type'],
     label: n.data.label as string,
     x: Math.round(n.position.x),
     y: Math.round(n.position.y),

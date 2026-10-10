@@ -29,9 +29,7 @@ describe('config', () => {
     });
 
     it('trims surrounding whitespace from values', () => {
-      expect(loadEnv({ OLLAMA_ENDPOINT: '  http://localhost:11434  ' }).OLLAMA_ENDPOINT).toBe(
-        'http://localhost:11434',
-      );
+      expect(loadEnv({ OLLAMA_ENDPOINT: '  http://localhost:11434  ' }).OLLAMA_ENDPOINT).toBe('http://localhost:11434');
     });
 
     it('rejects a non-numeric port', () => {
@@ -66,11 +64,17 @@ describe('config', () => {
 
     it('keeps unset runtime endpoints undefined so adapters keep their defaults', () => {
       for (const [name, value] of Object.entries(config.runtimeEndpoints)) {
-        const fromEnv = process.env[
-          { ollama: 'OLLAMA_ENDPOINT', comfyui: 'COMFYUI_ENDPOINT', unsloth: 'UNSLOTH_ENDPOINT', unslothApiKey: 'UNSLOTH_API_KEY', qwen3Audio: 'QWEN3_AUDIO_ENDPOINT', a1111: 'A1111_ENDPOINT' }[
-            name
-          ] as keyof NodeJS.ProcessEnv
-        ];
+        const fromEnv =
+          process.env[
+            {
+              ollama: 'OLLAMA_ENDPOINT',
+              comfyui: 'COMFYUI_ENDPOINT',
+              unsloth: 'UNSLOTH_ENDPOINT',
+              unslothApiKey: 'UNSLOTH_API_KEY',
+              qwen3Audio: 'QWEN3_AUDIO_ENDPOINT',
+              a1111: 'A1111_ENDPOINT',
+            }[name] as keyof NodeJS.ProcessEnv
+          ];
         expect(value).toBe(fromEnv ? fromEnv.trim() : undefined);
       }
     });

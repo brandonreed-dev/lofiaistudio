@@ -54,11 +54,19 @@ describe('API integration (models, runtimes, text endpoints)', () => {
 
     // Provide a simple loadShared implementation for tests to avoid runtime package resolution
     const testLoadShared = async () => ({
-      completionToResponseRequest: ({ modelId, prompt, params }: any) => ({ model: modelId, input: prompt, providerOptions: { localai: { operation: 'completion', ...params } } }),
+      completionToResponseRequest: ({ modelId, prompt, params }: any) => ({
+        model: modelId,
+        input: prompt,
+        providerOptions: { localai: { operation: 'completion', ...params } },
+      }),
       chatToResponseRequest: ({ modelId, messages, params }: any) => ({
         model: modelId,
         // Convert ChatMessage[] into StudioResponseInputItem[] expected by runStudioResponse
-        input: (messages || []).map((m: any) => ({ type: 'message', role: m.role, content: [{ type: 'input_text', text: typeof m.content === 'string' ? m.content : (m.content?.text ?? '') }] })),
+        input: (messages || []).map((m: any) => ({
+          type: 'message',
+          role: m.role,
+          content: [{ type: 'input_text', text: typeof m.content === 'string' ? m.content : (m.content?.text ?? '') }],
+        })),
         providerOptions: { localai: { ...params } },
       }),
       responseOutputText: (studioResponse: any) => studioResponse.outputText ?? '',

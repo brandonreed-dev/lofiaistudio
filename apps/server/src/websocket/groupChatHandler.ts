@@ -13,7 +13,7 @@ export async function handleGroupChatMessage(
   options: { signal?: AbortSignal } = {},
 ) {
   const resolvedAgents = payload.agents;
-  const agentOrder = payload.agentOrder.length > 0 ? payload.agentOrder : payload.agents.map(a => a.id);
+  const agentOrder = payload.agentOrder.length > 0 ? payload.agentOrder : payload.agents.map((a) => a.id);
   const rounds = payload.rounds || 1;
   const mode = payload.mode ?? 'round-robin';
 
@@ -47,10 +47,12 @@ export async function handleGroupChatMessage(
     log.info(`Finished orchestration for room ${payload.roomId}`);
   } catch (err) {
     log.error({ err: err }, `Orchestration failed for room ${payload.roomId}:`);
-    ws.send(JSON.stringify({
-      type: 'error',
-      requestId: payload.roomId,
-      error: err instanceof Error ? err.message : 'Group chat orchestration failed',
-    }));
+    ws.send(
+      JSON.stringify({
+        type: 'error',
+        requestId: payload.roomId,
+        error: err instanceof Error ? err.message : 'Group chat orchestration failed',
+      }),
+    );
   }
 }

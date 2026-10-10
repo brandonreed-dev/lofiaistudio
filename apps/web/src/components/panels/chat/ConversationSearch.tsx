@@ -15,24 +15,29 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
   const [loading, setLoading] = useState(false);
   const [scope, setScope] = useState<'all' | 'current'>('all');
 
-  const performSearch = useCallback(async (q: string) => {
-    if (!q.trim()) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      // Server contract: `sessionId` narrows the search to one session.
-      setResults(await searchChatMessages(q, {
-        sessionId: scope === 'current' ? currentSessionId : null,
-        limit: 50,
-      }));
-    } catch (err) {
-      console.error('Search failed:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [scope, currentSessionId]);
+  const performSearch = useCallback(
+    async (q: string) => {
+      if (!q.trim()) {
+        setResults([]);
+        return;
+      }
+      setLoading(true);
+      try {
+        // Server contract: `sessionId` narrows the search to one session.
+        setResults(
+          await searchChatMessages(q, {
+            sessionId: scope === 'current' ? currentSessionId : null,
+            limit: 50,
+          }),
+        );
+      } catch (err) {
+        console.error('Search failed:', err);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [scope, currentSessionId],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => performSearch(query), 300);
@@ -40,12 +45,20 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
   }, [query, performSearch]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 pt-[15vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex max-h-[70vh] w-[560px] flex-col"
-           onMouseDown={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 pt-[15vh]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex max-h-[70vh] w-[560px] flex-col"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
           <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-            <Search size={14} />Search Conversations
+            <Search size={14} />
+            Search Conversations
           </div>
           <div className="flex items-center gap-1.5">
             <select
@@ -56,7 +69,12 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
               <option value="all">All sessions</option>
               <option value="current">Current session</option>
             </select>
-            <button className="relative flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]" onClick={onClose}>✕</button>
+            <button
+              className="relative flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={onClose}
+            >
+              ✕
+            </button>
           </div>
         </div>
         <div className="border-b border-[var(--border-c)] px-3 py-2">
@@ -81,19 +99,21 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-xs font-semibold">
-                  <span style={{
-                    display: 'inline-block', width: 8, height: 8, borderRadius: '50%',
-                    background: r.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
-                    marginRight: 6, verticalAlign: 'middle',
-                  }} />
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: 8,
+                      height: 8,
+                      borderRadius: '50%',
+                      background: r.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
+                      marginRight: 6,
+                      verticalAlign: 'middle',
+                    }}
+                  />
                   {r.role === 'user' ? 'You' : 'Assistant'}
                 </div>
-                <div className="mt-0.5 truncate text-[11px] leading-[1.4] text-[var(--text-2)]">
-                  {r.content}
-                </div>
-                <div className="mt-0.5 text-[10px] text-[var(--text-3)]">
-                  {new Date(r.timestamp).toLocaleString()}
-                </div>
+                <div className="mt-0.5 truncate text-[11px] leading-[1.4] text-[var(--text-2)]">{r.content}</div>
+                <div className="mt-0.5 text-[10px] text-[var(--text-3)]">{new Date(r.timestamp).toLocaleString()}</div>
               </div>
             </div>
           ))}

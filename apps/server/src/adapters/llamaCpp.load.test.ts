@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -112,9 +104,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     // setChatHistory receives the context turns (everything before the trailing
     // user message), typed for the v3 chat-template contract.
     expect(mocks.mockSession.setChatHistory).toHaveBeenCalledTimes(1);
-    const history = mocks.mockSession.setChatHistory.mock.calls[0][0] as Array<
-      Record<string, unknown>
-    >;
+    const history = mocks.mockSession.setChatHistory.mock.calls[0][0] as Array<Record<string, unknown>>;
     expect(history).toEqual([
       { type: 'system', text: 'You are a pirate.' },
       { type: 'user', text: 'hi' },
@@ -142,11 +132,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   it('maps params.stop to customStopTriggers on the prompt options', async () => {
     const adapter = new LlamaCppAdapter(dir);
 
-    await adapter.chat(
-      FILE,
-      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
-      { stop: ['END', 'STOP'] } as TextGenerationParams,
-    );
+    await adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {
+      stop: ['END', 'STOP'],
+    } as TextGenerationParams);
 
     const [, options] = mocks.mockSession.prompt.mock.calls[0];
     expect(options.customStopTriggers).toEqual(['END', 'STOP']);
@@ -158,30 +146,25 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     const adapter = new LlamaCppAdapter(dir);
     const tokens: string[] = [];
 
-    mocks.mockSession.prompt.mockImplementationOnce(
-      async (_prompt: string, options: Record<string, unknown>) => {
-        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
-        // A reasoning model: the whole chain of thought arrives first…
-        onChunk({ type: 'segment', segmentType: 'thought', text: '', segmentStartTime: new Date() });
-        onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking' });
-        onChunk({
-          type: 'segment',
-          segmentType: 'thought',
-          text: ' Process: hmm…',
-          segmentEndTime: new Date(),
-        });
-        // …then the actual reply.
-        onChunk({ text: 'Hello' });
-        onChunk({ text: ' there' });
-        return 'Hello there';
-      },
-    );
+    mocks.mockSession.prompt.mockImplementationOnce(async (_prompt: string, options: Record<string, unknown>) => {
+      const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+      // A reasoning model: the whole chain of thought arrives first…
+      onChunk({ type: 'segment', segmentType: 'thought', text: '', segmentStartTime: new Date() });
+      onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking' });
+      onChunk({
+        type: 'segment',
+        segmentType: 'thought',
+        text: ' Process: hmm…',
+        segmentEndTime: new Date(),
+      });
+      // …then the actual reply.
+      onChunk({ text: 'Hello' });
+      onChunk({ text: ' there' });
+      return 'Hello there';
+    });
 
-    const reply = await adapter.chat(
-      FILE,
-      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
-      {},
-      (t) => tokens.push(t),
+    const reply = await adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}, (t) =>
+      tokens.push(t),
     );
 
     expect(reply).toBe('Hello there');
@@ -196,15 +179,13 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     const tokens: string[] = [];
     const logs = captureLogs();
 
-    mocks.mockSession.prompt.mockImplementationOnce(
-      async (_prompt: string, options: Record<string, unknown>) => {
-        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
-        onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking', segmentStartTime: new Date() });
-        onChunk({ type: 'segment', segmentType: 'thought', text: ' Process: still going…' });
-        // Token budget exhausted while thinking: no main response at all.
-        return '';
-      },
-    );
+    mocks.mockSession.prompt.mockImplementationOnce(async (_prompt: string, options: Record<string, unknown>) => {
+      const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+      onChunk({ type: 'segment', segmentType: 'thought', text: 'Thinking', segmentStartTime: new Date() });
+      onChunk({ type: 'segment', segmentType: 'thought', text: ' Process: still going…' });
+      // Token budget exhausted while thinking: no main response at all.
+      return '';
+    });
 
     const reply = await adapter.chat(
       FILE,
@@ -225,21 +206,16 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     const adapter = new LlamaCppAdapter(dir);
     const tokens: string[] = [];
 
-    mocks.mockSession.prompt.mockImplementationOnce(
-      async (_prompt: string, options: Record<string, unknown>) => {
-        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
-        // gpt-oss / Harmony-style models emit the `comment` channel — it is
-        // outside the main response but it is still text the client saw.
-        onChunk({ type: 'segment', segmentType: 'comment', text: 'Just a moment…' });
-        return '';
-      },
-    );
+    mocks.mockSession.prompt.mockImplementationOnce(async (_prompt: string, options: Record<string, unknown>) => {
+      const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+      // gpt-oss / Harmony-style models emit the `comment` channel — it is
+      // outside the main response but it is still text the client saw.
+      onChunk({ type: 'segment', segmentType: 'comment', text: 'Just a moment…' });
+      return '';
+    });
 
-    const reply = await adapter.chat(
-      FILE,
-      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
-      {},
-      (t) => tokens.push(t),
+    const reply = await adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}, (t) =>
+      tokens.push(t),
     );
 
     expect(tokens.join('')).toBe('Just a moment…');
@@ -261,9 +237,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     );
 
     try {
-      await expect(
-        adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
-      ).rejects.toThrow(/timed out after/);
+      await expect(adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {})).rejects.toThrow(
+        /timed out after/,
+      );
     } finally {
       vi.unstubAllEnvs();
     }
@@ -286,9 +262,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     );
 
     try {
-      await expect(
-        adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
-      ).rejects.toThrow(/timed out after/);
+      await expect(adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {})).rejects.toThrow(
+        /timed out after/,
+      );
     } finally {
       vi.unstubAllEnvs();
     }
@@ -301,25 +277,20 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     const adapter = new LlamaCppAdapter(dir);
     const tokens: string[] = [];
 
-    mocks.mockSession.prompt.mockImplementationOnce(
-      async (_prompt: string, options: Record<string, unknown>) => {
-        const onChunk = options.onResponseChunk as (chunk: unknown) => void;
-        // ~200ms of steady output against a 100ms idle deadline: without the
-        // per-chunk reset this generation would have been killed mid-answer.
-        for (let i = 0; i < 8; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 25));
-          onChunk({ text: 'x' });
-        }
-        return 'xxxxxxxx';
-      },
-    );
+    mocks.mockSession.prompt.mockImplementationOnce(async (_prompt: string, options: Record<string, unknown>) => {
+      const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+      // ~200ms of steady output against a 100ms idle deadline: without the
+      // per-chunk reset this generation would have been killed mid-answer.
+      for (let i = 0; i < 8; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        onChunk({ text: 'x' });
+      }
+      return 'xxxxxxxx';
+    });
 
     try {
-      const reply = await adapter.chat(
-        FILE,
-        [{ id: 'u1', role: 'user' as const, content: 'hi' }],
-        {},
-        (t) => tokens.push(t),
+      const reply = await adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}, (t) =>
+        tokens.push(t),
       );
       expect(reply).toBe('xxxxxxxx');
       expect(tokens.join('')).toBe('xxxxxxxx');
@@ -334,9 +305,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     const adapter = new LlamaCppAdapter(dir);
     mocks.mockSession.prompt.mockResolvedValueOnce('');
 
-    await expect(
-      adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}),
-    ).rejects.toThrow(/produced no output for/);
+    await expect(adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {})).rejects.toThrow(
+      /produced no output for/,
+    );
 
     await adapter.unloadModel();
   });
@@ -348,13 +319,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     controller.abort();
 
     await expect(
-      adapter.chat(
-        FILE,
-        [{ id: 'u1', role: 'user' as const, content: 'hi' }],
-        {},
-        undefined,
-        controller.signal,
-      ),
+      adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}, undefined, controller.signal),
     ).resolves.toBe('');
 
     await adapter.unloadModel();
@@ -363,9 +328,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   it('throws a clear error when the requested GGUF file does not exist', async () => {
     const adapter = new LlamaCppAdapter(dir);
 
-    await expect(adapter.loadModel('missing.gguf')).rejects.toThrow(
-      /Model file not found/,
-    );
+    await expect(adapter.loadModel('missing.gguf')).rejects.toThrow(/Model file not found/);
     expect(mocks.getLlama).not.toHaveBeenCalled();
   });
 
@@ -398,16 +361,8 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     const order: string[] = [];
 
-    const p1 = adapter.chat(
-      FILE,
-      [{ id: 'u1', role: 'user' as const, content: 'first' }],
-      {},
-    );
-    const p2 = adapter.chat(
-      FILE,
-      [{ id: 'u2', role: 'user' as const, content: 'second' }],
-      {},
-    );
+    const p1 = adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'first' }], {});
+    const p2 = adapter.chat(FILE, [{ id: 'u2', role: 'user' as const, content: 'second' }], {});
 
     // Wait until p1 has actually reached the session prompt — under parallel
     // test load the lazy import + queue drain take several macrotask ticks,
@@ -422,7 +377,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     resolveFirst('first');
     await expect(p1).resolves.toBe('first');
     // After p1 resolves, p2 is released from the queue.
-        await expect(p2).resolves.toBe('second reply');
+    await expect(p2).resolves.toBe('second reply');
 
     expect(mocks.mockSession.prompt).toHaveBeenCalledTimes(2);
 
@@ -437,8 +392,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     mocks.getLlama.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          resolveLoad = () =>
-            resolve({ loadModel: async () => mocks.mockModel });
+          resolveLoad = () => resolve({ loadModel: async () => mocks.mockModel });
         }) as never,
     );
 
@@ -484,9 +438,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   });
 
   it('falls back to CPU-only inference when the GPU load runs out of memory', async () => {
-    mocks.mockModel.createContext.mockRejectedValueOnce(
-      new Error('unable to allocate Vulkan0 buffer')
-    );
+    mocks.mockModel.createContext.mockRejectedValueOnce(new Error('unable to allocate Vulkan0 buffer'));
     const adapter = new LlamaCppAdapter(dir);
 
     const ok = await adapter.loadModel(FILE);
@@ -631,9 +583,11 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
         u32(3), // version
         u64(0), // tensor count
         u64(1), // kv count
-        u64(key.length), key,
+        u64(key.length),
+        key,
         u32(8), // value type: STRING
-        u64(value.length), value,
+        u64(value.length),
+        value,
       ]);
     };
 

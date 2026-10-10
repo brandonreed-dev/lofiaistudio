@@ -106,8 +106,7 @@ export interface ComfyWorkflowOverrides {
 }
 
 function studioWorkflowsDir(): string {
-  const configDir =
-    process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
+  const configDir = process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
   return join(configDir, 'workflows', 'comfyui');
 }
 
@@ -202,11 +201,7 @@ const CHECKPOINT_LOADER_CLASSES = new Set([
  * than the image/3D ones; the older image/3D cases keep their unconditional
  * writes for backwards compatibility.
  */
-function setWidget(
-  node: ComfyApiWorkflow[string],
-  key: string,
-  value: number | string | undefined,
-): void {
+function setWidget(node: ComfyApiWorkflow[string], key: string, value: number | string | undefined): void {
   if (value === undefined) return;
   const current = node.inputs[key];
   if (current === undefined || Array.isArray(current)) return;
@@ -358,7 +353,10 @@ function nameFromPath(relativePath: string): string {
 }
 
 function toId(source: 'studio' | 'comfyui', relativePath: string): string {
-  return `${source}/${relativePath.split(sep).join('/').replace(/\.json$/i, '')}`;
+  return `${source}/${relativePath
+    .split(sep)
+    .join('/')
+    .replace(/\.json$/i, '')}`;
 }
 
 function summarize(parsed: unknown): { format: ComfyWorkflowFormat; nodeCount: number } {
@@ -475,8 +473,7 @@ export class ComfyWorkflowLibrary {
       throw new Error('Not a recognizable ComfyUI workflow (expected API or UI format JSON)');
     }
     const safeName = name.trim().replace(/[^a-zA-Z0-9._ -]/g, '_') || 'imported_workflow';
-    const api: ComfyApiWorkflow =
-      format === 'ui' ? uiToApi(json as ComfyUiWorkflow) : (json as ComfyApiWorkflow);
+    const api: ComfyApiWorkflow = format === 'ui' ? uiToApi(json as ComfyUiWorkflow) : (json as ComfyApiWorkflow);
     mkdirSync(this.studioDir, { recursive: true });
     const target = join(this.studioDir, `${safeName}.json`);
     writeFileSync(target, JSON.stringify(api, null, 2));

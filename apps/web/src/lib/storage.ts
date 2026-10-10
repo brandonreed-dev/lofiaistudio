@@ -1,8 +1,4 @@
-export function readJsonStorage<T>(
-  key: string,
-  fallback: T,
-  storage: Pick<Storage, 'getItem'> = localStorage
-): T {
+export function readJsonStorage<T>(key: string, fallback: T, storage: Pick<Storage, 'getItem'> = localStorage): T {
   try {
     const raw = storage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
@@ -11,11 +7,7 @@ export function readJsonStorage<T>(
   }
 }
 
-export function writeJsonStorage(
-  key: string,
-  value: unknown,
-  storage: Pick<Storage, 'setItem'> = localStorage
-): void {
+export function writeJsonStorage(key: string, value: unknown, storage: Pick<Storage, 'setItem'> = localStorage): void {
   try {
     storage.setItem(key, JSON.stringify(value));
   } catch {

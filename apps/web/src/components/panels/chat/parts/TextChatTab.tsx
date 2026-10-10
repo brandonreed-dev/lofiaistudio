@@ -20,7 +20,7 @@ export function TextChatTab() {
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const messages = useMemo(
     () => (currentSessionId ? sessions[currentSessionId] || [] : []),
-    [sessions, currentSessionId]
+    [sessions, currentSessionId],
   );
   const input = useChatStore((s) => s.input);
   const setInput = useChatStore((s) => s.setInput);
@@ -71,10 +71,13 @@ export function TextChatTab() {
   // Dispose any in-flight chat stream when the tab unmounts so late tokens
   // don't hit dead state and sockets don't leak.
   const streamDisposeRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => {
-    streamDisposeRef.current?.();
-    streamDisposeRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      streamDisposeRef.current?.();
+      streamDisposeRef.current = null;
+    },
+    [],
+  );
 
   const stopGeneration = useCallback(() => {
     streamDisposeRef.current?.();
@@ -119,7 +122,9 @@ export function TextChatTab() {
       agentId: mentionedAgent?.id,
       agentName: mentionedAgent?.name,
       agentAvatarUrl: mentionedAgent?.avatarImageUrl,
-      agentColor: mentionedAgent ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})` : undefined,
+      agentColor: mentionedAgent
+        ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})`
+        : undefined,
     };
     // The assistant reply is added as an *unpersisted* placeholder: the
     // finished content is saved once the stream completes (updateMessage).
@@ -164,38 +169,73 @@ export function TextChatTab() {
           setIsGenerating(false);
           clearStreamingContent();
         },
-      }
+      },
     );
-  }, [input, isGenerating, selectedTextModel, selectedProvider, currentSessionId, contextDocs, agents, replyToId, messages, memory, parameters, systemPrompt, addMessage, setInput, setReplyToId, appendStreamingContent, updateMessage, removeMessage, pushToast, setIsGenerating, clearStreamingContent, stopGeneration]);
-  const handleReply = useCallback((messageId: string) => {
-    setReplyToId(messageId);
-  }, [setReplyToId]);
+  }, [
+    input,
+    isGenerating,
+    selectedTextModel,
+    selectedProvider,
+    currentSessionId,
+    contextDocs,
+    agents,
+    replyToId,
+    messages,
+    memory,
+    parameters,
+    systemPrompt,
+    addMessage,
+    setInput,
+    setReplyToId,
+    appendStreamingContent,
+    updateMessage,
+    removeMessage,
+    pushToast,
+    setIsGenerating,
+    clearStreamingContent,
+    stopGeneration,
+  ]);
+  const handleReply = useCallback(
+    (messageId: string) => {
+      setReplyToId(messageId);
+    },
+    [setReplyToId],
+  );
 
-  const handleEdit = useCallback((messageId: string, newContent: string) => {
-    // Editing rewrites the message in place (persisted by the store);
-    // the composer is left untouched.
-    if (currentSessionId) {
-      editMessage(currentSessionId, messageId, newContent);
-    }
-  }, [currentSessionId, editMessage]);
-
-  const handleReact = useCallback((messageId: string, emoji: string) => {
-    if (currentSessionId) {
-      const message = messages.find((m) => m.id === messageId);
-      const hasReacted = message?.reactions?.[emoji]?.includes('self');
-      if (hasReacted) {
-        removeReaction(currentSessionId, messageId, emoji);
-      } else {
-        addReaction(currentSessionId, messageId, emoji);
+  const handleEdit = useCallback(
+    (messageId: string, newContent: string) => {
+      // Editing rewrites the message in place (persisted by the store);
+      // the composer is left untouched.
+      if (currentSessionId) {
+        editMessage(currentSessionId, messageId, newContent);
       }
-    }
-  }, [currentSessionId, messages, addReaction, removeReaction]);
+    },
+    [currentSessionId, editMessage],
+  );
 
-  const handleDelete = useCallback((messageId: string) => {
-    // Persisted by the store (best-effort server delete).
-    if (!currentSessionId) return;
-    removeMessage(currentSessionId, messageId);
-  }, [currentSessionId, removeMessage]);
+  const handleReact = useCallback(
+    (messageId: string, emoji: string) => {
+      if (currentSessionId) {
+        const message = messages.find((m) => m.id === messageId);
+        const hasReacted = message?.reactions?.[emoji]?.includes('self');
+        if (hasReacted) {
+          removeReaction(currentSessionId, messageId, emoji);
+        } else {
+          addReaction(currentSessionId, messageId, emoji);
+        }
+      }
+    },
+    [currentSessionId, messages, addReaction, removeReaction],
+  );
+
+  const handleDelete = useCallback(
+    (messageId: string) => {
+      // Persisted by the store (best-effort server delete).
+      if (!currentSessionId) return;
+      removeMessage(currentSessionId, messageId);
+    },
+    [currentSessionId, removeMessage],
+  );
 
   // `/clear` starts a fresh session (the previous one and its messages stay
   // on the server, exactly like the "New Chat" header action).
@@ -216,27 +256,30 @@ export function TextChatTab() {
     // no-op — kept for ChatInput's mention affordance
   }, []);
 
-  const handleFileUpload = useCallback(async (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
+  const handleFileUpload = useCallback(
+    async (e: ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files) return;
 
-    for (const file of Array.from(files)) {
-      const extension = file.name.split('.').pop()?.toLowerCase();
-      if (extension === 'txt' || extension === 'md') {
-        const content = await file.text();
-        addContextDoc({ id: crypto.randomUUID(), name: file.name, content, type: extension as 'txt' | 'md' });
-      } else if (extension === 'pdf') {
-        addContextDoc({
-          id: crypto.randomUUID(),
-          name: file.name,
-          content: `[PDF file: ${file.name} - Content extraction requires server-side processing]`,
-          type: 'pdf',
-        });
+      for (const file of Array.from(files)) {
+        const extension = file.name.split('.').pop()?.toLowerCase();
+        if (extension === 'txt' || extension === 'md') {
+          const content = await file.text();
+          addContextDoc({ id: crypto.randomUUID(), name: file.name, content, type: extension as 'txt' | 'md' });
+        } else if (extension === 'pdf') {
+          addContextDoc({
+            id: crypto.randomUUID(),
+            name: file.name,
+            content: `[PDF file: ${file.name} - Content extraction requires server-side processing]`,
+            type: 'pdf',
+          });
+        }
       }
-    }
 
-    if (e.target) e.target.value = '';
-  }, [addContextDoc]);
+      if (e.target) e.target.value = '';
+    },
+    [addContextDoc],
+  );
   return (
     <div className="flex flex-col gap-3.5">
       {/* Messages */}
@@ -264,9 +307,7 @@ export function TextChatTab() {
           {messages.length === 0 && (
             <div className="p-8 text-center text-[var(--text-2)]">
               <p className="mb-1 text-[15px] font-semibold">Start a conversation</p>
-              <p className="text-[13px]">
-                Send a message to begin chatting with {selectedTextModel || 'a model'}
-              </p>
+              <p className="text-[13px]">Send a message to begin chatting with {selectedTextModel || 'a model'}</p>
             </div>
           )}
 
@@ -306,10 +347,16 @@ export function TextChatTab() {
         <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors px-3 py-2">
           <div className="flex flex-wrap gap-1.5">
             {contextDocs.map((doc) => (
-              <div key={doc.id} className="flex items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-[3px] text-xs transition-colors">
+              <div
+                key={doc.id}
+                className="flex items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-[3px] text-xs transition-colors"
+              >
                 <FileText size={12} />
                 <span className="max-w-[100px] truncate">{doc.name}</span>
-                <button className="relative flex h-4 w-4 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => removeContextDoc(doc.id)}>
+                <button
+                  className="relative flex h-4 w-4 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => removeContextDoc(doc.id)}
+                >
                   <span className="text-[10px]">✕</span>
                 </button>
               </div>

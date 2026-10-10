@@ -24,7 +24,7 @@ function matchesQuery(result: AudioResult, query: string, getTags: (id: string) 
 
 export function filterAndSortAudioHistory(
   history: AudioResult[],
-  { searchQuery, sortBy, showStarsOnly, isStarred, getTags }: HistoryFilterOptions
+  { searchQuery, sortBy, showStarsOnly, isStarred, getTags }: HistoryFilterOptions,
 ): AudioResult[] {
   let results = [...history];
   if (showStarsOnly) results = results.filter((r) => isStarred(r.data.id));
@@ -34,10 +34,14 @@ export function filterAndSortAudioHistory(
     const aTime = new Date(a.data.timestamp).getTime();
     const bTime = new Date(b.data.timestamp).getTime();
     switch (sortBy) {
-      case 'oldest': return aTime - bTime;
-      case 'duration-asc': return a.data.duration - b.data.duration;
-      case 'duration-desc': return b.data.duration - a.data.duration;
-      default: return bTime - aTime;
+      case 'oldest':
+        return aTime - bTime;
+      case 'duration-asc':
+        return a.data.duration - b.data.duration;
+      case 'duration-desc':
+        return b.data.duration - a.data.duration;
+      default:
+        return bTime - aTime;
     }
   });
   return results;

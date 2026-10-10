@@ -14,8 +14,22 @@ const h = vi.hoisted(() => {
     cwd: '',
     entries: [{ name: 'main.ts', path: 'main.ts', type: 'file', size: 24 }],
     buffers: [
-      { id: 'a', name: 'main.ts', path: 'main.ts', content: 'const a = 1;\n', savedContent: 'const a = 1;\n', modified: false },
-      { id: 'b', name: 'util.ts', path: 'util.ts', content: 'export const b = 2;\n', savedContent: 'export const b = 3;\n', modified: true },
+      {
+        id: 'a',
+        name: 'main.ts',
+        path: 'main.ts',
+        content: 'const a = 1;\n',
+        savedContent: 'const a = 1;\n',
+        modified: false,
+      },
+      {
+        id: 'b',
+        name: 'util.ts',
+        path: 'util.ts',
+        content: 'export const b = 2;\n',
+        savedContent: 'export const b = 3;\n',
+        modified: true,
+      },
     ],
     activeBufferId: 'a',
     cursor: { line: 1, column: 1 },
@@ -85,7 +99,6 @@ beforeEach(() => {
   h.store.buffers[1]!.modified = true;
 });
 
-
 describe('CodePanel with the CodeMirror editor', () => {
   it('renders the active buffer in the editor with its language and cursor in the status bar', () => {
     render(<CodePanel />);
@@ -137,9 +150,7 @@ describe('CodePanel with the CodeMirror editor', () => {
     fireEvent.change(screen.getByPlaceholderText('name.ts'), { target: { value: 'nested/bad.ts' } });
     fireEvent.click(screen.getByText('Create'));
 
-    await waitFor(() =>
-      expect(h.pushToast).toHaveBeenCalledWith('Enter a valid file name (no folders)')
-    );
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith('Enter a valid file name (no folders)'));
     expect(h.store.newFile).not.toHaveBeenCalled();
   });
 

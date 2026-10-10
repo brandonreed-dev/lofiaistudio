@@ -37,7 +37,12 @@ export function HistoryToolbar() {
         id,
         type: r.type,
         ...(r.type === 'transcription'
-          ? { text: r.data.text, duration: r.data.duration, language: r.data.language, audioFileName: r.data.audioFileName }
+          ? {
+              text: r.data.text,
+              duration: r.data.duration,
+              language: r.data.language,
+              audioFileName: r.data.audioFileName,
+            }
           : { text: r.data.text, duration: r.data.duration, voice: r.data.voice }),
         tags: getTags(id),
         starred: isStarred(id),
@@ -61,16 +66,46 @@ export function HistoryToolbar() {
   return (
     <>
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><FileAudio size={14} />Audio History</div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <FileAudio size={14} />
+          Audio History
+        </div>
         <div className="flex items-center gap-1.5">
           {history.some((r) => isStarred(r.data.id)) && (
-            <button className={showStarsOnly ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
+            <button
+              className={
+                showStarsOnly
+                  ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors'
+                  : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'
+              }
+              onClick={() => setShowStarsOnly(!showStarsOnly)}
+            >
+              <Star size={12} />
+              Starred
+            </button>
           )}
           {history.length > 0 && (
             <>
-              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={handleBatchDownload}><Download size={12} />Batch</button>
-              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={handleExportMetadata}><Download size={12} /></button>
-              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={handleClearHistory}><Trash2 size={12} />Clear All</button>
+              <button
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={handleBatchDownload}
+              >
+                <Download size={12} />
+                Batch
+              </button>
+              <button
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={handleExportMetadata}
+              >
+                <Download size={12} />
+              </button>
+              <button
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={handleClearHistory}
+              >
+                <Trash2 size={12} />
+                Clear All
+              </button>
             </>
           )}
         </div>
@@ -79,11 +114,20 @@ export function HistoryToolbar() {
         <div className="flex gap-2 border-b border-[var(--border-c)] px-3.5 py-2">
           <div className="relative flex-1">
             <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-2)]" />
-            <input className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] py-2 pl-7 pr-2.5 text-[13px] text-[var(--text-0)] outline-none transition-colors" placeholder="Search by text, model, or tag..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <input
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] py-2 pl-7 pr-2.5 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              placeholder="Search by text, model, or tag..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
           <div className="flex items-center gap-1">
             <ArrowUpDown size={12} className="text-[var(--text-2)]" />
-            <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors" value={sortBy} onChange={(e) => setSortBy(e.target.value as AudioSortOption)}>
+            <select
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as AudioSortOption)}
+            >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
               <option value="duration-asc">Duration ↑</option>

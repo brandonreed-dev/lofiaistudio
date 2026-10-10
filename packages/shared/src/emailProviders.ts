@@ -11,14 +11,7 @@ export const EMAIL_PROVIDERS = ['email', 'gmail', 'apple-mail', 'outlook', 'yaho
 export type EmailProviderId = (typeof EMAIL_PROVIDERS)[number];
 
 /** Social/chat inbox providers (not yet wired to a sync backend). */
-export const SOCIAL_INBOX_PROVIDERS = [
-  'reddit',
-  'x',
-  'youtube',
-  'slack',
-  'discord',
-  'telegram',
-] as const;
+export const SOCIAL_INBOX_PROVIDERS = ['reddit', 'x', 'youtube', 'slack', 'discord', 'telegram'] as const;
 export type SocialInboxProviderId = (typeof SOCIAL_INBOX_PROVIDERS)[number];
 
 export type InboxProvider = EmailProviderId | SocialInboxProviderId;

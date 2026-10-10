@@ -15,8 +15,12 @@ interface ImageGeneratorTabProps {
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function ImageGeneratorTab({ showParams, setShowParams, onLoadImageConfig, onGenerate }: ImageGeneratorTabProps) {
-
+export function ImageGeneratorTab({
+  showParams,
+  setShowParams,
+  onLoadImageConfig,
+  onGenerate,
+}: ImageGeneratorTabProps) {
   return (
     <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_280px]' : ''}`}>
       <div className="flex flex-col gap-3.5">

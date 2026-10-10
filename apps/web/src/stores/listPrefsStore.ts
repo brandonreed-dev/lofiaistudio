@@ -1,11 +1,5 @@
 import { create } from 'zustand';
-import {
-  STORAGE_KEYS,
-  createStarredSlice,
-  createTaggingSlice,
-  type StarredSlice,
-  type TaggingSlice,
-} from './shared';
+import { STORAGE_KEYS, createStarredSlice, createTaggingSlice, type StarredSlice, type TaggingSlice } from './shared';
 
 /**
  * Star/tag preferences for the entity-list panels (Agents, Skills).

@@ -24,7 +24,7 @@ export function ImageHistoryTab({ onLoadImageConfig }: { onLoadImageConfig: (ima
 
   const filteredAndSortedImages = useMemo(
     () => filterAndSortImages(images, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
-    [images, searchQuery, sortBy, showStarsOnly, isStarred, getTags]
+    [images, searchQuery, sortBy, showStarsOnly, isStarred, getTags],
   );
 
   const handleClearAll = () => {
@@ -40,16 +40,20 @@ export function ImageHistoryTab({ onLoadImageConfig }: { onLoadImageConfig: (ima
         <div className="flex flex-col">
           {filteredAndSortedImages.length === 0 ? (
             <div className="p-8 text-center text-[var(--text-2)]">
-              {searchQuery ? 'No images match your search.' : 'No images generated yet. Go to the Generator tab to create some.'}
+              {searchQuery
+                ? 'No images match your search.'
+                : 'No images generated yet. Go to the Generator tab to create some.'}
             </div>
-          ) : filteredAndSortedImages.map((image) => (
-            <HistoryRow
-              key={image.id}
-              image={image}
-              selected={selectedHistoryImage?.id === image.id}
-              onSelect={setSelectedHistoryImage}
-            />
-          ))}
+          ) : (
+            filteredAndSortedImages.map((image) => (
+              <HistoryRow
+                key={image.id}
+                image={image}
+                selected={selectedHistoryImage?.id === image.id}
+                onSelect={setSelectedHistoryImage}
+              />
+            ))
+          )}
         </div>
       </div>
       <ResultDetail onLoadImageConfig={onLoadImageConfig} />

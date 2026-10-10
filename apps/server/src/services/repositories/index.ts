@@ -76,7 +76,6 @@ export const cloudProviderRepository = collectionRepository<CloudProviderConfig>
 
 // ── Inbox ──
 
-
 export const inboxAccountRepository = collectionRepository<EmailAccountConfig>('inboxAccounts');
 export const inboxMessageRepository = collectionRepository<InboxMessage>('inboxMessages');
 export const scheduledEmailRepository = collectionRepository<ScheduledEmail>('scheduledEmails');

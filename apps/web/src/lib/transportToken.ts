@@ -32,4 +32,3 @@ function buildToken(): string | null {
 export function getTransportToken(): string | null {
   return runtimeToken() ?? buildToken();
 }
-

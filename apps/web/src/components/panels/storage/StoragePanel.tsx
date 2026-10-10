@@ -50,26 +50,40 @@ function formatDate(iso: string): string {
 function getFileIcon(mimeCategory: string) {
   const iconProps = { size: 16 };
   switch (mimeCategory) {
-    case 'image': return <ImageIcon {...iconProps} className="text-[var(--pink)]" />;
-    case 'video': return <VideoIcon {...iconProps} className="text-[var(--accent-2)]" />;
-    case 'audio': return <Music {...iconProps} className="text-[var(--cyan, #06b6d4)]" />;
-    case 'model3d': return <Box {...iconProps} className="text-[var(--accent-2)]" />;
-    case 'json': return <Code {...iconProps} className="text-[var(--amber)]" />;
-    case 'text': return <FileText {...iconProps} className="text-[var(--text-2)]" />;
-    default: return <File {...iconProps} className="text-[var(--text-3)]" />;
+    case 'image':
+      return <ImageIcon {...iconProps} className="text-[var(--pink)]" />;
+    case 'video':
+      return <VideoIcon {...iconProps} className="text-[var(--accent-2)]" />;
+    case 'audio':
+      return <Music {...iconProps} className="text-[var(--cyan, #06b6d4)]" />;
+    case 'model3d':
+      return <Box {...iconProps} className="text-[var(--accent-2)]" />;
+    case 'json':
+      return <Code {...iconProps} className="text-[var(--amber)]" />;
+    case 'text':
+      return <FileText {...iconProps} className="text-[var(--text-2)]" />;
+    default:
+      return <File {...iconProps} className="text-[var(--text-3)]" />;
   }
 }
 
 function getFileIconLarge(mimeCategory: string) {
   const props = { size: 32 };
   switch (mimeCategory) {
-    case 'image': return <ImageIcon {...props} className="opacity-40" />;
-    case 'video': return <VideoIcon {...props} className="opacity-40" />;
-    case 'audio': return <Music {...props} className="opacity-40" />;
-    case 'model3d': return <Box {...props} className="opacity-40" />;
-    case 'json': return <Code {...props} className="opacity-40" />;
-    case 'text': return <FileText {...props} className="opacity-40" />;
-    default: return <File {...props} className="opacity-40" />;
+    case 'image':
+      return <ImageIcon {...props} className="opacity-40" />;
+    case 'video':
+      return <VideoIcon {...props} className="opacity-40" />;
+    case 'audio':
+      return <Music {...props} className="opacity-40" />;
+    case 'model3d':
+      return <Box {...props} className="opacity-40" />;
+    case 'json':
+      return <Code {...props} className="opacity-40" />;
+    case 'text':
+      return <FileText {...props} className="opacity-40" />;
+    default:
+      return <File {...props} className="opacity-40" />;
   }
 }
 
@@ -111,34 +125,43 @@ export function StoragePanel() {
    * pass it as a router state hint; the 3D panel opens its history with the
    * model selected when it recognises the shape.
    */
-  const openInModel3DPanel = useCallback((file: StorageFileInfo) => {
-    if (file.type !== 'file') return;
-    navigate(pathForView('3d'), {
-      state: { previewModelUrl: getFileUrl(file), previewModelName: file.name },
-    });
-  }, [navigate, getFileUrl]);
+  const openInModel3DPanel = useCallback(
+    (file: StorageFileInfo) => {
+      if (file.type !== 'file') return;
+      navigate(pathForView('3d'), {
+        state: { previewModelUrl: getFileUrl(file), previewModelName: file.name },
+      });
+    },
+    [navigate, getFileUrl],
+  );
 
   /**
    * Hands a storage file over to the Image panel. Mirrors the 3D handoff —
    * the Image panel registers the URL as a history entry on arrival.
    */
-  const openInImagePanel = useCallback((file: StorageFileInfo) => {
-    if (file.type !== 'file') return;
-    navigate(pathForView('image'), {
-      state: { previewImageUrl: getFileUrl(file), previewImageName: file.name },
-    });
-  }, [navigate, getFileUrl]);
+  const openInImagePanel = useCallback(
+    (file: StorageFileInfo) => {
+      if (file.type !== 'file') return;
+      navigate(pathForView('image'), {
+        state: { previewImageUrl: getFileUrl(file), previewImageName: file.name },
+      });
+    },
+    [navigate, getFileUrl],
+  );
 
   /**
    * Hands a storage file over to the Video panel. Mirrors the image handoff —
    * the Video panel registers the URL as a history entry on arrival.
    */
-  const openInVideoPanel = useCallback((file: StorageFileInfo) => {
-    if (file.type !== 'file') return;
-    navigate(pathForView('video'), {
-      state: { previewVideoUrl: getFileUrl(file), previewVideoName: file.name },
-    });
-  }, [navigate, getFileUrl]);
+  const openInVideoPanel = useCallback(
+    (file: StorageFileInfo) => {
+      if (file.type !== 'file') return;
+      navigate(pathForView('video'), {
+        state: { previewVideoUrl: getFileUrl(file), previewVideoName: file.name },
+      });
+    },
+    [navigate, getFileUrl],
+  );
 
   useEffect(() => {
     loadSources();
@@ -158,22 +181,25 @@ export function StoragePanel() {
   const activeSource = sources.find((s) => s.id === activeSourceId);
   const breadcrumbs = getBreadcrumbs();
 
-  const handleDownload = useCallback(async (file: StorageFileInfo) => {
-    const url = getFileUrl(file);
-    if (!url) return;
-    try {
-      const response = await fetch(url);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = file.name;
-      a.click();
-      URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error('Download failed:', error);
-    }
-  }, [getFileUrl]);
+  const handleDownload = useCallback(
+    async (file: StorageFileInfo) => {
+      const url = getFileUrl(file);
+      if (!url) return;
+      try {
+        const response = await fetch(url);
+        const blob = await response.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = file.name;
+        a.click();
+        URL.revokeObjectURL(blobUrl);
+      } catch (error) {
+        console.error('Download failed:', error);
+      }
+    },
+    [getFileUrl],
+  );
 
   const handleDeleteConfirm = async (file: StorageFileInfo) => {
     const success = await deleteFile(file);
@@ -207,9 +233,7 @@ export function StoragePanel() {
   const allSelected = filteredFiles.length > 0 && filteredFiles.every((f) => selectedPaths.has(f.path));
 
   const toggleSelectAll = () => {
-    setSelectedPaths(
-      allSelected ? new Set() : new Set(filteredFiles.map((f) => f.path)),
-    );
+    setSelectedPaths(allSelected ? new Set() : new Set(filteredFiles.map((f) => f.path)));
   };
 
   const handleBulkDownload = () => {
@@ -243,8 +267,12 @@ export function StoragePanel() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => loadSources()}>
-            <RefreshCw size={14} />Refresh
+          <button
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+            onClick={() => loadSources()}
+          >
+            <RefreshCw size={14} />
+            Refresh
           </button>
         </div>
       </div>
@@ -274,9 +302,7 @@ export function StoragePanel() {
                 >
                   <HardDrive size={14} />
                   {source.label}
-                  {!source.exists && (
-                    <span className="text-[10px] text-[var(--red)] ml-1">offline</span>
-                  )}
+                  {!source.exists && <span className="text-[10px] text-[var(--red)] ml-1">offline</span>}
                 </button>
               ))}
             </div>
@@ -289,9 +315,10 @@ export function StoragePanel() {
             <div className="flex items-center gap-2 text-[13px]">
               <button
                 className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                onClick={() => { setActiveSource(activeSourceId!); }}
+                onClick={() => {
+                  setActiveSource(activeSourceId!);
+                }}
                 title="Root"
-
               >
                 <Home size={12} />
               </button>
@@ -300,7 +327,6 @@ export function StoragePanel() {
                   className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   onClick={navigateUp}
                   title="Up one level"
-
                 >
                   <ArrowUp size={12} />
                 </button>
@@ -313,7 +339,6 @@ export function StoragePanel() {
                   <button
                     className="breadcrumb-link bg-none border-none text-[var(--accent)] cursor-pointer p-0 text-[13px]"
                     onClick={() => navigateToDir(crumb.path)}
-
                   >
                     {crumb.label}
                   </button>
@@ -371,14 +396,27 @@ export function StoragePanel() {
               </label>
               <strong className="text-[13px] ml-2">{selectedPaths.size} selected</strong>
               <div className="ml-auto flex gap-1.5">
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors" onClick={handleBulkDownload} disabled={!selectedFiles.some((f) => f.type === 'file')}>
-                  <Download size={12} />Download
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                  onClick={handleBulkDownload}
+                  disabled={!selectedFiles.some((f) => f.type === 'file')}
+                >
+                  <Download size={12} />
+                  Download
                 </button>
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors text-[var(--red)]" onClick={handleBulkDelete}>
-                  <Trash2 size={12} />Delete
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors text-[var(--red)]"
+                  onClick={handleBulkDelete}
+                >
+                  <Trash2 size={12} />
+                  Delete
                 </button>
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={clearSelection}>
-                  <X size={12} />Clear
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={clearSelection}
+                >
+                  <X size={12} />
+                  Clear
                 </button>
               </div>
             </div>
@@ -409,7 +447,10 @@ export function StoragePanel() {
               <div className="flex-1 flex flex-col items-center justify-center text-[var(--text-2)] p-10 text-center">
                 <HardDrive size={40} className="opacity-30 mb-3" />
                 <p className="text-[14px] font-semibold mb-1">Source not found</p>
-                <p className="text-[13px]">The directory {activeSource?.path} does not exist. Make sure the runtime is installed and has generated some outputs.</p>
+                <p className="text-[13px]">
+                  The directory {activeSource?.path} does not exist. Make sure the runtime is installed and has
+                  generated some outputs.
+                </p>
               </div>
             ) : filteredFiles.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-[var(--text-2)] p-10 text-center">
@@ -429,7 +470,7 @@ export function StoragePanel() {
                     <div
                       key={file.path}
                       className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer${selectedFile?.path === file.path ? ' bg-[var(--bg-2)]' : ''}`}
-                      onClick={() => file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file)}
+                      onClick={() => (file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file))}
                     >
                       <input
                         type="checkbox"
@@ -440,19 +481,27 @@ export function StoragePanel() {
                         aria-label={`Select ${file.name}`}
                       />
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                        {file.type === 'directory'
-                          ? <Folder size={16} className="text-[var(--accent-2)]" />
-                          : getFileIcon(file.mimeCategory)}
+                        {file.type === 'directory' ? (
+                          <Folder size={16} className="text-[var(--accent-2)]" />
+                        ) : (
+                          getFileIcon(file.mimeCategory)
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 text-[13px] font-semibold">
                           {file.name}
-                          {file.type === 'directory' && <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)] ml-1.5">dir</span>}
+                          {file.type === 'directory' && (
+                            <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)] ml-1.5">
+                              dir
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
                           {file.type === 'file' && (
                             <>
-                              <span>{file.extension.toUpperCase()} &middot; {formatFileSize(file.size)}</span>
+                              <span>
+                                {file.extension.toUpperCase()} &middot; {formatFileSize(file.size)}
+                              </span>
                             </>
                           )}
                         </div>
@@ -465,7 +514,10 @@ export function StoragePanel() {
                           <button
                             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                             title="Download"
-                            onClick={(e) => { e.stopPropagation(); handleDownload(file); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDownload(file);
+                            }}
                           >
                             <Download size={12} />
                           </button>
@@ -473,7 +525,10 @@ export function StoragePanel() {
                             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-[var(--red)]"
                             title="Delete"
 
-                            onClick={(e) => { e.stopPropagation(); setConfirmDelete(file.path); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDelete(file.path);
+                            }}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -491,7 +546,7 @@ export function StoragePanel() {
                     <div
                       key={file.path}
                       className={`rounded-[8px] border bg-[var(--bg-3)] cursor-pointer overflow-hidden transition-[border-color] ${selectedFile?.path === file.path ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
-                      onClick={() => file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file)}
+                      onClick={() => (file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file))}
                     >
                       {file.type === 'directory' ? (
                         <div className="flex items-center justify-center h-[100px] bg-[var(--bg-2)]">
@@ -506,7 +561,8 @@ export function StoragePanel() {
                             loading="lazy"
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              (e.currentTarget.parentElement!.querySelector('.fallback') as HTMLElement).style.display = 'flex';
+                              (e.currentTarget.parentElement!.querySelector('.fallback') as HTMLElement).style.display =
+                                'flex';
                             }}
                           />
                           <div className="fallback hidden items-center justify-center h-full bg-[var(--bg-2)]">
@@ -527,17 +583,15 @@ export function StoragePanel() {
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`Select ${file.name}`}
                           />
-                          <div className="truncate text-[12px] font-medium text-[var(--text-1)]">
-                            {file.name}
-                          </div>
+                          <div className="truncate text-[12px] font-medium text-[var(--text-1)]">{file.name}</div>
                         </div>
                         {file.type === 'file' && (
-                          <div className="text-[11px] text-[var(--text-3)]">
-                            {formatFileSize(file.size)}
-                          </div>
+                          <div className="text-[11px] text-[var(--text-3)]">{formatFileSize(file.size)}</div>
                         )}
                         {file.type === 'directory' && (
-                          <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)]">dir</span>
+                          <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)]">
+                            dir
+                          </span>
                         )}
                       </div>
                     </div>
@@ -552,9 +606,14 @@ export function StoragePanel() {
             <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex h-fit max-h-full w-[320px] shrink-0 flex-col overflow-hidden">
               <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
                 <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                  <Eye size={14} />Preview
+                  <Eye size={14} />
+                  Preview
                 </div>
-                <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => selectFile(null)} title="Close">
+                <button
+                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  onClick={() => selectFile(null)}
+                  title="Close"
+                >
                   &times;
                 </button>
               </div>
@@ -573,11 +632,7 @@ export function StoragePanel() {
               {/* Video Preview */}
               {selectedFile.mimeCategory === 'video' && (
                 <div className="p-3">
-                  <video
-                    controls
-                    className="w-full rounded-[8px] max-h-[200px]"
-                    src={getFileUrl(selectedFile)}
-                  >
+                  <video controls className="w-full rounded-[8px] max-h-[200px]" src={getFileUrl(selectedFile)}>
                     Your browser does not support the video tag.
                   </video>
                 </div>
@@ -586,11 +641,7 @@ export function StoragePanel() {
               {/* Audio Preview */}
               {selectedFile.mimeCategory === 'audio' && (
                 <div className="p-3">
-                  <audio
-                    controls
-                    className="w-full"
-                    src={getFileUrl(selectedFile)}
-                  >
+                  <audio controls className="w-full" src={getFileUrl(selectedFile)}>
                     Your browser does not support the audio tag.
                   </audio>
                 </div>
@@ -609,8 +660,8 @@ export function StoragePanel() {
                     <div className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--border-c)] bg-[var(--bg-2)] p-6 text-center">
                       <Box size={32} className="opacity-40" />
                       <span className="text-[12px] text-[var(--text-2)]">
-                        {selectedFile.extension.toUpperCase()} can&apos;t be previewed in the browser.
-                        Download it to open in your 3D editor.
+                        {selectedFile.extension.toUpperCase()} can&apos;t be previewed in the browser. Download it to
+                        open in your 3D editor.
                       </span>
                     </div>
                   )}
@@ -626,9 +677,7 @@ export function StoragePanel() {
                     </div>
                   ) : (
                     <pre className="max-h-[300px] overflow-auto whitespace-pre-wrap break-all rounded-[6px] bg-[var(--bg-2)] p-2.5 text-[11px] leading-[1.5] text-[var(--text-1)] m-0">
-                      {typeof previewContent === 'string'
-                        ? previewContent
-                        : JSON.stringify(previewContent, null, 2)}
+                      {typeof previewContent === 'string' ? previewContent : JSON.stringify(previewContent, null, 2)}
                     </pre>
                   )}
                 </div>
@@ -652,8 +701,12 @@ export function StoragePanel() {
 
                 {/* Actions */}
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] flex-1" onClick={() => handleDownload(selectedFile)}>
-                    <Download size={12} />Download
+                  <button
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] flex-1"
+                    onClick={() => handleDownload(selectedFile)}
+                  >
+                    <Download size={12} />
+                    Download
                   </button>
                   {selectedFile.mimeCategory === 'model3d' && (
                     <button
@@ -661,7 +714,8 @@ export function StoragePanel() {
                       onClick={() => openInModel3DPanel(selectedFile)}
                       title="Open in the 3D Models panel"
                     >
-                      <Box size={12} />3D Studio
+                      <Box size={12} />
+                      3D Studio
                     </button>
                   )}
                   {selectedFile.mimeCategory === 'image' && (
@@ -670,7 +724,8 @@ export function StoragePanel() {
                       onClick={() => openInImagePanel(selectedFile)}
                       title="Open in the Image panel"
                     >
-                      <ImageIcon size={12} />Image Studio
+                      <ImageIcon size={12} />
+                      Image Studio
                     </button>
                   )}
                   {selectedFile.mimeCategory === 'video' && (
@@ -679,7 +734,8 @@ export function StoragePanel() {
                       onClick={() => openInVideoPanel(selectedFile)}
                       title="Open in the Video panel"
                     >
-                      <Film size={12} />Video Studio
+                      <Film size={12} />
+                      Video Studio
                     </button>
                   )}
                   <button
@@ -708,17 +764,23 @@ export function StoragePanel() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
             <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]"><AlertCircle size={14} className="text-[var(--red)]" />Confirm Delete</div>
+              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                <AlertCircle size={14} className="text-[var(--red)]" />
+                Confirm Delete
+              </div>
             </div>
             <div className="p-4 flex flex-col gap-3">
               <p className="text-[13px] text-[var(--text-1)]">
                 Are you sure you want to delete this file? This action cannot be undone.
               </p>
-              <div className="text-[12px] text-[var(--text-2)] bg-[var(--bg-2)] p-2 rounded-[6px]">
-                {confirmDelete}
-              </div>
+              <div className="text-[12px] text-[var(--text-2)] bg-[var(--bg-2)] p-2 rounded-[6px]">{confirmDelete}</div>
               <div className="flex gap-2 justify-end">
-                <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setConfirmDelete(null)}>Cancel</button>
+                <button
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+                  onClick={() => setConfirmDelete(null)}
+                >
+                  Cancel
+                </button>
                 <button
                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--red)] px-3 text-[13px] font-semibold text-white transition-colors"
                   onClick={() => {
@@ -726,7 +788,8 @@ export function StoragePanel() {
                     if (file) handleDeleteConfirm(file);
                   }}
                 >
-                  <Trash2 size={14} />Delete
+                  <Trash2 size={14} />
+                  Delete
                 </button>
               </div>
             </div>

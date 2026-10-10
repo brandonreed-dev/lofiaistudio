@@ -58,7 +58,7 @@ export function estimateTextCost(
   provider: ProviderKey,
   model: ModelKey,
   inputTokens: number,
-  outputTokens: number
+  outputTokens: number,
 ): number {
   const providerPricing = CLOUD_PRICING[provider];
   if (!providerPricing?.text) return 0;
@@ -78,7 +78,7 @@ export function estimateImageCost(
   model: ModelKey,
   width: number,
   height: number,
-  n: number = 1
+  n: number = 1,
 ): number {
   const providerPricing = CLOUD_PRICING[provider];
   if (!providerPricing?.image) return 0;
@@ -97,7 +97,7 @@ export function estimateWorkflowCost(
   provider: ProviderKey | undefined,
   model: ModelKey | undefined,
   nodeType: string,
-  output?: Record<string, unknown>
+  output?: Record<string, unknown>,
 ): CostEstimate | null {
   if (!provider || !model) return null;
 
@@ -106,7 +106,7 @@ export function estimateWorkflowCost(
   if (nodeType === 'model.text' && output?.text) {
     // Rough token estimate: 1 token ≈ 4 chars
     const inputTokens = 100; // Assume ~100 token input
-    const outputTokens = (String(output.text).length / 4);
+    const outputTokens = String(output.text).length / 4;
     const cost = estimateTextCost(provider, model, inputTokens, outputTokens);
     return { provider, estimatedCost: cost, currency };
   }

@@ -135,9 +135,7 @@ describe('transportSecurity middleware', () => {
 
   it('accepts an API request that presents the token', async () => {
     process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
-    const res = await request(guardedApp())
-      .get('/api/settings')
-      .set(TRANSPORT_TOKEN_HEADER, 'the-token');
+    const res = await request(guardedApp()).get('/api/settings').set(TRANSPORT_TOKEN_HEADER, 'the-token');
     expect(res.status).toBe(200);
   });
 

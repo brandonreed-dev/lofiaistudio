@@ -23,7 +23,7 @@ export function startEmailScheduler(): () => void {
   const tick = async () => {
     try {
       const sent = await emailSendService.processDueScheduledEmails((accountId) =>
-        emailSyncService.getEmailAccount(accountId)
+        emailSyncService.getEmailAccount(accountId),
       );
       if (sent > 0) log.info(`Scheduled email sent: ${sent}`);
     } catch (error) {

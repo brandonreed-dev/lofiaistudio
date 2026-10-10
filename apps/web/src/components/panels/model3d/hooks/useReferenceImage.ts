@@ -11,16 +11,19 @@ export function useReferenceImage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setReferenceImage(reader.result as string);
-      setReferenceImageFile(file);
-    };
-    reader.readAsDataURL(file);
-  }, [setReferenceImage, setReferenceImageFile]);
+  const handleFileUpload = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setReferenceImage(reader.result as string);
+        setReferenceImageFile(file);
+      };
+      reader.readAsDataURL(file);
+    },
+    [setReferenceImage, setReferenceImageFile],
+  );
 
   const removeReferenceImage = useCallback(() => {
     setReferenceImage(null);

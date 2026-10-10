@@ -38,12 +38,18 @@ describe('createApp', () => {
   it('serves health and settings without touching the user config dir', async () => {
     const { app } = createApp();
 
-    await apiRequest(app).get('/health').expect(200).expect((res) => {
-      expect(res.body.status).toBe('ok');
-    });
+    await apiRequest(app)
+      .get('/health')
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.status).toBe('ok');
+      });
 
-    await apiRequest(app).get('/api/settings').expect(200).expect((res) => {
-      expect(res.body.success).toBe(true);
-    });
+    await apiRequest(app)
+      .get('/api/settings')
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.success).toBe(true);
+      });
   });
 });

@@ -50,9 +50,11 @@ export function getSessionByToken(token: string | undefined): UserSession | unde
 }
 
 export function revokeSession(sessionId: string): boolean {
-  return sessionRepository.update(sessionId, {
-    revokedAt: new Date().toISOString(),
-  }) !== undefined;
+  return (
+    sessionRepository.update(sessionId, {
+      revokedAt: new Date().toISOString(),
+    }) !== undefined
+  );
 }
 
 /** Revoke every live session for a user (e.g. password change or disable). */

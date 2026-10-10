@@ -29,7 +29,14 @@ const transformersAdapter = {
   isConnected: () => true,
   getSupportedModalities: () => ['audio'],
   getModels: async () => [
-    { id: 'mms-tts-eng', name: 'mms-tts-eng', modality: 'audio', type: 'tts', status: 'unloaded', runtime: 'transformers' },
+    {
+      id: 'mms-tts-eng',
+      name: 'mms-tts-eng',
+      modality: 'audio',
+      type: 'tts',
+      status: 'unloaded',
+      runtime: 'transformers',
+    },
   ],
   transcribe: async () => ({ text: 'hello', duration: 1 }),
   synthesize: async (_modelId: string, _text: string, params: AudioParams) => {
@@ -82,7 +89,10 @@ beforeAll(async () => {
 
   app = express();
   app.use(express.json({ limit: '5mb' }));
-  app.use('/api/audio', createAudioRouter({ adapterRegistry: adapterRegistry as never, cloudAdapterRegistry: cloudRegistry as never }));
+  app.use(
+    '/api/audio',
+    createAudioRouter({ adapterRegistry: adapterRegistry as never, cloudAdapterRegistry: cloudRegistry as never }),
+  );
 });
 
 afterAll(async () => {
@@ -97,7 +107,9 @@ describe('POST /api/audio/synthesize', () => {
       .expect(404);
 
     expect(res.body.success).toBe(false);
-    expect(res.body.error).toContain("Audio TTS model 'qwen3-tts' is provided by the qwen3-tts runtime, not transformers");
+    expect(res.body.error).toContain(
+      "Audio TTS model 'qwen3-tts' is provided by the qwen3-tts runtime, not transformers",
+    );
   });
 
   it('reports a plain not-found for an id no runtime serves', async () => {

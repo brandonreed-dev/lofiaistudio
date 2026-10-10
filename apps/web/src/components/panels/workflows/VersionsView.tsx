@@ -20,7 +20,9 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
         const data = await res.json();
         setVersions(data.data ?? []);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     setLoading(false);
   }, [workflowId]);
 
@@ -52,31 +54,45 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
     setSaving(false);
   }, [workflowId, message, saving, pushToast, fetchVersions]);
 
-  const restore = useCallback(async (versionId: string, versionNumber: number) => {
-    try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions/${versionId}/restore`, {
-        method: 'POST',
-      });
-      if (res.ok) {
-        pushToast(`Restored to v${versionNumber}`);
-      } else {
+  const restore = useCallback(
+    async (versionId: string, versionNumber: number) => {
+      try {
+        const res = await fetch(`/api/workflows/${workflowId}/versions/${versionId}/restore`, {
+          method: 'POST',
+        });
+        if (res.ok) {
+          pushToast(`Restored to v${versionNumber}`);
+        } else {
+          pushToast('Failed to restore version');
+        }
+      } catch {
         pushToast('Failed to restore version');
       }
-    } catch {
-      pushToast('Failed to restore version');
-    }
-  }, [workflowId, pushToast]);
+    },
+    [workflowId, pushToast],
+  );
 
   if (loading) {
-    return <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">Loading versions...</div>;
+    return (
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
+        Loading versions...
+      </div>
+    );
   }
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><Clock size={14} />Version history</div>
-        <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => setShowSnapshotForm(!showSnapshotForm)}>
-          <Plus size={12} />{showSnapshotForm ? 'Cancel' : 'Snapshot'}
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <Clock size={14} />
+          Version history
+        </div>
+        <button
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={() => setShowSnapshotForm(!showSnapshotForm)}
+        >
+          <Plus size={12} />
+          {showSnapshotForm ? 'Cancel' : 'Snapshot'}
         </button>
       </div>
 
@@ -91,8 +107,13 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
             />
           </Field>
           <div>
-            <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={snapshot} disabled={saving}>
-              <Save size={12} />{saving ? 'Saving...' : 'Save snapshot'}
+            <button
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={snapshot}
+              disabled={saving}
+            >
+              <Save size={12} />
+              {saving ? 'Saving...' : 'Save snapshot'}
             </button>
           </div>
         </div>
@@ -105,12 +126,21 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
           </div>
         )}
         {versions.map((v, index) => (
-          <div className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0" key={v.id}>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]"><Clock size={14} /></div>
+          <div
+            className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+            key={v.id}
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+              <Clock size={14} />
+            </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                 v{v.versionNumber}
-                {index === 0 && <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)] ml-1.5">latest</span>}
+                {index === 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)] ml-1.5">
+                    latest
+                  </span>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
                 {new Date(v.createdAt).toLocaleString()}

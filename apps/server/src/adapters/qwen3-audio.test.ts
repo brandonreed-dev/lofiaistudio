@@ -110,7 +110,7 @@ describe('Qwen3 audio adapters — shared catalog handling', () => {
 describe('Qwen3 audio adapters — shared lifecycle', () => {
   it('connects and loads the catalog', async () => {
     const fetchMock = stubFetch((url) =>
-      url.includes('/health') ? jsonResponse({ status: 'ok' }) : jsonResponse(MIXED_CATALOG)
+      url.includes('/health') ? jsonResponse({ status: 'ok' }) : jsonResponse(MIXED_CATALOG),
     );
 
     const adapter = new Qwen3TTSAdapter();
@@ -183,7 +183,7 @@ describe('Qwen3 audio adapters — shared lifecycle', () => {
 describe('Qwen3ASRAdapter.transcribe', () => {
   it('posts the request and trims the text', async () => {
     const fetchMock = stubFetch((url) =>
-      url.includes('/transcribe') ? jsonResponse({ text: '  hello there  ', duration: 1.5 }) : jsonResponse({})
+      url.includes('/transcribe') ? jsonResponse({ text: '  hello there  ', duration: 1.5 }) : jsonResponse({}),
     );
 
     const result = await new Qwen3ASRAdapter().transcribe('m1', 'data:audio/wav;base64,AAAA', {
@@ -210,12 +210,10 @@ describe('Qwen3ASRAdapter.transcribe', () => {
 
   it('surfaces the service error message', async () => {
     stubFetch((url) =>
-      url.includes('/transcribe') ? new Response('model not loaded', { status: 503 }) : jsonResponse({})
+      url.includes('/transcribe') ? new Response('model not loaded', { status: 503 }) : jsonResponse({}),
     );
 
-    await expect(new Qwen3ASRAdapter().transcribe('m1', 'x', {})).rejects.toThrow(
-      /HTTP 503 - model not loaded/
-    );
+    await expect(new Qwen3ASRAdapter().transcribe('m1', 'x', {})).rejects.toThrow(/HTTP 503 - model not loaded/);
   });
 });
 
@@ -244,8 +242,8 @@ describe('Qwen3TTSAdapter.synthesize', () => {
   it('wraps raw audio bytes and infers the format', async () => {
     stubFetch(
       synthesizeRoutes(
-        new Response(Buffer.from([1, 2, 3]), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } })
-      )
+        new Response(Buffer.from([1, 2, 3]), { status: 200, headers: { 'Content-Type': 'audio/mpeg' } }),
+      ),
     );
 
     const result = await new Qwen3TTSAdapter().synthesize('m1', 'hi', {});
@@ -257,9 +255,7 @@ describe('Qwen3TTSAdapter.synthesize', () => {
     const bytes = Buffer.from([9, 8]).toString('base64');
 
     stubFetch(
-      synthesizeRoutes(
-        new Response(Buffer.from([9, 8]), { status: 200, headers: { 'Content-Type': 'audio/ogg' } })
-      )
+      synthesizeRoutes(new Response(Buffer.from([9, 8]), { status: 200, headers: { 'Content-Type': 'audio/ogg' } })),
     );
     await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).resolves.toEqual({
       audioFile: `data:audio/ogg;base64,${bytes}`,
@@ -268,8 +264,8 @@ describe('Qwen3TTSAdapter.synthesize', () => {
 
     stubFetch(
       synthesizeRoutes(
-        new Response(Buffer.from([9, 8]), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } })
-      )
+        new Response(Buffer.from([9, 8]), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }),
+      ),
     );
     await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).resolves.toEqual({
       audioFile: `data:audio/wav;base64,${bytes}`,
@@ -280,16 +276,12 @@ describe('Qwen3TTSAdapter.synthesize', () => {
   it('rejects a JSON response with no audio', async () => {
     stubFetch(synthesizeRoutes(jsonResponse({ duration: 1 })));
 
-    await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).rejects.toThrow(
-      /did not include audio data/
-    );
+    await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).rejects.toThrow(/did not include audio data/);
   });
 
   it('surfaces the service error message', async () => {
     stubFetch(synthesizeRoutes(new Response('voice unknown', { status: 400 })));
 
-    await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).rejects.toThrow(
-      /HTTP 400 - voice unknown/
-    );
+    await expect(new Qwen3TTSAdapter().synthesize('m1', 'hi', {})).rejects.toThrow(/HTTP 400 - voice unknown/);
   });
 });

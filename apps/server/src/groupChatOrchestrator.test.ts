@@ -17,7 +17,10 @@ vi.mock('./agentChatTools', () => ({
 import { GroupChatOrchestrator } from './groupChatOrchestrator.js';
 import type { GroupChatAgentInfo, GroupChatMessage } from '@lofiaistudio/shared';
 
-interface SentEvent { type: string; payload: Record<string, unknown> }
+interface SentEvent {
+  type: string;
+  payload: Record<string, unknown>;
+}
 
 function makeAgents(): GroupChatAgentInfo[] {
   return ['alpha', 'beta'].map((id, i) => ({
@@ -31,8 +34,12 @@ function makeAgents(): GroupChatAgentInfo[] {
     skillIds: [],
     workflowIds: [],
     capabilities: {
-      skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false,
-      projectRead: false, projectWrite: false,
+      skillRead: false,
+      skillCreate: false,
+      skillUpdate: false,
+      skillDelete: false,
+      projectRead: false,
+      projectWrite: false,
     },
   }));
 }
@@ -43,12 +50,7 @@ function makeOrchestrator(agents: GroupChatAgentInfo[], opts?: { agentOrder?: st
   // Fake adapter: streams two tokens then resolves with the final content.
   const adapter = {
     isConnected: () => true,
-    chat: vi.fn(async (
-      _modelId: string,
-      _messages: unknown,
-      _params: unknown,
-      onToken: (token: string) => void
-    ) => {
+    chat: vi.fn(async (_modelId: string, _messages: unknown, _params: unknown, onToken: (token: string) => void) => {
       onToken(`${_modelId}-tok1 `);
       onToken(`${_modelId}-tok2`);
       return `FINAL from ${_modelId}`;
@@ -122,9 +124,7 @@ describe('GroupChatOrchestrator', () => {
     }
     // The ids the client received during streaming are the same ids that
     // land in the final message list.
-    const turnMessageIds = turnEvents
-      .filter((e) => e.payload.status === 'started')
-      .map((e) => e.payload.messageId);
+    const turnMessageIds = turnEvents.filter((e) => e.payload.status === 'started').map((e) => e.payload.messageId);
     expect(final.slice(1).map((m) => m.id)).toEqual(turnMessageIds);
   });
 
@@ -164,8 +164,12 @@ function makeJudgeAgents(): GroupChatAgentInfo[] {
     skillIds: [],
     workflowIds: [],
     capabilities: {
-      skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false,
-      projectRead: false, projectWrite: false,
+      skillRead: false,
+      skillCreate: false,
+      skillUpdate: false,
+      skillDelete: false,
+      projectRead: false,
+      projectWrite: false,
     },
   }));
 }
@@ -189,35 +193,24 @@ function makeJudgeJury(opts: {
 
   const adapter = {
     isConnected: () => true,
-    chat: vi.fn(
-      async (
-        modelId: string,
-        _messages: unknown,
-        _params: unknown,
-        onToken?: (token: string) => void,
-      ) => {
-        if (modelId === 'judge-model') {
-          const raw =
-            opts.judgeReplies[Math.min(judgeCalls, opts.judgeReplies.length - 1)] ??
-            '{"action":"stop"}';
-          judgeCalls++;
-          // Decisions must never surface as tokens in the room.
-          onToken?.('LEAKED-DIRECTIVE');
-          return raw;
-        }
-        onToken?.(`${modelId}-tok `);
-        return `JURY ${modelId}`;
-      },
-    ),
+    chat: vi.fn(async (modelId: string, _messages: unknown, _params: unknown, onToken?: (token: string) => void) => {
+      if (modelId === 'judge-model') {
+        const raw = opts.judgeReplies[Math.min(judgeCalls, opts.judgeReplies.length - 1)] ?? '{"action":"stop"}';
+        judgeCalls++;
+        // Decisions must never surface as tokens in the room.
+        onToken?.('LEAKED-DIRECTIVE');
+        return raw;
+      }
+      onToken?.(`${modelId}-tok `);
+      return `JURY ${modelId}`;
+    }),
   };
 
   const orchestrator = new GroupChatOrchestrator({
     adapter: adapter as never,
     ws,
     roomId: 'room-1',
-    messages: [
-      { id: 'u1', role: 'user', content: 'build the settings screen', timestamp: new Date() },
-    ],
+    messages: [{ id: 'u1', role: 'user', content: 'build the settings screen', timestamp: new Date() }],
     agents: opts.agents ?? makeJudgeAgents(),
     agentOrder: opts.agentOrder ?? ['design-1', 'dev-1'],
     rounds: 1,
@@ -253,9 +246,7 @@ describe('GroupChatOrchestrator (judge-jury)', () => {
 
     // u1 + judge plan + design + judge review + dev + judge stop
     expect(final).toHaveLength(6);
-    expect(final.map((m) => m.agentId)).toEqual([
-      undefined, 'judge-1', 'design-1', 'judge-1', 'dev-1', 'judge-1',
-    ]);
+    expect(final.map((m) => m.agentId)).toEqual([undefined, 'judge-1', 'design-1', 'judge-1', 'dev-1', 'judge-1']);
 
     // The machine directive is stripped; only the visible message remains.
     expect(final[1].content).toBe('Starting with design.');
@@ -271,9 +262,7 @@ describe('GroupChatOrchestrator (judge-jury)', () => {
     expect(final[4].content).toContain('JURY dev-model');
 
     // Judge phases are reported so the UI can label the speaker.
-    const judgeTurns = sent.filter(
-      (e) => e.type === 'group_turn' && e.payload.agentId === 'judge-1',
-    );
+    const judgeTurns = sent.filter((e) => e.type === 'group_turn' && e.payload.agentId === 'judge-1');
     expect(judgeTurns).toHaveLength(6); // 3 judge messages × started/completed
     expect(judgeTurns.every((e) => e.payload.phase === 'judge')).toBe(true);
     const juryTurns = sent.filter((e) => e.type === 'group_turn' && e.payload.phase === 'jury');
@@ -286,9 +275,7 @@ describe('GroupChatOrchestrator (judge-jury)', () => {
 
     // No judge directive ever reaches the room as a token.
     const leaked = sent.filter(
-      (e) =>
-        e.type === 'group_token' &&
-        String((e.payload as { token?: string }).token).includes('LEAKED-DIRECTIVE'),
+      (e) => e.type === 'group_token' && String((e.payload as { token?: string }).token).includes('LEAKED-DIRECTIVE'),
     );
     expect(leaked).toHaveLength(0);
 

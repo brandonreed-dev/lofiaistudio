@@ -58,9 +58,7 @@ describe('ssePayload', () => {
 
 describe('readSseData', () => {
   it('yields payloads in order, including the DONE sentinel', async () => {
-    const payloads = await collect(
-      readSseData(streamOf(['event: ping\n', 'data: {"a":1}\n\n', 'data: [DONE]\n\n'])),
-    );
+    const payloads = await collect(readSseData(streamOf(['event: ping\n', 'data: {"a":1}\n\n', 'data: [DONE]\n\n'])));
     expect(payloads).toEqual(['{"a":1}', SSE_DONE]);
   });
 

@@ -1,4 +1,14 @@
-import type { ActivityEvent, Model, RuntimeType, Skill, Workflow, WorkflowEdge, WorkflowNode, WorkflowResult, WorkflowRun } from '@lofiaistudio/shared';
+import type {
+  ActivityEvent,
+  Model,
+  RuntimeType,
+  Skill,
+  Workflow,
+  WorkflowEdge,
+  WorkflowNode,
+  WorkflowResult,
+  WorkflowRun,
+} from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -8,19 +18,25 @@ import { resolveImageModel, resolveTextModel, resolveTtsModel, resolveVideoModel
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
-import { appSettingsRepository, skillRepository, workflowRepository, workflowResultRepository, workflowRunRepository } from '../../services/repositories/index.js';
+import {
+  appSettingsRepository,
+  skillRepository,
+  workflowRepository,
+  workflowResultRepository,
+  workflowRunRepository,
+} from '../../services/repositories/index.js';
 
 type WorkflowRunnerHelpers = {
   now: () => string;
   addActivity: (
-    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>
+    event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>,
   ) => ActivityEvent;
 };
 
 export function createWorkflowServices(
   adapterRegistry: AdapterRegistry,
   helpers: WorkflowRunnerHelpers,
-  cloudAdapterRegistry: CloudAdapterRegistry
+  cloudAdapterRegistry: CloudAdapterRegistry,
 ) {
   const { now, addActivity } = helpers;
 
@@ -28,7 +44,7 @@ export function createWorkflowServices(
     nodeId: string,
     workflow: Workflow,
     output: Record<string, unknown>,
-    input?: Record<string, unknown>
+    input?: Record<string, unknown>,
   ): Record<string, unknown> {
     const ctx: Record<string, unknown> = { ...input };
     // Find all incoming edges to this node
@@ -93,7 +109,7 @@ export function createWorkflowServices(
   const runWorkflow = async (
     workflow: Workflow,
     trigger: WorkflowRun['trigger'],
-    input?: Record<string, unknown>
+    input?: Record<string, unknown>,
   ): Promise<WorkflowRun> => {
     const run: WorkflowRun = {
       id: uuidv4(),
@@ -141,7 +157,10 @@ export function createWorkflowServices(
                 });
                 output[node.id] = { text, provider: cloudProvider };
               } catch (error) {
-                output[node.id] = { error: error instanceof Error ? error.message : String(error), provider: cloudProvider };
+                output[node.id] = {
+                  error: error instanceof Error ? error.message : String(error),
+                  provider: cloudProvider,
+                };
               }
             } else {
               output[node.id] = { skipped: true, reason: `Cloud provider not configured: ${cloudProvider}` };
@@ -179,10 +198,16 @@ export function createWorkflowServices(
                 });
                 output[node.id] = { ...result, provider: cloudProvider };
               } catch (error) {
-                output[node.id] = { error: error instanceof Error ? error.message : String(error), provider: cloudProvider };
+                output[node.id] = {
+                  error: error instanceof Error ? error.message : String(error),
+                  provider: cloudProvider,
+                };
               }
             } else {
-              output[node.id] = { skipped: true, reason: `Cloud provider ${cloudProvider} does not support image generation` };
+              output[node.id] = {
+                skipped: true,
+                reason: `Cloud provider ${cloudProvider} does not support image generation`,
+              };
             }
           } else {
             const match = await resolveImageModel(adapterRegistry, String(node.config.modelId ?? ''));
@@ -230,7 +255,7 @@ export function createWorkflowServices(
           output[node.id] = await match.adapter.synthesize(
             match.model.id,
             String(node.config.text ?? runInput?.text ?? workflow.description),
-            { outputFormat: 'wav', speed: 1 }
+            { outputFormat: 'wav', speed: 1 },
           );
         } else if (node.type === 'skill') {
           const skillId = String(node.config.skillId ?? '');
@@ -245,7 +270,7 @@ export function createWorkflowServices(
               const { status, result } = await executeHttpSkillRequest(
                 skill,
                 (node.config.input ?? {}) as Record<string, unknown>,
-                runInput
+                runInput,
               );
               output[node.id] = { result, status };
             } catch (error) {
@@ -300,7 +325,7 @@ export function createWorkflowServices(
           const data = node.config.dataSelector
             ? resolveDataSelector(String(node.config.dataSelector), ctx)
             : { runId: run.id, workflow: workflow.name, output, timestamp: now() };
-          
+
           if (!existsSync(outputDir)) {
             mkdirSync(outputDir, { recursive: true });
           }
@@ -341,7 +366,7 @@ export function createWorkflowServices(
           const data = node.config.dataSelector
             ? resolveDataSelector(String(node.config.dataSelector), ctx)
             : { runId: run.id, workflow: workflow.name, output, timestamp: now() };
-          
+
           const result: WorkflowResult = {
             id: uuidv4(),
             workflowId: workflow.id,
@@ -369,7 +394,7 @@ export function createWorkflowServices(
             provider as any,
             cloudModel,
             node.type,
-            nodeOutput && typeof nodeOutput === 'object' ? (nodeOutput as Record<string, unknown>) : undefined
+            nodeOutput && typeof nodeOutput === 'object' ? (nodeOutput as Record<string, unknown>) : undefined,
           );
           if (estimate) {
             totalEstimatedCost += estimate.estimatedCost;
@@ -398,7 +423,16 @@ export function createWorkflowServices(
         entityType: 'workflow',
         entityId: workflow.id,
       });
-      return completed ?? { ...run, status: 'completed', completedAt: now(), output, toastMessages: toasts.length > 0 ? toasts : undefined, costEstimate };
+      return (
+        completed ?? {
+          ...run,
+          status: 'completed',
+          completedAt: now(),
+          output,
+          toastMessages: toasts.length > 0 ? toasts : undefined,
+          costEstimate,
+        }
+      );
     } catch (error) {
       const failed = workflowRunRepository.update(run.id, {
         status: 'failed',
@@ -435,8 +469,7 @@ export function createWorkflowServices(
   // Exposed on the router context for callers that resolve their own models. Both
   // delegate to the shared resolver so the capability checks cannot drift from the
   // generation routes'.
-  const getTtsModel = (modelId: string, runtime?: RuntimeType) =>
-    resolveTtsModel(adapterRegistry, modelId, runtime);
+  const getTtsModel = (modelId: string, runtime?: RuntimeType) => resolveTtsModel(adapterRegistry, modelId, runtime);
 
   const getVideoModel = (modelId: string, runtime?: RuntimeType) =>
     resolveVideoModel(adapterRegistry, modelId, runtime);

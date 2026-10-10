@@ -48,12 +48,8 @@ export function buildProjectTools(agent: Agent): {
       const projects = projectRepository.list();
       const project = projects.find((p) => p.id === lsProjectId);
       if (!project) return { error: 'LoFi AI Studio project not found.' };
-      const workflows = workflowRepository.list().filter(
-        (w) => w.project === lsProjectId
-      );
-      const agents = agentRepository.list().filter(
-        (a) => a.project === lsProjectId
-      );
+      const workflows = workflowRepository.list().filter((w) => w.project === lsProjectId);
+      const agents = agentRepository.list().filter((a) => a.project === lsProjectId);
       return {
         id: project.id,
         name: project.name,
@@ -79,7 +75,8 @@ export function buildProjectTools(agent: Agent): {
           properties: {
             filterType: {
               type: 'string',
-              description: 'Optional: filter nodes by type prefix (e.g. "service", "repo", "environment", "database"). If omitted, returns all nodes.',
+              description:
+                'Optional: filter nodes by type prefix (e.g. "service", "repo", "environment", "database"). If omitted, returns all nodes.',
             },
           },
         },
@@ -171,7 +168,10 @@ export function buildProjectTools(agent: Agent): {
         const last = existingNodes[existingNodes.length - 1];
         x = last.x + 220;
         y = last.y;
-        if (x > 900) { x = 60; y = last.y + 120; }
+        if (x > 900) {
+          x = 60;
+          y = last.y + 120;
+        }
       }
 
       const newNode: ProjectNode = {
@@ -183,7 +183,11 @@ export function buildProjectTools(agent: Agent): {
         config,
       };
 
-      const updated = { ...projects[projectIdx], nodes: [...existingNodes, newNode], updatedAt: new Date().toISOString() };
+      const updated = {
+        ...projects[projectIdx],
+        nodes: [...existingNodes, newNode],
+        updatedAt: new Date().toISOString(),
+      };
       projectRepository.update(lsProjectId, { nodes: updated.nodes, updatedAt: updated.updatedAt } as Partial<Project>);
       return { success: true, node: { id: newNode.id, type: newNode.type, label: newNode.label } };
     });
@@ -229,7 +233,10 @@ export function buildProjectTools(agent: Agent): {
 
       const newNodes = [...existingNodes];
       newNodes[nodeIdx] = updatedNode;
-      projectRepository.update(lsProjectId, { nodes: newNodes, updatedAt: new Date().toISOString() } as Partial<Project>);
+      projectRepository.update(lsProjectId, {
+        nodes: newNodes,
+        updatedAt: new Date().toISOString(),
+      } as Partial<Project>);
       return { success: true, node: { id: updatedNode.id, label: updatedNode.label } };
     });
 
@@ -262,7 +269,10 @@ export function buildProjectTools(agent: Agent): {
 
       if (args.delete === true) {
         const filtered = existingEdges.filter((e) => !(e.from === from && e.to === to));
-        projectRepository.update(lsProjectId, { edges: filtered, updatedAt: new Date().toISOString() } as Partial<Project>);
+        projectRepository.update(lsProjectId, {
+          edges: filtered,
+          updatedAt: new Date().toISOString(),
+        } as Partial<Project>);
         return { success: true, action: 'removed', from, to };
       }
 

@@ -15,18 +15,17 @@ export interface PromptTemplatesSlice<TTemplate extends PromptTemplateBase> {
   deletePromptTemplate: (id: string) => void;
 }
 
-export function createPromptTemplatesSlice<TStore extends object, TTemplate extends PromptTemplateBase>(
-  options: { storageKey: string; /** Newest entries first (default false = append). */ prepend?: boolean }
-): SliceCreator<TStore, PromptTemplatesSlice<TTemplate>> {
+export function createPromptTemplatesSlice<TStore extends object, TTemplate extends PromptTemplateBase>(options: {
+  storageKey: string;
+  /** Newest entries first (default false = append). */ prepend?: boolean;
+}): SliceCreator<TStore, PromptTemplatesSlice<TTemplate>> {
   const implementation: SliceImplementation<PromptTemplatesSlice<TTemplate>> = (set, get) => ({
     promptTemplates: readJsonStorage<TTemplate[]>(options.storageKey, []),
 
     addTemplate: (template) => {
       const created = { ...template, id: crypto.randomUUID(), createdAt: new Date().toISOString() } as TTemplate;
       set((state) => ({
-        promptTemplates: options.prepend
-          ? [created, ...state.promptTemplates]
-          : [...state.promptTemplates, created],
+        promptTemplates: options.prepend ? [created, ...state.promptTemplates] : [...state.promptTemplates, created],
       }));
       writeJsonStorage(options.storageKey, get().promptTemplates);
       return created;

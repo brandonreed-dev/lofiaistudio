@@ -25,15 +25,36 @@ export function ResultsGallery({ onLoadImageConfig }: ResultsGalleryProps) {
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex flex-1 flex-col">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]"><ImageIcon size={14} />Results</div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <ImageIcon size={14} />
+          Results
+        </div>
         <div className="flex items-center gap-1.5">
           {images.some((img) => isStarred(img.id)) && (
-            <button className={showStarsOnly ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors' : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'} onClick={() => setShowStarsOnly(!showStarsOnly)}><Star size={12} />Starred</button>
+            <button
+              className={
+                showStarsOnly
+                  ? 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors'
+                  : 'inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]'
+              }
+              onClick={() => setShowStarsOnly(!showStarsOnly)}
+            >
+              <Star size={12} />
+              Starred
+            </button>
           )}
           {images.length > 0 && (
             <>
-              <span className="text-xs text-[var(--text-2)]">{images.length} image{images.length !== 1 ? 's' : ''}</span>
-              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void batchDownloadImages(visible, pushToast)}><Download size={12} />Batch</button>
+              <span className="text-xs text-[var(--text-2)]">
+                {images.length} image{images.length !== 1 ? 's' : ''}
+              </span>
+              <button
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={() => void batchDownloadImages(visible, pushToast)}
+              >
+                <Download size={12} />
+                Batch
+              </button>
             </>
           )}
         </div>
@@ -59,7 +80,10 @@ export function ResultsGallery({ onLoadImageConfig }: ResultsGalleryProps) {
                   <button
                     className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    onClick={(e) => { e.stopPropagation(); onLoadImageConfig(image); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onLoadImageConfig(image);
+                    }}
                   >
                     <RotateCcw size={12} />
                   </button>

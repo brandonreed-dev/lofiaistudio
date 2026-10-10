@@ -29,8 +29,10 @@ export function initDownloadEvents(
       onMessage: (message) => {
         const frame = message as DownloadPayload;
         if (
-          (frame.type === 'download_progress' || frame.type === 'download_complete' || frame.type === 'download_error')
-          && frame.payload
+          (frame.type === 'download_progress' ||
+            frame.type === 'download_complete' ||
+            frame.type === 'download_error') &&
+          frame.payload
         ) {
           onJob(frame.payload);
           return;
@@ -52,4 +54,3 @@ export function initDownloadEvents(
   };
   connect();
 }
-

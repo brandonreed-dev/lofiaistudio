@@ -2,10 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { CloudProviderConfig, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
-import {
-  getCloudAdapterRegistry,
-  refreshCloudAdapterRegistry,
-} from '../../services/cloudProviderRegistry.js';
+import { getCloudAdapterRegistry, refreshCloudAdapterRegistry } from '../../services/cloudProviderRegistry.js';
 import { decrypt, encrypt } from '../../services/cloudKeys.js';
 import { cloudProviderRepository } from '../../services/repositories/index.js';
 import { fail, respond } from './context.js';

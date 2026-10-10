@@ -16,8 +16,7 @@ export function createStreamingSlice<TStore extends object>(): SliceCreator<TSto
     setIsGenerating: (isGenerating) => set({ isGenerating }),
     streamingContent: '',
     setStreamingContent: (streamingContent) => set({ streamingContent }),
-    appendStreamingContent: (token) =>
-      set((state) => ({ streamingContent: state.streamingContent + token })),
+    appendStreamingContent: (token) => set((state) => ({ streamingContent: state.streamingContent + token })),
     clearStreamingContent: () => set({ streamingContent: '' }),
   });
 

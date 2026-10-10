@@ -4,12 +4,7 @@
 
 import type { EmailOAuthProviderId, InboxProvider } from '../emailProviders.js';
 
-export type {
-  InboxProvider,
-  EmailOAuthProviderId,
-  EmailSignInMethod,
-  EmailSignInOption,
-} from '../emailProviders.js';
+export type { InboxProvider, EmailOAuthProviderId, EmailSignInMethod, EmailSignInOption } from '../emailProviders.js';
 
 export type InboxFolder = 'inbox' | 'sent' | 'drafts' | 'starred' | 'archive' | 'trash';
 
@@ -42,13 +37,7 @@ export interface EmailOAuthDeviceCodeChallenge {
   intervalSeconds: number;
 }
 
-export type EmailOAuthDeviceCodeStatus =
-  | 'pending'
-  | 'slow_down'
-  | 'complete'
-  | 'expired'
-  | 'denied'
-  | 'error';
+export type EmailOAuthDeviceCodeStatus = 'pending' | 'slow_down' | 'complete' | 'expired' | 'denied' | 'error';
 
 /**
  * Non-secret facts about the token an account holds, decoded server-side for

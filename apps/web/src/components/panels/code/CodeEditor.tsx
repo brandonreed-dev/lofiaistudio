@@ -10,12 +10,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from '@codemirror/view';
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentWithTab,
-} from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, foldGutter, indentOnInput, indentUnit } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
@@ -40,10 +35,7 @@ export interface CodeEditorProps {
   onSave: () => void;
 }
 
-type EditorCallbacks = Pick<
-  CodeEditorProps,
-  'value' | 'path' | 'isDark' | 'onChange' | 'onCursor' | 'onSave'
->;
+type EditorCallbacks = Pick<CodeEditorProps, 'value' | 'path' | 'isDark' | 'onChange' | 'onCursor' | 'onSave'>;
 
 // Module-scoped compartments: a single editor instance swaps its state between
 // buffers, so theme/language reconfigure must target the same key every time.
@@ -114,10 +106,7 @@ function buildExtensions(getCallbacks: () => EditorCallbacks): Extension[] {
  * through `onChange` and reconciles external rewrites (e.g. a reopened file)
  * without clobbering in-flight typing.
  */
-export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  props,
-  ref
-) {
+export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(props, ref) {
   const { bufferKey, value, isDark } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);

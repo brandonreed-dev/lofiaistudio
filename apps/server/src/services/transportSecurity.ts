@@ -232,7 +232,6 @@ export function transportSecurity(options: TransportSecurityOptions = {}): Reque
   };
 }
 
-
 /** True for paths that are exempt from the token (`/health`). */
 function isTokenExemptPath(req: Request): boolean {
   const path = (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';

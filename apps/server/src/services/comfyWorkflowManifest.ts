@@ -73,12 +73,7 @@ export function comfyNodeType(nodeType: string): string {
 }
 
 /** Describe one tunable input. */
-function manifestEntry(
-  nodeId: string,
-  nodeType: string,
-  inputName: string,
-  value: unknown,
-): ParameterManifestEntry {
+function manifestEntry(nodeId: string, nodeType: string, inputName: string, value: unknown): ParameterManifestEntry {
   const selectOptions = SELECT_OPTIONS[inputName];
   if (selectOptions) {
     return {

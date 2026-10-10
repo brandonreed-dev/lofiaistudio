@@ -18,7 +18,14 @@ interface AudioGeneratorTabProps {
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function AudioGeneratorTab({ showParams, setShowParams, showSaveTemplate, setShowSaveTemplate, onTranscribe, onSynthesize }: AudioGeneratorTabProps) {
+export function AudioGeneratorTab({
+  showParams,
+  setShowParams,
+  showSaveTemplate,
+  setShowSaveTemplate,
+  onTranscribe,
+  onSynthesize,
+}: AudioGeneratorTabProps) {
   const mode = useAudioStore((s) => s.mode);
   const errorMessage = useAudioStore((s) => s.errorMessage);
 
@@ -30,7 +37,9 @@ export function AudioGeneratorTab({ showParams, setShowParams, showSaveTemplate,
         <ActionCard onTranscribe={onTranscribe} onSynthesize={onSynthesize} />
         {errorMessage && (
           <div className="rounded-[10px] border border-[var(--red,#e74c3c)] bg-[var(--bg-1)] p-3">
-            <p className="text-[13px] text-[var(--red,#e74c3c)]"><strong>Error:</strong> {errorMessage}</p>
+            <p className="text-[13px] text-[var(--red,#e74c3c)]">
+              <strong>Error:</strong> {errorMessage}
+            </p>
           </div>
         )}
         <ResultList />

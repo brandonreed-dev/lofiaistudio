@@ -34,7 +34,7 @@ function toCsv(activity: ActivityEvent[]): string {
         e.cost?.currency ?? 'USD',
         e.flagKey ?? '',
         e.flagVariation ?? '',
-      ].join(',')
+      ].join(','),
     ),
   ].join('\n');
 }
@@ -53,14 +53,13 @@ function downloadBlob(content: string, mimeType: string, filename: string): void
 
 export async function exportFilteredActivity(
   params: Record<string, string | undefined>,
-  format: ActivityExportFormat
+  format: ActivityExportFormat,
 ): Promise<void> {
   const activity = await api<ActivityEvent[]>(`/api/activity?${buildQuery(params)}`);
-  const content =
-    format === 'json' ? JSON.stringify(activity, null, 2) : toCsv(activity);
+  const content = format === 'json' ? JSON.stringify(activity, null, 2) : toCsv(activity);
   downloadBlob(
     content,
     format === 'json' ? 'application/json' : 'text/csv',
-    `activity-export-${new Date().toISOString()}.${format}`
+    `activity-export-${new Date().toISOString()}.${format}`,
   );
 }

@@ -156,18 +156,14 @@ describe('workflowRunner', () => {
       const run = await services.runWorkflow(workflow as never, 'manual');
 
       expect(outputOf(run).d1).toMatchObject({ saved: true, label: 'Saved results' });
-      expect(dbOperations.getCollection<Row>('workflowResults').some((r) => r.label === 'Saved results')).toBe(
-        true,
-      );
+      expect(dbOperations.getCollection<Row>('workflowResults').some((r) => r.label === 'Saved results')).toBe(true);
     });
   });
 
   describe('skipped results for unavailable runtimes and missing entities', () => {
     it('skips model.text when no text model is available', async () => {
       const { services } = makeServices(emptyRegistry());
-      const workflow = makeWorkflow('wf-text-skip', [
-        { id: 't1', type: 'model.text', label: 'llm', config: {} },
-      ]);
+      const workflow = makeWorkflow('wf-text-skip', [{ id: 't1', type: 'model.text', label: 'llm', config: {} }]);
 
       const run = await services.runWorkflow(workflow as never, 'manual');
 
@@ -191,9 +187,7 @@ describe('workflowRunner', () => {
 
     it('completes a model.text node against a connected text adapter', async () => {
       const { services } = makeServices();
-      const workflow = makeWorkflow('wf-text-ok', [
-        { id: 't1', type: 'model.text', label: 'llm', config: {} },
-      ]);
+      const workflow = makeWorkflow('wf-text-ok', [{ id: 't1', type: 'model.text', label: 'llm', config: {} }]);
 
       const run = await services.runWorkflow(workflow as never, 'manual');
 

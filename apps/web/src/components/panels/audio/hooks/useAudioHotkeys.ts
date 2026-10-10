@@ -17,7 +17,16 @@ export interface AudioHotkeysOptions {
 }
 
 /** Panel-level keyboard shortcuts. Mount once from the panel root. */
-export function useAudioHotkeys({ tab, mode, isProcessing, hasResults, onRun, onSaveTemplate, onEscape, setTab }: AudioHotkeysOptions) {
+export function useAudioHotkeys({
+  tab,
+  mode,
+  isProcessing,
+  hasResults,
+  onRun,
+  onSaveTemplate,
+  onEscape,
+  setTab,
+}: AudioHotkeysOptions) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const isMod = e.ctrlKey || e.metaKey;

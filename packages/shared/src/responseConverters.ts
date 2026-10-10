@@ -14,7 +14,9 @@ import type {
   VideoGenerationParams,
 } from './types/index.js';
 
-function textParams(params: TextGenerationParams = {}): Pick<StudioResponseRequest, 'temperature' | 'topP' | 'maxOutputTokens' | 'seed'> {
+function textParams(
+  params: TextGenerationParams = {},
+): Pick<StudioResponseRequest, 'temperature' | 'topP' | 'maxOutputTokens' | 'seed'> {
   return {
     temperature: params.temperature,
     topP: params.topP,
@@ -196,20 +198,29 @@ export function audioSpeechToRequest(input: {
 }
 
 export function responseOutputText(response: StudioResponse): string {
-  return response.outputText ?? (response.output ?? [])
-    .flatMap((item) => item.type === 'message' ? (item.content ?? []).map((part: Record<string, unknown>) => part.text as string) : [])
-    .join('');
+  return (
+    response.outputText ??
+    (response.output ?? [])
+      .flatMap((item) =>
+        item.type === 'message' ? (item.content ?? []).map((part: Record<string, unknown>) => part.text as string) : [],
+      )
+      .join('')
+  );
 }
 
 export function responseImages(response: StudioResponse): { images: string[]; seeds: number[] } {
   const imageItems = (response.output ?? []).filter((item) => item.type === 'image_generation_call');
   return {
     images: imageItems.map((item) => (item as Record<string, unknown>).result as string),
-    seeds: imageItems.map((item) => (item as Record<string, unknown>).seed).filter((seed): seed is number => typeof seed === 'number'),
+    seeds: imageItems
+      .map((item) => (item as Record<string, unknown>).seed)
+      .filter((seed): seed is number => typeof seed === 'number'),
   };
 }
 
-export function responseVideo(response: StudioResponse): { videoFile: string; duration: number; frames: number } | undefined {
+export function responseVideo(
+  response: StudioResponse,
+): { videoFile: string; duration: number; frames: number } | undefined {
   const item = (response.output ?? []).find((entry: Record<string, unknown>) => entry.type === 'output_video');
   if (!item || item.type !== 'output_video') return undefined;
   return {
@@ -280,7 +291,8 @@ export function responseModel3D(response: StudioResponse): { modelFiles: string[
   const modelItems = (response.output ?? []).filter((item) => item.type === '3d_generation_call');
   return {
     modelFiles: modelItems.map((item) => (item as Record<string, unknown>).result as string),
-    seeds: modelItems.map((item) => (item as Record<string, unknown>).seed).filter((seed): seed is number => typeof seed === 'number'),
+    seeds: modelItems
+      .map((item) => (item as Record<string, unknown>).seed)
+      .filter((seed): seed is number => typeof seed === 'number'),
   };
 }
-

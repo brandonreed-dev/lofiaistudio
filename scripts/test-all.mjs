@@ -26,11 +26,10 @@ let failures = 0;
 
 for (const workspace of workspaces) {
   process.stdout.write(`\n▶ ${workspace}\n`);
-  const result = spawnSync(
-    process.execPath,
-    [join(repoRoot, 'scripts', 'vitest.mjs'), ...vitestArgs],
-    { cwd: normalizeDriveLetter(join(repoRoot, workspace)), stdio: 'inherit' }
-  );
+  const result = spawnSync(process.execPath, [join(repoRoot, 'scripts', 'vitest.mjs'), ...vitestArgs], {
+    cwd: normalizeDriveLetter(join(repoRoot, workspace)),
+    stdio: 'inherit',
+  });
 
   if (result.error) {
     console.error(`Could not run ${workspace}: ${result.error.message}`);

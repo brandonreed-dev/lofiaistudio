@@ -67,8 +67,7 @@ describe('emailSignInOptions', () => {
   it('gives every provider exactly one method unless it supports both', () => {
     for (const provider of EMAIL_PROVIDERS) {
       const methods = emailSignInOptions(provider).map((option) => option.method);
-      const supportsBoth =
-        hasOAuthSignIn(provider) && EMAIL_AUTH_GUIDANCE[provider].supportsAppPassword;
+      const supportsBoth = hasOAuthSignIn(provider) && EMAIL_AUTH_GUIDANCE[provider].supportsAppPassword;
 
       if (supportsBoth) expect(methods).toEqual(['oauth2', 'password']);
       else expect(methods).toHaveLength(1);

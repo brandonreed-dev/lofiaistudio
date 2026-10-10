@@ -39,7 +39,7 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
 
       mediaRecorder.onstop = async () => {
         // Stop all tracks
-        stream.getTracks().forEach(track => track.stop());
+        stream.getTracks().forEach((track) => track.stop());
 
         const blob = new Blob(chunksRef.current, { type: mediaRecorder.mimeType });
         setIsProcessing(true);
@@ -85,7 +85,7 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
   useEffect(() => {
     return () => {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+        mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -98,19 +98,9 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
         disabled={disabled || isProcessing}
         title={isRecording ? 'Stop recording' : 'Start voice input'}
       >
-        {isProcessing ? (
-          <Loader2 size={16} className="spin" />
-        ) : isRecording ? (
-          <MicOff size={16} />
-        ) : (
-          <Mic size={16} />
-        )}
+        {isProcessing ? <Loader2 size={16} className="spin" /> : isRecording ? <MicOff size={16} /> : <Mic size={16} />}
       </button>
-      {error && (
-        <span className="max-w-[200px] truncate text-[11px] text-[var(--red,#e74c3c)]">
-          {error}
-        </span>
-      )}
+      {error && <span className="max-w-[200px] truncate text-[11px] text-[var(--red,#e74c3c)]">{error}</span>}
     </div>
   );
 }

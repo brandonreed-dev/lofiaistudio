@@ -134,7 +134,12 @@ describe('useImageStore (ComfyUI parity)', () => {
     it('loadConfigIntoGenerator keeps the current workflow when the config has none', () => {
       useImageStore.getState().setSelectedWorkflowId('studio:keep');
       useImageStore.getState().loadConfigIntoGenerator({
-        id: 'cfg-2', name: 'T', prompt: 'x', negativePrompt: '', params: {}, createdAt: '',
+        id: 'cfg-2',
+        name: 'T',
+        prompt: 'x',
+        negativePrompt: '',
+        params: {},
+        createdAt: '',
       });
       expect(useImageStore.getState().selectedWorkflowId).toBe('studio:keep');
     });

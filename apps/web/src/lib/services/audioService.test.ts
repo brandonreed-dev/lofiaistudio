@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { transcribeAudio, synthesizeSpeech, type TranscribeResult, type SynthesizeResult } from '@/lib/services/audioService';
+import {
+  transcribeAudio,
+  synthesizeSpeech,
+  type TranscribeResult,
+  type SynthesizeResult,
+} from '@/lib/services/audioService';
 import { api } from '@/lib/api';
 
 vi.mock('@/lib/api', () => ({ api: vi.fn() }));

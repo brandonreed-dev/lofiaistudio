@@ -10,7 +10,8 @@ import { useReferenceImage } from '../../hooks/useReferenceImage';
 export function ReferenceImageCard() {
   const referenceImage = useVideoStore((s) => s.referenceImage);
   const referenceImageFile = useVideoStore((s) => s.referenceImageFile);
-  const { fileInputRef, handleReferenceImageUpload, handleReferenceImageDrop, removeReferenceImage } = useReferenceImage();
+  const { fileInputRef, handleReferenceImageUpload, handleReferenceImageDrop, removeReferenceImage } =
+    useReferenceImage();
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
@@ -24,9 +25,15 @@ export function ReferenceImageCard() {
           {referenceImage ? (
             <div className="flex flex-col items-center gap-2">
               <img src={referenceImage} alt="Reference" className="max-h-[160px] max-w-full rounded-md" />
-              {referenceImageFile && <span className="text-[11px] text-[var(--text-3)]">{referenceImageFile?.name}</span>}
-              <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={removeReferenceImage}>
-                <Trash2 size={14} />Remove
+              {referenceImageFile && (
+                <span className="text-[11px] text-[var(--text-3)]">{referenceImageFile?.name}</span>
+              )}
+              <button
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={removeReferenceImage}
+              >
+                <Trash2 size={14} />
+                Remove
               </button>
             </div>
           ) : (
@@ -34,10 +41,21 @@ export function ReferenceImageCard() {
               <ImageIcon size={24} className="text-[var(--text-3)]" />
               <span className="text-[13px] text-[var(--text-2)]">Drop an image here or</span>
               <label className="cursor-pointer">
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleReferenceImageUpload} />
-                <span className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors"><Upload size={14} />Choose File</span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleReferenceImageUpload}
+                />
+                <span className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors">
+                  <Upload size={14} />
+                  Choose File
+                </span>
               </label>
-              <span className="text-[11px] text-[var(--text-3)]">Optional — if set, runs image-to-video; otherwise text-to-video</span>
+              <span className="text-[11px] text-[var(--text-3)]">
+                Optional — if set, runs image-to-video; otherwise text-to-video
+              </span>
             </div>
           )}
         </div>

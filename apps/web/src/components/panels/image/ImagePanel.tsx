@@ -73,22 +73,40 @@ export function ImagePanel() {
       <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
           <h1 className="text-[22px] font-bold tracking-[-0.015em]">Image</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Generate images with local runtimes. Browse history, save configs, and download images.</p>
+          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
+            Generate images with local runtimes. Browse history, save configs, and download images.
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {tab === 'generator' && (
             <>
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={() => setShowParams(!showParams)}>
-                <Settings size={14} />Parameters
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+                onClick={() => setShowParams(!showParams)}
+              >
+                <Settings size={14} />
+                Parameters
               </button>
             </>
           )}
         </div>
       </div>
       <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>Generator</SubTab>
-        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>History <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{images.length}</span></SubTab>
-        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>Templates <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">{templateCount}</span></SubTab>
+        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>
+          Generator
+        </SubTab>
+        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
+          History{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {images.length}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => setTab('templates')}>
+          Templates{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {templateCount}
+          </span>
+        </SubTab>
       </div>
       {tab === 'generator' && (
         <ImageGeneratorTab
@@ -98,12 +116,8 @@ export function ImagePanel() {
           onGenerate={() => void generate()}
         />
       )}
-      {tab === 'history' && (
-        <ImageHistoryTab onLoadImageConfig={loadImageConfig} />
-      )}
-      {tab === 'templates' && (
-        <ImageTemplatesTab onLoadConfig={() => setTab('generator')} />
-      )}
+      {tab === 'history' && <ImageHistoryTab onLoadImageConfig={loadImageConfig} />}
+      {tab === 'templates' && <ImageTemplatesTab onLoadConfig={() => setTab('generator')} />}
     </div>
   );
 }

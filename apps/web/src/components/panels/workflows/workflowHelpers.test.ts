@@ -71,7 +71,9 @@ describe('workflowHelpers — ComfyUI helpers', () => {
   });
 
   it('extracts unique ComfyUI class types', () => {
-    expect(extractComfyClassTypes({ a: { class_type: 'KSampler' }, b: { class_type: 'KSampler' }, c: {} })).toEqual(['KSampler']);
+    expect(extractComfyClassTypes({ a: { class_type: 'KSampler' }, b: { class_type: 'KSampler' }, c: {} })).toEqual([
+      'KSampler',
+    ]);
   });
 });
 

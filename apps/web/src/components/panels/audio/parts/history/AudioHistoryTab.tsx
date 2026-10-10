@@ -18,7 +18,7 @@ export function AudioHistoryTab() {
 
   const filteredAndSortedHistory = useMemo(
     () => filterAndSortAudioHistory(history, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
-    [history, searchQuery, sortBy, showStarsOnly, isStarred, getTags]
+    [history, searchQuery, sortBy, showStarsOnly, isStarred, getTags],
   );
 
   return (
@@ -28,16 +28,20 @@ export function AudioHistoryTab() {
         <div className="flex flex-col">
           {filteredAndSortedHistory.length === 0 ? (
             <div className="p-8 text-center text-[var(--text-2)]">
-              {searchQuery ? 'No results match your search.' : 'No audio history yet. Go to the Generator tab to create some.'}
+              {searchQuery
+                ? 'No results match your search.'
+                : 'No audio history yet. Go to the Generator tab to create some.'}
             </div>
-          ) : filteredAndSortedHistory.map((result) => (
-            <HistoryRow
-              key={result.data.id}
-              result={result}
-              selected={selectedResult?.data.id === result.data.id}
-              onSelect={setSelectedResult}
-            />
-          ))}
+          ) : (
+            filteredAndSortedHistory.map((result) => (
+              <HistoryRow
+                key={result.data.id}
+                result={result}
+                selected={selectedResult?.data.id === result.data.id}
+                onSelect={setSelectedResult}
+              />
+            ))
+          )}
         </div>
       </div>
       <ResultDetail />

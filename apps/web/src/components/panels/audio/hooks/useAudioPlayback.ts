@@ -25,17 +25,20 @@ export function useAudioPlayback() {
   const currentlyPlaying = useAudioStore((s) => s.currentlyPlaying);
   const setCurrentlyPlaying = useAudioStore((s) => s.setCurrentlyPlaying);
 
-  const togglePlayback = useCallback((audioUrl: string, id: string) => {
-    const audio = getAudioElement();
-    if (currentlyPlaying === id) {
-      audio.pause();
-      setCurrentlyPlaying(null);
-    } else {
-      audio.src = audioUrl;
-      void audio.play();
-      setCurrentlyPlaying(id);
-    }
-  }, [currentlyPlaying, setCurrentlyPlaying]);
+  const togglePlayback = useCallback(
+    (audioUrl: string, id: string) => {
+      const audio = getAudioElement();
+      if (currentlyPlaying === id) {
+        audio.pause();
+        setCurrentlyPlaying(null);
+      } else {
+        audio.src = audioUrl;
+        void audio.play();
+        setCurrentlyPlaying(id);
+      }
+    },
+    [currentlyPlaying, setCurrentlyPlaying],
+  );
 
   return { currentlyPlaying, togglePlayback };
 }

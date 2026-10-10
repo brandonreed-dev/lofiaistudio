@@ -58,15 +58,15 @@ export function createAuthRouter(): Router {
       if (enabled && users.length > 0) {
         const token = bearerTokenFrom(req);
         const session = token ? getSessionByToken(token) : undefined;
-        const actor = session
-          ? users.find((u) => u.id === session.userId && u.status === 'active')
-          : undefined;
+        const actor = session ? users.find((u) => u.id === session.userId && u.status === 'active') : undefined;
         if (!actor || (actor.role !== 'owner' && actor.role !== 'admin')) {
           return fail(res, 'Registration is closed. Ask an owner or admin to create your account.', 403);
         }
       }
 
-      const normalizedEmail = String(email ?? '').trim().toLowerCase();
+      const normalizedEmail = String(email ?? '')
+        .trim()
+        .toLowerCase();
       if (!normalizedEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalizedEmail)) {
         return fail(res, 'A valid email address is required', 400);
       }
@@ -109,8 +109,11 @@ export function createAuthRouter(): Router {
   router.post('/login', authRateLimit(), (req: Request, res: Response) => {
     try {
       const { email, password } = (req.body ?? {}) as Partial<LoginRequest>;
-      const normalizedEmail = String(email ?? '').trim().toLowerCase();
-      const user = userRepository.list()
+      const normalizedEmail = String(email ?? '')
+        .trim()
+        .toLowerCase();
+      const user = userRepository
+        .list()
         .find((u) => u.email.toLowerCase() === normalizedEmail && u.status !== 'disabled');
       if (!user || !user.hasPassword || !user.passwordHash) {
         return fail(res, 'Invalid email or password', 401);

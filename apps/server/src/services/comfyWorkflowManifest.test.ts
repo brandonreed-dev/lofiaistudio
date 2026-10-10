@@ -9,9 +9,7 @@ import { buildComfyWorkflow, comfyNodeType } from './comfyWorkflowManifest.js';
  * had no coverage at all — and where it emitted `inputs` as an array of
  * `{ name, value }` instead of the object ComfyUI's `/prompt` format expects.
  */
-function workflow(
-  nodes: Array<{ id: string; type: string; config?: Record<string, unknown> }>,
-): Workflow {
+function workflow(nodes: Array<{ id: string; type: string; config?: Record<string, unknown> }>): Workflow {
   return {
     id: 'wf-1',
     name: 'Image',
@@ -71,9 +69,7 @@ describe('buildComfyWorkflow', () => {
   });
 
   it('offers the range minimum when a numeric input is unset', () => {
-    const { parameterManifest } = buildComfyWorkflow(
-      workflow([{ id: 'n1', type: 'model.KSampler', config: {} }]),
-    );
+    const { parameterManifest } = buildComfyWorkflow(workflow([{ id: 'n1', type: 'model.KSampler', config: {} }]));
 
     expect(parameterManifest.find((entry) => entry.inputName === 'denoise')).toMatchObject({
       inputType: 'number',
@@ -84,9 +80,7 @@ describe('buildComfyWorkflow', () => {
   });
 
   it('ignores nodes with no tunable inputs, and tolerates a missing config', () => {
-    const { comfyWorkflow, parameterManifest } = buildComfyWorkflow(
-      workflow([{ id: 'n1', type: 'output.SaveImage' }]),
-    );
+    const { comfyWorkflow, parameterManifest } = buildComfyWorkflow(workflow([{ id: 'n1', type: 'output.SaveImage' }]));
 
     expect(parameterManifest).toEqual([]);
     expect(comfyWorkflow.n1).toEqual({ class_type: 'SaveImage', inputs: {} });

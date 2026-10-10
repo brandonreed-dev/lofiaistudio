@@ -18,7 +18,7 @@ export function createTaggingSlice<TStore extends object>(
   options: {
     storageKey?: string;
     normalize?: (tag: string) => string;
-  } = {}
+  } = {},
 ): SliceCreator<TStore, TaggingSlice> {
   const normalize = options.normalize ?? ((tag: string) => tag.trim());
 
@@ -27,9 +27,7 @@ export function createTaggingSlice<TStore extends object>(
   };
 
   const implementation: SliceImplementation<TaggingSlice> = (set, get) => ({
-    tags: options.storageKey
-      ? readJsonStorage<Record<string, string[]>>(options.storageKey, {})
-      : {},
+    tags: options.storageKey ? readJsonStorage<Record<string, string[]>>(options.storageKey, {}) : {},
 
     addTag: (id, rawTag) => {
       const tag = normalize(rawTag);

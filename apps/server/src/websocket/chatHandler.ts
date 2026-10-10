@@ -31,7 +31,7 @@ export async function handleChatMessage(
   adapter: ChatCapableAdapter,
   port: string | number,
   ollamaAdapter?: OllamaAdapter,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal },
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
   const params = rawParams ?? {};
@@ -59,12 +59,12 @@ export async function handleChatMessage(
     ws.send(JSON.stringify({ type: 'complete', requestId, content }));
   };
 
-  const hasAgentCapabilities = agent && (
-    agent.capabilities?.skillRead ||
-    agent.capabilities?.skillCreate ||
-    agent.capabilities?.skillUpdate ||
-    agent.capabilities?.skillDelete
-  );
+  const hasAgentCapabilities =
+    agent &&
+    (agent.capabilities?.skillRead ||
+      agent.capabilities?.skillCreate ||
+      agent.capabilities?.skillUpdate ||
+      agent.capabilities?.skillDelete);
 
   if (ollamaAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities)) {
     try {

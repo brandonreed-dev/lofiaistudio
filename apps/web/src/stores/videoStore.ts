@@ -73,13 +73,7 @@ export interface VideoPromptTemplate {
   createdAt: string;
 }
 
-export type VideoSortOption =
-  | 'newest'
-  | 'oldest'
-  | 'duration-asc'
-  | 'duration-desc'
-  | 'frames-asc'
-  | 'frames-desc';
+export type VideoSortOption = 'newest' | 'oldest' | 'duration-asc' | 'duration-desc' | 'frames-asc' | 'frames-desc';
 
 /** @legacy alias kept for existing panel imports */
 export type SortOption = VideoSortOption;
@@ -88,7 +82,8 @@ export type SortOption = VideoSortOption;
 export type Density = 'compact' | 'comfortable' | 'spacious';
 
 interface VideoState
-  extends ComfyWorkflowSlice,
+  extends
+    ComfyWorkflowSlice,
     GalleryDisplaySlice<'grid' | 'list'>,
     SortFilterSlice<VideoSortOption>,
     StarredSlice,
@@ -125,7 +120,6 @@ interface VideoState
   selectedVideo: GeneratedVideo | null;
   setSelectedVideo: (video: GeneratedVideo | null) => void;
 
-
   // Saved configs (legacy multi-arg API)
   saveConfig: (
     name: string,
@@ -134,7 +128,7 @@ interface VideoState
     params: VideoGenerationParams,
     modelId: string,
     mode?: VideoMode,
-    description?: string
+    description?: string,
   ) => void;
   loadConfigIntoGenerator: (config: SavedVideoConfig) => void;
 

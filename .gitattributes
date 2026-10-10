@@ -1,0 +1,24 @@
+# Normalize every text file to LF both in the repository and in the working tree.
+# Without this, `core.autocrlf=true` (the Windows default) restores CRLF on
+# checkout and Prettier's `endOfLine: lf` fails its check on a clean clone.
+* text=auto eol=lf
+
+# Windows-only scripts genuinely need CRLF.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets — never touch these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.glb binary
+*.gltf binary
+*.gguf binary
+*.onnx binary

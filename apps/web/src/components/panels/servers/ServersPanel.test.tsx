@@ -39,9 +39,7 @@ describe('ServersPanel', () => {
   });
 
   it('lists connected runtimes when present', () => {
-    storeState.runtimes = [
-      { type: 'ollama', connected: true, endpoint: 'http://localhost:11434', models: [] },
-    ];
+    storeState.runtimes = [{ type: 'ollama', connected: true, endpoint: 'http://localhost:11434', models: [] }];
 
     render(<ServersPanel />);
 

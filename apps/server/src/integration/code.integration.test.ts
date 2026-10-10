@@ -90,9 +90,6 @@ describe('Code editor API integration (createCodeRouter)', () => {
   });
 
   it('blocks rename path traversal', async () => {
-    await apiRequest(app)
-      .post('/api/code/rename')
-      .send({ oldPath: '../secret.txt', newPath: 'ok.txt' })
-      .expect(400);
+    await apiRequest(app).post('/api/code/rename').send({ oldPath: '../secret.txt', newPath: 'ok.txt' }).expect(400);
   });
 });

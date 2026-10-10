@@ -99,4 +99,3 @@ describe('QuickDrawer', () => {
     expect(container.innerHTML).toBe('');
   });
 });
-

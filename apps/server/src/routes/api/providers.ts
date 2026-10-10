@@ -28,9 +28,8 @@ export function createProvidersRouter(deps: ProvidersRouterDeps): Router {
   // GET /api/providers?modality=text — every provider, local and cloud.
   router.get('/', async (req: Request, res: Response) => {
     try {
-      const modality = typeof req.query.modality === 'string' && req.query.modality
-        ? (req.query.modality as Modality)
-        : undefined;
+      const modality =
+        typeof req.query.modality === 'string' && req.query.modality ? (req.query.modality as Modality) : undefined;
 
       const providers: ProviderDescriptor[] = [];
 
@@ -64,10 +63,7 @@ export function createProvidersRouter(deps: ProvidersRouterDeps): Router {
       // stored API keys); the rest come from the shared catalog so users can
       // see what's available before adding a key.
       const configured = new Set(cloudAdapterRegistry.getAll().map((adapter) => adapter.provider));
-      const stored = new Set(
-        cloudProviderRepository.list()
-          .map((provider) => provider.id)
-      );
+      const stored = new Set(cloudProviderRepository.list().map((provider) => provider.id));
 
       for (const provider of Object.values(CLOUD_PROVIDERS)) {
         const supportedModalities = provider.supportedModalities as readonly Modality[];

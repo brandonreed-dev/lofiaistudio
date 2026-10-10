@@ -13,7 +13,10 @@ export function PlayButton({ url, id }: PlayButtonProps) {
   return (
     <button
       className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
-      onClick={(e) => { e.stopPropagation(); togglePlayback(url, id); }}
+      onClick={(e) => {
+        e.stopPropagation();
+        togglePlayback(url, id);
+      }}
     >
       {currentlyPlaying === id ? <Pause size={16} /> : <Play size={16} />}
     </button>

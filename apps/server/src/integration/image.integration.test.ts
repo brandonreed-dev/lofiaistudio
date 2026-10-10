@@ -15,7 +15,10 @@ function makeFakeImageAdapter() {
   return {
     ...base,
     textToImage: async (id: string, prompt: string) => ({ images: [`image-for-${prompt}`], seeds: [123] }),
-    imageToImage: async (id: string, prompt: string, negativePrompt: string | null, referenceImage: string) => ({ images: [`transformed-${referenceImage}`], seeds: [456] }),
+    imageToImage: async (id: string, prompt: string, negativePrompt: string | null, referenceImage: string) => ({
+      images: [`transformed-${referenceImage}`],
+      seeds: [456],
+    }),
     getSupportedModalities: () => ['image', 'text'],
     getModels: async () => [{ id: 'fake-image-model', modality: 'image', runtime: 'local' }],
   } as any;
@@ -56,7 +59,8 @@ describe('API integration (image modality)', () => {
 
     const res = await apiRequest(app).post('/api/responses').send(payload).expect(200);
     expect(res.body.success).toBe(true);
-    const images = res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
+    const images =
+      res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
     expect(images.length).toBeGreaterThan(0);
   });
 
@@ -69,7 +73,8 @@ describe('API integration (image modality)', () => {
 
     const res = await apiRequest(app).post('/api/responses').send(payload).expect(200);
     expect(res.body.success).toBe(true);
-    const images = res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
+    const images =
+      res.body.data.output?.filter((i: any) => i.type === 'image_generation_call').map((it: any) => it.result) ?? [];
     expect(images.length).toBeGreaterThan(0);
     // Each image result is a string like 'transformed-ref-123'
     expect(images[0]).toContain('transformed-ref-123');

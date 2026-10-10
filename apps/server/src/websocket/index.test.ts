@@ -43,12 +43,7 @@ function cloudChatAdapter(provider: string, reply = 'Hello from cloud') {
     provider,
     name: provider,
     supportedModalities: ['text'],
-    chat: async (
-      _modelId: string,
-      _messages: unknown,
-      _params: unknown,
-      onToken: (token: string) => void
-    ) => {
+    chat: async (_modelId: string, _messages: unknown, _params: unknown, onToken: (token: string) => void) => {
       onToken(reply);
       return reply;
     },
@@ -58,12 +53,7 @@ function cloudChatAdapter(provider: string, reply = 'Hello from cloud') {
 function streamingChatAdapter() {
   return {
     isConnected: () => true,
-    chat: async (
-      _modelId: string,
-      _messages: unknown,
-      _params: unknown,
-      onToken: (token: string) => void
-    ) => {
+    chat: async (_modelId: string, _messages: unknown, _params: unknown, onToken: (token: string) => void) => {
       onToken('Hel');
       onToken('lo');
       return 'Hello';
@@ -75,11 +65,14 @@ function streamingChatAdapter() {
 function roundTrip(
   send: string,
   accept: (data: Record<string, unknown>) => boolean,
-  timeoutMs = 4000
+  timeoutMs = 4000,
 ): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl());
-    const timer = setTimeout(() => { ws.close(); reject(new Error('timed out waiting for ws reply')); }, timeoutMs);
+    const timer = setTimeout(() => {
+      ws.close();
+      reject(new Error('timed out waiting for ws reply'));
+    }, timeoutMs);
     ws.on('open', () => ws.send(send));
     ws.on('message', (raw) => {
       const data = JSON.parse(String(raw)) as Record<string, unknown>;
@@ -89,7 +82,10 @@ function roundTrip(
         resolve(data);
       }
     });
-    ws.on('error', (err) => { clearTimeout(timer); reject(err); });
+    ws.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
   });
 }
 
@@ -138,7 +134,7 @@ describe('createWebSocketServer /ws router', () => {
 
     const data = await roundTrip(
       JSON.stringify({ type: 'chat', payload: { modelId: 'nope', messages: [], requestId: 'r1' } }),
-      (d) => d.type === 'error' && d.requestId === 'r1'
+      (d) => d.type === 'error' && d.requestId === 'r1',
     );
 
     expect(String(data.error)).toContain('No connected text model');
@@ -151,12 +147,17 @@ describe('createWebSocketServer /ws router', () => {
     const tokens: string[] = [];
     const done = new Promise<Record<string, unknown>>((resolve, reject) => {
       const ws = new WebSocket(wsUrl());
-      const timer = setTimeout(() => { ws.close(); reject(new Error('timed out waiting for complete')); }, 4000);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error('timed out waiting for complete'));
+      }, 4000);
       ws.on('open', () => {
-        ws.send(JSON.stringify({
-          type: 'chat',
-          payload: { modelId: 'gemma3', messages: [{ role: 'user', content: 'hi' }], requestId: 'stream-1' },
-        }));
+        ws.send(
+          JSON.stringify({
+            type: 'chat',
+            payload: { modelId: 'gemma3', messages: [{ role: 'user', content: 'hi' }], requestId: 'stream-1' },
+          }),
+        );
       });
       ws.on('message', (raw) => {
         const data = JSON.parse(String(raw)) as Record<string, unknown>;
@@ -184,7 +185,7 @@ describe('createWebSocketServer /ws router', () => {
         type: 'group_chat',
         payload: { roomId: 'room-1', messages: [], agents: [], agentOrder: [], rounds: 1, systemPrompt: '' },
       }),
-      (d) => d.type === 'error' && d.requestId === 'room-1'
+      (d) => d.type === 'error' && d.requestId === 'room-1',
     );
 
     expect(String(data.error)).toBe('Ollama adapter not connected');
@@ -204,12 +205,10 @@ describe('createWebSocketServer /ws router', () => {
         type: 'chat',
         payload: { modelId: 'shared-model', provider: 'llama-cpp', messages: [], requestId: 'p1' },
       }),
-      (d) => d.type === 'error' && d.requestId === 'p1'
+      (d) => d.type === 'error' && d.requestId === 'p1',
     );
 
-    expect(String(data.error)).toBe(
-      "No text model 'shared-model' on provider 'llama-cpp'.",
-    );
+    expect(String(data.error)).toBe("No text model 'shared-model' on provider 'llama-cpp'.");
   });
 
   it('streams from the provider the client selected', async () => {
@@ -223,7 +222,7 @@ describe('createWebSocketServer /ws router', () => {
         type: 'chat',
         payload: { modelId: 'shared-model', provider: 'ollama', messages: [], requestId: 'p2' },
       }),
-      (d) => d.type === 'complete' && d.requestId === 'p2'
+      (d) => d.type === 'complete' && d.requestId === 'p2',
     );
 
     expect(data.content).toBe('Hello');
@@ -231,22 +230,28 @@ describe('createWebSocketServer /ws router', () => {
 
   it('routes to a cloud provider when one is selected and configured', async () => {
     findModelImpl = async () => undefined;
-    cloudGetImpl = (provider: string) => (provider === 'openrouter' ? cloudChatAdapter('openrouter', 'cloud hi') : undefined);
+    cloudGetImpl = (provider: string) =>
+      provider === 'openrouter' ? cloudChatAdapter('openrouter', 'cloud hi') : undefined;
 
     const tokens: string[] = [];
     const done = new Promise<Record<string, unknown>>((resolve, reject) => {
       const ws = new WebSocket(wsUrl());
-      const timer = setTimeout(() => { ws.close(); reject(new Error('timed out waiting for complete')); }, 4000);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new Error('timed out waiting for complete'));
+      }, 4000);
       ws.on('open', () => {
-        ws.send(JSON.stringify({
-          type: 'chat',
-          payload: {
-            modelId: 'openai/gpt-4o-mini',
-            provider: 'openrouter',
-            messages: [{ role: 'user', content: 'hi' }],
-            requestId: 'cloud-1',
-          },
-        }));
+        ws.send(
+          JSON.stringify({
+            type: 'chat',
+            payload: {
+              modelId: 'openai/gpt-4o-mini',
+              provider: 'openrouter',
+              messages: [{ role: 'user', content: 'hi' }],
+              requestId: 'cloud-1',
+            },
+          }),
+        );
       });
       ws.on('message', (raw) => {
         const data = JSON.parse(String(raw)) as Record<string, unknown>;
@@ -274,7 +279,7 @@ describe('createWebSocketServer /ws router', () => {
         type: 'chat',
         payload: { modelId: 'gpt-4o', provider: 'openai', messages: [], requestId: 'cloud-2' },
       }),
-      (d) => d.type === 'error' && d.requestId === 'cloud-2'
+      (d) => d.type === 'error' && d.requestId === 'cloud-2',
     );
 
     expect(String(data.error)).toContain('not configured');
@@ -290,7 +295,7 @@ describe('createWebSocketServer /ws router', () => {
         type: 'chat',
         payload: { modelId: 'gemma3', messages: [{ role: 'user', content: 'hi' }], requestId: 'legacy-1' },
       }),
-      (d) => d.type === 'complete' && d.requestId === 'legacy-1'
+      (d) => d.type === 'complete' && d.requestId === 'legacy-1',
     );
 
     expect(data.content).toBe('Hello');

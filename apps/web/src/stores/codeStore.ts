@@ -27,7 +27,10 @@ export function getOpenBufferPaths(): string[] {
 }
 
 function persistOpenPaths(buffers: CodeBuffer[]) {
-  writeJsonStorage(OPEN_PATHS_KEY, buffers.map((b) => b.path));
+  writeJsonStorage(
+    OPEN_PATHS_KEY,
+    buffers.map((b) => b.path),
+  );
 }
 
 export interface CodeStore {
@@ -48,7 +51,7 @@ export interface CodeStore {
   saveBuffer: (id: string) => Promise<void>;
   saveAll: () => Promise<void>;
   closeBuffer: (id: string) => void;
-    deleteFile: (path: string) => Promise<void>;
+  deleteFile: (path: string) => Promise<void>;
   renameFile: (oldPath: string, newPath: string) => Promise<void>;
   setActiveBuffer: (id: string | null) => void;
   setCursor: (cursor: { line: number; column: number }) => void;
@@ -92,9 +95,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
       return;
     }
     try {
-      const data = await api<{ name: string; content: string }>(
-        `/api/code/file?path=${encodeURIComponent(path)}`
-      );
+      const data = await api<{ name: string; content: string }>(`/api/code/file?path=${encodeURIComponent(path)}`);
       const buffer: CodeBuffer = {
         id: crypto.randomUUID(),
         name: data.name || basename(path),
@@ -124,11 +125,9 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     }
   },
 
-    updateBuffer: (id, content) =>
+  updateBuffer: (id, content) =>
     set((state) => ({
-      buffers: state.buffers.map((b) =>
-        b.id === id ? { ...b, content, modified: content !== b.savedContent } : b
-      ),
+      buffers: state.buffers.map((b) => (b.id === id ? { ...b, content, modified: content !== b.savedContent } : b)),
     })),
 
   saveBuffer: async (id) => {
@@ -140,9 +139,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         body: JSON.stringify({ path: buffer.path, content: buffer.content }),
       });
       set((state) => ({
-        buffers: state.buffers.map((b) =>
-          b.id === id ? { ...b, savedContent: buffer.content, modified: false } : b
-        ),
+        buffers: state.buffers.map((b) => (b.id === id ? { ...b, savedContent: buffer.content, modified: false } : b)),
       }));
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to save file' });
@@ -160,9 +157,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         });
       }
       set((state) => ({
-        buffers: state.buffers.map((b) =>
-          b.modified ? { ...b, savedContent: b.content, modified: false } : b
-        ),
+        buffers: state.buffers.map((b) => (b.modified ? { ...b, savedContent: b.content, modified: false } : b)),
       }));
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to save all' });
@@ -194,14 +189,14 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     }
   },
 
-    renameFile: async (oldPath, newPath) => {
+  renameFile: async (oldPath, newPath) => {
     try {
       await api('/api/code/rename', {
         method: 'POST',
         body: JSON.stringify({ oldPath, newPath }),
       });
-            const buffers = get().buffers.map((b) =>
-        b.path === oldPath ? { ...b, path: newPath, name: basename(newPath) } : b
+      const buffers = get().buffers.map((b) =>
+        b.path === oldPath ? { ...b, path: newPath, name: basename(newPath) } : b,
       );
       set({ buffers });
       persistOpenPaths(buffers);

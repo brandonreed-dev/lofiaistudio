@@ -96,10 +96,7 @@ describe('POST /api/video/text-to-video', () => {
   });
 
   it('rejects a request with no prompt', async () => {
-    await apiRequest(app(videoAdapter()))
-      .post('/api/video/text-to-video')
-      .send({ modelId: 'fake-video' })
-      .expect(400);
+    await apiRequest(app(videoAdapter())).post('/api/video/text-to-video').send({ modelId: 'fake-video' }).expect(400);
   });
 });
 

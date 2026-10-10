@@ -52,12 +52,14 @@ export function GroupChatPanel() {
   // Dispose handle for the in-flight group orchestration stream; closed on
   // unmount so late tokens never hit dead state.
   const groupStreamRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => {
-    groupStreamRef.current?.();
-    groupStreamRef.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      groupStreamRef.current?.();
+      groupStreamRef.current = null;
+    },
+    [],
+  );
 
-  
   // Restore persisted rooms once on mount.
   useEffect(() => {
     hydrateRooms();
@@ -70,36 +72,34 @@ export function GroupChatPanel() {
   const currentRoom = currentRoomId ? rooms[currentRoomId] : null;
   const roomAgents = useMemo(() => {
     if (!currentRoom) return [];
-    return agents.filter(a => currentRoom.agentIds.includes(a.id));
+    return agents.filter((a) => currentRoom.agentIds.includes(a.id));
   }, [currentRoom, agents]);
 
-  const roomConfig = useMemo(
-    () => (currentRoom ? resolveRoomConfig(currentRoom) : null),
-    [currentRoom]
-  );
+  const roomConfig = useMemo(() => (currentRoom ? resolveRoomConfig(currentRoom) : null), [currentRoom]);
   const isJudgeJury = roomConfig?.mode === 'judge-jury';
   const judgeAgent = useMemo(
-    () => (roomConfig?.judgeAgentId ? agents.find(a => a.id === roomConfig.judgeAgentId) ?? null : null),
-    [agents, roomConfig]
+    () => (roomConfig?.judgeAgentId ? (agents.find((a) => a.id === roomConfig.judgeAgentId) ?? null) : null),
+    [agents, roomConfig],
   );
   const juryAgents = useMemo(
-    () => (roomConfig ? roomAgents.filter(a => roomConfig.juryAgentIds.includes(a.id)) : []),
-    [roomAgents, roomConfig]
+    () => (roomConfig ? roomAgents.filter((a) => roomConfig.juryAgentIds.includes(a.id)) : []),
+    [roomAgents, roomConfig],
   );
   // The Judge presides over the bench; it is not one of its own jurors.
   const juryPool = useMemo(
-    () => (judgeAgent ? roomAgents.filter(a => a.id !== judgeAgent.id) : roomAgents),
-    [roomAgents, judgeAgent]
+    () => (judgeAgent ? roomAgents.filter((a) => a.id !== judgeAgent.id) : roomAgents),
+    [roomAgents, judgeAgent],
   );
 
-  const availableAgents = agents.filter(
-    a => !currentRoom || !currentRoom.agentIds.includes(a.id)
-  );
+  const availableAgents = agents.filter((a) => !currentRoom || !currentRoom.agentIds.includes(a.id));
 
-  const handleCreateRoom = useCallback((draft: RoomDraft) => {
-    createRoom(draft.name.trim(), draft.description.trim(), rosterForDraft(draft), configForDraft(draft));
-    setShowCreate(false);
-  }, [createRoom]);
+  const handleCreateRoom = useCallback(
+    (draft: RoomDraft) => {
+      createRoom(draft.name.trim(), draft.description.trim(), rosterForDraft(draft), configForDraft(draft));
+      setShowCreate(false);
+    },
+    [createRoom],
+  );
 
   const addAgentToCurrentRoom = (agentId: string) => {
     if (currentRoomId) {
@@ -140,7 +140,7 @@ export function GroupChatPanel() {
     const room = useGroupChatStore.getState().rooms[currentRoomId];
     if (!room) return;
 
-    const agentInfo = roomAgents.map(a => ({
+    const agentInfo = roomAgents.map((a) => ({
       id: a.id,
       name: a.name,
       role: a.role,
@@ -169,16 +169,15 @@ export function GroupChatPanel() {
       setTurnProgress('');
     };
 
-    groupStreamRef.current = openGroupChatStream(
-      request,
-      {
-        onTurnStarted: (turn) => {
-          const store = useGroupChatStore.getState();
-          const decision = store.lastJudgeDecision;
-          store.setCurrentSpeakingAgent(turn.agentId);
-          store.setCurrentRound(turn.round);
-          store.setTotalRounds(turn.totalRounds);
-          store.setTurnProgress(buildTurnProgressText({
+    groupStreamRef.current = openGroupChatStream(request, {
+      onTurnStarted: (turn) => {
+        const store = useGroupChatStore.getState();
+        const decision = store.lastJudgeDecision;
+        store.setCurrentSpeakingAgent(turn.agentId);
+        store.setCurrentRound(turn.round);
+        store.setTotalRounds(turn.totalRounds);
+        store.setTurnProgress(
+          buildTurnProgressText({
             mode: config.mode,
             round: turn.round,
             totalRounds: turn.totalRounds,
@@ -187,55 +186,69 @@ export function GroupChatPanel() {
             maxTurns: config.mode === 'judge-jury' ? config.maxTurns : undefined,
             decidedAgentName: decision?.agentName ?? undefined,
             decisionReason: decision?.reason,
-          }));
-          // The placeholder reuses the server-minted message id so tokens
-          // attach to exactly this message — otherwise every empty
-          // placeholder of the same agent renders the same in-flight text.
-          const agent = roomAgents.find(a => a.id === turn.agentId);
-          store.addMessage(turn.roomId, {
-            id: turn.messageId,
-            roomId: turn.roomId,
-            role: 'assistant',
-            agentId: turn.agentId,
-            agentName: turn.agentName,
-            agentColor: agent ? `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})` : undefined,
-            agentAvatarUrl: agent?.avatarImageUrl,
-            content: '',
-            timestamp: new Date(),
-          });
-        },
-        onJudgeDecision: (decision) => {
-          // Shown in the progress bar rather than as a chat bubble.
-          useGroupChatStore.getState().setJudgeDecision({
-            agentId: decision.decidedAgentId,
-            agentName: decision.decidedAgentName,
-            reason: decision.reason,
-          });
-        },
-        onToken: (tokenInfo) => {
-          useGroupChatStore.getState().appendStreamingContentFor(tokenInfo.messageId, tokenInfo.token);
-        },
-        onTurnCompleted: (turn) => {
-          const store = useGroupChatStore.getState();
-          // Commit the turn's final content into the message (server truth
-          // wins) and stop rendering the in-flight stream for it.
-          store.setMessageContent(turn.roomId, turn.messageId, turn.content ?? '');
-          store.setStreamingContentFor(turn.messageId, '');
-        },
-        onFinished: (finalMessages) => {
-          useGroupChatStore.getState().updateRoomFromServer(currentRoomId, finalMessages);
-          finish();
-        },
-        onError: (message) => {
-          console.error('[GroupChat] Orchestrator error:', message);
-          // Drop the empty placeholders so no ghost bubbles remain.
-          useGroupChatStore.getState().removeEmptyAssistantMessages(currentRoomId);
-          finish();
-        },
-        onClose: finish,
-      }
-    );
-  }, [input, currentRoomId, isGenerating, roomAgents, addMessage, setInput, setIsGenerating, clearStreamingContents, setCurrentSpeakingAgent, setCurrentRound, setTotalRounds, setTurnProgress, setJudgeDecision]);
+          }),
+        );
+        // The placeholder reuses the server-minted message id so tokens
+        // attach to exactly this message — otherwise every empty
+        // placeholder of the same agent renders the same in-flight text.
+        const agent = roomAgents.find((a) => a.id === turn.agentId);
+        store.addMessage(turn.roomId, {
+          id: turn.messageId,
+          roomId: turn.roomId,
+          role: 'assistant',
+          agentId: turn.agentId,
+          agentName: turn.agentName,
+          agentColor: agent ? `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})` : undefined,
+          agentAvatarUrl: agent?.avatarImageUrl,
+          content: '',
+          timestamp: new Date(),
+        });
+      },
+      onJudgeDecision: (decision) => {
+        // Shown in the progress bar rather than as a chat bubble.
+        useGroupChatStore.getState().setJudgeDecision({
+          agentId: decision.decidedAgentId,
+          agentName: decision.decidedAgentName,
+          reason: decision.reason,
+        });
+      },
+      onToken: (tokenInfo) => {
+        useGroupChatStore.getState().appendStreamingContentFor(tokenInfo.messageId, tokenInfo.token);
+      },
+      onTurnCompleted: (turn) => {
+        const store = useGroupChatStore.getState();
+        // Commit the turn's final content into the message (server truth
+        // wins) and stop rendering the in-flight stream for it.
+        store.setMessageContent(turn.roomId, turn.messageId, turn.content ?? '');
+        store.setStreamingContentFor(turn.messageId, '');
+      },
+      onFinished: (finalMessages) => {
+        useGroupChatStore.getState().updateRoomFromServer(currentRoomId, finalMessages);
+        finish();
+      },
+      onError: (message) => {
+        console.error('[GroupChat] Orchestrator error:', message);
+        // Drop the empty placeholders so no ghost bubbles remain.
+        useGroupChatStore.getState().removeEmptyAssistantMessages(currentRoomId);
+        finish();
+      },
+      onClose: finish,
+    });
+  }, [
+    input,
+    currentRoomId,
+    isGenerating,
+    roomAgents,
+    addMessage,
+    setInput,
+    setIsGenerating,
+    clearStreamingContents,
+    setCurrentSpeakingAgent,
+    setCurrentRound,
+    setTotalRounds,
+    setTurnProgress,
+    setJudgeDecision,
+  ]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -255,8 +268,13 @@ export function GroupChatPanel() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => setShowCreate(true)} disabled={agents.length === 0}>
-            <Plus />New Room
+          <button
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+            onClick={() => setShowCreate(true)}
+            disabled={agents.length === 0}
+          >
+            <Plus />
+            New Room
           </button>
         </div>
       </div>
@@ -267,7 +285,8 @@ export function GroupChatPanel() {
         <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex w-60 shrink-0 flex-col">
           <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
             <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-              <Users size={14} />Rooms
+              <Users size={14} />
+              Rooms
             </div>
             <span className="text-xs text-[var(--text-2)]">{Object.keys(rooms).length}</span>
           </div>
@@ -277,7 +296,7 @@ export function GroupChatPanel() {
                 No group rooms yet. Create one to start a multi-agent conversation.
               </div>
             )}
-            {Object.values(rooms).map(room => (
+            {Object.values(rooms).map((room) => (
               <div
                 key={room.id}
                 className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer${room.id === currentRoomId ? ' bg-[var(--bg-2)]' : ''}`}
@@ -289,12 +308,16 @@ export function GroupChatPanel() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[13px] font-semibold">{room.name}</div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
-                    {room.agentIds.length} agent{room.agentIds.length !== 1 ? 's' : ''} &middot; {room.messages.length} messages
+                    {room.agentIds.length} agent{room.agentIds.length !== 1 ? 's' : ''} &middot; {room.messages.length}{' '}
+                    messages
                   </div>
                 </div>
                 <button
                   className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                  onClick={(e) => { e.stopPropagation(); deleteRoom(room.id); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteRoom(room.id);
+                  }}
                 >
                   <Trash2 size={10} />
                 </button>
@@ -312,7 +335,9 @@ export function GroupChatPanel() {
                 <div>
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     {currentRoom.name}
-                    <span className={`inline-flex items-center gap-1 rounded-xl border px-2 py-0.5 text-[10px] font-semibold ${isJudgeJury ? 'border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-xl border px-2 py-0.5 text-[10px] font-semibold ${isJudgeJury ? 'border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] text-[var(--accent)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}
+                    >
                       {isJudgeJury ? <Gavel size={10} /> : <Scale size={10} />}
                       {GROUP_CHAT_MODE_LABELS[roomConfig?.mode ?? 'round-robin']}
                     </span>
@@ -320,12 +345,20 @@ export function GroupChatPanel() {
                   <div className="mt-0.5 text-xs text-[var(--text-2)]">
                     {currentRoom.description || 'No description'} &middot; {currentRoom.messages.length} messages
                     {isJudgeJury && roomConfig && (
-                      <> &middot; {roomConfig.maxRounds} review cycle{roomConfig.maxRounds !== 1 ? 's' : ''} &middot; max {roomConfig.maxTurns} messages</>
+                      <>
+                        {' '}
+                        &middot; {roomConfig.maxRounds} review cycle{roomConfig.maxRounds !== 1 ? 's' : ''} &middot; max{' '}
+                        {roomConfig.maxTurns} messages
+                      </>
                     )}
                   </div>
                 </div>
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowSettings(!showSettings)}>
-                  <Settings size={12} />Settings
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => setShowSettings(!showSettings)}
+                >
+                  <Settings size={12} />
+                  Settings
                 </button>
               </div>
 
@@ -334,7 +367,10 @@ export function GroupChatPanel() {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] uppercase tracking-[0.4px] text-[var(--text-3)]">Judge</span>
                   {judgeAgent ? (
-                    <div className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]" title={`${judgeAgent.name} — ${judgeAgent.role}`}>
+                    <div
+                      className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
+                      title={`${judgeAgent.name} — ${judgeAgent.role}`}
+                    >
                       <AgentAvatar agent={judgeAgent} size={14} />
                       <span>{judgeAgent.name}</span>
                       <button
@@ -346,12 +382,10 @@ export function GroupChatPanel() {
                       </button>
                     </div>
                   ) : (
-                    <span className="text-[11px] text-[var(--text-3)]">
-                      none selected — room runs as round-robin
-                    </span>
+                    <span className="text-[11px] text-[var(--text-3)]">none selected — room runs as round-robin</span>
                   )}
                   <span className="ml-1 text-[10px] uppercase tracking-[0.4px] text-[var(--text-3)]">Jury</span>
-                  {juryAgents.map(agent => (
+                  {juryAgents.map((agent) => (
                     <div
                       key={agent.id}
                       className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
@@ -372,7 +406,7 @@ export function GroupChatPanel() {
 
               {/* Agent chips */}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {(isJudgeJury ? juryPool : roomAgents).map(agent => (
+                {(isJudgeJury ? juryPool : roomAgents).map((agent) => (
                   <div
                     key={agent.id}
                     className="inline-flex items-center gap-1 rounded-xl border border-[rgba(124,92,255,0.2)] bg-[rgba(124,92,255,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)] cursor-pointer"
@@ -388,8 +422,12 @@ export function GroupChatPanel() {
                     </button>
                   </div>
                 ))}
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => setShowAgentSelector(true)}>
-                  <Plus size={10} />Add Agent
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => setShowAgentSelector(true)}
+                >
+                  <Plus size={10} />
+                  Add Agent
                 </button>
               </div>
             </div>
@@ -399,9 +437,9 @@ export function GroupChatPanel() {
               <div
                 className={`rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors flex items-center gap-2.5 border-l-[3px] px-3.5 py-1.5`}
                 style={{
-                  borderLeftColor: roomAgents.find(a => a.id === currentSpeakingAgentId)
+                  borderLeftColor: roomAgents.find((a) => a.id === currentSpeakingAgentId)
                     ? (() => {
-                        const a = roomAgents.find(ra => ra.id === currentSpeakingAgentId);
+                        const a = roomAgents.find((ra) => ra.id === currentSpeakingAgentId);
                         return a ? a.colorB : 'var(--accent)';
                       })()
                     : 'var(--accent)',
@@ -414,20 +452,23 @@ export function GroupChatPanel() {
                       className="inline-block h-2 w-2 animate-[pulse_1.2s_ease-in-out_infinite] rounded-full"
                       style={{
                         background: (() => {
-                          const a = roomAgents.find(ra => ra.id === currentSpeakingAgentId);
+                          const a = roomAgents.find((ra) => ra.id === currentSpeakingAgentId);
                           return a ? `linear-gradient(135deg, ${a.colorA}, ${a.colorB})` : 'var(--accent)';
                         })(),
                       }}
                     />
                     {currentSpeakingAgentId === roomConfig?.judgeAgentId
                       ? 'Judge is speaking...'
-                      : `${roomAgents.find(a => a.id === currentSpeakingAgentId)?.name || 'Agent'} is speaking...`}
+                      : `${roomAgents.find((a) => a.id === currentSpeakingAgentId)?.name || 'Agent'} is speaking...`}
                   </div>
                   {(turnProgress || lastJudgeDecision?.reason) && (
                     <div className="mt-px text-[11px] text-[var(--text-3)]">
                       {turnProgress}
                       {lastJudgeDecision?.reason && isJudgeJury && (
-                        <span className="text-[var(--accent-2)]">{turnProgress ? ' • ' : ''}{lastJudgeDecision.reason}</span>
+                        <span className="text-[var(--accent-2)]">
+                          {turnProgress ? ' • ' : ''}
+                          {lastJudgeDecision.reason}
+                        </span>
                       )}
                     </div>
                   )}
@@ -461,10 +502,12 @@ export function GroupChatPanel() {
                       style={{
                         background: message.agentColor
                           ? message.agentColor
-                          : message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
+                          : message.role === 'user'
+                            ? 'var(--accent)'
+                            : 'var(--bg-3)',
                       }}
                     >
-                      {message.role === 'user' ? 'U' : (message.agentName?.[0] || 'A')}
+                      {message.role === 'user' ? 'U' : message.agentName?.[0] || 'A'}
                     </div>
 
                     {/* Message */}
@@ -476,10 +519,16 @@ export function GroupChatPanel() {
                       )}
                       <div
                         className="relative rounded-[10px] px-3.5 py-2.5 text-[13.5px] leading-[1.5]"
-                        style={{ background: message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)', color: 'var(--text-1)' }}
+                        style={{
+                          background: message.role === 'user' ? 'var(--accent)' : 'var(--bg-3)',
+                          color: 'var(--text-1)',
+                        }}
                       >
                         <div className="whitespace-pre-wrap break-words">
-                          {message.content || (message.role === 'assistant' && isGenerating ? (streamingContents[message.id] || '...') : '')}
+                          {message.content ||
+                            (message.role === 'assistant' && isGenerating
+                              ? streamingContents[message.id] || '...'
+                              : '')}
                         </div>
                       </div>
                       <div className="mt-0.5 flex h-[18px] items-center gap-1 px-1 text-[10px] text-[var(--text-3)]">
@@ -500,9 +549,11 @@ export function GroupChatPanel() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder={isJudgeJury
-                    ? 'Send a task — the Judge will decide who speaks...'
-                    : 'Send a message to all agents...'}
+                  placeholder={
+                    isJudgeJury
+                      ? 'Send a task — the Judge will decide who speaks...'
+                      : 'Send a message to all agents...'
+                  }
                   className="min-h-10 flex-1 resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
                   rows={1}
                   disabled={isGenerating}
@@ -525,11 +576,13 @@ export function GroupChatPanel() {
             <div className="p-8 text-center text-[var(--text-2)]">
               <Users size={48} className="mx-auto mb-4 opacity-30" />
               <p className="mb-1 text-[15px] font-semibold">Select a room or create one</p>
-              <p className="text-[13px]">
-                Group chats let multiple agents collaborate on tasks together.
-              </p>
-              <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-4" onClick={() => setShowCreate(true)}>
-                <Plus />Create Room
+              <p className="text-[13px]">Group chats let multiple agents collaborate on tasks together.</p>
+              <button
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-4"
+                onClick={() => setShowCreate(true)}
+              >
+                <Plus />
+                Create Room
               </button>
             </div>
           </div>
@@ -538,20 +591,12 @@ export function GroupChatPanel() {
 
       {/* Create Room Dialog */}
       {showCreate && (
-        <CreateRoomDialog
-          agents={agents}
-          onCreate={handleCreateRoom}
-          onClose={() => setShowCreate(false)}
-        />
+        <CreateRoomDialog agents={agents} onCreate={handleCreateRoom} onClose={() => setShowCreate(false)} />
       )}
 
       {/* Room Settings Dialog */}
       {showSettings && currentRoom && (
-        <RoomSettingsDialog
-          room={currentRoom}
-          agents={agents}
-          onClose={() => setShowSettings(false)}
-        />
+        <RoomSettingsDialog room={currentRoom} agents={agents} onClose={() => setShowSettings(false)} />
       )}
 
       {/* Add Agent to Room Dialog */}
@@ -559,8 +604,15 @@ export function GroupChatPanel() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
             <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Add Agent to Room</div>
-              <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => setShowAgentSelector(false)}><X size={16} /></button>
+              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                Add Agent to Room
+              </div>
+              <button
+                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                onClick={() => setShowAgentSelector(false)}
+              >
+                <X size={16} />
+              </button>
             </div>
             <div className="max-h-80 overflow-auto p-4">
               <AgentPicker

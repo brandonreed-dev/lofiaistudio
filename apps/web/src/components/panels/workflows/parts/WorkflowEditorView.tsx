@@ -1,5 +1,16 @@
 import { useRef, useState, useMemo, useEffect, useCallback } from 'react';
-import { ReactFlow, addEdge, Connection, useNodesState, useEdgesState, ReactFlowInstance, Controls, MiniMap, type Node, type Edge } from '@xyflow/react';
+import {
+  ReactFlow,
+  addEdge,
+  Connection,
+  useNodesState,
+  useEdgesState,
+  ReactFlowInstance,
+  Controls,
+  MiniMap,
+  type Node,
+  type Edge,
+} from '@xyflow/react';
 import { MousePointer, Trash2, Maximize2, Save, Play } from 'lucide-react';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { generateId, workflowToFlow } from '../workflowHelpers';
@@ -44,7 +55,12 @@ export function WorkflowEditorView({
     (params: Connection) => {
       setEdges((eds) =>
         addEdge(
-          { ...params, type: 'smoothstep', animated: false, style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 } },
+          {
+            ...params,
+            type: 'smoothstep',
+            animated: false,
+            style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 },
+          },
           eds,
         ),
       );
@@ -117,47 +133,83 @@ export function WorkflowEditorView({
   return (
     <div className="grid grid-cols-[220px_1fr_280px] gap-3.5">
       {/* Node palette */}
-      <PalettePanel workflows={workflows} selectedId={workflow.id} onSelect={onSelect} onAddNode={(type, label, config) => {
-        // Calculate position: cascade from last node or center
-        const lastNode = nodes.length > 0 ? nodes[nodes.length - 1] : null;
-        const pos = lastNode
-          ? { x: lastNode.position.x + 220, y: lastNode.position.y }
-          : { x: 300, y: 60 };
-        // Wrap around if going off canvas
-        const finalPos = pos.x > 700 ? { x: 60, y: pos.y + 100 } : pos;
-        const newNode: Node = {
-          id: generateId(),
-          type: 'workflowNode',
-          position: finalPos,
-          data: { label, nodeType: type, config: config ?? {} },
-        };
-        setNodes((nds) => nds.concat(newNode));
-      }} />
+      <PalettePanel
+        workflows={workflows}
+        selectedId={workflow.id}
+        onSelect={onSelect}
+        onAddNode={(type, label, config) => {
+          // Calculate position: cascade from last node or center
+          const lastNode = nodes.length > 0 ? nodes[nodes.length - 1] : null;
+          const pos = lastNode ? { x: lastNode.position.x + 220, y: lastNode.position.y } : { x: 300, y: 60 };
+          // Wrap around if going off canvas
+          const finalPos = pos.x > 700 ? { x: 60, y: pos.y + 100 } : pos;
+          const newNode: Node = {
+            id: generateId(),
+            type: 'workflowNode',
+            position: finalPos,
+            data: { label, nodeType: type, config: config ?? {} },
+          };
+          setNodes((nds) => nds.concat(newNode));
+        }}
+      />
 
       {/* React Flow canvas */}
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative overflow-hidden">
         <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Select (click nodes)" onClick={() => {}}><MousePointer size={14} /></button>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete selected node" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Auto-layout" onClick={() => {
-            // Auto-arrange nodes in a vertical layout
-            if (nodes.length === 0) return;
-            const sorted = [...nodes].sort((a, b) => {
-              const aTrigger = (a.data.nodeType as string)?.startsWith('trigger') ? 0 : 1;
-              const bTrigger = (b.data.nodeType as string)?.startsWith('trigger') ? 0 : 1;
-              return aTrigger - bTrigger || a.position.x - b.position.x;
-            });
-            setNodes(sorted.map((n, i) => ({
-              ...n,
-              position: { x: 40 + Math.floor(i / 8) * 220, y: 40 + (i % 8) * 100 },
-            })));
-          }}><Maximize2 size={14} /></button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            title="Select (click nodes)"
+            onClick={() => {}}
+          >
+            <MousePointer size={14} />
+          </button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            title="Delete selected node"
+            onClick={deleteSelectedNode}
+            disabled={!selectedNode}
+          >
+            <Trash2 size={14} />
+          </button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            title="Auto-layout"
+            onClick={() => {
+              // Auto-arrange nodes in a vertical layout
+              if (nodes.length === 0) return;
+              const sorted = [...nodes].sort((a, b) => {
+                const aTrigger = (a.data.nodeType as string)?.startsWith('trigger') ? 0 : 1;
+                const bTrigger = (b.data.nodeType as string)?.startsWith('trigger') ? 0 : 1;
+                return aTrigger - bTrigger || a.position.x - b.position.x;
+              });
+              setNodes(
+                sorted.map((n, i) => ({
+                  ...n,
+                  position: { x: 40 + Math.floor(i / 8) * 220, y: 40 + (i % 8) * 100 },
+                })),
+              );
+            }}
+          >
+            <Maximize2 size={14} />
+          </button>
           <div className="flex-1" />
           <span className="mr-3 text-[11px] text-[var(--text-3)]">
             {nodes.length} node{nodes.length !== 1 ? 's' : ''} Â· {edges.length} edge{edges.length !== 1 ? 's' : ''}
           </span>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Save" onClick={handleSave}><Save size={14} /></button>
-          <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Run workflow" onClick={handleRun}><Play size={14} /></button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            title="Save"
+            onClick={handleSave}
+          >
+            <Save size={14} />
+          </button>
+          <button
+            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            title="Run workflow"
+            onClick={handleRun}
+          >
+            <Play size={14} />
+          </button>
         </div>
         <div ref={reactFlowWrapper}>
           <ReactFlow

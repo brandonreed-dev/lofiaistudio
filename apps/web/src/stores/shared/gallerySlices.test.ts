@@ -15,10 +15,7 @@ import { installMemoryStorage } from './testStorage';
 installMemoryStorage();
 
 interface TestStore
-  extends StarredSlice,
-    TaggingSlice,
-    SortFilterSlice<'newest' | 'oldest'>,
-    GalleryDisplaySlice<'grid' | 'single'> {}
+  extends StarredSlice, TaggingSlice, SortFilterSlice<'newest' | 'oldest'>, GalleryDisplaySlice<'grid' | 'single'> {}
 
 const useTestStore = create<TestStore>()((...a) => ({
   ...createStarredSlice<TestStore>({ storageKey: 'test-starred' })(...a),

@@ -27,8 +27,12 @@ function agent(id: string, name: string, role: string): GroupChatAgentInfo {
     skillIds: [],
     workflowIds: [],
     capabilities: {
-      skillRead: false, skillCreate: false, skillUpdate: false, skillDelete: false,
-      projectRead: false, projectWrite: false,
+      skillRead: false,
+      skillCreate: false,
+      skillUpdate: false,
+      skillDelete: false,
+      projectRead: false,
+      projectWrite: false,
     },
   };
 }
@@ -100,7 +104,8 @@ describe('clamps', () => {
 
 describe('parseJudgeDirective', () => {
   it('parses a clean directive and resolves the jury id', () => {
-    const raw = '{"action":"speak","agentId":"design-1","reason":"needs mockups","instruction":"Wireframe it"}\nStarting with design.';
+    const raw =
+      '{"action":"speak","agentId":"design-1","reason":"needs mockups","instruction":"Wireframe it"}\nStarting with design.';
     const decision = parseJudgeDirective(raw, ctx());
 
     expect(decision).toEqual({

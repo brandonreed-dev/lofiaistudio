@@ -1,22 +1,9 @@
 import { join, resolve, basename } from 'path';
 import { readFileSync, readdirSync, existsSync } from 'fs';
-import type {
-  AudioModel,
-  AudioParams,
-  Model,
-  Modality,
-  RuntimeStatus,
-} from '@lofiaistudio/shared';
+import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type SttAdapter, type TtsAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
-import {
-  TARGET_SAMPLE_RATE,
-  audioDataToBuffer,
-  classifyModelDir,
-  decodeWav,
-  encodeWav,
-  resampleTo,
-} from './wav.js';
+import { TARGET_SAMPLE_RATE, audioDataToBuffer, classifyModelDir, decodeWav, encodeWav, resampleTo } from './wav.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('transformers');
@@ -48,9 +35,7 @@ function nodeDevices(): string[] {
     case 'darwin': // macOS x64/arm64 → CoreML
       return ['coreml', 'webgpu', 'cpu'];
     case 'linux':
-      return process.arch === 'x64'
-        ? ['cuda', 'webgpu', 'cpu']
-        : ['webgpu', 'cpu'];
+      return process.arch === 'x64' ? ['cuda', 'webgpu', 'cpu'] : ['webgpu', 'cpu'];
     default:
       return ['webgpu', 'cpu'];
   }
@@ -163,24 +148,15 @@ interface TransformersPipelineLike {
 }
 
 interface TransformersModuleLike {
-  pipeline(
-    task: string,
-    model: string,
-    options?: Record<string, unknown>,
-  ): Promise<TransformersPipelineLike>;
+  pipeline(task: string, model: string, options?: Record<string, unknown>): Promise<TransformersPipelineLike>;
 }
 
 /** Map our `stt`/`tts` model kind to a transformers.js pipeline task. */
-function taskForType(
-  kind: 'stt' | 'tts',
-): 'automatic-speech-recognition' | 'text-to-speech' {
+function taskForType(kind: 'stt' | 'tts'): 'automatic-speech-recognition' | 'text-to-speech' {
   return kind === 'stt' ? 'automatic-speech-recognition' : 'text-to-speech';
 }
 
-export class TransformersAudioAdapter
-  extends BaseRuntimeAdapter
-  implements SttAdapter, TtsAdapter
-{
+export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttAdapter, TtsAdapter {
   readonly type = 'transformers' as const;
   private readonly modelsDir: string;
   private _activeModelId: string | null = null;
@@ -262,7 +238,8 @@ export class TransformersAudioAdapter
         name: entry.name,
         modality: 'audio',
         type: kind,
-        status: this._activeModelId === entry.name ? 'loaded' : this._loadingModelId === entry.name ? 'loading' : 'unloaded',
+        status:
+          this._activeModelId === entry.name ? 'loaded' : this._loadingModelId === entry.name ? 'loading' : 'unloaded',
         runtime: this.type,
         languages: kind === 'stt' ? ['auto', 'en'] : undefined,
         source: 'huggingface',
@@ -275,9 +252,7 @@ export class TransformersAudioAdapter
   }
 
   async loadModel(modelId: string): Promise<boolean> {
-    const model = (await this.getModels()).find(
-      (entry) => entry.id === modelId,
-    );
+    const model = (await this.getModels()).find((entry) => entry.id === modelId);
     if (!model) return false;
 
     // Create the pipeline eagerly: it is the expensive part (ONNX weights +
@@ -331,8 +306,7 @@ export class TransformersAudioAdapter
 
   private async module(): Promise<TransformersModuleLike> {
     if (!this._module) {
-      this._module =
-        (await import('@huggingface/transformers')) as unknown as TransformersModuleLike;
+      this._module = (await import('@huggingface/transformers')) as unknown as TransformersModuleLike;
     }
     return this._module;
   }
@@ -348,9 +322,7 @@ export class TransformersAudioAdapter
     if (cached) return cached;
     const localPath = resolve(this.modelsDir, modelId);
     if (!existsSync(join(localPath, 'config.json'))) {
-      throw new Error(
-        `Model files not found for '${modelId}' — download it in Models → Catalog first`,
-      );
+      throw new Error(`Model files not found for '${modelId}' — download it in Models → Catalog first`);
     }
     const mod = await this.module();
     const loaded = await this.createPipeline(mod, task, localPath, modelId, device);
@@ -380,15 +352,11 @@ export class TransformersAudioAdapter
     const startedAt = Date.now();
     try {
       const pipe = await mod.pipeline(task, localPath, pipelineOptions(device));
-      log.info(
-        `'${modelId}' ${task} ready in ${Date.now() - startedAt}ms (device=${device}, dtype=q8)`,
-      );
+      log.info(`'${modelId}' ${task} ready in ${Date.now() - startedAt}ms (device=${device}, dtype=q8)`);
       return { pipe, device };
     } catch (error) {
       if (device === 'cpu' || !isDeviceError(error)) throw error;
-      log.warn(
-        `device '${device}' unusable (${errorMessage(error)}) — retrying '${modelId}' on cpu`,
-      );
+      log.warn(`device '${device}' unusable (${errorMessage(error)}) — retrying '${modelId}' on cpu`);
       this._unusableDevices.add(device);
       this._device = 'cpu';
       // Rebuilt from scratch so the failed device's execution providers are not
@@ -419,23 +387,12 @@ export class TransformersAudioAdapter
     params: AudioParams,
   ): Promise<{ text: string; duration: number }> {
     const decoded = decodeWav(audioDataToBuffer(audioData));
-    const samples = resampleTo(
-      decoded.samples,
-      decoded.sampleRate,
-      TARGET_SAMPLE_RATE,
-    );
+    const samples = resampleTo(decoded.samples, decoded.sampleRate, TARGET_SAMPLE_RATE);
     const duration = samples.length / TARGET_SAMPLE_RATE;
 
-    const pipe = await this.pipelineFor(
-      modelId,
-      'automatic-speech-recognition',
-      params.device,
-    );
+    const pipe = await this.pipelineFor(modelId, 'automatic-speech-recognition', params.device);
     const options: Record<string, unknown> = { return_timestamps: false };
-    const language =
-      params.language && params.language !== 'auto'
-        ? params.language
-        : undefined;
+    const language = params.language && params.language !== 'auto' ? params.language : undefined;
     if (language) options.language = language;
     if (params.translate) options.task = 'translate';
 
@@ -460,10 +417,7 @@ export class TransformersAudioAdapter
     if (!result?.audio) throw new Error('TTS pipeline returned no audio');
 
     const sampleRate = result.sampling_rate ?? 24000;
-    let samples =
-      result.audio instanceof Float32Array
-        ? result.audio
-        : new Float32Array(result.audio);
+    let samples = result.audio instanceof Float32Array ? result.audio : new Float32Array(result.audio);
     if (params.speed && params.speed > 0 && params.speed !== 1) {
       // Naive speed change via resampling (same convention as the Qwen3 wrapper's speed param).
       samples = resampleTo(samples, 1 / params.speed, 1);

@@ -10,7 +10,7 @@ export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
     const tasks = taskRepository.list();
     const due = tasks.filter(
-      (task) => task.enabled && task.workflowId && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now()
+      (task) => task.enabled && task.workflowId && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now(),
     );
 
     for (const task of due) {

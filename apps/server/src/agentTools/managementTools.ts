@@ -11,7 +11,7 @@ import { skillRepository } from '../services/repositories/index.js';
  */
 export function handleUserMgmtIntent(
   userText: string,
-  agent: Agent | undefined
+  agent: Agent | undefined,
 ): { toolName: string; toolContent: string } | null {
   if (!agent?.capabilities) return null;
   const text = userText.trim();
@@ -52,7 +52,8 @@ export function handleUserMgmtIntent(
   // ── CREATE skill ──────────────────────────────────────────────────────────────
   // Patterns: "create skill called X", "create skill X", "make a skill named X"
   if (agent.capabilities.skillCreate && /^(create|make)\b/i.test(lower)) {
-    const skillName = extractQuotedName(text) ?? text.replace(/^(create|make)\s+(a\s+)?skill\s+(called|named)?\s*/i, '').trim();
+    const skillName =
+      extractQuotedName(text) ?? text.replace(/^(create|make)\s+(a\s+)?skill\s+(called|named)?\s*/i, '').trim();
     if (skillName && skillName.length > 0) {
       // Extract description if present
       let description = '';
@@ -93,7 +94,12 @@ export function handleUserMgmtIntent(
   // ── UPDATE skill ──────────────────────────────────────────────────────────────
   // Patterns: "update skill X to have description Y", "update skill X ..."
   if (agent.capabilities.skillUpdate && /^update\b/i.test(lower)) {
-    const skillName = extractQuotedName(text) ?? text.replace(/^update\s+(the\s+)?skill\s+/i, '').split(/\s+(?:to|with|set)/i)[0].trim();
+    const skillName =
+      extractQuotedName(text) ??
+      text
+        .replace(/^update\s+(the\s+)?skill\s+/i, '')
+        .split(/\s+(?:to|with|set)/i)[0]
+        .trim();
     if (skillName) {
       const allSkills = skillRepository.list();
       const skill = findSkillByIdOrName(allSkills, skillName);
@@ -106,7 +112,9 @@ export function handleUserMgmtIntent(
         const catMatch = text.match(/(?:category)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
         if (catMatch) updates.category = catMatch[1].trim();
         // Check for execution type
-        const execMatch = text.match(/(?:executionType|execution type|execution)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
+        const execMatch = text.match(
+          /(?:executionType|execution type|execution)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i,
+        );
         if (execMatch) {
           const et = execMatch[1].toLowerCase().trim();
           if (et === 'internal' || et === 'http' || et === 'workflow') {
@@ -125,7 +133,9 @@ export function handleUserMgmtIntent(
         }
         return {
           toolName: MGMT_SKILL_UPDATE,
-          toolContent: JSON.stringify({ error: 'No updatable fields found in your request. Specify what to update (e.g., description, category).' }),
+          toolContent: JSON.stringify({
+            error: 'No updatable fields found in your request. Specify what to update (e.g., description, category).',
+          }),
         };
       }
       return {
@@ -241,7 +251,10 @@ export function buildManagementTools(agent: Agent): {
               enum: ['internal', 'http', 'workflow'],
               description: 'How the skill executes',
             },
-            endpoint: { type: 'string', description: 'HTTP URL for http execution type. Use {param} for template slots' },
+            endpoint: {
+              type: 'string',
+              description: 'HTTP URL for http execution type. Use {param} for template slots',
+            },
             method: { type: 'string', enum: ['GET', 'POST'], description: 'HTTP method for http execution type' },
             workflowId: { type: 'string', description: 'ID of a workflow to trigger for workflow execution type' },
             runInputDefaults: {
@@ -315,14 +328,26 @@ export function buildManagementTools(agent: Agent): {
     handlers.set(MGMT_SKILL_UPDATE, async (args) => {
       // Try identifier first, then fall back to name (LLMs often drop "identifier" on subsequent calls)
       const query = normalizeQuery(args.identifier) || normalizeQuery(args.name);
-      if (!query) return { error: 'A valid skill name or ID is required for updating. Please provide the name of the skill you want to update.' };
+      if (!query)
+        return {
+          error:
+            'A valid skill name or ID is required for updating. Please provide the name of the skill you want to update.',
+        };
       const allSkills = skillRepository.list();
       const skill = findSkillByIdOrName(allSkills, query);
       if (!skill) return { error: `Skill "${query}" not found.` };
       const updates: Partial<Skill> = {};
       const updatableKeys: (keyof Skill)[] = [
-        'name', 'category', 'description', 'enabled', 'executionType',
-        'endpoint', 'method', 'workflowId', 'runInputDefaults', 'configSchema',
+        'name',
+        'category',
+        'description',
+        'enabled',
+        'executionType',
+        'endpoint',
+        'method',
+        'workflowId',
+        'runInputDefaults',
+        'configSchema',
       ];
       for (const key of updatableKeys) {
         if (key in args) {
@@ -338,8 +363,7 @@ export function buildManagementTools(agent: Agent): {
       type: 'function',
       function: {
         name: MGMT_SKILL_DELETE,
-        description:
-          'Delete a skill by ID or exact name. Use this when the user asks to remove or delete a skill.',
+        description: 'Delete a skill by ID or exact name. Use this when the user asks to remove or delete a skill.',
         parameters: {
           type: 'object',
           properties: {
@@ -357,7 +381,10 @@ export function buildManagementTools(agent: Agent): {
       // Try identifier first, then fall back to name or skillName (LLMs often drop "identifier" on second call)
       const query = normalizeQuery(args.identifier) || normalizeQuery(args.name) || normalizeQuery(args.skillName);
       if (!query) {
-        return { error: 'A valid skill name or ID is required for deletion. Please provide the name of the skill you want to delete.' };
+        return {
+          error:
+            'A valid skill name or ID is required for deletion. Please provide the name of the skill you want to delete.',
+        };
       }
       if (!args.confirm) {
         return {
@@ -368,9 +395,7 @@ export function buildManagementTools(agent: Agent): {
       let result = skillRepository.remove(query);
       if (!result) {
         const allSkills = skillRepository.list();
-        const skill = allSkills.find(
-          (s) => s.name.toLowerCase() === query.toLowerCase()
-        );
+        const skill = allSkills.find((s) => s.name.toLowerCase() === query.toLowerCase());
         if (skill) {
           result = skillRepository.remove(skill.id);
         } else {

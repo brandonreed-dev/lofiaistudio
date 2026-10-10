@@ -32,15 +32,9 @@ describe('useVideoStore (video parity)', () => {
 
   describe('config templates', () => {
     it('saveConfig captures prompt, negativePrompt, params, model, mode and description', () => {
-      useVideoStore.getState().saveConfig(
-        'My Template',
-        'a red fox',
-        'blurry',
-        { steps: 20 },
-        'wan',
-        'image-to-video',
-        'my setup',
-      );
+      useVideoStore
+        .getState()
+        .saveConfig('My Template', 'a red fox', 'blurry', { steps: 20 }, 'wan', 'image-to-video', 'my setup');
 
       const [config] = useVideoStore.getState().savedConfigs;
       expect(config).toMatchObject({

@@ -22,7 +22,14 @@ interface Model3DGeneratorTabProps {
 }
 
 /** Generator tab layout orchestrator. All state comes from the store or local parts. */
-export function Model3DGeneratorTab({ showParams, setShowParams, showSaveConfig, setShowSaveConfig, onLoadModelConfig, onGenerate }: Model3DGeneratorTabProps) {
+export function Model3DGeneratorTab({
+  showParams,
+  setShowParams,
+  showSaveConfig,
+  setShowSaveConfig,
+  onLoadModelConfig,
+  onGenerate,
+}: Model3DGeneratorTabProps) {
   const mode = useModel3DStore((s) => s.mode);
 
   return (

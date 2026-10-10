@@ -1,10 +1,5 @@
 import { EmptyState, PageHeader } from '@/components/ui/feedback';
-import {
-  applyModelStatusEvent,
-  modelKeys,
-  useAllModels,
-  useUnloadModel,
-} from '@/lib/queries/models';
+import { applyModelStatusEvent, modelKeys, useAllModels, useUnloadModel } from '@/lib/queries/models';
 import { queryClient } from '@/lib/queryClient';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -60,7 +55,8 @@ const CHIP_NEUTRAL = `${CHIP} border-[var(--border-c)] bg-[var(--bg-3)] text-[va
 function statusChipClass(status: string): string {
   if (status === 'completed') return 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]';
   if (status === 'error') return 'border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]';
-  if (status === 'downloading' || status === 'queued' || status === 'loading') return 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]';
+  if (status === 'downloading' || status === 'queued' || status === 'loading')
+    return 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]';
   return 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]';
 }
 
@@ -80,10 +76,7 @@ function isStudioManagedModel(model: Model): boolean {
 export function ModelsPanel() {
   const models = useAllModels();
 
-  const allModels = useMemo(
-    () => [...models.text, ...models.image, ...models.audio, ...models.video],
-    [models],
-  );
+  const allModels = useMemo(() => [...models.text, ...models.image, ...models.audio, ...models.video], [models]);
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
@@ -125,73 +118,89 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
     return list;
   }, [allModels, search, modalityFilter, runtimeFilter, statusFilter]);
 
-  const stats = useMemo(() => ({
-    total: allModels.length,
-    text: allModels.filter((m) => m.modality === 'text').length,
-    image: allModels.filter((m) => m.modality === 'image').length,
-    audio: allModels.filter((m) => m.modality === 'audio').length,
-    video: allModels.filter((m) => m.modality === 'video').length,
-    loaded: allModels.filter((m) => m.status === 'loaded').length,
-  }), [allModels]);
+  const stats = useMemo(
+    () => ({
+      total: allModels.length,
+      text: allModels.filter((m) => m.modality === 'text').length,
+      image: allModels.filter((m) => m.modality === 'image').length,
+      audio: allModels.filter((m) => m.modality === 'audio').length,
+      video: allModels.filter((m) => m.modality === 'video').length,
+      loaded: allModels.filter((m) => m.status === 'loaded').length,
+    }),
+    [allModels],
+  );
 
-  const activeDownloadCount = downloads.filter(
-    (job) => ['queued', 'downloading', 'paused'].includes(job.status)
+  const activeDownloadCount = downloads.filter((job) =>
+    ['queued', 'downloading', 'paused'].includes(job.status),
   ).length;
 
   // Selecting a model in the panel also makes it the active model for the
   // rest of the app (chat's `selectedModel.text` etc.). Without this, the
   // panel had zero effect on what other panels used.
-  const handleSelectModel = useCallback((model: Model) => {
-    const next = selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? null : model;
-    setSelectedModel(next);
-    setPanelError(null);
-    if (next) {
-      setAppModel(next.modality, next.id);
-    }
-  }, [selectedModel, setAppModel]);
+  const handleSelectModel = useCallback(
+    (model: Model) => {
+      const next = selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? null : model;
+      setSelectedModel(next);
+      setPanelError(null);
+      if (next) {
+        setAppModel(next.modality, next.id);
+      }
+    },
+    [selectedModel, setAppModel],
+  );
 
   /**
    * Deletes a Studio-managed model from disk. There is deliberately no Load
    * button next to it — runtimes load weights on first use — but a loaded model
    * holds its file handle open, so deleting is only offered once it is unloaded.
    */
-  const handleDeleteModel = useCallback(async (model: Model) => {
-    setPanelError(null);
-    if (!isStudioManagedModel(model)) return;
-    const confirmed = await dialog.confirm({
-      title: 'Delete model',
-      message: `Delete "${model.name}" from local storage?\n\nThis removes the weights from ~/.lofiaistudio/models/${model.modality}/ and cannot be undone.`,
-      confirmLabel: 'Delete',
-      danger: true,
-    });
-    if (!confirmed) return;
-    try {
-      await deleteLocalModel.mutateAsync({ modality: model.modality, fileName: model.id });
-      // Clear the app-wide selection so the refetch below auto-selects a model
-      // that still exists instead of chat pointing at deleted weights.
-      setAppModel(model.modality, null);
-      setSelectedModel(null);
-      await queryClient.invalidateQueries({ queryKey: modelKeys.forModality(model.modality) });
-    } catch (error) {
-      setPanelError(error instanceof Error ? error.message : 'Failed to delete model');
-    }
-  }, [deleteLocalModel, dialog, queryClient, setAppModel]);
+  const handleDeleteModel = useCallback(
+    async (model: Model) => {
+      setPanelError(null);
+      if (!isStudioManagedModel(model)) return;
+      const confirmed = await dialog.confirm({
+        title: 'Delete model',
+        message: `Delete "${model.name}" from local storage?\n\nThis removes the weights from ~/.lofiaistudio/models/${model.modality}/ and cannot be undone.`,
+        confirmLabel: 'Delete',
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        await deleteLocalModel.mutateAsync({ modality: model.modality, fileName: model.id });
+        // Clear the app-wide selection so the refetch below auto-selects a model
+        // that still exists instead of chat pointing at deleted weights.
+        setAppModel(model.modality, null);
+        setSelectedModel(null);
+        await queryClient.invalidateQueries({ queryKey: modelKeys.forModality(model.modality) });
+      } catch (error) {
+        setPanelError(error instanceof Error ? error.message : 'Failed to delete model');
+      }
+    },
+    [deleteLocalModel, dialog, queryClient, setAppModel],
+  );
 
-  const handleUnloadModel = useCallback(async (model: Model) => {
-    setPanelError(null);
-    try {
-      await unloadModel.mutateAsync(model);
-    } catch (error) {
-      setPanelError(error instanceof Error ? error.message : 'Failed to unload model');
-    }
-  }, [unloadModel]);
+  const handleUnloadModel = useCallback(
+    async (model: Model) => {
+      setPanelError(null);
+      try {
+        await unloadModel.mutateAsync(model);
+      } catch (error) {
+        setPanelError(error instanceof Error ? error.message : 'Failed to unload model');
+      }
+    },
+    [unloadModel],
+  );
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Models</div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+          Models
+        </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-[var(--text-2)]">{stats.total} total · {stats.loaded} loaded</span>
+          <span className="text-xs text-[var(--text-2)]">
+            {stats.total} total · {stats.loaded} loaded
+          </span>
           <div className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5">
             {TABS.map((entry) => (
               <button
@@ -201,7 +210,9 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               >
                 {entry.label}
                 {entry.id === 'downloads' && activeDownloadCount > 0 && (
-                  <span className="ml-1 rounded-[10px] bg-[var(--bg-3)] px-1.5 py-0.5 text-[10px] font-bold">{activeDownloadCount}</span>
+                  <span className="ml-1 rounded-[10px] bg-[var(--bg-3)] px-1.5 py-0.5 text-[10px] font-bold">
+                    {activeDownloadCount}
+                  </span>
                 )}
               </button>
             ))}
@@ -210,109 +221,183 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
       </div>
       {tab === 'installed' && (
         <>
-      <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
-        <input placeholder="Search models..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-[120px] flex-1" />
-        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
-          {modalities.map((m) => <option key={m} value={m}>{m === 'all' ? 'All' : m}</option>)}
-        </select>
-        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[120px]" value={runtimeFilter} onChange={(e) => setRuntimeFilter(e.target.value)}>
-          {runtimes.map((r) => <option key={r} value={r}>{r === 'all' ? 'All runtimes' : r}</option>)}
-        </select>
-        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">All status</option>
-          <option value="loaded">Loaded</option>
-          <option value="loading">Loading</option>
-          <option value="unloaded">Unloaded</option>
-          <option value="error">Error</option>
-        </select>
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-3">
-        {filtered.map((model) => (
-          <div
-            className={`flex flex-col gap-2.5 rounded-[10px] border bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-pointer ${selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
-            key={`${model.runtime}:${model.id}`}
-            onClick={() => handleSelectModel(model)}
-          >
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">{model.modality[0].toUpperCase()}</div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[13.5px] font-semibold">{model.name}</div>
-                <div className="text-[11.5px] text-[var(--text-2)]">
-                  {model.runtime}
-                  {BUILTIN_RUNTIMES.has(model.runtime) ? ' · Built-in' : ''}
+          <div className="flex flex-wrap gap-2 border-b border-[var(--border-c)] px-4 py-2">
+            <input
+              placeholder="Search models..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-[120px] flex-1"
+            />
+            <select
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]"
+              value={modalityFilter}
+              onChange={(e) => setModalityFilter(e.target.value)}
+            >
+              {modalities.map((m) => (
+                <option key={m} value={m}>
+                  {m === 'all' ? 'All' : m}
+                </option>
+              ))}
+            </select>
+            <select
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[120px]"
+              value={runtimeFilter}
+              onChange={(e) => setRuntimeFilter(e.target.value)}
+            >
+              {runtimes.map((r) => (
+                <option key={r} value={r}>
+                  {r === 'all' ? 'All runtimes' : r}
+                </option>
+              ))}
+            </select>
+            <select
+              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">All status</option>
+              <option value="loaded">Loaded</option>
+              <option value="loading">Loading</option>
+              <option value="unloaded">Unloaded</option>
+              <option value="error">Error</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-3">
+            {filtered.map((model) => (
+              <div
+                className={`flex flex-col gap-2.5 rounded-[10px] border bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-pointer ${selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
+                key={`${model.runtime}:${model.id}`}
+                onClick={() => handleSelectModel(model)}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">
+                    {model.modality[0].toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13.5px] font-semibold">{model.name}</div>
+                    <div className="text-[11.5px] text-[var(--text-2)]">
+                      {model.runtime}
+                      {BUILTIN_RUNTIMES.has(model.runtime) ? ' · Built-in' : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="min-h-9 text-[12.5px] leading-[1.45] text-[var(--text-1)]">
+                  {model.modality} model{' '}
+                  {model.status === 'loaded' ? 'ready for local inference' : 'available from runtime'}
+                </div>
+                <div className="flex gap-3 border-t border-[var(--border-c)] pt-2.5 text-[11.5px] text-[var(--text-2)] [&>span]:flex [&>span]:items-center [&>span]:gap-1">
+                  <span
+                    className={`${CHIP} ${model.status === 'loaded' ? CHIP_GREEN : model.status === 'error' ? CHIP_RED : model.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}
+                  >
+                    {model.status}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-3)]">{model.id}</span>
                 </div>
               </div>
-            </div>
-            <div className="min-h-9 text-[12.5px] leading-[1.45] text-[var(--text-1)]">
-              {model.modality} model {model.status === 'loaded' ? 'ready for local inference' : 'available from runtime'}
-            </div>
-            <div className="flex gap-3 border-t border-[var(--border-c)] pt-2.5 text-[11.5px] text-[var(--text-2)] [&>span]:flex [&>span]:items-center [&>span]:gap-1">
-              <span className={`${CHIP} ${model.status === 'loaded' ? CHIP_GREEN : model.status === 'error' ? CHIP_RED : model.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}>{model.status}</span>
-              <span className="text-[11px] text-[var(--text-3)]">{model.id}</span>
-            </div>
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div className="col-span-full">
-            <EmptyState title="No models match your filters." />
-          </div>
-        )}
-      </div>
-      {selectedModel && (
-        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mx-3 mb-3">
-          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-            <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">{selectedModel.name}</div>
-            <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" onClick={() => setSelectedModel(null)}>✕</button>
-          </div>
-          <div className="grid grid-cols-2 gap-2 p-4 text-[13px]">
-            <div><strong>ID:</strong> {selectedModel.id}</div>
-            <div><strong>Runtime:</strong> {selectedModel.runtime}</div>
-            <div><strong>Modality:</strong> {selectedModel.modality}</div>
-            <div><strong>Status:</strong> <span className={`${CHIP} ${selectedModel.status === 'loaded' ? CHIP_GREEN : selectedModel.status === 'error' ? CHIP_RED : selectedModel.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}>{selectedModel.status}</span></div>
-            {('contextLength' in selectedModel) && Boolean(selectedModel.contextLength) && (
-              <div><strong>Context:</strong> {Number(selectedModel.contextLength).toLocaleString()} tokens</div>
+            ))}
+            {filtered.length === 0 && (
+              <div className="col-span-full">
+                <EmptyState title="No models match your filters." />
+              </div>
             )}
-            {Boolean(selectedModel.metadata?.fileSize) && <div><strong>Size:</strong> {String(selectedModel.metadata?.fileSize)}</div>}
-            {Boolean(selectedModel.metadata?.quantization) && <div><strong>Quantization:</strong> {String(selectedModel.metadata?.quantization)}</div>}
-            {Boolean(selectedModel.metadata?.family) && <div><strong>Family:</strong> {String(selectedModel.metadata?.family)}</div>}
-            {selectedModel.source && <div><strong>Source:</strong> {selectedModel.source}</div>}
           </div>
-          <div className="flex gap-2 px-4 pb-3.5">
-            {selectedModel.status === 'loading' && (
-              <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" disabled>
-                <RefreshCw size={14} className="spin" /> Loading…
-              </button>
-            )}
-            {selectedModel.status === 'loaded' && (
-              <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void handleUnloadModel(selectedModel)}>
-                <Pause size={14} /> Unload
-              </button>
-            )}
-            {/* Only Studio-managed weights live in ~/.lofiaistudio/models/, so
+          {selectedModel && (
+            <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mx-3 mb-3">
+              <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                  {selectedModel.name}
+                </div>
+                <button
+                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  onClick={() => setSelectedModel(null)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 p-4 text-[13px]">
+                <div>
+                  <strong>ID:</strong> {selectedModel.id}
+                </div>
+                <div>
+                  <strong>Runtime:</strong> {selectedModel.runtime}
+                </div>
+                <div>
+                  <strong>Modality:</strong> {selectedModel.modality}
+                </div>
+                <div>
+                  <strong>Status:</strong>{' '}
+                  <span
+                    className={`${CHIP} ${selectedModel.status === 'loaded' ? CHIP_GREEN : selectedModel.status === 'error' ? CHIP_RED : selectedModel.status === 'loading' ? CHIP_BLUE : CHIP_NEUTRAL}`}
+                  >
+                    {selectedModel.status}
+                  </span>
+                </div>
+                {'contextLength' in selectedModel && Boolean(selectedModel.contextLength) && (
+                  <div>
+                    <strong>Context:</strong> {Number(selectedModel.contextLength).toLocaleString()} tokens
+                  </div>
+                )}
+                {Boolean(selectedModel.metadata?.fileSize) && (
+                  <div>
+                    <strong>Size:</strong> {String(selectedModel.metadata?.fileSize)}
+                  </div>
+                )}
+                {Boolean(selectedModel.metadata?.quantization) && (
+                  <div>
+                    <strong>Quantization:</strong> {String(selectedModel.metadata?.quantization)}
+                  </div>
+                )}
+                {Boolean(selectedModel.metadata?.family) && (
+                  <div>
+                    <strong>Family:</strong> {String(selectedModel.metadata?.family)}
+                  </div>
+                )}
+                {selectedModel.source && (
+                  <div>
+                    <strong>Source:</strong> {selectedModel.source}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2 px-4 pb-3.5">
+                {selectedModel.status === 'loading' && (
+                  <button
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+                    disabled
+                  >
+                    <RefreshCw size={14} className="spin" /> Loading…
+                  </button>
+                )}
+                {selectedModel.status === 'loaded' && (
+                  <button
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                    onClick={() => void handleUnloadModel(selectedModel)}
+                  >
+                    <Pause size={14} /> Unload
+                  </button>
+                )}
+                {/* Only Studio-managed weights live in ~/.lofiaistudio/models/, so
                 only those can be deleted from here. Ollama, Unsloth and the
                 other third-party runtimes own their own model stores. */}
-            {isStudioManagedModel(selectedModel) && (
-              <button
-                className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors text-[var(--red,#e74c3c)]"
-                disabled={selectedModel.status === 'loaded' || selectedModel.status === 'loading'}
-                title={
-                  selectedModel.status === 'loaded'
-                    ? 'Unload the model before deleting it'
-                    : `Delete ${selectedModel.name} from local storage`
-                }
-                onClick={() => void handleDeleteModel(selectedModel)}
-              >
-                <Trash2 size={14} /> Delete
-              </button>
-            )}
-            {panelError && (
-              <span className="min-w-0 flex-1 truncate text-xs text-[var(--red,#e74c3c)]">
-                {panelError}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
+                {isStudioManagedModel(selectedModel) && (
+                  <button
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors text-[var(--red,#e74c3c)]"
+                    disabled={selectedModel.status === 'loaded' || selectedModel.status === 'loading'}
+                    title={
+                      selectedModel.status === 'loaded'
+                        ? 'Unload the model before deleting it'
+                        : `Delete ${selectedModel.name} from local storage`
+                    }
+                    onClick={() => void handleDeleteModel(selectedModel)}
+                  >
+                    <Trash2 size={14} /> Delete
+                  </button>
+                )}
+                {panelError && (
+                  <span className="min-w-0 flex-1 truncate text-xs text-[var(--red,#e74c3c)]">{panelError}</span>
+                )}
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -328,10 +413,8 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
 // ============================================
 
 function CatalogTab() {
-  const {
-    catalog, catalogLoading, catalogError, searchCatalog,
-    repoFiles, repoFilesLoading, fetchRepoFiles,
-  } = useModelStore();
+  const { catalog, catalogLoading, catalogError, searchCatalog, repoFiles, repoFilesLoading, fetchRepoFiles } =
+    useModelStore();
   const startDownload = useStartDownload();
   const [query, setQuery] = useState('qwen');
   const [modality, setModality] = useState<'all' | Modality>('all');
@@ -415,19 +498,17 @@ function CatalogTab() {
             fileName: file.fileName,
             size: file.size,
             modality: repo.modality,
-          })
-        )
+          }),
+        ),
       );
-      const failed = results.filter(
-        (result): result is PromiseRejectedResult => result.status === 'rejected'
-      );
+      const failed = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (failed.length === 0) {
         pushToast(`Queued ${results.length} file(s) from ${repo.repoId}`);
         return;
       }
       const reason = failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason);
       pushToast(
-        `Queued ${results.length - failed.length} of ${results.length} files — ${failed.length} failed: ${reason}`
+        `Queued ${results.length - failed.length} of ${results.length} files — ${failed.length} failed: ${reason}`,
       );
     } finally {
       setBulkStarting(null);
@@ -462,14 +543,22 @@ function CatalogTab() {
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-40 flex-1"
         />
-        <select className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[110px]" value={modality} onChange={(e) => setModality(e.target.value as 'all' | Modality)}>
+        <select
+          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[110px]"
+          value={modality}
+          onChange={(e) => setModality(e.target.value as 'all' | Modality)}
+        >
           <option value="all">All</option>
           <option value="text">Text</option>
           <option value="image">Image</option>
           <option value="audio">Audio</option>
           <option value="video">Video</option>
         </select>
-        <button className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={handleSearch} disabled={catalogLoading}>
+        <button
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={handleSearch}
+          disabled={catalogLoading}
+        >
           <Search size={14} /> {catalogLoading ? 'Searching…' : 'Search'}
         </button>
       </div>
@@ -483,36 +572,49 @@ function CatalogTab() {
           onKeyDown={(e) => e.key === 'Enter' && void handleOllamaPull()}
           className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[180px]"
         />
-        <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void handleOllamaPull()} disabled={ollamaPulling || !ollamaTag.trim()}>
+        <button
+          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+          onClick={() => void handleOllamaPull()}
+          disabled={ollamaPulling || !ollamaTag.trim()}
+        >
           {ollamaPulling ? 'Pulling…' : 'Pull'}
         </button>
         <span>Models are managed by Ollama and need the Ollama runtime.</span>
       </div>
 
-      {catalogError && (
-        <div className="p-4 text-[13px] text-[var(--red)]">{catalogError}</div>
-      )}
+      {catalogError && <div className="p-4 text-[13px] text-[var(--red)]">{catalogError}</div>}
 
       {/* 4 cards per row (collapses to 2 / 1 on narrower viewports). */}
       <div className="grid grid-cols-4 gap-2.5 p-3 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
         {catalog.map((repo) => (
-          <div className="flex flex-col gap-2.5 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-default" key={repo.repoId}>
+          <div
+            className="flex flex-col gap-2.5 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-default"
+            key={repo.repoId}
+          >
             <div className="flex items-start gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">{repo.modality[0].toUpperCase()}</div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">
+                {repo.modality[0].toUpperCase()}
+              </div>
               <div className="min-w-0 flex-1">
                 <div className="text-[13.5px] font-semibold">{repo.name}</div>
                 <div className="text-[11.5px] text-[var(--text-2)]">{repo.author || 'huggingface'}</div>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 border-t border-[var(--border-c)] pt-2.5 text-[11.5px] text-[var(--text-2)] [&>span]:flex [&>span]:items-center [&>span]:gap-1">
-              <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">{repo.modality}</span>
+              <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
+                {repo.modality}
+              </span>
               {/* Audio catalogs are searched by pipeline tag, so show which
                   speech direction a repo serves (transcription vs synthesis). */}
               {repo.pipelineTag === 'automatic-speech-recognition' && (
-                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">speech-to-text</span>
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
+                  speech-to-text
+                </span>
               )}
               {repo.pipelineTag === 'text-to-speech' && (
-                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">text-to-speech</span>
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
+                  text-to-speech
+                </span>
               )}
               {repo.license && <span className="text-[11px] text-[var(--text-3)]">{repo.license}</span>}
               {typeof repo.downloads === 'number' && (
@@ -520,7 +622,10 @@ function CatalogTab() {
               )}
             </div>
             <div className="flex flex-wrap gap-2 px-3 pb-3 pt-2">
-              <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => toggleRepo(repo)}>
+              <button
+                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                onClick={() => toggleRepo(repo)}
+              >
                 <Download size={13} /> {expanded === filesKey(repo) ? 'Hide files' : 'Browse files'}
               </button>
               <button
@@ -551,14 +656,12 @@ function CatalogTab() {
                   </div>
                 )}
                 {filesFor(repo).map((file) => (
-                  <div
-                    key={file.path}
-                    className="flex items-center gap-2 border-b border-[var(--border-c)] px-3 py-2"
-                  >
+                  <div key={file.path} className="flex items-center gap-2 border-b border-[var(--border-c)] px-3 py-2">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-xs">{file.fileName}</div>
                       <div className="text-[11px] text-[var(--text-3)]">
-                        {formatBytes(file.size)}{file.quantization ? ` · ${file.quantization}` : ''}
+                        {formatBytes(file.size)}
+                        {file.quantization ? ` · ${file.quantization}` : ''}
                       </div>
                     </div>
                     <button
@@ -576,7 +679,10 @@ function CatalogTab() {
         ))}
         {!catalogLoading && catalog.length === 0 && !catalogError && (
           <div className="col-span-full">
-            <EmptyState title="Search the catalog to discover models." subtitle="Enter a query above and press Search." />
+            <EmptyState
+              title="Search the catalog to discover models."
+              subtitle="Enter a query above and press Search."
+            />
           </div>
         )}
       </div>
@@ -606,13 +712,18 @@ function DownloadsTab() {
         const pct = percentOf(job);
         const isActive = ['queued', 'downloading', 'paused'].includes(job.status);
         return (
-          <div key={job.id} className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3">
+          <div
+            key={job.id}
+            className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3"
+          >
             <div className="mb-2 flex items-center gap-2.5">
-              <strong className="min-w-0 flex-1 truncate text-[13px]">
-                {job.fileName}
-              </strong>
+              <strong className="min-w-0 flex-1 truncate text-[13px]">{job.fileName}</strong>
               <span className={`${CHIP} ${statusChipClass(job.status)}`}>{job.status}</span>
-              {job.source === 'ollama-registry' && <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">ollama</span>}
+              {job.source === 'ollama-registry' && (
+                <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
+                  ollama
+                </span>
+              )}
               <span className="text-[11px] text-[var(--text-3)]">
                 {formatBytes(job.bytesDone)} / {formatBytes(job.bytesTotal)}
                 {job.status === 'downloading' && ` · ${formatSpeed(job.speedBps)}`}
@@ -629,13 +740,28 @@ function DownloadsTab() {
                 {job.error ?? job.repoId}
               </span>
               {job.status === 'downloading' && (
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void pauseDownload.mutate(job.id)}><Pause size={12} /> Pause</button>
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => void pauseDownload.mutate(job.id)}
+                >
+                  <Pause size={12} /> Pause
+                </button>
               )}
               {job.status === 'paused' && (
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]" onClick={() => void resumeDownload.mutate(job.id)}><Play size={12} /> Resume</button>
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+                  onClick={() => void resumeDownload.mutate(job.id)}
+                >
+                  <Play size={12} /> Resume
+                </button>
               )}
               {isActive && (
-                <button className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]" onClick={() => void cancelDownload.mutate(job.id)}><X size={12} /> Cancel</button>
+                <button
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => void cancelDownload.mutate(job.id)}
+                >
+                  <X size={12} /> Cancel
+                </button>
               )}
               {job.status === 'completed' && (
                 <button
@@ -651,15 +777,12 @@ function DownloadsTab() {
         );
       })}
       {ordered.length === 0 && (
-        <EmptyState
-          title="No downloads yet."
-          subtitle="Browse the Catalog tab and pick a model to download."
-        />
+        <EmptyState title="No downloads yet." subtitle="Browse the Catalog tab and pick a model to download." />
       )}
       <div className="flex items-center gap-1.5 px-0.5 py-1 text-[11px] text-[var(--text-3)]">
-        <HardDrive size={12} /> Downloads are stored under ~/.lofiaistudio/models/&lt;modality&gt;/ and survive server restarts (partial downloads resume).
+        <HardDrive size={12} /> Downloads are stored under ~/.lofiaistudio/models/&lt;modality&gt;/ and survive server
+        restarts (partial downloads resume).
       </div>
     </div>
   );
 }
-

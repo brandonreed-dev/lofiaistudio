@@ -34,10 +34,14 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
   //
   // One `workflows/comfyui/` directory serves every modality, so the three
   // handlers live in comfyWorkflowRoutes.ts rather than in each router.
-  registerComfyWorkflowRoutes(router, { respond, fail, parseBody, addActivity }, {
-    purpose: 'image generation',
-    tone: 'pink',
-  });
+  registerComfyWorkflowRoutes(
+    router,
+    { respond, fail, parseBody, addActivity },
+    {
+      purpose: 'image generation',
+      tone: 'pink',
+    },
+  );
 
   // Text-to-image generation
   router.post('/text-to-image', async (req: Request, res: Response) => {
@@ -50,7 +54,7 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
         adapterRegistry,
         (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
         {},
-        cloudAdapterRegistry
+        cloudAdapterRegistry,
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({
@@ -76,9 +80,16 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params, runtime }),
+        (await loadShared()).imageToResponseRequest({
+          modelId,
+          prompt,
+          negativePrompt,
+          referenceImage,
+          params,
+          runtime,
+        }),
         {},
-        cloudAdapterRegistry
+        cloudAdapterRegistry,
       );
       const result = (await loadShared()).responseImages(studioResponse);
       addActivity({

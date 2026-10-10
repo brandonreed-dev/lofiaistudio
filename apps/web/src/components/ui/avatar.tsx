@@ -51,12 +51,12 @@ export function Avatar({
   }
 
   return (
-    <div className={cn('flex shrink-0 items-center justify-center overflow-hidden', className)} style={style} title={title}>
-      {imageUrl ? (
-        <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-      ) : (
-        label
-      )}
+    <div
+      className={cn('flex shrink-0 items-center justify-center overflow-hidden', className)}
+      style={style}
+      title={title}
+    >
+      {imageUrl ? <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : label}
     </div>
   );
 }

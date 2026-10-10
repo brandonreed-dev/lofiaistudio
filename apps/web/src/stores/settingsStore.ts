@@ -28,7 +28,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to fetch settings',
-        isLoading: false
+        isLoading: false,
       });
     }
   },
@@ -59,7 +59,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to update settings',
-        isLoading: false
+        isLoading: false,
       });
     }
   },

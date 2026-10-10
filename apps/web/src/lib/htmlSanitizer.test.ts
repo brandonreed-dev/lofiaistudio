@@ -12,7 +12,9 @@ describe('htmlSanitizer', () => {
     vi.stubGlobal('window', dom.window);
     vi.stubGlobal('DOMParser', dom.window.DOMParser);
 
-    const html = sanitizeHtml('<p onclick="bad()">Hi <script>alert(1)</script><a href="javascript:bad()">x</a><a href="https://example.com">ok</a></p>');
+    const html = sanitizeHtml(
+      '<p onclick="bad()">Hi <script>alert(1)</script><a href="javascript:bad()">x</a><a href="https://example.com">ok</a></p>',
+    );
 
     expect(html).toContain('<a>x</a>');
     expect(html).toContain('<a href="https://example.com" target="_blank" rel="noreferrer">ok</a>');

@@ -4,7 +4,8 @@ import { VIEW_LABELS } from '@/stores';
 
 export function ComingSoonPanel({ title }: { title?: string }) {
   const activeView = useActiveView();
-  const label = title ?? (activeView && activeView !== 'dashboard' ? VIEW_LABELS[activeView] : undefined) ?? 'Coming Soon';
+  const label =
+    title ?? (activeView && activeView !== 'dashboard' ? VIEW_LABELS[activeView] : undefined) ?? 'Coming Soon';
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">

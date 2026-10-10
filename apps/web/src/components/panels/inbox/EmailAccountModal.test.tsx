@@ -54,7 +54,7 @@ vi.mock('@/stores/inboxStore', () => {
   return {
     useInboxStore: Object.assign(
       (selector?: (store: typeof state) => unknown) => (selector ? selector(state) : state),
-      { getState: () => state }
+      { getState: () => state },
     ),
   };
 });
@@ -86,14 +86,7 @@ const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccou
 });
 
 const renderEditModal = (overrides: Partial<EmailAccountConfig> = {}) =>
-  render(
-    <EmailAccountModal
-      isOpen
-      initialConfig={outlookAccount(overrides)}
-      onClose={h.onClose}
-      onSave={h.onSave}
-    />
-  );
+  render(<EmailAccountModal isOpen initialConfig={outlookAccount(overrides)} onClose={h.onClose} onSave={h.onSave} />);
 
 const imapHostInput = () => screen.getByPlaceholderText('imap.example.com') as HTMLInputElement;
 const emailInput = () => screen.getByPlaceholderText('you@example.com') as HTMLInputElement;

@@ -42,16 +42,12 @@ describe('modelStore (models used by chat and other panels)', () => {
   });
 
   it('fetchRepoFiles sends the modality so audio repos list ONNX assets', async () => {
-    mockApi.mockResolvedValue([
-      { path: 'onnx/encoder_model.onnx', fileName: 'encoder_model.onnx', size: 30_000_000 },
-    ]);
+    mockApi.mockResolvedValue([{ path: 'onnx/encoder_model.onnx', fileName: 'encoder_model.onnx', size: 30_000_000 }]);
 
     const files = await useModelStore.getState().fetchRepoFiles('Xenova/whisper-tiny', 'audio');
 
     // Without `modality` the API filters for GGUF and audio repos come back empty.
-    expect(mockApi).toHaveBeenCalledWith(
-      '/api/models/repo-files?repoId=Xenova%2Fwhisper-tiny&modality=audio'
-    );
+    expect(mockApi).toHaveBeenCalledWith('/api/models/repo-files?repoId=Xenova%2Fwhisper-tiny&modality=audio');
     // Resolving with the list lets the catalog's "Download all" queue it without
     // having to re-read state.
     expect(files).toHaveLength(1);
@@ -70,5 +66,4 @@ describe('modelStore (models used by chat and other panels)', () => {
     expect(useModelStore.getState().repoFiles['audio:missing/repo']).toEqual([]);
     expect(useModelStore.getState().repoFilesLoading).toBeNull();
   });
-
 });

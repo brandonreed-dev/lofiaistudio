@@ -1,6 +1,24 @@
 import { create } from 'zustand';
 import { isEmailProvider } from '@lofiaistudio/shared';
-import type { InboxMessage, InboxFolder, InboxSummary, EmailAccountConfig, EmailConnectionTestResult, EmailOAuthDeviceCodeChallenge, EmailOAuthDeviceCodePollResult, EmailOAuthProviderId, EmailOAuthTenant, EmailWatchStatus, ComposeEmailRequest, ScheduledEmail, EmailAISummary, EmailClassification, SmartReplyOption, WritingStyle, EmailThreadTurn } from '@lofiaistudio/shared';
+import type {
+  InboxMessage,
+  InboxFolder,
+  InboxSummary,
+  EmailAccountConfig,
+  EmailConnectionTestResult,
+  EmailOAuthDeviceCodeChallenge,
+  EmailOAuthDeviceCodePollResult,
+  EmailOAuthProviderId,
+  EmailOAuthTenant,
+  EmailWatchStatus,
+  ComposeEmailRequest,
+  ScheduledEmail,
+  EmailAISummary,
+  EmailClassification,
+  SmartReplyOption,
+  WritingStyle,
+  EmailThreadTurn,
+} from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 type InboxMessageMap = Record<string, InboxMessage[]>;
@@ -36,17 +54,23 @@ interface InboxState {
   deleteEmailAccount: (accountId: string) => Promise<void>;
   testEmailConnection: (config: Partial<EmailAccountConfig>) => Promise<EmailConnectionTestResult>;
   // OAuth2 / Modern Auth (device-code sign-in)
-  startEmailSignIn: (provider: EmailOAuthProviderId, input: { clientId: string; tenant?: EmailOAuthTenant }) => Promise<EmailOAuthDeviceCodeChallenge>;
+  startEmailSignIn: (
+    provider: EmailOAuthProviderId,
+    input: { clientId: string; tenant?: EmailOAuthTenant },
+  ) => Promise<EmailOAuthDeviceCodeChallenge>;
   pollEmailSignIn: (provider: EmailOAuthProviderId, sessionId: string) => Promise<EmailOAuthDeviceCodePollResult>;
   cancelEmailSignIn: (sessionId: string) => Promise<void>;
   syncAccount: (accountId: string) => Promise<{ added: number; updated: number; errors: string[] }>;
   syncAllAccounts: () => Promise<void>;
-    // Compose actions
+  // Compose actions
   sendEmail: (request: ComposeEmailRequest) => Promise<{ success: boolean; error?: string }>;
   scheduleEmail: (accountId: string, request: ComposeEmailRequest, scheduledAt: string) => Promise<void>;
   loadScheduledEmails: () => Promise<void>;
   /** Change the time (or wording) of a queued email that has not gone out. */
-  updateScheduledEmail: (id: string, updates: { scheduledAt?: string; subject?: string; body?: string }) => Promise<void>;
+  updateScheduledEmail: (
+    id: string,
+    updates: { scheduledAt?: string; subject?: string; body?: string },
+  ) => Promise<void>;
   cancelScheduledEmail: (id: string) => Promise<void>;
   // AI actions
   summarizeMessage: (messageId: string) => Promise<EmailAISummary | null>;
@@ -70,7 +94,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   searchQuery: '',
   isLoading: false,
   summary: null,
-    scheduledEmails: [],
+  scheduledEmails: [],
   syncStatus: {},
   watchStatus: {},
   aiSummaries: {},
@@ -113,7 +137,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         Object.entries(state.messages).map(([key, list]) => [
           key,
           list.map((m) => (m.id === messageId ? { ...m, read } : m)),
-        ])
+        ]),
       ),
     }));
   },
@@ -128,7 +152,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         Object.entries(state.messages).map(([key, list]) => [
           key,
           list.map((m) => (m.id === messageId ? { ...m, starred } : m)),
-        ])
+        ]),
       ),
     }));
   },
@@ -142,10 +166,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       messages: Object.fromEntries(
         Object.entries(state.messages).map(([key, list]) => [
           key,
-          list
-            .filter((m) => m.id !== messageId)
-            .map((m) => (m.id === messageId ? { ...m, folder } : m)),
-        ])
+          list.filter((m) => m.id !== messageId).map((m) => (m.id === messageId ? { ...m, folder } : m)),
+        ]),
       ),
     }));
   },
@@ -234,18 +256,25 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   syncAccount: async (accountId) => {
     set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: true } } }));
     try {
-      const result = await api<{ added: number; updated: number; errors: string[] }>(`/api/inbox/accounts/${accountId}/sync`, { method: 'POST' });
+      const result = await api<{ added: number; updated: number; errors: string[] }>(
+        `/api/inbox/accounts/${accountId}/sync`,
+        { method: 'POST' },
+      );
       // A sync that returned errors must not masquerade as "+0 new, ~0 updated".
-      const lastResult = result.errors.length > 0
-        ? result.errors[0]
-        : `+${result.added} new, ~${result.updated} updated`;
+      const lastResult =
+        result.errors.length > 0 ? result.errors[0] : `+${result.added} new, ~${result.updated} updated`;
       set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult } } }));
       await get().loadMessages();
       await get().loadSummary();
       await get().loadEmailAccounts();
       return result;
     } catch (err) {
-      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult: (err as Error).message || 'Sync failed' } } }));
+      set((state) => ({
+        syncStatus: {
+          ...state.syncStatus,
+          [accountId]: { syncing: false, lastResult: (err as Error).message || 'Sync failed' },
+        },
+      }));
       return { added: 0, updated: 0, errors: [(err as Error).message] };
     }
   },
@@ -331,7 +360,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
 
   classifyMessage: async (messageId) => {
     try {
-      const classification = await api<EmailClassification>(`/api/inbox/messages/${messageId}/classify`, { method: 'POST' });
+      const classification = await api<EmailClassification>(`/api/inbox/messages/${messageId}/classify`, {
+        method: 'POST',
+      });
       set((state) => ({ aiTags: { ...state.aiTags, [messageId]: classification }, aiError: null }));
       return classification;
     } catch (err) {

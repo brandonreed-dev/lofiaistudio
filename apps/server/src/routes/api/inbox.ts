@@ -12,12 +12,15 @@ import type {
   WritingStyle,
   EmailThreadTurn,
 } from '@lofiaistudio/shared';
-import { emailSyncService, emailSendService, emailAIService, emailWatcher, restartAccountSync, stopAccountSync } from '../../services/email/index.js';
 import {
-  applyMessageFlags,
-  fetchMessageAttachment,
-  moveMessageToFolder,
-} from '../../services/email/imapActions.js';
+  emailSyncService,
+  emailSendService,
+  emailAIService,
+  emailWatcher,
+  restartAccountSync,
+  stopAccountSync,
+} from '../../services/email/index.js';
+import { applyMessageFlags, fetchMessageAttachment, moveMessageToFolder } from '../../services/email/imapActions.js';
 import type { ActionTarget, MailboxActionOutcome } from '../../services/email/imapActions.js';
 import { EmailOAuthError, emailOAuthService } from '../../services/email/emailOAuth.js';
 import { createApiRouteHelpers } from './context.js';
@@ -54,7 +57,8 @@ type MailboxOutcome = MailboxActionOutcome & { destinationPath?: string };
  * IMAP account).
  */
 function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountConfig {
-  const text = (value: unknown): string | undefined => (typeof value === 'string' && value.length > 0 ? value : undefined);
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value.length > 0 ? value : undefined;
   const provider = (config.provider as EmailAccountConfig['provider']) || 'email';
   const supportedOAuthProvider = oauthProviderForEmailProvider(provider);
   const oauthAccessToken = text(config.oauthAccessToken);
@@ -81,7 +85,7 @@ function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountC
     smtpUsername: (config.smtpUsername as string) || (config.email as string) || '',
     smtpPassword: usesOAuth ? undefined : text(config.smtpPassword),
     authMethod,
-    oauthProvider: usesOAuth ? supportedOAuthProvider ?? undefined : undefined,
+    oauthProvider: usesOAuth ? (supportedOAuthProvider ?? undefined) : undefined,
     oauthClientId: usesOAuth ? text(config.oauthClientId) : undefined,
     oauthTenant: usesOAuth ? (config.oauthTenant as EmailAccountConfig['oauthTenant']) : undefined,
     oauthScopes: usesOAuth && Array.isArray(config.oauthScopes) ? (config.oauthScopes as string[]) : undefined,
@@ -135,7 +139,7 @@ export function createInboxRouter(): Router {
    */
   const pushToMailbox = async (
     message: InboxMessage,
-    run: (account: EmailAccountConfig, target: ActionTarget) => Promise<MailboxOutcome>
+    run: (account: EmailAccountConfig, target: ActionTarget) => Promise<MailboxOutcome>,
   ): Promise<MailboxOutcome> => {
     const account = emailSyncService.getEmailAccount(message.accountId);
     if (!account) return { applied: false, warning: 'The account for this message is no longer connected.' };
@@ -189,7 +193,7 @@ export function createInboxRouter(): Router {
       if (!updated) return fail(res, 'Message not found', 404);
 
       const mailbox = await pushToMailbox(updated, (account, target) =>
-        applyMessageFlags(account, target, read ? { add: ['\\Seen'] } : { remove: ['\\Seen'] })
+        applyMessageFlags(account, target, read ? { add: ['\\Seen'] } : { remove: ['\\Seen'] }),
       );
       respond(res, { ...updated, mailbox });
     } catch (error) {
@@ -211,7 +215,7 @@ export function createInboxRouter(): Router {
       if (!updated) return fail(res, 'Message not found', 404);
 
       const mailbox = await pushToMailbox(updated, (account, target) =>
-        applyMessageFlags(account, target, starred ? { add: ['\\Flagged'] } : { remove: ['\\Flagged'] })
+        applyMessageFlags(account, target, starred ? { add: ['\\Flagged'] } : { remove: ['\\Flagged'] }),
       );
       respond(res, { ...updated, mailbox });
     } catch (error) {
@@ -226,18 +230,17 @@ export function createInboxRouter(): Router {
       if (!MOVABLE_FOLDERS.includes(folder)) {
         return fail(res, `Cannot move a message to "${folder}" — star it instead.`, 400);
       }
-      const existing = inboxMessageRepository.list()
-        .find((m) => m.id === req.params.id);
+      const existing = inboxMessageRepository.list().find((m) => m.id === req.params.id);
       if (!existing) return fail(res, 'Message not found', 404);
 
-      const outcome = await pushToMailbox(existing, (account, target) =>
-        moveMessageToFolder(account, target, folder)
-      );
+      const outcome = await pushToMailbox(existing, (account, target) => moveMessageToFolder(account, target, folder));
       const updated = inboxMessageRepository.update(req.params.id, {
         folder,
         // Remember the mailbox the message now lives in, so the next star or
         // move addresses it instead of the folder it came from.
-        providerFolder: outcome.applied ? outcome.destinationPath ?? existing.providerFolder : existing.providerFolder,
+        providerFolder: outcome.applied
+          ? (outcome.destinationPath ?? existing.providerFolder)
+          : existing.providerFolder,
         updatedAt: now(),
       });
       respond(res, { ...(updated ?? existing), mailbox: outcome });
@@ -249,8 +252,7 @@ export function createInboxRouter(): Router {
   // Download one attachment (fetched from the mailbox on demand, never cached)
   router.get('/messages/:id/attachments/:index', async (req, res) => {
     try {
-      const message = inboxMessageRepository.list()
-        .find((m) => m.id === req.params.id);
+      const message = inboxMessageRepository.list().find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
 
       const account = emailSyncService.getEmailAccount(message.accountId);
@@ -259,7 +261,7 @@ export function createInboxRouter(): Router {
       const result = await fetchMessageAttachment(
         account,
         message as unknown as ActionTarget,
-        Number(req.params.index)
+        Number(req.params.index),
       );
       if (!result.attachment) return fail(res, result.warning ?? 'Attachment not available', 404);
 
@@ -268,7 +270,7 @@ export function createInboxRouter(): Router {
       res.setHeader('Content-Type', mimeType);
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+        `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
       );
       res.setHeader('Content-Length', String(content.length));
       res.send(content);
@@ -293,7 +295,7 @@ export function createInboxRouter(): Router {
           unread: accountMessages.filter((m) => !m.read).length,
         };
       });
-            respond(res, { totalUnread, totalStarred, accounts: accountSummaries });
+      respond(res, { totalUnread, totalStarred, accounts: accountSummaries });
     } catch (error) {
       fail(res, error);
     }
@@ -304,14 +306,14 @@ export function createInboxRouter(): Router {
   // ============================================
 
   // Test IMAP/SMTP connection
-    router.post('/accounts/test', async (req, res) => {
+  router.post('/accounts/test', async (req, res) => {
     try {
       const config = req.body as Record<string, unknown>;
       // A candidate account can be tested straight after "Sign in with Microsoft"
       // by referencing the in-flight OAuth session.
       const withTokens = emailOAuthService.applySession(
         typeof config.oauthSessionId === 'string' ? config.oauthSessionId : undefined,
-        config as unknown as EmailAccountConfig
+        config as unknown as EmailAccountConfig,
       );
       const result = await emailSyncService.testConnection(withTokens);
       respond(res, result);
@@ -325,9 +327,7 @@ export function createInboxRouter(): Router {
     try {
       const config = req.body as Record<string, unknown>;
       const sessionId = typeof config.oauthSessionId === 'string' ? config.oauthSessionId : undefined;
-      const account = reconcileAuthMethod(
-        emailOAuthService.applySession(sessionId, normalizeAccountPayload(config))
-      );
+      const account = reconcileAuthMethod(emailOAuthService.applySession(sessionId, normalizeAccountPayload(config)));
       emailSyncService.saveEmailAccount(account);
       // Tokens now live with the account; the sign-in session is done.
       emailOAuthService.releaseSession(sessionId);
@@ -345,10 +345,11 @@ export function createInboxRouter(): Router {
       const existing = emailSyncService.getEmailAccount(req.params.id);
       if (!existing) return fail(res, 'Account not found', 404);
       const { oauthSessionId, ...updates } = req.body as Record<string, unknown>;
-      const merged = emailOAuthService.applySession(
-        typeof oauthSessionId === 'string' ? oauthSessionId : undefined,
-        { ...existing, ...updates, id: req.params.id } as EmailAccountConfig
-      );
+      const merged = emailOAuthService.applySession(typeof oauthSessionId === 'string' ? oauthSessionId : undefined, {
+        ...existing,
+        ...updates,
+        id: req.params.id,
+      } as EmailAccountConfig);
       const updated: EmailAccountConfig = reconcileAuthMethod({
         ...merged,
         updatedAt: new Date().toISOString(),
@@ -576,7 +577,7 @@ export function createInboxRouter(): Router {
       const style = req.body?.style;
       const result = await emailAIService.generateSmartReplies(
         message as unknown as InboxMessage,
-        style ? (style as WritingStyle) : undefined
+        style ? (style as WritingStyle) : undefined,
       );
       respond(res, result as SmartReplyOption[]);
     } catch (error) {
@@ -618,10 +619,7 @@ export function createInboxRouter(): Router {
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const targetLanguage = (req.body?.targetLanguage as string) || 'English';
-      const translated = await emailAIService.translateMessage(
-        message as unknown as InboxMessage,
-        targetLanguage
-      );
+      const translated = await emailAIService.translateMessage(message as unknown as InboxMessage, targetLanguage);
       respond(res, { translated });
     } catch (error) {
       fail(res, error);
@@ -653,4 +651,3 @@ export function createInboxRouter(): Router {
 
   return router;
 }
-

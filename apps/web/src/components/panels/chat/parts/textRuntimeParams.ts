@@ -26,34 +26,67 @@ export interface TextParamField {
 }
 
 const TEMPERATURE: TextParamField = {
-  key: 'temperature', label: 'Temperature', control: 'slider',
-  min: 0, max: 2, step: 0.1, fallback: 0.7,
+  key: 'temperature',
+  label: 'Temperature',
+  control: 'slider',
+  min: 0,
+  max: 2,
+  step: 0.1,
+  fallback: 0.7,
 };
 const TOP_P: TextParamField = {
-  key: 'topP', label: 'Top P', control: 'slider',
-  min: 0, max: 1, step: 0.05, fallback: 0.9,
+  key: 'topP',
+  label: 'Top P',
+  control: 'slider',
+  min: 0,
+  max: 1,
+  step: 0.05,
+  fallback: 0.9,
 };
 const TOP_K: TextParamField = {
-  key: 'topK', label: 'Top K', control: 'slider',
-  min: 0, max: 100, step: 1, fallback: 40,
+  key: 'topK',
+  label: 'Top K',
+  control: 'slider',
+  min: 0,
+  max: 100,
+  step: 1,
+  fallback: 40,
   hint: 'top_k — llama.cpp-style sampler extension',
 };
 const MIN_P: TextParamField = {
-  key: 'minP', label: 'Min P', control: 'slider',
-  min: 0, max: 1, step: 0.01, fallback: 0.05,
+  key: 'minP',
+  label: 'Min P',
+  control: 'slider',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  fallback: 0.05,
   hint: 'min_p — supported by Unsloth / llama-server',
 };
 const REPEAT_PENALTY: TextParamField = {
-  key: 'repeatPenalty', label: 'Repeat Penalty', control: 'slider',
-  min: 1, max: 2, step: 0.05, fallback: 1.1,
+  key: 'repeatPenalty',
+  label: 'Repeat Penalty',
+  control: 'slider',
+  min: 1,
+  max: 2,
+  step: 0.05,
+  fallback: 1.1,
 };
 const MAX_TOKENS: TextParamField = {
-  key: 'maxTokens', label: 'Max Tokens', control: 'number',
-  min: 1, max: 200000, fallback: 2048,
+  key: 'maxTokens',
+  label: 'Max Tokens',
+  control: 'number',
+  min: 1,
+  max: 200000,
+  fallback: 2048,
 };
 const SEED: TextParamField = {
-  key: 'seed', label: 'Seed', control: 'number',
-  min: 0, max: 2147483647, hint: 'Blank = random',
+  key: 'seed',
+  label: 'Seed',
+  control: 'number',
+  min: 0,
+  max: 2147483647,
+  hint: 'Blank = random',
 };
 
 /** Local runtimes that speak the llama.cpp sampling dialect. */

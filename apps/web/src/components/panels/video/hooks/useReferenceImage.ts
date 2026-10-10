@@ -12,28 +12,37 @@ export function useReferenceImage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const readFile = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setReferenceImage(event.target?.result as string);
-      setReferenceImageFile(file);
-    };
-    reader.readAsDataURL(file);
-  }, [setReferenceImage, setReferenceImageFile]);
+  const readFile = useCallback(
+    (file: File) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setReferenceImage(event.target?.result as string);
+        setReferenceImageFile(file);
+      };
+      reader.readAsDataURL(file);
+    },
+    [setReferenceImage, setReferenceImageFile],
+  );
 
-  const handleReferenceImageUpload = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    readFile(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }, [readFile]);
+  const handleReferenceImageUpload = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      readFile(file);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    },
+    [readFile],
+  );
 
-  const handleReferenceImageDrop = useCallback((e: DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const file = e.dataTransfer.files?.[0];
-    if (file && file.type.startsWith('image/')) readFile(file);
-  }, [readFile]);
+  const handleReferenceImageDrop = useCallback(
+    (e: DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const file = e.dataTransfer.files?.[0];
+      if (file && file.type.startsWith('image/')) readFile(file);
+    },
+    [readFile],
+  );
 
   const removeReferenceImage = useCallback(() => {
     setReferenceImage(null);

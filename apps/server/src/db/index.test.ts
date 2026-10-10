@@ -69,9 +69,7 @@ describe('db/index', () => {
     });
 
     it('seeds workflows, tasks, projects, integrations and activity', () => {
-      expect(ids('workflows')).toEqual(
-        expect.arrayContaining(['workflow-daily-shorts', 'workflow-runtime-check']),
-      );
+      expect(ids('workflows')).toEqual(expect.arrayContaining(['workflow-daily-shorts', 'workflow-runtime-check']));
       expect(ids('tasks')).toContain('task-daily-shorts');
       expect(ids('projects')).toEqual(
         expect.arrayContaining(['project-ai-clips', 'project-internal', LOFIAISTUDIO_PROJECT_ID]),
@@ -162,9 +160,7 @@ describe('db/index', () => {
       dbOperations.addChatMessage({ id: 'msg-1', sessionId: 'sess-1', content: 'hi' });
       dbOperations.addChatMessage({ id: 'msg-2', sessionId: 'sess-2', content: 'other' });
 
-      expect(dbOperations.getChatSessions().map((s) => s.id)).toEqual(
-        expect.arrayContaining(['sess-1', 'sess-2']),
-      );
+      expect(dbOperations.getChatSessions().map((s) => s.id)).toEqual(expect.arrayContaining(['sess-1', 'sess-2']));
       expect(dbOperations.getChatMessages('sess-1').map((m) => m.id)).toEqual(['msg-1']);
     });
 
@@ -189,9 +185,9 @@ describe('db/index', () => {
       // file rather than living in a process-local cache.
       const probe = new DatabaseSync(dbPath());
       try {
-        const rows = probe
-          .prepare("SELECT data FROM collections WHERE name = 'agents'")
-          .all() as Array<{ data: string }>;
+        const rows = probe.prepare("SELECT data FROM collections WHERE name = 'agents'").all() as Array<{
+          data: string;
+        }>;
         const agents = rows.map((row) => JSON.parse(row.data) as Row);
         expect(agents.some((agent) => agent.id === 'agent-persisted')).toBe(true);
       } finally {

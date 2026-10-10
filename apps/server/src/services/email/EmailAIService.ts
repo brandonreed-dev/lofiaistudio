@@ -10,7 +10,14 @@
 
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { TextAdapter } from '../../adapters/base.js';
-import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn, SmartReplyOption, WritingStyle } from '@lofiaistudio/shared';
+import type {
+  InboxMessage,
+  EmailAISummary,
+  EmailClassification,
+  EmailThreadTurn,
+  SmartReplyOption,
+  WritingStyle,
+} from '@lofiaistudio/shared';
 import { parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
 import { emailTagRepository, inboxMessageRepository } from '../repositories/index.js';
 
@@ -33,7 +40,7 @@ export class EmailAIService {
       if (!match || match.model.modality !== 'text') return null;
       if (!match.adapter.isConnected()) return null;
       return { adapter: match.adapter as TextAdapter, model: { id: match.model.id } };
-        } catch {
+    } catch {
       return null;
     }
   }
@@ -42,7 +49,13 @@ export class EmailAIService {
   async summarizeMessage(message: InboxMessage): Promise<EmailAISummary> {
     const resolved = await this.resolveTextAdapter();
     if (!resolved) {
-      return { messageId: message.id, bullets: [], actionItems: [], deadlines: [], generatedAt: new Date().toISOString() };
+      return {
+        messageId: message.id,
+        bullets: [],
+        actionItems: [],
+        deadlines: [],
+        generatedAt: new Date().toISOString(),
+      };
     }
 
     const body = message.bodyHtml || message.body || '';
@@ -61,7 +74,11 @@ export class EmailAIService {
 
     try {
       const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 1024 });
-      const parsed = JSON.parse(this.cleanJsonResponse(raw)) as { bullets: string[]; actionItems: string[]; deadlines: string[] };
+      const parsed = JSON.parse(this.cleanJsonResponse(raw)) as {
+        bullets: string[];
+        actionItems: string[];
+        deadlines: string[];
+      };
       const result: EmailAISummary = {
         messageId: message.id,
         bullets: parsed.bullets || [],
@@ -72,13 +89,23 @@ export class EmailAIService {
       this.cacheMessageAIResult(message.id, { aiSummary: JSON.stringify(result) });
       return result;
     } catch {
-            return { messageId: message.id, bullets: [], actionItems: [], deadlines: [], generatedAt: new Date().toISOString() };
+      return {
+        messageId: message.id,
+        bullets: [],
+        actionItems: [],
+        deadlines: [],
+        generatedAt: new Date().toISOString(),
+      };
     }
   }
 
   /** Clean up LLM output by stripping markdown code fences. */
   private cleanJsonResponse(raw: string): string {
-    return raw.trim().replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    return raw
+      .trim()
+      .replace(/```json\s*/g, '')
+      .replace(/```\s*/g, '')
+      .trim();
   }
 
   /** Generate contextual smart-reply suggestions (3 options). */
@@ -88,7 +115,11 @@ export class EmailAIService {
 
     const body = message.bodyHtml || message.body || '';
     const styleContext = style
-      ? 'The user writes in a ' + style.tone + ' tone and commonly uses phrases like: ' + style.commonPhrases.slice(0, 5).join(', ') + '.'
+      ? 'The user writes in a ' +
+        style.tone +
+        ' tone and commonly uses phrases like: ' +
+        style.commonPhrases.slice(0, 5).join(', ') +
+        '.'
       : 'Use a professional but concise tone.';
 
     const prompt = [
@@ -144,7 +175,7 @@ export class EmailAIService {
       });
       return parsed;
     } catch {
-            return { spam: false, spamScore: 0, urgency: 'low', tags: [] };
+      return { spam: false, spamScore: 0, urgency: 'low', tags: [] };
     }
   }
 
@@ -152,10 +183,20 @@ export class EmailAIService {
   async extractWritingStyle(accountId: string, sentMessages: InboxMessage[]): Promise<WritingStyle> {
     const resolved = await this.resolveTextAdapter();
     if (!resolved || sentMessages.length === 0) {
-      return { accountId, vocabulary: [], tone: 'neutral', commonPhrases: [], avgSentenceLength: 15, extractedAt: new Date().toISOString() };
+      return {
+        accountId,
+        vocabulary: [],
+        tone: 'neutral',
+        commonPhrases: [],
+        avgSentenceLength: 15,
+        extractedAt: new Date().toISOString(),
+      };
     }
 
-    const combinedBody = sentMessages.map((m) => m.body || m.bodyHtml || '').join('\n\n').slice(0, 5000);
+    const combinedBody = sentMessages
+      .map((m) => m.body || m.bodyHtml || '')
+      .join('\n\n')
+      .slice(0, 5000);
     const prompt = [
       'Analyze the writing style of the emails below. Return ONLY valid JSON:',
       '{"vocabulary": ["word1"], "tone": "formal"|"casual"|"neutral", "commonPhrases": ["phrase1"], "avgSentenceLength": 15}',
@@ -166,7 +207,12 @@ export class EmailAIService {
 
     try {
       const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 512 });
-      const parsed = JSON.parse(this.cleanJsonResponse(raw)) as { vocabulary: string[]; tone: 'formal' | 'casual' | 'neutral'; commonPhrases: string[]; avgSentenceLength: number };
+      const parsed = JSON.parse(this.cleanJsonResponse(raw)) as {
+        vocabulary: string[];
+        tone: 'formal' | 'casual' | 'neutral';
+        commonPhrases: string[];
+        avgSentenceLength: number;
+      };
       const style: WritingStyle = {
         accountId,
         vocabulary: parsed.vocabulary || [],
@@ -177,7 +223,9 @@ export class EmailAIService {
       };
 
       const styles = emailTagRepository.list();
-      const existingIdx = styles.findIndex((s: Record<string, unknown>) => s.accountId === accountId && s.type === 'writingStyle');
+      const existingIdx = styles.findIndex(
+        (s: Record<string, unknown>) => s.accountId === accountId && s.type === 'writingStyle',
+      );
       if (existingIdx >= 0) {
         styles[existingIdx] = { ...style, type: 'writingStyle' } as unknown as Record<string, unknown>;
       } else {
@@ -186,7 +234,14 @@ export class EmailAIService {
       emailTagRepository.replace(styles);
       return style;
     } catch {
-      return { accountId, vocabulary: [], tone: 'neutral', commonPhrases: [], avgSentenceLength: 15, extractedAt: new Date().toISOString() };
+      return {
+        accountId,
+        vocabulary: [],
+        tone: 'neutral',
+        commonPhrases: [],
+        avgSentenceLength: 15,
+        extractedAt: new Date().toISOString(),
+      };
     }
   }
 
@@ -195,7 +250,11 @@ export class EmailAIService {
     const resolved = await this.resolveTextAdapter();
     if (!resolved) return message.body || '';
     const body = message.bodyHtml || message.body || '';
-    const prompt = 'Translate the following email content to ' + targetLanguage + '. Return ONLY the translated text.\n\n' + body.slice(0, 3000);
+    const prompt =
+      'Translate the following email content to ' +
+      targetLanguage +
+      '. Return ONLY the translated text.\n\n' +
+      body.slice(0, 3000);
     try {
       return await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 2048 });
     } catch {
@@ -204,7 +263,7 @@ export class EmailAIService {
   }
 
   /** Parse a thread from message body. */
-    parseThread(message: InboxMessage): EmailThreadTurn[] {
+  parseThread(message: InboxMessage): EmailThreadTurn[] {
     const isHtml = !!message.bodyHtml;
     const body = message.bodyHtml || message.body || '';
     return parseThreadBody(body, isHtml);
@@ -215,7 +274,11 @@ export class EmailAIService {
     const messages = inboxMessageRepository.list();
     const msg = messages.find((m) => m.id === messageId);
     if (!msg || !msg.aiSummary) return null;
-    try { return JSON.parse(msg.aiSummary as string) as EmailAISummary; } catch { return null; }
+    try {
+      return JSON.parse(msg.aiSummary as string) as EmailAISummary;
+    } catch {
+      return null;
+    }
   }
 
   /** Cache AI results back onto the message record. */
@@ -230,5 +293,3 @@ export class EmailAIService {
 }
 
 export const emailAIService = new EmailAIService();
-
-

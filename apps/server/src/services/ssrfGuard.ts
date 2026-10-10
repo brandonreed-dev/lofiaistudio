@@ -187,4 +187,3 @@ export async function safeFetch(rawUrl: string, init: RequestInit = {}): Promise
     url = await assertFetchableUrl(new URL(location, url).toString());
   }
 }
-

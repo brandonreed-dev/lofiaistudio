@@ -41,7 +41,7 @@ describe('parseMention', () => {
     expect(parseMention(value, value.length)).toEqual({ query: 'al' });
   });
 
-    it('cancels the mention when a space follows the @', () => {
+  it('cancels the mention when a space follows the @', () => {
     const value = 'hi @ al';
     // cursor right after the space following the @, so the segment reads '@ '
     expect(parseMention(value, 5)).toBeNull();

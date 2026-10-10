@@ -20,7 +20,7 @@ import { MousePointer, Save, Trash2 } from 'lucide-react';
 
 function ImgNodeComponent({ data, selected }: NodeProps) {
   return (
-        <div
+    <div
       className={`relative w-[180px] cursor-move select-none rounded-[10px] border-[1.5px] bg-[var(--bg-2)] text-xs transition-colors hover:border-[var(--accent)] ${selected ? 'border-[var(--accent)] shadow-[0_0_0_3px_rgba(124,92,255,0.2)]' : 'border-[var(--border-strong)] shadow-[var(--shadow-md)]'}`}
     >
       <div className="flex items-center gap-1.5 rounded-t-lg border-b border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 font-semibold text-white [&>svg]:h-3 [&>svg]:w-3">
@@ -84,15 +84,16 @@ export function ImageWorkflowEditor({
     setSelectedNode(null);
   }, [workflow.id, setNodes, setEdges]);
 
-  const onConnect = (params: Connection) => setEdges((eds) => addEdge(
-    { ...params, type: 'smoothstep', style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 } }, eds,
-  ));
+  const onConnect = (params: Connection) =>
+    setEdges((eds) =>
+      addEdge({ ...params, type: 'smoothstep', style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 } }, eds),
+    );
 
   const handleSave = async () => {
     setSaving(true);
     const updatedNodes: WorkflowNode[] = nodes.map((n) => ({
       id: n.id,
-      type: (n.data.nodeType as string) as WorkflowNode['type'],
+      type: n.data.nodeType as string as WorkflowNode['type'],
       label: n.data.label as string,
       x: Math.round(n.position.x),
       y: Math.round(n.position.y),
@@ -119,9 +120,28 @@ export function ImageWorkflowEditor({
   return (
     <div>
       <div className="absolute left-3 top-3 z-10 flex gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-1 backdrop-blur">
-        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Select"><MousePointer size={14} /></button>
-        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Delete selected" onClick={deleteSelectedNode} disabled={!selectedNode}><Trash2 size={14} /></button>
-        <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]" title="Save" onClick={handleSave} disabled={saving}><Save size={14} /></button>
+        <button
+          className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+          title="Select"
+        >
+          <MousePointer size={14} />
+        </button>
+        <button
+          className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+          title="Delete selected"
+          onClick={deleteSelectedNode}
+          disabled={!selectedNode}
+        >
+          <Trash2 size={14} />
+        </button>
+        <button
+          className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+          title="Save"
+          onClick={handleSave}
+          disabled={saving}
+        >
+          <Save size={14} />
+        </button>
       </div>
       <div className="h-[400px]">
         <ReactFlow

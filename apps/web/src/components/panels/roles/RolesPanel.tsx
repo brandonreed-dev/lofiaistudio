@@ -75,8 +75,12 @@ export function RolesPanel() {
         title="Roles & Permissions"
         subtitle="Control what each role can access. Changes apply to members on their next session."
         actions={
-          <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors" onClick={reset}>
-            <RotateCcw size={14} />Reset defaults
+          <button
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
+            onClick={reset}
+          >
+            <RotateCcw size={14} />
+            Reset defaults
           </button>
         }
       />
@@ -103,9 +107,7 @@ export function RolesPanel() {
             {Object.values(activeRow).filter(Boolean).length} of {CAPABILITIES.length} enabled
           </div>
         </div>
-        <div className="border-b border-[var(--border-c)] p-4 text-xs text-[var(--text-2)]">
-          {ROLE_NOTES[role]}
-        </div>
+        <div className="border-b border-[var(--border-c)] p-4 text-xs text-[var(--text-2)]">{ROLE_NOTES[role]}</div>
         <div className="p-4">
           {STRUCTURED_CAPS.map((group) => (
             <div key={group.category} className="mb-4">
@@ -118,11 +120,7 @@ export function RolesPanel() {
                     key={cap}
                     className="flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 text-[13px]"
                   >
-                    <input
-                      type="checkbox"
-                      checked={!!activeRow[cap]}
-                      onChange={() => toggle(role, cap)}
-                    />
+                    <input type="checkbox" checked={!!activeRow[cap]} onChange={() => toggle(role, cap)} />
                     {cap}
                   </label>
                 ))}

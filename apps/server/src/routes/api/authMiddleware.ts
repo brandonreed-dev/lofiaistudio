@@ -33,8 +33,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     fail(res, 'Authentication required', 401);
     return;
   }
-  const user = userRepository.list()
-    .find((u) => u.id === session.userId && u.status === 'active');
+  const user = userRepository.list().find((u) => u.id === session.userId && u.status === 'active');
   if (!user) {
     fail(res, 'Account not found or disabled', 401);
     return;
