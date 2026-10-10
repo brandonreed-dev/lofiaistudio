@@ -14,7 +14,6 @@ export interface AppSettings {
     /** `sk-unsloth-…` key created in the Unsloth app (optional on keyless installs). */
     unslothApiKey?: string;
     qwen3Audio?: string;
-    a1111?: string;
   };
   outputDir: string;
   /**

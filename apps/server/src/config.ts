@@ -45,7 +45,6 @@ const envSchema = z.object({
   UNSLOTH_ENDPOINT: optionalText,
   UNSLOTH_API_KEY: optionalText,
   QWEN3_AUDIO_ENDPOINT: optionalText,
-  A1111_ENDPOINT: optionalText,
   DEFAULT_TEXT_MODEL: optionalText,
 });
 
@@ -90,7 +89,6 @@ export const config = {
     unsloth: env.UNSLOTH_ENDPOINT,
     unslothApiKey: env.UNSLOTH_API_KEY,
     qwen3Audio: env.QWEN3_AUDIO_ENDPOINT,
-    a1111: env.A1111_ENDPOINT,
   },
   defaultTextModel: env.DEFAULT_TEXT_MODEL,
 } as const;

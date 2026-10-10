@@ -24,9 +24,6 @@ const RUNTIME_LABELS: Record<string, string> = {
   unsloth: 'Unsloth',
   'qwen3-asr': 'Qwen3 ASR',
   'qwen3-tts': 'Qwen3 TTS',
-  a1111: 'A1111',
-  svd: 'SVD',
-  animatediff: 'AnimateDiff',
 };
 
 export function SystemHealthPanel() {

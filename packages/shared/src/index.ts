@@ -100,11 +100,8 @@ export const RUNTIME_LABELS: Record<RuntimeType, string> = {
   transformers: 'Built-in (transformers.js)',
   comfyui: 'ComfyUI',
   unsloth: 'Unsloth',
-  a1111: 'Automatic1111',
   'qwen3-asr': 'Qwen3 ASR',
   'qwen3-tts': 'Qwen3 TTS',
-  svd: 'Stable Video Diffusion',
-  animatediff: 'AnimateDiff',
 };
 
 export const DEFAULT_RUNTIME_ENDPOINTS = {
@@ -112,7 +109,6 @@ export const DEFAULT_RUNTIME_ENDPOINTS = {
   comfyui: 'http://localhost:8188',
   unsloth: 'http://localhost:8888',
   qwen3Audio: 'http://localhost:8001',
-  a1111: 'http://localhost:7860',
 } as const;
 
 /**

@@ -26,11 +26,8 @@ export const runtimeTypeSchema = z.enum([
   'transformers',
   'comfyui',
   'unsloth',
-  'a1111',
   'qwen3-asr',
   'qwen3-tts',
-  'svd',
-  'animatediff',
 ]);
 
 export const cloudProviderSchema = z.enum([

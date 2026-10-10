@@ -17,7 +17,6 @@ export function SettingsPanel() {
     unsloth: '',
     unslothApiKey: '',
     qwen3Audio: '',
-    a1111: '',
   });
   const [theme, setLocalTheme] = useState<'light' | 'dark' | 'system'>('system');
   const [textParams, setTextParams] = useState({
@@ -70,7 +69,6 @@ export function SettingsPanel() {
         unsloth: settings.runtimes?.unsloth ?? 'http://localhost:8888',
         unslothApiKey: settings.runtimes?.unslothApiKey ?? '',
         qwen3Audio: settings.runtimes?.qwen3Audio ?? 'http://localhost:8001',
-        a1111: settings.runtimes?.a1111 ?? 'http://localhost:7860',
       });
       setLocalTheme(settings.theme ?? 'system');
       setModelsDir(settings.modelsDir ?? '');
@@ -243,10 +241,10 @@ export function SettingsPanel() {
             </div>
           </div>
           <div className="flex flex-col gap-3 p-4">
-            {(['ollama', 'comfyui', 'unsloth', 'qwen3Audio', 'a1111'] as const).map((rt) => (
+            {(['ollama', 'comfyui', 'unsloth', 'qwen3Audio'] as const).map((rt) => (
               <div key={rt} className="flex items-center gap-2.5">
                 <label className={`${labelStyle} w-[100px] capitalize`}>
-                  {rt === 'qwen3Audio' ? 'Qwen3 Audio' : rt === 'a1111' ? 'A1111' : rt === 'unsloth' ? 'Unsloth' : rt}
+                  {rt === 'qwen3Audio' ? 'Qwen3 Audio' : rt === 'unsloth' ? 'Unsloth' : rt}
                 </label>
                 <input
                   className={`${inputStyle} flex-1`}

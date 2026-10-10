@@ -45,17 +45,14 @@ export interface CloudProviderConfig {
 // Runtime Types (shared across multiple domains)
 // ============================================
 
-export type RuntimeType =
-  | 'ollama'
-  | 'llama-cpp'
-  | 'transformers'
-  | 'comfyui'
-  | 'unsloth'
-  | 'a1111'
-  | 'qwen3-asr'
-  | 'qwen3-tts'
-  | 'svd'
-  | 'animatediff';
+/**
+ * Local runtimes the Studio can route inference through.
+ *
+ * Every member must have a registered adapter in `apps/server/src/adapters` —
+ * `a1111`, `svd` and `animatediff` used to be listed here with no implementation,
+ * so selecting one could only ever fail. Add the id back alongside its adapter.
+ */
+export type RuntimeType = 'ollama' | 'llama-cpp' | 'transformers' | 'comfyui' | 'unsloth' | 'qwen3-asr' | 'qwen3-tts';
 
 // ============================================
 // Provider Types (unified local runtimes + cloud APIs)

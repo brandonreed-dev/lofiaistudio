@@ -507,7 +507,6 @@ export function initializeDatabase(): void {
       unsloth: 'http://localhost:8888',
       unslothApiKey: '',
       qwen3Audio: 'http://localhost:8001',
-      a1111: 'http://localhost:7860',
     },
     outputDir: outputsDir(),
     theme: 'system',
