@@ -231,9 +231,31 @@ inside a merged average — and everything else sits on the 34/30/30/35 baseline
 `axe.ts`, `msw.ts`, `setup.ts` and `utils.ts` are test infrastructure rather than
 application code.
 
-`server` (60%) and `shared` (38%) sit at their own measured baselines with broad
-`src/**` scopes; **`shared` is the weakest net in the repo** and the one everything
-else depends on.
+**`shared` — the weakest net, now the strongest.** It was at 38.3 / 26.9 / 46.4 /
+40.2 with four files carrying no tests at all, which made it both the weakest net in
+the repo and the one everything else depends on. `7ef8122` covered them: 39 → 92
+tests, **38.26 → 79.84 / 60.68 / 73.91 / 82.62**.
+
+The bulk of that is `converters.ts` — 380 lines of ComfyUI and n8n import logic at
+0%, reached only from the workflow editor. The rest is `skillHttp.ts` (0 → 92),
+`defined.ts` (14 → 100) and `seed.ts` (0 → 100).
+
+Two things came out of it beyond the numbers. `N8nWorkflow.connections` was typed
+one array level too shallow, so the annotation would have rejected a real n8n
+export even though the loop read it correctly — a type that had never been
+exercised by an actual fixture. And `skillHttp.ts` line 38 is an *unreachable*
+guard: `encodeURIComponent` escapes braces, and anything genuinely unresolved is
+already reported by the guard above it. It is left in place and documented in the
+test, because removing it would be a behaviour change resting on an argument rather
+than on a failing case.
+
+`seed.ts` is covered by change-detectors rather than behaviour tests, and the test
+file says so. The constants are a shared contract — the server seeds an agent with
+`JAYNE_AGENT_ID` and the web drawer offers the same defaults — so a rename orphans
+already-seeded data instead of failing to compile. That is the exact bug the module
+was created to fix.
+
+`server` (60%) now sits at the weakest net in the repo; `shared` no longer does.
 
 **Small duplications left in place** — each has a behaviour question, not just a
 move:
