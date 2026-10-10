@@ -145,6 +145,17 @@ export function Layout() {
         collapsed ? 'grid-cols-[64px_1fr]' : 'grid-cols-[252px_1fr]',
       )}
     >
+      {/*
+        First focusable element on the page. Hidden until focused, so a keyboard
+        user can jump past the sidebar navigation straight to the panel content
+        rather than tabbing through every nav item on every page.
+      */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[200] focus:rounded-md focus:border focus:border-[var(--border-c)] focus:bg-[var(--bg-1)] focus:px-3 focus:py-2 focus:text-[13px] focus:font-semibold focus:text-[var(--text-0)]"
+      >
+        Skip to content
+      </a>
       <aside className="flex flex-col overflow-hidden border-r border-[var(--border-c)] bg-[var(--bg-1)] transition-[width] [grid-area:sidebar] max-[700px]:fixed max-[700px]:left-0 max-[700px]:top-0 max-[700px]:z-[100] max-[700px]:h-full max-[700px]:w-[252px] max-[700px]:-translate-x-full">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--border-c)] px-4">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[0_0_18px_-4px_var(--accent-glow)] [&>svg]:h-[18px] [&>svg]:w-[18px]">
@@ -307,7 +318,11 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="relative overflow-y-auto bg-[var(--bg-0)] [grid-area:main]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative overflow-y-auto bg-[var(--bg-0)] outline-none [grid-area:main]"
+      >
         <ErrorBoundary>
           <Suspense fallback={<PanelLoading />}>
             <Outlet />

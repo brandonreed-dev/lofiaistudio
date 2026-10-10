@@ -49,6 +49,23 @@ a11yRules['jsx-a11y/label-has-associated-control'] = [
   },
 ];
 
+/*
+ * Two jsx-a11y rules do not fit this app. Each would otherwise need 6-11
+ * scattered `eslint-disable` comments all saying the same thing, so the
+ * reasoning lives here once.
+ *
+ *  - `no-autofocus`: every occurrence is a control the user just opened — a
+ *    dialog's primary field, or an inline rename/edit box. Focusing it is the
+ *    behaviour the user asked for. The rule's concern is focus moving
+ *    unexpectedly *on page load*, which does not apply to an SPA where the user
+ *    initiated the action.
+ *  - `media-has-caption`: the `<audio>`/`<video>` elements here play generated
+ *    output. There is no caption track to attach because the content did not
+ *    exist until the model produced it, so the rule cannot be satisfied.
+ */
+a11yRules['jsx-a11y/no-autofocus'] = 'off';
+a11yRules['jsx-a11y/media-has-caption'] = 'off';
+
 /**
  * ESLint flat config (ESLint 9 + typescript-eslint 8).
  *

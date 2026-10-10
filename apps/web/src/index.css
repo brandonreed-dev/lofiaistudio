@@ -155,6 +155,28 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * Respect the OS "reduce motion" setting.
+ *
+ * The app animates a lot — spinners, `animate-pulse`, `transition-colors` on
+ * almost every control, smooth scroll-into-view on the chat panes. None of it
+ * honoured this preference before.
+ *
+ * Durations are collapsed rather than removed: `animation-iteration-count: 1`
+ * plus a near-zero duration still fires `animationend` listeners, so nothing
+ * that waits on a transition event can hang.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 /* Scrollbars (orchestration) */
 ::-webkit-scrollbar {
   width: 10px;
