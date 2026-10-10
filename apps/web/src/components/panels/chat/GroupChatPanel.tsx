@@ -17,6 +17,7 @@ import {
 import { AgentAvatar, AgentPicker } from './parts/groupChat/AgentPicker';
 import { CreateRoomDialog } from './parts/groupChat/CreateRoomDialog';
 import { RoomSettingsDialog } from './parts/groupChat/RoomSettingsDialog';
+import * as Dialog from '@radix-ui/react-dialog';
 import { GROUP_CHAT_MODE_LABELS } from './parts/groupChat/RoomModeToggle';
 
 export function GroupChatPanel() {
@@ -602,30 +603,40 @@ export function GroupChatPanel() {
 
       {/* Add Agent to Room Dialog */}
       {showAgentSelector && currentRoom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
-            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                Add Agent to Room
+        <Dialog.Root
+          open
+          onOpenChange={(next) => {
+            if (!next) setShowAgentSelector(false);
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+            <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+              <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                <Dialog.Title className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                  Add Agent to Room
+                </Dialog.Title>
+                <Dialog.Description className="sr-only">
+                  Pick an agent to add to this room&apos;s roster.
+                </Dialog.Description>
+                <Dialog.Close asChild>
+                  <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]">
+                    <X size={16} />
+                  </button>
+                </Dialog.Close>
               </div>
-              <button
-                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                onClick={() => setShowAgentSelector(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="max-h-80 overflow-auto p-4">
-              <AgentPicker
-                agents={availableAgents}
-                selectedIds={[]}
-                onToggle={addAgentToCurrentRoom}
-                maxHeight={300}
-                emptyMessage="All agents are already in this room."
-              />
-            </div>
-          </div>
-        </div>
+              <div className="max-h-80 overflow-auto p-4">
+                <AgentPicker
+                  agents={availableAgents}
+                  selectedIds={[]}
+                  onToggle={addAgentToCurrentRoom}
+                  maxHeight={300}
+                  emptyMessage="All agents are already in this room."
+                />
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
     </div>
   );
