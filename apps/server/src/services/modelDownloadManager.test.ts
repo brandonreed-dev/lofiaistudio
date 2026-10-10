@@ -1,5 +1,68 @@
-import { describe, it, expect, vi } from 'vitest';
-import { ModelDownloadManager, modalityForPipelineTag, quantizationForFileName } from './modelDownloadManager.js';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, dirname } from 'path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ModelDownloadJob } from '@lofiaistudio/shared';
+import {
+  ModelDownloadManager,
+  modalityForPipelineTag,
+  quantizationForFileName,
+  repoModelDirName,
+} from './modelDownloadManager.js';
+
+/**
+ * Job lifecycle tests.
+ *
+ * The search/tree half of this file came first and left the class at 23% — the
+ * largest single gap in the server. What follows drives the job state machine and
+ * the on-disk helpers.
+ *
+ * The download repository is stubbed: `updateJob` treats a falsy return from
+ * `update` as "row missing" and re-adds, so the stub has to behave like the real
+ * collection rather than swallow writes.
+ */
+const mocks = vi.hoisted(() => ({ jobs: [] as ModelDownloadJob[] }));
+
+vi.mock('./repositories/index.js', () => ({
+  downloadRepository: {
+    // Returns copies, like the real collection does: it re-parses JSON on every
+    // read, so mutating a returned row does not write through to the store.
+    list: () => mocks.jobs.map((job) => ({ ...job })),
+    add: (job: ModelDownloadJob) => {
+      mocks.jobs.push({ ...job });
+      return job;
+    },
+    update: (id: string, patch: Partial<ModelDownloadJob>) => {
+      const index = mocks.jobs.findIndex((job) => job.id === id);
+      if (index === -1) return undefined;
+      // Merges, exactly like `dbOperations.updateInCollection`. This matters: a key
+      // the caller deleted locally comes straight back from the stored row unless
+      // the patch says otherwise.
+      mocks.jobs[index] = { ...mocks.jobs[index], ...patch, id } as ModelDownloadJob;
+      return mocks.jobs[index];
+    },
+    remove: (id: string) => {
+      const index = mocks.jobs.findIndex((job) => job.id === id);
+      if (index === -1) return false;
+      mocks.jobs.splice(index, 1);
+      return true;
+    },
+    replace: (items: ModelDownloadJob[]) => {
+      mocks.jobs = items;
+    },
+  },
+  settingsRepository: { get: () => ({}), update: () => undefined },
+}));
+
+/** A manager whose fetch never resolves, so queued jobs stay queued. */
+function idleManager(configDir?: string) {
+  return new ModelDownloadManager({
+    fetchImpl: vi.fn(() => new Promise<never>(() => {})),
+    ...(configDir === undefined ? {} : { configDir }),
+    // One at a time, so a second job stays in the queue where the tests can see it.
+    maxConcurrent: 1,
+  });
+}
 
 function jsonResponse(body: unknown): Response {
   return {
@@ -193,5 +256,271 @@ describe('ModelDownloadManager.searchCatalog', () => {
     await expect(manager.getRepoFiles('no-slash')).rejects.toThrow('Invalid HuggingFace repo id');
     await expect(manager.getRepoFiles('..%2F..%2Fetc')).rejects.toThrow('Invalid HuggingFace repo id');
     await expect(manager.getRepoFiles('/leading/slash')).rejects.toThrow('Invalid HuggingFace repo id');
+  });
+});
+
+describe('repoModelDirName', () => {
+  it('takes the last path segment', () => {
+    expect(repoModelDirName('Xenova/whisper-tiny')).toBe('whisper-tiny');
+  });
+
+  it('replaces anything outside the safe set', () => {
+    expect(repoModelDirName('org/my model (v2)')).toBe('my_model__v2_');
+  });
+
+  it('leaves dots, dashes and underscores alone', () => {
+    expect(repoModelDirName('org/a.b-c_d')).toBe('a.b-c_d');
+  });
+});
+
+describe('modelsDir', () => {
+  it('joins an explicit root with the modality', () => {
+    expect(idleManager(join('tmp', 'cfg')).modelsDir('audio')).toBe(join('tmp', 'cfg', 'models', 'audio'));
+  });
+});
+
+describe('the download job lifecycle', () => {
+  beforeEach(() => {
+    mocks.jobs = [];
+  });
+
+  /**
+   * A manager that never starts anything, so a job stays exactly as `startDownload`
+   * left it. `pump` runs synchronously inside `enqueue`, so without this the first
+   * job is already `downloading` by the time `startDownload` resolves.
+   */
+  function queuedManager(configDir = join('tmp', 'cfg')) {
+    return new ModelDownloadManager({ fetchImpl: vi.fn(), configDir, maxConcurrent: 0 });
+  }
+
+  function startRequest(overrides: Record<string, unknown> = {}) {
+    return {
+      source: 'huggingface',
+      repoId: 'org/model',
+      fileId: 'model-Q4_K_M.gguf',
+      fileName: 'model-Q4_K_M.gguf',
+      modality: 'text',
+      size: 1000,
+      ...overrides,
+    } as unknown as Parameters<ModelDownloadManager['startDownload']>[0];
+  }
+
+  it('queues a text GGUF job for llama.cpp', async () => {
+    const job = await queuedManager().startDownload(startRequest());
+
+    expect(job.status).toBe('queued');
+    expect(job.targetRuntime).toBe('llama-cpp');
+    expect(job.bytesDone).toBe(0);
+    expect(mocks.jobs).toHaveLength(1);
+  });
+
+  it('sends audio downloads to the built-in transformers.js engine', async () => {
+    const job = await queuedManager().startDownload(startRequest({ modality: 'audio' }));
+
+    expect(job.targetRuntime).toBe('transformers');
+  });
+
+  it('leaves an Ollama registry pull owned by Ollama', async () => {
+    const job = await queuedManager().startDownload(startRequest({ source: 'ollama-registry' }));
+
+    expect(job.targetRuntime).toBe('ollama');
+  });
+
+  it('emits an event as soon as the job is queued', async () => {
+    const manager = queuedManager();
+    const events: unknown[] = [];
+    manager.on('event', (event) => events.push(event));
+
+    await manager.startDownload(startRequest());
+
+    expect(events).toHaveLength(1);
+  });
+
+  it('returns the existing job rather than queueing a duplicate', async () => {
+    const manager = queuedManager();
+
+    const first = await manager.startDownload(startRequest());
+    const second = await manager.startDownload(startRequest());
+
+    expect(second.id).toBe(first.id);
+    expect(mocks.jobs).toHaveLength(1);
+  });
+
+  it('does not treat a finished job as a duplicate', async () => {
+    const manager = queuedManager();
+    const first = await manager.startDownload(startRequest());
+    mocks.jobs[0]!.status = 'completed';
+
+    const second = await manager.startDownload(startRequest());
+
+    expect(second.id).not.toBe(first.id);
+    expect(mocks.jobs).toHaveLength(2);
+  });
+
+  it('lists downloads most recently updated first', async () => {
+    const manager = queuedManager();
+    await manager.startDownload(startRequest({ fileId: 'a.gguf' }));
+    await manager.startDownload(startRequest({ fileId: 'b.gguf' }));
+    mocks.jobs[0]!.updatedAt = '2026-01-01T00:00:00.000Z';
+    mocks.jobs[1]!.updatedAt = '2026-02-01T00:00:00.000Z';
+
+    expect(manager.listDownloads().map((job) => job.fileId)).toEqual(['b.gguf', 'a.gguf']);
+  });
+
+  it('finds a job by id and returns undefined for an unknown one', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+
+    expect(manager.getDownload(job.id)?.fileId).toBe('model-Q4_K_M.gguf');
+    expect(manager.getDownload('nope')).toBeUndefined();
+  });
+
+  it('pauses a queued job that has no abort controller yet', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+
+    expect(manager.pauseDownload(job.id)).toBe(true);
+    expect(manager.getDownload(job.id)?.status).toBe('paused');
+  });
+
+  it('refuses to pause an unknown job or one that is already paused', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    manager.pauseDownload(job.id);
+
+    expect(manager.pauseDownload(job.id)).toBe(false);
+    expect(manager.pauseDownload('nope')).toBe(false);
+  });
+
+  it('re-queues a paused job', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    manager.pauseDownload(job.id);
+
+    expect(manager.resumeDownload(job.id)).toBe(true);
+    expect(manager.getDownload(job.id)?.status).toBe('queued');
+  });
+
+  it('clears the previous failure when a paused job is resumed', async () => {
+    // A stale error would be rendered as though the retry had already failed.
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    mocks.jobs[0]!.status = 'paused';
+    mocks.jobs[0]!.error = 'the first attempt failed';
+
+    manager.resumeDownload(job.id);
+
+    expect(manager.getDownload(job.id)?.error).toBeUndefined();
+  });
+
+  it('only resumes a job that is paused', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+
+    expect(manager.resumeDownload(job.id)).toBe(false);
+    expect(manager.resumeDownload('nope')).toBe(false);
+  });
+
+  it('cancels a queued job and zeroes its speed', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    mocks.jobs[0]!.speedBps = 400;
+
+    expect(manager.cancelDownload(job.id)).toBe(true);
+    expect(manager.getDownload(job.id)?.status).toBe('cancelled');
+    expect(manager.getDownload(job.id)?.speedBps).toBe(0);
+  });
+
+  it('refuses to cancel an unknown or already-finished job', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    mocks.jobs[0]!.status = 'completed';
+
+    expect(manager.cancelDownload(job.id)).toBe(false);
+    expect(manager.cancelDownload('nope')).toBe(false);
+  });
+
+  it('pauses the jobs a restart interrupted, so they can be resumed', async () => {
+    const manager = queuedManager();
+    await manager.startDownload(startRequest({ fileId: 'a.gguf' }));
+    await manager.startDownload(startRequest({ fileId: 'b.gguf' }));
+    mocks.jobs[0]!.status = 'downloading';
+    mocks.jobs[1]!.status = 'queued';
+    mocks.jobs[1]!.speedBps = 500;
+
+    manager.resumeInterruptedDownloads();
+
+    expect(mocks.jobs.map((job) => job.status)).toEqual(['paused', 'paused']);
+    expect(mocks.jobs[1]!.speedBps).toBe(0);
+  });
+});
+
+describe('local files on disk', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    mocks.jobs = [];
+    dir = mkdtempSync(join(tmpdir(), 'lofiai-models-'));
+  });
+
+  /** Writes a file into the modality directory, creating any nested path. */
+  function seed(modality: string, name: string, contents = 'x') {
+    const file = join(dir, 'models', modality, name);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, contents);
+  }
+
+  it('lists files per modality with their sizes', () => {
+    seed('text', 'model.gguf', 'hello');
+    seed('audio', 'voice.onnx', 'abc');
+
+    const files = idleManager(dir).listLocalFiles();
+
+    expect(files.map((file) => `${file.modality}/${file.fileName}`).sort()).toEqual([
+      'audio/voice.onnx',
+      'text/model.gguf',
+    ]);
+    expect(files.find((file) => file.fileName === 'model.gguf')?.size).toBe(5);
+  });
+
+  it('skips modalities that have no directory at all', () => {
+    seed('text', 'only.gguf');
+
+    expect(idleManager(dir).listLocalFiles()).toHaveLength(1);
+  });
+
+  it('ignores sub-directories when listing a modality', () => {
+    // Audio repos are directories, but `listLocalFiles` reports *files*; the audio
+    // adapter walks the tree itself.
+    mkdirSync(join(dir, 'models', 'text', 'a-repo'), { recursive: true });
+
+    expect(idleManager(dir).listLocalFiles()).toEqual([]);
+  });
+
+  it('deletes a file and reports that it was there', () => {
+    seed('text', 'gone.gguf');
+    const manager = idleManager(dir);
+
+    expect(manager.deleteLocalModel('text', 'gone.gguf')).toBe(true);
+    expect(manager.listLocalFiles()).toEqual([]);
+  });
+
+  it('reports false for a file that is not there', () => {
+    expect(idleManager(dir).deleteLocalModel('text', 'absent.gguf')).toBe(false);
+  });
+
+  it('deletes a whole audio repo directory', () => {
+    seed('audio', join('whisper-tiny', 'config.json'));
+
+    expect(idleManager(dir).deleteLocalModel('audio', 'whisper-tiny')).toBe(true);
+    expect(idleManager(dir).listLocalFiles()).toEqual([]);
+  });
+
+  it('refuses a name that could escape the modality directory', () => {
+    const manager = idleManager(dir);
+
+    for (const name of ['../secrets.txt', 'a/b.gguf', 'a\\b.gguf', '..', '']) {
+      expect(() => manager.deleteLocalModel('text', name)).toThrow('Invalid file name');
+    }
   });
 });

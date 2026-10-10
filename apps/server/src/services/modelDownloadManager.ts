@@ -14,7 +14,7 @@ import type {
   Modality,
   StartDownloadRequest,
 } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, type Patch } from '@lofiaistudio/shared';
 import { modelsRoot } from './modelsDir.js';
 import { downloadRepository, settingsRepository } from './repositories/index.js';
 import { createLogger } from '../services/logger.js';
@@ -517,10 +517,11 @@ export class ModelDownloadManager extends EventEmitter {
   resumeDownload(id: string): boolean {
     const job = this.getDownload(id);
     if (!job || job.status !== 'paused') return false;
-    // The previous failure no longer applies: drop the key so the spread in
-    // `updateJob` clears it (rather than leaving `error: undefined` behind).
-    delete job.error;
-    this.updateJob(job, { status: 'queued' });
+    // The previous failure no longer applies. Deleting the key locally is not
+    // enough: the repository *merges* patches, so an absent key comes straight back
+    // from the stored row. An explicit `undefined` is what clears it, because the
+    // row is written as JSON and `JSON.stringify` drops undefined values.
+    this.updateJob(job, { status: 'queued', error: undefined });
     this.emitEvent(job, 'download_progress');
     this.enqueue(job);
     return true;
@@ -558,8 +559,12 @@ export class ModelDownloadManager extends EventEmitter {
     downloadRepository.add({ ...job });
   }
 
-  private updateJob(job: ModelDownloadJob, patch: Partial<ModelDownloadJob>): ModelDownloadJob {
-    const updated: ModelDownloadJob = { ...job, ...patch, updatedAt: this.now() };
+  private updateJob(job: ModelDownloadJob, patch: Patch<ModelDownloadJob>): ModelDownloadJob {
+    // The patch is a `Patch`, not a `Partial`, because clearing a key needs an
+    // explicit `undefined` -- see `resumeDownload`. That widens every property to
+    // `| undefined` at the type level even though a caller only supplies the keys it
+    // means to change, so the result needs asserting back to the job shape.
+    const updated = { ...job, ...patch, updatedAt: this.now() } as ModelDownloadJob;
     const result = downloadRepository.update(job.id, updated);
     if (!result) {
       downloadRepository.add({ ...updated });

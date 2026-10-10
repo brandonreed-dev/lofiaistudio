@@ -9,8 +9,8 @@ export default defineConfig({
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
     env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
-    // Regression ratchet at the measured baseline (62.7% statements / 53.3%
-    // branches / 63.5% functions / 64.4% lines) — see the note in
+    // Regression ratchet at the measured baseline (63.9% statements / 54.3%
+    // branches / 65.1% functions / 65.6% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
     //
     // `src/agentTools/**` is the part that has actually been worked: it was 4.8%
@@ -19,8 +19,9 @@ export default defineConfig({
     // averaged away by the rest of the directory, which is still bare:
     // `projectTools.ts` (0%), `runner.ts` (0.8%) and `workflowTools.ts` (4.7%).
     //
-    // The larger untouched files are `services/modelDownloadManager.ts` (232
-    // uncovered lines) and `adapters/comfyui.ts` (219).
+    // `modelDownloadManager.ts` was the largest single gap in the server and is now
+    // pinned too, at 49%. What is left there is the two transfer loops
+    // (`runHttpDownload`, `runOllamaPull`) and the partial-file cleanup they call.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
@@ -29,10 +30,11 @@ export default defineConfig({
         'src/agentTools/managementTools.ts': { statements: 80, branches: 64, functions: 83, lines: 83 },
         'src/agentTools/skillTools.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/agentTools/utils.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
-        statements: 62,
-        branches: 53,
-        functions: 63,
-        lines: 64,
+        'src/services/modelDownloadManager.ts': { statements: 49, branches: 50, functions: 64, lines: 48 },
+        statements: 63,
+        branches: 54,
+        functions: 65,
+        lines: 65,
       },
     },
   },
