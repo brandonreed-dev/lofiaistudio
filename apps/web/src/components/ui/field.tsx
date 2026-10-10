@@ -1,12 +1,65 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, useId, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** Reusable form-field primitive: label + control stacked vertically. */
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/**
+ * Carries a `Field`'s control id down to the control inside it.
+ *
+ * `Field` renders the label as a *sibling* of the control, so without an
+ * `htmlFor`/`id` pair the two are not associated and a screen reader announces
+ * the input with no name. Passing the id down by context means migrating a
+ * panel is just "use `Input` instead of `<input>`" — no call site has to thread
+ * an id by hand.
+ *
+ * Note `eslint-plugin-jsx-a11y` does **not** catch this shape: its
+ * `label-has-associated-control` rule reports nothing for
+ * `<label>{label}</label>{children}`. Only axe's `label` rule sees it, which is
+ * why the runtime half of the a11y tooling exists.
+ */
+const FieldIdContext = createContext<string | undefined>(undefined);
+
+/**
+ * The id a control should render, given its own `id` prop.
+ *
+ * **Inside a `Field` the context id wins**, even over the control's own `id`.
+ * That is deliberate: `Field` owns the `<label htmlFor>`, so if the control
+ * chose a different id the label would point at nothing — an orphaned label,
+ * which is a worse failure than silently ignoring a prop. A caller that needs a
+ * specific id passes `htmlFor` to the `Field` as well, and then both agree.
+ *
+ * Outside a `Field` the control's own `id` is used unchanged.
+ */
+export function useFieldId(explicitId?: string): string | undefined {
+  const contextId = useContext(FieldIdContext);
+  return contextId ?? explicitId;
+}
+
+/**
+ * Reusable form-field primitive: label + control stacked vertically.
+ *
+ * The generated id is stable across renders (`useId`) and is shared with the
+ * control through {@link FieldIdContext}. Pass `htmlFor` only when the control
+ * needs a specific id of its own.
+ */
+export function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  const generatedId = useId();
+  const id = htmlFor ?? generatedId;
+
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-semibold text-[var(--text-1)]">{label}</label>
-      {children}
+      <label className="text-xs font-semibold text-[var(--text-1)]" htmlFor={id}>
+        {label}
+      </label>
+      <FieldIdContext.Provider value={id}>{children}</FieldIdContext.Provider>
       {hint && <span className="text-[11px] text-[var(--text-3)]">{hint}</span>}
     </div>
   );
