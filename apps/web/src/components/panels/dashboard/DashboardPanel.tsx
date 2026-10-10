@@ -1,6 +1,7 @@
 import { EmptyState, relativeTime } from '@/components/ui/feedback';
 import { useMemo, useState } from 'react';
 import { useAppStore } from '@/stores';
+import { useAuthStore } from '@/stores/authStore';
 import { useConnectRuntimes, useRuntimes } from '@/lib/queries/runtimes';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useDashboardSummary } from '@/lib/queries/orchestration';
@@ -35,6 +36,7 @@ export function DashboardPanel() {
   const { mutate: connectRuntimes } = useConnectRuntimes();
   const { openDrawer } = useOrchestrationStore();
   const { data: summary, refetch: refreshSummary } = useDashboardSummary();
+  const user = useAuthStore((s) => s.user);
 
   const recentRuns = summary?.recentRuns ?? [];
   const activity = summary?.activity ?? [];
@@ -46,6 +48,10 @@ export function DashboardPanel() {
     if (h < 18) return 'Good afternoon';
     return 'Good evening';
   }, []);
+
+  // `user` is null when the Studio runs without accounts (the default local mode),
+  // so the greeting has to stand on its own without a name.
+  const firstName = user?.name?.trim().split(/\s+/)[0] ?? '';
 
   const connected = summary?.runtimes.connected ?? runtimes.filter((runtime) => runtime.connected).length;
   const totalRuntimes = summary?.runtimes.total ?? runtimes.length;
@@ -74,7 +80,10 @@ export function DashboardPanel() {
 
       <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">{greeting}, Brandon</h1>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">
+            {greeting}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
           <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
             Your local studio has {connected} runtime{connected === 1 ? '' : 's'} online, {modelCount} discovered
             models, and {summary?.workflows.runs24h ?? 0} workflow runs in the last 24h.
