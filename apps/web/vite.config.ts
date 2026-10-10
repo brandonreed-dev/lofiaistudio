@@ -31,12 +31,15 @@ export default defineConfig({
     //
     // Batch 1 of the coverage track took VoiceOutput.tsx, ChatFolderManager.tsx,
     // TextTemplateSaveDialog.tsx, AgentPicker.tsx and RoomModeToggle.tsx from 0%
-    // to 100%, lifting the surface to 44.17/35.96/35.52/46.53 (floored below).
+    // to 100%. Batch 2 finished the group-chat dialogs (CreateRoomDialog.tsx,
+    // RoomSettingsDialog.tsx) and TextTemplatesTab.tsx, taking that whole
+    // directory to 100/95/100/100 and the surface to 49.31/41.1/43.23/51.1
+    // (floored below).
     // The remaining gap is still dominated by whole files with no tests:
-    // GroupChatPanel.tsx, TextParamsPanel.tsx, TextPanel.tsx, TextHistoryTab.tsx,
-    // TextTemplatesTab.tsx, CreateRoomDialog.tsx and RoomSettingsDialog.tsx are
-    // all at 0%, and ChatInput.tsx (34%), ChatMessage.tsx (33%), VoiceInput.tsx
-    // (24%), chatService.ts (42%) and chatStore.ts (59%) are partial.
+    // GroupChatPanel.tsx, TextParamsPanel.tsx, TextPanel.tsx and
+    // TextHistoryTab.tsx are all at 0%, and ChatInput.tsx (34%),
+    // ChatMessage.tsx (33%), VoiceInput.tsx (24%), chatService.ts (42%) and
+    // chatStore.ts (59%) are partial.
     // Raise these as those tests land.
     coverage: {
       provider: 'v8',
@@ -49,10 +52,10 @@ export default defineConfig({
         'src/lib/services/groupChatService.ts',
       ],
       thresholds: {
-        statements: 44,
-        branches: 35,
-        functions: 35,
-        lines: 46,
+        statements: 49,
+        branches: 41,
+        functions: 43,
+        lines: 51,
       },
     },
   },
