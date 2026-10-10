@@ -75,24 +75,24 @@ export function NodeConfigEditor({
         </Field>
         <Field label="Resource Limits">
           <div className="flex gap-1">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+            <Input
+              className="flex-1"
               placeholder="CPU"
               value={config.resourceLimits?.cpu ?? ''}
               onChange={(e) =>
                 updateConfig('resourceLimits', { ...(config.resourceLimits ?? {}), cpu: e.target.value })
               }
             />
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+            <Input
+              className="flex-1"
               placeholder="Memory"
               value={config.resourceLimits?.memory ?? ''}
               onChange={(e) =>
                 updateConfig('resourceLimits', { ...(config.resourceLimits ?? {}), memory: e.target.value })
               }
             />
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+            <Input
+              className="flex-1"
               placeholder="Storage"
               value={config.resourceLimits?.storage ?? ''}
               onChange={(e) =>
@@ -154,8 +154,8 @@ export function NodeConfigEditor({
         {nodeType === 'container.compute' && (
           <Field label="Scaling">
             <div className="flex gap-1">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+              <Input
+                className="flex-1"
                 type="number"
                 min={1}
                 placeholder="Min"
@@ -164,8 +164,8 @@ export function NodeConfigEditor({
                   updateConfig('scaling', { ...(config.scaling ?? {}), min: parseInt(e.target.value) || 1 })
                 }
               />
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+              <Input
+                className="flex-1"
                 type="number"
                 min={1}
                 placeholder="Max"

@@ -10,7 +10,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 
 export type GraphNodeType = {
   type: string;
@@ -114,12 +114,9 @@ export function GraphEditor<TNode extends Node, TEdge extends Edge>({
           <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Node palette</div>
         </div>
         <div className="p-2">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2"
-            disabled
-          >
+          <Select className="mb-2" disabled>
             <option>{title}</option>
-          </select>
+          </Select>
           {paletteSections.map((section) => (
             <div key={section.title} className="px-1 pb-1 pt-2 text-[10.5px] font-bold uppercase text-[var(--text-3)]">
               {section.title}

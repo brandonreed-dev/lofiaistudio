@@ -8,6 +8,7 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { CodeEditor } from './CodeEditor';
 import { languageLabelForPath } from '@/lib/editor/languages';
 import { useIsDark } from '@/lib/editor/useIsDark';
+import { Input } from '@/components/ui/input';
 
 function EntryRow({
   entry,
@@ -162,8 +163,8 @@ export function CodePanel() {
           )}
           {connected && creating && (
             <>
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[180px]"
+              <Input
+                className="w-[180px]"
                 placeholder="name.ts"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}

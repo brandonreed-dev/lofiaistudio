@@ -20,6 +20,7 @@ import {
   Upload,
   Wrench,
 } from 'lucide-react';
+import { Input, Select } from '@/components/ui/input';
 
 type Tab = 'installed' | 'custom' | 'marketplace' | 'categories';
 
@@ -289,23 +290,13 @@ export function SkillsPanel() {
         <div className={`grid gap-3.5 ${selectedSkill ? 'grid-cols-[1fr_320px]' : 'grid-cols-1'}`}>
           <div>
             <div className="mb-3.5 flex items-center gap-2">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                placeholder="Search skills..."
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={cat}
-                onChange={(e) => setCat(e.target.value)}
-              >
+              <Input placeholder="Search skills..." value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <Select value={cat} onChange={(e) => setCat(e.target.value)}>
                 {categories.map((category) => (
                   <option key={category}>{category}</option>
                 ))}
-              </select>
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              </Select>
+              <Select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'name' | 'runs' | 'latency' | 'category')}
               >
@@ -313,7 +304,7 @@ export function SkillsPanel() {
                 <option value="runs">Runs (7d)</option>
                 <option value="latency">Latency</option>
                 <option value="category">Category</option>
-              </select>
+              </Select>
               {skills.some((s) => isStarred(s.id)) && (
                 <button
                   className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold text-[var(--text-0)] transition-colors ${showStarsOnly ? 'border-[var(--border-c)] bg-[var(--bg-3)]' : 'border-transparent bg-transparent hover:bg-[var(--bg-3)]'}`}
@@ -746,8 +737,8 @@ function SkillDetailPanel({
             ))}
           </div>
           <div className="flex gap-1">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1 px-1.5 py-[3px] text-xs"
+            <Input
+              className="flex-1 px-1.5 py-[3px] text-xs"
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
               placeholder="Add tag..."

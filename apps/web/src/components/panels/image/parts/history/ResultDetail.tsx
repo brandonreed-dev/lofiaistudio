@@ -3,6 +3,7 @@ import { Download, RotateCcw, X, Tag as TagIcon } from 'lucide-react';
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
 import { downloadImage } from '../../hooks/useImageDownloads';
 import { StarButton } from '../shared/StarButton';
+import { Input } from '@/components/ui/input';
 
 /** Detail sidebar for the selected history image. Owns the tag input state. */
 export function ResultDetail({ onLoadImageConfig }: { onLoadImageConfig: (image: GeneratedImage) => void }) {
@@ -86,8 +87,8 @@ export function ResultDetail({ onLoadImageConfig }: { onLoadImageConfig: (image:
             ))}
           </div>
           <div className="flex gap-1">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+            <Input
+              className="flex-1"
               placeholder="Add tag..."
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}

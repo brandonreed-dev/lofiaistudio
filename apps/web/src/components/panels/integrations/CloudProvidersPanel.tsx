@@ -5,6 +5,7 @@ import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { KeyRound, CheckCircle, XCircle, RefreshCw, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ApiError, api } from '@/lib/api';
+import { Input } from '@/components/ui/input';
 
 export function CloudProvidersPanel() {
   const { openDrawer, pushToast } = useOrchestrationStore();
@@ -205,8 +206,8 @@ export function CloudProvidersPanel() {
                         <div>
                           <label className="mb-1 block text-[11px] text-[var(--text-2)]">API Key</label>
                           <div className="flex gap-1">
-                            <input
-                              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1 font-mono"
+                            <Input
+                              className="flex-1 font-mono"
                               type={showKey ? 'text' : 'password'}
                               placeholder="sk-..."
                               value={apiKeyInput}
@@ -223,8 +224,8 @@ export function CloudProvidersPanel() {
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-[var(--text-2)]">Base URL (optional)</label>
-                          <input
-                            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1 font-mono"
+                          <Input
+                            className="flex-1 font-mono"
                             type="text"
                             placeholder={`https://api.${id}.com/v1`}
                             value={baseUrlInput}

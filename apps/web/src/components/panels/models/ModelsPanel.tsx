@@ -16,6 +16,7 @@ import {
 } from '@/lib/queries/downloads';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { CatalogFile, CatalogModel, Model, ModelDownloadJob, Modality } from '@lofiaistudio/shared';
+import { Select } from '@/components/ui/input';
 
 type PanelTab = 'installed' | 'catalog' | 'downloads';
 
@@ -228,39 +229,27 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-[120px] flex-1"
             />
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]"
-              value={modalityFilter}
-              onChange={(e) => setModalityFilter(e.target.value)}
-            >
+            <Select className="w-[100px]" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
               {modalities.map((m) => (
                 <option key={m} value={m}>
                   {m === 'all' ? 'All' : m}
                 </option>
               ))}
-            </select>
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[120px]"
-              value={runtimeFilter}
-              onChange={(e) => setRuntimeFilter(e.target.value)}
-            >
+            </Select>
+            <Select className="w-[120px]" value={runtimeFilter} onChange={(e) => setRuntimeFilter(e.target.value)}>
               {runtimes.map((r) => (
                 <option key={r} value={r}>
                   {r === 'all' ? 'All runtimes' : r}
                 </option>
               ))}
-            </select>
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[100px]"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
+            </Select>
+            <Select className="w-[100px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">All status</option>
               <option value="loaded">Loaded</option>
               <option value="loading">Loading</option>
               <option value="unloaded">Unloaded</option>
               <option value="error">Error</option>
-            </select>
+            </Select>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-3">
             {filtered.map((model) => (
@@ -545,8 +534,8 @@ function CatalogTab() {
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
           className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors min-w-40 flex-1"
         />
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[110px]"
+        <Select
+          className="w-[110px]"
           value={modality}
           onChange={(e) => setModality(e.target.value as 'all' | Modality)}
         >
@@ -555,7 +544,7 @@ function CatalogTab() {
           <option value="image">Image</option>
           <option value="audio">Audio</option>
           <option value="video">Video</option>
-        </select>
+        </Select>
         <button
           className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           onClick={handleSearch}

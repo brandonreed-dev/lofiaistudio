@@ -190,8 +190,8 @@ export function QuickDrawer() {
                     <span>
                       Endpoint URL (use {'{param}'} for template slots filled from Run defaults + workflow node input)
                     </span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-xs"
+                    <Input
+                      className="font-mono text-xs"
                       name="endpoint"
                       defaultValue={skillEntity?.endpoint ?? ''}
                       placeholder="https://api.example.com/{id}"

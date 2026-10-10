@@ -1,6 +1,7 @@
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Download, Globe, Play, Upload, Workflow } from 'lucide-react';
 import { workflowCategory } from './workflowHelpers';
+import { Select } from '@/components/ui/input';
 
 type MarketplaceWorkflow = { id: string; name: string; category: string; description: string; nodeCount: number };
 
@@ -147,15 +148,11 @@ export function AllWorkflowsList({
           <Workflow size={14} />
           Installed workflows
         </div>
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[190px]"
-          value={categoryFilter}
-          onChange={(e) => onCategoryChange(e.target.value)}
-        >
+        <Select className="w-[190px]" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)}>
           {categories.map((category) => (
             <option key={category}>{category}</option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="flex flex-col">
         {workflows.map((wf) => (

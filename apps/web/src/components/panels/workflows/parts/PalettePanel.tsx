@@ -3,6 +3,7 @@ import { useCollection } from '@/lib/queries/collections';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Play, Cpu, Wrench, GitBranch, Bell, Layers, Users, Workflow } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Select } from '@/components/ui/input';
 
 interface CategoryButtonDef {
   label: string;
@@ -132,17 +133,13 @@ export function PalettePanel({
         </div>
       </div>
       <div className="p-2" ref={dropdownRef}>
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2"
-          value={selectedId}
-          onChange={(e) => onSelect(e.target.value)}
-        >
+        <Select className="mb-2" value={selectedId} onChange={(e) => onSelect(e.target.value)}>
           {workflows.map((w) => (
             <option key={w.id} value={w.id}>
               {w.name}
             </option>
           ))}
-        </select>
+        </Select>
 
         {categoryButtons.map((btn) => (
           <div key={btn.label} className="relative mb-1">

@@ -2,6 +2,7 @@ import type { Project } from '@lofiaistudio/shared';
 import { Layers } from 'lucide-react';
 import type React from 'react';
 import { PALETTE_ITEMS, PALETTE_CATEGORIES } from './projectShared';
+import { Select } from '@/components/ui/input';
 
 // ─── Palette Panel ──────────────────────────────────────────────────────────────
 
@@ -27,17 +28,13 @@ export function PalettePanel({
         </div>
       </div>
       <div className="p-2">
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors mb-2"
-          value={selectedId}
-          onChange={(e) => onSelect(e.target.value)}
-        >
+        <Select className="mb-2" value={selectedId} onChange={(e) => onSelect(e.target.value)}>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
-        </select>
+        </Select>
 
         {PALETTE_CATEGORIES.map((category) => {
           const items = PALETTE_ITEMS.filter((i) => i.category === category);

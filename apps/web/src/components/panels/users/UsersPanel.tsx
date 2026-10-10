@@ -6,6 +6,7 @@ import { Building2, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { User, Organization, OrganizationMember, OrganizationMemberRole } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { Input, Select } from '@/components/ui/input';
 
 type Tab = 'members' | 'workers' | 'settings';
 
@@ -451,36 +452,27 @@ export function UsersPanel() {
                   </div>
                   <div className="p-4">
                     <div className="mb-2.5 flex items-center gap-2">
-                      <input
-                        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                      <Input
                         placeholder="Search by name or email..."
                         value={filter}
                         onChange={(e) => setFilter(e.target.value)}
                       />
-                      <select
-                        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                        value={roleFilter}
-                        onChange={(e) => setRoleFilter(e.target.value)}
-                      >
+                      <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
                         <option value="all">All roles</option>
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
                             {r}
                           </option>
                         ))}
-                      </select>
-                      <select
-                        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                      >
+                      </Select>
+                      <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                         <option value="all">All statuses</option>
                         {STATUSES.map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </div>
 
                     {filtered.length === 0 ? (
@@ -571,8 +563,7 @@ export function UsersPanel() {
                 </button>
               </div>
               <div className="flex gap-2 p-4">
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                <Input
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                   placeholder="Organization name"
@@ -601,8 +592,7 @@ export function UsersPanel() {
               </div>
               <div className="p-4">
                 <div className="mb-3 flex gap-2">
-                  <input
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                  <Input
                     placeholder="Email of an existing user (or invite them)"
                     value={newMemberEmail}
                     onChange={(e) => setNewMemberEmail(e.target.value)}
@@ -610,8 +600,8 @@ export function UsersPanel() {
                       if (e.key === 'Enter') addMember();
                     }}
                   />
-                  <select
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors w-[140px]"
+                  <Select
+                    className="w-[140px]"
                     value={newMemberRole}
                     onChange={(e) => setNewMemberRole(e.target.value as OrganizationMemberRole)}
                   >
@@ -620,7 +610,7 @@ export function UsersPanel() {
                         {r}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <button
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
                     onClick={addMember}
@@ -659,8 +649,8 @@ export function UsersPanel() {
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            <select
-                              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors h-7 w-[110px] px-1.5 py-0.5 text-xs"
+                            <Select
+                              className="h-7 w-[110px] px-1.5 py-0.5 text-xs"
                               value={member.role}
                               onChange={(e) => updateMemberRole(member, e.target.value as OrganizationMemberRole)}
                             >
@@ -669,7 +659,7 @@ export function UsersPanel() {
                                   {r}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                             <button
                               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]"
                               onClick={() => removeMember(member)}
@@ -717,15 +707,13 @@ export function UsersPanel() {
               </div>
               <div className="flex flex-col gap-3 p-4">
                 <Field label="Name">
-                  <input
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                  <Input
                     value={orgSettings?.name ?? ''}
                     onChange={(e) => setOrgSettings((s) => (s ? { ...s, name: e.target.value } : s))}
                   />
                 </Field>
                 <Field label="Slug">
-                  <input
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                  <Input
                     value={orgSettings?.slug ?? ''}
                     onChange={(e) => setOrgSettings((s) => (s ? { ...s, slug: e.target.value } : s))}
                   />
@@ -812,31 +800,19 @@ function UserFormCard({
       </div>
       <div className="grid grid-cols-2 gap-3 p-4">
         <Field label="Name">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={editName}
-            onChange={(e) => onName(e.target.value)}
-          />
+          <Input value={editName} onChange={(e) => onName(e.target.value)} />
         </Field>
         <Field label="Email">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={editEmail}
-            onChange={(e) => onEmail(e.target.value)}
-          />
+          <Input value={editEmail} onChange={(e) => onEmail(e.target.value)} />
         </Field>
         <Field label="Role">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={editRole}
-            onChange={(e) => onRole(e.target.value as User['role'])}
-          >
+          <Select value={editRole} onChange={(e) => onRole(e.target.value as User['role'])}>
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="flex items-end gap-2">
           <button
@@ -893,8 +869,7 @@ function InviteCard({
       </div>
       <div className="grid grid-cols-[1fr_160px_auto] items-end gap-3 p-4">
         <Field label="Email">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={email}
             onChange={(e) => onEmail(e.target.value)}
             placeholder="teammate@example.com"
@@ -904,17 +879,13 @@ function InviteCard({
           />
         </Field>
         <Field label="Role">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={role}
-            onChange={(e) => onRole(e.target.value as User['role'])}
-          >
+          <Select value={role} onChange={(e) => onRole(e.target.value as User['role'])}>
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <button
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"

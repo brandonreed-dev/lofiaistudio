@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Clock, MoreHorizontal, Play, Plus } from 'lucide-react';
+import { Select } from '@/components/ui/input';
 
 type Tab = 'scheduled' | 'event' | 'manual' | 'history';
 type StatusFilter = 'all' | WorkflowRun['status'];
@@ -124,8 +125,8 @@ export function TasksPanel() {
                   {status}
                 </button>
               ))}
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors ml-auto text-xs"
+              <Select
+                className="ml-auto text-xs"
                 value={workflowFilter}
                 onChange={(e) => setWorkflowFilter(e.target.value)}
                 title="Filter by workflow"
@@ -136,7 +137,7 @@ export function TasksPanel() {
                     {id}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
