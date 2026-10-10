@@ -164,8 +164,8 @@ Axe assertions covered six suites when the tooling landed and 29 by the end of
 this stretch (`4a53d34`, `4c51ee5`, `32aba00`). Every suite that renders a
 component now has one, except `feedback.test.tsx`, which tests pure functions.
 
-That work found **eleven more real violations**, three of them `critical`, none of
-which the linter had ever reported:
+That work found **twelve more real violations** — nine `critical`, two `minor`,
+one `serious` — none of which the linter had ever reported:
 
 - **Markdown lists.** `MarkdownRenderer` emitted bare `<li>` elements with no
   `<ul>`/`<ol>`, so every list in a chat reply was invalid HTML *and* invisible as
@@ -186,7 +186,7 @@ which the linter had ever reported:
 
 The generalisable lesson is that the two halves of the tooling find *different*
 things, and this stretch made that concrete rather than theoretical. Every one of
-the eleven was invisible to `jsx-a11y` — including the eight placeholder-only
+the twelve was invisible to `jsx-a11y` — including the eight placeholder-only
 inputs, which axe itself tolerates and which only got fixed because the same shape
 was being corrected a few lines away.
 
