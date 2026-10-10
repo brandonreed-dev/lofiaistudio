@@ -83,8 +83,9 @@ export function WorkflowCategoriesView({
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3.5">
       {Array.from(categoryCounts.entries()).map(([category, count]) => (
-        <div
-          className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors cursor-pointer p-5"
+        <button
+          type="button"
+          className="cursor-pointer rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-5 text-left transition-colors"
           key={category}
           onClick={() => onSelect(category)}
         >
@@ -97,7 +98,7 @@ export function WorkflowCategoriesView({
           <div className="mt-2 text-xs text-[var(--text-2)]">
             {count} workflow{count !== 1 ? 's' : ''} installed
           </div>
-        </div>
+        </button>
       ))}
       {categoryCounts.size === 0 && (
         <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">

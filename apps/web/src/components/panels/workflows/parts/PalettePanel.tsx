@@ -159,9 +159,10 @@ export function PalettePanel({
             {openDropdown === btn.label && (
               <div className="absolute left-0 right-0 top-full z-[100] max-h-[200px] overflow-y-auto rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] shadow-[0_8px_24px_rgba(0,0,0,0.3)]">
                 {btn.items.map((item) => (
-                  <div
+                  <button
+                    type="button"
                     key={item.type + item.label}
-                    className="flex cursor-pointer items-center gap-3 rounded-none border-none px-2.5 py-1.5 text-xs"
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-none border-none px-2.5 py-1.5 text-left text-xs"
                     onClick={() => handleSelectItem(item)}
                   >
                     <div
@@ -173,7 +174,7 @@ export function PalettePanel({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 text-xs font-semibold">{item.label}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

@@ -66,46 +66,49 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
           return (
             <div
               key={account.id}
-              onClick={() => setSelectedAccount(account.id)}
-              title={statusMeta.title}
               data-tone={statusMeta.tone}
-              className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full${selectedAccountId === account.id ? ' bg-[var(--bg-2)]' : ''}`}
+              className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 w-full${selectedAccountId === account.id ? ' bg-[var(--bg-2)]' : ''}`}
             >
-              <span className="h-2 w-2 rounded-full shrink-0" style={{ background: statusMeta.dotColor }} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                  {account.label || account.email}
-                  {unread > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
-                      {unread}
-                    </span>
-                  )}
-                  {watch?.phase === 'watching' && (
-                    <span
-                      className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-[5px] text-[9px] font-semibold text-[var(--green)]"
-                      data-testid="watch-live"
-                      title={`Live: watching ${watch.mailbox ?? 'INBOX'}${watch.lastMailAt ? ` — last mail ${new Date(watch.lastMailAt).toLocaleTimeString()}` : ''}`}
-                    >
-                      Live
-                    </span>
-                  )}
-                  {watch?.phase === 'retrying' && (
-                    <span
-                      className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-[5px] text-[9px] font-semibold text-[var(--amber)]"
-                      data-testid="watch-retrying"
-                      title={`Live updates reconnecting (attempt ${watch.attempts})${watch.lastError ? `: ${watch.lastError}` : ''}`}
-                    >
-                      Reconnecting
-                    </span>
-                  )}
-                </div>
-                {statusMeta.detail && <div className="text-[10px] text-[var(--text-3)]">{statusMeta.detail}</div>}
-              </div>
+              {/* The row carries sync/edit/remove, so the primary action wraps the status + text. */}
               <button
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void syncAccount(account.id);
-                }}
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                onClick={() => setSelectedAccount(account.id)}
+                title={statusMeta.title}
+              >
+                <span className="h-2 w-2 rounded-full shrink-0" style={{ background: statusMeta.dotColor }} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                    {account.label || account.email}
+                    {unread > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
+                        {unread}
+                      </span>
+                    )}
+                    {watch?.phase === 'watching' && (
+                      <span
+                        className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-[5px] text-[9px] font-semibold text-[var(--green)]"
+                        data-testid="watch-live"
+                        title={`Live: watching ${watch.mailbox ?? 'INBOX'}${watch.lastMailAt ? ` — last mail ${new Date(watch.lastMailAt).toLocaleTimeString()}` : ''}`}
+                      >
+                        Live
+                      </span>
+                    )}
+                    {watch?.phase === 'retrying' && (
+                      <span
+                        className="inline-flex h-3.5 items-center gap-1.5 rounded-full border border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] px-[5px] text-[9px] font-semibold text-[var(--amber)]"
+                        data-testid="watch-retrying"
+                        title={`Live updates reconnecting (attempt ${watch.attempts})${watch.lastError ? `: ${watch.lastError}` : ''}`}
+                      >
+                        Reconnecting
+                      </span>
+                    )}
+                  </div>
+                  {statusMeta.detail && <div className="text-[10px] text-[var(--text-3)]">{statusMeta.detail}</div>}
+                </div>
+              </button>
+              <button
+                onClick={() => void syncAccount(account.id)}
                 disabled={status?.syncing}
                 className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title="Sync"
@@ -113,20 +116,14 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
                 <RefreshCw size={10} className={status?.syncing ? 'spin' : ''} />
               </button>
               <button
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onEditAccount(account);
-                }}
+                onClick={() => onEditAccount(account)}
                 className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title={account.status === 'needs_auth' ? 'Sign in again' : 'Edit account'}
               >
                 <Pencil size={10} />
               </button>
               <button
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDeleteAccount(account);
-                }}
+                onClick={() => onDeleteAccount(account)}
                 className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 title="Remove"
               >

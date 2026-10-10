@@ -72,9 +72,10 @@ export function ProjectGraphEditor(props: ProjectGraphEditorProps) {
                       {cat}
                     </div>
                     {items.map((item) => (
-                      <div
+                      <button
                         key={item.type}
-                        className="flex cursor-pointer items-center gap-3 px-2.5 py-[5px] text-xs"
+                        type="button"
+                        className="flex w-full cursor-pointer items-center gap-3 px-2.5 py-[5px] text-left text-xs"
                         onClick={() => handleAddNode(item.type, item.label)}
                       >
                         <span
@@ -84,7 +85,7 @@ export function ProjectGraphEditor(props: ProjectGraphEditorProps) {
                           {item.icon}
                         </span>
                         {item.label}
-                      </div>
+                      </button>
                     ))}
                   </div>
                 );
@@ -153,18 +154,20 @@ export function ProjectGraphEditor(props: ProjectGraphEditorProps) {
           className="fixed z-[1000] min-w-[160px] overflow-hidden rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
           style={{ left: contextMenu.x, top: contextMenu.y }}
         >
-          <div
-            className="flex cursor-pointer items-center gap-3 px-3 py-2 text-xs"
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-xs"
             onClick={handleContextMenuDuplicate}
           >
             <Users size={13} className="mr-2" /> Duplicate (Ctrl+D)
-          </div>
-          <div
-            className="flex cursor-pointer items-center gap-3 px-3 py-2 text-xs text-[var(--red)]"
+          </button>
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center gap-3 px-3 py-2 text-left text-xs text-[var(--red)]"
             onClick={handleContextMenuDelete}
           >
             <Trash2 size={13} className="mr-2" /> Delete
-          </div>
+          </button>
         </div>
       )}
     </div>

@@ -258,8 +258,8 @@ function AgentCard({
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors cursor-pointer">
-      <div className="flex items-start gap-3.5 p-4" onClick={onEdit}>
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+      <div className="flex items-start gap-3.5 p-4">
         {agent.avatarImageUrl ? (
           <img
             src={agent.avatarImageUrl}
@@ -276,36 +276,42 @@ function AgentCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <strong className="text-sm">{agent.name}</strong>
-            <span
-              className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${statusChip}`}
-            >
-              <span
-                className={`inline-block h-[7px] w-[7px] rounded-full bg-current${agent.status === 'active' ? ' animate-[orch-pulse_1.6s_ease-in-out_infinite] shadow-[0_0_8px_currentColor]' : ''}`}
-              />
-              {agent.status}
-            </span>
+            {/* The card carries its own star and tag controls, so the primary action wraps the text. */}
             <button
-              className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] ml-auto"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleStar();
-              }}
+              type="button"
+              className="flex cursor-pointer flex-wrap items-center gap-2 text-left"
+              onClick={onEdit}
+            >
+              <strong className="text-sm">{agent.name}</strong>
+              <span
+                className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${statusChip}`}
+              >
+                <span
+                  className={`inline-block h-[7px] w-[7px] rounded-full bg-current${agent.status === 'active' ? ' animate-[orch-pulse_1.6s_ease-in-out_infinite] shadow-[0_0_8px_currentColor]' : ''}`}
+                />
+                {agent.status}
+              </span>
+            </button>
+            <button
+              className="relative ml-auto flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+              onClick={() => onToggleStar()}
             >
               <Star size={12} fill={isStarred ? 'currentColor' : 'none'} />
             </button>
           </div>
-          <div className="mt-0.5 text-[12.5px] text-[var(--text-2)]">{agent.role}</div>
-          <div className="mt-2.5 text-[12.5px] leading-[1.45] text-[var(--text-1)]">
-            {agent.systemPrompt ?? 'No system prompt configured.'}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3.5 text-[11.5px] text-[var(--text-2)]">
-            <span className="inline-flex items-center gap-1">
-              <Cpu size={11} /> {agent.model}
-            </span>
-            <span>{skillNames.length > 0 ? skillNames.join(', ') : 'No skills'}</span>
-            <span>{agent.runCount.toLocaleString()} runs</span>
-          </div>
+          <button type="button" className="block w-full cursor-pointer text-left" onClick={onEdit}>
+            <div className="mt-0.5 text-[12.5px] text-[var(--text-2)]">{agent.role}</div>
+            <div className="mt-2.5 text-[12.5px] leading-[1.45] text-[var(--text-1)]">
+              {agent.systemPrompt ?? 'No system prompt configured.'}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3.5 text-[11.5px] text-[var(--text-2)]">
+              <span className="inline-flex items-center gap-1">
+                <Cpu size={11} /> {agent.model}
+              </span>
+              <span>{skillNames.length > 0 ? skillNames.join(', ') : 'No skills'}</span>
+              <span>{agent.runCount.toLocaleString()} runs</span>
+            </div>
+          </button>
           {/* Tags */}
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1">
@@ -317,10 +323,7 @@ function AgentCard({
                   {tag}
                   <button
                     className="cursor-pointer border-none bg-transparent p-0 text-[10px] leading-none text-inherit"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveTag(tag);
-                    }}
+                    onClick={() => onRemoveTag(tag)}
                   >
                     ×
                   </button>
@@ -405,10 +408,7 @@ function AgentCard({
             <TagIcon size={12} />
           </button>
           {showTagInput && (
-            <div
-              className="absolute bottom-full right-0 z-10 mb-1 flex gap-1 rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.2)]"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="absolute bottom-full right-0 z-10 mb-1 flex gap-1 rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1.5 shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
               <Input
                 className="w-[120px] px-1.5 py-[3px] text-xs"
                 value={tagInput}

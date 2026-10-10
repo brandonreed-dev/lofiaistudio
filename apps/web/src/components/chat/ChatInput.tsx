@@ -185,14 +185,28 @@ export function ChatInput({
     [value, onChange, onVoiceTranscription],
   );
 
+  // The mention/command popovers are listboxes owned by the textarea: focus stays
+  // in the textarea and the arrow keys move `aria-activedescendant` over the rows.
+  const filteredAgents = filterAgents(agents, mentionQuery);
+  const mentionOpen = showMentions && filteredAgents.length > 0;
+  const commandOpen = showCommands && commands.length > 0;
+  const activeAgent = filteredAgents[Math.min(mentionIndex, filteredAgents.length - 1)];
+  const activeCommand = commands[Math.min(mentionIndex, commands.length - 1)];
+  const activeDescendant = mentionOpen
+    ? `mention-option-${activeAgent?.id}`
+    : commandOpen
+      ? `command-option-${activeCommand?.id}`
+      : undefined;
+
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative p-3.5">
       {/* Mention popover */}
-      {showMentions && filterAgents(agents, mentionQuery).length > 0 && (
-        <Popover>
-          {filterAgents(agents, mentionQuery).map((agent, i) => (
+      {mentionOpen && (
+        <Popover id="mention-listbox">
+          {filteredAgents.map((agent, i) => (
             <PopoverItem
               key={agent.id}
+              id={`mention-option-${agent.id}`}
               selected={i === mentionIndex}
               onHover={() => setMentionIndex(i)}
               onClick={() => selectAgent(agent)}
@@ -219,11 +233,12 @@ export function ChatInput({
       )}
 
       {/* Command popover */}
-      {showCommands && (
-        <Popover>
+      {commandOpen && (
+        <Popover id="command-listbox">
           {commands.map((cmd, i) => (
             <PopoverItem
               key={cmd.id}
+              id={`command-option-${cmd.id}`}
               selected={i === mentionIndex}
               onHover={() => setMentionIndex(i)}
               onClick={() => selectCommand(cmd)}
@@ -247,6 +262,8 @@ export function ChatInput({
           // accessible name. Without this axe's `label` rule fails: a placeholder
           // alone is not an accessible name.
           aria-label={placeholder}
+          aria-activedescendant={activeDescendant}
+          aria-controls={mentionOpen ? 'mention-listbox' : commandOpen ? 'command-listbox' : undefined}
           className="max-h-[200px] flex-1"
           rows={1}
           disabled={disabled || isGenerating}

@@ -24,23 +24,26 @@ function EntryRow({
   const Icon = entry.type === 'dir' ? (entry.name === cwd ? FolderOpen : Folder) : FileText;
   return (
     <div
-      className="flex cursor-pointer items-center gap-1.5 py-1 pl-6 pr-2 text-[13px]"
-      onClick={() => (entry.type === 'dir' ? onDir() : onFile())}
+      className="flex items-center gap-1.5 py-1 pl-6 pr-2 text-[13px]"
       onDoubleClick={entry.type === 'dir' ? onDir : undefined}
       title={entry.path}
     >
-      <Icon size={13} style={{ color: entry.type === 'dir' ? 'var(--amber)' : 'var(--text-2)' }} />
-      <span className="min-w-0 flex-1 truncate">{entry.name}</span>
-      {entry.type === 'file' && entry.size != null && (
-        <span className="text-[10px] text-[var(--text-3)]">{formatBytes(entry.size)}</span>
-      )}
+      {/* Files also get an explicit open control, so the row itself is a button. */}
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+        onClick={() => (entry.type === 'dir' ? onDir() : onFile())}
+      >
+        <Icon size={13} style={{ color: entry.type === 'dir' ? 'var(--amber)' : 'var(--text-2)' }} />
+        <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+        {entry.type === 'file' && entry.size != null && (
+          <span className="text-[10px] text-[var(--text-3)]">{formatBytes(entry.size)}</span>
+        )}
+      </button>
       {entry.type === 'file' && (
         <button
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-          onClick={(e) => {
-            e.stopPropagation();
-            onFile();
-          }}
+          onClick={() => onFile()}
           title="Open"
         >
           <FileText size={11} />
@@ -237,14 +240,15 @@ export function CodePanel() {
                 <span className="text-[11px] text-[var(--text-3)]">{cwd || '/'}</span>
               </div>
               <div className="flex-1 overflow-auto p-0">
-                <div
-                  className="flex cursor-pointer items-center gap-1.5 py-1 pl-6 pr-2 text-[13px]"
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-1.5 py-1 pl-6 pr-2 text-left text-[13px]"
                   onClick={() => void setWorkspace('')}
                   title="workspace"
                 >
                   <FolderOpen size={13} className="text-[var(--amber)]" />
                   <span className="min-w-0 flex-1 truncate">workspace</span>
-                </div>
+                </button>
                 {entries.length === 0 ? (
                   <div className="px-2 py-4 text-xs text-[var(--text-3)]">No files</div>
                 ) : (

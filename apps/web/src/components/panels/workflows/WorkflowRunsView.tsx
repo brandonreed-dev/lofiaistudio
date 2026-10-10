@@ -31,8 +31,9 @@ export function RunListWithPolling() {
             </div>
           )}
           {workflowRuns.map((run) => (
-            <div
-              className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
               key={run.id}
               onClick={() => setSelectedRun(selectedRun?.id === run.id ? null : run)}
             >
@@ -53,7 +54,7 @@ export function RunListWithPolling() {
                 </div>
               </div>
               <div className="shrink-0 text-xs text-[var(--text-2)]">{new Date(run.startedAt).toLocaleString()}</div>
-            </div>
+            </button>
           ))}
         </div>
       </div>

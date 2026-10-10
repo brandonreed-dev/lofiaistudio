@@ -253,8 +253,9 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2.5 p-3">
             {filtered.map((model) => (
-              <div
-                className={`flex flex-col gap-2.5 rounded-[10px] border bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)] cursor-pointer ${selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
+              <button
+                type="button"
+                className={`flex w-full cursor-pointer flex-col gap-2.5 rounded-[10px] border bg-[var(--bg-1)] p-3.5 text-left transition-colors hover:border-[var(--accent)] ${selectedModel?.id === model.id && selectedModel?.runtime === model.runtime ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
                 key={`${model.runtime}:${model.id}`}
                 onClick={() => handleSelectModel(model)}
               >
@@ -282,7 +283,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
                   </span>
                   <span className="text-[11px] text-[var(--text-3)]">{model.id}</span>
                 </div>
-              </div>
+              </button>
             ))}
             {filtered.length === 0 && (
               <div className="col-span-full">

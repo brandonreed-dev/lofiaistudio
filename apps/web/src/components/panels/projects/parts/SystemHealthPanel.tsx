@@ -52,13 +52,16 @@ export function SystemHealthPanel() {
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
-      <div
-        className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5 cursor-pointer"
-        onClick={() => setExpanded(!expanded)}
-      >
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+        {/* The heading toggles the panel; the refresh control beside it must not. */}
+        <button
+          type="button"
+          className="flex cursor-pointer items-center gap-2 text-left text-sm font-semibold [&_svg]:text-[var(--text-2)]"
+          onClick={() => setExpanded(!expanded)}
+          aria-expanded={expanded}
+        >
           <Activity size={14} /> System Health
-        </div>
+        </button>
         <div className="flex items-center gap-1.5">
           <span className="text-[11px] text-[var(--text-3)]">
             {loading ? '...' : `${connected}/${runtimes.length}`}
@@ -66,10 +69,7 @@ export function SystemHealthPanel() {
           <button
             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-xs"
             title="Refresh"
-            onClick={(e) => {
-              e.stopPropagation();
-              fetchStatus();
-            }}
+            onClick={() => fetchStatus()}
           >
             &#x21bb;
           </button>

@@ -55,10 +55,11 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
             const meta = resolveProviderMeta(account?.provider ?? message.provider);
             const tags = messageTags(message);
             return (
-              <div
+              <button
                 key={message.id}
+                type="button"
                 onClick={() => onSelect(message)}
-                className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${selectedMessageId === message.id ? ' bg-[var(--bg-2)]' : ''}${!message.read ? ' font-semibold' : ''}`}
+                className={`flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0${selectedMessageId === message.id ? ' bg-[var(--bg-2)]' : ''}${!message.read ? ' font-semibold' : ''}`}
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
                   <span
@@ -91,7 +92,7 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
                     </div>
                   )}
                 </div>
-              </div>
+              </button>
             );
           })
         )}

@@ -135,10 +135,11 @@ export function ProjectsPanel() {
           { key: 'paused', label: `Paused (${projectStats.paused})`, cls: 'amber' },
           { key: 'archived', label: `Archived (${projectStats.archived})` },
         ].map((chip) => (
-          <span
+          <button
             key={chip.key}
-            className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${projectStatusFilter === chip.key ? 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]' : chip.cls === 'green' ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : chip.cls === 'amber' ? 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}
-            style={{ cursor: 'pointer', opacity: projectStatusFilter === chip.key || chip.key === 'all' ? 1 : 0.6 }}
+            type="button"
+            className={`inline-flex cursor-pointer items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${projectStatusFilter === chip.key ? 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]' : chip.cls === 'green' ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : chip.cls === 'amber' ? 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}
+            style={{ opacity: projectStatusFilter === chip.key || chip.key === 'all' ? 1 : 0.6 }}
             onClick={() => setProjectStatusFilter(chip.key)}
           >
             {chip.key !== 'all' && chip.key === 'active' ? (
@@ -149,7 +150,7 @@ export function ProjectsPanel() {
               <Archive size={10} />
             ) : null}{' '}
             {chip.label}
-          </span>
+          </button>
         ))}
       </div>
       <div className="flex items-center gap-2 px-4 py-2">
@@ -212,17 +213,13 @@ export function ProjectsPanel() {
                   key={project.id}
                   className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors relative"
                 >
-                  <div className="cursor-pointer p-4" onClick={() => openProjectEditor(project.id)}>
+                  <div className="p-4">
                     <div className="mb-2 flex items-start justify-between">
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
                           checked={selectedProjectIds.has(project.id)}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            toggleProjectSelection(project.id);
-                          }}
-                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => toggleProjectSelection(project.id)}
                         />
                         <Package size={20} className="text-[var(--accent)]" />
                       </div>
@@ -232,31 +229,38 @@ export function ProjectsPanel() {
                         {project.status}
                       </span>
                     </div>
-                    <div className="mb-1 text-sm font-semibold">
-                      {project.name}
-                      {project.id === 'project-lofiaistudio' && (
-                        <span className="ml-1.5 inline-block rounded bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] px-1.5 py-px align-middle text-[9px] font-bold uppercase tracking-[0.5px] text-white">
-                          Reference
+                    {/* The checkbox above stays its own control; the rest of the card opens the editor. */}
+                    <button
+                      type="button"
+                      className="block w-full cursor-pointer text-left"
+                      onClick={() => openProjectEditor(project.id)}
+                    >
+                      <div className="mb-1 text-sm font-semibold">
+                        {project.name}
+                        {project.id === 'project-lofiaistudio' && (
+                          <span className="ml-1.5 inline-block rounded bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] px-1.5 py-px align-middle text-[9px] font-bold uppercase tracking-[0.5px] text-white">
+                            Reference
+                          </span>
+                        )}
+                      </div>
+                      <div className="mb-2 text-[12.5px] leading-[1.35] text-[var(--text-2)]">
+                        {project.description || 'No description.'}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] text-[10.5px]">
+                          {project.environment}
                         </span>
-                      )}
-                    </div>
-                    <div className="mb-2 text-[12.5px] leading-[1.35] text-[var(--text-2)]">
-                      {project.description || 'No description.'}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] text-[10.5px]">
-                        {project.environment}
-                      </span>
-                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
-                        {nodeCount} nodes
-                      </span>
-                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
-                        {envCount} env{envCount !== 1 ? 's' : ''}
-                      </span>
-                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
-                        {(project.members ?? []).length} member{(project.members ?? []).length !== 1 ? 's' : ''}
-                      </span>
-                    </div>
+                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
+                          {nodeCount} nodes
+                        </span>
+                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
+                          {envCount} env{envCount !== 1 ? 's' : ''}
+                        </span>
+                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold text-[10.5px]">
+                          {(project.members ?? []).length} member{(project.members ?? []).length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                    </button>
                   </div>
                   <div className="mt-1 flex gap-1 border-t border-[var(--border-c)] px-4 pb-3 pt-2">
                     <button
@@ -297,46 +301,52 @@ export function ProjectsPanel() {
               return (
                 <div
                   key={project.id}
-                  className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer"
-                  onClick={() => openProjectEditor(project.id)}
+                  className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]"
                 >
-                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={selectedProjectIds.has(project.id)}
                       onChange={() => toggleProjectSelection(project.id)}
                     />
                   </div>
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                    <Package />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      {project.name}
-                      {project.id === 'project-lofiaistudio' && (
-                        <span className="ml-1.5 inline-block rounded bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] px-1.5 py-px align-middle text-[9px] font-bold uppercase tracking-[0.5px] text-white">
-                          Reference
+                  {/* The row carries a checkbox and its own actions, so the primary action wraps icon + text. */}
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                    onClick={() => openProjectEditor(project.id)}
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
+                      <Package />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                        {project.name}
+                        {project.id === 'project-lofiaistudio' && (
+                          <span className="ml-1.5 inline-block rounded bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] px-1.5 py-px align-middle text-[9px] font-bold uppercase tracking-[0.5px] text-white">
+                            Reference
+                          </span>
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${project.status === 'active' ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : project.status === 'paused' ? 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'} ml-2`}
+                        >
+                          {project.status}
                         </span>
-                      )}
-                      <span
-                        className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${project.status === 'active' ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : project.status === 'paused' ? 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'} ml-2`}
-                      >
-                        {project.status}
-                      </span>
-                      <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] ml-1.5">
-                        {project.environment}
-                      </span>
+                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] ml-1.5">
+                          {project.environment}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                        {project.description}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                        {nodeCount} node{nodeCount !== 1 ? 's' : ''} · {envCount} environment{envCount !== 1 ? 's' : ''}{' '}
+                        · {(project.members ?? []).length} member{(project.members ?? []).length !== 1 ? 's' : ''} ·
+                        retention {project.retentionDays}d
+                      </div>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {project.description}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {nodeCount} node{nodeCount !== 1 ? 's' : ''} · {envCount} environment{envCount !== 1 ? 's' : ''} ·{' '}
-                      {(project.members ?? []).length} member{(project.members ?? []).length !== 1 ? 's' : ''} ·
-                      retention {project.retentionDays}d
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
                       onClick={() => openProjectEditor(project.id)}

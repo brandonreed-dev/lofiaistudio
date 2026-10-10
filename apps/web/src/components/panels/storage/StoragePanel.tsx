@@ -472,55 +472,59 @@ export function StoragePanel() {
                   {filteredFiles.map((file) => (
                     <div
                       key={file.path}
-                      className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer${selectedFile?.path === file.path ? ' bg-[var(--bg-2)]' : ''}`}
-                      onClick={() => (file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file))}
+                      className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]${selectedFile?.path === file.path ? ' bg-[var(--bg-2)]' : ''}`}
                     >
                       <input
                         type="checkbox"
                         checked={selectedPaths.has(file.path)}
                         onChange={() => toggleSelect(file.path)}
-                        onClick={(e) => e.stopPropagation()}
                         className="ml-1"
                         aria-label={`Select ${file.name}`}
                       />
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                        {file.type === 'directory' ? (
-                          <Folder size={16} className="text-[var(--accent-2)]" />
-                        ) : (
-                          getFileIcon(file.mimeCategory)
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-[13px] font-semibold">
-                          {file.name}
-                          {file.type === 'directory' && (
-                            <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)] ml-1.5">
-                              dir
-                            </span>
+                      {/* The row carries a checkbox and its own actions, so the primary action wraps the content. */}
+                      <button
+                        type="button"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                        onClick={() =>
+                          file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file)
+                        }
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
+                          {file.type === 'directory' ? (
+                            <Folder size={16} className="text-[var(--accent-2)]" />
+                          ) : (
+                            getFileIcon(file.mimeCategory)
                           )}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                          {file.type === 'file' && (
-                            <>
-                              <span>
-                                {file.extension.toUpperCase()} &middot; {formatFileSize(file.size)}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-[13px] font-semibold">
+                            {file.name}
+                            {file.type === 'directory' && (
+                              <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[10px] text-[var(--text-1)] ml-1.5">
+                                dir
                               </span>
-                            </>
-                          )}
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                            {file.type === 'file' && (
+                              <>
+                                <span>
+                                  {file.extension.toUpperCase()} &middot; {formatFileSize(file.size)}
+                                </span>
+                              </>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <div className="shrink-0 whitespace-nowrap text-[11px] text-[var(--text-2)]">
-                        {formatDate(file.modifiedAt)}
-                      </div>
+                        <div className="shrink-0 whitespace-nowrap text-[11px] text-[var(--text-2)]">
+                          {formatDate(file.modifiedAt)}
+                        </div>
+                      </button>
                       {file.type === 'file' && (
                         <div className="flex gap-0.5 ml-2">
                           <button
                             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                             title="Download"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDownload(file);
-                            }}
+                            onClick={() => handleDownload(file)}
                           >
                             <Download size={12} />
                           </button>
@@ -528,10 +532,7 @@ export function StoragePanel() {
                             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] text-[var(--red)]"
                             title="Delete"
 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfirmDelete(file.path);
-                            }}
+                            onClick={() => setConfirmDelete(file.path)}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -548,42 +549,50 @@ export function StoragePanel() {
                   {filteredFiles.map((file) => (
                     <div
                       key={file.path}
-                      className={`rounded-[8px] border bg-[var(--bg-3)] cursor-pointer overflow-hidden transition-[border-color] ${selectedFile?.path === file.path ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
-                      onClick={() => (file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file))}
+                      className={`rounded-[8px] border bg-[var(--bg-3)] overflow-hidden transition-[border-color] ${selectedFile?.path === file.path ? 'border-[var(--accent)]' : 'border-[var(--border-c)]'}`}
                     >
-                      {file.type === 'directory' ? (
-                        <div className="flex items-center justify-center h-[100px] bg-[var(--bg-2)]">
-                          <Folder size={36} className="text-[var(--accent-2)] opacity-60" />
-                        </div>
-                      ) : file.mimeCategory === 'image' ? (
-                        <div className="h-[100px] bg-[var(--bg-2)] relative">
-                          <img
-                            src={getFileUrl(file)}
-                            alt={file.name}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              (e.currentTarget.parentElement!.querySelector('.fallback') as HTMLElement).style.display =
-                                'flex';
-                            }}
-                          />
-                          <div className="fallback hidden items-center justify-center h-full bg-[var(--bg-2)]">
-                            {getFileIconLarge('image')}
+                      {/* The caption below carries a checkbox, so the primary action wraps the preview. */}
+                      <button
+                        type="button"
+                        className="block w-full cursor-pointer text-left"
+                        onClick={() =>
+                          file.type === 'directory' ? navigateToDir(file.relativePath) : selectFile(file)
+                        }
+                      >
+                        {file.type === 'directory' ? (
+                          <div className="flex items-center justify-center h-[100px] bg-[var(--bg-2)]">
+                            <Folder size={36} className="text-[var(--accent-2)] opacity-60" />
                           </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center h-[100px] bg-[var(--bg-2)]">
-                          {getFileIconLarge(file.mimeCategory)}
-                        </div>
-                      )}
+                        ) : file.mimeCategory === 'image' ? (
+                          <div className="h-[100px] bg-[var(--bg-2)] relative">
+                            <img
+                              src={getFileUrl(file)}
+                              alt={file.name}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                (
+                                  e.currentTarget.parentElement!.querySelector('.fallback') as HTMLElement
+                                ).style.display = 'flex';
+                              }}
+                            />
+                            <div className="fallback hidden items-center justify-center h-full bg-[var(--bg-2)]">
+                              {getFileIconLarge('image')}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-center h-[100px] bg-[var(--bg-2)]">
+                            {getFileIconLarge(file.mimeCategory)}
+                          </div>
+                        )}
+                      </button>
                       <div className="px-2 py-1.5">
                         <div className="flex items-center gap-1">
                           <input
                             type="checkbox"
                             checked={selectedPaths.has(file.path)}
                             onChange={() => toggleSelect(file.path)}
-                            onClick={(e) => e.stopPropagation()}
                             aria-label={`Select ${file.name}`}
                           />
                           <div className="truncate text-[12px] font-medium text-[var(--text-1)]">{file.name}</div>
