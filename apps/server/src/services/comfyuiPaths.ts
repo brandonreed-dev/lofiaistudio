@@ -18,7 +18,7 @@ const COMFYUI_ROOT_CANDIDATES = [
   join(homedir(), 'Documents', 'ComfyUI'),
   join(homedir(), 'ComfyUI'),
   join(homedir(), 'AppData', 'Local', 'ComfyUI'),
-];
+] as const;
 
 /** An env override wins (some users run portable/custom installs). */
 function rootFromEnv(): string | null {

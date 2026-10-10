@@ -280,7 +280,7 @@ export function SkillsPanel() {
               setSelectedSkill(null);
             }}
           >
-            {entry[0].toUpperCase() + entry.slice(1)}
+            {(entry[0] ?? '').toUpperCase() + entry.slice(1)}
             {entry === 'installed' && (
               <span className="rounded-lg bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
                 {skills.length}

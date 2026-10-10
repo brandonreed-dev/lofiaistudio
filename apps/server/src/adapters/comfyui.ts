@@ -583,12 +583,17 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     });
 
     const outputs = await this.executeWorkflow(workflow, 900);
-    if (outputs.videos.length === 0) {
+    const [video] = outputs.videos;
+    if (!video) {
+      throw new Error('ComfyUI did not return a video file');
+    }
+    const [videoFile] = await persistOutputs('videos', [video], { seed });
+    if (!videoFile) {
       throw new Error('ComfyUI did not return a video file');
     }
 
     return {
-      videoFile: (await persistOutputs('videos', [outputs.videos[0]], { seed }))[0],
+      videoFile,
       duration: frames / fps,
       frames,
     };
@@ -612,12 +617,17 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     });
 
     const outputs = await this.executeWorkflow(workflow, 900);
-    if (outputs.videos.length === 0) {
+    const [video] = outputs.videos;
+    if (!video) {
+      throw new Error('ComfyUI did not return a video file');
+    }
+    const [videoFile] = await persistOutputs('videos', [video], { seed });
+    if (!videoFile) {
       throw new Error('ComfyUI did not return a video file');
     }
 
     return {
-      videoFile: (await persistOutputs('videos', [outputs.videos[0]], { seed }))[0],
+      videoFile,
       duration: frames / fps,
       frames,
     };
@@ -1198,7 +1208,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
     let imageBuffer: Buffer;
 
     if (imageData.startsWith('data:')) {
-      const base64Data = imageData.split(',')[1];
+      const base64Data = imageData.split(',')[1] ?? '';
       imageBuffer = Buffer.from(base64Data, 'base64');
     } else if (imageData.startsWith('http')) {
       const response = await fetch(imageData);

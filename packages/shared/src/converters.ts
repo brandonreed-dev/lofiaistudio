@@ -166,8 +166,9 @@ function autoLayout(
   while (remaining.size > 0) {
     const layer = [...remaining].filter((id) => (inDegree.get(id) ?? 0) === 0);
     if (layer.length === 0) {
-      // Cycle detected - break by picking first remaining
-      layer.push([...remaining][0]);
+      // Cycle detected - break by picking first remaining.
+      const fallback = [...remaining][0];
+      if (fallback !== undefined) layer.push(fallback);
     }
     layers.push(layer);
     for (const id of layer) {
@@ -186,11 +187,14 @@ function autoLayout(
 
   for (let li = 0; li < layers.length; li++) {
     const layer = layers[li];
+    if (!layer) continue;
     const totalHeight = (layer.length - 1) * Y_SPACING;
     for (let ni = 0; ni < layer.length; ni++) {
+      const id = layer[ni];
+      if (id === undefined) continue;
       const x = snapToGrid(START_X + li * X_SPACING);
       const y = snapToGrid(START_Y + ni * Y_SPACING - totalHeight / 2);
-      positions.set(layer[ni], { x, y });
+      positions.set(id, { x, y });
     }
   }
 

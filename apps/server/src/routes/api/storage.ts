@@ -191,7 +191,7 @@ export function createStorageRouter(): Router {
   const upload = multer({ dest: join(home, '.lofiaistudio', 'uploads') });
   router.post('/upload/:sourceId', upload.single('file'), (req, res) => {
     try {
-      const sourceId = req.params.sourceId;
+      const sourceId = req.params.sourceId ?? '';
       const subPath = (req.query.path as string) || '';
       const sourceRoot = SOURCE_DIRS[sourceId];
 

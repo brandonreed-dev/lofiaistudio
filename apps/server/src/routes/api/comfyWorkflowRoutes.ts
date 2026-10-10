@@ -63,7 +63,7 @@ export function registerComfyWorkflowRoutes(
   // Delete a Studio-managed workflow (ComfyUI-native ones are read-only).
   router.delete('/workflows/:id', (req: Request, res: Response) => {
     try {
-      const ok = comfyWorkflowLibrary.deleteWorkflow(decodeURIComponent(req.params.id));
+      const ok = comfyWorkflowLibrary.deleteWorkflow(decodeURIComponent(req.params.id!));
       if (!ok) return fail(res, 'Workflow not found', 404);
       respond(res, true);
     } catch (error) {

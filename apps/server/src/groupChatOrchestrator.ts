@@ -115,6 +115,7 @@ export class GroupChatOrchestrator {
     for (let round = 1; round <= this.rounds; round++) {
       for (let turnIdx = 0; turnIdx < this.agentOrder.length; turnIdx++) {
         const agentId = this.agentOrder[turnIdx];
+        if (agentId === undefined) continue;
         const agent = agentMap.get(agentId);
         if (!agent) continue;
 

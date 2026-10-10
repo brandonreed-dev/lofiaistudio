@@ -12,7 +12,7 @@ export function findSkillByIdOrName(allSkills: Skill[], query: string): Skill | 
 
 export function extractQuotedName(text: string): string | null {
   const match = text.match(/[""''`]([^""''`]+)[""''`]/);
-  return match ? match[1].trim() : null;
+  return match?.[1]?.trim() ?? null;
 }
 
 export function chunkTextForStream(text: string, size = 12): string[] {

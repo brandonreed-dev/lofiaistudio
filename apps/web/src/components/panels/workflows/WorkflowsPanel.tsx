@@ -411,7 +411,7 @@ export function WorkflowsPanel() {
       )}
       {tab === 'runs' && <RunListWithPolling />}
       {tab === 'triggers' && <TriggersView />}
-      {tab === 'versions' && <VersionsView workflowId={selected.id} />}
+      {tab === 'versions' && selected && <VersionsView workflowId={selected.id} />}
     </div>
   );
 }

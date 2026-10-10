@@ -112,7 +112,7 @@ function filenameForAsset(url: string, index: number, spec: OutputKindSpec): str
     candidate = parsed.searchParams.get('filename') ?? basename(parsed.pathname);
   } catch {
     // Not an absolute URL — fall back to the raw string.
-    candidate = basename(url.split('?')[0]);
+    candidate = basename(url.split('?')[0] ?? url);
   }
 
   const ext = extname(candidate).toLowerCase();

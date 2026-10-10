@@ -67,7 +67,7 @@ export function ChatInput({
       // Enter with the command popover open picks the highlighted command.
       if (showCommands && commands.length > 0) {
         const cmd = commands[Math.min(mentionIndex, commands.length - 1)];
-        selectCommand(cmd);
+        if (cmd) selectCommand(cmd);
         return;
       }
       onSubmit();

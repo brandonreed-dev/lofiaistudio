@@ -84,7 +84,9 @@ export function AgentsPanel() {
         e.preventDefault();
         if (visible.length > 0) {
           const first = visible[0];
-          updateEntity('agents', first.id, { status: 'busy', runCount: first.runCount + 1 });
+          if (first) {
+            updateEntity('agents', first.id, { status: 'busy', runCount: first.runCount + 1 });
+          }
         }
       }
     };

@@ -156,7 +156,7 @@ const FIRST_OUTPUT_NOTICE_MS = 15_000;
 /** Best-effort quantization label from a GGUF file name (e.g. 'Q4_K_M'). */
 function quantizationForFileName(fileName: string): string | undefined {
   const match = fileName.match(/(IQ[1-4]\w*|Q[2-8][\w_]*|F16|BF16|FP16|F32)/i);
-  return match ? match[1].toUpperCase() : undefined;
+  return match?.[1]?.toUpperCase();
 }
 
 // ─── GGUF header inspection ─────────────────────────────────────────────────
@@ -898,12 +898,16 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     // ES2022 has no `findLastIndex`; scan backwards manually.
     let lastUserIndex = -1;
     for (let i = mapped.length - 1; i >= 0; i--) {
-      if (mapped[i].role === 'user') {
+      if (mapped[i]?.role === 'user') {
         lastUserIndex = i;
         break;
       }
     }
     if (lastUserIndex === -1) {
+      throw new Error('No user message in the request — nothing to generate a reply to');
+    }
+    const finalUserMessage = mapped[lastUserIndex];
+    if (!finalUserMessage) {
       throw new Error('No user message in the request — nothing to generate a reply to');
     }
 
@@ -915,6 +919,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     const history: Array<Record<string, unknown>> = [];
     for (let i = 0; i < lastUserIndex; i++) {
       const message = mapped[i];
+      if (!message) continue;
       if (message.role === 'system') {
         history.push({ type: 'system', text: message.content });
       } else if (message.role === 'assistant') {
@@ -1054,7 +1059,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     armWatchdog();
 
     try {
-      const result = await session.prompt(mapped[lastUserIndex].content, {
+      const result = await session.prompt(finalUserMessage.content, {
         ...generationOptions,
         signal: controller.signal,
         stopOnAbortSignal: true,

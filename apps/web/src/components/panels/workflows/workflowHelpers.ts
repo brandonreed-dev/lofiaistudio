@@ -19,7 +19,7 @@ export function detectFormat(data: unknown): ExternalFormat {
   const obj = data as Record<string, unknown>;
   const keys = Object.keys(obj);
   if (keys.length > 0 && keys.every((k) => /^\d+$/.test(k))) {
-    const sample = obj[keys[0]];
+    const sample = obj[keys[0] ?? ''];
     if (sample && typeof sample === 'object' && 'class_type' in (sample as object)) return 'comfyui';
   }
   if ('nodes' in obj && Array.isArray(obj.nodes) && 'connections' in obj) return 'n8n';

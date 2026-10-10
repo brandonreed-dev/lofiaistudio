@@ -42,6 +42,7 @@ export function useModels(modality: Modality) {
     const forProvider = provider ? models.filter((model) => model.runtime === provider) : [];
     const pool = forProvider.length > 0 ? forProvider : models;
     const preferred = pool.find((model) => model.status === 'loaded') ?? pool[0];
+    if (!preferred) return;
 
     setSelectedModel(modality, preferred.id);
     if (!provider) setSelectedProvider(modality, preferred.runtime);

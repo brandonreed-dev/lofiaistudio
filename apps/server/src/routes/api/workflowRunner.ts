@@ -78,7 +78,7 @@ export function createWorkflowServices(
     }
     for (const edge of edges) {
       if (allIds.has(edge.from) && allIds.has(edge.to)) {
-        adj[edge.from].push(edge.to);
+        adj[edge.from]?.push(edge.to);
         inDegree[edge.to] = (inDegree[edge.to] ?? 0) + 1;
       }
     }
@@ -92,8 +92,8 @@ export function createWorkflowServices(
     while (queue.length > 0) {
       const id = queue.shift()!;
       sorted.push(id);
-      for (const neighbor of adj[id]) {
-        inDegree[neighbor]--;
+      for (const neighbor of adj[id] ?? []) {
+        inDegree[neighbor] = (inDegree[neighbor] ?? 0) - 1;
         if (inDegree[neighbor] === 0) queue.push(neighbor);
       }
     }
@@ -418,7 +418,7 @@ export function createWorkflowServices(
       addActivity({
         type: 'workflow.run.completed',
         title: 'Workflow completed',
-        message: toasts.length > 0 ? toasts[toasts.length - 1] : `${workflow.name} completed successfully.`,
+        message: toasts[toasts.length - 1] ?? `${workflow.name} completed successfully.`,
         tone: 'green',
         entityType: 'workflow',
         entityId: workflow.id,

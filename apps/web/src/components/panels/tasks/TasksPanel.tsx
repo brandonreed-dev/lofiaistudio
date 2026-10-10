@@ -26,7 +26,9 @@ function buildHeatmap(runs: WorkflowRun[]): string[][] {
     if (Number.isNaN(t) || t < mondayMs || t > now.getTime()) continue;
     const d = new Date(t);
     const dayIndex = d.getDay() === 0 ? 6 : d.getDay() - 1; // Mon=0 … Sun=6
-    grid[dayIndex][d.getHours()] += 1;
+    const row = grid[dayIndex];
+    const hour = d.getHours();
+    if (row) row[hour] = (row[hour] ?? 0) + 1;
   }
 
   const max = Math.max(1, ...grid.flat());
@@ -243,7 +245,7 @@ export function TasksPanel() {
                   <div key={day} className="flex items-center gap-2">
                     <span className="w-[26px] text-[11px] text-[var(--text-2)]">{day}</span>
                     <div className="grid flex-1 grid-cols-[repeat(24,1fr)] gap-0.5">
-                      {heatmap[i].map((cls, h) => (
+                      {(heatmap[i] ?? []).map((cls, h) => (
                         <div
                           key={h}
                           className={`h-3.5 rounded-[2px] ${cls === 'l1' ? 'bg-[rgba(124,92,255,0.3)]' : cls === 'l2' ? 'bg-[rgba(124,92,255,0.55)]' : cls === 'l3' ? 'bg-[rgba(124,92,255,0.85)]' : 'bg-[var(--bg-3)]'}`}

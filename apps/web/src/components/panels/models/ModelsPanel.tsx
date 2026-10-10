@@ -271,7 +271,7 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               >
                 <div className="flex items-start gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">
-                    {model.modality[0].toUpperCase()}
+                    {(model.modality[0] ?? '').toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[13.5px] font-semibold">{model.name}</div>
@@ -506,7 +506,9 @@ function CatalogTab() {
         pushToast(`Queued ${results.length} file(s) from ${repo.repoId}`);
         return;
       }
-      const reason = failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason);
+      // `failed.length === 0` returned above, so the first entry always exists.
+      const firstFailure = failed[0]!;
+      const reason = firstFailure.reason instanceof Error ? firstFailure.reason.message : String(firstFailure.reason);
       pushToast(
         `Queued ${results.length - failed.length} of ${results.length} files — ${failed.length} failed: ${reason}`,
       );
@@ -593,7 +595,7 @@ function CatalogTab() {
           >
             <div className="flex items-start gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-bold text-white">
-                {repo.modality[0].toUpperCase()}
+                {(repo.modality[0] ?? '').toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-[13.5px] font-semibold">{repo.name}</div>

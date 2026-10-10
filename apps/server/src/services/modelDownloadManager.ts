@@ -164,7 +164,7 @@ export function modalityForPipelineTag(tag?: string): Modality {
 /** Best-effort quantization label from a GGUF file name (e.g. "Q4_K_M"). */
 export function quantizationForFileName(fileName: string): string | undefined {
   const match = fileName.match(/(IQ[1-4]\w*|Q[2-8][\w_]*|F16|BF16|FP16|F32)/i);
-  return match ? match[1].toUpperCase() : undefined;
+  return match?.[1]?.toUpperCase();
 }
 
 /**
@@ -187,7 +187,7 @@ function toCatalogModels(items: Array<Record<string, unknown>>, audioSearch: boo
     const license = tags.find((t) => t.startsWith('license:'))?.slice('license:'.length);
     return {
       repoId,
-      author: repoId.includes('/') ? repoId.split('/')[0] : '',
+      author: repoId.includes('/') ? (repoId.split('/')[0] ?? '') : '',
       name: repoId.includes('/') ? repoId.split('/').slice(1).join('/') : repoId,
       modality: audioSearch ? 'audio' : modalityForPipelineTag(pipelineTag),
       source: 'huggingface' as const,
@@ -726,8 +726,8 @@ export class ModelDownloadManager extends EventEmitter {
         const unitBytes: Record<string, number> = { gb: 1024 ** 3, mb: 1024 ** 2, kb: 1024 };
         if (sizeMatch) {
           const unit = (u: string) => unitBytes[u.toLowerCase()] ?? 1;
-          patch.bytesDone = Number(sizeMatch[1]) * unit(sizeMatch[2]);
-          patch.bytesTotal = Number(sizeMatch[3]) * unit(sizeMatch[4]);
+          patch.bytesDone = Number(sizeMatch[1]) * unit(sizeMatch[2] ?? '');
+          patch.bytesTotal = Number(sizeMatch[3]) * unit(sizeMatch[4] ?? '');
           patch.progressPercent = Math.min(100, (patch.bytesDone / patch.bytesTotal) * 100);
         } else if (percentMatch) {
           patch.progressPercent = Number(percentMatch[1]);

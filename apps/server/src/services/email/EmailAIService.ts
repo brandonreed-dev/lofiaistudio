@@ -286,7 +286,9 @@ export class EmailAIService {
     const messages = inboxMessageRepository.list();
     const idx = messages.findIndex((m) => m.id === messageId);
     if (idx >= 0) {
-      messages[idx] = { ...messages[idx], ...updates };
+      const existing = messages[idx];
+      if (!existing) return;
+      messages[idx] = { ...existing, ...updates };
       inboxMessageRepository.replace(messages);
     }
   }

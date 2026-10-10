@@ -21,7 +21,7 @@ export function extractCodeBlocks(text: string): CodeBlock[] {
   while ((m = regex.exec(text)) !== null) {
     blocks.push({
       lang: m[1] || '',
-      code: m[2].replace(/\n$/, ''),
+      code: (m[2] ?? '').replace(/\n$/, ''),
       start: m.index,
       end: m.index + m[0].length,
     });

@@ -70,7 +70,7 @@ function splitByAttribution(text: string, html: string): EmailThreadTurn[] {
     const match = new RegExp(`^\\s*On\\s(.+?)\\s${WROTE}\\s*:\\s*$`, 'im').exec(line);
     if (match) {
       // Extract the meta portion (e.g., "John Doe <john@x.com>, Jun 5, 2024 at 10:30 AM")
-      const raw = match[1].trim();
+      const raw = (match[1] ?? '').trim();
       const cleaned = cleanAttributionMeta(raw);
       ranges.push({ start: pos, end: pos + line.length, meta: cleaned || line.trim() });
     }
@@ -109,7 +109,7 @@ function cleanAttributionMeta(raw: string): string | null {
   // Remove the email address portion to get just the name and date
   const withAddr = raw.match(/^(.*?)\s*<[^>]+>,\s*(.+)$/);
   if (withAddr) {
-    return `${withAddr[1].trim()} · ${withAddr[2].trim()}`;
+    return `${(withAddr[1] ?? '').trim()} · ${(withAddr[2] ?? '').trim()}`;
   }
   // Just return the raw text trimmed if it looks meaningful
   return raw.split(',')[0]?.trim() && raw.length > 10 ? raw.trim() : null;
@@ -121,8 +121,8 @@ function cleanAttributionMeta(raw: string): string | null {
 function extractOutlookMeta(headerBlock: string): string {
   const fromMatch = headerBlock.match(new RegExp(`${FROM}\\s*:\\s*([^\\n]+)`, 'i'));
   const sentMatch = headerBlock.match(new RegExp(`${SENT}\\s*:\\s*([^\\n]+)`, 'i'));
-  const from = fromMatch ? fromMatch[1].trim() : '';
-  const sent = sentMatch ? sentMatch[1].trim() : '';
+  const from = fromMatch ? (fromMatch[1] ?? '').trim() : '';
+  const sent = sentMatch ? (sentMatch[1] ?? '').trim() : '';
   if (from && sent) return `${from} · ${sent}`;
   if (from) return from;
   if (sent) return sent;
@@ -142,7 +142,7 @@ function splitByBlockquotes(html: string): EmailThreadTurn[] {
       turns.push({ level, bodyHtml: beforeBq, bodyText: stripHtmlTags(beforeBq), meta: null });
       level++;
     }
-    const bqContent = match[1].trim();
+    const bqContent = (match[1] ?? '').trim();
     if (bqContent) {
       turns.push({ level, bodyHtml: bqContent, bodyText: stripHtmlTags(bqContent), meta: 'Quote level ' + level });
     }
@@ -166,7 +166,7 @@ function splitByQuotePrefix(text: string): EmailThreadTurn[] {
   for (const line of lines) {
     const quoteMatch = line.match(/^(>{0,})\s?(.*)/);
     const quoteLevel = quoteMatch ? quoteMatch[1]?.length || 0 : 0;
-    const content = quoteMatch ? quoteMatch[2] : line;
+    const content = quoteMatch ? (quoteMatch[2] ?? line) : line;
 
     if (quoteLevel !== currentLevel) {
       if (currentLines.length > 0) {

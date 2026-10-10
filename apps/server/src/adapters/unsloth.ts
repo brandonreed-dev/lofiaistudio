@@ -165,7 +165,7 @@ function isMediaTask(task: string | undefined): boolean {
 function audioFriendlyName(entry: UnslothModelEntry): string {
   if (entry.display_name) return entry.display_name;
   const [owner, ...rest] = entry.id.split('/');
-  const repo = rest.length > 0 ? rest.join('/') : owner;
+  const repo = rest.length > 0 ? rest.join('/') : (owner ?? '');
   return repo
     .replace(/-(\d+(?:\.\d+)?)b$/i, ' $1B')
     .replace(/(^|[-\s])qwen(\d)/i, (_m, sep: string, digit: string) => `${sep}Qwen${digit}`)
@@ -740,6 +740,7 @@ export class UnslothAdapter
       ),
     ];
     const [videoFile] = await persistOutputs('videos', urls, { seed, fetchImpl: this.authedFetch });
+    if (!videoFile) throw new Error('Unsloth did not return a video');
 
     return {
       videoFile,
@@ -932,7 +933,7 @@ export class UnslothAdapter
   /** `unsloth/Qwen-Image-2.1-GGUF` → `Qwen-Image-2.1 (GGUF)`. */
   private friendlyName(repoId: string): string {
     const [owner, ...rest] = repoId.split('/');
-    const repo = rest.length > 0 ? rest.join('/') : owner;
+    const repo = rest.length > 0 ? rest.join('/') : (owner ?? '');
     return repo.replace(/-GGUF$/i, ' (GGUF)');
   }
 

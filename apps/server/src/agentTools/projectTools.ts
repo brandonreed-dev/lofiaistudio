@@ -158,7 +158,7 @@ export function buildProjectTools(agent: Agent): {
       const config = (args.config as Record<string, unknown>) ?? {};
 
       // Auto-place: offset from last node or default
-      const existingNodes = projects[projectIdx].nodes ?? [];
+      const existingNodes = projects[projectIdx]?.nodes ?? [];
       let x = 100;
       let y = 100;
       if (args.x !== undefined) {
@@ -166,11 +166,13 @@ export function buildProjectTools(agent: Agent): {
         y = Number(args.y ?? 100);
       } else if (existingNodes.length > 0) {
         const last = existingNodes[existingNodes.length - 1];
-        x = last.x + 220;
-        y = last.y;
-        if (x > 900) {
-          x = 60;
-          y = last.y + 120;
+        if (last) {
+          x = last.x + 220;
+          y = last.y;
+          if (x > 900) {
+            x = 60;
+            y = last.y + 120;
+          }
         }
       }
 
@@ -218,11 +220,12 @@ export function buildProjectTools(agent: Agent): {
       if (projectIdx === -1) return { error: 'LoFi AI Studio project not found.' };
 
       const nodeId = String(args.nodeId ?? '');
-      const existingNodes = projects[projectIdx].nodes ?? [];
+      const existingNodes = projects[projectIdx]?.nodes ?? [];
       const nodeIdx = existingNodes.findIndex((n) => n.id === nodeId);
       if (nodeIdx === -1) return { error: `Node "${nodeId}" not found.` };
 
       const node = existingNodes[nodeIdx];
+      if (!node) return { error: `Node "${nodeId}" not found.` };
       const updatedNode: ProjectNode = {
         ...node,
         label: args.label !== undefined ? String(args.label) : node.label,
@@ -265,7 +268,7 @@ export function buildProjectTools(agent: Agent): {
 
       const from = String(args.from ?? '');
       const to = String(args.to ?? '');
-      const existingEdges = projects[projectIdx].edges ?? [];
+      const existingEdges = projects[projectIdx]?.edges ?? [];
 
       if (args.delete === true) {
         const filtered = existingEdges.filter((e) => !(e.from === from && e.to === to));

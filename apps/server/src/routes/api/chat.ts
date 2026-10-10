@@ -176,7 +176,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     if (sessionIdx >= 0) {
       const now = new Date().toISOString();
       chatSessionRepository.update(sessionId, {
-        messageCount: (sessions[sessionIdx].messageCount || 0) + 1,
+        messageCount: (sessions[sessionIdx]?.messageCount || 0) + 1,
         updatedAt: now,
       } as Partial<ChatSession>);
     }
@@ -233,7 +233,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     if (sessionIdx >= 0) {
       const now = new Date().toISOString();
       chatSessionRepository.update(sessionId, {
-        messageCount: Math.max(0, (sessions[sessionIdx].messageCount || 0) - 1),
+        messageCount: Math.max(0, (sessions[sessionIdx]?.messageCount || 0) - 1),
         updatedAt: now,
       } as Partial<ChatSession>);
     }

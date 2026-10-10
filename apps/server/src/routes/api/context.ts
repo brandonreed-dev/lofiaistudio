@@ -172,7 +172,7 @@ export function createApiRouteHelpers(router: Router) {
       const problem = validate?.(body as Record<string, unknown>, existing);
       if (problem) return fail(res, problem, 400);
 
-      const updated = repository.update(req.params.id, {
+      const updated = repository.update(req.params.id!, {
         ...body,
         updatedAt: now(),
       } as Partial<T>);
@@ -189,7 +189,7 @@ export function createApiRouteHelpers(router: Router) {
     });
 
     router.delete(idPath, (req: Request, res: Response) => {
-      const deleted = repository.remove(req.params.id);
+      const deleted = repository.remove(req.params.id!);
       if (!deleted) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({
         type: `${collection}.deleted`,

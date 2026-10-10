@@ -79,7 +79,7 @@ export function decodeWav(buffer: Buffer): DecodedAudio {
     const mono = new Float32Array(frames);
     for (let f = 0; f < frames; f += 1) {
       let sum = 0;
-      for (let ch = 0; ch < channels; ch += 1) sum += samples[f * channels + ch];
+      for (let ch = 0; ch < channels; ch += 1) sum += samples[f * channels + ch] ?? 0;
       mono[f] = sum / channels;
     }
     return { samples: mono, sampleRate, channels: 1 };
@@ -98,7 +98,7 @@ export function resampleTo(samples: Float32Array, fromRate: number, toRate: numb
     const left = Math.floor(src);
     const right = Math.min(left + 1, samples.length - 1);
     const frac = src - left;
-    out[i] = samples[left] * (1 - frac) + samples[right] * frac;
+    out[i] = (samples[left] ?? 0) * (1 - frac) + (samples[right] ?? 0) * frac;
   }
   return out;
 }
@@ -123,7 +123,7 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Buffer {
   buffer.write('data', 36, 'ascii');
   buffer.writeUInt32LE(dataSize, 40);
   for (let i = 0; i < samples.length; i += 1) {
-    const clamped = Math.max(-1, Math.min(1, samples[i]));
+    const clamped = Math.max(-1, Math.min(1, samples[i] ?? 0));
     buffer.writeInt16LE(Math.round(clamped * 32767), 44 + i * bytesPerSample);
   }
   return buffer;

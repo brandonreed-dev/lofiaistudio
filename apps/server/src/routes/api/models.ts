@@ -35,7 +35,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
       if (!adapter) {
         return fail(res, `Unknown runtime: ${req.params.runtime}`, 404);
       }
-      const success = await adapter.loadModel(decodeURIComponent(req.params.modelId));
+      const success = await adapter.loadModel(decodeURIComponent(req.params.modelId!));
       respond(res, success);
     } catch (error) {
       fail(res, error);
@@ -49,7 +49,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
       if (!adapter) {
         return fail(res, `Unknown runtime: ${req.params.runtime}`, 404);
       }
-      const success = await adapter.unloadModel(decodeURIComponent(req.params.modelId));
+      const success = await adapter.unloadModel(decodeURIComponent(req.params.modelId!));
       respond(res, success);
     } catch (error) {
       fail(res, error);
@@ -124,17 +124,17 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
 
   // Pause / resume / cancel a download job
   router.post('/downloads/:id/pause', (req: Request, res: Response) => {
-    const ok = modelDownloadManager.pauseDownload(req.params.id);
+    const ok = modelDownloadManager.pauseDownload(req.params.id!);
     respond(res, ok, ok ? 200 : 409);
   });
 
   router.post('/downloads/:id/resume', (req: Request, res: Response) => {
-    const ok = modelDownloadManager.resumeDownload(req.params.id);
+    const ok = modelDownloadManager.resumeDownload(req.params.id!);
     respond(res, ok, ok ? 200 : 409);
   });
 
   router.post('/downloads/:id/cancel', (req: Request, res: Response) => {
-    const ok = modelDownloadManager.cancelDownload(req.params.id);
+    const ok = modelDownloadManager.cancelDownload(req.params.id!);
     respond(res, ok, ok ? 200 : 409);
   });
 
@@ -146,7 +146,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
   // Delete a downloaded model file
   router.delete('/local/:modality/:fileName', (req: Request, res: Response) => {
     try {
-      const deleted = modelDownloadManager.deleteLocalModel(req.params.modality as Modality, req.params.fileName);
+      const deleted = modelDownloadManager.deleteLocalModel(req.params.modality as Modality, req.params.fileName!);
       if (!deleted) {
         return fail(res, 'File not found', 404);
       }

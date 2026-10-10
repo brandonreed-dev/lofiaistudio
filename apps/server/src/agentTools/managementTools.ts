@@ -58,7 +58,7 @@ export function handleUserMgmtIntent(
       // Extract description if present
       let description = '';
       const descMatch = text.match(/(?:description|desc)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
-      if (descMatch) description = descMatch[1].trim();
+      if (descMatch) description = (descMatch[1] ?? '').trim();
       // Determine execution type from text keywords
       let executionType: Skill['executionType'] = 'internal';
       if (/\binternal\b/i.test(lower)) executionType = 'internal';
@@ -99,7 +99,8 @@ export function handleUserMgmtIntent(
       text
         .replace(/^update\s+(the\s+)?skill\s+/i, '')
         .split(/\s+(?:to|with|set)/i)[0]
-        .trim();
+        ?.trim() ??
+      '';
     if (skillName) {
       const allSkills = skillRepository.list();
       const skill = findSkillByIdOrName(allSkills, skillName);
@@ -107,16 +108,16 @@ export function handleUserMgmtIntent(
         const updates: Partial<Skill> = {};
         // Check for description
         const descMatch = text.match(/(?:description|desc)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
-        if (descMatch) updates.description = descMatch[1].trim();
+        if (descMatch) updates.description = (descMatch[1] ?? '').trim();
         // Check for category
         const catMatch = text.match(/(?:category)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
-        if (catMatch) updates.category = catMatch[1].trim();
+        if (catMatch) updates.category = (catMatch[1] ?? '').trim();
         // Check for execution type
         const execMatch = text.match(
           /(?:executionType|execution type|execution)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i,
         );
         if (execMatch) {
-          const et = execMatch[1].toLowerCase().trim();
+          const et = (execMatch[1] ?? '').toLowerCase().trim();
           if (et === 'internal' || et === 'http' || et === 'workflow') {
             updates.executionType = et;
           }

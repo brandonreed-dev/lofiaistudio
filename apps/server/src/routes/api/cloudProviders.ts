@@ -36,7 +36,7 @@ export function createCloudProvidersRouter(): Router {
 
   // PUT /api/cloud-providers/:id - Save/update a provider config (with API key)
   router.put('/:id', (req: Request, res: Response) => {
-    const { id } = req.params;
+    const id = req.params.id!;
     const { apiKey, baseUrl } = req.body as { apiKey?: string; baseUrl?: string };
 
     const providers = cloudProviderRepository.list();
@@ -87,7 +87,7 @@ export function createCloudProvidersRouter(): Router {
 
   // DELETE /api/cloud-providers/:id - Remove a provider config
   router.delete('/:id', (req: Request, res: Response) => {
-    cloudProviderRepository.remove(req.params.id);
+    cloudProviderRepository.remove(req.params.id!);
     refreshCloudAdapterRegistry();
     respond(res, { id: req.params.id });
   });

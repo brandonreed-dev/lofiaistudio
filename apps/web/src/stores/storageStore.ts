@@ -84,8 +84,10 @@ export const useStorageStore = create<StorageState>((set, get) => ({
       // Auto-select first available source
       if (sources.length > 0 && !get().activeSourceId) {
         const firstAvailable = sources.find((s) => s.exists) || sources[0];
-        set({ activeSourceId: firstAvailable.id });
-        get().loadDirectory(firstAvailable.id);
+        if (firstAvailable) {
+          set({ activeSourceId: firstAvailable.id });
+          get().loadDirectory(firstAvailable.id);
+        }
       }
     } catch (error) {
       set({

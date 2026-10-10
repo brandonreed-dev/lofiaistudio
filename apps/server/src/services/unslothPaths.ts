@@ -14,7 +14,7 @@ import { homedir } from 'os';
  */
 
 /** Common Unsloth studio-root directories, most-likely first. */
-const UNSLOTH_ROOT_CANDIDATES = [join(homedir(), '.unsloth', 'studio')];
+const UNSLOTH_ROOT_CANDIDATES = [join(homedir(), '.unsloth', 'studio')] as const;
 
 /** An env override wins (portable/custom installs keep the app elsewhere). */
 function rootFromEnv(): string | null {
