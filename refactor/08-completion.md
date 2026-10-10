@@ -58,6 +58,9 @@ express under the flag).
 | `444ade7` | installed `@vitest/coverage-v8`; coverage thresholds became ratchets at the measured baseline in all three workspaces; `coverage/` gitignored |
 | `faaf19d` | all 12 component `fetch('/api/…')` sites routed through `lib/api`; the 2 legitimate exemptions documented |
 | `68f9d51` | `CommandPalette` + `QuickDrawer` moved onto the Radix dialog (1/4) |
+| `3679e7f` | the five chat modals moved onto the Radix dialog (2/4) |
+| `3bb782f` | the three template dialogs + StoragePanel's confirm moved onto Radix (3/4) |
+| `fdb4787` | the two inbox modals moved onto Radix (4/4) — migration complete |
 | `121175f` | hardcoded `Brandon` replaced with the signed-in user's first name |
 | `cd0ee92` | `a1111` / `svd` / `animatediff` removed — runtime ids with no adapter |
 
@@ -76,13 +79,13 @@ lists it under v0.2.0 Foundation. Measured:
 - `ui/field.tsx` renders a `<label>` with no `htmlFor`/`id`, so it is not
   associated with its control — one fix, many panels
 - no skip link, no `prefers-reduced-motion`
-- **11 hand-rolled modals remain** (the rest of the Radix migration): chat
-  (`ConversationSearch`, `GroupChatPanel`, `CreateRoomDialog`,
-  `RoomSettingsDialog`, `TextTemplateSaveDialog`), inbox (`ComposeEmailModal`,
-  `EmailAccountModal`), and templates + storage
-  (`Image`/`Audio`/`Video` `TemplateSaveDialog`, `StoragePanel`). None has
-  `role="dialog"`, `aria-modal`, Escape handling or a focus trap. `68f9d51`
-  established the pattern and the test gotchas — see its commit message.
+- **All 13 hand-rolled modals are now on Radix** — this was the largest single
+  a11y win in the close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`,
+  `fdb4787`). No component outside `components/ui/` renders a `fixed inset-0`
+  modal any more, so every dialog now has `role="dialog"`, `aria-modal`, Escape
+  handling and a focus trap, plus a real accessible name. One concrete bug fixed
+  on the way: `ConversationSearch`'s footer had always said "Press Esc to close"
+  while nothing handled Escape.
 
 **Coverage gap.** The ratchets sit at the measured baseline, not the original
 70/60/70/70 target. The gap is dominated by files with no tests: `GroupChatPanel.tsx`
