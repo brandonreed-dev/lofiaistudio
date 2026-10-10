@@ -71,19 +71,30 @@ export function ResultsGallery({ onLoadImageConfig }: ResultsGalleryProps) {
             {visible.map((image) => (
               <div
                 key={image.id}
-                className="relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-[var(--border-c)] bg-[var(--bg-3)]"
-                onClick={() => setSelectedImage(image)}
+                className="relative aspect-square overflow-hidden rounded-lg border border-[var(--border-c)] bg-[var(--bg-3)]"
               >
-                <img src={image.url} alt="" className="h-full w-full object-cover" />
-                <div className="absolute right-1.5 top-1.5 flex gap-1">
-                  <StarButton id={image.id} />
+                <button
+                  type="button"
+                  className="h-full w-full cursor-pointer"
+                  onClick={() => setSelectedImage(image)}
+                  aria-label={image.prompt || 'View image'}
+                >
+                  <img src={image.url} alt="" className="h-full w-full object-cover" />
+                </button>
+                {/*
+                  The overlay sits above the media, so it stays transparent to
+                  clicks and only the controls themselves take them -- otherwise
+                  the corner would swallow clicks meant for the tile.
+                */}
+                <div className="pointer-events-none absolute right-1.5 top-1.5 flex gap-1">
+                  <StarButton
+                    id={image.id}
+                    className="pointer-events-auto relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
+                  />
                   <button
-                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
+                    className="pointer-events-auto relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onLoadImageConfig(image);
-                    }}
+                    onClick={() => onLoadImageConfig(image)}
                   >
                     <RotateCcw size={12} />
                   </button>

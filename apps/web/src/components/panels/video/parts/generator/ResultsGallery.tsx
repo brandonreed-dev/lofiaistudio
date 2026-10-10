@@ -32,34 +32,36 @@ export function ResultsGallery({ onLoadVideoConfig }: ResultsGalleryProps) {
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
             {videos.map((video) => (
-              <div
-                key={video.id}
-                className="relative cursor-pointer overflow-hidden rounded-lg border border-[var(--border-c)]"
-                onClick={() => setSelectedVideo(video)}
-              >
-                <video src={video.url} className="aspect-video w-full object-cover" />
-                <div className="absolute right-1.5 top-1.5 flex gap-1">
+              <div key={video.id} className="relative overflow-hidden rounded-lg border border-[var(--border-c)]">
+                <button
+                  type="button"
+                  className="block w-full cursor-pointer"
+                  onClick={() => setSelectedVideo(video)}
+                  aria-label={video.prompt || 'View video'}
+                >
+                  <video src={video.url} className="aspect-video w-full object-cover" />
+                </button>
+                {/*
+                  The overlay sits above the media, so it stays transparent to
+                  clicks and only the controls themselves take them -- otherwise
+                  the corner would swallow clicks meant for the tile.
+                */}
+                <div className="pointer-events-none absolute right-1.5 top-1.5 flex gap-1">
                   <StarButton
                     id={video.id}
-                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
+                    className="pointer-events-auto relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors"
                   />
                   <button
-                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
+                    className="pointer-events-auto relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Load prompt/params into generator"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onLoadVideoConfig(video);
-                    }}
+                    onClick={() => onLoadVideoConfig(video)}
                   >
                     <RotateCcw size={12} />
                   </button>
                   <button
-                    className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
+                    className="pointer-events-auto relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/50 text-white transition-colors"
                     title="Download video"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`);
-                    }}
+                    onClick={() => downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`)}
                   >
                     <Download size={12} />
                   </button>

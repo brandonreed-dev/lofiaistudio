@@ -117,6 +117,10 @@ function GalleryBody({ onLoadModelConfig }: { onLoadModelConfig: (model: Generat
     pushToast('Model removed');
   };
 
+  // Hover is tracked here rather than on the overlay, because the overlay has to
+  // be transparent to pointer events so the viewer underneath stays draggable.
+  const [hoveredModelId, setHoveredModelId] = useState<string | null>(null);
+
   if (models.length === 0) {
     return <EmptyState title="No 3D models generated yet" subtitle="Run a generation to populate the gallery." />;
   }
@@ -139,12 +143,17 @@ function GalleryBody({ onLoadModelConfig }: { onLoadModelConfig: (model: Generat
         const viewable = isViewable(model);
         return (
           <div key={model.id} className="overflow-hidden rounded-lg border border-[var(--border-c)] bg-[var(--bg-3)]">
+            {/*
+              The tile is not itself clickable. Its media is an interactive
+              <model-viewer> with camera-controls, so a click on the tile is
+              ambiguous with the start of a drag -- and wrapping the viewer in a
+              button would swallow the drag outright. "Open in single view" is
+              the ZoomIn control in the overlay instead.
+            */}
             <div
-              className="relative aspect-square cursor-pointer"
-              onClick={() => {
-                setSelectedModel(model);
-                setViewMode('single');
-              }}
+              className="relative aspect-square"
+              onMouseEnter={() => setHoveredModelId(model.id)}
+              onMouseLeave={() => setHoveredModelId(null)}
             >
               {viewable ? (
                 <Model3DViewer src={model.url} className="w-full h-full" />
@@ -153,36 +162,39 @@ function GalleryBody({ onLoadModelConfig }: { onLoadModelConfig: (model: Generat
                   <Box size={40} />
                 </div>
               )}
+              {/*
+                The overlay covers the whole tile, so it must not take pointer
+                events or it would block the viewer's camera controls. Only the
+                controls themselves are clickable.
+              */}
               <div
-                className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity"
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.opacity = '1';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.opacity = '0';
-                }}
+                className={`pointer-events-none absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity ${
+                  hoveredModelId === model.id ? 'opacity-100' : 'opacity-0'
+                }`}
               >
-                <StarButton id={model.id} size={14} />
-                <button
-                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedModel(model);
-                    setViewMode('single');
-                  }}
-                >
-                  <ZoomIn size={14} />
-                </button>
-                <a
-                  href={model.url}
-                  download
-                  target="_blank"
-                  rel="noreferrer"
-                  className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Download size={14} />
-                </a>
+                <span className="pointer-events-auto flex items-center gap-2">
+                  <StarButton id={model.id} size={14} />
+                  <button
+                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                    onClick={() => {
+                      setSelectedModel(model);
+                      setViewMode('single');
+                    }}
+                    aria-label={`Open ${model.prompt} in single view`}
+                  >
+                    <ZoomIn size={14} />
+                  </button>
+                  <a
+                    href={model.url}
+                    download
+                    target="_blank"
+                    rel="noreferrer"
+                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                    aria-label={`Download ${model.prompt}`}
+                  >
+                    <Download size={14} />
+                  </a>
+                </span>
               </div>
             </div>
             <div className="flex flex-col gap-1 p-2">
