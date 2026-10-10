@@ -7,6 +7,7 @@ import { ModelSelectCard } from './ModelSelectCard';
 import { WorkflowCard } from './WorkflowCard';
 import { VideoTemplateSaveDialog } from '../templates/VideoTemplateSaveDialog';
 import { applyVideoTemplate } from '../templates/applyVideoTemplate';
+import { Input, Select } from '@/components/ui/input';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -55,8 +56,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={savedConfigs.length === 0}
@@ -67,7 +67,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
                 {config.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <ProviderSelect modality="video" value={effectiveProvider} onChange={changeProvider} />
@@ -82,8 +82,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           label="Width"
           hint={isUnsloth ? 'Frame width (Unsloth resolution preset)' : 'Latent size (Wan22ImageToVideoLatent.width)'}
         >
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -96,8 +95,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           label="Height"
           hint={isUnsloth ? 'Frame height (Unsloth resolution preset)' : 'Latent size (Wan22ImageToVideoLatent.height)'}
         >
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -161,11 +159,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         {isComfy && (
           <>
             <Field label="Sampler" hint="KSampler.sampler_name">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={params.sampler || 'uni_pc'}
-                onChange={(e) => setParams({ sampler: e.target.value })}
-              >
+              <Select value={params.sampler || 'uni_pc'} onChange={(e) => setParams({ sampler: e.target.value })}>
                 <option value="uni_pc">UniPC</option>
                 <option value="uni_pc_bh2">UniPC BH2</option>
                 <option value="euler">Euler</option>
@@ -173,26 +167,21 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
                 <option value="dpmpp_2m">DPM++ 2M</option>
                 <option value="dpmpp_2m_sde">DPM++ 2M SDE</option>
                 <option value="ddim">DDIM</option>
-              </select>
+              </Select>
             </Field>
             <Field label="Scheduler" hint="KSampler.scheduler">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={params.scheduler || 'simple'}
-                onChange={(e) => setParams({ scheduler: e.target.value })}
-              >
+              <Select value={params.scheduler || 'simple'} onChange={(e) => setParams({ scheduler: e.target.value })}>
                 <option value="simple">Simple</option>
                 <option value="normal">Normal</option>
                 <option value="karras">Karras</option>
                 <option value="sgm_uniform">SGM Uniform</option>
-              </select>
+              </Select>
             </Field>
           </>
         )}
         <Field label="Seed" hint="KSampler.seed">
           <div className="flex gap-1.5">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="number"
               value={params.seed ?? ''}
               onChange={(e) => setParams({ seed: e.target.value ? parseInt(e.target.value) : undefined })}

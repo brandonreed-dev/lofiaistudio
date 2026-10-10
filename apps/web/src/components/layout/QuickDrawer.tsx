@@ -13,6 +13,7 @@ import type {
   Workflow as WorkflowEntity,
 } from '@lofiaistudio/shared';
 import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
+import { Input, Select } from '@/components/ui/input';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
@@ -137,28 +138,19 @@ export function QuickDrawer() {
               {drawerKind === 'quick-create' && (
                 <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                   <span>Type</span>
-                  <select
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                    defaultValue="agent"
-                    onChange={(event) => store.openDrawer(event.target.value as DrawerKind)}
-                  >
+                  <Select defaultValue="agent" onChange={(event) => store.openDrawer(event.target.value as DrawerKind)}>
                     <option value="agent">Agent</option>
                     <option value="workflow">Workflow</option>
                     <option value="skill">Skill</option>
                     <option value="task">Task</option>
                     <option value="project">Project</option>
                     <option value="integration">Integration</option>
-                  </select>
+                  </Select>
                 </label>
               )}
               <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                 <span>Name</span>
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  name="name"
-                  defaultValue={(entity as { name?: string } | null)?.name ?? ''}
-                  required
-                />
+                <Input name="name" defaultValue={(entity as { name?: string } | null)?.name ?? ''} required />
               </label>
               <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                 <span>Description / role</span>
@@ -177,34 +169,22 @@ export function QuickDrawer() {
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Category</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="category"
-                      defaultValue={skillEntity?.category ?? 'Custom'}
-                    />
+                    <Input name="category" defaultValue={skillEntity?.category ?? 'Custom'} />
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Execution</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="executionType"
-                      defaultValue={skillEntity?.executionType ?? 'internal'}
-                    >
+                    <Select name="executionType" defaultValue={skillEntity?.executionType ?? 'internal'}>
                       <option value="internal">Internal</option>
                       <option value="http">HTTP</option>
                       <option value="workflow">Workflow</option>
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>HTTP method</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="method"
-                      defaultValue={skillEntity?.method ?? 'POST'}
-                    >
+                    <Select name="method" defaultValue={skillEntity?.method ?? 'POST'}>
                       <option value="GET">GET</option>
                       <option value="POST">POST</option>
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>
@@ -219,8 +199,7 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Linked workflow ID</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Input
                       name="workflowId"
                       defaultValue={skillEntity?.workflowId ?? ''}
                       placeholder="For execution type Workflow"
@@ -253,19 +232,11 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Avg latency label</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="avgLatency"
-                      defaultValue={skillEntity?.avgLatency ?? '—'}
-                    />
+                    <Input name="avgLatency" defaultValue={skillEntity?.avgLatency ?? '—'} />
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Cost label</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="cost"
-                      defaultValue={skillEntity?.cost ?? 'Free'}
-                    />
+                    <Input name="cost" defaultValue={skillEntity?.cost ?? 'Free'} />
                   </label>
                 </>
               )}
@@ -273,17 +244,13 @@ export function QuickDrawer() {
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Model</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="model"
-                      defaultValue={agent?.model ?? JAYNE_AGENT_MODEL}
-                    >
+                    <Select name="model" defaultValue={agent?.model ?? JAYNE_AGENT_MODEL}>
                       {textModelOptions.map((model) => (
                         <option key={model.id} value={model.id}>
                           {model.name} ({model.runtime} - {model.status})
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>System prompt</span>
@@ -299,58 +266,41 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Project</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="project"
-                      defaultValue={agent?.project ?? 'Internal'}
-                    />
+                    <Input name="project" defaultValue={agent?.project ?? 'Internal'} />
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Status</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="status"
-                      defaultValue={agent?.status ?? 'active'}
-                    >
+                    <Select name="status" defaultValue={agent?.status ?? 'active'}>
                       <option value="active">Active</option>
                       <option value="idle">Idle</option>
                       <option value="busy">Busy</option>
                       <option value="disabled">Disabled</option>
-                    </select>
+                    </Select>
                   </label>
                   {/* Agent persona features: TTS, STT, avatar image, greeting */}
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Text to speech model</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="ttsModel"
-                      defaultValue={agent?.ttsModel ?? agent?.voiceModel ?? 'Qwen3-TTS'}
-                    >
+                    <Select name="ttsModel" defaultValue={agent?.ttsModel ?? agent?.voiceModel ?? 'Qwen3-TTS'}>
                       {ttsModelOptions.map((model) => (
                         <option key={model.id} value={model.id}>
                           {model.name} ({model.runtime} - {model.status})
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Speech to text model</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                      name="sttModel"
-                      defaultValue={agent?.sttModel ?? 'Qwen3-ASR'}
-                    >
+                    <Select name="sttModel" defaultValue={agent?.sttModel ?? 'Qwen3-ASR'}>
                       {sttModelOptions.map((model) => (
                         <option key={model.id} value={model.id}>
                           {model.name} ({model.runtime} - {model.status})
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Avatar image URL</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Input
                       name="avatarImageUrl"
                       defaultValue={agent?.avatarImageUrl ?? ''}
                       placeholder="Optional image URL or local asset path"
@@ -479,27 +429,21 @@ export function QuickDrawer() {
               {currentKind === 'task' && (
                 <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                   <span>Cron</span>
-                  <input
-                    className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                    name="cron"
-                    defaultValue={(entity as { cron?: string } | null)?.cron ?? '*/30 * * * *'}
-                  />
+                  <Input name="cron" defaultValue={(entity as { cron?: string } | null)?.cron ?? '*/30 * * * *'} />
                 </label>
               )}
               {currentKind === 'workflow' && (
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Project</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Input
                       name="project"
                       defaultValue={(entity as { project?: string } | null)?.project ?? 'Internal'}
                     />
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Category</span>
-                    <input
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Input
                       name="category"
                       defaultValue={(entity as { category?: string } | null)?.category ?? 'General'}
                     />
@@ -510,8 +454,7 @@ export function QuickDrawer() {
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Category</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Select
                       name="category"
                       defaultValue={(entity as { category?: string } | null)?.category ?? 'analytics'}
                     >
@@ -520,19 +463,18 @@ export function QuickDrawer() {
                       <option value="monitoring">Monitoring</option>
                       <option value="storage">Storage</option>
                       <option value="other">Other</option>
-                    </select>
+                    </Select>
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Status</span>
-                    <select
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Select
                       name="status"
                       defaultValue={(entity as { status?: string } | null)?.status ?? 'needs_config'}
                     >
                       <option value="connected">Connected</option>
                       <option value="disconnected">Disconnected</option>
                       <option value="needs_config">Needs Configuration</option>
-                    </select>
+                    </Select>
                   </label>
                   {(() => {
                     const integrationEntity = entity as {
@@ -546,8 +488,7 @@ export function QuickDrawer() {
                       <>
                         <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                           <span>Environment</span>
-                          <input
-                            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                          <Input
                             name="environment"
                             placeholder="e.g., production, staging, development"
                             defaultValue={integrationEntity?.environment ?? ''}
@@ -555,8 +496,7 @@ export function QuickDrawer() {
                         </label>
                         <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                           <span>Client-Side ID</span>
-                          <input
-                            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                          <Input
                             name="clientSideID"
                             placeholder="LaunchDarkly client-side ID"
                             defaultValue={integrationEntity?.clientSideID ?? ''}

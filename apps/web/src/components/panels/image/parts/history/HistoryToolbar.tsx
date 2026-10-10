@@ -2,6 +2,7 @@ import { Image as ImageIcon, Search, Download, Star, Trash2 } from 'lucide-react
 import { useImageStore } from '@/stores/imageStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { batchDownloadImages } from '../../hooks/useImageDownloads';
+import { Select } from '@/components/ui/input';
 
 /**
  * History card header + search/sort controls and bulk actions
@@ -72,18 +73,14 @@ export function HistoryToolbar({ onClearAll }: { onClearAll: () => void }) {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-          >
+          <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
             <option value="seed-asc">Seed asc</option>
             <option value="seed-desc">Seed desc</option>
             <option value="resolution-asc">Resolution asc</option>
             <option value="resolution-desc">Resolution desc</option>
-          </select>
+          </Select>
         </div>
       )}
     </>

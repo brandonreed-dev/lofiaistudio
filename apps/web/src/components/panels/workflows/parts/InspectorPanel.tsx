@@ -5,6 +5,7 @@ import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Play, Save, Download } from 'lucide-react';
 import { renderConfigFields } from './nodeConfigEditors';
+import { Input } from '@/components/ui/input';
 
 export function InspectorPanel({
   workflow,
@@ -87,18 +88,10 @@ export function InspectorPanel({
         {selectedNode ? (
           <>
             <Field label="Node label">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={selectedNode.data.label as string}
-                onChange={(e) => updateNodeLabel(e.target.value)}
-              />
+              <Input value={selectedNode.data.label as string} onChange={(e) => updateNodeLabel(e.target.value)} />
             </Field>
             <Field label="Type">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={selectedNode.data.nodeType as string}
-                readOnly
-              />
+              <Input value={selectedNode.data.nodeType as string} readOnly />
             </Field>
             {renderConfigFields({
               nodeType,

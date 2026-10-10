@@ -4,6 +4,7 @@ import { Field } from '@/components/ui/field';
 import { useVideoStore } from '@/stores/videoStore';
 import { comfyWorkflowService } from '@/lib/services/comfyWorkflowService';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { Select } from '@/components/ui/input';
 
 /**
  * ComfyUI workflow selector for video generation.
@@ -63,8 +64,7 @@ export function WorkflowCard() {
   return (
     <Field label="ComfyUI Workflow">
       <div className="flex gap-1.5">
-        <select
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Select
           value={selectedWorkflowId}
           onChange={(e) => setSelectedWorkflowId(e.target.value)}
           disabled={workflowsLoading}
@@ -75,7 +75,7 @@ export function WorkflowCard() {
               {w.name} · {w.nodeCount} nodes{w.source === 'comfyui' ? ' (ComfyUI)' : ''}
             </option>
           ))}
-        </select>
+        </Select>
         <button
           className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors"
           title="Import a ComfyUI workflow JSON (Export (API) or Save)"

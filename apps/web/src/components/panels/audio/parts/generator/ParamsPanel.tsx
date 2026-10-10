@@ -9,6 +9,7 @@ import { AudioTemplateSaveDialog } from '../templates/AudioTemplateSaveDialog';
 import { audioTemplatesForMode } from '../templates/templateSummary';
 import { RUNTIME_LABELS, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
+import { Select } from '@/components/ui/input';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -116,8 +117,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={templates.length === 0}
@@ -130,7 +130,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                 {config.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <ProviderSelect
           modality="audio"
@@ -140,8 +140,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           only={availableProviders}
         />
         <Field label={isStt ? 'STT Model' : 'TTS Model'}>
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={visibleModels.some((model) => model.id === selectedModel) ? selectedModel || '' : ''}
             onChange={(e) => setSelectedModel(e.target.value || null)}
             disabled={visibleModels.length === 0}
@@ -156,7 +155,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                 </option>
               ))
             )}
-          </select>
+          </Select>
         </Field>
         {visibleModels.length === 0 && effectiveProvider && (
           <span className="text-[11px] text-[var(--text-3)]">
@@ -170,15 +169,14 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             label="Compute Device"
             hint="Where the ONNX sessions run. GPU uses the platform accelerator (DirectML / WebGPU / CUDA) and falls back to CPU when it is unavailable."
           >
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Select
               value={params.device || 'cpu'}
               onChange={(e) => setParams({ device: e.target.value as AudioDevice })}
             >
               <option value="cpu">CPU — most compatible (default)</option>
               <option value="gpu">GPU — use the accelerator</option>
               <option value="auto">Auto — prefer GPU, fall back to CPU</option>
-            </select>
+            </Select>
           </Field>
         )}
         {isStt ? (
@@ -187,11 +185,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               label="Language"
               {...defined('hint', isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined)}
             >
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={params.language || 'auto'}
-                onChange={(e) => setParams({ language: e.target.value })}
-              >
+              <Select value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
                 <option value="auto">Auto Detect</option>
                 <option value="en">English</option>
                 <option value="es">Spanish</option>
@@ -203,7 +197,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                 <option value="ja">Japanese</option>
                 <option value="ko">Korean</option>
                 <option value="zh">Chinese</option>
-              </select>
+              </Select>
             </Field>
             {!isUnsloth && (
               <div className="flex items-center gap-2">
@@ -257,15 +251,14 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               </span>
             ) : (
               <Field label="Output Format">
-                <select
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                <Select
                   value={params.outputFormat || 'wav'}
                   onChange={(e) => setParams({ outputFormat: e.target.value as 'mp3' | 'wav' | 'ogg' })}
                 >
                   <option value="wav">WAV</option>
                   <option value="mp3">MP3</option>
                   <option value="ogg">OGG</option>
-                </select>
+                </Select>
               </Field>
             )}
           </>

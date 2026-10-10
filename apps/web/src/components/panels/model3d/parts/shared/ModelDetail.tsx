@@ -3,6 +3,7 @@ import { Field } from '@/components/ui/field';
 import type { GeneratedModel3D } from '@/stores/model3dStore';
 import { Model3DViewer, isViewable3DFormat, formatFor } from '../../Model3DViewer';
 import { StarButton } from './StarButton';
+import { Input } from '@/components/ui/input';
 
 interface ModelDetailProps {
   model: GeneratedModel3D;
@@ -62,35 +63,19 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
         )}
         <div className="grid grid-cols-2 gap-2">
           <Field label="Format">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={format.toUpperCase()}
-              readOnly
-            />
+            <Input value={format.toUpperCase()} readOnly />
           </Field>
           <Field label="Model">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={model.modelId}
-              readOnly
-            />
+            <Input value={model.modelId} readOnly />
           </Field>
           {model.seed != null && (
             <Field label="Seed">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={model.seed}
-                readOnly
-              />
+              <Input value={model.seed} readOnly />
             </Field>
           )}
           {model.params.steps != null && (
             <Field label="Steps">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={model.params.steps}
-                readOnly
-              />
+              <Input value={model.params.steps} readOnly />
             </Field>
           )}
         </div>

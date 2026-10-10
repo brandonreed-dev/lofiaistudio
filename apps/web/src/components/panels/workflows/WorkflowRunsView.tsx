@@ -4,6 +4,7 @@ import { useWorkflowRuns } from '@/lib/queries/collections';
 import { useEffect, useState } from 'react';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Play } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 /** Run-history list with auto-refresh polling and a selectable detail pane. */
 export function RunListWithPolling() {
@@ -77,33 +78,17 @@ export function RunListWithPolling() {
           </div>
           <div className="flex flex-col gap-3 p-4">
             <Field label="Workflow">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={selectedRun.workflowName}
-                readOnly
-              />
+              <Input value={selectedRun.workflowName} readOnly />
             </Field>
             <Field label="Trigger">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={selectedRun.trigger}
-                readOnly
-              />
+              <Input value={selectedRun.trigger} readOnly />
             </Field>
             <Field label="Started">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={new Date(selectedRun.startedAt).toLocaleString()}
-                readOnly
-              />
+              <Input value={new Date(selectedRun.startedAt).toLocaleString()} readOnly />
             </Field>
             {selectedRun.completedAt && (
               <Field label="Completed">
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  value={new Date(selectedRun.completedAt).toLocaleString()}
-                  readOnly
-                />
+                <Input value={new Date(selectedRun.completedAt).toLocaleString()} readOnly />
               </Field>
             )}
             {selectedRun.error && (

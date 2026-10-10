@@ -2,6 +2,7 @@ import { SlidersHorizontal, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { useModel3DStore, MODEL3D_PRESET_CONFIGS } from '@/stores/model3dStore';
 import type { Model3DFormat } from '../../types';
+import { Input, Select } from '@/components/ui/input';
 
 const DEFAULT_STEPS = 25;
 
@@ -51,8 +52,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </div>
 
         <Field label="Steps">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={100}
@@ -61,8 +61,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           />
         </Field>
         <Field label="CFG Scale">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             step="0.5"
             min={1}
@@ -72,8 +71,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           />
         </Field>
         <Field label="Format">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={params.format ?? 'glb'}
             onChange={(e) => setParams({ format: e.target.value as Model3DFormat })}
           >
@@ -81,22 +79,20 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             <option value="obj">OBJ</option>
             <option value="ply">PLY</option>
             <option value="splat">Splat</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Texture Resolution">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={params.textureResolution ?? 1024}
             onChange={(e) => setParams({ textureResolution: Number(e.target.value) })}
           >
             <option value={512}>512</option>
             <option value={1024}>1024</option>
             <option value={2048}>2048</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Octree Resolution" hint="Hunyuan3D workflows (mesh density)">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={params.octreeResolution ?? 256}
             onChange={(e) => setParams({ octreeResolution: Number(e.target.value) })}
           >
@@ -104,22 +100,20 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
             <option value={256}>256 — default</option>
             <option value={320}>320 — detailed</option>
             <option value={512}>512 — maximum</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Mesh Threshold" hint="VoxelToMesh iso-surface (higher = tighter)">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={params.meshThreshold ?? 0.6}
             onChange={(e) => setParams({ meshThreshold: Number(e.target.value) })}
           >
             <option value={0.4}>0.4 — fuller surface</option>
             <option value={0.6}>0.6 — default</option>
             <option value={0.8}>0.8 — tighter surface</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Seed">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             value={params.seed ?? ''}
             onChange={(e) => setParams({ seed: e.target.value === '' ? undefined : Number(e.target.value) })}

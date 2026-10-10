@@ -4,6 +4,7 @@ import type { InboxMessage } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { EmptyState, LoadingState } from '@/components/ui/feedback';
 import { filterMessages, messageTags, resolveProviderMeta } from '../inboxHelpers';
+import { Input } from '@/components/ui/input';
 
 interface MessageListProps {
   selectedMessageId: string | null;
@@ -37,8 +38,7 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
       <div className="mb-3.5 flex items-center gap-2 border-b border-[var(--border-c)] px-4 py-2">
         <Search size={14} className="mr-1.5" />
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Input
           placeholder="Search messages..."
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}

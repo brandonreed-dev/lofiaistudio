@@ -31,6 +31,24 @@ const a11yRules = Object.fromEntries(
   }),
 );
 
+/*
+ * The rule is syntactic: it looks for a literal `<input>`/`<select>`/
+ * `<textarea>`. Once the app's controls are the `Input`/`Select`/`Textarea`
+ * primitives, a label that *wraps* one looks unassociated to the rule even
+ * though the DOM association is correct — the migration introduced 21 such
+ * false positives. Naming them as control components is what the option is for.
+ */
+a11yRules['jsx-a11y/label-has-associated-control'] = [
+  'warn',
+  {
+    controlComponents: ['Input', 'Select', 'Textarea'],
+    labelComponents: [],
+    labelAttributes: [],
+    assert: 'either',
+    depth: 2,
+  },
+];
+
 /**
  * ESLint flat config (ESLint 9 + typescript-eslint 8).
  *

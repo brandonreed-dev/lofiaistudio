@@ -4,6 +4,7 @@ import { EMAIL_OAUTH_PROVIDER_LABELS } from '@lofiaistudio/shared';
 import type { EmailOAuthDeviceCodeChallenge, EmailOAuthProviderId, EmailOAuthTenant } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
+import { Input, Select } from '@/components/ui/input';
 
 /**
  * Where the user registers the app that performs the device-code sign-in.
@@ -135,8 +136,7 @@ export function OAuthSignInSection({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs font-medium mb-1">Application (client) ID</label>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             placeholder="00000000-0000-0000-0000-000000000000"
             value={clientId}
             disabled={disabled || state.phase === 'waiting'}
@@ -146,8 +146,7 @@ export function OAuthSignInSection({
         </div>
         <div>
           <label className="block text-xs font-medium mb-1">Account type</label>
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={tenant}
             disabled={disabled || state.phase === 'waiting'}
             onChange={(event) => onTenantChange(event.target.value as EmailOAuthTenant)}
@@ -155,7 +154,7 @@ export function OAuthSignInSection({
             <option value="common">Work + personal</option>
             <option value="organizations">Work or school only</option>
             <option value="consumers">Personal only</option>
-          </select>
+          </Select>
         </div>
       </div>
 

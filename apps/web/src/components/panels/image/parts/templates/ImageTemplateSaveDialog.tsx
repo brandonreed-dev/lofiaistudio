@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useImageStore } from '@/stores/imageStore';
+import { Input } from '@/components/ui/input';
 
 interface ImageTemplateSaveDialogProps {
   open: boolean;
@@ -47,8 +48,7 @@ export function ImageTemplateSaveDialog({ open, onClose }: ImageTemplateSaveDial
             <Dialog.Description className="sr-only">Name the template and optionally describe it.</Dialog.Description>
           </div>
           <div className="flex flex-col gap-3 p-4">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="text"
               aria-label="Template name"
               value={name}

@@ -4,6 +4,7 @@ import { Field } from '@/components/ui/field';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
 import { RUNTIME_LABELS, type Modality, type ProviderId, type RuntimeType } from '@lofiaistudio/shared';
+import { Select } from '@/components/ui/input';
 
 /**
  * Provider selection shared by the image/video/audio generator panels — the
@@ -42,8 +43,7 @@ export function ProviderSelect({ modality, value, onChange, label = 'Provider', 
 
   return (
     <Field label={label}>
-      <select
-        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+      <Select
         value={value ?? ''}
         onChange={(e) => onChange((e.target.value || null) as ProviderId | null)}
         disabled={providersLoading && providers.length === 0}
@@ -56,7 +56,7 @@ export function ProviderSelect({ modality, value, onChange, label = 'Provider', 
             {provider.modelCount ? ` (${provider.modelCount})` : ''}
           </option>
         ))}
-      </select>
+      </Select>
       {active && (
         <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
           <span

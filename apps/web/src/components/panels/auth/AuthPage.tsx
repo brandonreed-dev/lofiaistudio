@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Loader2, LogIn, UserPlus } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { Input } from '@/components/ui/input';
 
 /**
  * Sign-in / create-account page. Unauthenticated users land here whenever the
@@ -138,8 +139,7 @@ export function AuthPage() {
         {effectiveMode === 'register' && (
           <label className="grid gap-1">
             <span className="text-xs text-[var(--text-2)]">Name</span>
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ada Lovelace"
@@ -151,8 +151,7 @@ export function AuthPage() {
 
         <label className="grid gap-1">
           <span className="text-xs text-[var(--text-2)]">Email</span>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -164,8 +163,7 @@ export function AuthPage() {
 
         <label className="grid gap-1">
           <span className="text-xs text-[var(--text-2)]">Password</span>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

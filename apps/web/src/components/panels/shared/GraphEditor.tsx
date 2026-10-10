@@ -10,6 +10,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { Input } from '@/components/ui/input';
 
 export type GraphNodeType = {
   type: string;
@@ -225,19 +226,11 @@ function Inspector<TNode extends Node>({
       <div className="flex flex-col gap-3 p-4">
         <div>
           <label className="text-xs font-semibold text-[var(--text-1)]">Label</label>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={(data.label as string) ?? ''}
-            onChange={(e) => updateNodeData('label', e.target.value)}
-          />
+          <Input value={(data.label as string) ?? ''} onChange={(e) => updateNodeData('label', e.target.value)} />
         </div>
         <div>
           <label className="text-xs font-semibold text-[var(--text-1)]">Type</label>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={(data.nodeType as string) ?? ''}
-            readOnly
-          />
+          <Input value={(data.nodeType as string) ?? ''} readOnly />
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-semibold text-[var(--text-1)]">Config (JSON)</label>

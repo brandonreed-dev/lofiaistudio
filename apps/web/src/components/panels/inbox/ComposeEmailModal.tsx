@@ -3,6 +3,7 @@ import { Clock, Send, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
+import { Input, Select } from '@/components/ui/input';
 
 interface ComposeEmailModalProps {
   isOpen: boolean;
@@ -142,22 +143,17 @@ export function ComposeEmailModal({
           <div className="p-4 space-y-3">
             <div>
               <label className={lb}>From</label>
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-              >
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.label || account.email}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <label className={lb}>To</label>
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              <Input
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 placeholder="name@example.com, other@example.com"
@@ -166,28 +162,16 @@ export function ComposeEmailModal({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={lb}>Cc</label>
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  value={cc}
-                  onChange={(e) => setCc(e.target.value)}
-                />
+                <Input value={cc} onChange={(e) => setCc(e.target.value)} />
               </div>
               <div>
                 <label className={lb}>Bcc</label>
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  value={bcc}
-                  onChange={(e) => setBcc(e.target.value)}
-                />
+                <Input value={bcc} onChange={(e) => setBcc(e.target.value)} />
               </div>
             </div>
             <div>
               <label className={lb}>Subject</label>
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-              />
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
             </div>
             <div>
               <label className={lb}>Message</label>
@@ -200,12 +184,7 @@ export function ComposeEmailModal({
             </div>
             <div>
               <label className={lb}>Schedule</label>
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-              />
+              <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
             </div>
           </div>
 

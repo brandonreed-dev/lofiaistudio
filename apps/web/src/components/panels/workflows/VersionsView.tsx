@@ -4,6 +4,7 @@ import type { WorkflowVersion } from '@lofiaistudio/shared';
 import { Clock, Plus, Save } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { api } from '@/lib/api';
+import { Input } from '@/components/ui/input';
 
 /** Version-history view for a single workflow: list, snapshot, restore. */
 export function VersionsView({ workflowId }: { workflowId: string }) {
@@ -85,8 +86,7 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
       {showSnapshotForm && (
         <div className="flex flex-col gap-2.5 border-b border-[var(--border-c)] p-4">
           <Field label="Message (optional)">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="e.g. Added image gen node"

@@ -14,6 +14,7 @@ import type {
   SecretsConfig,
 } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
+import { Input, Select } from '@/components/ui/input';
 
 interface NodeConfigEditorProps {
   nodeType?: ProjectNodeType;
@@ -43,8 +44,7 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="URL / Endpoint">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.url ?? ''}
             onChange={(e) => updateConfig('url', e.target.value)}
             placeholder="e.g. https://dev.example.com"
@@ -110,32 +110,28 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Image">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.image ?? ''}
             onChange={(e) => updateConfig('image', e.target.value)}
             placeholder="e.g. nginx:latest"
           />
         </Field>
         <Field label="CPU Limit">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.cpuLimit ?? ''}
             onChange={(e) => updateConfig('cpuLimit', e.target.value)}
             placeholder="e.g. 1.0"
           />
         </Field>
         <Field label="Memory Limit">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.memoryLimit ?? ''}
             onChange={(e) => updateConfig('memoryLimit', e.target.value)}
             placeholder="e.g. 512Mi"
           />
         </Field>
         <Field label="Volume Mount">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.volumeMount ?? ''}
             onChange={(e) => updateConfig('volumeMount', e.target.value)}
             placeholder="e.g. /data"
@@ -190,24 +186,21 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Git URL">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.gitUrl ?? ''}
             onChange={(e) => updateConfig('gitUrl', e.target.value)}
             placeholder="e.g. https://github.com/user/repo.git"
           />
         </Field>
         <Field label="Branch">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.branch ?? ''}
             onChange={(e) => updateConfig('branch', e.target.value)}
             placeholder="e.g. main"
           />
         </Field>
         <Field label="Auth Token">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="password"
             value={config.authToken ?? ''}
             onChange={(e) => updateConfig('authToken', e.target.value)}
@@ -215,14 +208,13 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Auto Sync">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={String(config.autoSync ?? false)}
             onChange={(e) => updateConfig('autoSync', e.target.value === 'true')}
           >
             <option value="false">Disabled</option>
             <option value="true">Enabled</option>
-          </select>
+          </Select>
         </Field>
       </>
     );
@@ -233,29 +225,23 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Database Type">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.dbType ?? 'postgres'}
-            onChange={(e) => updateConfig('dbType', e.target.value)}
-          >
+          <Select value={config.dbType ?? 'postgres'} onChange={(e) => updateConfig('dbType', e.target.value)}>
             <option value="postgres">PostgreSQL</option>
             <option value="mysql">MySQL</option>
             <option value="sqlite">SQLite</option>
             <option value="mongodb">MongoDB</option>
             <option value="redis">Redis</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Connection String">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.connectionString ?? ''}
             onChange={(e) => updateConfig('connectionString', e.target.value)}
             placeholder="postgresql://..."
           />
         </Field>
         <Field label="Backup Schedule (cron)">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.backupSchedule ?? ''}
             onChange={(e) => updateConfig('backupSchedule', e.target.value)}
             placeholder="e.g. 0 2 * * *"
@@ -270,21 +256,16 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Store Type">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.storeType ?? 'chroma'}
-            onChange={(e) => updateConfig('storeType', e.target.value)}
-          >
+          <Select value={config.storeType ?? 'chroma'} onChange={(e) => updateConfig('storeType', e.target.value)}>
             <option value="chroma">Chroma</option>
             <option value="pinecone">Pinecone</option>
             <option value="weaviate">Weaviate</option>
             <option value="qdrant">Qdrant</option>
             <option value="milvus">Milvus</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Dimensions">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={8192}
@@ -293,8 +274,7 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Connection String">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.connectionString ?? ''}
             onChange={(e) => updateConfig('connectionString', e.target.value)}
             placeholder="e.g. http://localhost:8000"
@@ -309,8 +289,7 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Port">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={65535}
@@ -319,20 +298,15 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Protocol">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.protocol ?? 'http'}
-            onChange={(e) => updateConfig('protocol', e.target.value)}
-          >
+          <Select value={config.protocol ?? 'http'} onChange={(e) => updateConfig('protocol', e.target.value)}>
             <option value="http">HTTP</option>
             <option value="https">HTTPS</option>
             <option value="grpc">gRPC</option>
             <option value="tcp">TCP</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Health Check URL">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.healthCheckUrl ?? ''}
             onChange={(e) => updateConfig('healthCheckUrl', e.target.value)}
             placeholder="e.g. /health"
@@ -347,18 +321,14 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Workflow">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.workflowId ?? ''}
-            onChange={(e) => updateConfig('workflowId', e.target.value)}
-          >
+          <Select value={config.workflowId ?? ''} onChange={(e) => updateConfig('workflowId', e.target.value)}>
             <option value="">Select workflow…</option>
             {workflows.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Input Mapping (JSON)">
           <textarea
@@ -397,22 +367,17 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Agent">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.agentId ?? ''}
-            onChange={(e) => updateConfig('agentId', e.target.value)}
-          >
+          <Select value={config.agentId ?? ''} onChange={(e) => updateConfig('agentId', e.target.value)}>
             <option value="">Select agent…</option>
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Role">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.role ?? ''}
             onChange={(e) => updateConfig('role', e.target.value)}
             placeholder="e.g. QA Engineer"
@@ -427,8 +392,7 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Target Environment">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={config.targetEnvironment ?? ''}
             onChange={(e) => updateConfig('targetEnvironment', e.target.value)}
           >
@@ -436,28 +400,23 @@ export function NodeConfigEditor({
             <option value="environment.dev">Dev</option>
             <option value="environment.staging">Staging</option>
             <option value="environment.prod">Production</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Strategy">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.strategy ?? 'rolling'}
-            onChange={(e) => updateConfig('strategy', e.target.value)}
-          >
+          <Select value={config.strategy ?? 'rolling'} onChange={(e) => updateConfig('strategy', e.target.value)}>
             <option value="rolling">Rolling</option>
             <option value="blue-green">Blue/Green</option>
             <option value="canary">Canary</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Auto Deploy">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={String(config.autoDeploy ?? false)}
             onChange={(e) => updateConfig('autoDeploy', e.target.value === 'true')}
           >
             <option value="false">Disabled</option>
             <option value="true">Enabled</option>
-          </select>
+          </Select>
         </Field>
       </>
     );
@@ -468,28 +427,22 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Path">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={config.path ?? ''}
             onChange={(e) => updateConfig('path', e.target.value)}
             placeholder="e.g. /api/v1/users"
           />
         </Field>
         <Field label="Method">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.method ?? 'GET'}
-            onChange={(e) => updateConfig('method', e.target.value)}
-          >
+          <Select value={config.method ?? 'GET'} onChange={(e) => updateConfig('method', e.target.value)}>
             <option value="GET">GET</option>
             <option value="POST">POST</option>
             <option value="PUT">PUT</option>
             <option value="DELETE">DELETE</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Rate Limit (req/min)">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={0}
             value={config.rateLimit ?? 0}
@@ -497,15 +450,11 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Auth">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.auth ?? 'none'}
-            onChange={(e) => updateConfig('auth', e.target.value)}
-          >
+          <Select value={config.auth ?? 'none'} onChange={(e) => updateConfig('auth', e.target.value)}>
             <option value="none">None</option>
             <option value="api-key">API Key</option>
             <option value="jwt">JWT</option>
-          </select>
+          </Select>
         </Field>
       </>
     );
@@ -516,20 +465,15 @@ export function NodeConfigEditor({
     return (
       <>
         <Field label="Provider">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={config.provider ?? 'env'}
-            onChange={(e) => updateConfig('provider', e.target.value)}
-          >
+          <Select value={config.provider ?? 'env'} onChange={(e) => updateConfig('provider', e.target.value)}>
             <option value="env">Environment Variables</option>
             <option value="vault">HashiCorp Vault</option>
             <option value="aws-secrets">AWS Secrets Manager</option>
             <option value="gcp-secret-manager">GCP Secret Manager</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Secret Keys (comma-separated)">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(config.keys ?? []).join(', ')}
             onChange={(e) =>
               updateConfig(
@@ -557,11 +501,7 @@ export function NodeConfigEditor({
           return (
             <Field key={key} label={key}>
               <div className="flex gap-1">
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  value={String(val ?? '')}
-                  onChange={(e) => updateConfig(key, e.target.value)}
-                />
+                <Input value={String(val ?? '')} onChange={(e) => updateConfig(key, e.target.value)} />
                 <button
                   className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] shrink-0 text-sm text-[var(--text-3)]"
                   title={`Remove ${key}`}

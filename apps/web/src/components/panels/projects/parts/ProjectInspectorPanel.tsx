@@ -5,6 +5,7 @@ import { defined } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Layers, Save } from 'lucide-react';
 import { NodeConfigEditor } from './NodeConfigEditors';
+import { Input } from '@/components/ui/input';
 
 // ─── Inspector Panel ───────────────────────────────────────────────────────────
 
@@ -107,18 +108,10 @@ export function ProjectInspectorPanel({
         {liveNode ? (
           <>
             <Field label="Node label">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={liveNode.data.label as string}
-                onChange={(e) => updateNodeLabel(e.target.value)}
-              />
+              <Input value={liveNode.data.label as string} onChange={(e) => updateNodeLabel(e.target.value)} />
             </Field>
             <Field label="Type">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={liveNode.data.nodeType as string}
-                readOnly
-              />
+              <Input value={liveNode.data.nodeType as string} readOnly />
             </Field>
             {renderConfigFields()}
           </>

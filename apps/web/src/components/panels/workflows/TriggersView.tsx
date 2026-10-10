@@ -6,6 +6,7 @@ import { Clock, Globe, Plus } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { generateToken } from './workflowHelpers';
 import { api } from '@/lib/api';
+import { Input, Select } from '@/components/ui/input';
 
 interface ScheduleTask {
   id: string;
@@ -144,26 +145,17 @@ export function TriggersView() {
         {showForm && (
           <div className="flex flex-col gap-2.5 border-b border-[var(--border-c)] p-4">
             <Field label="Webhook name">
-              <input
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="e.g. GitHub push"
-              />
+              <Input value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="e.g. GitHub push" />
             </Field>
             <Field label="Workflow">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={formWorkflowId}
-                onChange={(e) => setFormWorkflowId(e.target.value)}
-              >
+              <Select value={formWorkflowId} onChange={(e) => setFormWorkflowId(e.target.value)}>
                 <option value="">Select a workflow...</option>
                 {workflows.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <div>
               <button

@@ -3,6 +3,7 @@ import { Save, Trash2, X } from 'lucide-react';
 import { EmptyState } from '@/components/ui/feedback';
 import { useModel3DStore } from '@/stores/model3dStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { Input } from '@/components/ui/input';
 
 interface SavedConfigsCardProps {
   /** Save-config input visibility (header button shares it). */
@@ -53,8 +54,7 @@ export function SavedConfigsCard({ open, onClose }: SavedConfigsCardProps) {
       <div className="p-4">
         {open && (
           <div className="mb-2.5 flex gap-2">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               value={configName}
               onChange={(e) => setConfigName(e.target.value)}
               placeholder="Config name"

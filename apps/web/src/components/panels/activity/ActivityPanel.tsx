@@ -5,6 +5,7 @@ import { Activity } from 'lucide-react';
 import type { ActivityEvent } from '@lofiaistudio/shared';
 import { useActivity } from '@/lib/queries/orchestration';
 import { exportFilteredActivity as exportActivity } from '@/lib/services/activityExport';
+import { Input, Select } from '@/components/ui/input';
 
 export function ActivityPanel() {
   const { isLoading, error, refetch } = useActivity();
@@ -150,45 +151,32 @@ function ActivityPanelContent() {
           <Activity size={20} /> Activity Analytics
         </div>
         <div className="flex items-center gap-2">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={timeRange}
-            onChange={(e) => setTimeRange(e.target.value as TimeRange)}
-          >
+          <Select value={timeRange} onChange={(e) => setTimeRange(e.target.value as TimeRange)}>
             <option value="1h">Last Hour</option>
             <option value="6h">Last 6 Hours</option>
             <option value="24h">Last 24 Hours</option>
             <option value="7d">Last 7 Days</option>
             <option value="30d">Last 30 Days</option>
-          </select>
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          </Select>
+          <Input
             placeholder="Search activity..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={selectedProject}
-            onChange={(e) => setSelectedProject(e.target.value)}
-          >
+          <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>
             <option value="all">All Projects</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>
             ))}
-          </select>
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={selectedEnvironment}
-            onChange={(e) => setSelectedEnvironment(e.target.value)}
-          >
+          </Select>
+          <Select value={selectedEnvironment} onChange={(e) => setSelectedEnvironment(e.target.value)}>
             <option value="all">All Environments</option>
             <option value="environment.dev">Dev</option>
             <option value="environment.staging">Staging</option>
             <option value="environment.prod">Production</option>
-          </select>
+          </Select>
           <button
             className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
             onClick={() =>

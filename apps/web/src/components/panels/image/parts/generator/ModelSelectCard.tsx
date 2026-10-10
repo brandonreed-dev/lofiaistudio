@@ -1,6 +1,7 @@
 import { Field } from '@/components/ui/field';
 import { useModelStore } from '@/stores';
 import { usePanelProvider } from '../../../shared/ProviderSelect';
+import { Select } from '@/components/ui/input';
 
 /**
  * Image model selector, scoped to the provider chosen above it. Selection
@@ -15,8 +16,7 @@ export function ModelSelectCard() {
 
   return (
     <Field label="Image Model">
-      <select
-        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+      <Select
         value={providerModels.some((m) => m.id === selectedModelId) ? (selectedModelId ?? '') : ''}
         disabled={!effectiveProvider}
         onChange={(e) => {
@@ -35,7 +35,7 @@ export function ModelSelectCard() {
             {m.status === 'loaded' ? ' (loaded)' : ''}
           </option>
         ))}
-      </select>
+      </Select>
       {effectiveProvider && providerModels.length === 0 && (
         <span className="text-xs text-[var(--text-2)]">
           No image models for this provider yet — load a checkpoint in the runtime (or pick another provider).

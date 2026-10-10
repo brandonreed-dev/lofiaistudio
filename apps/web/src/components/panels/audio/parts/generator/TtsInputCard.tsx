@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FolderOpen, FileText, Trash2 } from 'lucide-react';
 import { useAudioStore } from '@/stores/audioStore';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
+import { Input } from '@/components/ui/input';
 
 /**
  * TTS text input with prompt-template menu. The template menu state is local —
@@ -108,8 +109,7 @@ export function TtsInputCard() {
         {showSaveTemplate && (
           <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-c)] p-2.5">
             <span className="text-xs font-semibold">Save as Template</span>
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               placeholder="Template name..."
               value={templateName}
               onChange={(e) => setTemplateName(e.target.value)}

@@ -1,6 +1,7 @@
 import { FileAudio, Star, Search, ArrowUpDown, Download, Trash2 } from 'lucide-react';
 import { useAudioStore, type AudioSortOption } from '@/stores/audioStore';
 import { downloadAudio } from '../../hooks/useAudioPlayback';
+import { Select } from '@/components/ui/input';
 
 /**
  * History card header + search/sort controls, and the bulk actions
@@ -123,16 +124,12 @@ export function HistoryToolbar() {
           </div>
           <div className="flex items-center gap-1">
             <ArrowUpDown size={12} className="text-[var(--text-2)]" />
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as AudioSortOption)}
-            >
+            <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as AudioSortOption)}>
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
               <option value="duration-asc">Duration ↑</option>
               <option value="duration-desc">Duration ↓</option>
-            </select>
+            </Select>
           </div>
         </div>
       )}

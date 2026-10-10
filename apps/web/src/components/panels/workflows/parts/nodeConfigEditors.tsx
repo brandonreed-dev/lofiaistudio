@@ -1,6 +1,7 @@
 import type { Node } from '@xyflow/react';
 import type { Skill, Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
+import { Input, Select } from '@/components/ui/input';
 
 interface RenderConfigFieldsProps {
   nodeType: string | undefined;
@@ -31,8 +32,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Execution target">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.cloudProvider as string) ?? ''}
             onChange={(e) => {
               const value = e.target.value;
@@ -44,12 +44,11 @@ export function renderConfigFields({
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
             <option value="deepseek">Deepseek</option>
-          </select>
+          </Select>
         </Field>
         {(nodeConfig?.cloudProvider as string | undefined) && (
           <Field label="Cloud model">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               value={(nodeConfig?.cloudModel as string) ?? ''}
               onChange={(e) => updateConfig('cloudModel', e.target.value)}
               placeholder="e.g. gpt-4o, claude-3-5-sonnet-20241022, deepseek-chat"
@@ -57,8 +56,7 @@ export function renderConfigFields({
           </Field>
         )}
         <Field label="Model ID">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.modelId as string) ?? ''}
             onChange={(e) => updateConfig('modelId', e.target.value)}
             placeholder="e.g. llama3.2"
@@ -74,8 +72,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Temperature">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={0}
             max={2}
@@ -85,8 +82,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Max tokens">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={4096}
@@ -112,8 +108,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Execution target">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.cloudProvider as string) ?? ''}
             onChange={(e) => {
               const value = e.target.value;
@@ -125,12 +120,11 @@ export function renderConfigFields({
             <option value="openai">OpenAI</option>
             <option value="stability-ai">Stability AI</option>
             <option value="replicate">Replicate</option>
-          </select>
+          </Select>
         </Field>
         {(nodeConfig?.cloudProvider as string | undefined) && (
           <Field label="Cloud model">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               value={(nodeConfig?.cloudModel as string) ?? ''}
               onChange={(e) => updateConfig('cloudModel', e.target.value)}
               placeholder="e.g. dall-e-3, stable-diffusion-xl"
@@ -138,8 +132,7 @@ export function renderConfigFields({
           </Field>
         )}
         <Field label="Model ID">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.modelId as string) ?? ''}
             onChange={(e) => updateConfig('modelId', e.target.value)}
             placeholder="e.g. sdxl"
@@ -164,8 +157,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Steps">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={150}
@@ -174,8 +166,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Width">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -185,8 +176,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Height">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -196,8 +186,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="CFG Scale">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={30}
@@ -214,8 +203,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Model ID">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.modelId as string) ?? ''}
             onChange={(e) => updateConfig('modelId', e.target.value)}
             placeholder="e.g. svd"
@@ -231,8 +219,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Frames">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={256}
@@ -241,8 +228,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="FPS">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={60}
@@ -307,26 +293,23 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Filename">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.filename as string) ?? 'results.json'}
             onChange={(e) => updateConfig('filename', e.target.value)}
             placeholder="e.g. results.json"
           />
         </Field>
         <Field label="Format">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.format as string) ?? 'json'}
             onChange={(e) => updateConfig('format', e.target.value)}
           >
             <option value="json">JSON</option>
             <option value="csv">CSV</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Data selector (optional)">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.dataSelector as string) ?? ''}
             onChange={(e) => updateConfig('dataSelector', e.target.value)}
             placeholder="e.g. node-abc.text"
@@ -343,16 +326,14 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Label">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.label as string) ?? ''}
             onChange={(e) => updateConfig('label', e.target.value)}
             placeholder="e.g. My saved result"
           />
         </Field>
         <Field label="Data selector (optional)">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.dataSelector as string) ?? ''}
             onChange={(e) => updateConfig('dataSelector', e.target.value)}
             placeholder="e.g. node-abc.text"
@@ -370,8 +351,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Skill">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.skillId as string) ?? ''}
             onChange={(e) => updateConfig('skillId', e.target.value)}
           >
@@ -383,7 +363,7 @@ export function renderConfigFields({
                   {s.name}
                 </option>
               ))}
-          </select>
+          </Select>
         </Field>
         {selectedSkillDef?.endpoint && (
           <div className="break-all text-[11px] text-[var(--text-3)]">
@@ -413,8 +393,7 @@ export function renderConfigFields({
   if (nodeType === 'trigger.schedule') {
     return (
       <Field label="Cron expression">
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Input
           value={(nodeConfig?.cron as string) ?? ''}
           onChange={(e) => updateConfig('cron', e.target.value)}
           placeholder="e.g. 0 6 * * *"
@@ -464,8 +443,7 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Max iterations">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={1}
             max={1000}
@@ -500,8 +478,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Merge strategy">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.strategy as string) ?? 'concat'}
             onChange={(e) => updateConfig('strategy', e.target.value)}
           >
@@ -509,7 +486,7 @@ export function renderConfigFields({
             <option value="merge">Deep merge</option>
             <option value="first">Use first</option>
             <option value="last">Use last</option>
-          </select>
+          </Select>
         </Field>
       </>
     );
@@ -519,16 +496,14 @@ export function renderConfigFields({
     return (
       <>
         <Field label="To">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.to as string) ?? ''}
             onChange={(e) => updateConfig('to', e.target.value)}
             placeholder="user@example.com"
           />
         </Field>
         <Field label="Subject">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.subject as string) ?? ''}
             onChange={(e) => updateConfig('subject', e.target.value)}
             placeholder="Workflow result"
@@ -565,8 +540,7 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Workflow">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={(nodeConfig?.workflowId as string) ?? ''}
             onChange={(e) => updateConfig('workflowId', e.target.value)}
           >
@@ -576,7 +550,7 @@ export function renderConfigFields({
                 {w.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Input mapping (JSON)">
           <textarea
@@ -601,24 +575,19 @@ export function renderConfigFields({
     return (
       <>
         <Field label="URL">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             value={(nodeConfig?.url as string) ?? ''}
             onChange={(e) => updateConfig('url', e.target.value)}
             placeholder="https://api.example.com/data"
           />
         </Field>
         <Field label="Method">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={method}
-            onChange={(e) => updateConfig('method', e.target.value)}
-          >
+          <Select value={method} onChange={(e) => updateConfig('method', e.target.value)}>
             <option value="GET">GET</option>
             <option value="POST">POST</option>
             <option value="PUT">PUT</option>
             <option value="DELETE">DELETE</option>
-          </select>
+          </Select>
         </Field>
         {method !== 'GET' && (
           <Field label="Body (JSON)">
@@ -673,11 +642,7 @@ export function renderConfigFields({
           return (
             <Field key={key} label={key}>
               <div className="flex gap-1">
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                  value={String(val ?? '')}
-                  onChange={(e) => updateConfig(key, e.target.value)}
-                />
+                <Input value={String(val ?? '')} onChange={(e) => updateConfig(key, e.target.value)} />
                 <button
                   className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] shrink-0 text-sm text-[var(--text-3)]"
                   title={`Remove ${key}`}

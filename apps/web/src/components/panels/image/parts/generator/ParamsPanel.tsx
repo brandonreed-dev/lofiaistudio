@@ -6,6 +6,7 @@ import { ProviderSelect, usePanelProvider } from '../../../shared/ProviderSelect
 import { ModelSelectCard } from './ModelSelectCard';
 import { WorkflowCard } from './WorkflowCard';
 import { ImageTemplateSaveDialog } from '../templates/ImageTemplateSaveDialog';
+import { Input, Select } from '@/components/ui/input';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -56,8 +57,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={savedConfigs.length === 0}
@@ -68,7 +68,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
                 {config.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <ProviderSelect modality="image" value={effectiveProvider} onChange={changeProvider} />
@@ -105,8 +105,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           label="Width"
           hint={isUnsloth ? 'Multiple of 16 (256–2752 on Unsloth)' : 'Latent size (EmptyLatentImage.width)'}
         >
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -119,8 +118,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           label="Height"
           hint={isUnsloth ? 'Multiple of 16 (256–2752 on Unsloth)' : 'Latent size (EmptyLatentImage.height)'}
         >
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={64}
             max={2048}
@@ -158,8 +156,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         {isUnsloth && (
           <Field label="Batch Size" hint="Images per forward pass (Unsloth batch_size, max 32)">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="number"
               min={1}
               max={32}
@@ -171,29 +168,21 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         {isComfy && (
           <>
             <Field label="Sampler">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={params.sampler || 'euler'}
-                onChange={(e) => setParams({ sampler: e.target.value })}
-              >
+              <Select value={params.sampler || 'euler'} onChange={(e) => setParams({ sampler: e.target.value })}>
                 <option value="euler">Euler</option>
                 <option value="euler_a">Euler Ancestral</option>
                 <option value="dpmpp_2m">DPM++ 2M</option>
                 <option value="dpmpp_2m_sde">DPM++ 2M SDE</option>
                 <option value="ddim">DDIM</option>
-              </select>
+              </Select>
             </Field>
             <Field label="Scheduler" hint="KSampler.scheduler (injected into custom workflows)">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={params.scheduler || 'normal'}
-                onChange={(e) => setParams({ scheduler: e.target.value })}
-              >
+              <Select value={params.scheduler || 'normal'} onChange={(e) => setParams({ scheduler: e.target.value })}>
                 <option value="normal">Normal</option>
                 <option value="karras">Karras</option>
                 <option value="simple">Simple</option>
                 <option value="sgm_uniform">SGM Uniform</option>
-              </select>
+              </Select>
             </Field>
           </>
         )}
@@ -201,8 +190,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
           label="Denoise Strength"
           hint={isUnsloth ? 'Image-to-image only (Unsloth strength)' : 'Image-to-image only (KSampler.denoise)'}
         >
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             step="0.05"
             min={0}
@@ -214,8 +202,7 @@ export function ParamsPanel({ onClose }: ParamsPanelProps) {
         </Field>
         <Field label="Seed">
           <div className="flex gap-1.5">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="number"
               value={params.seed ?? ''}
               onChange={(e) => setParams({ seed: e.target.value ? parseInt(e.target.value) : undefined })}
