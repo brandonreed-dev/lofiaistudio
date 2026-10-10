@@ -1,6 +1,7 @@
 import { useAppDialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { useEffect, useMemo, useState, useCallback } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { useStorageStore, StorageFileInfo } from '@/stores/storageStore';
 import {
   HardDrive,
@@ -763,40 +764,50 @@ export function StoragePanel() {
 
       {/* Delete Confirmation Modal */}
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-[360px]">
-            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                <AlertCircle size={14} className="text-[var(--red)]" />
-                Confirm Delete
+        <Dialog.Root
+          open
+          onOpenChange={(next) => {
+            if (!next) setConfirmDelete(null);
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+            <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
+              <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                <Dialog.Title className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                  <AlertCircle size={14} className="text-[var(--red)]" />
+                  Confirm Delete
+                </Dialog.Title>
+                <Dialog.Description className="sr-only">Deleting a stored file cannot be undone.</Dialog.Description>
               </div>
-            </div>
-            <div className="p-4 flex flex-col gap-3">
-              <p className="text-[13px] text-[var(--text-1)]">
-                Are you sure you want to delete this file? This action cannot be undone.
-              </p>
-              <div className="text-[12px] text-[var(--text-2)] bg-[var(--bg-2)] p-2 rounded-[6px]">{confirmDelete}</div>
-              <div className="flex gap-2 justify-end">
-                <button
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-                  onClick={() => setConfirmDelete(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--red)] px-3 text-[13px] font-semibold text-white transition-colors"
-                  onClick={() => {
-                    const file = files.find((f) => f.path === confirmDelete);
-                    if (file) handleDeleteConfirm(file);
-                  }}
-                >
-                  <Trash2 size={14} />
-                  Delete
-                </button>
+              <div className="p-4 flex flex-col gap-3">
+                <p className="text-[13px] text-[var(--text-1)]">
+                  Are you sure you want to delete this file? This action cannot be undone.
+                </p>
+                <div className="text-[12px] text-[var(--text-2)] bg-[var(--bg-2)] p-2 rounded-[6px]">
+                  {confirmDelete}
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Dialog.Close asChild>
+                    <button className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors">
+                      Cancel
+                    </button>
+                  </Dialog.Close>
+                  <button
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--red)] px-3 text-[13px] font-semibold text-white transition-colors"
+                    onClick={() => {
+                      const file = files.find((f) => f.path === confirmDelete);
+                      if (file) handleDeleteConfirm(file);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    Delete
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
       {dialog.dialog}
     </div>
