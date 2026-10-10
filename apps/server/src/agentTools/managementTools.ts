@@ -3,6 +3,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ, MGMT_SKILL_UPDATE } from './constants.js';
 import { extractQuotedName, findSkillByIdOrName, normalizeQuery } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
+
+/**
+ * The words to strip off the front of a "create skill X" message.
+ *
+ * Applied with `exec` rather than `replace` so that a message with no name at all
+ * ("create skill") yields nothing: `replace` would leave the original text in place
+ * and the skill would be created under the literal name "create skill".
+ */
+const CREATE_SKILL_PREFIX = /^(create|make)\s+(a\s+)?skill\s+(called|named)?\s*/i;
 /**
  * Pre-process a user message for skill management intent.
  * Returns a tool response that can be injected into the conversation,
@@ -52,8 +61,8 @@ export function handleUserMgmtIntent(
   // ── CREATE skill ──────────────────────────────────────────────────────────────
   // Patterns: "create skill called X", "create skill X", "make a skill named X"
   if (agent.capabilities.skillCreate && /^(create|make)\b/i.test(lower)) {
-    const skillName =
-      extractQuotedName(text) ?? text.replace(/^(create|make)\s+(a\s+)?skill\s+(called|named)?\s*/i, '').trim();
+    const stripped = CREATE_SKILL_PREFIX.exec(text);
+    const skillName = extractQuotedName(text) ?? (stripped ? text.slice(stripped[0].length).trim() : '');
     if (skillName && skillName.length > 0) {
       // Extract description if present
       let description = '';
