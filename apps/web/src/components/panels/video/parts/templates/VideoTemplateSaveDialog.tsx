@@ -2,7 +2,7 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useVideoStore, videoModeFor } from '@/stores/videoStore';
 import { useModelStore } from '@/stores';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 
 interface VideoTemplateSaveDialogProps {
   open: boolean;
@@ -71,8 +71,8 @@ export function VideoTemplateSaveDialog({ open, onClose }: VideoTemplateSaveDial
                 if (e.key === 'Enter') handleSave();
               }}
             />
-            <textarea
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Textarea
+              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
               rows={3}
               aria-label="Template description"
               value={description}

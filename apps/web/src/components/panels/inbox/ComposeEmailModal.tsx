@@ -3,7 +3,7 @@ import { Clock, Send, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 
 interface ComposeEmailModalProps {
   isOpen: boolean;
@@ -175,8 +175,8 @@ export function ComposeEmailModal({
             </div>
             <div>
               <label className={lb}>Message</label>
-              <textarea
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+              <Textarea
+                className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
                 rows={10}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}

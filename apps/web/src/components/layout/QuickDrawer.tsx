@@ -13,7 +13,7 @@ import type {
   Workflow as WorkflowEntity,
 } from '@lofiaistudio/shared';
 import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
@@ -154,8 +154,8 @@ export function QuickDrawer() {
               </label>
               <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                 <span>Description / role</span>
-                <textarea
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                <Textarea
+                  className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
                   name="description"
                   rows={4}
                   defaultValue={
@@ -211,8 +211,8 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Run defaults (JSON, optional)</span>
-                    <textarea
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-xs"
+                    <Textarea
+                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
                       name="runInputDefaults"
                       rows={4}
                       defaultValue={
@@ -223,8 +223,8 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Config schema (JSON, optional)</span>
-                    <textarea
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-xs"
+                    <Textarea
+                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
                       name="configSchema"
                       rows={3}
                       defaultValue={skillEntity?.configSchema ? JSON.stringify(skillEntity.configSchema, null, 2) : ''}
@@ -254,8 +254,8 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>System prompt</span>
-                    <textarea
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Textarea
+                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
                       name="systemPrompt"
                       rows={6}
                       defaultValue={
@@ -308,8 +308,8 @@ export function QuickDrawer() {
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                     <span>Greeting</span>
-                    <textarea
-                      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                    <Textarea
+                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
                       name="greeting"
                       rows={3}
                       defaultValue={agent?.greeting ?? 'Ready when you are.'}
@@ -505,8 +505,8 @@ export function QuickDrawer() {
                         {isLaunchDarkly && (
                           <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                             <span>Config (JSON)</span>
-                            <textarea
-                              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-xs"
+                            <Textarea
+                              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
                               name="config"
                               rows={4}
                               defaultValue={

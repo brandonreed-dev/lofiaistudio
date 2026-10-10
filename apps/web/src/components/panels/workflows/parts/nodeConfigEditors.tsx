@@ -1,7 +1,7 @@
 import type { Node } from '@xyflow/react';
 import type { Skill, Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 
 interface RenderConfigFieldsProps {
   nodeType: string | undefined;
@@ -63,8 +63,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.prompt as string) ?? ''}
             onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -92,8 +92,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="System prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={2}
             value={(nodeConfig?.systemPrompt as string) ?? ''}
             onChange={(e) => updateConfig('systemPrompt', e.target.value)}
@@ -139,8 +139,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.prompt as string) ?? ''}
             onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -148,8 +148,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Negative prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={2}
             value={(nodeConfig?.negativePrompt as string) ?? ''}
             onChange={(e) => updateConfig('negativePrompt', e.target.value)}
@@ -210,8 +210,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.prompt as string) ?? ''}
             onChange={(e) => updateConfig('prompt', e.target.value)}
@@ -244,8 +244,8 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Text">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.text as string) ?? ''}
             onChange={(e) => updateConfig('text', e.target.value)}
@@ -259,8 +259,8 @@ export function renderConfigFields({
   if (nodeType === 'output.note') {
     return (
       <Field label="Note text">
-        <textarea
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Textarea
+          className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
           rows={3}
           value={(nodeConfig?.note as string) ?? ''}
           onChange={(e) => updateConfig('note', e.target.value)}
@@ -274,8 +274,8 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Toast message">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.message as string) ?? ''}
             onChange={(e) => updateConfig('message', e.target.value)}
@@ -408,8 +408,8 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Condition (JS expression)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={3}
             value={(nodeConfig?.condition as string) ?? ''}
             onChange={(e) => updateConfig('condition', e.target.value)}
@@ -428,8 +428,8 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Iterable (JSON array)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
             value={JSON.stringify((nodeConfig?.iterable as unknown[]) ?? [], null, 2)}
             onChange={(e) => {
@@ -459,8 +459,8 @@ export function renderConfigFields({
     return (
       <>
         <Field label="Transform expression (JS)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={4}
             value={(nodeConfig?.expression as string) ?? ''}
             onChange={(e) => updateConfig('expression', e.target.value)}
@@ -510,8 +510,8 @@ export function renderConfigFields({
           />
         </Field>
         <Field label="Body template">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={4}
             value={(nodeConfig?.body as string) ?? ''}
             onChange={(e) => updateConfig('body', e.target.value)}
@@ -525,8 +525,8 @@ export function renderConfigFields({
   if (nodeType === 'utility.comment') {
     return (
       <Field label="Comment text">
-        <textarea
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Textarea
+          className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
           rows={4}
           value={(nodeConfig?.text as string) ?? ''}
           onChange={(e) => updateConfig('text', e.target.value)}
@@ -553,8 +553,8 @@ export function renderConfigFields({
           </Select>
         </Field>
         <Field label="Input mapping (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
             value={JSON.stringify((nodeConfig?.inputMapping as Record<string, unknown>) ?? {}, null, 2)}
             onChange={(e) => {
@@ -591,8 +591,8 @@ export function renderConfigFields({
         </Field>
         {method !== 'GET' && (
           <Field label="Body (JSON)">
-            <textarea
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+            <Textarea
+              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
               rows={4}
               value={JSON.stringify((nodeConfig?.body as Record<string, unknown>) ?? {}, null, 2)}
               onChange={(e) => {
@@ -606,8 +606,8 @@ export function renderConfigFields({
           </Field>
         )}
         <Field label="Headers (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
             value={JSON.stringify((nodeConfig?.headers as Record<string, string>) ?? {}, null, 2)}
             onChange={(e) => {
@@ -660,8 +660,8 @@ export function renderConfigFields({
 
   return (
     <Field label="Config (JSON)">
-      <textarea
-        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+      <Textarea
+        className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
         rows={4}
         value={JSON.stringify(nodeConfig ?? {}, null, 2)}
         onChange={(e) => {

@@ -1,5 +1,6 @@
 import { Field } from '@/components/ui/field';
 import { useModel3DStore } from '@/stores/model3dStore';
+import { Textarea } from '@/components/ui/input';
 
 /** Prompt + negative prompt inputs. Prompt state lives in the store. */
 export function PromptCard() {
@@ -11,8 +12,8 @@ export function PromptCard() {
   return (
     <>
       <Field label="Prompt">
-        <textarea
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Textarea
+          className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
           rows={3}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -20,8 +21,8 @@ export function PromptCard() {
         />
       </Field>
       <Field label="Negative Prompt">
-        <textarea
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+        <Textarea
+          className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
           rows={2}
           value={negativePrompt}
           onChange={(e) => setNegativePrompt(e.target.value)}

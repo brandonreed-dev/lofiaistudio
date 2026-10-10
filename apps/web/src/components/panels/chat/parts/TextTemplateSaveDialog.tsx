@@ -57,6 +57,7 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
               }}
             />
             <Textarea
+              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
               rows={3}
               aria-label="Template description"
               value={description}

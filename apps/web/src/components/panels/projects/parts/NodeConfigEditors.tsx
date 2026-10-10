@@ -14,7 +14,7 @@ import type {
   SecretsConfig,
 } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
 
 interface NodeConfigEditorProps {
   nodeType?: ProjectNodeType;
@@ -51,8 +51,8 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Description">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={2}
             value={config.description ?? ''}
             onChange={(e) => updateConfig('description', e.target.value)}
@@ -60,8 +60,8 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Variables (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={4}
             value={JSON.stringify(config.variables ?? {}, null, 2)}
             onChange={(e) => {
@@ -138,8 +138,8 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Environment Variables (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={4}
             value={JSON.stringify(config.environmentVariables ?? {}, null, 2)}
             onChange={(e) => {
@@ -331,8 +331,8 @@ export function NodeConfigEditor({
           </Select>
         </Field>
         <Field label="Input Mapping (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
             value={JSON.stringify(config.inputMapping ?? {}, null, 2)}
             onChange={(e) => {
@@ -345,8 +345,8 @@ export function NodeConfigEditor({
           />
         </Field>
         <Field label="Output Mapping (JSON)">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
             value={JSON.stringify(config.outputMapping ?? {}, null, 2)}
             onChange={(e) => {
@@ -519,8 +519,8 @@ export function NodeConfigEditor({
 
   return (
     <Field label="Config (JSON)">
-      <textarea
-        className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors font-mono text-[11px]"
+      <Textarea
+        className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
         rows={4}
         value={JSON.stringify(nodeConfig ?? {}, null, 2)}
         onChange={(e) => {

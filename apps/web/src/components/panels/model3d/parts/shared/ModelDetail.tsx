@@ -3,7 +3,7 @@ import { Field } from '@/components/ui/field';
 import type { GeneratedModel3D } from '@/stores/model3dStore';
 import { Model3DViewer, isViewable3DFormat, formatFor } from '../../Model3DViewer';
 import { StarButton } from './StarButton';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 
 interface ModelDetailProps {
   model: GeneratedModel3D;
@@ -44,8 +44,8 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
       </div>
       <div className="flex flex-col gap-3 p-4">
         <Field label="Prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
             rows={2}
             value={model.prompt}
             readOnly
@@ -53,8 +53,8 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
         </Field>
         {model.negativePrompt && (
           <Field label="Negative Prompt">
-            <textarea
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Textarea
+              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
               rows={2}
               value={model.negativePrompt}
               readOnly
