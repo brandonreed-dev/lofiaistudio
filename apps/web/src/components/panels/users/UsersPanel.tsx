@@ -794,6 +794,7 @@ function UserFormCard({
         <button
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           onClick={onCancel}
+          aria-label="Close"
         >
           <X size={12} />
         </button>
@@ -863,6 +864,7 @@ function InviteCard({
         <button
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           onClick={onCancel}
+          aria-label="Close"
         >
           <X size={12} />
         </button>

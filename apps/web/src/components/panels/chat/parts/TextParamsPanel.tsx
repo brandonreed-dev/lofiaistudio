@@ -399,6 +399,9 @@ export function TextParamsPanel() {
                   : "relative h-[19px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-none p-0 transition-colors after:absolute after:top-0.5 after:h-[15px] after:w-[15px] after:rounded-full after:bg-white after:content-[''] bg-[var(--bg-4)] after:left-0.5"
               }
               onClick={() => setMemory({ enabled: !memory.enabled })}
+              role="switch"
+              aria-checked={memory.enabled}
+              aria-label="Enable memory"
             />
           </div>
 

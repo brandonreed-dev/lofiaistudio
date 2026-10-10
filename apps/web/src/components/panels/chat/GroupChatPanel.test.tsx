@@ -4,6 +4,7 @@ import type { Agent, GroupChatMessage, GroupChatRoom } from '@lofiaistudio/share
 import { GroupChatPanel } from './GroupChatPanel';
 import * as groupChatService from '@/lib/services/groupChatService';
 import type { GroupChatStreamCallbacks } from '@/lib/services/groupChatService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 /**
  * The panel uses `useGroupChatStore` both as a hook (no selector) and via
@@ -780,5 +781,13 @@ describe('GroupChatPanel', () => {
     unmount();
 
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no accessibility violations', async () => {
+    gcs.state.rooms = { r1: room({ agentIds: ['a1', 'a2'] }) };
+    gcs.state.currentRoomId = 'r1';
+    render(<GroupChatPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -321,6 +321,7 @@ export function GroupChatPanel() {
                     e.stopPropagation();
                     deleteRoom(room.id);
                   }}
+                  aria-label={`Delete room ${room.name}`}
                 >
                   <Trash2 size={10} />
                 </button>
@@ -399,6 +400,7 @@ export function GroupChatPanel() {
                       <button
                         className="relative flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                         onClick={() => removeAgentFromCurrentRoom(agent.id)}
+                        aria-label={`Remove ${agent.name} from the jury`}
                       >
                         <X size={8} />
                       </button>
@@ -420,6 +422,7 @@ export function GroupChatPanel() {
                     <button
                       className="relative flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                       onClick={() => removeAgentFromCurrentRoom(agent.id)}
+                      aria-label={`Remove ${agent.name} from the room`}
                     >
                       <X size={8} />
                     </button>
@@ -565,6 +568,7 @@ export function GroupChatPanel() {
                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] h-10"
                   onClick={handleSend}
                   disabled={!input.trim() || isGenerating}
+                  aria-label={isGenerating ? 'Stop generating' : 'Send message'}
                 >
                   {isGenerating ? <Square size={16} /> : <Send size={16} />}
                 </button>
@@ -621,7 +625,10 @@ export function GroupChatPanel() {
                   Pick an agent to add to this room&apos;s roster.
                 </Dialog.Description>
                 <Dialog.Close asChild>
-                  <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]">
+                  <button
+                    className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                    aria-label="Close"
+                  >
                     <X size={16} />
                   </button>
                 </Dialog.Close>

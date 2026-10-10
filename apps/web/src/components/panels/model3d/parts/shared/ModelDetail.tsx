@@ -109,6 +109,7 @@ export function ModelDetail({ model, onClose, onRemove, onLoadConfig }: ModelDet
             <button
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--red)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={onRemove}
+              aria-label="Remove model"
             >
               <Trash2 size={14} />
             </button>

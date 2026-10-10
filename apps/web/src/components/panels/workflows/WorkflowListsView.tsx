@@ -36,7 +36,10 @@ export function MarketplaceWorkflowsList({
             <th className="border-b border-[var(--border-c)] px-3.5 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-2)]">
               Description
             </th>
-            <th className="border-b border-[var(--border-c)] px-3.5 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-2)]" />
+            <th
+              className="border-b border-[var(--border-c)] px-3.5 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[var(--text-2)]"
+              aria-label="Actions"
+            />
           </tr>
         </thead>
         <tbody className="[&>tr:last-child>td]:border-b-0">

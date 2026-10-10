@@ -97,6 +97,7 @@ export function HistoryToolbar() {
               <button
                 className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                 onClick={handleExportMetadata}
+                aria-label="Export metadata"
               >
                 <Download size={12} />
               </button>

@@ -243,6 +243,10 @@ export function ChatInput({
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
+          // The composer has no visible label, so the placeholder doubles as the
+          // accessible name. Without this axe's `label` rule fails: a placeholder
+          // alone is not an accessible name.
+          aria-label={placeholder}
           className="max-h-[200px] flex-1"
           rows={1}
           disabled={disabled || isGenerating}
@@ -290,6 +294,7 @@ export function ChatInput({
         accept=".txt,.md,.pdf,.csv,.json,.js,.ts,.py,.jsx,.tsx"
         multiple
         className="hidden"
+        aria-label="Attach files"
         onChange={(e) => onFileUpload?.(e.target.files!)}
       />
     </div>

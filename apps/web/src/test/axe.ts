@@ -39,6 +39,16 @@ import { run, type Result, type RunOptions } from 'axe-core';
  * unlabelled icon-only buttons and a placeholder-only textarea, neither of which
  * `eslint-plugin-jsx-a11y` reports. Conversely the linter catches clickable
  * `div`s with no key handler, which axe does not flag at all. Both are needed.
+ *
+ * ## jsdom has no CSS
+ *
+ * Nothing in these tests applies a stylesheet, so a class like `hidden` or
+ * `sr-only` does **not** actually hide anything. axe will therefore report
+ * elements that a browser would skip — a visually-hidden file input, for
+ * instance. That is a test-environment artifact rather than a real violation,
+ * but the cheapest resolution is usually to give the element a name anyway:
+ * it is correct regardless, and it keeps the assertion honest instead of
+ * suppressing the rule.
  */
 
 /**

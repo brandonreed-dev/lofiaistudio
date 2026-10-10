@@ -258,7 +258,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
               Configure the IMAP and SMTP settings for this mailbox.
             </Dialog.Description>
             <Dialog.Close asChild>
-              <button className="p-1 hover:bg-[var(--bg-3)] rounded">
+              <button className="p-1 hover:bg-[var(--bg-3)] rounded" aria-label="Close">
                 <X size={18} />
               </button>
             </Dialog.Close>

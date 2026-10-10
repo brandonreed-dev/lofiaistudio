@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import type { Agent } from '@lofiaistudio/shared';
 import { CreateRoomDialog } from './CreateRoomDialog';
 import type { RoomDraft } from '@/lib/groupChat/roomConfig';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 function agent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -296,5 +297,13 @@ describe('CreateRoomDialog', () => {
 
     expect(onCreate).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<CreateRoomDialog agents={AGENTS} onCreate={() => {}} onClose={() => {}} />);
+
+    // `document.body`, not the render container: the dialog portals, so a scoped
+    // check would silently report clean (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -56,7 +56,10 @@ export function CommandPalette() {
               className="flex-1 border-0 bg-transparent"
             />
             <Dialog.Close asChild>
-              <button className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]">
+              <button
+                className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                aria-label="Close"
+              >
                 <X />
               </button>
             </Dialog.Close>

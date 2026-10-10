@@ -320,7 +320,7 @@ export function SkillsPanel() {
               <table className="w-full border-collapse text-[13px] [&_thead_th]:border-b [&_thead_th]:border-[var(--border-c)] [&_thead_th]:px-3.5 [&_thead_th]:py-2.5 [&_thead_th]:text-left [&_thead_th]:text-[11.5px] [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-[0.05em] [&_thead_th]:text-[var(--text-2)] [&_tbody_td]:border-b [&_tbody_td]:border-[var(--border-c)] [&_tbody_td]:px-3.5 [&_tbody_td]:py-3 [&_tbody_td]:align-middle [&_tbody_tr:hover]:bg-[var(--bg-2)] [&_tbody_tr:last-child_td]:border-b-0">
                 <thead>
                   <tr>
-                    <th className="w-6" />
+                    <th className="w-6" aria-label="Starred" />
                     <th>Skill</th>
                     <th>Category</th>
                     <th>Execution</th>
@@ -328,7 +328,7 @@ export function SkillsPanel() {
                     <th>Runs (7d)</th>
                     <th>Avg latency</th>
                     <th>Cost</th>
-                    <th />
+                    <th aria-label="Actions" />
                   </tr>
                 </thead>
                 <tbody>
@@ -345,6 +345,7 @@ export function SkillsPanel() {
                             e.stopPropagation();
                             toggleStar(skill.id);
                           }}
+                          aria-label={isStarred(skill.id) ? 'Unstar skill' : 'Star skill'}
                         >
                           <Star size={11} fill={isStarred(skill.id) ? 'currentColor' : 'none'} />
                         </button>
@@ -509,7 +510,7 @@ export function SkillsPanel() {
                 <th>Category</th>
                 <th>Execution</th>
                 <th>Description</th>
-                <th />
+                <th aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -648,6 +649,7 @@ function SkillDetailPanel({
           <button
             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
             onClick={onToggleStar}
+            aria-label={isStarred ? 'Unstar skill' : 'Star skill'}
           >
             <Star size={12} fill={isStarred ? 'currentColor' : 'none'} />
           </button>

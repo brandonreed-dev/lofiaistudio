@@ -111,6 +111,7 @@ export function ResultDetail() {
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
               onClick={handleTagAdd}
+              aria-label="Add tag"
             >
               <TagIcon size={12} />
             </button>

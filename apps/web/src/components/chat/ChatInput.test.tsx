@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { Agent } from '@lofiaistudio/shared';
 import { ChatInput } from './ChatInput';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 vi.mock('./VoiceInput', () => ({
   VoiceInput: ({ onTranscription, disabled }: { onTranscription: (text: string) => void; disabled?: boolean }) => (
@@ -304,5 +305,11 @@ describe('ChatInput', () => {
 
     render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
     expect(screen.queryByText('@mention an agent to invoke')).toBeNull();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });
