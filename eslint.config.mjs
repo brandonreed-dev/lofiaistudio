@@ -2,7 +2,34 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import prettier from 'eslint-config-prettier';
+
+/**
+ * jsx-a11y rules for the flat config, derived from the plugin's own
+ * `recommended` preset so the option objects stay in sync with it.
+ *
+ * Two deliberate changes:
+ *  - every enabled rule is downgraded to `warn`, because the measured backlog
+ *    when this landed was 159 jsx-a11y violations (221 warnings in total, the
+ *    other 62 being pre-existing `no-unused-vars`/`exhaustive-deps`) and CI
+ *    lint is blocking;
+ *  - `control-has-associated-label` is switched *on*. The preset leaves it off
+ *    (it is noisy), but it is the class this track exists for: controls with no
+ *    accessible name. Its `ignoreElements`/`ignoreRoles` options are preserved,
+ *    so it reports unlabelled *controls* rather than re-reporting every plain
+ *    input. Note it only found 6 — it does **not** catch
+ *    `<button><Icon /></button>`, which is the bulk of the problem. That is why
+ *    the runtime half in `apps/web/src/test/axe.ts` exists: axe's `button-name`
+ *    rule is what actually enumerates the icon-only buttons.
+ */
+const a11yRules = Object.fromEntries(
+  Object.entries(jsxA11y.flatConfigs.recommended.rules).map(([rule, value]) => {
+    const [severity, ...options] = Array.isArray(value) ? value : [value];
+    const forcedOn = rule === 'jsx-a11y/control-has-associated-label';
+    return [rule, [forcedOn ? 'warn' : severity === 'off' ? 'off' : 'warn', ...options]];
+  }),
+);
 
 /**
  * ESLint flat config (ESLint 9 + typescript-eslint 8).
@@ -74,6 +101,19 @@ export default tseslint.config(
         { selector: 'objectLiteralProperty', format: null },
       ],
     },
+  },
+
+  // Accessibility linting, JSX only. This is the enforcement half of the a11y
+  // track: it catches the unlabelled-control and unassociated-label classes at
+  // author time, so the fix cannot silently regress.
+  //
+  // See `apps/web/src/test/axe.ts` for the runtime half — axe-core runs against
+  // rendered components and catches what static analysis cannot (contrast,
+  // duplicate ids, ARIA misuse).
+  {
+    files: ['**/*.tsx'],
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: a11yRules,
   },
 
   // Tests import `describe`/`it`/`expect` from vitest explicitly, so no extra

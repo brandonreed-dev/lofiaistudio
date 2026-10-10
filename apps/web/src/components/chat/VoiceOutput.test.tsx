@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { VoiceOutput } from './VoiceOutput';
 import * as audioService from '@/lib/services/audioService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 vi.mock('@/lib/services/audioService', () => ({
   synthesizeSpeech: vi.fn(async () => ({ audioFile: 'data:audio/wav;base64,AAAA' })),
@@ -180,5 +181,14 @@ describe('VoiceOutput', () => {
     fireEvent.click(button());
 
     await waitFor(() => expect(screen.queryByText('first failure')).toBeNull());
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<VoiceOutput text="hello" />);
+
+    // `document.body` rather than the render container: the read-aloud control
+    // is the only thing here, but body is the safe default and matches how the
+    // portalled dialogs have to be checked (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });
