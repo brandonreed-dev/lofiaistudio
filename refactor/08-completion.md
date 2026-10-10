@@ -277,6 +277,22 @@ machine (queueing, dedup, the three target runtimes, pause/resume/cancel and the
 refusal cases, restart recovery) and the on-disk helpers. The manager's existing
 `fetchImpl` seam means none of it touches the network.
 
+`6a70f55` then took `adapters/comfyui.ts` from 2.23% to 65.1 — 1283 lines, the
+largest gap left. It talks to a local ComfyUI over the global `fetch`, so a stubbed
+fetch drives all of it. The interesting half is `getModels`: which checkpoints count
+as image models, the Wan-family filter that decides what is a video model, the 3D
+keyword list, and the Hunyuan3D checkpoints that only appear under
+`ImageOnlyCheckpointLoader`. The rest is the three generation flows end to end and
+their failure paths.
+
+**One behaviour recorded rather than fixed:** a `/history` entry that exists but
+classifies to no usable asset does *not* fail fast. `waitForCompletion` keeps
+polling to `maxAttempts` — 600 for images, 900 for video — and only then throws
+"ComfyUI job timed out", so a completed-but-empty run reports a timeout ten minutes
+later. It is pinned with fake timers and a comment rather than changed, because I
+could not tell from the code whether ComfyUI can legitimately report a partial
+history entry, and that is not a decision to make from an inference.
+
 **The tests found a real bug.** `resumeDownload` cleared the previous failure with
 `delete job.error`, on the stated assumption that "the spread in `updateJob` clears
 it". It does not: `dbOperations.updateInCollection` *merges*
