@@ -9,8 +9,8 @@ import {
   type MultiStreamingSlice,
 } from './index';
 
-interface ChatStore extends StreamingSlice {}
-interface GroupStore extends MultiStreamingSlice {}
+type ChatStore = StreamingSlice;
+type GroupStore = MultiStreamingSlice;
 
 const useChatStore = create<ChatStore>()((...a) => ({
   ...createStreamingSlice<ChatStore>()(...a),

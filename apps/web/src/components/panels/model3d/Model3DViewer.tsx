@@ -3,6 +3,7 @@ import '@google/model-viewer';
 // model-viewer registers a global <model-viewer> custom element. Provide JSX
 // typing since it isn't part of the default React HTML intrinsic set.
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- JSX intrinsic elements can only be augmented through the JSX namespace.
   namespace JSX {
     interface IntrinsicElements {
       'model-viewer': React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> & {

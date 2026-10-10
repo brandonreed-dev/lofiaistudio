@@ -1,0 +1,17 @@
+# Build output and generated artifacts
+dist/
+build/
+coverage/
+node_modules/
+
+# Lockfile is managed by npm
+package-lock.json
+
+# Docs are hand-wrapped; Prettier's markdown reflow would churn them
+*.md
+docs/
+refactor/
+
+# Generated/vendored assets
+screenshots/
+*.min.js

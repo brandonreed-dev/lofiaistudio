@@ -14,7 +14,11 @@
     "dev:web": "npm run dev --workspace=@lofiaistudio/web",
     "dev:server": "npm run dev --workspace=@lofiaistudio/server",
     "build": "npm run build --workspaces",
-    "lint": "eslint \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\"",
+    "lint": "eslint \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" --report-unused-disable-directives",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky",
     "test": "node scripts/test-all.mjs run",
     "test:watch": "node scripts/test-all.mjs",
     "test:coverage": "node scripts/test-all.mjs run --coverage",
@@ -25,20 +29,32 @@
     "@testing-library/react": "^16.3.2",
     "@types/node": "^24.19.1",
     "@types/supertest": "^7.2.1",
-    "@typescript-eslint/eslint-plugin": "^7.18.0",
-    "@typescript-eslint/parser": "^7.18.0",
     "concurrently": "^8.2.2",
-    "eslint": "^8.56.0",
-    "eslint-plugin-react-hooks": "^4.6.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
+    "lint-staged": "^15.5.2",
     "playwright-core": "^1.63.0",
+    "prettier": "^3.9.9",
     "supertest": "^7.2.2",
     "typescript": "^5.3.3",
+    "typescript-eslint": "^8.71.1",
     "vitest": "^4.1.10"
   },
   "overrides": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix --report-unused-disable-directives",
+      "prettier --write"
+    ],
+    "*.{json,css}": [
+      "prettier --write"
+    ]
   },
   "engines": {
     "node": ">=20.0.0"

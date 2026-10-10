@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ, MGMT_SKILL_UPDATE } from './constants.js';
 import { extractQuotedName, findSkillByIdOrName, normalizeQuery } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
-
 /**
  * Pre-process a user message for skill management intent.
  * Returns a tool response that can be injected into the conversation,
@@ -15,10 +14,8 @@ export function handleUserMgmtIntent(
   agent: Agent | undefined
 ): { toolName: string; toolContent: string } | null {
   if (!agent?.capabilities) return null;
-
   const text = userText.trim();
   const lower = text.toLowerCase();
-
   // ── DELETE skill ──────────────────────────────────────────────────────────────
   // Patterns: "delete skill X", "delete the skill named X", "remove skill X"
   if (agent.capabilities.skillDelete && /^(delete|remove)\b/i.test(lower)) {
@@ -52,7 +49,6 @@ export function handleUserMgmtIntent(
       }
     }
   }
-
   // ── CREATE skill ──────────────────────────────────────────────────────────────
   // Patterns: "create skill called X", "create skill X", "make a skill named X"
   if (agent.capabilities.skillCreate && /^(create|make)\b/i.test(lower)) {
@@ -62,13 +58,11 @@ export function handleUserMgmtIntent(
       let description = '';
       const descMatch = text.match(/(?:description|desc)\s+(?:of|to be)?\s*[""']?([^""'"]+)[""']?/i);
       if (descMatch) description = descMatch[1].trim();
-
       // Determine execution type from text keywords
       let executionType: Skill['executionType'] = 'internal';
       if (/\binternal\b/i.test(lower)) executionType = 'internal';
       else if (/\bhttp\b/i.test(lower)) executionType = 'http';
       else if (/\bworkflow\b/i.test(lower)) executionType = 'workflow';
-
       const stamp = new Date().toISOString();
       const skill = {
         id: `skill-${uuidv4()}`,
@@ -96,7 +90,6 @@ export function handleUserMgmtIntent(
       };
     }
   }
-
   // ── UPDATE skill ──────────────────────────────────────────────────────────────
   // Patterns: "update skill X to have description Y", "update skill X ..."
   if (agent.capabilities.skillUpdate && /^update\b/i.test(lower)) {
@@ -123,7 +116,6 @@ export function handleUserMgmtIntent(
         // Check for enabled state
         if (/\benabled?\b/i.test(lower) && !/disabled?\b/i.test(lower)) updates.enabled = true;
         if (/\bdisabled?\b/i.test(lower)) updates.enabled = false;
-
         if (Object.keys(updates).length > 0) {
           skillRepository.update(skill.id, { ...updates, updatedAt: new Date().toISOString() });
           return {
@@ -142,7 +134,6 @@ export function handleUserMgmtIntent(
       };
     }
   }
-
   // ── READ/CHECK skill ──────────────────────────────────────────────────────────
   // Patterns: "do you see skill X", "list skills", "show skills", "what skills", "skill named X"
   if (agent.capabilities.skillRead) {
@@ -182,10 +173,8 @@ export function handleUserMgmtIntent(
       }
     }
   }
-
   return null;
 }
-
 /**
  * Build built-in management function tools based on an agent's capabilities.
  * These are injected alongside regular skill/workflow tools during agent chat.
@@ -196,7 +185,6 @@ export function buildManagementTools(agent: Agent): {
 } {
   const tools: unknown[] = [];
   const handlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
-
   if (agent.capabilities?.skillRead) {
     tools.push({
       type: 'function',
@@ -235,7 +223,6 @@ export function buildManagementTools(agent: Agent): {
       };
     });
   }
-
   if (agent.capabilities?.skillCreate) {
     tools.push({
       type: 'function',
@@ -295,7 +282,6 @@ export function buildManagementTools(agent: Agent): {
       return { success: true, skill: { id: skill.id, name: skill.name } };
     });
   }
-
   if (agent.capabilities?.skillUpdate) {
     tools.push({
       type: 'function',
@@ -340,7 +326,6 @@ export function buildManagementTools(agent: Agent): {
       ];
       for (const key of updatableKeys) {
         if (key in args) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (updates as any)[key] = args[key];
         }
       }
@@ -348,7 +333,6 @@ export function buildManagementTools(agent: Agent): {
       return { success: true, skill: { id: skill.id, name: updates.name ?? skill.name } };
     });
   }
-
   if (agent.capabilities?.skillDelete) {
     tools.push({
       type: 'function',
@@ -396,10 +380,8 @@ export function buildManagementTools(agent: Agent): {
       return { success: true, deleted: query };
     });
   }
-
   return { tools, handlers };
 }
-
 /**
  * Safe wrapper for buildManagementTools — returns empty arrays if
  * agent or capabilities is undefined, avoiding runtime crashes.

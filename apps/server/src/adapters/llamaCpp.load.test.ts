@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { LlamaCppAdapter } from './llamaCpp.js';
@@ -60,7 +60,6 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
   afterAll(() => {
     try {
-      const { rmSync } = require('fs');
       rmSync(dir, { recursive: true, force: true });
     } catch {
       // Best-effort cleanup.
@@ -656,7 +655,6 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     afterAll(() => {
       try {
-        const { rmSync } = require('fs');
         rmSync(filterDir, { recursive: true, force: true });
       } catch {
         // Best-effort cleanup.

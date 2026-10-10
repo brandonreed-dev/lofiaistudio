@@ -12,7 +12,7 @@ import { createOrchestrationUiSlice, type DrawerKind, type OrchestrationUiSlice,
 // Re-exported for backward compatibility with existing `@/stores/orchestrationStore` imports.
 export type { DrawerKind, Toast };
 
-interface OrchestrationState extends OrchestrationUiSlice {}
+type OrchestrationState = OrchestrationUiSlice;
 
 export const useOrchestrationStore = create<OrchestrationState>((set, get) => ({
   ...createOrchestrationUiSlice<OrchestrationState>({

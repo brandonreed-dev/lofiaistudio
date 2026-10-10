@@ -8,9 +8,7 @@ import { safeBuildProjectTools } from './projectTools.js';
 import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
-
 const log = createLogger('agent-tools');
-
 export async function runAgentToolChat(options: {
   adapter: OllamaAdapter;
   modelId: string;
@@ -27,14 +25,12 @@ export async function runAgentToolChat(options: {
   const { tools: skillTools, toolNameToSkillId } = buildOllamaToolsFromSkills(options.skills);
   const { tools: workflowTools, toolNameToWorkflowId } = buildOllamaToolsFromWorkflows(options.workflows);
   const allTools = [...skillTools, ...workflowTools];
-
   // Build management tools from agent capabilities if available
   let mgmtHandlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
   if (options.agent) {
     const mgmt = safeBuildManagementTools(options.agent);
     allTools.push(...mgmt.tools);
     mgmtHandlers = mgmt.handlers;
-
     // Build project management tools for agents assigned to the LoFi AI Studio reference project.
     // Agents have a `project` field that stores the project name (e.g. "LoFi AI Studio").
     if (options.agent.project === 'LoFi AI Studio') {
@@ -45,18 +41,14 @@ export async function runAgentToolChat(options: {
       }
     }
   }
-
   // Edge case: if there are no tools at all but we entered this function, return a plain response
   if (allTools.length === 0) {
     return 'No tools are available for this agent.';
   }
-
   const allSkillsById = new Map(options.skills.map((s) => [s.id, s]));
   const allWorkflowsById = new Map(options.workflows.map((w) => [w.id, w]));
-
   // Snapshot of skills before any tool calls, for hallucination verification
   const skillsSnapshot = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
-
   const ollamaMessages: OllamaChatApiMessage[] = [];
   if (options.baseMessages[0]?.role === 'system') {
     // Remove the CRITICAL RULE part from the hint since we handle this server-side now
@@ -72,7 +64,6 @@ export async function runAgentToolChat(options: {
     ollamaMessages.push({ role: 'system', content: TOOL_SYSTEM_HINT });
     ollamaMessages.push(...options.baseMessages.map((m) => ({ role: m.role, content: m.content })));
   }
-
   // â”€â”€ Pre-process user message for management intent â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Bypass the model's inability to call Ollama function tools by intercepting
   // management requests directly from the user's text.
@@ -83,7 +74,6 @@ export async function runAgentToolChat(options: {
       // Management intent detected and handled. Inject the result and let the model
       // generate a natural-language response based on the real outcome.
       log.info(`[runAgentToolChat] Intercepted management intent: ${mgmtResult.toolName}`);
-
       // Pre-seed the conversation with the tool call and its result
       ollamaMessages.push({
         role: 'assistant',
@@ -102,7 +92,6 @@ export async function runAgentToolChat(options: {
         content: mgmtResult.toolContent,
         tool_name: mgmtResult.toolName,
       });
-
       // Update the successfulMgmtCalls tracker for the post-loop verification
       try {
         const parsed = JSON.parse(mgmtResult.toolContent) as Record<string, unknown>;
@@ -113,7 +102,6 @@ export async function runAgentToolChat(options: {
       } catch {
         // ignore
       }
-
       // If this was a read-only operation, just return the data directly
       if (mgmtResult.toolName === MGMT_SKILL_READ) {
         const allSkills = skillRepository.list();
@@ -136,11 +124,9 @@ export async function runAgentToolChat(options: {
       }
     }
   }
-
   let round = 0;
   while (round < MAX_TOOL_ROUNDS) {
     let resultMessage: OllamaChatApiMessage | undefined;
-
     try {
       const response = await options.adapter.chatCompleteRound(
         options.modelId,
@@ -157,7 +143,6 @@ export async function runAgentToolChat(options: {
       }
       return errorText;
     }
-
     if (!resultMessage) {
       const errorText = 'The model did not return a response. Please try again.';
       for (const chunk of chunkTextForStream(errorText)) {
@@ -165,7 +150,6 @@ export async function runAgentToolChat(options: {
       }
       return errorText;
     }
-
     const toolCalls = resultMessage.tool_calls;
     if (!toolCalls?.length) {
       const text = resultMessage.content ?? '';
@@ -174,18 +158,14 @@ export async function runAgentToolChat(options: {
       }
       return text;
     }
-
     ollamaMessages.push({
       role: 'assistant',
       content: resultMessage.content ?? '',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       tool_calls: toolCalls as any,
     });
-
     for (const tc of toolCalls) {
       const fn = tc.function;
       if (!fn?.name) continue;
-
       let toolContent: string;
       try {
         let args: Record<string, unknown> = {};
@@ -194,7 +174,6 @@ export async function runAgentToolChat(options: {
         } catch {
           args = {};
         }
-
         // 1. Check if this is a management tool (agent capabilities)
         const mgmtHandler = mgmtHandlers.get(fn.name);
         if (mgmtHandler) {
@@ -241,12 +220,10 @@ export async function runAgentToolChat(options: {
     }
     round++;
   }
-
   // If we exhausted all rounds but still have partial conversation, return the last assistant text
   const lastText = ollamaMessages
     .filter((m): m is { role: 'assistant'; content: string } => m.role === 'assistant' && typeof m.content === 'string')
     .pop()?.content ?? 'I exceeded the maximum number of tool call rounds. Please try breaking your request into smaller steps.';
-
   // â”€â”€ Final DB-verified check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const skillsAfter = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
   const skillsChanged =
@@ -263,7 +240,6 @@ export async function runAgentToolChat(options: {
     }
     return correctedText;
   }
-
   for (const chunk of chunkTextForStream(lastText)) {
     options.onToken(chunk);
   }

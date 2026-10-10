@@ -32,9 +32,9 @@ interface TestHistoryItem {
   timestamp: Date;
 }
 
-interface ConfigStore extends SavedConfigsSlice<TestConfig> {}
-interface TemplateStore extends PromptTemplatesSlice<TestTemplate> {}
-interface HistoryStore extends CappedHistorySlice<TestHistoryItem> {}
+type ConfigStore = SavedConfigsSlice<TestConfig>;
+type TemplateStore = PromptTemplatesSlice<TestTemplate>;
+type HistoryStore = CappedHistorySlice<TestHistoryItem>;
 
 const useConfigStore = create<ConfigStore>()((...a) => ({
   ...createSavedConfigsSlice<ConfigStore, TestConfig>({ storageKey: 'test-configs' })(...a),
