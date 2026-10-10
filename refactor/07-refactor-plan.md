@@ -1,5 +1,9 @@
 # Refactor Plan — LoFi AI Studio (Phase 4, revised v4)
 
+> **Status: complete.** All of Steps 0–14 have shipped. See `08-completion.md` for
+> the per-step evidence and the list of what is deliberately still open. The
+> pre-refactor analysis in `04-issues.md` / `05-duplication.md` is historical.
+
 Ordered, independently shippable steps. Foundational changes (security, config, types,
 validation, persistence, layering) come first; dependent changes follow. Each step lists
 goal, files, dependencies, risk, and verification. Target patterns are the decisions in

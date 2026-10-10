@@ -1,5 +1,14 @@
 # Issues — LoFi AI Studio (Phase 3)
 
+> **Pre-refactor snapshot — see `08-completion.md` for current status.**
+>
+> This is the Phase-3 analysis that *drove* the refactor. Nearly everything below
+> has since been fixed by Steps 0–14 of `07-refactor-plan.md`; the CRITICAL and
+> HIGH items in particular are all resolved. It is kept as the historical record of
+> what was wrong and why each step exists — **not** as a to-do list. The
+> still-open items are listed under "Deliberately still open" in
+> `08-completion.md`.
+
 Grouped by category, tagged **Critical / High / Medium / Low**. "Bug/risk" marks
 real correctness/security/data issues; the rest are style/consistency.
 

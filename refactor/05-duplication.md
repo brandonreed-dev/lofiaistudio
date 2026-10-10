@@ -1,5 +1,11 @@
 # Duplication Clusters — LoFi AI Studio (Phase 3)
 
+> **Pre-refactor snapshot — see `08-completion.md` for current status.**
+>
+> All 17 clusters below are closed by Steps 0–14 of `07-refactor-plan.md`. This is
+> kept as the historical record of where each canonical implementation was meant
+> to live — **not** as a to-do list.
+
 Each cluster of near-identical logic, the files involved, and where the single
 canonical implementation should live.
 
