@@ -110,10 +110,35 @@ Findings worth keeping, because they cost time to establish:
   the rule is syntactic and cannot see a custom component. Caught by the ceiling,
   fixed with the rule's own `controlComponents` option.
 
-Still open on this track: the **42+42 `no-static-element-interactions` /
-`click-events-have-key-events` cluster** — clickable `div`s with no key handler,
-which is one repeated pattern rather than 84 problems — and axe assertions exist
-on only five suites, so most components are still unguarded at runtime.
+The **`no-static-element-interactions` / `click-events-have-key-events` cluster**
+is now 16 of 42 elements down (`4ffebad`, `6b1c96d`): warnings 84 → 52, ceiling
+199 → 168. It is two shapes, not 42 problems:
+
+- A row whose only action is "activate me" becomes a real `<button type="button">`,
+  so the browser supplies Enter/Space, focusability and the role. The two classes
+  that always have to be added are `w-full` and `text-left` — buttons shrink to
+  fit and centre their text.
+- A row that also carries controls (Play/Star/Copy, delete, download) cannot be a
+  button, because a button may not contain one. Those keep the `<div>` and the
+  *primary* action wraps the content while the secondary controls sit beside it.
+  Every `stopPropagation` guard in those rows then became dead code.
+
+About half the flagged elements turned out to have inner controls, so an early
+"36 of 42 are simple" scan was wrong — it looked only 12 lines ahead, and the
+templates rows put their delete button ~15 lines down. Three tests were pinning
+an inline `style.cursor = 'not-allowed'` that `disabled` replaced; they now assert
+`.disabled`, which is what they meant.
+
+Deferred, and why: the image/video/model3d `ResultsGallery` tiles. Their overlays
+are absolutely positioned over the media and revealed on hover, so lifting the
+media into a button inserts the overlay between pointer and button and clicks stop
+arriving — unless the overlay also gets `pointer-events-none`, which then kills its
+own `onMouseEnter`. That needs the hover state hoisted to the container and the
+overlay targeted through a ref, not a mechanical edit. Also open: the remaining 26
+elements — `ProjectsPanel` (10), `ProjectGraphEditor` (6), `AgentsPanel`, `CodePanel`,
+`StoragePanel`, the inbox and workflows panels, and `ui/popover.tsx`, whose items
+are combobox options and may want `role="option"` rather than a button. Axe
+assertions still cover only six suites.
 
 **All 13 hand-rolled modals are on Radix** — the largest single a11y win in the
 close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`, `fdb4787`). No
