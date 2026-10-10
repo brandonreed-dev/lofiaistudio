@@ -134,6 +134,26 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
+
+  /*
+   * Baseline focus indicator.
+   *
+   * The app had none: this file defined no `:focus` rule at all, while 282
+   * elements suppressed the browser default with `outline-none` and supplied no
+   * replacement — so a keyboard user could not see where focus was.
+   *
+   * This is the floor, not the fix. Tailwind utilities outrank `@layer base`, so
+   * it does **not** help those 282 sites; they are corrected by the
+   * Input/Textarea/Select primitives, which carry `focus-visible:ring-*` the way
+   * `Button` already does. What this covers is everything else: links, tabbable
+   * containers, and any control that never opted out.
+   *
+   * `:focus-visible` rather than `:focus`, so a mouse click does not draw a ring.
+   */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 /* Scrollbars (orchestration) */
 ::-webkit-scrollbar {
