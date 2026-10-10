@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EmailAccountModal } from './EmailAccountModal';
 import { EMAIL_AUTH_GUIDANCE } from '@lofiaistudio/shared';
 import type { EmailAccountConfig, EmailConnectionTestResult } from '@lofiaistudio/shared';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 /**
  * Harness for the account modal.
@@ -503,5 +504,19 @@ describe('EmailAccountModal editing an existing account', () => {
 
     expect(screen.getByTestId('needs-auth-banner').textContent).toContain('The saved sign-in is no longer valid.');
     expect(screen.getByTestId('oauth-sign-in')).toBeTruthy();
+  });
+
+  it('has no accessibility violations in the edit flow', async () => {
+    renderEditModal();
+
+    // `document.body`, not the render container: the modal portals, so a scoped
+    // check would silently report clean (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+
+  it('has no accessibility violations in the new-account flow', async () => {
+    renderModal();
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

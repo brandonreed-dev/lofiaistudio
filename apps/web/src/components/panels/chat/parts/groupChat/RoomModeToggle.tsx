@@ -1,4 +1,7 @@
+import { useId } from 'react';
+import { defined } from '@lofiaistudio/shared';
 import type { GroupChatMode } from '@lofiaistudio/shared';
+import { Field } from '@/components/ui/field';
 
 export const GROUP_CHAT_MODE_LABELS: Record<GroupChatMode, string> = {
   'round-robin': 'Round Robin',
@@ -51,11 +54,14 @@ export function LimitSlider({
   onChange: (value: number) => void;
   hint?: string;
 }) {
+  // The slider is a raw <input>, so it cannot pick its id up from `Field`'s
+  // context the way the Input/Select primitives do -- pass it explicitly.
+  const id = useId();
   return (
-    <div>
-      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">{label}</label>
+    <Field label={label} {...defined('hint', hint)} htmlFor={id}>
       <div className="flex items-center gap-2.5">
         <input
+          id={id}
           type="range"
           min={min}
           max={max}
@@ -65,7 +71,6 @@ export function LimitSlider({
         />
         <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">{value}</span>
       </div>
-      {hint && <div className="mt-1 text-[11px] text-[var(--text-3)]">{hint}</div>}
-    </div>
+    </Field>
   );
 }

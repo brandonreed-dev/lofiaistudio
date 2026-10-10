@@ -307,4 +307,13 @@ describe('CreateRoomDialog', () => {
     // check would silently report clean (see `test/axe.ts`).
     expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
+
+  it('has no accessibility violations in judge & jury mode', async () => {
+    // The default render is round-robin, which hides the LimitSlider pair and the
+    // judge/jury AgentPickers. Checking only the default state left both unguarded.
+    render(<CreateRoomDialog agents={AGENTS} onCreate={() => {}} onClose={() => {}} />);
+    useJudgeJury();
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
 });

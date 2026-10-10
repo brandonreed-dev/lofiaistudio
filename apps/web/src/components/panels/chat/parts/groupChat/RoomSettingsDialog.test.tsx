@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { Agent, GroupChatRoom } from '@lofiaistudio/shared';
 import { RoomSettingsDialog } from './RoomSettingsDialog';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const store = vi.hoisted(() => ({
   conversationRounds: 2,
@@ -241,5 +242,21 @@ describe('RoomSettingsDialog', () => {
     fireEvent.click(closeButton());
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no accessibility violations', async () => {
+    renderRoom();
+
+    // `document.body`, not the render container: the dialog portals, so a scoped
+    // check would silently report clean (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+
+  it('has no accessibility violations in judge & jury mode', async () => {
+    // The default fixture is round-robin, which hides the LimitSlider pair and the
+    // judge/jury AgentPickers. Checking only the default left both unguarded.
+    renderRoom(JUDGE_ROOM);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

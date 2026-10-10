@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ConversationSearch } from './ConversationSearch';
 import * as chatService from '@/lib/services/chatService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 vi.mock('@/lib/services/chatService', () => ({
   searchChatMessages: vi.fn(async () => []),
@@ -63,5 +64,15 @@ describe('ConversationSearch', () => {
     });
 
     expect(searchChatMessages).toHaveBeenCalledWith('q', { sessionId: 's9', limit: 50 });
+  });
+
+  it('has no accessibility violations', async () => {
+    // axe waits on timers internally, so it cannot run under the suite's fake ones.
+    vi.useRealTimers();
+    render(<ConversationSearch onClose={() => {}} onNavigate={() => {}} />);
+
+    // `document.body`, not the render container: the dialog portals, so a scoped
+    // check would silently report clean (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

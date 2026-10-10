@@ -13,6 +13,7 @@ import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { OAuthSignInSection } from './OAuthSignInSection';
 import { Input, Select } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 
 interface EmailAccountModalProps {
   isOpen: boolean;
@@ -272,8 +273,8 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
             </div>
           )}
           <div className="p-4 border-b border-[var(--border-c)]">
-            <label className={lb}>Quick Setup</label>
-            <div className="flex flex-wrap gap-2">
+            <div className={lb}>Quick Setup</div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Quick Setup">
               {Object.keys(PRESETS).map((preset) => (
                 <button
                   key={preset}
@@ -330,9 +331,11 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
             <div className="mb-4">
               {signInOptions.length > 1 ? (
                 <>
-                  <label className={lb}>Sign-in method</label>
+                  <div className={lb}>Sign-in method</div>
                   <div
                     className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5"
+                    role="group"
+                    aria-label="Sign-in method"
                     data-testid="auth-mode"
                   >
                     {signInOptions.map((option) => (
@@ -390,36 +393,32 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
 
             {activeTab === 'imap' && (
               <div className="space-y-3">
-                <div>
-                  <label className={lb}>Email Address</label>
+                <Field label="Email Address">
                   <Input
                     type="email"
                     placeholder="you@example.com"
                     value={config.email}
                     onChange={(e) => updateConfig({ email: e.target.value, imapUsername: e.target.value })}
                   />
-                </div>
+                </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={lb}>IMAP Server</label>
+                  <Field label="IMAP Server">
                     <Input
                       placeholder="imap.example.com"
                       value={config.imapHost}
                       onChange={(e) => updateConfig({ imapHost: e.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className={lb}>Port</label>
+                  </Field>
+                  <Field label="Port">
                     <Input
                       type="number"
                       value={config.imapPort}
                       onChange={(e) => updateConfig({ imapPort: parseInt(e.target.value) || 993 })}
                     />
-                  </div>
+                  </Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={lb}>Security</label>
+                  <Field label="Security">
                     <Select
                       value={config.imapSecurity}
                       onChange={(e) => updateConfig({ imapSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
@@ -428,19 +427,17 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <option value="starttls">STARTTLS</option>
                       <option value="none">None</option>
                     </Select>
-                  </div>
-                  <div>
-                    <label className={lb}>Username</label>
+                  </Field>
+                  <Field label="Username">
                     <Input
                       placeholder={config.email || 'username'}
                       value={config.imapUsername}
                       onChange={(e) => updateConfig({ imapUsername: e.target.value })}
                     />
-                  </div>
+                  </Field>
                 </div>
                 {!usesOAuth && (
-                  <div>
-                    <label className={lb}>{guidance.passwordLabel}</label>
+                  <Field label={guidance.passwordLabel}>
                     <div className="relative">
                       <Input
                         type={showImapPassword ? 'text' : 'password'}
@@ -451,54 +448,52 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <button
                         onClick={() => setShowImapPassword(!showImapPassword)}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
+                        aria-label={showImapPassword ? 'Hide password' : 'Show password'}
                       >
                         {showImapPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                     </div>
-                    <p className="text-[10px] text-[var(--text-3)] mt-1">
+                    <p className="mt-1 text-[10px] text-[var(--text-3)]">
                       {guidance.passwordLabel === 'App password'
                         ? `Create an app password with ${guidance.label} — your account password will be refused.`
                         : 'Use your mailbox password.'}
                     </p>
-                  </div>
+                  </Field>
                 )}
-                <div className="flex items-center gap-3">
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <Input
-                      type="checkbox"
-                      checked={config.allowInvalidCert === true}
-                      onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
-                  </label>
+                {/* The caption has to live inside the label: a label that wraps a
+                    control but carries no text names nothing. */}
+                <label className="flex cursor-pointer items-center gap-3">
+                  <Input
+                    type="checkbox"
+                    checked={config.allowInvalidCert === true}
+                    onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                   <span className="text-xs">Allow invalid TLS certificate (self-hosted servers only)</span>
-                </div>
+                </label>
               </div>
             )}
             {activeTab === 'smtp' && (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={lb}>SMTP Server</label>
+                  <Field label="SMTP Server">
                     <Input
                       placeholder="smtp.example.com"
                       value={config.smtpHost}
                       onChange={(e) => updateConfig({ smtpHost: e.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className={lb}>Port</label>
+                  </Field>
+                  <Field label="Port">
                     <Input
                       type="number"
                       value={config.smtpPort}
                       onChange={(e) => updateConfig({ smtpPort: parseInt(e.target.value) || 587 })}
                     />
-                  </div>
+                  </Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={lb}>Security</label>
+                  <Field label="Security">
                     <Select
                       value={config.smtpSecurity}
                       onChange={(e) => updateConfig({ smtpSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
@@ -507,19 +502,17 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <option value="ssl">SSL/TLS</option>
                       <option value="none">None</option>
                     </Select>
-                  </div>
-                  <div>
-                    <label className={lb}>Username</label>
+                  </Field>
+                  <Field label="Username">
                     <Input
                       placeholder={config.email || 'username'}
                       value={config.smtpUsername}
                       onChange={(e) => updateConfig({ smtpUsername: e.target.value })}
                     />
-                  </div>
+                  </Field>
                 </div>
                 {!usesOAuth && (
-                  <div>
-                    <label className={lb}>{guidance.passwordLabel}</label>
+                  <Field label={guidance.passwordLabel}>
                     <div className="relative">
                       <Input
                         type={showSmtpPassword ? 'text' : 'password'}
@@ -530,11 +523,12 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <button
                         onClick={() => setShowSmtpPassword(!showSmtpPassword)}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
+                        aria-label={showSmtpPassword ? 'Hide password' : 'Show password'}
                       >
                         {showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
                     </div>
-                  </div>
+                  </Field>
                 )}
                 {usesOAuth && (
                   <p className="text-[11px] text-[var(--text-3)]">
@@ -545,29 +539,27 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
             )}
             {activeTab === 'settings' && (
               <div className="space-y-3">
-                <div>
-                  <label className={lb}>Account Label</label>
+                <Field label="Account Label">
                   <Input
                     placeholder="My Email"
                     value={config.label}
                     onChange={(e) => updateConfig({ label: e.target.value })}
                   />
-                </div>
-                <div className="flex items-center gap-3">
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <Input
-                      type="checkbox"
-                      checked={config.syncEnabled}
-                      onChange={(e) => updateConfig({ syncEnabled: e.target.checked })}
-                      className="sr-only peer"
-                    />
-                    <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
-                  </label>
+                </Field>
+                {/* The caption has to live inside the label: a label that wraps a
+                    control but carries no text names nothing. */}
+                <label className="flex cursor-pointer items-center gap-3">
+                  <Input
+                    type="checkbox"
+                    checked={config.syncEnabled}
+                    onChange={(e) => updateConfig({ syncEnabled: e.target.checked })}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
                   <span className="text-xs">Enable automatic sync</span>
-                </div>
+                </label>
                 {config.syncEnabled && (
-                  <div>
-                    <label className={lb}>Sync Interval</label>
+                  <Field label="Sync Interval">
                     <Select
                       value={config.syncIntervalMinutes}
                       onChange={(e) => updateConfig({ syncIntervalMinutes: parseInt(e.target.value) })}
@@ -578,7 +570,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                       <option value={30}>Every 30 min</option>
                       <option value={60}>Every hour</option>
                     </Select>
-                  </div>
+                  </Field>
                 )}
               </div>
             )}

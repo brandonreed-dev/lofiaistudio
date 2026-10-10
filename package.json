@@ -14,7 +14,7 @@
     "dev:web": "npm run dev --workspace=@lofiaistudio/web",
     "dev:server": "npm run dev --workspace=@lofiaistudio/server",
     "build": "npm run build --workspaces",
-    "lint": "eslint \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" --report-unused-disable-directives --max-warnings 116",
+    "lint": "eslint \"apps/*/src/**/*.{ts,tsx}\" \"packages/*/src/**/*.ts\" --report-unused-disable-directives --max-warnings 98",
     "lint:fix": "npm run lint -- --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

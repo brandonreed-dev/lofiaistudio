@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const { saveTemplate } = vi.hoisted(() => ({ saveTemplate: vi.fn() }));
 
@@ -108,5 +109,13 @@ describe('TextTemplateSaveDialog', () => {
 
     expect(saveTemplate).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextTemplateSaveDialog open onClose={() => {}} />);
+
+    // `document.body`, not the render container: the dialog portals, so a scoped
+    // check would silently report clean (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

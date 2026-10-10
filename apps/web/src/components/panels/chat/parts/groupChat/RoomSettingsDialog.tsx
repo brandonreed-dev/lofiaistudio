@@ -63,27 +63,18 @@ export function RoomSettingsDialog({
 
             {!isJudgeJury && (
               <>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Conversation Rounds</label>
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      step={1}
-                      value={conversationRounds}
-                      onChange={(e) => setConversationRounds(parseInt(e.target.value, 10))}
-                    />
-                    <span className="min-w-[24px] text-center text-sm font-bold text-[var(--accent)]">
-                      {conversationRounds}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[11px] text-[var(--text-3)]">
-                    {conversationRounds === 1
+                <LimitSlider
+                  label="Conversation Rounds"
+                  min={1}
+                  max={10}
+                  value={conversationRounds}
+                  onChange={setConversationRounds}
+                  hint={
+                    conversationRounds === 1
                       ? 'Each agent will speak once per message.'
-                      : `Each agent will speak ${conversationRounds} times per message, enabling multi-turn debate.`}
-                  </div>
-                </div>
+                      : `Each agent will speak ${conversationRounds} times per message, enabling multi-turn debate.`
+                  }
+                />
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[var(--text-1)]">Turn Order</label>

@@ -5,6 +5,7 @@ import type { EmailOAuthDeviceCodeChallenge, EmailOAuthProviderId, EmailOAuthTen
 import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { Input, Select } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 
 /**
  * Where the user registers the app that performs the device-code sign-in.
@@ -134,8 +135,7 @@ export function OAuthSignInSection({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium mb-1">Application (client) ID</label>
+        <Field label="Application (client) ID">
           <Input
             placeholder="00000000-0000-0000-0000-000000000000"
             value={clientId}
@@ -143,9 +143,8 @@ export function OAuthSignInSection({
             onChange={(event) => onClientIdChange(event.target.value)}
             data-testid="oauth-client-id"
           />
-        </div>
-        <div>
-          <label className="block text-xs font-medium mb-1">Account type</label>
+        </Field>
+        <Field label="Account type">
           <Select
             value={tenant}
             disabled={disabled || state.phase === 'waiting'}
@@ -155,7 +154,7 @@ export function OAuthSignInSection({
             <option value="organizations">Work or school only</option>
             <option value="consumers">Personal only</option>
           </Select>
-        </div>
+        </Field>
       </div>
 
       <div className="flex items-start gap-2 text-[11px] text-[var(--text-3)]">
