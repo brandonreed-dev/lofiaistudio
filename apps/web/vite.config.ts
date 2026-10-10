@@ -29,9 +29,9 @@ export default defineConfig({
     // Setting them to the baseline makes the gate real: it passes now, and any
     // regression below it fails.
     //
-    // The original 70/60/70/70 target has since been reached on three of the
-    // four metrics — statements 71.26, branches 63.53, lines 71.47, with
-    // functions at 68.04 the one still short. That came from four batches:
+    // The original 70/60/70/70 target has since been passed on all four
+    // metrics — the surface now sits at 79.28/74.4/76.87/80.03. That came from
+    // five batches:
     //
     //   1. VoiceOutput, ChatFolderManager, TextTemplateSaveDialog, AgentPicker,
     //      RoomModeToggle                          0% -> 100%
@@ -39,12 +39,12 @@ export default defineConfig({
     //      whole parts/groupChat directory)        0% -> 100/95/100/100
     //   3. TextPanel, TextHistoryTab               0% -> 100/93/100/100, 96/92/88/96
     //   4. TextParamsPanel                         0% -> 98/88/99/99
+    //   5. GroupChatPanel                          0% -> 94/83/92/96
     //
-    // What is left is one file with no tests at all — GroupChatPanel.tsx (0%) —
-    // plus the barrel index.ts and the types-only types.ts (not worth chasing),
-    // and the partial ChatInput.tsx (34%), ChatMessage.tsx (33%),
-    // VoiceInput.tsx (24%), chatService.ts (42%) and chatStore.ts (59%).
-    // Raise these as those tests land.
+    // Nothing is left at 0% except the barrel index.ts (a re-export shim). What
+    // remains is the partial tail: ChatInput.tsx (34%), ChatMessage.tsx (33%),
+    // VoiceInput.tsx (24%), chatService.ts (42%), chatStore.ts (59%) and
+    // TextChatTab.tsx (77%). Raise these as those tests land.
     coverage: {
       provider: 'v8',
       include: [
@@ -56,10 +56,10 @@ export default defineConfig({
         'src/lib/services/groupChatService.ts',
       ],
       thresholds: {
-        statements: 71,
-        branches: 63,
-        functions: 68,
-        lines: 71,
+        statements: 79,
+        branches: 74,
+        functions: 76,
+        lines: 80,
       },
     },
   },
