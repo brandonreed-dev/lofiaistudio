@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Send, X } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 
@@ -114,120 +115,130 @@ export function ComposeEmailModal({
   const lb = 'block text-xs font-medium mb-1';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div
-        className="bg-[var(--bg-2)] border border-[var(--border-c)] rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
-          <div className="flex items-center gap-2">
-            <Send size={18} />
-            <h2 className="text-base font-semibold">{replyTo ? 'Reply' : 'Compose'}</h2>
+    <Dialog.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)]">
+          <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
+            <div className="flex items-center gap-2">
+              <Send size={18} />
+              <Dialog.Title className="text-base font-semibold">{replyTo ? 'Reply' : 'Compose'}</Dialog.Title>
+            </div>
+            <Dialog.Description className="sr-only">
+              Write an email and send it now or schedule it for later.
+            </Dialog.Description>
+            <Dialog.Close asChild>
+              <button className="p-1 hover:bg-[var(--bg-3)] rounded" title="Close">
+                <X size={18} />
+              </button>
+            </Dialog.Close>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-[var(--bg-3)] rounded" title="Close">
-            <X size={18} />
-          </button>
-        </div>
 
-        <div className="p-4 space-y-3">
-          <div>
-            <label className={lb}>From</label>
-            <select
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-            >
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.label || account.email}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={lb}>To</label>
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              placeholder="name@example.com, other@example.com"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="p-4 space-y-3">
             <div>
-              <label className={lb}>Cc</label>
+              <label className={lb}>From</label>
+              <select
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+              >
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.label || account.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={lb}>To</label>
               <input
                 className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={cc}
-                onChange={(e) => setCc(e.target.value)}
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                placeholder="name@example.com, other@example.com"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={lb}>Cc</label>
+                <input
+                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                  value={cc}
+                  onChange={(e) => setCc(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className={lb}>Bcc</label>
+                <input
+                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                  value={bcc}
+                  onChange={(e) => setBcc(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={lb}>Subject</label>
+              <input
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
               />
             </div>
             <div>
-              <label className={lb}>Bcc</label>
+              <label className={lb}>Message</label>
+              <textarea
+                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                rows={10}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={lb}>Schedule</label>
               <input
                 className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-                value={bcc}
-                onChange={(e) => setBcc(e.target.value)}
+                type="datetime-local"
+                value={scheduledAt}
+                onChange={(e) => setScheduledAt(e.target.value)}
               />
             </div>
           </div>
-          <div>
-            <label className={lb}>Subject</label>
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={lb}>Message</label>
-            <textarea
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              rows={10}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={lb}>Schedule</label>
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-            />
-          </div>
-        </div>
 
-        {error && <div className="mx-4 mb-3 p-3 rounded text-xs bg-red-900/20 text-red-400">{error}</div>}
+          {error && <div className="mx-4 mb-3 p-3 rounded text-xs bg-red-900/20 text-red-400">{error}</div>}
 
-        <div className="flex items-center justify-between p-4 border-t border-[var(--border-c)]">
-          <button
-            onClick={() => void submit('schedule')}
-            disabled={sending || !scheduledAt}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-          >
-            <Clock size={12} />
-            Schedule
-          </button>
-          <div className="flex gap-2">
+          <div className="flex items-center justify-between p-4 border-t border-[var(--border-c)]">
             <button
-              onClick={onClose}
+              onClick={() => void submit('schedule')}
+              disabled={sending || !scheduledAt}
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
             >
-              Cancel
+              <Clock size={12} />
+              Schedule
             </button>
-            <button
-              onClick={() => void submit('send')}
-              disabled={sending}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            >
-              <Send size={12} />
-              {sending ? 'Sending...' : 'Send'}
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={onClose}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void submit('send')}
+                disabled={sending}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              >
+                <Send size={12} />
+                {sending ? 'Sending...' : 'Send'}
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

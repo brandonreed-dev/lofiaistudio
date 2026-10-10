@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X, Mail, RefreshCw, CheckCircle, AlertCircle, Eye, EyeOff, Info, KeyRound } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { defaultEmailSignInMethod, emailAuthGuidance, emailSignInOptions } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
@@ -238,465 +239,479 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
   const lb = 'block text-xs font-medium mb-1';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <div
-        className="bg-[var(--bg-2)] border border-[var(--border-c)] rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
-          <div className="flex items-center gap-2">
-            <Mail size={18} />
-            <h2 className="text-base font-semibold">{isEditing ? 'Edit Email Account' : 'Connect Email Account'}</h2>
+    <Dialog.Root
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)]">
+          <div className="flex items-center justify-between p-4 border-b border-[var(--border-c)]">
+            <div className="flex items-center gap-2">
+              <Mail size={18} />
+              <Dialog.Title className="text-base font-semibold">
+                {isEditing ? 'Edit Email Account' : 'Connect Email Account'}
+              </Dialog.Title>
+            </div>
+            <Dialog.Description className="sr-only">
+              Configure the IMAP and SMTP settings for this mailbox.
+            </Dialog.Description>
+            <Dialog.Close asChild>
+              <button className="p-1 hover:bg-[var(--bg-3)] rounded">
+                <X size={18} />
+              </button>
+            </Dialog.Close>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-[var(--bg-3)] rounded">
-            <X size={18} />
-          </button>
-        </div>
-        {initialConfig?.status === 'needs_auth' && (
-          <div
-            className="p-3 mx-4 mt-4 rounded border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-300"
-            data-testid="needs-auth-banner"
-          >
-            {initialConfig.lastError ?? 'This account needs a new sign-in.'} Sign in again below to repair it.
-          </div>
-        )}
-        <div className="p-4 border-b border-[var(--border-c)]">
-          <label className={lb}>Quick Setup</label>
-          <div className="flex flex-wrap gap-2">
-            {Object.keys(PRESETS).map((preset) => (
+          {initialConfig?.status === 'needs_auth' && (
+            <div
+              className="p-3 mx-4 mt-4 rounded border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-300"
+              data-testid="needs-auth-banner"
+            >
+              {initialConfig.lastError ?? 'This account needs a new sign-in.'} Sign in again below to repair it.
+            </div>
+          )}
+          <div className="p-4 border-b border-[var(--border-c)]">
+            <label className={lb}>Quick Setup</label>
+            <div className="flex flex-wrap gap-2">
+              {Object.keys(PRESETS).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  aria-pressed={config.provider === preset}
+                  className={`px-3 py-1.5 text-xs rounded border capitalize ${
+                    config.provider === preset
+                      ? 'border-[var(--accent)] text-[var(--accent)]'
+                      : 'border-[var(--border-c)] hover:bg-[var(--bg-3)]'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
               <button
-                key={preset}
                 type="button"
-                onClick={() => applyPreset(preset)}
-                aria-pressed={config.provider === preset}
-                className={`px-3 py-1.5 text-xs rounded border capitalize ${
-                  config.provider === preset
+                onClick={applyCustomImap}
+                aria-pressed={config.provider === 'email'}
+                title="Set up any IMAP/SMTP mailbox (no OAuth)"
+                className={`px-3 py-1.5 text-xs rounded border ${
+                  config.provider === 'email'
                     ? 'border-[var(--accent)] text-[var(--accent)]'
                     : 'border-[var(--border-c)] hover:bg-[var(--bg-3)]'
                 }`}
               >
-                {preset}
+                Custom IMAP
+              </button>
+            </div>
+            <div className="mt-3 flex items-start gap-2 text-[11px] text-[var(--text-3)]">
+              <Info size={12} className="mt-[2px] shrink-0" />
+              <span>
+                <strong className="text-[var(--text-2)]">{guidance.label}:</strong> {guidance.summary}
+                {guidance.helpUrl && (
+                  <a className="underline ml-1" href={guidance.helpUrl} target="_blank" rel="noreferrer">
+                    Learn more
+                  </a>
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="flex border-b border-[var(--border-c)]">
+            {(['imap', 'smtp', 'settings'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`flex-1 px-4 py-2 text-xs font-medium uppercase ${activeTab === tab ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-3)]'}`}
+              >
+                {tab === 'imap' ? 'IMAP (Receive)' : tab === 'smtp' ? 'SMTP (Send)' : 'Settings'}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={applyCustomImap}
-              aria-pressed={config.provider === 'email'}
-              title="Set up any IMAP/SMTP mailbox (no OAuth)"
-              className={`px-3 py-1.5 text-xs rounded border ${
-                config.provider === 'email'
-                  ? 'border-[var(--accent)] text-[var(--accent)]'
-                  : 'border-[var(--border-c)] hover:bg-[var(--bg-3)]'
-              }`}
-            >
-              Custom IMAP
-            </button>
           </div>
-          <div className="mt-3 flex items-start gap-2 text-[11px] text-[var(--text-3)]">
-            <Info size={12} className="mt-[2px] shrink-0" />
-            <span>
-              <strong className="text-[var(--text-2)]">{guidance.label}:</strong> {guidance.summary}
-              {guidance.helpUrl && (
-                <a className="underline ml-1" href={guidance.helpUrl} target="_blank" rel="noreferrer">
-                  Learn more
-                </a>
-              )}
-            </span>
-          </div>
-        </div>
-        <div className="flex border-b border-[var(--border-c)]">
-          {(['imap', 'smtp', 'settings'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 px-4 py-2 text-xs font-medium uppercase ${activeTab === tab ? 'border-b-2 border-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-3)]'}`}
-            >
-              {tab === 'imap' ? 'IMAP (Receive)' : tab === 'smtp' ? 'SMTP (Send)' : 'Settings'}
-            </button>
-          ))}
-        </div>
-        <div className="p-4">
-          <div className="mb-4">
-            {signInOptions.length > 1 ? (
-              <>
-                <label className={lb}>Sign-in method</label>
-                <div
-                  className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5"
-                  data-testid="auth-mode"
-                >
-                  {signInOptions.map((option) => (
-                    <button
-                      key={option.method}
-                      type="button"
-                      onClick={() => switchAuthMode(option.method)}
-                      className={
-                        authMode === option.method
-                          ? 'cursor-pointer rounded bg-[var(--bg-4)] px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-0)] transition-colors'
-                          : 'cursor-pointer rounded px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-2)] transition-colors'
-                      }
-                      aria-pressed={authMode === option.method}
-                      data-testid={`auth-mode-${option.method}`}
-                    >
-                      {option.method === 'oauth2' ? <KeyRound size={12} /> : null}
-                      {option.label}
-                    </button>
-                  ))}
+          <div className="p-4">
+            <div className="mb-4">
+              {signInOptions.length > 1 ? (
+                <>
+                  <label className={lb}>Sign-in method</label>
+                  <div
+                    className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5"
+                    data-testid="auth-mode"
+                  >
+                    {signInOptions.map((option) => (
+                      <button
+                        key={option.method}
+                        type="button"
+                        onClick={() => switchAuthMode(option.method)}
+                        className={
+                          authMode === option.method
+                            ? 'cursor-pointer rounded bg-[var(--bg-4)] px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-0)] transition-colors'
+                            : 'cursor-pointer rounded px-3 py-[5px] text-[12.5px] font-medium text-[var(--text-2)] transition-colors'
+                        }
+                        aria-pressed={authMode === option.method}
+                        data-testid={`auth-mode-${option.method}`}
+                      >
+                        {option.method === 'oauth2' ? <KeyRound size={12} /> : null}
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                /*
+                 * One method means there is nothing to choose: the provider either
+                 * retired passwords (Microsoft) or has no OAuth path at all. Showing
+                 * a toggle here is what used to offer "Sign in with Microsoft" on
+                 * Gmail and an OAuth flow on a classic IMAP account.
+                 */
+                <div className="flex items-center gap-1.5 text-xs text-[var(--text-2)]" data-testid="auth-method-fixed">
+                  {authMode === 'oauth2' ? <KeyRound size={12} /> : null}
+                  <span className="font-medium">{selectedOption.label}</span>
                 </div>
-              </>
-            ) : (
-              /*
-               * One method means there is nothing to choose: the provider either
-               * retired passwords (Microsoft) or has no OAuth path at all. Showing
-               * a toggle here is what used to offer "Sign in with Microsoft" on
-               * Gmail and an OAuth flow on a classic IMAP account.
-               */
-              <div className="flex items-center gap-1.5 text-xs text-[var(--text-2)]" data-testid="auth-method-fixed">
-                {authMode === 'oauth2' ? <KeyRound size={12} /> : null}
-                <span className="font-medium">{selectedOption.label}</span>
+              )}
+              <p className="text-[10px] text-[var(--text-3)] mt-1.5" data-testid="auth-mode-hint">
+                {selectedOption.note}
+              </p>
+            </div>
+
+            {usesOAuth && selectedOption.oauthProvider ? (
+              <OAuthSignInSection
+                provider={selectedOption.oauthProvider}
+                clientId={oauthClientId}
+                tenant={oauthTenant}
+                {...defined('signedInEmail', oauthSignedInEmail)}
+                onClientIdChange={setOauthClientId}
+                onTenantChange={setOauthTenant}
+                onSignedIn={({ sessionId, email }) => {
+                  setOauthSessionId(sessionId);
+                  setOauthSignedInEmail(email);
+                  if (email) updateConfig({ email, imapUsername: email, smtpUsername: email });
+                }}
+                onSignOut={clearSignIn}
+              />
+            ) : null}
+
+            {activeTab === 'imap' && (
+              <div className="space-y-3">
+                <div>
+                  <label className={lb}>Email Address</label>
+                  <input
+                    className={ic}
+                    type="email"
+                    placeholder="you@example.com"
+                    value={config.email}
+                    onChange={(e) => updateConfig({ email: e.target.value, imapUsername: e.target.value })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={lb}>IMAP Server</label>
+                    <input
+                      className={ic}
+                      placeholder="imap.example.com"
+                      value={config.imapHost}
+                      onChange={(e) => updateConfig({ imapHost: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={lb}>Port</label>
+                    <input
+                      className={ic}
+                      type="number"
+                      value={config.imapPort}
+                      onChange={(e) => updateConfig({ imapPort: parseInt(e.target.value) || 993 })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={lb}>Security</label>
+                    <select
+                      className={ic}
+                      value={config.imapSecurity}
+                      onChange={(e) => updateConfig({ imapSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
+                    >
+                      <option value="ssl">SSL/TLS</option>
+                      <option value="starttls">STARTTLS</option>
+                      <option value="none">None</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={lb}>Username</label>
+                    <input
+                      className={ic}
+                      placeholder={config.email || 'username'}
+                      value={config.imapUsername}
+                      onChange={(e) => updateConfig({ imapUsername: e.target.value })}
+                    />
+                  </div>
+                </div>
+                {!usesOAuth && (
+                  <div>
+                    <label className={lb}>{guidance.passwordLabel}</label>
+                    <div className="relative">
+                      <input
+                        className={ic}
+                        type={showImapPassword ? 'text' : 'password'}
+                        placeholder={guidance.passwordLabel}
+                        value={config.imapPassword}
+                        onChange={(e) => updateConfig({ imapPassword: e.target.value })}
+                      />
+                      <button
+                        onClick={() => setShowImapPassword(!showImapPassword)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
+                      >
+                        {showImapPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-[var(--text-3)] mt-1">
+                      {guidance.passwordLabel === 'App password'
+                        ? `Create an app password with ${guidance.label} — your account password will be refused.`
+                        : 'Use your mailbox password.'}
+                    </p>
+                  </div>
+                )}
+                <div className="flex items-center gap-3">
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.allowInvalidCert === true}
+                      onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
+                  </label>
+                  <span className="text-xs">Allow invalid TLS certificate (self-hosted servers only)</span>
+                </div>
               </div>
             )}
-            <p className="text-[10px] text-[var(--text-3)] mt-1.5" data-testid="auth-mode-hint">
-              {selectedOption.note}
-            </p>
-          </div>
-
-          {usesOAuth && selectedOption.oauthProvider ? (
-            <OAuthSignInSection
-              provider={selectedOption.oauthProvider}
-              clientId={oauthClientId}
-              tenant={oauthTenant}
-              {...defined('signedInEmail', oauthSignedInEmail)}
-              onClientIdChange={setOauthClientId}
-              onTenantChange={setOauthTenant}
-              onSignedIn={({ sessionId, email }) => {
-                setOauthSessionId(sessionId);
-                setOauthSignedInEmail(email);
-                if (email) updateConfig({ email, imapUsername: email, smtpUsername: email });
-              }}
-              onSignOut={clearSignIn}
-            />
-          ) : null}
-
-          {activeTab === 'imap' && (
-            <div className="space-y-3">
-              <div>
-                <label className={lb}>Email Address</label>
-                <input
-                  className={ic}
-                  type="email"
-                  placeholder="you@example.com"
-                  value={config.email}
-                  onChange={(e) => updateConfig({ email: e.target.value, imapUsername: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={lb}>IMAP Server</label>
-                  <input
-                    className={ic}
-                    placeholder="imap.example.com"
-                    value={config.imapHost}
-                    onChange={(e) => updateConfig({ imapHost: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className={lb}>Port</label>
-                  <input
-                    className={ic}
-                    type="number"
-                    value={config.imapPort}
-                    onChange={(e) => updateConfig({ imapPort: parseInt(e.target.value) || 993 })}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={lb}>Security</label>
-                  <select
-                    className={ic}
-                    value={config.imapSecurity}
-                    onChange={(e) => updateConfig({ imapSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
-                  >
-                    <option value="ssl">SSL/TLS</option>
-                    <option value="starttls">STARTTLS</option>
-                    <option value="none">None</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={lb}>Username</label>
-                  <input
-                    className={ic}
-                    placeholder={config.email || 'username'}
-                    value={config.imapUsername}
-                    onChange={(e) => updateConfig({ imapUsername: e.target.value })}
-                  />
-                </div>
-              </div>
-              {!usesOAuth && (
-                <div>
-                  <label className={lb}>{guidance.passwordLabel}</label>
-                  <div className="relative">
+            {activeTab === 'smtp' && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={lb}>SMTP Server</label>
                     <input
                       className={ic}
-                      type={showImapPassword ? 'text' : 'password'}
-                      placeholder={guidance.passwordLabel}
-                      value={config.imapPassword}
-                      onChange={(e) => updateConfig({ imapPassword: e.target.value })}
+                      placeholder="smtp.example.com"
+                      value={config.smtpHost}
+                      onChange={(e) => updateConfig({ smtpHost: e.target.value })}
                     />
-                    <button
-                      onClick={() => setShowImapPassword(!showImapPassword)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
-                    >
-                      {showImapPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
                   </div>
-                  <p className="text-[10px] text-[var(--text-3)] mt-1">
-                    {guidance.passwordLabel === 'App password'
-                      ? `Create an app password with ${guidance.label} — your account password will be refused.`
-                      : 'Use your mailbox password.'}
+                  <div>
+                    <label className={lb}>Port</label>
+                    <input
+                      className={ic}
+                      type="number"
+                      value={config.smtpPort}
+                      onChange={(e) => updateConfig({ smtpPort: parseInt(e.target.value) || 587 })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className={lb}>Security</label>
+                    <select
+                      className={ic}
+                      value={config.smtpSecurity}
+                      onChange={(e) => updateConfig({ smtpSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
+                    >
+                      <option value="starttls">STARTTLS</option>
+                      <option value="ssl">SSL/TLS</option>
+                      <option value="none">None</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={lb}>Username</label>
+                    <input
+                      className={ic}
+                      placeholder={config.email || 'username'}
+                      value={config.smtpUsername}
+                      onChange={(e) => updateConfig({ smtpUsername: e.target.value })}
+                    />
+                  </div>
+                </div>
+                {!usesOAuth && (
+                  <div>
+                    <label className={lb}>{guidance.passwordLabel}</label>
+                    <div className="relative">
+                      <input
+                        className={ic}
+                        type={showSmtpPassword ? 'text' : 'password'}
+                        placeholder={guidance.passwordLabel}
+                        value={config.smtpPassword}
+                        onChange={(e) => updateConfig({ smtpPassword: e.target.value })}
+                      />
+                      <button
+                        onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
+                      >
+                        {showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {usesOAuth && (
+                  <p className="text-[11px] text-[var(--text-3)]">
+                    Sending uses the same token sign-in (SMTP XOAUTH2) — no password is stored.
                   </p>
+                )}
+              </div>
+            )}
+            {activeTab === 'settings' && (
+              <div className="space-y-3">
+                <div>
+                  <label className={lb}>Account Label</label>
+                  <input
+                    className={ic}
+                    placeholder="My Email"
+                    value={config.label}
+                    onChange={(e) => updateConfig({ label: e.target.value })}
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.syncEnabled}
+                      onChange={(e) => updateConfig({ syncEnabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
+                  </label>
+                  <span className="text-xs">Enable automatic sync</span>
+                </div>
+                {config.syncEnabled && (
+                  <div>
+                    <label className={lb}>Sync Interval</label>
+                    <select
+                      className={ic}
+                      value={config.syncIntervalMinutes}
+                      onChange={(e) => updateConfig({ syncIntervalMinutes: parseInt(e.target.value) })}
+                    >
+                      <option value={1}>Every minute</option>
+                      <option value={5}>Every 5 min</option>
+                      <option value={15}>Every 15 min</option>
+                      <option value={30}>Every 30 min</option>
+                      <option value={60}>Every hour</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {testResult && (
+            <div className="mx-4 mb-3 space-y-2">
+              <div
+                className={`p-3 rounded text-xs flex items-start gap-2 ${testResult.success ? 'bg-green-900/20 text-green-400' : 'bg-red-900/20 text-red-400'}`}
+              >
+                {testResult.success ? (
+                  <CheckCircle size={14} className="shrink-0 mt-[1px]" />
+                ) : (
+                  <AlertCircle size={14} className="shrink-0 mt-[1px]" />
+                )}
+                <span className="whitespace-pre-line">
+                  {testResult.success
+                    ? `Connection successful${testResult.smtp ? ' — IMAP and SMTP both work.' : ' — IMAP works.'}`
+                    : (testResult.hint ?? 'Connection failed')}
+                </span>
+              </div>
+              {!testResult.success && testResult.smtpHint && testResult.smtpHint !== testResult.hint && (
+                <div
+                  className="p-3 rounded text-xs bg-amber-900/20 text-amber-300 flex items-start gap-2"
+                  data-testid="smtp-hint"
+                >
+                  <AlertCircle size={14} className="shrink-0 mt-[1px]" />
+                  <span className="whitespace-pre-line">{testResult.smtpHint}</span>
                 </div>
               )}
-              <div className="flex items-center gap-3">
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={config.allowInvalidCert === true}
-                    onChange={(e) => updateConfig({ allowInvalidCert: e.target.checked })}
-                    className="sr-only peer"
-                  />
-                  <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
-                </label>
-                <span className="text-xs">Allow invalid TLS certificate (self-hosted servers only)</span>
+              <div className="text-[11px] text-[var(--text-3)] space-y-1">
+                <div>
+                  {testResult.imap.success ? '✓' : '✕'} IMAP
+                  {testResult.imap.success && testResult.imap.folders?.length
+                    ? ` — ${testResult.imap.folders.length} folders found`
+                    : ''}
+                  {testResult.imap.error ? ` — ${testResult.imap.error}` : ''}
+                </div>
+                {testResult.smtp && (
+                  <div>
+                    {testResult.smtp.success ? '✓' : '✕'} SMTP
+                    {testResult.smtp.error ? ` — ${testResult.smtp.error}` : ''}
+                  </div>
+                )}
               </div>
+              {testResult.imap.diagnostics && (
+                <div
+                  className="text-[10px] text-[var(--text-3)] font-mono space-y-0.5 break-words"
+                  data-testid="imap-diagnostics"
+                >
+                  <div>
+                    {testResult.imap.diagnostics.authMechanism} · {testResult.imap.diagnostics.host}:
+                    {testResult.imap.diagnostics.port}
+                    {testResult.imap.diagnostics.tls
+                      ? ' (TLS)'
+                      : testResult.imap.diagnostics.starttls
+                        ? ' (STARTTLS)'
+                        : ''}
+                  </div>
+                  {(testResult.imap.diagnostics.serverSupportsXoauth2 !== undefined ||
+                    testResult.imap.diagnostics.logindisabledAdvertised !== undefined) && (
+                    <div data-testid="imap-capabilities">
+                      server advertised:{' '}
+                      {testResult.imap.diagnostics.serverSupportsXoauth2 ? 'AUTH=XOAUTH2' : 'no AUTH=XOAUTH2'}
+                      {testResult.imap.diagnostics.logindisabledAdvertised ? ' · LOGINDISABLED' : ''}
+                    </div>
+                  )}
+                  {testResult.imap.diagnostics.token?.audience && (
+                    <div>token audience: {testResult.imap.diagnostics.token.audience}</div>
+                  )}
+                  {testResult.imap.diagnostics.token?.scopes?.length ? (
+                    <div>token scopes: {testResult.imap.diagnostics.token.scopes.join(' ')}</div>
+                  ) : null}
+                  {testResult.imap.diagnostics.rawError && (
+                    <div>server said: {testResult.imap.diagnostics.rawError}</div>
+                  )}
+                </div>
+              )}
+              {testResult.warnings?.map((warning) => (
+                <div key={warning} className="text-[11px] text-amber-400 flex items-start gap-2">
+                  <Info size={12} className="mt-[2px] shrink-0" />
+                  {warning}
+                </div>
+              ))}
             </div>
           )}
-          {activeTab === 'smtp' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={lb}>SMTP Server</label>
-                  <input
-                    className={ic}
-                    placeholder="smtp.example.com"
-                    value={config.smtpHost}
-                    onChange={(e) => updateConfig({ smtpHost: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className={lb}>Port</label>
-                  <input
-                    className={ic}
-                    type="number"
-                    value={config.smtpPort}
-                    onChange={(e) => updateConfig({ smtpPort: parseInt(e.target.value) || 587 })}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={lb}>Security</label>
-                  <select
-                    className={ic}
-                    value={config.smtpSecurity}
-                    onChange={(e) => updateConfig({ smtpSecurity: e.target.value as 'ssl' | 'starttls' | 'none' })}
-                  >
-                    <option value="starttls">STARTTLS</option>
-                    <option value="ssl">SSL/TLS</option>
-                    <option value="none">None</option>
-                  </select>
-                </div>
-                <div>
-                  <label className={lb}>Username</label>
-                  <input
-                    className={ic}
-                    placeholder={config.email || 'username'}
-                    value={config.smtpUsername}
-                    onChange={(e) => updateConfig({ smtpUsername: e.target.value })}
-                  />
-                </div>
-              </div>
-              {!usesOAuth && (
-                <div>
-                  <label className={lb}>{guidance.passwordLabel}</label>
-                  <div className="relative">
-                    <input
-                      className={ic}
-                      type={showSmtpPassword ? 'text' : 'password'}
-                      placeholder={guidance.passwordLabel}
-                      value={config.smtpPassword}
-                      onChange={(e) => updateConfig({ smtpPassword: e.target.value })}
-                    />
-                    <button
-                      onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-3)]"
-                    >
-                      {showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {usesOAuth && (
-                <p className="text-[11px] text-[var(--text-3)]">
-                  Sending uses the same token sign-in (SMTP XOAUTH2) — no password is stored.
+          <div className="flex items-center justify-between gap-3 p-4 border-t border-[var(--border-c)]">
+            <div className="min-w-0">
+              <button
+                onClick={testConnection}
+                disabled={testing || !canTest}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] flex items-center gap-1"
+              >
+                <RefreshCw size={12} className={testing ? 'spin' : ''} />
+                {testing ? 'Testing...' : 'Test Connection'}
+              </button>
+              {blockedReason && (
+                <p className="text-[10px] text-amber-400 mt-1" data-testid="blocked-reason">
+                  {blockedReason}
                 </p>
               )}
             </div>
-          )}
-          {activeTab === 'settings' && (
-            <div className="space-y-3">
-              <div>
-                <label className={lb}>Account Label</label>
-                <input
-                  className={ic}
-                  placeholder="My Email"
-                  value={config.label}
-                  onChange={(e) => updateConfig({ label: e.target.value })}
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={config.syncEnabled}
-                    onChange={(e) => updateConfig({ syncEnabled: e.target.checked })}
-                    className="sr-only peer"
-                  />
-                  <div className="w-9 h-5 bg-[var(--bg-3)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]"></div>
-                </label>
-                <span className="text-xs">Enable automatic sync</span>
-              </div>
-              {config.syncEnabled && (
-                <div>
-                  <label className={lb}>Sync Interval</label>
-                  <select
-                    className={ic}
-                    value={config.syncIntervalMinutes}
-                    onChange={(e) => updateConfig({ syncIntervalMinutes: parseInt(e.target.value) })}
-                  >
-                    <option value={1}>Every minute</option>
-                    <option value={5}>Every 5 min</option>
-                    <option value={15}>Every 15 min</option>
-                    <option value={30}>Every 30 min</option>
-                    <option value={60}>Every hour</option>
-                  </select>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-        {testResult && (
-          <div className="mx-4 mb-3 space-y-2">
-            <div
-              className={`p-3 rounded text-xs flex items-start gap-2 ${testResult.success ? 'bg-green-900/20 text-green-400' : 'bg-red-900/20 text-red-400'}`}
-            >
-              {testResult.success ? (
-                <CheckCircle size={14} className="shrink-0 mt-[1px]" />
-              ) : (
-                <AlertCircle size={14} className="shrink-0 mt-[1px]" />
-              )}
-              <span className="whitespace-pre-line">
-                {testResult.success
-                  ? `Connection successful${testResult.smtp ? ' — IMAP and SMTP both work.' : ' — IMAP works.'}`
-                  : (testResult.hint ?? 'Connection failed')}
-              </span>
-            </div>
-            {!testResult.success && testResult.smtpHint && testResult.smtpHint !== testResult.hint && (
-              <div
-                className="p-3 rounded text-xs bg-amber-900/20 text-amber-300 flex items-start gap-2"
-                data-testid="smtp-hint"
+            <div className="flex gap-2 shrink-0">
+              <button
+                onClick={onClose}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               >
-                <AlertCircle size={14} className="shrink-0 mt-[1px]" />
-                <span className="whitespace-pre-line">{testResult.smtpHint}</span>
-              </div>
-            )}
-            <div className="text-[11px] text-[var(--text-3)] space-y-1">
-              <div>
-                {testResult.imap.success ? '✓' : '✕'} IMAP
-                {testResult.imap.success && testResult.imap.folders?.length
-                  ? ` — ${testResult.imap.folders.length} folders found`
-                  : ''}
-                {testResult.imap.error ? ` — ${testResult.imap.error}` : ''}
-              </div>
-              {testResult.smtp && (
-                <div>
-                  {testResult.smtp.success ? '✓' : '✕'} SMTP
-                  {testResult.smtp.error ? ` — ${testResult.smtp.error}` : ''}
-                </div>
-              )}
-            </div>
-            {testResult.imap.diagnostics && (
-              <div
-                className="text-[10px] text-[var(--text-3)] font-mono space-y-0.5 break-words"
-                data-testid="imap-diagnostics"
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={!canSave}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
               >
-                <div>
-                  {testResult.imap.diagnostics.authMechanism} · {testResult.imap.diagnostics.host}:
-                  {testResult.imap.diagnostics.port}
-                  {testResult.imap.diagnostics.tls
-                    ? ' (TLS)'
-                    : testResult.imap.diagnostics.starttls
-                      ? ' (STARTTLS)'
-                      : ''}
-                </div>
-                {(testResult.imap.diagnostics.serverSupportsXoauth2 !== undefined ||
-                  testResult.imap.diagnostics.logindisabledAdvertised !== undefined) && (
-                  <div data-testid="imap-capabilities">
-                    server advertised:{' '}
-                    {testResult.imap.diagnostics.serverSupportsXoauth2 ? 'AUTH=XOAUTH2' : 'no AUTH=XOAUTH2'}
-                    {testResult.imap.diagnostics.logindisabledAdvertised ? ' · LOGINDISABLED' : ''}
-                  </div>
-                )}
-                {testResult.imap.diagnostics.token?.audience && (
-                  <div>token audience: {testResult.imap.diagnostics.token.audience}</div>
-                )}
-                {testResult.imap.diagnostics.token?.scopes?.length ? (
-                  <div>token scopes: {testResult.imap.diagnostics.token.scopes.join(' ')}</div>
-                ) : null}
-                {testResult.imap.diagnostics.rawError && <div>server said: {testResult.imap.diagnostics.rawError}</div>}
-              </div>
-            )}
-            {testResult.warnings?.map((warning) => (
-              <div key={warning} className="text-[11px] text-amber-400 flex items-start gap-2">
-                <Info size={12} className="mt-[2px] shrink-0" />
-                {warning}
-              </div>
-            ))}
+                {isEditing ? 'Save Changes' : 'Save Account'}
+              </button>
+            </div>
           </div>
-        )}
-        <div className="flex items-center justify-between gap-3 p-4 border-t border-[var(--border-c)]">
-          <div className="min-w-0">
-            <button
-              onClick={testConnection}
-              disabled={testing || !canTest}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] flex items-center gap-1"
-            >
-              <RefreshCw size={12} className={testing ? 'spin' : ''} />
-              {testing ? 'Testing...' : 'Test Connection'}
-            </button>
-            {blockedReason && (
-              <p className="text-[10px] text-amber-400 mt-1" data-testid="blocked-reason">
-                {blockedReason}
-              </p>
-            )}
-          </div>
-          <div className="flex gap-2 shrink-0">
-            <button
-              onClick={onClose}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={!canSave}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            >
-              {isEditing ? 'Save Changes' : 'Save Account'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
