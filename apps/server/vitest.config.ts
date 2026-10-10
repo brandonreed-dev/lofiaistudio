@@ -9,32 +9,30 @@ export default defineConfig({
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
     env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
-    // Regression ratchet at the measured baseline (63.9% statements / 54.3%
-    // branches / 65.1% functions / 65.6% lines) — see the note in
+    // Regression ratchet at the measured baseline (65.9% statements / 56.7%
+    // branches / 68.1% functions / 67.7% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
     //
-    // `src/agentTools/**` is the part that has actually been worked: it was 4.8%
-    // and is now 37.6%, with `managementTools.ts` at 80.9 and `skillTools.ts` and
-    // `utils.ts` at 100. Those three are pinned individually so the gain cannot be
-    // averaged away by the rest of the directory, which is still bare:
-    // `projectTools.ts` (0%), `runner.ts` (0.8%) and `workflowTools.ts` (4.7%).
-    //
-    // `modelDownloadManager.ts` was the largest single gap in the server and is now
-    // pinned too, at 49%. What is left there is the two transfer loops
-    // (`runHttpDownload`, `runOllamaPull`) and the partial-file cleanup they call.
+    // The four files below are the ones that have actually been worked, pinned
+    // individually so their gains cannot be averaged away by the rest of the tree.
+    // What is still bare around them: `agentTools/projectTools.ts` (0%),
+    // `agentTools/runner.ts` (0.8%), `agentTools/workflowTools.ts` (4.7%), and the
+    // Wan image-to-video template plus the two transfer loops in
+    // `modelDownloadManager.ts`.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/integration/**'],
       thresholds: {
+        'src/adapters/comfyui.ts': { statements: 65, branches: 55, functions: 73, lines: 65 },
         'src/agentTools/managementTools.ts': { statements: 80, branches: 64, functions: 83, lines: 83 },
         'src/agentTools/skillTools.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/agentTools/utils.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/services/modelDownloadManager.ts': { statements: 49, branches: 50, functions: 64, lines: 48 },
-        statements: 63,
-        branches: 54,
-        functions: 65,
-        lines: 65,
+        statements: 65,
+        branches: 56,
+        functions: 68,
+        lines: 67,
       },
     },
   },
