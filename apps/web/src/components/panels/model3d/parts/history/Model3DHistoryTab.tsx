@@ -49,28 +49,34 @@ export function Model3DHistoryTab({ onLoadModelConfig }: { onLoadModelConfig: (m
               {models.map((model) => (
                 <div
                   key={model.id}
-                  className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
-                  onClick={() => setSelectedModel(model)}
+                  className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
-                    <Box size={16} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      {model.prompt}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-1)]">
-                        {formatFor(model)}
-                      </span>
-                      {model.seed != null && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
-                          seed {model.seed}
+                  {/* The row carries Star/Download/Delete, so the primary action wraps icon + text. */}
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                    onClick={() => setSelectedModel(model)}
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+                      <Box size={16} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                        {model.prompt}
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-1)]">
+                          {formatFor(model)}
                         </span>
-                      )}
+                        {model.seed != null && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
+                            seed {model.seed}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                        {model.timestamp.toLocaleString()} &middot; {model.modelId}
+                      </div>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {model.timestamp.toLocaleString()} &middot; {model.modelId}
-                    </div>
-                  </div>
+                  </button>
                   <div className="flex items-center gap-1">
                     <StarButton id={model.id} size={14} />
                     <a
@@ -79,16 +85,14 @@ export function Model3DHistoryTab({ onLoadModelConfig }: { onLoadModelConfig: (m
                       target="_blank"
                       rel="noreferrer"
                       className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Download ${model.prompt}`}
                     >
                       <Download size={14} />
                     </a>
                     <button
                       className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveModel(model.id);
-                      }}
+                      onClick={() => handleRemoveModel(model.id)}
+                      aria-label={`Delete ${model.prompt}`}
                     >
                       <Trash2 size={14} />
                     </button>

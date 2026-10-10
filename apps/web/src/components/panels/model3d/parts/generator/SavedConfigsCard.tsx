@@ -78,30 +78,34 @@ export function SavedConfigsCard({ open, onClose }: SavedConfigsCardProps) {
             {savedConfigs.map((config) => (
               <div
                 key={config.id}
-                className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
-                onClick={() => {
-                  loadConfigIntoGenerator(config);
-                  onClose();
-                }}
+                className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                    {config.name}
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
-                      {config.mode}
-                    </span>
+                {/* Row holds both "load" and "delete", so the primary action wraps the content. */}
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                  onClick={() => {
+                    loadConfigIntoGenerator(config);
+                    onClose();
+                  }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                      {config.name}
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
+                        {config.mode}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                      {config.prompt}
+                    </div>
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                    {config.prompt}
-                  </div>
-                </div>
+                </button>
                 <div className="flex items-center gap-1">
                   <button
                     className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteConfig(config.id);
-                    }}
+                    onClick={() => deleteConfig(config.id)}
+                    aria-label={`Delete config ${config.name}`}
                   >
                     <Trash2 size={12} />
                   </button>

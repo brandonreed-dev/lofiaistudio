@@ -12,13 +12,13 @@ export function HistoryRow({ image, selected, onSelect }: HistoryRowProps) {
   const getTags = useImageStore((s) => s.getTags);
 
   return (
-    <div
+    <button
+      type="button"
       className={
         selected
-          ? 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0 bg-[var(--bg-2)]'
-          : 'flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0'
+          ? 'flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0 bg-[var(--bg-2)]'
+          : 'flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0'
       }
-
       onClick={() => onSelect(image)}
     >
       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[var(--bg-3)]">
@@ -49,6 +49,6 @@ export function HistoryRow({ image, selected, onSelect }: HistoryRowProps) {
       <div className="shrink-0 whitespace-nowrap text-[11px] text-[var(--text-2)]">
         {new Date(image.timestamp).toLocaleDateString()}
       </div>
-    </div>
+    </button>
   );
 }

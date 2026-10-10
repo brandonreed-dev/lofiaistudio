@@ -62,10 +62,19 @@ export function ResultList() {
             {results.map((result) => (
               <div
                 key={result.data.id}
-                className="flex cursor-pointer flex-col items-stretch rounded-lg border border-[var(--border-c)] p-3"
-                onClick={() => setSelectedResult(result)}
+                className="flex flex-col items-stretch rounded-lg border border-[var(--border-c)] p-3"
               >
-                <p className="mb-2 line-clamp-3 text-[13px] leading-[1.4]">{result.data.text}</p>
+                {/*
+                  The card holds Play/Star/Copy, so the primary action wraps the
+                  text and the action row stays a sibling.
+                */}
+                <button
+                  type="button"
+                  className="mb-2 cursor-pointer text-left"
+                  onClick={() => setSelectedResult(result)}
+                >
+                  <span className="line-clamp-3 block text-[13px] leading-[1.4]">{result.data.text}</span>
+                </button>
                 <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
                   <span>{result.data.duration.toFixed(1)}s</span>
                   <div className="ml-auto flex gap-0.5">

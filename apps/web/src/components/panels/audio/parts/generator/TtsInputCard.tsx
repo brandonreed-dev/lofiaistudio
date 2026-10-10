@@ -59,21 +59,21 @@ export function TtsInputCard() {
                 {showTemplateMenu && (
                   <div className="absolute right-0 top-full z-10 min-w-[200px] rounded-lg border border-[var(--border-c)] bg-[var(--bg-1)] p-1 shadow-[0_4px_12px_rgba(0,0,0,0.2)]">
                     {promptTemplates.map((t) => (
-                      <div
-                        key={t.id}
-                        className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-[13px]"
-                        onClick={() => {
-                          setText(t.text);
-                          setShowTemplateMenu(false);
-                        }}
-                      >
-                        <span className="flex-1">{t.name}</span>
+                      <div key={t.id} className="flex items-center gap-3 rounded px-2 py-1.5 text-[13px]">
+                        <button
+                          type="button"
+                          className="flex flex-1 cursor-pointer items-center text-left"
+                          onClick={() => {
+                            setText(t.text);
+                            setShowTemplateMenu(false);
+                          }}
+                        >
+                          <span className="flex-1">{t.name}</span>
+                        </button>
                         <button
                           className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deletePromptTemplate(t.id);
-                          }}
+                          onClick={() => deletePromptTemplate(t.id)}
+                          aria-label={`Delete template ${t.name}`}
                         >
                           <Trash2 size={12} />
                         </button>
