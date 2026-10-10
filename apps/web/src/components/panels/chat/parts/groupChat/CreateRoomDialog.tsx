@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { Input } from '@/components/ui/input';
 import type { Agent } from '@lofiaistudio/shared';
 import { MAX_MAX_ROUNDS, MAX_MAX_TURNS, MIN_MAX_ROUNDS, MIN_MAX_TURNS } from '@lofiaistudio/shared';
 import { defaultRoomLimits, toggleId, validateRoomDraft, type RoomDraft } from '@/lib/groupChat/roomConfig';
@@ -64,16 +65,14 @@ export function CreateRoomDialog({
             </Dialog.Close>
           </div>
           <div className="flex flex-col gap-3 p-4">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="text"
               aria-label="Room name"
               value={draft.name}
               onChange={(e) => patch({ name: e.target.value })}
               placeholder="Room name..."
             />
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="text"
               aria-label="Room description"
               value={draft.description}

@@ -6,6 +6,7 @@ import type { TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { openChatStream } from '@/lib/services/chatService';
 import { Avatar } from '@/components/ui/avatar';
+import { Textarea } from '@/components/ui/input';
 
 export type ChatParticipantKind = 'agent' | 'persona';
 
@@ -233,8 +234,8 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
       </div>
 
       <div className="flex gap-2 border-t border-[var(--border-c)] p-2.5">
-        <textarea
-          className="max-h-[90px] min-h-[38px] flex-1 resize-y rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[var(--text-0)] outline-none"
+        <Textarea
+          className="max-h-[90px] min-h-[38px] flex-1 resize-y rounded-md px-2.5 text-[var(--text-0)]"
           value={draft}
           disabled={!participant || isGenerating}
           onChange={(event) => setDraft(event.target.value)}

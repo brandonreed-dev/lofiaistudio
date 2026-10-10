@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Search } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { searchChatMessages, type ChatSearchResult } from '@/lib/services/chatService';
+import { Input, Select } from '@/components/ui/input';
 
 interface ConversationSearchProps {
   onClose: () => void;
@@ -66,15 +67,15 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
               Search message history, then pick a result to jump to it.
             </Dialog.Description>
             <div className="flex items-center gap-1.5">
-              <select
-                className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-0)] outline-none transition-colors"
+              <Select
+                className="px-1.5 py-0.5 text-[11px]"
                 aria-label="Search scope"
                 value={scope}
                 onChange={(e) => setScope(e.target.value as 'all' | 'current')}
               >
                 <option value="all">All sessions</option>
                 <option value="current">Current session</option>
-              </select>
+              </Select>
               <Dialog.Close asChild>
                 <button className="relative flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]">
                   ✕
@@ -83,8 +84,7 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
             </div>
           </div>
           <div className="border-b border-[var(--border-c)] px-3 py-2">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               aria-label="Search messages"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

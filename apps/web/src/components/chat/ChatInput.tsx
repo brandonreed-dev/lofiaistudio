@@ -6,6 +6,7 @@ import { VoiceInput } from './VoiceInput';
 import { filterAgents, parseMention } from './chatInputHelpers';
 import { Popover, PopoverItem } from '@/components/ui/popover';
 import { Avatar } from '@/components/ui/avatar';
+import { Textarea } from '@/components/ui/input';
 
 interface ChatInputProps {
   value: string;
@@ -236,13 +237,13 @@ export function ChatInput({
 
       {/* Input area */}
       <div className="flex gap-2">
-        <textarea
+        <Textarea
           ref={inputRef}
           value={value}
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="max-h-[200px] min-h-10 flex-1 resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
+          className="max-h-[200px] flex-1"
           rows={1}
           disabled={disabled || isGenerating}
         />

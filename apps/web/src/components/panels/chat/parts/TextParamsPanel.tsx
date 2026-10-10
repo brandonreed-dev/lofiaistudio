@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useModels } from '@/lib/queries/models';
 import { Save } from 'lucide-react';
 import { Field } from '../../../ui/field';
+import { Input, Select, Textarea } from '@/components/ui/input';
 import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
@@ -49,8 +50,7 @@ function SchemaParamField({
     return (
       <Field label={field.label} {...defined('hint', field.hint)}>
         <div className="flex gap-1.5">
-          <input
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Input
             type="number"
             min={field.min}
             max={field.max}
@@ -195,8 +195,7 @@ export function TextParamsPanel() {
 
   /** Local model options, scoped to the selected provider. */
   const modelSelect = (
-    <select
-      className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+    <Select
       value={providerModels.some((m) => m.id === selectedTextModel) ? (selectedTextModel ?? '') : ''}
       disabled={!selectedProvider}
       onChange={(e) => {
@@ -215,7 +214,7 @@ export function TextParamsPanel() {
           {m.status === 'loaded' ? ' (loaded)' : ''}
         </option>
       ))}
-    </select>
+    </Select>
   );
 
   return (
@@ -225,8 +224,7 @@ export function TextParamsPanel() {
       </div>
       <div className="flex flex-col gap-3.5 p-4">
         <Field label="Templates">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
             disabled={templates.length === 0}
@@ -237,12 +235,11 @@ export function TextParamsPanel() {
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field label="Provider">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={selectedProvider ?? ''}
             onChange={(e) => handleProviderChange(e.target.value)}
             disabled={providersLoading && providers.length === 0}
@@ -269,7 +266,7 @@ export function TextParamsPanel() {
                 ))}
               </optgroup>
             )}
-          </select>
+          </Select>
           {activeProvider && (
             <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-3)]">
               <span
@@ -292,8 +289,8 @@ export function TextParamsPanel() {
           {cloudProviderSelected ? (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center gap-1.5">
-                <input
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
+                <Input
+                  className="flex-1"
                   list="cloud-model-options"
                   placeholder="e.g. gpt-4o, claude-3-5-sonnet-20241022"
                   value={selectedTextModel ?? ''}
@@ -347,8 +344,8 @@ export function TextParamsPanel() {
         ))}
 
         <Field label="System Prompt">
-          <textarea
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Textarea
+            className="resize-y rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)]"
             rows={4}
             value={systemPrompt}
             onChange={(e) => setSystemPrompt(e.target.value)}
@@ -357,38 +354,29 @@ export function TextParamsPanel() {
         </Field>
 
         <Field label="STT Model (Voice Input)">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={sttModel || ''}
-            onChange={(e) => setSttModel(e.target.value || null)}
-          >
+          <Select value={sttModel || ''} onChange={(e) => setSttModel(e.target.value || null)}>
             <option value="">Default STT Model</option>
             {sttModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
                 {m.name} · {RUNTIME_LABELS[m.runtime] ?? m.runtime}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field label="TTS Model (Voice Output)">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
-            value={ttsModel || ''}
-            onChange={(e) => setTtsModel(e.target.value || null)}
-          >
+          <Select value={ttsModel || ''} onChange={(e) => setTtsModel(e.target.value || null)}>
             <option value="">Default TTS Model</option>
             {ttsModels.map((m) => (
               <option key={`${m.runtime}:${m.id}`} value={m.id}>
                 {m.name} · {RUNTIME_LABELS[m.runtime] ?? m.runtime}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field label="Session Summary">
-          <select
-            className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+          <Select
             value={sessionSummaryFormat}
             onChange={(e) => setSessionSummaryFormat(e.target.value as SessionSummaryFormat)}
           >
@@ -397,7 +385,7 @@ export function TextParamsPanel() {
                 {f.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <div className="mt-1 border-t border-[var(--border-c)] pt-3">
           <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--text-3)]">Chat Memory</div>
@@ -417,15 +405,14 @@ export function TextParamsPanel() {
           {memory.enabled && (
             <div className="flex flex-col gap-2.5">
               <Field label="Memory Mode">
-                <select
-                  className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+                <Select
                   value={memory.mode}
                   onChange={(e) => setMemory({ mode: e.target.value as 'summary' | 'window' | 'hybrid' })}
                 >
                   <option value="window">Window (last N messages)</option>
                   <option value="summary">Summary (compressed)</option>
                   <option value="hybrid">Hybrid (summary + window)</option>
-                </select>
+                </Select>
               </Field>
 
               <Field label="Window Size">

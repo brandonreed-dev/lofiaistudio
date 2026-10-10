@@ -9,6 +9,7 @@ import { ToolCallIndicator } from '@/components/ui/tool-call-indicator';
 import { ReactionBar } from '@/components/ui/reaction-bar';
 import { formatTime } from '@/lib/format';
 import { extractCodeBlocks } from './chatHelpers';
+import { Textarea } from '@/components/ui/input';
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -113,11 +114,11 @@ export function ChatMessage({
         >
           {isEditing ? (
             <div className="flex flex-col gap-1.5">
-              <textarea
+              <Textarea
                 ref={editRef}
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
-                className="min-h-[60px] w-full resize-y rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2 py-1.5 text-[13px] text-[var(--text-1)] outline-none"
+                className="min-h-[60px] resize-y rounded-md px-2 py-1.5 text-[13px]"
                 autoFocus
               />
               <div className="flex justify-end gap-1">

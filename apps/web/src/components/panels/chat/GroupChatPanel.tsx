@@ -15,6 +15,7 @@ import {
   type RoomDraft,
 } from '@/lib/groupChat/roomConfig';
 import { AgentAvatar, AgentPicker } from './parts/groupChat/AgentPicker';
+import { Textarea } from '@/components/ui/input';
 import { CreateRoomDialog } from './parts/groupChat/CreateRoomDialog';
 import { RoomSettingsDialog } from './parts/groupChat/RoomSettingsDialog';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -547,7 +548,7 @@ export function GroupChatPanel() {
             {/* Input */}
             <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
               <div className="flex gap-2">
-                <textarea
+                <Textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
@@ -556,7 +557,7 @@ export function GroupChatPanel() {
                       ? 'Send a task — the Judge will decide who speaks...'
                       : 'Send a message to all agents...'
                   }
-                  className="min-h-10 flex-1 resize-none rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-[13.5px] leading-[1.5] text-[var(--text-1)] outline-none"
+                  className="flex-1"
                   rows={1}
                   disabled={isGenerating}
                 />

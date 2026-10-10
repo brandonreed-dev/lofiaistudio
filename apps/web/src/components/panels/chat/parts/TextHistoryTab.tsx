@@ -4,6 +4,7 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { MessageSquare } from 'lucide-react';
 import { ChatFolderManager } from '../ChatFolderManager';
 import { createChatSessionRecord, renameChatSession, saveChatMessage } from '@/lib/services/chatService';
+import { Input } from '@/components/ui/input';
 
 interface TextHistoryTabProps {
   /** Switches the panel to the chat tab (the only cross-component bit). */
@@ -201,8 +202,8 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
               <div className="min-w-0 flex-1">
                 {isEditing ? (
                   <div className="flex w-full items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      className="w-full flex-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-1.5 py-[3px] text-xs text-[var(--text-0)] outline-none transition-colors"
+                    <Input
+                      className="flex-1 px-1.5 py-[3px] text-xs"
                       value={editSessionName}
                       onChange={(e) => setEditSessionName(e.target.value)}
                       onBlur={() => handleSaveRename(sessionId)}

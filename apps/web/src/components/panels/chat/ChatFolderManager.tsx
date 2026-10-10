@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import {
   createChatFolder,
   deleteChatFolder,
@@ -43,12 +44,7 @@ export function ChatFolderManager({ isOpen, onClose, onRefresh }: ChatFolderMana
       </div>
       <div className="mb-1.5 text-[11px] text-[var(--text-2)]">Create folders and organize your chat sessions.</div>
       <div className="flex gap-1">
-        <input
-          className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors flex-1"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Folder name"
-        />
+        <Input className="flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Folder name" />
         <button
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           onClick={async () => {

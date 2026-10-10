@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useChatStore } from '@/stores/chatStore';
+import { Input, Textarea } from '@/components/ui/input';
 
 interface TextTemplateSaveDialogProps {
   open: boolean;
@@ -44,8 +45,7 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
             <Dialog.Description className="sr-only">Name the template and optionally describe it.</Dialog.Description>
           </div>
           <div className="flex flex-col gap-3 p-4">
-            <input
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Input
               type="text"
               aria-label="Template name"
               value={name}
@@ -56,8 +56,7 @@ export function TextTemplateSaveDialog({ open, onClose }: TextTemplateSaveDialog
                 if (e.key === 'Enter') handleSave();
               }}
             />
-            <textarea
-              className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
+            <Textarea
               rows={3}
               aria-label="Template description"
               value={description}
