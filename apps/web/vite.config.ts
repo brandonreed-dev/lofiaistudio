@@ -27,10 +27,17 @@ export default defineConfig({
     // were never met, so `test:coverage` failed on every run.
     //
     // Setting them to the baseline makes the gate real: it passes now, and any
-    // regression below it fails. 70/60/70/70 is still the goal — the gap is
-    // dominated by whole files with no tests at all (GroupChatPanel.tsx,
-    // TextParamsPanel.tsx, TextPanel.tsx, TextHistoryTab.tsx, VoiceOutput.tsx and
-    // the group-chat dialogs all sit at 0%). Raise these as those tests land.
+    // regression below it fails. 70/60/70/70 is still the goal.
+    //
+    // Batch 1 of the coverage track took VoiceOutput.tsx, ChatFolderManager.tsx,
+    // TextTemplateSaveDialog.tsx, AgentPicker.tsx and RoomModeToggle.tsx from 0%
+    // to 100%, lifting the surface to 44.17/35.96/35.52/46.53 (floored below).
+    // The remaining gap is still dominated by whole files with no tests:
+    // GroupChatPanel.tsx, TextParamsPanel.tsx, TextPanel.tsx, TextHistoryTab.tsx,
+    // TextTemplatesTab.tsx, CreateRoomDialog.tsx and RoomSettingsDialog.tsx are
+    // all at 0%, and ChatInput.tsx (34%), ChatMessage.tsx (33%), VoiceInput.tsx
+    // (24%), chatService.ts (42%) and chatStore.ts (59%) are partial.
+    // Raise these as those tests land.
     coverage: {
       provider: 'v8',
       include: [
@@ -42,10 +49,10 @@ export default defineConfig({
         'src/lib/services/groupChatService.ts',
       ],
       thresholds: {
-        statements: 38,
-        branches: 31,
-        functions: 30,
-        lines: 40,
+        statements: 44,
+        branches: 35,
+        functions: 35,
+        lines: 46,
       },
     },
   },
