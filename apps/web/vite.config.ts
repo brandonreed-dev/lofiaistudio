@@ -29,9 +29,9 @@ export default defineConfig({
     // Setting them to the baseline makes the gate real: it passes now, and any
     // regression below it fails.
     //
-    // The original 70/60/70/70 target has since been passed on all four
-    // metrics — the surface now sits at 79.28/74.4/76.87/80.03. That came from
-    // five batches:
+    // The original 70/60/70/70 target has been passed on all four metrics —
+    // the surface now sits at 88.61/83.69/85.52/90.38. That came from six
+    // batches:
     //
     //   1. VoiceOutput, ChatFolderManager, TextTemplateSaveDialog, AgentPicker,
     //      RoomModeToggle                          0% -> 100%
@@ -40,11 +40,14 @@ export default defineConfig({
     //   3. TextPanel, TextHistoryTab               0% -> 100/93/100/100, 96/92/88/96
     //   4. TextParamsPanel                         0% -> 98/88/99/99
     //   5. GroupChatPanel                          0% -> 94/83/92/96
+    //   6. ChatMessage, VoiceInput, chatService    32/22/39% -> 100, 98, 100
+    //      (and ChatInput 34% -> 87/84/78/89)
     //
     // Nothing is left at 0% except the barrel index.ts (a re-export shim). What
-    // remains is the partial tail: ChatInput.tsx (34%), ChatMessage.tsx (33%),
-    // VoiceInput.tsx (24%), chatService.ts (42%), chatStore.ts (59%) and
-    // TextChatTab.tsx (77%). Raise these as those tests land.
+    // remains is the partial tail: chatStore.ts (54/46/43/59) and
+    // TextChatTab.tsx (77/56/71/74), plus a few branch-level gaps in
+    // ChatInput.tsx, ConversationSearch.tsx and GroupChatPanel.tsx. Raise these
+    // as those tests land.
     coverage: {
       provider: 'v8',
       include: [
@@ -56,10 +59,10 @@ export default defineConfig({
         'src/lib/services/groupChatService.ts',
       ],
       thresholds: {
-        statements: 79,
-        branches: 74,
-        functions: 76,
-        lines: 80,
+        statements: 88,
+        branches: 83,
+        functions: 85,
+        lines: 90,
       },
     },
   },

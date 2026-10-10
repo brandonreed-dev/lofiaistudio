@@ -1,6 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { openChatStream, type ChatStreamRequest, type ChatStreamCallbacks } from '@/lib/services/chatService';
+import {
+  createChatFolder,
+  createChatSession,
+  createChatSessionRecord,
+  deleteChatFolder,
+  deleteChatMessage,
+  fetchChatFolders,
+  fetchChatSessionIds,
+  fetchSessionMessages,
+  openChatStream,
+  renameChatSession,
+  saveChatMessage,
+  searchChatMessages,
+  summarizeChatSession,
+  updateChatMessage,
+  type ChatStreamCallbacks,
+  type ChatStreamRequest,
+} from '@/lib/services/chatService';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
+import { apiFail, apiOk, http, installMsw, server } from '@/test/msw';
 
 /**
  * A controllable WebSocket double. `openChatStream` assigns `onopen/onmessage/
@@ -226,5 +244,210 @@ describe('openChatStream', () => {
     expect(socket.close).toHaveBeenCalledTimes(1);
     dispose();
     expect(socket.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('chatService REST helpers', () => {
+  installMsw();
+
+  /** Captures the JSON body the server receives for a write. */
+  function captureBody(method: 'post' | 'put', path: string) {
+    const captured: { value: Record<string, unknown> | null } = { value: null };
+    server.use(
+      http[method](path, async ({ request }) => {
+        captured.value = (await request.json()) as Record<string, unknown>;
+        return apiOk(null);
+      }),
+    );
+    return captured;
+  }
+
+  it('maps the session list down to ids', async () => {
+    server.use(http.get('/api/chat/sessions', () => apiOk([{ id: 's1' }, { id: 's2' }])));
+
+    await expect(fetchChatSessionIds()).resolves.toEqual(['s1', 's2']);
+  });
+
+  it("reads a session's messages", async () => {
+    const messages = [{ id: 'm1', role: 'user', content: 'hi' }];
+    server.use(http.get('/api/chat/sessions/s1/messages', () => apiOk(messages)));
+
+    await expect(fetchSessionMessages('s1')).resolves.toEqual(messages);
+  });
+
+  it('creates a session with server-side timestamps', async () => {
+    const captured = captureBody('post', '/api/chat/sessions');
+
+    await createChatSession('s1');
+
+    expect(captured.value).toMatchObject({ id: 's1', name: 'New Chat', modelId: '' });
+    expect(typeof captured.value!.createdAt).toBe('string');
+    expect(captured.value!.updatedAt).toBe(captured.value!.createdAt);
+  });
+
+  it('serializes a Date timestamp when saving a message', async () => {
+    const captured = captureBody('post', '/api/chat/sessions/s1/messages');
+
+    await saveChatMessage('s1', {
+      id: 'm1',
+      role: 'user',
+      content: 'hi',
+      timestamp: new Date('2026-01-01T00:00:00.000Z'),
+    });
+
+    expect(captured.value).toMatchObject({ id: 'm1', content: 'hi' });
+    expect(captured.value!.timestamp).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('passes an already-serialized timestamp through untouched', async () => {
+    const captured = captureBody('post', '/api/chat/sessions/s1/messages');
+
+    await saveChatMessage('s1', { id: 'm1', role: 'user', content: 'hi', timestamp: '2026-02-02T00:00:00.000Z' });
+
+    expect(captured.value!.timestamp).toBe('2026-02-02T00:00:00.000Z');
+  });
+
+  it('puts a message patch', async () => {
+    const captured = captureBody('put', '/api/chat/sessions/s1/messages/m1');
+
+    await updateChatMessage('s1', 'm1', { content: 'edited', edited: true });
+
+    expect(captured.value).toEqual({ content: 'edited', edited: true });
+  });
+
+  it('deletes a message', async () => {
+    const seen: string[] = [];
+    server.use(
+      http.delete('/api/chat/sessions/s1/messages/m1', ({ request }) => {
+        seen.push(new URL(request.url).pathname);
+        return apiOk(null);
+      }),
+    );
+
+    await deleteChatMessage('s1', 'm1');
+
+    expect(seen).toEqual(['/api/chat/sessions/s1/messages/m1']);
+  });
+
+  it('searches across all sessions by default', async () => {
+    let querystring = '';
+    server.use(
+      http.get('/api/chat/search', ({ request }) => {
+        const url = new URL(request.url);
+        querystring = url.pathname + url.search;
+        return apiOk([]);
+      }),
+    );
+
+    await searchChatMessages('hello');
+
+    expect(querystring).toBe('/api/chat/search?q=hello&limit=50');
+  });
+
+  it('narrows the search to a session and honours the limit', async () => {
+    let querystring = '';
+    server.use(
+      http.get('/api/chat/search', ({ request }) => {
+        const url = new URL(request.url);
+        querystring = url.pathname + url.search;
+        return apiOk([]);
+      }),
+    );
+
+    await searchChatMessages('hello', { sessionId: 's9', limit: 5 });
+
+    expect(querystring).toBe('/api/chat/search?q=hello&sessionId=s9&limit=5');
+  });
+
+  it('creates a session record with timestamps and branch ids', async () => {
+    const captured = captureBody('post', '/api/chat/sessions');
+
+    await createChatSessionRecord({
+      id: 'b1',
+      name: 'Branch of s1',
+      modelId: '',
+      branchParentId: 's1',
+      branchRootId: 's1',
+    });
+
+    expect(captured.value).toMatchObject({
+      id: 'b1',
+      name: 'Branch of s1',
+      modelId: '',
+      branchParentId: 's1',
+      branchRootId: 's1',
+    });
+    expect(typeof captured.value!.createdAt).toBe('string');
+    expect(captured.value!.updatedAt).toBe(captured.value!.createdAt);
+  });
+
+  it('keeps supplied timestamps when importing a session', async () => {
+    const captured = captureBody('post', '/api/chat/sessions');
+
+    await createChatSessionRecord({
+      id: 'i1',
+      name: 'Imported',
+      modelId: 'gemma3',
+      createdAt: '2025-05-05T00:00:00.000Z',
+      updatedAt: '2025-06-06T00:00:00.000Z',
+    });
+
+    expect(captured.value!.createdAt).toBe('2025-05-05T00:00:00.000Z');
+    expect(captured.value!.updatedAt).toBe('2025-06-06T00:00:00.000Z');
+  });
+
+  it('renames a session', async () => {
+    const captured = captureBody('put', '/api/chat/sessions/s1');
+
+    await renameChatSession('s1', 'Renamed');
+
+    expect(captured.value).toEqual({ name: 'Renamed' });
+  });
+
+  it('returns a generated summary', async () => {
+    server.use(http.post('/api/chat/sessions/s1/summarize', () => apiOk({ summary: 'short version' })));
+
+    await expect(summarizeChatSession('s1')).resolves.toBe('short version');
+  });
+
+  it('returns null when the server has no summary', async () => {
+    server.use(http.post('/api/chat/sessions/s1/summarize', () => apiOk({})));
+
+    await expect(summarizeChatSession('s1')).resolves.toBeNull();
+  });
+
+  it('lists folders', async () => {
+    const folders = [{ id: 'f1', name: 'Work', sessionIds: ['s1'] }];
+    server.use(http.get('/api/chat/folders', () => apiOk(folders)));
+
+    await expect(fetchChatFolders()).resolves.toEqual(folders);
+  });
+
+  it('creates a folder', async () => {
+    const captured = captureBody('post', '/api/chat/folders');
+
+    await createChatFolder({ id: 'f1', name: 'Work', sessionIds: ['s1'] });
+
+    expect(captured.value).toEqual({ id: 'f1', name: 'Work', sessionIds: ['s1'] });
+  });
+
+  it('deletes a folder', async () => {
+    const seen: string[] = [];
+    server.use(
+      http.delete('/api/chat/folders/f1', ({ request }) => {
+        seen.push(new URL(request.url).pathname);
+        return apiOk(null);
+      }),
+    );
+
+    await deleteChatFolder('f1');
+
+    expect(seen).toEqual(['/api/chat/folders/f1']);
+  });
+
+  it('surfaces the server error message', async () => {
+    server.use(http.get('/api/chat/folders', () => apiFail('folders are down', 503)));
+
+    await expect(fetchChatFolders()).rejects.toThrow('folders are down');
   });
 });
