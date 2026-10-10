@@ -111,8 +111,8 @@ Findings worth keeping, because they cost time to establish:
   fixed with the rule's own `controlComponents` option.
 
 The **`no-static-element-interactions` / `click-events-have-key-events` cluster**
-is down to its last 3 elements (`4ffebad`, `6b1c96d`, `1a33da6`): warnings 84 → 6,
-ceiling 199 → 122. It is two shapes, not 42 problems:
+is closed: warnings 84 → 0, ceiling 199 → 116, across `4ffebad`, `6b1c96d`,
+`1a33da6` and `2e4726a`. It was two shapes, not 42 problems:
 
 - A row whose only action is "activate me" becomes a real `<button type="button">`,
   so the browser supplies Enter/Space, focusability and the role. The two classes
@@ -129,13 +129,25 @@ templates rows put their delete button ~15 lines down. Three tests were pinning
 an inline `style.cursor = 'not-allowed'` that `disabled` replaced; they now assert
 `.disabled`, which is what they meant.
 
-Deferred, and why: the image/video/model3d `ResultsGallery` tiles. Their overlays
-are absolutely positioned over the media and revealed on hover, so lifting the
-media into a button inserts the overlay between pointer and button and clicks stop
-arriving — unless the overlay also gets `pointer-events-none`, which then kills its
-own `onMouseEnter`. That needs the hover state hoisted to the container and the
-overlay targeted through a ref, not a mechanical edit. Those three are all that is
-left of the cluster.
+The last three were the image/video/model3d `ResultsGallery` tiles, deferred twice
+and then needing three different answers rather than one (`2e4726a`):
+
+- **image and video** overlays are always visible, so the media simply becomes a
+  button and the overlay wrapper goes `pointer-events-none` with
+  `pointer-events-auto` on its controls. Strictly better than before: the corner no
+  longer swallows clicks meant for the tile, which the old bubbled-click
+  arrangement had been quietly relying on.
+- **model3d** needed the opposite conclusion. Its media is an interactive
+  `<model-viewer>` with `camera-controls`, so wrapping it in a button would swallow
+  the orbit drag — and the tile cannot be `role="button"` either, because it
+  contains real buttons, which is an axe `nested-interactive` violation. So the tile
+  is no longer clickable at all: "open in single view" is the ZoomIn control that
+  already existed in the overlay. A deliberate behaviour change, recorded as such.
+  Its overlay also had to move for the click target to leave the media — the overlay
+  covers the whole tile at `opacity-0`, and opacity does not remove hit-testing, so
+  the camera controls were already unreachable in grid view. Hover now lives on the
+  container as `hoveredModelId` and the overlay is pointer-transparent, which fixes
+  the viewer as well as the warning.
 
 `ui/popover.tsx` was the one case needing a decision rather than a conversion. Its
 rows are mention/command options in a combobox, so they became `role="option"` +
