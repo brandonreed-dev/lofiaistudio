@@ -209,20 +209,31 @@ every dialog has `role="dialog"`, `aria-modal`, Escape handling and a focus trap
 One concrete bug fixed on the way: `ConversationSearch`'s footer had always said
 "Press Esc to close" while nothing handled Escape.
 
-**Coverage — closed.** The chat-surface ratchet sits at **88.61 / 83.69 / 85.52 /
-90.38**, past the original 70/60/70/70 target on every metric, up from the
-38.7 / 31.4 / 30.8 / 40.6 baseline. Every file that was at 0% (`GroupChatPanel`,
-`TextParamsPanel`, `TextPanel`, `TextHistoryTab`, `VoiceOutput`, the group-chat
-dialogs) is now ~100%, in six commits (`d2e561f`, `9195470`, `b9270a8`, `dead8bf`,
-`d414865`, `5f162bd`) — 15 new test files, 305 new tests, 754 in the suite.
+**Coverage — the net is now the whole app.** The chat-surface ratchet reached
+**88.61 / 83.69 / 85.52 / 90.38**, past the original 70/60/70/70 target on every
+metric, up from the 38.7 / 31.4 / 30.8 / 40.6 baseline. Every file that was at 0%
+(`GroupChatPanel`, `TextParamsPanel`, `TextPanel`, `TextHistoryTab`, `VoiceOutput`,
+the group-chat dialogs) is now ~100%, in six commits (`d2e561f`, `9195470`,
+`b9270a8`, `dead8bf`, `d414865`, `5f162bd`) — 15 new test files, 305 new tests.
 
-One caveat worth stating plainly: the web net is deliberately narrow
-(`src/components/chat/**`, `src/components/panels/chat/**`, and four
-stores/services — **24 of 261 source files**), so this is a chat-surface number,
-not an app-wide one. 47 of the web's test files sit outside it, so their coverage
-is currently unmeasured. `server` (60%) and `shared` (38%) sit at their own
-measured baselines with broad `src/**` scopes; **`shared` is the weakest net in
-the repo** and the one everything else depends on.
+That number was a chat-surface figure, not an app-wide one: the net covered 28 of
+259 source files and 47 test files sat outside it. `c3f8e05` widened `include` to
+all of `src/`, so the honest app-wide figure is **34.62 / 30.47 / 30.76 / 35.43**.
+
+Widening it did not cost the tight ratchet. Vitest applies the most specific
+threshold glob *and* still checks the global numbers across the whole app, so both
+are enforced: the two chat directories keep per-directory floors (93/90/89/94 and
+93/84/92/93), the four stores/services keep their own — including `chatStore.ts` at
+53/46/43/59, pinned separately so the weakest file stays visible instead of hiding
+inside a merged average — and everything else sits on the 34/30/30/35 baseline.
+
+`exclude` is now explicit, which mattered: `src/test/**` had been counted, and
+`axe.ts`, `msw.ts`, `setup.ts` and `utils.ts` are test infrastructure rather than
+application code.
+
+`server` (60%) and `shared` (38%) sit at their own measured baselines with broad
+`src/**` scopes; **`shared` is the weakest net in the repo** and the one everything
+else depends on.
 
 **Small duplications left in place** — each has a behaviour question, not just a
 move:
