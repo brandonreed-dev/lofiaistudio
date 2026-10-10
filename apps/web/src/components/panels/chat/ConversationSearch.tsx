@@ -98,9 +98,11 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
               <div className="p-6 text-center text-xs text-[var(--text-2)]">No messages found</div>
             )}
             {results.map((r) => (
-              <div
+              <button
                 key={r.id}
-                className="my-0.5 flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors hover:bg-[var(--bg-2)]"
+                type="button"
+                className="my-0.5 flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-[var(--bg-2)]"
+                aria-label={`${r.role === 'user' ? 'You' : 'Assistant'}: ${r.content}`}
                 onClick={() => onNavigate(r.sessionId, r.id)}
               >
                 <div className="min-w-0 flex-1">
@@ -123,7 +125,7 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
                     {new Date(r.timestamp).toLocaleString()}
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
           <div className="border-t border-[var(--border-c)] px-3 py-1.5 text-center text-[11px] text-[var(--text-3)]">

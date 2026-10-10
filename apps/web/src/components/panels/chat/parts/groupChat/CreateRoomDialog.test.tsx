@@ -198,7 +198,8 @@ describe('CreateRoomDialog', () => {
     clickAgentRow('Alpha', 0);
 
     const juryAlpha = screen.getAllByText('Alpha')[1]!.parentElement!.parentElement!;
-    expect(juryAlpha.style.cursor).toBe('not-allowed');
+    // Rows are real buttons now, so `disabled` carries the state.
+    expect((juryAlpha as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.click(juryAlpha);
     expect(screen.getByText('Jury Agents (0 selected)')).toBeTruthy();

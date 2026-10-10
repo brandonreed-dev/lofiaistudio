@@ -105,9 +105,11 @@ describe('AgentPicker', () => {
       />,
     );
 
-    expect(rowFor('Alpha').style.cursor).toBe('not-allowed');
+    // The rows are real buttons now, so `disabled` carries the state and the
+    // browser handles the pointer/keyboard behaviour — no inline cursor needed.
+    expect((rowFor('Alpha') as HTMLButtonElement).disabled).toBe(true);
     expect(rowFor('Alpha').style.opacity).toBe('0.45');
-    expect(rowFor('Beta').style.cursor).toBe('pointer');
+    expect((rowFor('Beta') as HTMLButtonElement).disabled).toBe(false);
     expect(rowFor('Beta').style.opacity).toBe('1');
   });
 

@@ -302,25 +302,32 @@ export function GroupChatPanel() {
             {Object.values(rooms).map((room) => (
               <div
                 key={room.id}
-                className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] cursor-pointer${room.id === currentRoomId ? ' bg-[var(--bg-2)]' : ''}`}
-                onClick={() => setCurrentRoom(room.id)}
+                className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]${room.id === currentRoomId ? ' bg-[var(--bg-2)]' : ''}`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                  <MessageSquare size={14} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[13px] font-semibold">{room.name}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
-                    {room.agentIds.length} agent{room.agentIds.length !== 1 ? 's' : ''} &middot; {room.messages.length}{' '}
-                    messages
+                {/*
+                  The row carries both "open room" and "delete room", so it is
+                  not itself a button — a button may not contain another. The
+                  primary action wraps the content and delete sits beside it.
+                */}
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                  onClick={() => setCurrentRoom(room.id)}
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
+                    <MessageSquare size={14} />
                   </div>
-                </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13px] font-semibold">{room.name}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-2)]">
+                      {room.agentIds.length} agent{room.agentIds.length !== 1 ? 's' : ''} &middot;{' '}
+                      {room.messages.length} messages
+                    </div>
+                  </div>
+                </button>
                 <button
                   className="relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteRoom(room.id);
-                  }}
+                  onClick={() => deleteRoom(room.id)}
                   aria-label={`Delete room ${room.name}`}
                 >
                   <Trash2 size={10} />

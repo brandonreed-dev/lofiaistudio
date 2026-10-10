@@ -36,11 +36,16 @@ function message(content: string, timestamp = new Date('2026-01-01T00:00:00.000Z
 }
 
 /** The clickable row for a session, found from its truncated id. */
-function rowFor(sessionId: string): HTMLElement {
+/**
+ * The row's primary action — the button that opens the session. Rows also hold
+ * Rename/Branch/Resume buttons, so the open control is a nested button rather
+ * than the row container itself.
+ */
+function openButtonFor(sessionId: string): HTMLElement {
   const label = screen.getByText(sessionId.slice(0, 8));
-  const row = label.parentElement?.parentElement;
-  if (!row) throw new Error(`No row found for session "${sessionId}"`);
-  return row;
+  const button = label.closest('button');
+  if (!button) throw new Error(`No open button found for session "${sessionId}"`);
+  return button;
 }
 
 /**
@@ -145,7 +150,7 @@ describe('TextHistoryTab', () => {
     stores.sessions = { sessionAlpha: [message('hi')] };
     render(<TextHistoryTab onOpenChat={onOpenChat} />);
 
-    fireEvent.click(rowFor('sessionAlpha'));
+    fireEvent.click(openButtonFor('sessionAlpha'));
 
     expect(stores.setCurrentSession).toHaveBeenCalledWith('sessionAlpha');
     expect(onOpenChat).toHaveBeenCalledTimes(1);

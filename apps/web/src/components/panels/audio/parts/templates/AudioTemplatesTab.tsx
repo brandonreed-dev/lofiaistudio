@@ -47,28 +47,31 @@ export function AudioTemplatesTab({ onLoadConfig }: AudioTemplatesTabProps) {
             {savedConfigs.map((config) => (
               <div
                 key={config.id}
-                className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
-                onClick={() => handleLoad(config)}
+                className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">{config.name}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                    {describeAudioTemplate(config)}
-                  </div>
-                  {config.description && (
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
-                      {config.description}
+                {/* Row holds both "load" and "delete", so the primary action wraps the content. */}
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                  onClick={() => handleLoad(config)}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">{config.name}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                      {describeAudioTemplate(config)}
                     </div>
-                  )}
-                </div>
+                    {config.description && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
+                        {config.description}
+                      </div>
+                    )}
+                  </div>
+                </button>
                 <div className="flex items-center gap-1">
                   <button
                     className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                     title="Delete this template"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteConfig(config.id);
-                    }}
+                    onClick={() => deleteConfig(config.id)}
                   >
                     <Trash2 size={12} />
                   </button>

@@ -188,20 +188,15 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
 
           return (
             <div
-              className={`flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${isCurrent ? ' bg-[var(--bg-2)]' : ''}`}
+              className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${isCurrent ? ' bg-[var(--bg-2)]' : ''}`}
               key={sessionId}
-              onClick={() => {
-                if (isEditing) return;
-                setCurrentSession(sessionId);
-                onOpenChat();
-              }}
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
                 <MessageSquare size={14} />
               </div>
               <div className="min-w-0 flex-1">
                 {isEditing ? (
-                  <div className="flex w-full items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex w-full items-center gap-1">
                     <Input
                       className="flex-1 px-1.5 py-[3px] text-xs"
                       value={editSessionName}
@@ -218,7 +213,11 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                     />
                   </div>
                 ) : (
-                  <>
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer flex-col items-start text-left"
+                    onClick={() => handleSelectSession(sessionId)}
+                  >
                     <div className="flex items-center gap-2 text-[13.5px] font-semibold">
                       {sessionId.slice(0, 8)}
                       {isCurrent && (
@@ -232,17 +231,14 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                       {timeStr && <span> · {timeStr}</span>}
                       {preview && <span> · {preview}</span>}
                     </div>
-                  </>
+                  </button>
                 )}
               </div>
               {!isEditing && (
                 <div className="flex items-center gap-1">
                   <button
                     className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleStartRename(sessionId, sessionId.slice(0, 8));
-                    }}
+                    onClick={() => handleStartRename(sessionId, sessionId.slice(0, 8))}
                     title="Rename"
                   >
                     Rename
@@ -250,10 +246,7 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                   {msgCount > 0 && (
                     <button
                       className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBranchSession(sessionId);
-                      }}
+                      onClick={() => handleBranchSession(sessionId)}
                       title="Branch conversation"
                     >
                       Branch
@@ -261,10 +254,7 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
                   )}
                   <button
                     className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectSession(sessionId);
-                    }}
+                    onClick={() => handleSelectSession(sessionId)}
                   >
                     <MessageSquare size={12} />
                     Resume

@@ -52,17 +52,16 @@ export function AgentPicker({
         const selected = selectedIds.includes(agent.id);
         const disabled = disabledIds.includes(agent.id);
         return (
-          <div
+          <button
             key={agent.id}
-            className="flex cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+            type="button"
+            disabled={disabled}
+            className="flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0 disabled:cursor-not-allowed"
             style={{
-              cursor: disabled ? 'not-allowed' : 'pointer',
               opacity: disabled ? 0.45 : 1,
               background: selected ? 'var(--bg-4)' : undefined,
             }}
-            onClick={() => {
-              if (!disabled) onToggle(agent.id);
-            }}
+            onClick={() => onToggle(agent.id)}
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
               <AgentAvatar agent={agent} />
@@ -74,7 +73,7 @@ export function AgentPicker({
               </div>
             </div>
             {selected && <div className="text-sm text-[var(--accent)]">✓</div>}
-          </div>
+          </button>
         );
       })}
     </div>

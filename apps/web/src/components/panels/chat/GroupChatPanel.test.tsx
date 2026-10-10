@@ -152,15 +152,23 @@ function resetStoreMocks() {
 }
 
 /** The clickable row for a room in the sidebar. */
+/** The room's primary action — the button that selects the room. */
+function openButtonFor(name: string): HTMLButtonElement {
+  const button = screen.getByText(name).closest('button');
+  if (!button) throw new Error(`No open button found for "${name}"`);
+  return button;
+}
+
+/** The room row container, which holds the open control and the delete control. */
 function roomRow(name: string): HTMLElement {
-  const row = screen.getByText(name).parentElement?.parentElement;
+  const row = openButtonFor(name).parentElement;
   if (!row) throw new Error(`No room row found for "${name}"`);
   return row;
 }
 
 /** The sidebar delete control for a room. */
 function deleteButtonFor(name: string): HTMLButtonElement {
-  const button = roomRow(name).querySelector('button');
+  const button = roomRow(name).querySelector<HTMLButtonElement>('[aria-label^="Delete room"]');
   if (!button) throw new Error(`No delete button for "${name}"`);
   return button;
 }
@@ -245,11 +253,13 @@ describe('GroupChatPanel', () => {
     expect(screen.getByText(/0 messages/)).toBeTruthy();
   });
 
-  it('selects a room when its row is clicked', () => {
+  it('selects a room when its open control is clicked', () => {
     gcs.state.rooms = { r1: room() };
     render(<GroupChatPanel />);
 
-    fireEvent.click(roomRow('Debate'));
+    // Clear first so the assertion can only be satisfied by the click itself.
+    gcs.state.setCurrentRoom.mockClear();
+    fireEvent.click(openButtonFor('Debate'));
 
     expect(gcs.state.setCurrentRoom).toHaveBeenCalledWith('r1');
   });
