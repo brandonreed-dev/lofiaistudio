@@ -321,7 +321,9 @@ export function Layout() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="relative overflow-y-auto bg-[var(--bg-0)] outline-none [grid-area:main]"
+        // Focus is deliberately *not* suppressed here: this is the skip link's
+        // target, and the focus ring is what confirms where the user landed.
+        className="relative overflow-y-auto bg-[var(--bg-0)] [grid-area:main]"
       >
         <ErrorBoundary>
           <Suspense fallback={<PanelLoading />}>
