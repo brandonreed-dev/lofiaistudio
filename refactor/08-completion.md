@@ -256,26 +256,46 @@ already-seeded data instead of failing to compile. That is the exact bug the mod
 was created to fix.
 
 **`server` — the weakest net, and the part of it that was barest.** At 60.5 / 50.7 /
-61.8 / 62.2 it took over from `shared` as the weakest net in the repo, and
-`src/agentTools/**` was the barest part of it at 4.8%. `4573a30` covered that layer:
-618 → 685 tests, server **60.52 → 62.66**, agentTools **4.79 → 37.55**.
+61.8 / 62.2 it took over from `shared` as the weakest net in the repo. Two commits
+have taken it to **63.87 / 54.31 / 65.13 / 65.57**, 618 → 712 tests.
 
-Three files account for it. `utils.ts` (40 → 100) and `skillTools.ts` (5 → 100) are
-the helpers and the tool-shape mapping; `managementTools.ts` (0 → 81) is the
-natural-language front door for skill management, which matters because the model
-cannot call Ollama function tools for those — the user's message is pattern-matched
-there before the model ever sees it, so the patterns and their negative cases are
-load-bearing.
+`4573a30` covered `src/agentTools/**`, which was the barest part of it at 4.8%.
+`utils.ts` (40 → 100) and `skillTools.ts` (5 → 100) are the helpers and the
+tool-shape mapping; `managementTools.ts` (0 → 81) is the natural-language front door
+for skill management, which matters because the model cannot call Ollama function
+tools for those — the user's message is pattern-matched there before the model ever
+sees it, so the patterns and their negative cases are load-bearing. Its tests found
+that `handleUserMgmtIntent` stripped the "create skill" prefix with
+`String.replace`, which leaves the original text in place when the pattern does not
+match — so "create skill" with no name created a skill literally called *"create
+skill"*. An `exec` + `slice` now.
 
-**The tests found a real bug.** `handleUserMgmtIntent` stripped the "create skill"
-prefix with `String.replace`, which leaves the original text in place when the
-pattern does not match. So "create skill" with no name at all created a skill
-literally called *"create skill"* — the guard was `skillName.length > 0`, and the
-fallback guaranteed it was non-empty. It is an `exec` + `slice` now.
+`ed28c17` covered `services/modelDownloadManager.ts`, the largest single gap in the
+server: 767 lines at 23%, 232 of them uncovered. It is 49.4 now. The file already
+had tests for the HuggingFace catalog half; what was missing was the job state
+machine (queueing, dedup, the three target runtimes, pause/resume/cancel and their
+refusal cases, restart recovery) and the on-disk helpers. The manager's existing
+`fetchImpl` seam means none of it touches the network.
 
-They also pinned a safety gate that was easy to miss: the delete handler refuses
+**The tests found a real bug.** `resumeDownload` cleared the previous failure with
+`delete job.error`, on the stated assumption that "the spread in `updateJob` clears
+it". It does not: `dbOperations.updateInCollection` *merges*
+(`{ ...existing, ...updates, id }`), so a key missing from the patch comes straight
+back from the stored row. A resumed job kept showing the old error as though the
+retry had already failed. The fix is an explicit `error: undefined` in the patch —
+which works because the row is written as JSON and `JSON.stringify` drops undefined
+— and that in turn needs `updateJob` to take `Patch<ModelDownloadJob>` rather than
+`Partial`, since `Partial` cannot express "explicitly undefined" under
+`exactOptionalPropertyTypes`. That is exactly what the shared `Patch` type exists
+for.
+
+Worth noting how it was caught: my first stub returned the stored rows by
+reference, which made `delete` look like it worked. Making the stub return copies
+and merge like the real collection is what turned it into a failure.
+
+`4573a30` also pinned a safety gate that is easy to miss — the delete handler refuses
 unless `confirm` is true, so the model has to ask the user first. My first draft of
-the test asserted the delete happened immediately, which is how it surfaced.
+that test asserted the delete happened immediately, which is how it surfaced.
 
 The three covered files are pinned as glob thresholds, because the rest of the
 directory is still bare — `projectTools.ts` at 0%, `runner.ts` at 0.8%,
