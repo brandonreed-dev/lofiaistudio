@@ -43,6 +43,36 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // Naming conventions, tuned to this codebase: camelCase/PascalCase for the
+      // identifiers we own, but *property* names are exempt because they routinely
+      // mirror external schemas — ComfyUI node class names (`VAELoader`),
+      // HuggingFace fields (`pipeline_tag`), model-viewer's kebab-case attributes
+      // (`camera-orbit`) and `3d` as a modality key. Test wrappers additionally
+      // need PascalCase object-literal methods (`Wrapper`, `CodeEditor`).
+      '@typescript-eslint/naming-convention': [
+        'warn',
+        {
+          selector: 'default',
+          format: ['camelCase'],
+          leadingUnderscore: 'allow',
+          trailingUnderscore: 'allow',
+        },
+        {
+          selector: 'variable',
+          format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+          leadingUnderscore: 'allow',
+          trailingUnderscore: 'allow',
+        },
+        { selector: 'function', format: ['camelCase', 'PascalCase'] },
+        { selector: 'typeLike', format: ['PascalCase'] },
+        { selector: 'enumMember', format: ['UPPER_CASE', 'PascalCase'] },
+        { selector: 'parameter', format: ['camelCase'], leadingUnderscore: 'allow' },
+        { selector: 'import', format: ['camelCase', 'PascalCase'] },
+        { selector: 'objectLiteralMethod', format: ['camelCase', 'PascalCase'] },
+        { selector: 'property', format: null },
+        { selector: 'typeProperty', format: null },
+        { selector: 'objectLiteralProperty', format: null },
+      ],
     },
   },
 

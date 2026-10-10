@@ -1199,8 +1199,9 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
-    const { prompt_id } = (await response.json()) as { prompt_id: string };
-    return this.waitForCompletion(prompt_id, maxAttempts);
+    // `prompt_id` is the field ComfyUI returns; our local name is camelCase.
+    const { prompt_id: promptId } = (await response.json()) as { prompt_id: string };
+    return this.waitForCompletion(promptId, maxAttempts);
   }
 
   private async uploadImageToComfyUI(imageData: string): Promise<string> {
