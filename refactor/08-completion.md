@@ -111,8 +111,8 @@ Findings worth keeping, because they cost time to establish:
   fixed with the rule's own `controlComponents` option.
 
 The **`no-static-element-interactions` / `click-events-have-key-events` cluster**
-is now 16 of 42 elements down (`4ffebad`, `6b1c96d`): warnings 84 → 52, ceiling
-199 → 168. It is two shapes, not 42 problems:
+is down to its last 3 elements (`4ffebad`, `6b1c96d`, `1a33da6`): warnings 84 → 6,
+ceiling 199 → 122. It is two shapes, not 42 problems:
 
 - A row whose only action is "activate me" becomes a real `<button type="button">`,
   so the browser supplies Enter/Space, focusability and the role. The two classes
@@ -134,11 +134,19 @@ are absolutely positioned over the media and revealed on hover, so lifting the
 media into a button inserts the overlay between pointer and button and clicks stop
 arriving — unless the overlay also gets `pointer-events-none`, which then kills its
 own `onMouseEnter`. That needs the hover state hoisted to the container and the
-overlay targeted through a ref, not a mechanical edit. Also open: the remaining 26
-elements — `ProjectsPanel` (10), `ProjectGraphEditor` (6), `AgentsPanel`, `CodePanel`,
-`StoragePanel`, the inbox and workflows panels, and `ui/popover.tsx`, whose items
-are combobox options and may want `role="option"` rather than a button. Axe
-assertions still cover only six suites.
+overlay targeted through a ref, not a mechanical edit. Those three are all that is
+left of the cluster.
+
+`ui/popover.tsx` was the one case needing a decision rather than a conversion. Its
+rows are mention/command options in a combobox, so they became `role="option"` +
+`aria-selected` + `tabIndex={-1}` inside a `role="listbox"`, with ChatInput's
+textarea owning them through `aria-activedescendant`/`aria-controls`. That is
+exactly why they are *not* buttons: an option must not be a tab stop, and the
+textarea already handles ArrowUp/ArrowDown/Enter. It also cost the track's third
+scoped rule decision — `click-events-have-key-events` cannot express "the owner
+handles the keys", so that single warning is suppressed inline with the reason.
+
+Axe assertions still cover only six suites.
 
 **All 13 hand-rolled modals are on Radix** — the largest single a11y win in the
 close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`, `fdb4787`). No
