@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { Agent } from '@lofiaistudio/shared';
 import { AgentAvatar, AgentPicker } from './AgentPicker';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 function agent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -145,5 +146,11 @@ describe('AgentAvatar', () => {
     rerender(<AgentAvatar agent={agent()} size={8} />);
     expect(screen.getByText('A').style.fontSize).toBe('8px');
     expect(screen.getByText('A').style.width).toBe('8px');
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<AgentPicker agents={[agent()]} selectedIds={['a1']} onToggle={() => {}} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -193,6 +193,7 @@ export function CodePanel() {
                   setCreating(false);
                   setNewName('');
                 }}
+                aria-label="Cancel new file"
               >
                 <X size={12} />
               </button>
@@ -210,6 +211,7 @@ export function CodePanel() {
           <button
             className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
             onClick={() => void loadWorkspace()}
+            aria-label="Reload workspace"
           >
             <RefreshCw size={12} />
           </button>

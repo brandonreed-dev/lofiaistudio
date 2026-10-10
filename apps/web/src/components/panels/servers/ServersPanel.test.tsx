@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ServersPanel } from './ServersPanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 
 /**
@@ -53,5 +54,11 @@ describe('ServersPanel', () => {
     screen.getByRole('button', { name: /refresh/i }).click();
 
     expect(storeState.connectRuntimes).toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<ServersPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

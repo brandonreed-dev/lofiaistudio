@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { GROUP_CHAT_MODE_LABELS, LimitSlider, RoomModeToggle } from './RoomModeToggle';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 describe('RoomModeToggle', () => {
   it('renders both modes with their labels', () => {
@@ -88,5 +89,23 @@ describe('LimitSlider', () => {
       />,
     );
     expect(screen.getByText('How many rounds to allow.')).toBeTruthy();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(
+      <>
+        <RoomModeToggle mode="judge-jury" onChange={() => {}} />
+        <LimitSlider
+          label="Max Rounds"
+          min={1}
+          max={10}
+          value={4}
+          onChange={() => {}}
+          hint="How many rounds to allow."
+        />
+      </>,
+    );
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

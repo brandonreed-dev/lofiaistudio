@@ -229,21 +229,36 @@ function ModelsPanelContent({ allModels }: { allModels: Model[] }) {
               onChange={(e) => setSearch(e.target.value)}
               className="min-w-[120px] flex-1"
             />
-            <Select className="w-[100px]" value={modalityFilter} onChange={(e) => setModalityFilter(e.target.value)}>
+            <Select
+              className="w-[100px]"
+              value={modalityFilter}
+              onChange={(e) => setModalityFilter(e.target.value)}
+              aria-label="Filter by modality"
+            >
               {modalities.map((m) => (
                 <option key={m} value={m}>
                   {m === 'all' ? 'All' : m}
                 </option>
               ))}
             </Select>
-            <Select className="w-[120px]" value={runtimeFilter} onChange={(e) => setRuntimeFilter(e.target.value)}>
+            <Select
+              className="w-[120px]"
+              value={runtimeFilter}
+              onChange={(e) => setRuntimeFilter(e.target.value)}
+              aria-label="Filter by runtime"
+            >
               {runtimes.map((r) => (
                 <option key={r} value={r}>
                   {r === 'all' ? 'All runtimes' : r}
                 </option>
               ))}
             </Select>
-            <Select className="w-[100px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <Select
+              className="w-[100px]"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by status"
+            >
               <option value="all">All status</option>
               <option value="loaded">Loaded</option>
               <option value="loading">Loading</option>

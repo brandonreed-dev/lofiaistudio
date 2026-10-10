@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InboxPanel } from './InboxPanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 import type {
   EmailAccountConfig,
   EmailClassification,
@@ -395,5 +396,11 @@ describe('message list', () => {
     fireEvent.click(screen.getByTitle('Compose'));
 
     expect(screen.getByRole('heading', { name: 'Compose' })).toBeTruthy();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<InboxPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

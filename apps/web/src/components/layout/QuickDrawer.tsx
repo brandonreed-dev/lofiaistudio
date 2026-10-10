@@ -120,10 +120,16 @@ export function QuickDrawer() {
             trap; `data-testid` stays so the overlay-click test still finds it. */}
         <Dialog.Overlay className="fixed inset-0 z-[90] bg-black/55" data-testid="drawer-overlay" />
         <Dialog.Content asChild>
-          <aside className="fixed right-0 top-0 z-[91] flex h-screen w-[min(420px,100vw)] flex-col border-l border-[var(--border-c)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]">
+          {/* A `div`, not an `aside`: Radix puts `role="dialog"` on whatever child
+              it gets, and `aside` does not allow that role. */}
+          <div className="fixed right-0 top-0 z-[91] flex h-screen w-[min(420px,100vw)] flex-col border-l border-[var(--border-c)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]">
             <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
               <Dialog.Title asChild>
-                <strong>{capitalize(drawerKind === 'quick-create' ? 'Quick Create' : drawerKind)}</strong>
+                {/* `h2`, not `strong`: Radix puts `role="heading"` on whatever
+                    child it gets, and `strong` does not allow that role. */}
+                <h2 className="font-semibold">
+                  {capitalize(drawerKind === 'quick-create' ? 'Quick Create' : drawerKind)}
+                </h2>
               </Dialog.Title>
               <Dialog.Description className="sr-only">
                 {`Create or edit a ${drawerKind === 'quick-create' ? 'agent' : drawerKind} and save it to the Studio.`}
@@ -540,7 +546,7 @@ export function QuickDrawer() {
                 </button>
               </div>
             </form>
-          </aside>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { ChatMessage } from './ChatMessage';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 type Props = ComponentProps<typeof ChatMessage>;
 
@@ -283,5 +284,11 @@ describe('ChatMessage', () => {
     });
 
     expect(screen.queryByText(/Tools:/)).toBeNull();
+  });
+
+  it('has no accessibility violations', async () => {
+    renderMessage();
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

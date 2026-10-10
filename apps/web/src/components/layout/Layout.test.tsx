@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Layout } from './Layout';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 // jsdom does not implement `window.matchMedia`, which `Layout` uses for its
 // system theme detection. Provide a minimal stub so the theme effect is a no-op.
@@ -53,11 +54,16 @@ const appState = vi.hoisted(() => ({
   setTheme: vi.fn(),
 }));
 
-vi.mock('@/stores', () => ({
-  useAppStore: () => appState,
-  // `type View` is erased at compile time; only the label map is a runtime value.
-  VIEW_LABELS: {},
-}));
+vi.mock('@/stores', async () => {
+  // The label map is a runtime value, so an empty stub would leave every nav link
+  // with no accessible name -- and the axe assertion would be measuring the mock
+  // rather than the layout. Use the real map.
+  const { VIEW_LABELS } = await vi.importActual<typeof import('@/routes/viewTypes')>('@/routes/viewTypes');
+  return {
+    useAppStore: () => appState,
+    VIEW_LABELS,
+  };
+});
 
 vi.mock('@/lib/queries/runtimes', () => ({
   useConnectRuntimes: () => ({ mutate: runtimeState.connectRuntimes }),
@@ -122,5 +128,13 @@ describe('Layout bootstrap', () => {
     renderLayout();
 
     expect(runtimeState.connectRuntimes).toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    renderLayout();
+
+    // The shell carries the skip link and `#main-content`; `document.body` also
+    // covers anything the layout portals out.
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

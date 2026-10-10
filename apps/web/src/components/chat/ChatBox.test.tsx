@@ -4,6 +4,7 @@ import { ChatBox, type ChatParticipant } from './ChatBox';
 import * as chatService from '@/lib/services/chatService';
 import { DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { ChatStreamCallbacks } from '@/lib/services/chatService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 vi.mock('@/lib/services/chatService', () => ({
   openChatStream: vi.fn(),
@@ -162,5 +163,11 @@ describe('ChatBox', () => {
     );
 
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<ChatBox isOpen participant={participant()} onClose={() => {}} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChatFolderManager } from './ChatFolderManager';
 import * as chatService from '@/lib/services/chatService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 vi.mock('@/lib/services/chatService', () => ({
   fetchChatFolders: vi.fn(async () => []),
@@ -133,5 +134,12 @@ describe('ChatFolderManager', () => {
     // only the list reload is swallowed.
     await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
     expect(screen.getByText('No folders yet.')).toBeTruthy();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<ChatFolderManager isOpen onClose={() => {}} onRefresh={() => {}} />);
+
+    // `document.body`: the manager portals its dialog (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

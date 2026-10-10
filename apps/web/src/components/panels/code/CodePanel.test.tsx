@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CodePanel } from './CodePanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 /**
  * Harness for the Code panel. `CodeEditor` is stubbed with a textarea so these
@@ -85,6 +86,10 @@ vi.mock('./CodeEditor', () => ({
       data-buffer={bufferKey}
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      // The stub has to carry a name too: axe checks the rendered DOM, so an
+      // unlabelled stub would report a violation that belongs to the mock rather
+      // than the panel.
+      aria-label="Code editor"
     />
   ),
 }));
@@ -162,5 +167,11 @@ describe('CodePanel with the CodeMirror editor', () => {
     fireEvent.click(screen.getByText('Create'));
 
     await waitFor(() => expect(h.store.newFile).toHaveBeenCalledWith('fresh.ts'));
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<CodePanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

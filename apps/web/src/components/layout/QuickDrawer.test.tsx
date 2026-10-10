@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QuickDrawer } from '@/components/layout/QuickDrawer';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 // Mock navigator clipboard
 Object.assign(navigator, {
@@ -115,5 +116,12 @@ describe('QuickDrawer', () => {
     const { container } = render(<QuickDrawer />);
 
     expect(container.innerHTML).toBe('');
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<QuickDrawer />);
+
+    // `document.body`: the drawer is a portalled Radix dialog (see `test/axe.ts`).
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { VoiceInput } from './VoiceInput';
+import { axeViolations, describeViolations } from '@/test/axe';
 import * as audioService from '@/lib/services/audioService';
 import * as audioEncoding from '../panels/audio/audioEncoding';
 
@@ -219,5 +220,11 @@ describe('VoiceInput', () => {
     unmount();
 
     expect(trackStop).toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<VoiceInput onTranscription={() => {}} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

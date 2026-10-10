@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TextTemplatesTab } from './TextTemplatesTab';
 import type { TextTemplate } from '../types';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const stores = vi.hoisted(() => ({
   templates: [] as TextTemplate[],
@@ -121,5 +122,11 @@ describe('TextTemplatesTab', () => {
     expect(stores.applyTemplate).not.toHaveBeenCalled();
     expect(onOpenChat).not.toHaveBeenCalled();
     expect(stores.pushToast).not.toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextTemplatesTab onOpenChat={() => {}} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

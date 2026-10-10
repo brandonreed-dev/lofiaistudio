@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ChatMessage } from '@lofiaistudio/shared';
 import { TextHistoryTab } from './TextHistoryTab';
 import * as chatService from '@/lib/services/chatService';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const stores = vi.hoisted(() => ({
   sessions: {} as Record<string, ChatMessage[]>,
@@ -333,5 +334,11 @@ describe('TextHistoryTab', () => {
 
     await waitFor(() => expect(stores.pushToast).toHaveBeenCalledWith('Invalid JSON file'));
     expect(createChatSessionRecord).not.toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextHistoryTab onOpenChat={() => {}} />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

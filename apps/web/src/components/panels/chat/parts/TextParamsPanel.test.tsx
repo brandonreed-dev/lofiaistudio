@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { AudioModel, ProviderDescriptor, TextGenerationParams, TextModel } from '@lofiaistudio/shared';
 import { TextParamsPanel } from './TextParamsPanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const stores = vi.hoisted(() => ({
   chat: {
@@ -641,5 +642,11 @@ describe('TextParamsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
 
     expect(screen.getByText('SAVE_DIALOG_STUB')).toBeTruthy();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextParamsPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

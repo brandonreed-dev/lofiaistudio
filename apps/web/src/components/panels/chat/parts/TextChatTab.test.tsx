@@ -4,6 +4,7 @@ import { TextChatTab } from './TextChatTab';
 import { useChatStore } from '@/stores/chatStore';
 import * as chatService from '@/lib/services/chatService';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
+import { axeViolations, describeViolations } from '@/test/axe';
 import type { ChatStreamCallbacks, ChatStreamRequest } from '@/lib/services/chatService';
 import type { Agent } from '@lofiaistudio/shared';
 
@@ -220,5 +221,11 @@ describe('TextChatTab submit flow', () => {
     submit('   ');
     expect(mocked.openChatStream).not.toHaveBeenCalled();
     expect(useChatStore.getState().sessions.s1).toHaveLength(0);
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextChatTab />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

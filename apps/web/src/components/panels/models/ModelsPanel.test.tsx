@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ModelsPanel } from './ModelsPanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 import type { CatalogFile, CatalogModel, Model } from '@lofiaistudio/shared';
 
 /**
@@ -337,5 +338,11 @@ describe('ModelsPanel — catalog file browsing', () => {
     await waitFor(() => expect(pushToast).toHaveBeenCalledWith('No downloadable files found in Xenova/whisper-tiny'));
     expect(startDownload.mutate).not.toHaveBeenCalled();
     expect(startDownload.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<ModelsPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useModels } from '@/lib/queries/models';
 import { Save } from 'lucide-react';
 import { Field } from '../../../ui/field';
@@ -44,6 +44,10 @@ function SchemaParamField({
   onChange: (value: number | undefined) => void;
 }) {
   const shown = value ?? field.fallback;
+  // Called before the branch below so the hook order stays stable; the range
+  // branch needs it because a raw <input> cannot take the id from `Field`'s
+  // context the way the Input/Select primitives do.
+  const rangeId = useId();
 
   if (field.control === 'number') {
     const isSeed = field.key === 'seed';
@@ -73,8 +77,13 @@ function SchemaParamField({
 
   const decimals = decimalsFor(field.step);
   return (
-    <Field label={`${field.label}: ${(shown ?? 0).toFixed(decimals)}`} {...defined('hint', field.hint)}>
+    <Field
+      label={`${field.label}: ${(shown ?? 0).toFixed(decimals)}`}
+      {...defined('hint', field.hint)}
+      htmlFor={rangeId}
+    >
       <input
+        id={rangeId}
         type="range"
         min={field.min ?? 0}
         max={field.max ?? 1}
