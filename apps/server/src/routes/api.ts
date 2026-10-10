@@ -1,4 +1,5 @@
 import express, { Router, type Response } from 'express';
+import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
 import { registerApiRoutes } from './api/registerApiRoutes.js';
@@ -89,7 +90,7 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/storage', createStorageRouter());
 
   // Chat session/message CRUD
-  router.use('/chat', createChatRouter({ adapterRegistry, defaultModel: config.defaultTextModel }));
+  router.use('/chat', createChatRouter({ adapterRegistry, ...defined('defaultModel', config.defaultTextModel) }));
   router.use('/chat/folders', createFolderRouter());
 
   // Static file serving for output directories

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { AudioParams, RuntimeType } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import {
   audioSynthesizeRequestSchema,
   audioTranscribeRequestSchema,
@@ -31,8 +32,8 @@ async function cloudTranscribe(
   const cloud = runtime ? cloudAdapterRegistry.get(runtime as CloudProvider) : undefined;
   if (!cloud?.transcribe || !modelId) return undefined;
   const result = await cloud.transcribe(modelId, audioData, {
-    language: params?.language,
-    translate: params?.translate,
+    ...defined('language', params?.language),
+    ...defined('translate', params?.translate),
   });
   // Cloud APIs do not report a duration, so it stays 0 (the panel shows the audio).
   return { text: result.text, duration: 0 };
@@ -48,10 +49,10 @@ async function cloudSynthesize(
   const cloud = runtime ? cloudAdapterRegistry.get(runtime as CloudProvider) : undefined;
   if (!cloud?.synthesize || !modelId) return undefined;
   const result = await cloud.synthesize(modelId, text, {
-    speed: params?.speed,
-    pitch: params?.pitch,
-    outputFormat: params?.outputFormat,
-    voice: params?.voice,
+    ...defined('speed', params?.speed),
+    ...defined('pitch', params?.pitch),
+    ...defined('outputFormat', params?.outputFormat),
+    ...defined('voice', params?.voice),
   });
   return { audioFile: result.audioData, duration: 0 };
 }

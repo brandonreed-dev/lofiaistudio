@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { applyPatch, defined } from '@lofiaistudio/shared';
 import { ApiError } from '@/lib/api';
 import { generateImage } from '@/lib/services/imageService';
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
@@ -37,7 +38,7 @@ export function useImageGeneration() {
         modelId: selectedImageModel,
         prompt,
         negativePrompt: negativePrompt || null,
-        params: { ...params, workflowId },
+        params: applyPatch(params, { workflowId }),
         referenceImage,
         provider: selectedProvider,
       });
@@ -52,7 +53,7 @@ export function useImageGeneration() {
         params: { ...params },
         modelId: selectedImageModel,
         timestamp: new Date(),
-        seed: seeds[index],
+        ...defined('seed', seeds[index]),
       }));
       addImages(newImages);
       setSelectedImage(newImages[0] ?? null);

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import {
   chatFolderRepository,
   chatMessageRepository,
@@ -63,14 +64,13 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       name: body.name ?? 'New Chat',
       modelId: body.modelId ?? '',
       systemPrompt: body.systemPrompt ?? '',
-      parameters: body.parameters ?? undefined,
-      memory: body.memory ?? undefined,
-      folderId: body.folderId ?? undefined,
+      ...defined('parameters', body.parameters ?? undefined),
+      ...defined('memory', body.memory ?? undefined),
+      ...defined('folderId', body.folderId ?? undefined),
       pinnedMessageIds: [],
       tags: body.tags ?? [],
-      branchParentId: body.branchParentId ?? undefined,
-      branchRootId: body.branchRootId ?? undefined,
-      summary: undefined,
+      ...defined('branchParentId', body.branchParentId ?? undefined),
+      ...defined('branchRootId', body.branchRootId ?? undefined),
       messageCount: 0,
       createdAt: now,
       updatedAt: now,

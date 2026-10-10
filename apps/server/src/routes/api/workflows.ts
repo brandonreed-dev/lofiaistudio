@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import {
   workflowRepository,
@@ -77,11 +78,11 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         workflowId: workflow.id,
         versionNumber: maxVer + 1,
         name: workflow.name,
-        description: workflow.description,
+        ...defined('description', workflow.description),
         nodes: workflow.nodes,
         edges: workflow.edges,
         enabled: workflow.enabled,
-        message: (req.body as { message?: string }).message ?? undefined,
+        ...defined('message', (req.body as { message?: string }).message ?? undefined),
         createdAt: now(),
       };
 

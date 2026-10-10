@@ -2,6 +2,7 @@
 import type { CloudProvider, RuntimeType } from './types/index.js';
 
 export * from './types/index.js';
+export * from './defined.js';
 export * from './converters.js';
 export * from './skillHttp.js';
 export * from './responseConverters.js';
@@ -172,7 +173,8 @@ export const DEFAULT_VIDEO_PARAMS = {
 export const DEFAULT_3D_PARAMS = {
   steps: 25,
   cfgScale: 7.5,
-  seed: undefined as number | undefined,
+  // No default seed: leaving it out means "let the runtime pick", which is the
+  // only way to express that under `exactOptionalPropertyTypes`.
   format: 'glb' as 'glb' | 'obj' | 'ply' | 'splat',
   textureResolution: 1024,
   batchSize: 1,

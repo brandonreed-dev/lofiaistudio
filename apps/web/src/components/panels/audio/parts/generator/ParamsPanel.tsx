@@ -8,6 +8,7 @@ import { useAudioModelLists } from '../../hooks/useAudioModels';
 import { AudioTemplateSaveDialog } from '../templates/AudioTemplateSaveDialog';
 import { audioTemplatesForMode } from '../templates/templateSummary';
 import { RUNTIME_LABELS, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 
 interface ParamsPanelProps {
   onClose: () => void;
@@ -182,7 +183,10 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
         )}
         {isStt ? (
           <>
-            <Field label="Language" hint={isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined}>
+            <Field
+              label="Language"
+              {...defined('hint', isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined)}
+            >
               <select
                 className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
                 value={params.language || 'auto'}

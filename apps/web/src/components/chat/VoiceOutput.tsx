@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { Volume2, VolumeX, Loader2 } from 'lucide-react';
+import { defined } from '@lofiaistudio/shared';
 import { synthesizeSpeech } from '@/lib/services/audioService';
 
 interface VoiceOutputProps {
@@ -28,7 +29,7 @@ export function VoiceOutput({ text, ttsModelId, disabled }: VoiceOutputProps) {
     setIsLoading(true);
     try {
       const result = await synthesizeSpeech({
-        modelId: ttsModelId,
+        ...defined('modelId', ttsModelId),
         text,
         params: { speed: 1.0, pitch: 1.0, outputFormat: 'wav' },
       });

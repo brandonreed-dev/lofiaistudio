@@ -11,6 +11,7 @@ import {
   type ProviderId,
   type TextGenerationParams,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { textParamSchema, type TextParamField } from './textRuntimeParams';
 import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types';
 import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
@@ -46,7 +47,7 @@ function SchemaParamField({
   if (field.control === 'number') {
     const isSeed = field.key === 'seed';
     return (
-      <Field label={field.label} hint={field.hint}>
+      <Field label={field.label} {...defined('hint', field.hint)}>
         <div className="flex gap-1.5">
           <input
             className="w-full rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-2 text-[13px] text-[var(--text-0)] outline-none transition-colors"
@@ -72,7 +73,7 @@ function SchemaParamField({
 
   const decimals = decimalsFor(field.step);
   return (
-    <Field label={`${field.label}: ${(shown ?? 0).toFixed(decimals)}`} hint={field.hint}>
+    <Field label={`${field.label}: ${(shown ?? 0).toFixed(decimals)}`} {...defined('hint', field.hint)}>
       <input
         type="range"
         min={field.min ?? 0}

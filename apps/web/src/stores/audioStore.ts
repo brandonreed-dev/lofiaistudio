@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { AudioParams } from '@lofiaistudio/shared';
+import type { AudioParams, Patch } from '@lofiaistudio/shared';
+import { applyPatch, defined } from '@lofiaistudio/shared';
 import {
   createCappedHistorySlice,
   createPromptTemplatesSlice,
@@ -104,7 +105,7 @@ interface AudioState
 
   // Parameters
   params: AudioParams;
-  setParams: (params: Partial<AudioParams>) => void;
+  setParams: (params: Patch<AudioParams>) => void;
 
   // Processing state
   isProcessing: boolean;
@@ -191,7 +192,7 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   },
   setParams: (newParams) =>
     set((state) => ({
-      params: { ...state.params, ...newParams },
+      params: applyPatch(state.params, newParams),
     })),
 
   // Processing state
@@ -237,7 +238,15 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
 
   // Legacy public aliases over the shared slices
   saveConfig: (name, mode, params, sttModelId, ttsModelId, text, description) => {
-    get().addSavedConfig({ name, mode, params: { ...params }, sttModelId, ttsModelId, text, description });
+    get().addSavedConfig({
+      name,
+      mode,
+      params: { ...params },
+      ...defined('sttModelId', sttModelId ?? undefined),
+      ...defined('ttsModelId', ttsModelId ?? undefined),
+      ...defined('text', text),
+      ...defined('description', description),
+    });
   },
   loadConfigIntoGenerator: (config) => {
     set({

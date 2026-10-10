@@ -8,7 +8,7 @@
 
 import { simpleParser } from 'mailparser';
 import { v4 as uuidv4 } from 'uuid';
-import { isEmailProvider } from '@lofiaistudio/shared';
+import { defined, isEmailProvider } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailConnectionTestResult,
@@ -134,10 +134,14 @@ export class EmailSyncService {
       if (!validation.ok) {
         return {
           success: false,
-          imap: { success: false, error: validation.error, diagnostics: this.describeImapAttempt(config) },
+          imap: {
+            success: false,
+            ...defined('error', validation.error),
+            diagnostics: this.describeImapAttempt(config),
+          },
           smtp: null,
-          hint: validation.error,
-          warnings: warnings.length > 0 ? warnings : undefined,
+          ...defined('hint', validation.error),
+          ...defined('warnings', warnings.length > 0 ? warnings : undefined),
         };
       }
     }
@@ -156,9 +160,9 @@ export class EmailSyncService {
       success,
       imap,
       smtp,
-      hint: success ? undefined : (imapHint?.message ?? smtpHint?.message),
-      smtpHint: success ? undefined : smtpHint?.message,
-      warnings: warnings.length > 0 ? warnings : undefined,
+      ...defined('hint', success ? undefined : (imapHint?.message ?? smtpHint?.message)),
+      ...defined('smtpHint', success ? undefined : smtpHint?.message),
+      ...defined('warnings', warnings.length > 0 ? warnings : undefined),
     };
   }
 
@@ -203,7 +207,7 @@ export class EmailSyncService {
       tls: options.secure === true,
       starttls: options.doSTARTTLS === true && options.secure !== true,
       authMechanism: usesOAuth ? 'XOAUTH2' : 'LOGIN',
-      token: usesOAuth ? inspectAccessToken(config.oauthAccessToken as string) : undefined,
+      ...defined('token', usesOAuth ? inspectAccessToken(config.oauthAccessToken as string) : undefined),
       ...describeCapabilities(capabilities),
     };
   }
@@ -235,11 +239,13 @@ export class EmailSyncService {
     // An auth refusal is often just a stale or rotated token: refresh once and
     // retry before reporting a failure the user cannot act on.
     if (first.authFailure && account.authMethod === 'oauth2' && account.oauthRefreshToken) {
-      const forced = await emailOAuthService.ensureFreshToken({
-        ...account,
-        oauthAccessToken: undefined,
-        oauthTokenExpiry: undefined,
-      });
+      // Force a refresh by presenting the account with no cached token: the two
+      // keys are dropped rather than set to `undefined`, which
+      // `exactOptionalPropertyTypes` distinguishes.
+      const stale: EmailAccountConfig = { ...account };
+      delete stale.oauthAccessToken;
+      delete stale.oauthTokenExpiry;
+      const forced = await emailOAuthService.ensureFreshToken(stale);
       if (forced.refreshed) {
         this.saveEmailAccount(forced.account);
         const retry = await this.runImapSync(accountId, forced.account, folder, limit);
@@ -381,19 +387,19 @@ export class EmailSyncService {
       messageId: parsed.messageId || uuidv4(),
       from: this.formatAddress(parsed.from),
       to: this.formatAddress(parsed.to),
-      cc: parsed.cc ? this.formatAddress(parsed.cc) : undefined,
+      ...defined('cc', parsed.cc ? this.formatAddress(parsed.cc) : undefined),
       subject: parsed.subject || '(no subject)',
       date: (message.internalDate || parsed.date || new Date()).toISOString(),
       body: parsed.text || '',
-      bodyHtml: parsed.html || undefined,
+      ...defined('bodyHtml', parsed.html || undefined),
       text: parsed.text || '',
       flags: [...(message.flags ?? [])],
-      threadId: parsed.inReplyTo || undefined,
+      ...defined('threadId', parsed.inReplyTo || undefined),
       attachments: (parsed.attachments || []).map((att) => ({
         filename: att.filename || 'unnamed',
         size: att.size,
         mimeType: att.contentType,
-        contentId: att.contentId,
+        ...defined('contentId', att.contentId),
         inline: !!att.contentId,
       })),
       inReplyTo: Array.isArray(parsed.inReplyTo) ? parsed.inReplyTo[0] : parsed.inReplyTo || undefined,
@@ -491,20 +497,20 @@ export class EmailSyncService {
         folder: keepsFolder ? (existing as InboxMessage).folder : folder,
         from: raw.from,
         to: raw.to,
-        cc: raw.cc,
+        ...defined('cc', raw.cc),
         subject: raw.subject,
         snippet: raw.text.slice(0, 200),
         body: raw.text,
-        bodyHtml: raw.bodyHtml,
-        threadId: raw.threadId,
+        ...defined('bodyHtml', raw.bodyHtml),
+        ...defined('threadId', raw.threadId),
         read: raw.flags.includes('\\Seen'),
         starred: raw.flags.includes('\\Flagged'),
         flagged: raw.flags.includes('\\Flagged'),
         answered: raw.flags.includes('\\Answered'),
-        attachments: raw.attachments.length > 0 ? raw.attachments : undefined,
-        providerMessageId: raw.messageId,
-        providerUid: raw.uid,
-        providerFolder: keepsFolder ? existing?.providerFolder : folderPath,
+        ...defined('attachments', raw.attachments.length > 0 ? raw.attachments : undefined),
+        ...defined('providerMessageId', raw.messageId),
+        ...defined('providerUid', raw.uid),
+        ...defined('providerFolder', keepsFolder ? existing?.providerFolder : folderPath),
         lastSeenAt: this.passStartedAt,
         createdAt: existing?.createdAt ?? raw.date,
         updatedAt: now,
@@ -570,7 +576,7 @@ export class EmailSyncService {
     if (account) {
       account.lastSyncAt = new Date().toISOString();
       account.status = 'connected';
-      account.lastError = undefined;
+      delete account.lastError;
       inboxAccountRepository.replace(accounts);
     }
   }

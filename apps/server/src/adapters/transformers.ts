@@ -1,6 +1,7 @@
 import { join, resolve, basename } from 'path';
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type SttAdapter, type TtsAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import { TARGET_SAMPLE_RATE, audioDataToBuffer, classifyModelDir, decodeWav, encodeWav, resampleTo } from './wav.js';
@@ -241,7 +242,7 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
         status:
           this._activeModelId === entry.name ? 'loaded' : this._loadingModelId === entry.name ? 'loading' : 'unloaded',
         runtime: this.type,
-        languages: kind === 'stt' ? ['auto', 'en'] : undefined,
+        ...defined('languages', kind === 'stt' ? ['auto', 'en'] : undefined),
         source: 'huggingface',
         localPath: dir,
         metadata: { engine: 'transformers.js' },

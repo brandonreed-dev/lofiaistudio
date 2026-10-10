@@ -5,6 +5,7 @@ import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useConnectRuntimes } from '@/lib/queries/runtimes';
 import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
@@ -125,7 +126,7 @@ export function Layout() {
           name: (selectedChatAgent ?? defaultAgent)!.name,
           role: (selectedChatAgent ?? defaultAgent)!.role,
           avatar: (selectedChatAgent ?? defaultAgent)!.avatar,
-          avatarImageUrl: (selectedChatAgent ?? defaultAgent)!.avatarImageUrl,
+          ...defined('avatarImageUrl', (selectedChatAgent ?? defaultAgent)!.avatarImageUrl),
           colorA: (selectedChatAgent ?? defaultAgent)!.colorA,
           colorB: (selectedChatAgent ?? defaultAgent)!.colorB,
           model: (selectedChatAgent ?? defaultAgent)!.model,

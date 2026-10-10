@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, ExternalLink, Info, Loader2 } from 'lucide-react';
 import { EMAIL_OAUTH_PROVIDER_LABELS } from '@lofiaistudio/shared';
 import type { EmailOAuthDeviceCodeChallenge, EmailOAuthProviderId, EmailOAuthTenant } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 
 /**
@@ -89,8 +90,8 @@ export function OAuthSignInSection({
       if (cancelled) return;
 
       if (result.status === 'complete') {
-        setState({ phase: 'complete', email: result.account?.email });
-        onSignedIn({ sessionId: challenge.sessionId, email: result.account?.email });
+        setState({ phase: 'complete', ...defined('email', result.account?.email) });
+        onSignedIn({ sessionId: challenge.sessionId, ...defined('email', result.account?.email) });
         return;
       }
       if (result.status === 'pending' || result.status === 'slow_down') {

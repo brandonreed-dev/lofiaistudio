@@ -22,7 +22,7 @@
  */
 
 import { ImapFlow } from 'imapflow';
-import { isEmailProvider } from '@lofiaistudio/shared';
+import { defined, isEmailProvider } from '@lofiaistudio/shared';
 import type { EmailAccountConfig, EmailWatchPhase, EmailWatchStatus } from '@lofiaistudio/shared';
 import { emailOAuthService } from './emailOAuth.js';
 import { emailSyncService } from './EmailSyncService.js';
@@ -175,10 +175,10 @@ export class ImapWatcher {
       phase: entry.phase,
       attempts: entry.attempts,
       mailbox: this.mailbox,
-      lastError: entry.lastError,
-      watchingSince: entry.watchingSince,
-      lastMailAt: entry.lastMailAt,
-      nextRetryAt: entry.nextRetryAt,
+      ...defined('lastError', entry.lastError),
+      ...defined('watchingSince', entry.watchingSince),
+      ...defined('lastMailAt', entry.lastMailAt),
+      ...defined('nextRetryAt', entry.nextRetryAt),
     };
   }
 
@@ -230,8 +230,8 @@ export class ImapWatcher {
 
       entry.phase = 'watching';
       entry.attempts = 0;
-      entry.lastError = undefined;
-      entry.nextRetryAt = undefined;
+      delete entry.lastError;
+      delete entry.nextRetryAt;
       entry.watchingSince = new Date().toISOString();
     } catch (error) {
       if (entry.stopped) return;
@@ -254,7 +254,7 @@ export class ImapWatcher {
   /** The connection ended: retry with backoff unless it was a deliberate stop. */
   private handleEnd(entry: WatchEntry, error?: Error): void {
     if (entry.stopped) return;
-    entry.client = undefined;
+    delete entry.client;
     if (entry.phase === 'watching') entry.attempts = 0;
     this.scheduleRetry(entry, error ?? new Error('The IMAP connection to the mailbox was closed.'));
   }
@@ -300,13 +300,13 @@ export class ImapWatcher {
   private clearTimers(entry: WatchEntry): void {
     if (entry.retryTimer) clearTimeout(entry.retryTimer);
     if (entry.syncTimer) clearTimeout(entry.syncTimer);
-    entry.retryTimer = undefined;
-    entry.syncTimer = undefined;
+    delete entry.retryTimer;
+    delete entry.syncTimer;
   }
 
   private dropClient(entry: WatchEntry): void {
     const client = entry.client;
-    entry.client = undefined;
+    delete entry.client;
     if (!client) return;
     // Log out politely when the socket still works, and hard-close otherwise.
     void client.logout().catch(() => {

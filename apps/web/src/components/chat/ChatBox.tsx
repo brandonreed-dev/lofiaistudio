@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MessageSquare, X } from 'lucide-react';
 import { DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { TextGenerationParams } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { openChatStream } from '@/lib/services/chatService';
 import { Avatar } from '@/components/ui/avatar';
 
@@ -133,7 +134,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
         agentId: participant.agentId,
         messages: outboundMessages,
         params,
-        systemPrompt: participant.systemPrompt,
+        ...defined('systemPrompt', participant.systemPrompt),
         requestId: assistantMessage.id,
       },
       {
@@ -173,7 +174,7 @@ export function ChatBox({ isOpen, participant, params = DEFAULT_TEXT_PARAMS, onC
         {participant ? (
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Avatar
-              imageUrl={participant.avatarImageUrl}
+              {...defined('imageUrl', participant.avatarImageUrl)}
               label={participant.avatar}
               colorA={participant.colorA}
               colorB={participant.colorB}

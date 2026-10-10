@@ -13,15 +13,16 @@ import type {
   TextGenerationParams,
   VideoGenerationParams,
 } from './types/index.js';
+import { defined } from './defined.js';
 
 function textParams(
   params: TextGenerationParams = {},
-): Pick<StudioResponseRequest, 'temperature' | 'topP' | 'maxOutputTokens' | 'seed'> {
+): Partial<Pick<StudioResponseRequest, 'temperature' | 'topP' | 'maxOutputTokens' | 'seed'>> {
   return {
-    temperature: params.temperature,
-    topP: params.topP,
-    maxOutputTokens: params.maxTokens,
-    seed: params.seed,
+    ...defined('temperature', params.temperature),
+    ...defined('topP', params.topP),
+    ...defined('maxOutputTokens', params.maxTokens),
+    ...defined('seed', params.seed),
   };
 }
 
@@ -45,17 +46,17 @@ export function chatToResponseRequest(input: {
     input: input.systemPrompt
       ? [{ type: 'message', role: 'system', content: input.systemPrompt }, ...messages]
       : messages,
-    stream: input.stream,
-    tools: input.tools,
-    runtime: input.runtime,
+    ...defined('stream', input.stream),
+    ...defined('tools', input.tools),
+    ...defined('runtime', input.runtime),
     modality: 'text',
     provider: 'local',
     providerOptions: {
       localai: {
         modality: 'text',
-        runtime: input.runtime,
+        ...defined('runtime', input.runtime),
         operation: 'chat',
-        text: input.params,
+        ...defined('text', input.params),
       },
     },
     ...textParams(input.params),
@@ -72,16 +73,16 @@ export function completionToResponseRequest(input: {
   return {
     model: input.modelId,
     input: input.prompt,
-    stream: input.stream,
-    runtime: input.runtime,
+    ...defined('stream', input.stream),
+    ...defined('runtime', input.runtime),
     modality: 'text',
     provider: 'local',
     providerOptions: {
       localai: {
         modality: 'text',
-        runtime: input.runtime,
+        ...defined('runtime', input.runtime),
         operation: 'completion',
-        text: input.params,
+        ...defined('text', input.params),
       },
     },
     ...textParams(input.params),
@@ -111,17 +112,17 @@ export function imageToResponseRequest(input: {
         ]
       : input.prompt,
     tools: [{ type: 'image_generation' }],
-    runtime: input.runtime,
+    ...defined('runtime', input.runtime),
     modality: 'image',
     provider: 'local',
     providerOptions: {
       localai: {
         modality: 'image',
-        runtime: input.runtime,
+        ...defined('runtime', input.runtime),
         operation: input.referenceImage ? 'image-to-image' : 'text-to-image',
-        negativePrompt: input.negativePrompt,
-        referenceImage: input.referenceImage,
-        image: input.params,
+        ...defined('negativePrompt', input.negativePrompt),
+        ...defined('referenceImage', input.referenceImage),
+        ...defined('image', input.params),
       },
     },
   };
@@ -149,17 +150,17 @@ export function videoToResponseRequest(input: {
           },
         ]
       : input.prompt,
-    runtime: input.runtime,
+    ...defined('runtime', input.runtime),
     modality: 'video',
     provider: 'local',
     providerOptions: {
       localai: {
         modality: 'video',
-        runtime: input.runtime,
+        ...defined('runtime', input.runtime),
         operation: input.referenceImage ? 'image-to-video' : 'text-to-video',
-        negativePrompt: input.negativePrompt,
-        referenceImage: input.referenceImage,
-        video: input.params,
+        ...defined('negativePrompt', input.negativePrompt),
+        ...defined('referenceImage', input.referenceImage),
+        ...defined('video', input.params),
       },
     },
   };
@@ -174,9 +175,9 @@ export function audioTranscriptionToRequest(input: {
   return {
     model: input.modelId,
     file: input.audioData,
-    runtime: input.runtime,
-    language: input.params?.language,
-    translate: input.params?.translate,
+    ...defined('runtime', input.runtime),
+    ...defined('language', input.params?.language),
+    ...defined('translate', input.params?.translate),
     responseFormat: 'json',
   };
 }
@@ -190,10 +191,10 @@ export function audioSpeechToRequest(input: {
   return {
     model: input.modelId,
     input: input.text,
-    runtime: input.runtime,
-    speed: input.params?.speed,
-    pitch: input.params?.pitch,
-    responseFormat: input.params?.outputFormat,
+    ...defined('runtime', input.runtime),
+    ...defined('speed', input.params?.speed),
+    ...defined('pitch', input.params?.pitch),
+    ...defined('responseFormat', input.params?.outputFormat),
   };
 }
 
@@ -271,17 +272,17 @@ export function model3DToResponseRequest(input: {
         ]
       : input.prompt,
     tools: [{ type: '3d_generation' }],
-    runtime: input.runtime,
+    ...defined('runtime', input.runtime),
     modality: '3d',
     provider: 'local',
     providerOptions: {
       localai: {
         modality: '3d',
-        runtime: input.runtime,
+        ...defined('runtime', input.runtime),
         operation: input.referenceImage ? 'image-to-3d' : 'text-to-3d',
-        negativePrompt: input.negativePrompt,
-        referenceImage: input.referenceImage,
-        model3d: input.params,
+        ...defined('negativePrompt', input.negativePrompt),
+        ...defined('referenceImage', input.referenceImage),
+        ...defined('model3d', input.params),
       },
     },
   };

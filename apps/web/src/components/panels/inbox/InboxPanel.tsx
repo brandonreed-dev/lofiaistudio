@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Plus, RefreshCw, Send } from 'lucide-react';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -243,7 +244,7 @@ export function InboxPanel() {
       <EmailAccountModal
         key={`${accountModal.account?.id ?? 'new'}-${accountModal.open ? 'open' : 'closed'}`}
         isOpen={accountModal.open}
-        initialConfig={accountModal.account ?? undefined}
+        {...defined('initialConfig', accountModal.account ?? undefined)}
         onClose={closeAccountModal}
         onSave={handleSaveAccount}
       />

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { ImageGenerationParams } from '@lofiaistudio/shared';
-import { DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
+import type { ImageGenerationParams, Patch } from '@lofiaistudio/shared';
+import { applyPatch, DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
   createGalleryDisplaySlice,
@@ -96,7 +96,7 @@ interface ImageState
     SavedConfigsSlice<SavedImageConfig> {
   // Parameters
   params: ImageGenerationParams;
-  setParams: (params: Partial<ImageGenerationParams>) => void;
+  setParams: (params: Patch<ImageGenerationParams>) => void;
 
   // Prompts
   prompt: string;
@@ -171,7 +171,7 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   params: DEFAULT_IMAGE_PARAMS,
   setParams: (newParams) =>
     set((state) => ({
-      params: { ...state.params, ...newParams },
+      params: applyPatch(state.params, newParams),
     })),
 
   // Prompts

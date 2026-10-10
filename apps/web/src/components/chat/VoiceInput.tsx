@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
+import { defined } from '@lofiaistudio/shared';
 import { convertBlobToWav } from '../panels/audio/audioEncoding';
 import { transcribeAudio } from '@/lib/services/audioService';
 
@@ -58,7 +59,7 @@ export function VoiceInput({ onTranscription, disabled, sttModelId }: VoiceInput
 
           // Send to the STT service (JSON + base64) via lib/services/audioService
           const result = await transcribeAudio({
-            modelId: sttModelId,
+            ...defined('modelId', sttModelId),
             audioDataUrl,
             params: { language: 'auto', translate: false },
           });

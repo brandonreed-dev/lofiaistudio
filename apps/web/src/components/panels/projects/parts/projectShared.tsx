@@ -1,4 +1,5 @@
 import type { ProjectNode, ProjectNodeType } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { Node, NodeProps, NodeTypes } from '@xyflow/react';
 import { Handle, Position } from '@xyflow/react';
 import { Box, Database, FolderGit2, Globe, Layers, Lock, Server, Users, Workflow, Zap } from 'lucide-react';
@@ -151,7 +152,7 @@ export function flowToProjectNode(flowNode: Node): ProjectNode {
     label: flowNode.data.label as string,
     x: Math.round(flowNode.position.x),
     y: Math.round(flowNode.position.y),
-    parentId: flowNode.data.parentId as string | undefined,
+    ...defined('parentId', flowNode.data.parentId as string | undefined),
     config: (flowNode.data.config as Record<string, unknown>) ?? {},
   };
 }

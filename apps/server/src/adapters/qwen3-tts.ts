@@ -1,4 +1,5 @@
 import type { AudioModel, AudioParams } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { TtsAdapter } from './base.js';
 import { Qwen3AudioAdapterBase, type Qwen3AudioConfig, type Qwen3AudioModelResponse } from './qwen3-audio.js';
 
@@ -40,10 +41,10 @@ export class Qwen3TTSAdapter extends Qwen3AudioAdapterBase implements TtsAdapter
     return (data.voices ?? []).map((voice) =>
       this.toAudioModel({
         id: voice.id,
-        name: voice.name,
+        ...defined('name', voice.name),
         languages: voice.language ? [voice.language] : ['en'],
-        sampleRate: voice.sample_rate,
-        metadata: voice.metadata,
+        ...defined('sampleRate', voice.sample_rate),
+        ...defined('metadata', voice.metadata),
       }),
     );
   }

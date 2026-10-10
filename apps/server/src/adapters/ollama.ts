@@ -6,6 +6,7 @@ import type {
   TextGenerationParams,
   ChatMessage,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, TextAdapter } from './base.js';
 import { readLines } from './sse.js';
 import { createLogger } from '../services/logger.js';
@@ -162,7 +163,6 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
         modality: 'text',
         status: 'loaded',
         runtime: 'ollama',
-        contextLength: undefined, // Ollama doesn't expose this directly
         supportsStreaming: true,
         metadata: {
           size: model.size,
@@ -224,13 +224,13 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       })),
       stream: !!onToken,
       options: {
-        temperature: params.temperature,
-        top_p: params.topP,
-        top_k: params.topK,
-        repeat_penalty: params.repeatPenalty,
-        num_predict: params.maxTokens,
-        seed: params.seed,
-        stop: params.stop,
+        ...defined('temperature', params.temperature),
+        ...defined('top_p', params.topP),
+        ...defined('top_k', params.topK),
+        ...defined('repeat_penalty', params.repeatPenalty),
+        ...defined('num_predict', params.maxTokens),
+        ...defined('seed', params.seed),
+        ...defined('stop', params.stop),
       },
     };
 
@@ -330,13 +330,13 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       prompt,
       stream: !!onToken,
       options: {
-        temperature: params.temperature,
-        top_p: params.topP,
-        top_k: params.topK,
-        repeat_penalty: params.repeatPenalty,
-        num_predict: params.maxTokens,
-        seed: params.seed,
-        stop: params.stop,
+        ...defined('temperature', params.temperature),
+        ...defined('top_p', params.topP),
+        ...defined('top_k', params.topK),
+        ...defined('repeat_penalty', params.repeatPenalty),
+        ...defined('num_predict', params.maxTokens),
+        ...defined('seed', params.seed),
+        ...defined('stop', params.stop),
       },
     };
 

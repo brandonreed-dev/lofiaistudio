@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import type { VideoGenerationParams } from '@lofiaistudio/shared';
-import { DEFAULT_VIDEO_PARAMS } from '@lofiaistudio/shared';
+import type { Patch, VideoGenerationParams } from '@lofiaistudio/shared';
+import { applyPatch, DEFAULT_VIDEO_PARAMS } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { writeJsonStorage } from '@/lib/storage';
 import {
   createCappedHistorySlice,
@@ -97,7 +98,7 @@ interface VideoState
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
   params: VideoGenerationParams;
-  setParams: (params: Partial<VideoGenerationParams>) => void;
+  setParams: (params: Patch<VideoGenerationParams>) => void;
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
 
@@ -155,7 +156,7 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   negativePrompt: '',
   setNegativePrompt: (negativePrompt) => set({ negativePrompt }),
   params: DEFAULT_VIDEO_PARAMS,
-  setParams: (newParams) => set((state) => ({ params: { ...state.params, ...newParams } })),
+  setParams: (newParams) => set((state) => ({ params: applyPatch(state.params, newParams) })),
   isGenerating: false,
   setIsGenerating: (isGenerating) => set({ isGenerating }),
 
@@ -234,7 +235,7 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
     get().addSavedConfig({
       name,
       prompt,
-      negativePrompt,
+      ...defined('negativePrompt', negativePrompt),
       params: { ...params },
       modelId,
       ...(mode ? { mode } : {}),
@@ -251,7 +252,7 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
     if (config.params.workflowId) get().setSelectedWorkflowId(config.params.workflowId);
   },
   addPromptTemplate: (name, prompt, negativePrompt) => {
-    get().addTemplate({ name, prompt, negativePrompt });
+    get().addTemplate({ name, prompt, ...defined('negativePrompt', negativePrompt) });
   },
 
   // Selected result for detail

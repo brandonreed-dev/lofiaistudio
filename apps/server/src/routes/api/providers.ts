@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { Modality, ProviderDescriptor } from '@lofiaistudio/shared';
-import { CLOUD_PROVIDERS, RUNTIME_LABELS } from '@lofiaistudio/shared';
+import { CLOUD_PROVIDERS, defined, RUNTIME_LABELS } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { createApiRouteHelpers } from './context.js';
@@ -75,10 +75,9 @@ export function createProvidersRouter(deps: ProvidersRouterDeps): Router {
           name: provider.name,
           supportedModalities: [...supportedModalities],
           connected: configured.has(provider.id),
-          endpoint: undefined,
           // Without a key there is nothing to query; with one, the catalog is
           // fetched lazily by `GET /api/cloud-providers/:id/models`.
-          modelCount: configured.has(provider.id) ? undefined : 0,
+          ...defined('modelCount', configured.has(provider.id) ? undefined : 0),
           requiresApiKey: true,
         });
       }

@@ -73,15 +73,21 @@ export function createSettingsRouter(): Router {
       // A relative models path would resolve against the server's working
       // directory, which a user cannot reason about — require an absolute path.
       // An empty string means "go back to the default".
+      const clearsModelsDir = patch.modelsDir !== undefined && String(patch.modelsDir).trim() === '';
       if (patch.modelsDir !== undefined) {
         const trimmed = String(patch.modelsDir).trim();
         if (trimmed && !isAbsolute(trimmed)) {
           return fail(res, 'modelsDir must be an absolute path (for example D:\\lofi-models)', 400);
         }
-        patch.modelsDir = trimmed || undefined;
+        if (trimmed) patch.modelsDir = trimmed;
+        else delete patch.modelsDir;
       }
 
       const settings = { ...current, ...patch };
+      // Clearing has to remove the key from the stored settings — dropping it from
+      // the patch alone would leave the previous value in place, and
+      // `exactOptionalPropertyTypes` rules out the `modelsDir: undefined` form.
+      if (clearsModelsDir) delete settings.modelsDir;
       appSettingsRepository.save(settings);
       respond(res, settings);
     } catch (error) {

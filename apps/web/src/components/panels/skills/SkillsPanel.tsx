@@ -5,6 +5,7 @@ import { useSkillListPrefs } from '@/stores/listPrefsStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Skill } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import {
   Code2,
   Download,
@@ -92,12 +93,12 @@ export function SkillsPanel() {
             avgLatency: entry.avgLatency ?? '—',
             cost: entry.cost ?? 'Free',
             enabled: entry.enabled ?? true,
-            executionType: entry.executionType,
-            endpoint: entry.endpoint,
-            method: entry.method,
-            workflowId: entry.workflowId,
-            configSchema: entry.configSchema,
-            runInputDefaults: entry.runInputDefaults,
+            ...defined('executionType', entry.executionType),
+            ...defined('endpoint', entry.endpoint),
+            ...defined('method', entry.method),
+            ...defined('workflowId', entry.workflowId),
+            ...defined('configSchema', entry.configSchema),
+            ...defined('runInputDefaults', entry.runInputDefaults),
           }).catch(() => pushToast(`Failed to import ${entry.name}`));
           pushToast(`Imported skill: ${entry.name}`);
         }
@@ -562,14 +563,19 @@ export function SkillsPanel() {
                           avgLatency: skill.avgLatency,
                           cost: skill.cost,
                           enabled: true,
-                          executionType: skill.executionType,
-                          endpoint: skill.executionType === 'http' ? skill.endpoint : undefined,
-                          method: skill.executionType === 'http' ? skill.method : undefined,
-                          runInputDefaults: 'runInputDefaults' in skill ? skill.runInputDefaults : undefined,
-                          configSchema:
+                          ...defined('executionType', skill.executionType),
+                          ...defined('endpoint', skill.executionType === 'http' ? skill.endpoint : undefined),
+                          ...defined('method', skill.executionType === 'http' ? skill.method : undefined),
+                          ...defined(
+                            'runInputDefaults',
+                            'runInputDefaults' in skill ? skill.runInputDefaults : undefined,
+                          ),
+                          ...defined(
+                            'configSchema',
                             'configSchema' in skill
                               ? (skill as { configSchema?: Record<string, unknown> }).configSchema
                               : undefined,
+                          ),
                         })
                           .then(() => pushToast(`Installed skill: ${skill.name}`))
                           .catch(() => pushToast(`Failed to install ${skill.name}`));

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import type { GroupChatMode, GroupChatMessage, GroupChatRoom } from '@lofiaistudio/shared';
-import { clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
+import type { GroupChatMode, GroupChatMessage, GroupChatRoom, Patch } from '@lofiaistudio/shared';
+import { applyPatch, clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { resolveRoomConfig, type GroupChatRoomConfig } from '@/lib/groupChat/roomConfig';
 import { STORAGE_KEYS } from './shared/storageKeys';
@@ -76,13 +77,9 @@ const ROOMS_STORAGE_KEY = STORAGE_KEYS.groupChat.rooms;
  */
 function reviveRoom(room: GroupChatRoom): GroupChatRoom {
   const config = resolveRoomConfig(room);
-  return {
+  const revived: GroupChatRoom = {
     ...room,
     mode: config.mode,
-    judgeAgentId: config.judgeAgentId ?? undefined,
-    juryAgentIds: config.mode === 'judge-jury' ? config.juryAgentIds : undefined,
-    maxRounds: config.mode === 'judge-jury' ? config.maxRounds : undefined,
-    maxTurns: config.mode === 'judge-jury' ? config.maxTurns : undefined,
     createdAt: new Date(room.createdAt),
     updatedAt: new Date(room.updatedAt),
     messages: room.messages.map((message) => ({
@@ -90,6 +87,23 @@ function reviveRoom(room: GroupChatRoom): GroupChatRoom {
       timestamp: new Date(message.timestamp),
     })),
   };
+
+  // A round-robin room has no judge, jury or budgets: drop those keys rather than
+  // leaving whatever was persisted behind. `exactOptionalPropertyTypes` rules out
+  // assigning `undefined` to clear them, so removal is the way to express it.
+  if (config.mode === 'judge-jury') {
+    if (config.judgeAgentId) revived.judgeAgentId = config.judgeAgentId;
+    revived.juryAgentIds = config.juryAgentIds;
+    revived.maxRounds = config.maxRounds;
+    revived.maxTurns = config.maxTurns;
+  } else {
+    delete revived.judgeAgentId;
+    delete revived.juryAgentIds;
+    delete revived.maxRounds;
+    delete revived.maxTurns;
+  }
+
+  return revived;
 }
 
 function persistRooms(rooms: Record<string, GroupChatRoom>): void {
@@ -100,11 +114,11 @@ function persistRooms(rooms: Record<string, GroupChatRoom>): void {
 function withRoomPatch(
   state: GroupChatState,
   roomId: string,
-  patch: Partial<GroupChatRoom>,
+  patch: Patch<GroupChatRoom>,
 ): { rooms: Record<string, GroupChatRoom> } | GroupChatState {
   const room = state.rooms[roomId];
   if (!room) return state;
-  const updated: GroupChatRoom = { ...room, ...patch, updatedAt: new Date() };
+  const updated: GroupChatRoom = applyPatch(room, { ...patch, updatedAt: new Date() });
   persistRooms({ ...state.rooms, [roomId]: updated });
   return { rooms: { ...state.rooms, [roomId]: updated } };
 }
@@ -147,7 +161,7 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
       );
       return withRoomPatch(state, roomId, {
         mode,
-        judgeAgentId,
+        ...defined('judgeAgentId', judgeAgentId),
         juryAgentIds,
         maxRounds: clampMaxRounds(room.maxRounds),
         maxTurns: clampMaxTurns(room.maxTurns),
@@ -163,7 +177,7 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
         judgeAgentId && !room.agentIds.includes(judgeAgentId) ? [...room.agentIds, judgeAgentId] : room.agentIds;
       return withRoomPatch(state, roomId, {
         agentIds,
-        judgeAgentId: judgeAgentId ?? undefined,
+        ...defined('judgeAgentId', judgeAgentId ?? undefined),
         juryAgentIds: (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId),
       });
     }),
@@ -215,10 +229,13 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
       description,
       agentIds,
       mode,
-      judgeAgentId,
-      juryAgentIds: isJudgeJury ? (config?.juryAgentIds ?? []).filter((id) => id !== judgeAgentId) : undefined,
-      maxRounds: isJudgeJury ? clampMaxRounds(config?.maxRounds) : undefined,
-      maxTurns: isJudgeJury ? clampMaxTurns(config?.maxTurns) : undefined,
+      ...defined('judgeAgentId', judgeAgentId),
+      ...defined(
+        'juryAgentIds',
+        isJudgeJury ? (config?.juryAgentIds ?? []).filter((id) => id !== judgeAgentId) : undefined,
+      ),
+      ...defined('maxRounds', isJudgeJury ? clampMaxRounds(config?.maxRounds) : undefined),
+      ...defined('maxTurns', isJudgeJury ? clampMaxTurns(config?.maxTurns) : undefined),
       messages: [],
       createdAt: new Date(),
       updatedAt: new Date(),

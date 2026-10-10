@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Send, X } from 'lucide-react';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 
 interface ComposeEmailModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export function ComposeEmailModal({
       bcc: splitRecipients(bcc),
       subject,
       body,
-      replyToMessageId: replyTo?.id,
+      ...defined('replyToMessageId', replyTo?.id),
     }),
     [accountId, body, bcc, cc, replyTo?.id, subject, to],
   );

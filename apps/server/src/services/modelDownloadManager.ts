@@ -14,6 +14,7 @@ import type {
   Modality,
   StartDownloadRequest,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { modelsRoot } from './modelsDir.js';
 import { downloadRepository, settingsRepository } from './repositories/index.js';
 import { createLogger } from '../services/logger.js';
@@ -191,10 +192,10 @@ function toCatalogModels(items: Array<Record<string, unknown>>, audioSearch: boo
       name: repoId.includes('/') ? repoId.split('/').slice(1).join('/') : repoId,
       modality: audioSearch ? 'audio' : modalityForPipelineTag(pipelineTag),
       source: 'huggingface' as const,
-      downloads: typeof item.downloads === 'number' ? item.downloads : undefined,
-      likes: typeof item.likes === 'number' ? item.likes : undefined,
-      license,
-      pipelineTag,
+      ...defined('downloads', typeof item.downloads === 'number' ? item.downloads : undefined),
+      ...defined('likes', typeof item.likes === 'number' ? item.likes : undefined),
+      ...defined('license', license),
+      ...defined('pipelineTag', pipelineTag),
       quantizations: tags.filter((t) => /^(IQ|Q)\d/i.test(t)),
     };
   });
@@ -271,7 +272,7 @@ function toError(error: unknown): string {
  */
 export class ModelDownloadManager extends EventEmitter {
   /** Explicit root override (from the `configDir` option); unset uses the resolved root. */
-  private readonly modelsRootOverride?: string;
+  private readonly modelsRootOverride: string | undefined;
   private readonly fetchImpl: DownloadFetch;
   private readonly maxConcurrent: number;
   private readonly now: () => string;
@@ -446,7 +447,7 @@ export class ModelDownloadManager extends EventEmitter {
         path: entry.path,
         fileName: basename(entry.path),
         size: entry.lfs?.size ?? entry.size ?? 0,
-        quantization: isAudio ? undefined : quantizationForFileName(entry.path),
+        ...defined('quantization', isAudio ? undefined : quantizationForFileName(entry.path)),
       }));
   }
 
@@ -516,7 +517,10 @@ export class ModelDownloadManager extends EventEmitter {
   resumeDownload(id: string): boolean {
     const job = this.getDownload(id);
     if (!job || job.status !== 'paused') return false;
-    this.updateJob(job, { status: 'queued', error: undefined });
+    // The previous failure no longer applies: drop the key so the spread in
+    // `updateJob` clears it (rather than leaving `error: undefined` behind).
+    delete job.error;
+    this.updateJob(job, { status: 'queued' });
     this.emitEvent(job, 'download_progress');
     this.enqueue(job);
     return true;
@@ -606,7 +610,10 @@ export class ModelDownloadManager extends EventEmitter {
   private async runJob(job: ModelDownloadJob): Promise<void> {
     const controller = new AbortController();
     this.active.set(job.id, controller);
-    this.updateJob(job, { status: 'downloading', error: undefined });
+    // A fresh attempt has no error to report yet; the spread in `updateJob` would
+    // otherwise carry the previous one over.
+    delete job.error;
+    this.updateJob(job, { status: 'downloading' });
     this.emitEvent(job, 'download_progress');
     try {
       if (job.source === 'ollama-registry') {

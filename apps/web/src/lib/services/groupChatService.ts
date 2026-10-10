@@ -1,4 +1,5 @@
 import type { GroupChatMessage, GroupChatServerRequest, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { openStudioSocket } from '@/lib/services/ws';
 
 /**
@@ -107,7 +108,7 @@ export function openGroupChatStream(request: GroupChatStreamRequest, callbacks: 
       callbacks.onError(message);
     },
 
-    onClose: callbacks.onClose,
+    ...defined('onClose', callbacks.onClose),
   });
 
   return handle.dispose;

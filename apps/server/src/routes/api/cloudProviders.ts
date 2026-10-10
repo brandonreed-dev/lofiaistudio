@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { CloudProviderConfig, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
 import { getCloudAdapterRegistry, refreshCloudAdapterRegistry } from '../../services/cloudProviderRegistry.js';
 import { decrypt, encrypt } from '../../services/cloudKeys.js';
@@ -52,8 +53,8 @@ export function createCloudProvidersRouter(): Router {
       const newProvider: CloudProviderConfig = {
         id: id as CloudProviderConfig['id'],
         name: req.body.name || id,
-        apiKey: apiKey ? encrypt(apiKey) : undefined,
-        baseUrl,
+        ...defined('apiKey', apiKey ? encrypt(apiKey) : undefined),
+        ...defined('baseUrl', baseUrl),
         supportedModalities: req.body.supportedModalities || [],
       };
       cloudProviderRepository.add(newProvider);

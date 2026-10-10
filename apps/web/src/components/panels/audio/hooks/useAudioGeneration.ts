@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { defined } from '@lofiaistudio/shared';
 import { useModels } from '@/lib/queries/models';
 import { transcribeAudio, synthesizeSpeech } from '@/lib/services/audioService';
 import { useAudioStore } from '@/stores/audioStore';
@@ -67,7 +68,7 @@ export function useAudioGeneration() {
         id: crypto.randomUUID(),
         text: result.text,
         duration: result.duration ?? 0,
-        language: result.language,
+        ...defined('language', result.language),
         audioFileName: audioFile?.name ?? 'recording.wav',
         timestamp: new Date(),
       });

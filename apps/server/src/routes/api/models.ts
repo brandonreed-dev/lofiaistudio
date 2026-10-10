@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { Modality, StartDownloadRequest } from '@lofiaistudio/shared';
 import type { Model } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { modelDownloadManager } from '../../services/modelDownloadManager.js';
 import { createApiRouteHelpers } from './context.js';
@@ -105,7 +106,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
         repoId,
         fileId,
         fileName,
-        size,
+        ...defined('size', size),
         modality,
       });
       addActivity({

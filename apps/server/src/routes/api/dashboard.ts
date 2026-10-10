@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { DashboardSummary } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { createApiRouteHelpers } from './context.js';
 import {
@@ -66,7 +67,7 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         tasks: {
           total: tasks.length,
           enabled: enabledTasks.length,
-          nextRunAt,
+          ...defined('nextRunAt', nextRunAt),
         },
         skills: {
           total: skills.length,

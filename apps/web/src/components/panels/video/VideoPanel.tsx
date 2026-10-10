@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { defined } from '@lofiaistudio/shared';
 import { SubTab } from '@/components/ui/field';
 import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -34,7 +35,7 @@ export function VideoPanel() {
       id: video.id,
       name: video.prompt,
       prompt: video.prompt,
-      negativePrompt: video.negativePrompt,
+      ...defined('negativePrompt', video.negativePrompt),
       params: { ...video.params },
       modelId: video.modelId,
       createdAt: video.timestamp.toISOString(),

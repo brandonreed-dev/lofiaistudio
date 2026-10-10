@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/ui/feedback';
+import { defined } from '@lofiaistudio/shared';
 import { useEffect, useState } from 'react';
 import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
@@ -194,7 +195,11 @@ export function SettingsPanel() {
         runtime === 'unsloth' && runtimes.unslothApiKey
           ? { Authorization: `Bearer ${runtimes.unslothApiKey}` }
           : undefined;
-      const res = await fetch(target, { method: 'GET', headers, signal: AbortSignal.timeout(5000) });
+      const res = await fetch(target, {
+        method: 'GET',
+        ...defined('headers', headers),
+        signal: AbortSignal.timeout(5000),
+      });
       setTestResults((prev) => ({ ...prev, [runtime]: res.ok }));
     } catch {
       setTestResults((prev) => ({ ...prev, [runtime]: false }));

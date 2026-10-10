@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { Copy, Download, Edit2, Check, X, Reply, Code2 } from 'lucide-react';
 import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { VoiceOutput } from './VoiceOutput';
 import { MarkdownRenderer } from '../panels/chat/MarkdownRenderer';
 import { Avatar } from '@/components/ui/avatar';
@@ -75,9 +76,9 @@ export function ChatMessage({
     >
       {/* Avatar */}
       <Avatar
-        imageUrl={message.agentAvatarUrl}
+        {...defined('imageUrl', message.agentAvatarUrl)}
         label={message.agentName?.[0]?.toUpperCase() || (isUser ? 'U' : 'AI')}
-        backgroundColor={message.agentColor || (isUser ? 'var(--accent)' : undefined)}
+        {...defined('backgroundColor', message.agentColor || (isUser ? 'var(--accent)' : undefined))}
         size={28}
         title={message.agentName || (isUser ? 'You' : 'AI')}
       />
@@ -147,7 +148,11 @@ export function ChatMessage({
               {isAssistant && message.toolCalls && <ToolCallIndicator toolCalls={message.toolCalls} />}
 
               {/* Reactions */}
-              <ReactionBar reactions={message.reactions} onReact={onReact} messageId={message.id} />
+              <ReactionBar
+                {...defined('reactions', message.reactions)}
+                {...defined('onReact', onReact)}
+                messageId={message.id}
+              />
             </>
           )}
         </div>

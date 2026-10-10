@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { applyPatch, defined } from '@lofiaistudio/shared';
 import { generateVideo } from '@/lib/services/videoService';
 import { ApiError } from '@/lib/api';
 import { useVideoStore } from '@/stores/videoStore';
@@ -37,7 +38,7 @@ export function useVideoGeneration() {
         modelId: selectedVideoModel,
         prompt,
         negativePrompt: negativePrompt || null,
-        params: { ...params, workflowId },
+        params: applyPatch(params, { workflowId }),
         referenceImage,
         provider: selectedProvider,
       });
@@ -45,7 +46,7 @@ export function useVideoGeneration() {
         id: crypto.randomUUID(),
         url: result.videoFile,
         prompt,
-        negativePrompt,
+        ...defined('negativePrompt', negativePrompt),
         params: { ...params },
         modelId: selectedVideoModel,
         duration: result.duration || 0,

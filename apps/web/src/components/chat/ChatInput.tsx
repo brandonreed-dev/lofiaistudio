@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
 import { filterAgents, parseMention } from './chatInputHelpers';
 import { Popover, PopoverItem } from '@/components/ui/popover';
@@ -250,7 +251,7 @@ export function ChatInput({
             <VoiceInput
               onTranscription={handleTranscription}
               disabled={disabled || isGenerating}
-              sttModelId={sttModelId}
+              {...defined('sttModelId', sttModelId)}
             />
           )}
           <button

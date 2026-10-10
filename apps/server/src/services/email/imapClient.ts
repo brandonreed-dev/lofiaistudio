@@ -22,6 +22,7 @@
 import { ImapFlow } from 'imapflow';
 import type { ImapFlowOptions } from 'imapflow';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { DEFAULT_IMAP_SSL_PORT, DEFAULT_IMAP_STARTTLS_PORT, hasOAuthToken, tlsOptionsFor } from './emailAuth.js';
 import type { ImapMailboxRef } from './imapFolders.js';
 
@@ -158,7 +159,11 @@ export function createImapSession(config: Partial<ImapAccountFields>, input: Bui
 
   return {
     connect: () => client.connect(),
-    list: async () => (await client.list()).map((mailbox) => ({ path: mailbox.path, specialUse: mailbox.specialUse })),
+    list: async () =>
+      (await client.list()).map((mailbox) => ({
+        path: mailbox.path,
+        ...defined('specialUse', mailbox.specialUse),
+      })),
     getMailboxLock: (path) => client.getMailboxLock(path),
     mailboxExists: () => (typeof client.mailbox === 'object' && client.mailbox ? client.mailbox.exists : 0),
     fetch: (range, options) => client.fetch(range, options as never) as unknown as AsyncIterable<ImapFetchedMessage>,

@@ -2,6 +2,7 @@ import React from 'react';
 import { useCollection, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { ReactFlowProvider, type Node, type Edge } from '@xyflow/react';
 import { ProjectEditorPanel } from './ProjectEditorPanel';
 
@@ -17,7 +18,7 @@ export function ProjectEditor({ project, onSelect }: { project: Project; onSelec
         label: n.data.label as string,
         x: Math.round(n.position.x),
         y: Math.round(n.position.y),
-        parentId: n.data.parentId as string | undefined,
+        ...defined('parentId', n.data.parentId as string | undefined),
         config: (n.data.config as Record<string, unknown>) ?? {},
       }));
       const projectEdges: ProjectEdge[] = _edges.map((e) => ({ id: e.id, from: e.source, to: e.target }));

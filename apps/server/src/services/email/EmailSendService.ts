@@ -142,7 +142,9 @@ class EmailSendService {
         sent++;
       } else {
         scheduled.status = 'failed';
-        scheduled.error = result.error;
+        // `error` is optional: keep the key absent when there is no message.
+        if (result.error === undefined) delete scheduled.error;
+        else scheduled.error = result.error;
       }
     }
 

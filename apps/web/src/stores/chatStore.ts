@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChatMessage, TextGenerationParams, ChatMemoryConfig, ToolCallInfo } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import {
   createStreamingSlice,
   addReactionToMessages,
@@ -167,7 +168,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     const template: TextTemplate = {
       id: crypto.randomUUID(),
       name,
-      description: description?.trim() || undefined,
+      ...defined('description', description?.trim() || undefined),
       createdAt: new Date().toISOString(),
       provider: modelState.selectedProvider.text,
       model: modelState.selectedModel.text,
@@ -206,7 +207,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       if (!messages) return state;
       const updatedMessages = addReactionToMessages(messages, messageId, emoji);
       persistMessageUpdate(sessionId, messageId, {
-        reactions: updatedMessages.find((m) => m.id === messageId)?.reactions,
+        ...defined('reactions', updatedMessages.find((m) => m.id === messageId)?.reactions),
       });
       return {
         sessions: { ...state.sessions, [sessionId]: updatedMessages },
@@ -219,7 +220,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       if (!messages) return state;
       const updatedMessages = removeReactionFromMessages(messages, messageId, emoji);
       persistMessageUpdate(sessionId, messageId, {
-        reactions: updatedMessages.find((m) => m.id === messageId)?.reactions,
+        ...defined('reactions', updatedMessages.find((m) => m.id === messageId)?.reactions),
       });
       return {
         sessions: { ...state.sessions, [sessionId]: updatedMessages },

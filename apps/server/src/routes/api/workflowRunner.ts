@@ -9,6 +9,7 @@ import type {
   WorkflowResult,
   WorkflowRun,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -118,7 +119,7 @@ export function createWorkflowServices(
       status: 'running',
       trigger,
       startedAt: now(),
-      input,
+      ...defined('input', input),
       output: {},
     };
     workflowRunRepository.add(run);
@@ -412,8 +413,8 @@ export function createWorkflowServices(
         status: 'completed',
         completedAt: now(),
         output,
-        toastMessages: toasts.length > 0 ? toasts : undefined,
-        costEstimate,
+        ...defined('toastMessages', toasts.length > 0 ? toasts : undefined),
+        ...defined('costEstimate', costEstimate),
       });
       addActivity({
         type: 'workflow.run.completed',
@@ -429,8 +430,8 @@ export function createWorkflowServices(
           status: 'completed',
           completedAt: now(),
           output,
-          toastMessages: toasts.length > 0 ? toasts : undefined,
-          costEstimate,
+          ...defined('toastMessages', toasts.length > 0 ? toasts : undefined),
+          ...defined('costEstimate', costEstimate),
         }
       );
     } catch (error) {

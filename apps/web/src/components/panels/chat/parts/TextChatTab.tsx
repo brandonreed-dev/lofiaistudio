@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react
 import { useCollection } from '@/lib/queries/collections';
 import { useModels } from '@/lib/queries/models';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { ChatMessage } from '../../../chat/ChatMessage';
 import { ChatInput } from '../../../chat/ChatInput';
 import { MessageSquare, FileText } from 'lucide-react';
@@ -105,7 +106,7 @@ export function TextChatTab() {
       role: 'user',
       content: input.trim(),
       timestamp: new Date(),
-      replyToId: replyToId || undefined,
+      ...defined('replyToId', replyToId || undefined),
     };
 
     addMessage(currentSessionId, userMessage);
@@ -119,12 +120,13 @@ export function TextChatTab() {
       role: 'assistant',
       content: '',
       timestamp: new Date(),
-      agentId: mentionedAgent?.id,
-      agentName: mentionedAgent?.name,
-      agentAvatarUrl: mentionedAgent?.avatarImageUrl,
-      agentColor: mentionedAgent
-        ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})`
-        : undefined,
+      ...defined('agentId', mentionedAgent?.id),
+      ...defined('agentName', mentionedAgent?.name),
+      ...defined('agentAvatarUrl', mentionedAgent?.avatarImageUrl),
+      ...defined(
+        'agentColor',
+        mentionedAgent ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})` : undefined,
+      ),
     };
     // The assistant reply is added as an *unpersisted* placeholder: the
     // finished content is saved once the stream completes (updateMessage).
@@ -141,11 +143,11 @@ export function TextChatTab() {
         modelId: selectedTextModel,
         // Route to the provider the user picked in the Parameters panel, so a
         // model id shared by two runtimes can't land on the wrong one.
-        provider: selectedProvider ?? undefined,
-        agentId: mentionedAgent?.id,
+        ...defined('provider', selectedProvider ?? undefined),
+        ...defined('agentId', mentionedAgent?.id),
         messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
         params: { ...parameters },
-        systemPrompt: systemPrompt || undefined,
+        ...defined('systemPrompt', systemPrompt || undefined),
         requestId: assistantMessage.id,
       },
       {

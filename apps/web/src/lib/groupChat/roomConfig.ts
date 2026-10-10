@@ -1,5 +1,6 @@
 import type { GroupChatAgentInfo, GroupChatMode, GroupChatRoom, GroupChatServerRequest } from '@lofiaistudio/shared';
 import { DEFAULT_MAX_ROUNDS, DEFAULT_MAX_TURNS, clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 
 /**
  * Pure Judge & Jury / round-robin room configuration helpers.
@@ -84,7 +85,7 @@ export function configForDraft(draft: RoomDraft): GroupChatRoomConfig {
   if (draft.mode !== 'judge-jury') return { mode: 'round-robin' };
   return {
     mode: 'judge-jury',
-    judgeAgentId: draft.judgeAgentId ?? undefined,
+    ...defined('judgeAgentId', draft.judgeAgentId ?? undefined),
     juryAgentIds: draft.juryAgentIds.filter((id) => id !== draft.judgeAgentId),
     maxRounds: clampMaxRounds(draft.maxRounds),
     maxTurns: clampMaxTurns(draft.maxTurns),

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Model3DGenerationParams } from '@lofiaistudio/shared';
-import { DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
+import type { Model3DGenerationParams, Patch } from '@lofiaistudio/shared';
+import { applyPatch, DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
   createGalleryDisplaySlice,
@@ -18,7 +18,7 @@ import {
  * outside the generator (e.g. opened from the Storage panel). The viewer keys
  * off `params.format`, so an unknown extension falls back to the glb default.
  */
-function formatFromFilename(name: string): Model3DGenerationParams['format'] {
+function formatFromFilename(name: string): NonNullable<Model3DGenerationParams['format']> {
   const ext = name.split('.').pop()?.toLowerCase();
   if (ext === 'gltf') return 'glb'; // model-viewer renders both; glb is closest
   if (ext === 'obj' || ext === 'ply' || ext === 'splat') return ext;
@@ -80,7 +80,7 @@ interface Model3DState
     SavedConfigsSlice<SavedModel3DConfig> {
   // Parameters
   params: Model3DGenerationParams;
-  setParams: (params: Partial<Model3DGenerationParams>) => void;
+  setParams: (params: Patch<Model3DGenerationParams>) => void;
 
   // Prompts
   prompt: string;
@@ -134,7 +134,7 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   params: { ...DEFAULT_3D_PARAMS },
   setParams: (newParams) =>
     set((state) => ({
-      params: { ...state.params, ...newParams },
+      params: applyPatch(state.params, newParams),
     })),
 
   // Prompts

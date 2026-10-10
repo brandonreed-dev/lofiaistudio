@@ -76,11 +76,7 @@ export function handleUserMgmtIntent(
         cost: 'Free',
         enabled: true,
         executionType,
-        endpoint: undefined,
         method: 'POST' as const,
-        workflowId: undefined,
-        runInputDefaults: undefined,
-        configSchema: undefined,
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;

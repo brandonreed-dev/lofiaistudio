@@ -137,7 +137,7 @@ export function createLogger(component: string): Logger {
  * request to `/api/auth/login` would otherwise be logged as `/login` in the message
  * while the serializer reported the full path.
  */
-function pathOf(req: { url?: string; originalUrl?: string }): string {
+function pathOf(req: { url?: string | undefined; originalUrl?: string | undefined }): string {
   return (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
 }
 

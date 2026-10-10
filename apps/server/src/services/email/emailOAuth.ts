@@ -14,7 +14,7 @@
  */
 
 import { randomUUID } from 'crypto';
-import { EMAIL_OAUTH_DEVICE_CODE_SUPPORT } from '@lofiaistudio/shared';
+import { applyPatch, defined, EMAIL_OAUTH_DEVICE_CODE_SUPPORT } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailOAuthDeviceCodeChallenge,
@@ -172,14 +172,16 @@ export function inspectAccessToken(accessToken: string | undefined): EmailTokenD
 
   const username = ['preferred_username', 'upn', 'unique_name', 'email'].find((key) => typeof claims[key] === 'string');
   const exp = typeof claims.exp === 'number' ? new Date(claims.exp * 1000).toISOString() : undefined;
+  const audience = typeof claims.aud === 'string' ? claims.aud : undefined;
+  const tenantId = typeof claims.tid === 'string' ? claims.tid : undefined;
 
   return {
     decodable: true,
-    audience: typeof claims.aud === 'string' ? claims.aud : undefined,
+    ...defined('audience', audience),
     scopes,
-    tenantId: typeof claims.tid === 'string' ? claims.tid : undefined,
-    username: username ? String(claims[username]) : undefined,
-    expiresAt: exp,
+    ...defined('tenantId', tenantId),
+    ...defined('username', username ? String(claims[username]) : undefined),
+    ...defined('expiresAt', exp),
   };
 }
 
@@ -254,9 +256,10 @@ function tokensFromPayload(payload: Record<string, unknown>): OAuthTokens {
     throw new EmailOAuthError('The sign-in service did not return an access token.', 'invalid_response');
   }
   const expiresIn = typeof payload.expires_in === 'number' ? payload.expires_in : 3600;
+  const refreshToken = typeof payload.refresh_token === 'string' ? payload.refresh_token : undefined;
   return {
     accessToken,
-    refreshToken: typeof payload.refresh_token === 'string' ? payload.refresh_token : undefined,
+    ...defined('refreshToken', refreshToken),
     expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
   };
 }
@@ -347,7 +350,7 @@ export class EmailOAuthService {
       return {
         status: 'complete',
         account: { email: session.email ?? '', expiresAt: session.tokens.expiresAt },
-        diagnostics: session.diagnostics,
+        ...defined('diagnostics', session.diagnostics),
       };
     }
     if (session.expiresAt < Date.now()) {
@@ -370,7 +373,11 @@ export class EmailOAuthService {
         // The device code is already spent, so the user has to start over after
         // fixing the app registration — but now they know exactly what to fix.
         this.sessions.delete(sessionId);
-        return { status: 'error', error: validation.error, diagnostics: validation.diagnostics };
+        return {
+          status: 'error',
+          ...defined('error', validation.error),
+          diagnostics: validation.diagnostics,
+        };
       }
 
       session.tokens = tokens;
@@ -407,23 +414,26 @@ export class EmailOAuthService {
     const session = this.sessions.get(sessionId);
     if (!session?.tokens) return account;
 
-    return {
+    const next: EmailAccountConfig = {
       ...account,
       authMethod: 'oauth2',
       oauthProvider: session.provider,
       oauthClientId: session.clientId,
       oauthTenant: session.tenant,
       oauthScopes: OAUTH_PROVIDERS[session.provider].scopes,
-      oauthAudience: session.diagnostics?.audience,
+      ...defined('oauthAudience', session.diagnostics?.audience),
       oauthAccessToken: session.tokens.accessToken,
-      oauthRefreshToken: session.tokens.refreshToken,
+      ...defined('oauthRefreshToken', session.tokens.refreshToken),
       oauthTokenExpiry: session.tokens.expiresAt,
-      // Modern Auth replaces password auth entirely.
-      imapPassword: undefined,
-      smtpPassword: undefined,
       status: 'connected',
-      lastError: undefined,
     };
+    // Modern Auth replaces password auth entirely, and a signed-in account has no
+    // error to show: drop those keys rather than leaving them `undefined`, which
+    // `exactOptionalPropertyTypes` treats as a different thing.
+    delete next.imapPassword;
+    delete next.smtpPassword;
+    delete next.lastError;
+    return next;
   }
 
   /** Forget an in-flight sign-in (after a successful save, or on cancel). */
@@ -479,23 +489,24 @@ export class EmailOAuthService {
     const validation = validateMailToken(tokens.accessToken, provider);
     if (!validation.ok) {
       return {
-        account: { ...account, status: 'needs_auth', lastError: validation.error },
+        account: applyPatch(account, { status: 'needs_auth', lastError: validation.error }),
         refreshed: false,
       };
     }
 
-    return {
-      account: {
-        ...account,
-        oauthAccessToken: tokens.accessToken,
-        oauthRefreshToken: tokens.refreshToken ?? account.oauthRefreshToken,
-        oauthTokenExpiry: tokens.expiresAt,
-        oauthAudience: validation.diagnostics.audience,
-        status: 'connected',
-        lastError: undefined,
-      },
-      refreshed: true,
+    const connected: EmailAccountConfig = {
+      ...account,
+      oauthAccessToken: tokens.accessToken,
+      ...defined('oauthRefreshToken', tokens.refreshToken ?? account.oauthRefreshToken),
+      oauthTokenExpiry: tokens.expiresAt,
+      ...defined('oauthAudience', validation.diagnostics.audience),
+      status: 'connected',
     };
+    // A connected account has nothing to report: drop the key rather than leaving
+    // `lastError: undefined` behind — `exactOptionalPropertyTypes` treats the two
+    // as different, and only the absent form means "no error".
+    delete connected.lastError;
+    return { account: connected, refreshed: true };
   }
 
   /** Test-only: forget every in-flight session. */

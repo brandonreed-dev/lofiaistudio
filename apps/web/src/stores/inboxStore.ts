@@ -19,6 +19,7 @@ import type {
   WritingStyle,
   EmailThreadTurn,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 type InboxMessageMap = Record<string, InboxMessage[]>;
@@ -263,7 +264,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       // A sync that returned errors must not masquerade as "+0 new, ~0 updated".
       const lastResult =
         result.errors.length > 0 ? result.errors[0] : `+${result.added} new, ~${result.updated} updated`;
-      set((state) => ({ syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, lastResult } } }));
+      set((state) => ({
+        syncStatus: { ...state.syncStatus, [accountId]: { syncing: false, ...defined('lastResult', lastResult) } },
+      }));
       await get().loadMessages();
       await get().loadSummary();
       await get().loadEmailAccounts();

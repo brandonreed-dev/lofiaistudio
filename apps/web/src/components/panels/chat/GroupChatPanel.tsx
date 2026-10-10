@@ -4,6 +4,7 @@ import { useGroupChatStore } from '@/stores';
 import { openGroupChatStream } from '@/lib/services/groupChatService';
 import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Gavel, Scale } from 'lucide-react';
 import type { GroupChatMessage } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { formatTime } from '@/lib/format';
 import {
   buildOrchestrationRequest,
@@ -149,7 +150,7 @@ export function GroupChatPanel() {
       colorA: a.colorA,
       colorB: a.colorB,
       avatar: a.avatar,
-      avatarImageUrl: a.avatarImageUrl,
+      ...defined('avatarImageUrl', a.avatarImageUrl),
       skillIds: a.skillIds,
       workflowIds: a.workflowIds,
       capabilities: a.capabilities,
@@ -183,9 +184,9 @@ export function GroupChatPanel() {
             totalRounds: turn.totalRounds,
             turnIndex: turn.turnIndex,
             totalAgents: turn.totalAgents,
-            maxTurns: config.mode === 'judge-jury' ? config.maxTurns : undefined,
-            decidedAgentName: decision?.agentName ?? undefined,
-            decisionReason: decision?.reason,
+            ...defined('maxTurns', config.mode === 'judge-jury' ? config.maxTurns : undefined),
+            ...defined('decidedAgentName', decision?.agentName ?? undefined),
+            ...defined('decisionReason', decision?.reason),
           }),
         );
         // The placeholder reuses the server-minted message id so tokens
@@ -198,8 +199,8 @@ export function GroupChatPanel() {
           role: 'assistant',
           agentId: turn.agentId,
           agentName: turn.agentName,
-          agentColor: agent ? `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})` : undefined,
-          agentAvatarUrl: agent?.avatarImageUrl,
+          ...defined('agentColor', agent ? `linear-gradient(135deg, ${agent.colorA}, ${agent.colorB})` : undefined),
+          ...defined('agentAvatarUrl', agent?.avatarImageUrl),
           content: '',
           timestamp: new Date(),
         });

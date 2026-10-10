@@ -1,4 +1,5 @@
 import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { openStudioSocket } from '@/lib/services/ws';
 
@@ -216,7 +217,7 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
     },
 
     onError: callbacks.onError,
-    onClose: callbacks.onClose,
+    ...defined('onClose', callbacks.onClose),
   });
 
   return handle.dispose;

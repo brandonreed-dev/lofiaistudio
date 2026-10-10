@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { Agent } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { GroupChatAgentInfo, GroupChatMessage, GroupChatMode, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
@@ -51,12 +52,13 @@ export class GroupChatOrchestrator {
   private readonly contextWindowSize: number;
 
   private readonly mode: GroupChatMode;
-  private readonly judgeAgentId?: string;
-  private readonly juryAgentIds?: string[];
+  /** Always present as a key; the value is set by the constructor's optional inputs. */
+  private readonly judgeAgentId: string | undefined;
+  private readonly juryAgentIds: string[] | undefined;
   private readonly maxRounds: number;
   private readonly maxTurns: number;
   /** Aborted by the WS router when the client disconnects / hits Stop. */
-  private readonly signal?: AbortSignal;
+  private readonly signal: AbortSignal | undefined;
 
   private messages: GroupChatMessage[];
 
@@ -451,7 +453,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           status: 'active',
           project: agent.project ?? '',
           avatar: agent.avatar,
-          avatarImageUrl: agent.avatarImageUrl,
+          ...defined('avatarImageUrl', agent.avatarImageUrl),
           colorA: agent.colorA,
           colorB: agent.colorB,
           skillIds: agent.skillIds,

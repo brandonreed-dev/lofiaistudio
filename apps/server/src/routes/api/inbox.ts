@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { oauthProviderForEmailProvider } from '@lofiaistudio/shared';
+import { defined, oauthProviderForEmailProvider } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailClassification,
@@ -77,21 +77,24 @@ function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountC
     imapPort: (config.imapPort as number) || 993,
     imapSecurity: (config.imapSecurity as EmailAccountConfig['imapSecurity']) || 'ssl',
     imapUsername: (config.imapUsername as string) || (config.email as string) || '',
-    imapPassword: usesOAuth ? undefined : text(config.imapPassword),
+    ...defined('imapPassword', usesOAuth ? undefined : text(config.imapPassword)),
     allowInvalidCert: config.allowInvalidCert === true,
     smtpHost: (config.smtpHost as string) || '',
     smtpPort: (config.smtpPort as number) || 587,
     smtpSecurity: (config.smtpSecurity as EmailAccountConfig['smtpSecurity']) || 'starttls',
     smtpUsername: (config.smtpUsername as string) || (config.email as string) || '',
-    smtpPassword: usesOAuth ? undefined : text(config.smtpPassword),
+    ...defined('smtpPassword', usesOAuth ? undefined : text(config.smtpPassword)),
     authMethod,
-    oauthProvider: usesOAuth ? (supportedOAuthProvider ?? undefined) : undefined,
-    oauthClientId: usesOAuth ? text(config.oauthClientId) : undefined,
-    oauthTenant: usesOAuth ? (config.oauthTenant as EmailAccountConfig['oauthTenant']) : undefined,
-    oauthScopes: usesOAuth && Array.isArray(config.oauthScopes) ? (config.oauthScopes as string[]) : undefined,
-    oauthAccessToken: usesOAuth ? oauthAccessToken : undefined,
-    oauthRefreshToken: usesOAuth ? text(config.oauthRefreshToken) : undefined,
-    oauthTokenExpiry: usesOAuth ? text(config.oauthTokenExpiry) : undefined,
+    ...defined('oauthProvider', usesOAuth && supportedOAuthProvider ? supportedOAuthProvider : undefined),
+    ...defined('oauthClientId', usesOAuth ? text(config.oauthClientId) : undefined),
+    ...defined('oauthTenant', usesOAuth ? (config.oauthTenant as EmailAccountConfig['oauthTenant']) : undefined),
+    ...defined(
+      'oauthScopes',
+      usesOAuth && Array.isArray(config.oauthScopes) ? (config.oauthScopes as string[]) : undefined,
+    ),
+    ...defined('oauthAccessToken', usesOAuth ? oauthAccessToken : undefined),
+    ...defined('oauthRefreshToken', usesOAuth ? text(config.oauthRefreshToken) : undefined),
+    ...defined('oauthTokenExpiry', usesOAuth ? text(config.oauthTokenExpiry) : undefined),
     syncEnabled: config.syncEnabled !== false,
     syncIntervalMinutes: (config.syncIntervalMinutes as number) || 5,
     status: 'disconnected' as const,
@@ -111,15 +114,15 @@ function reconcileAuthMethod(account: EmailAccountConfig): EmailAccountConfig {
 
   const supportedOAuthProvider = oauthProviderForEmailProvider(account.provider);
   if (!supportedOAuthProvider) {
-    return {
-      ...account,
-      authMethod: 'password',
-      oauthProvider: undefined,
-      oauthScopes: undefined,
-      oauthAccessToken: undefined,
-      oauthRefreshToken: undefined,
-      oauthTokenExpiry: undefined,
-    };
+    const downgraded: EmailAccountConfig = { ...account, authMethod: 'password' };
+    // Drop the orphaned token fields entirely: `undefined` would leave the keys
+    // present, which `exactOptionalPropertyTypes` treats as a different thing.
+    delete downgraded.oauthProvider;
+    delete downgraded.oauthScopes;
+    delete downgraded.oauthAccessToken;
+    delete downgraded.oauthRefreshToken;
+    delete downgraded.oauthTokenExpiry;
+    return downgraded;
   }
 
   // Trust the policy over the client for the provider id itself.
@@ -238,9 +241,10 @@ export function createInboxRouter(): Router {
         folder,
         // Remember the mailbox the message now lives in, so the next star or
         // move addresses it instead of the folder it came from.
-        providerFolder: outcome.applied
-          ? (outcome.destinationPath ?? existing.providerFolder)
-          : existing.providerFolder,
+        ...defined(
+          'providerFolder',
+          outcome.applied ? (outcome.destinationPath ?? existing.providerFolder) : existing.providerFolder,
+        ),
         updatedAt: now(),
       });
       respond(res, { ...(updated ?? existing), mailbox: outcome });
@@ -409,7 +413,7 @@ export function createInboxRouter(): Router {
       const challenge = await emailOAuthService.startDeviceCode({
         provider: req.params.provider as EmailOAuthProviderId,
         clientId: body.clientId ?? '',
-        tenant: body.tenant as EmailOAuthTenant | undefined,
+        ...defined('tenant', body.tenant as EmailOAuthTenant | undefined),
       });
       respond(res, challenge);
     } catch (error) {
@@ -444,11 +448,11 @@ export function createInboxRouter(): Router {
     try {
       const account = emailSyncService.getEmailAccount(req.params.id);
       if (!account) return fail(res, 'Account not found', 404);
-      const { account: refreshed, refreshed: didRefresh } = await emailOAuthService.ensureFreshToken({
-        ...account,
-        oauthAccessToken: undefined,
-        oauthTokenExpiry: undefined,
-      });
+      // Force a refresh by presenting the account with no cached token.
+      const stale: EmailAccountConfig = { ...account };
+      delete stale.oauthAccessToken;
+      delete stale.oauthTokenExpiry;
+      const { account: refreshed, refreshed: didRefresh } = await emailOAuthService.ensureFreshToken(stale);
       if (didRefresh) emailSyncService.saveEmailAccount(refreshed);
       respond(res, { refreshed: didRefresh, expiresAt: refreshed.oauthTokenExpiry, error: refreshed.lastError });
     } catch (error) {

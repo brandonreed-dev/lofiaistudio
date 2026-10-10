@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { Node, Edge } from '@xyflow/react';
 import type { Project, ProjectNodeType } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Layers, Save } from 'lucide-react';
 import { NodeConfigEditor } from './NodeConfigEditors';
@@ -81,8 +82,8 @@ export function ProjectInspectorPanel({
 
   const renderConfigFields = () => (
     <NodeConfigEditor
-      nodeType={nodeType}
-      nodeConfig={nodeConfig}
+      {...defined('nodeType', nodeType)}
+      {...defined('nodeConfig', nodeConfig)}
       updateConfig={updateConfig}
       removeConfigKey={removeConfigKey}
       selectedNode={selectedNode}

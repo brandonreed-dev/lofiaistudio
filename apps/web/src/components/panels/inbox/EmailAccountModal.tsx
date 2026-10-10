@@ -8,6 +8,7 @@ import type {
   EmailProviderId,
   EmailSignInMethod,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { OAuthSignInSection } from './OAuthSignInSection';
 
@@ -154,13 +155,19 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
     authMethod: authMode,
     // Taken from the selected option, which only exists when the provider has an
     // OAuth path — an account can never be stored as `oauth2` without a provider.
-    oauthProvider: usesOAuth ? selectedOption.oauthProvider : undefined,
-    oauthClientId: usesOAuth ? oauthClientId.trim() || undefined : undefined,
-    oauthTenant: usesOAuth ? oauthTenant : undefined,
-    // Modern Auth replaces passwords; never send empty password fields along.
-    imapPassword: usesOAuth ? undefined : config.imapPassword,
-    smtpPassword: usesOAuth ? undefined : config.smtpPassword,
+    ...defined('oauthProvider', usesOAuth ? selectedOption.oauthProvider : undefined),
+    ...defined('oauthClientId', usesOAuth ? oauthClientId.trim() || undefined : undefined),
+    ...defined('oauthTenant', usesOAuth ? oauthTenant : undefined),
   };
+
+  // Modern Auth replaces passwords, so never send password fields along for an
+  // OAuth account: the keys are dropped rather than set to `undefined`, which
+  // `exactOptionalPropertyTypes` rules out (and which the spread above would
+  // otherwise keep as empty strings).
+  if (usesOAuth) {
+    delete outgoingConfig.imapPassword;
+    delete outgoingConfig.smtpPassword;
+  }
 
   const clearSignIn = () => {
     setOauthSessionId(undefined);
@@ -358,7 +365,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
               provider={selectedOption.oauthProvider}
               clientId={oauthClientId}
               tenant={oauthTenant}
-              signedInEmail={oauthSignedInEmail}
+              {...defined('signedInEmail', oauthSignedInEmail)}
               onClientIdChange={setOauthClientId}
               onTenantChange={setOauthTenant}
               onSignedIn={({ sessionId, email }) => {

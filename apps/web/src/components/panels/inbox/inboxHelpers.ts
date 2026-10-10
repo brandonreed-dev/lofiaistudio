@@ -1,6 +1,7 @@
 import { Archive, FileText, Inbox, Mail, MessageSquare, Rss, Send, Star, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { EmailAccountConfig, InboxFolder, InboxMessage, InboxSummary } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 
 /**
  * Pure derivation helpers for the Inbox panel.
@@ -156,7 +157,7 @@ export function accountStatusMeta(
       dotColor: STATUS_COLORS.ok,
       tone: 'ok',
       title: account.lastSyncAt ? `Last sync ${new Date(account.lastSyncAt).toLocaleString()}` : 'Connected',
-      detail: status?.lastResult,
+      ...defined('detail', status?.lastResult),
     };
   }
 

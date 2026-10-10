@@ -26,7 +26,9 @@ export function ConversationSearch({ onClose, onNavigate, currentSessionId }: Co
         // Server contract: `sessionId` narrows the search to one session.
         setResults(
           await searchChatMessages(q, {
-            sessionId: scope === 'current' ? currentSessionId : null,
+            // `null` is the contract's "no scope" value; `undefined` would not be
+            // assignable to `sessionId?: string | null` under the strict flag.
+            sessionId: scope === 'current' ? (currentSessionId ?? null) : null,
             limit: 50,
           }),
         );

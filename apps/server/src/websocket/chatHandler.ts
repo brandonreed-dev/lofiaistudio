@@ -3,6 +3,7 @@ import { OllamaAdapter } from '../adapters/ollama.js';
 import type { ChatCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type { ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { agentRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
@@ -82,7 +83,7 @@ export async function handleChatMessage(
         params,
         skills,
         workflows,
-        agent,
+        ...defined('agent', agent),
         apiBaseUrl,
         onToken: sendToken,
       });

@@ -155,8 +155,11 @@ describe('ModelDownloadManager.searchCatalog', () => {
     expect(files[1]).toMatchObject({
       fileName: 'encoder_model.onnx',
       size: 30_000_000,
-      quantization: undefined,
     });
+    // Audio repos carry no quantization label, so the key is absent rather than
+    // present-and-undefined — which is what `exactOptionalPropertyTypes` requires.
+    // The serialized payload is unchanged either way.
+    expect(files[1]?.quantization).toBeUndefined();
   });
 
   it('includes voice packs for voice-capable TTS repos', async () => {

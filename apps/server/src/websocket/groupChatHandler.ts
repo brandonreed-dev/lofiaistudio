@@ -2,6 +2,7 @@ import { WebSocket } from 'ws';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import { GroupChatOrchestrator } from '../groupChatOrchestrator.js';
 import type { GroupChatServerRequest } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('group-chat');
@@ -35,11 +36,11 @@ export async function handleGroupChatMessage(
     systemPrompt: payload.systemPrompt,
     contextWindowSize: 40,
     mode,
-    judgeAgentId: payload.judgeAgentId,
-    juryAgentIds: payload.juryAgentIds,
-    maxRounds: payload.maxRounds,
-    maxTurns: payload.maxTurns,
-    signal: options.signal,
+    ...defined('judgeAgentId', payload.judgeAgentId),
+    ...defined('juryAgentIds', payload.juryAgentIds),
+    ...defined('maxRounds', payload.maxRounds),
+    ...defined('maxTurns', payload.maxTurns),
+    ...defined('signal', options.signal),
   });
 
   try {

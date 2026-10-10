@@ -15,7 +15,7 @@ import type {
   Workflow,
   WorkflowRun,
 } from '@lofiaistudio/shared';
-import { crudCreateSchema, crudUpdateSchema, formatIssues } from '@lofiaistudio/shared';
+import { crudCreateSchema, crudUpdateSchema, defined, formatIssues } from '@lofiaistudio/shared';
 import type { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
@@ -103,8 +103,8 @@ export function createApiRouteHelpers(router: Router) {
       title: event.title,
       message: event.message,
       tone: event.tone,
-      entityType: event.entityType,
-      entityId: event.entityId,
+      ...defined('entityType', event.entityType),
+      ...defined('entityId', event.entityId),
     };
     activityRepository.add(activity);
     return activity;
@@ -197,7 +197,7 @@ export function createApiRouteHelpers(router: Router) {
         message: `${req.params.id} was deleted.`,
         tone: 'amber',
         entityType: collection,
-        entityId: req.params.id,
+        ...defined('entityId', req.params.id),
       });
       respond(res, true);
     });

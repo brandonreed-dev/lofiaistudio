@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { applyPatch, defined } from '@lofiaistudio/shared';
 import { generateModel3D } from '@/lib/services/model3dService';
 import { ApiError } from '@/lib/api';
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
@@ -33,18 +34,18 @@ export function useModel3DGeneration() {
         modelId: selectedModelId,
         prompt,
         negativePrompt: negativePrompt || null,
-        params: { ...params, workflowId: selectedWorkflowId || undefined },
+        params: applyPatch(params, { workflowId: selectedWorkflowId || undefined }),
         referenceImage: mode === 'image-to-3d' ? referenceImage : null,
       });
       const newModels: GeneratedModel3D[] = result.modelFiles.map((url, index) => ({
         id: crypto.randomUUID(),
         url,
         prompt,
-        negativePrompt: negativePrompt || undefined,
+        ...defined('negativePrompt', negativePrompt || undefined),
         params: { ...params },
         modelId: selectedModelId,
         timestamp: new Date(),
-        seed: result.seeds[index],
+        ...defined('seed', result.seeds[index]),
       }));
       addModels(newModels);
       setSelectedModel(newModels[0] ?? null);

@@ -7,6 +7,7 @@
  * the message over IMAP, parses it and returns the one attachment.
  */
 
+import { defined } from '@lofiaistudio/shared';
 import { getAuthToken } from './authToken';
 
 /** URL of one attachment of a stored message. */
@@ -41,7 +42,7 @@ export async function downloadAttachment(
   try {
     const token = getAuthToken();
     const response = await fetch(attachmentUrl(messageId, index), {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      ...defined('headers', token ? { Authorization: `Bearer ${token}` } : undefined),
     });
 
     if (!response.ok) {

@@ -18,6 +18,7 @@ import type {
   TextGenerationParams,
   VideoGenerationParams,
 } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
 import type {
   SttAdapter,
@@ -398,16 +399,16 @@ async function runAudio(
     if (cloud && supported) {
       if (speech) {
         const result = await cloud.synthesize!(request.model, String(audio.text ?? ''), {
-          speed: audio.speed,
-          pitch: audio.pitch,
-          outputFormat: audio.outputFormat,
-          voice: audio.voice,
+          ...defined('speed', audio.speed),
+          ...defined('pitch', audio.pitch),
+          ...defined('outputFormat', audio.outputFormat),
+          ...defined('voice', audio.voice),
         });
         return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), data: result.audioData }]);
       }
       const result = await cloud.transcribe!(request.model, String(audio.file ?? ''), {
-        language: audio.language,
-        translate: audio.translate,
+        ...defined('language', audio.language),
+        ...defined('translate', audio.translate),
       });
       return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text: result.text }]);
     }
@@ -420,9 +421,9 @@ async function runAudio(
     if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
 
     const audioFile = await match.adapter.synthesize(match.model.id, String(audio.text ?? ''), {
-      speed: audio.speed,
-      pitch: audio.pitch,
-      outputFormat: (audio.outputFormat ?? 'wav') as AudioParams['outputFormat'],
+      ...defined('speed', audio.speed),
+      ...defined('pitch', audio.pitch),
+      ...defined('outputFormat', (audio.outputFormat ?? 'wav') as AudioParams['outputFormat']),
     });
     return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), audioFile }]);
   }
@@ -432,8 +433,8 @@ async function runAudio(
   if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
 
   const text = await match.adapter.transcribe(match.model.id, String(audio.file ?? ''), {
-    language: audio.language,
-    translate: audio.translate,
+    ...defined('language', audio.language),
+    ...defined('translate', audio.translate),
   });
   return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text }]);
 }
@@ -448,7 +449,7 @@ export async function runStudioAudioTranscription(
     {
       model: request.model,
       input: '',
-      runtime: request.runtime,
+      ...defined('runtime', request.runtime),
       // The audio request's `runtime` doubles as the provider choice (it is validated
       // as any provider id), which is what makes the cloud opt-in work here.
       provider: request.runtime ?? 'local',
@@ -457,8 +458,12 @@ export async function runStudioAudioTranscription(
         localai: {
           modality: 'audio' as const,
           operation: 'transcription' as const,
-          runtime: request.runtime,
-          audio: { file: request.file, language: request.language, translate: request.translate },
+          ...defined('runtime', request.runtime),
+          audio: {
+            file: request.file,
+            ...defined('language', request.language),
+            ...defined('translate', request.translate),
+          },
         },
       },
     },
@@ -479,7 +484,7 @@ export async function runStudioAudioSpeech(
     {
       model: request.model,
       input: '',
-      runtime: request.runtime,
+      ...defined('runtime', request.runtime),
       // See the transcription wrapper: `runtime` is the provider choice here.
       provider: request.runtime ?? 'local',
       modality: 'audio',
@@ -487,12 +492,12 @@ export async function runStudioAudioSpeech(
         localai: {
           modality: 'audio' as const,
           operation: 'speech' as const,
-          runtime: request.runtime,
+          ...defined('runtime', request.runtime),
           audio: {
             text: request.input,
-            speed: request.speed,
-            pitch: request.pitch,
-            outputFormat: request.responseFormat,
+            ...defined('speed', request.speed),
+            ...defined('pitch', request.pitch),
+            ...defined('outputFormat', request.responseFormat),
           },
         },
       },

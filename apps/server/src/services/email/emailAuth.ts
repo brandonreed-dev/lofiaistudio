@@ -8,7 +8,7 @@
  * the rules are unit-testable without touching a socket (see `emailAuth.test.ts`).
  */
 
-import { emailAuthGuidance } from '@lofiaistudio/shared';
+import { defined, emailAuthGuidance } from '@lofiaistudio/shared';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
 
 export const DEFAULT_IMAP_SSL_PORT = 993;
@@ -176,7 +176,7 @@ export function normalizeEmailError(raw: string | undefined | null, provider?: s
         code: 'imap-login-disabled',
         message:
           'The mail server refuses password logins (it advertises LOGINDISABLED), which is how providers retire basic authentication. Connect this account with the OAuth sign-in instead of a password.',
-        helpUrl: guidance.helpUrl,
+        ...defined('helpUrl', guidance.helpUrl),
       };
     case 'modern-auth-required':
       return {
@@ -184,7 +184,7 @@ export function normalizeEmailError(raw: string | undefined | null, provider?: s
         message: guidance.requiresOAuth
           ? guidance.summary
           : `${guidance.summary}${guidance.supportsAppPassword ? ' If you already use an app password, double-check it was copied without spaces.' : ''}`,
-        helpUrl: guidance.helpUrl,
+        ...defined('helpUrl', guidance.helpUrl),
       };
     case 'tls-certificate':
       return {

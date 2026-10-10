@@ -1,4 +1,5 @@
 import type { AudioModel, Model, Modality, RuntimeStatus } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter } from './base.js';
 import { createLogger } from '../services/logger.js';
 
@@ -179,8 +180,8 @@ export abstract class Qwen3AudioAdapterBase extends BaseRuntimeAdapter {
       status: 'loaded',
       runtime: this.type,
       languages: model.languages ?? this.config.defaultLanguages,
-      sampleRate: model.sampleRate,
-      metadata: model.metadata,
+      ...defined('sampleRate', model.sampleRate),
+      ...defined('metadata', model.metadata),
     };
   }
 }
