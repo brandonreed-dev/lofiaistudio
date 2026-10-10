@@ -27,20 +27,23 @@ export default defineConfig({
     // were never met, so `test:coverage` failed on every run.
     //
     // Setting them to the baseline makes the gate real: it passes now, and any
-    // regression below it fails. 70/60/70/70 is still the goal.
+    // regression below it fails.
     //
-    // Batch 1 of the coverage track took VoiceOutput.tsx, ChatFolderManager.tsx,
-    // TextTemplateSaveDialog.tsx, AgentPicker.tsx and RoomModeToggle.tsx from 0%
-    // to 100%. Batch 2 finished the group-chat dialogs (CreateRoomDialog.tsx,
-    // RoomSettingsDialog.tsx) and TextTemplatesTab.tsx, taking that whole
-    // directory to 100/95/100/100. Batch 3 added TextPanel.tsx (100/93/100/100)
-    // and TextHistoryTab.tsx (96/92/88/96), lifting the surface to
-    // 60.56/49.8/53.57/62.51 (floored below).
-    // The remaining gap is still dominated by whole files with no tests:
-    // GroupChatPanel.tsx and TextParamsPanel.tsx are at 0% (plus the barrel
-    // index.ts and the types-only types.ts, which are not worth chasing), and
-    // ChatInput.tsx (34%), ChatMessage.tsx (33%), VoiceInput.tsx (24%),
-    // chatService.ts (42%) and chatStore.ts (59%) are partial.
+    // The original 70/60/70/70 target has since been reached on three of the
+    // four metrics — statements 71.26, branches 63.53, lines 71.47, with
+    // functions at 68.04 the one still short. That came from four batches:
+    //
+    //   1. VoiceOutput, ChatFolderManager, TextTemplateSaveDialog, AgentPicker,
+    //      RoomModeToggle                          0% -> 100%
+    //   2. CreateRoomDialog, RoomSettingsDialog, TextTemplatesTab (finishing the
+    //      whole parts/groupChat directory)        0% -> 100/95/100/100
+    //   3. TextPanel, TextHistoryTab               0% -> 100/93/100/100, 96/92/88/96
+    //   4. TextParamsPanel                         0% -> 98/88/99/99
+    //
+    // What is left is one file with no tests at all — GroupChatPanel.tsx (0%) —
+    // plus the barrel index.ts and the types-only types.ts (not worth chasing),
+    // and the partial ChatInput.tsx (34%), ChatMessage.tsx (33%),
+    // VoiceInput.tsx (24%), chatService.ts (42%) and chatStore.ts (59%).
     // Raise these as those tests land.
     coverage: {
       provider: 'v8',
@@ -53,10 +56,10 @@ export default defineConfig({
         'src/lib/services/groupChatService.ts',
       ],
       thresholds: {
-        statements: 60,
-        branches: 49,
-        functions: 53,
-        lines: 62,
+        statements: 71,
+        branches: 63,
+        functions: 68,
+        lines: 71,
       },
     },
   },
