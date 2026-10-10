@@ -34,9 +34,17 @@ interface N8nConnectionEntry {
   index: number;
 }
 
+/**
+ * `connections[sourceName][outputType]` is a list of *outputs*, and each output is
+ * a list of connections — so it is two levels of array, not one. The previous
+ * annotation had it one level deep, which did not match the loop below (or a real
+ * n8n export) and would have rejected genuine input.
+ */
+type N8nConnections = Record<string, N8nConnectionEntry[][]>;
+
 interface N8nWorkflow {
   nodes: N8nNode[];
-  connections?: Record<string, Record<string, N8nConnectionEntry[]>>;
+  connections?: Record<string, N8nConnections>;
 }
 
 // ─── ComfyUI class_type → WorkflowNodeType mapping ──────────────────────────

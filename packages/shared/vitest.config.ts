@@ -7,20 +7,30 @@ export default defineConfig({
   test: {
     include: ['src/**/*.{test,spec}.ts'],
     environment: 'node',
-    // Regression ratchet at the measured baseline (38.3% statements / 26.9%
-    // branches / 46.4% functions / 40.2% lines) — see the note in
+    // Regression ratchet at the measured baseline (79.8% statements / 60.7%
+    // branches / 73.9% functions / 82.6% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
-    // The shared package is deliberately broad (`src/**`), so this number is low:
-    // `converters.ts`, `seed.ts`, `schemas/` and `skillHttp.ts` carry no tests.
+    //
+    // This was 38.3 / 26.9 / 46.4 / 40.2 until the four untested files were
+    // covered: `converters.ts` (380 lines of ComfyUI/n8n import logic, at 0%),
+    // `skillHttp.ts`, `defined.ts` and `seed.ts`. `converters.ts` is two thirds of
+    // the package, so it and `schemas/` are pinned separately rather than being
+    // averaged into the global number.
+    //
+    // What is left uncovered is deliberate: `types/**` is type-only (no runtime
+    // code), `skillHttp.ts` line 38 is an unreachable guard, and the `index.ts`
+    // barrels are re-export shims.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
       thresholds: {
-        statements: 38,
-        branches: 26,
-        functions: 46,
-        lines: 40,
+        'src/converters.ts': { statements: 97, branches: 85, functions: 100, lines: 100 },
+        'src/schemas/**': { statements: 100, branches: 75, functions: 100, lines: 100 },
+        statements: 79,
+        branches: 60,
+        functions: 73,
+        lines: 82,
       },
     },
   },
