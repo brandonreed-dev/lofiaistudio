@@ -5,6 +5,7 @@ import type { Webhook } from '@lofiaistudio/shared';
 import { Clock, Globe, Plus } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { generateToken } from './workflowHelpers';
+import { api } from '@/lib/api';
 
 interface ScheduleTask {
   id: string;
@@ -29,15 +30,12 @@ export function TriggersView() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const [whRes, tasksRes] = await Promise.all([fetch('/api/webhooks'), fetch('/api/tasks')]);
-      if (whRes.ok) {
-        const whData = await whRes.json();
-        setWebhooks(whData.data ?? []);
-      }
-      if (tasksRes.ok) {
-        const tData = await tasksRes.json();
-        setTasks(tData.data ?? []);
-      }
+      const [webhookList, taskList] = await Promise.all([
+        api<Webhook[]>('/api/webhooks'),
+        api<ScheduleTask[]>('/api/tasks'),
+      ]);
+      setWebhooks(webhookList);
+      setTasks(taskList);
     } catch {
       /* ignore */
     }
@@ -52,11 +50,7 @@ export function TriggersView() {
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
-        const res = await fetch('/api/tasks');
-        if (res.ok) {
-          const d = await res.json();
-          setTasks(d.data ?? []);
-        }
+        setTasks(await api<ScheduleTask[]>('/api/tasks'));
       } catch {
         /* ignore */
       }
@@ -67,9 +61,8 @@ export function TriggersView() {
   const createWebhook = useCallback(async () => {
     if (!formName || !formWorkflowId) return;
     try {
-      const res = await fetch('/api/webhooks', {
+      await api('/api/webhooks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: formName,
           workflowId: formWorkflowId,
@@ -77,15 +70,11 @@ export function TriggersView() {
           enabled: true,
         }),
       });
-      if (res.ok) {
-        pushToast(`Webhook "${formName}" created`);
-        setShowForm(false);
-        setFormName('');
-        setFormWorkflowId('');
-        fetchAll();
-      } else {
-        pushToast('Failed to create webhook');
-      }
+      pushToast(`Webhook "${formName}" created`);
+      setShowForm(false);
+      setFormName('');
+      setFormWorkflowId('');
+      fetchAll();
     } catch {
       pushToast('Failed to create webhook');
     }
@@ -93,14 +82,11 @@ export function TriggersView() {
 
   const toggleWebhook = useCallback(async (wh: Webhook) => {
     try {
-      const res = await fetch(`/api/webhooks/${wh.id}`, {
+      await api(`/api/webhooks/${wh.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...wh, enabled: !wh.enabled }),
       });
-      if (res.ok) {
-        setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
-      }
+      setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
     } catch {
       /* ignore */
     }
@@ -109,11 +95,9 @@ export function TriggersView() {
   const deleteWebhook = useCallback(
     async (id: string) => {
       try {
-        const res = await fetch(`/api/webhooks/${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          setWebhooks((prev) => prev.filter((w) => w.id !== id));
-          pushToast('Webhook deleted');
-        }
+        await api(`/api/webhooks/${id}`, { method: 'DELETE' });
+        setWebhooks((prev) => prev.filter((w) => w.id !== id));
+        pushToast('Webhook deleted');
       } catch {
         /* ignore */
       }

@@ -186,6 +186,8 @@ export function StoragePanel() {
       const url = getFileUrl(file);
       if (!url) return;
       try {
+        // A raw `fetch`, not `lib/api`: this pulls the file's *bytes* to build a
+        // download blob, so `api()`'s `response.json()` unwrapping is wrong here.
         const response = await fetch(url);
         const blob = await response.blob();
         const blobUrl = URL.createObjectURL(blob);

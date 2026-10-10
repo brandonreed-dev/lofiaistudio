@@ -195,6 +195,11 @@ export function SettingsPanel() {
         runtime === 'unsloth' && runtimes.unslothApiKey
           ? { Authorization: `Bearer ${runtimes.unslothApiKey}` }
           : undefined;
+      // Deliberately a raw `fetch`, not `lib/api`: `target` is a runtime URL the
+      // user typed, which is frequently a different origin (Ollama on another box,
+      // a hosted endpoint). `api()` would attach this app's session and launch
+      // tokens to it — a credential leak to a third party. The only header sent is
+      // the runtime's own bearer key, and only for Unsloth.
       const res = await fetch(target, {
         method: 'GET',
         ...defined('headers', headers),

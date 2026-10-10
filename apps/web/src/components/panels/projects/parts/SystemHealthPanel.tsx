@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
 import { Activity } from 'lucide-react';
+import { api } from '@/lib/api';
 
 // ─── System Health Panel ────────────────────────────────────────────────────────
 
@@ -36,11 +37,7 @@ export function SystemHealthPanel() {
   const fetchStatus = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/runtimes');
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setRuntimes(json.data as RuntimeStatus[]);
-      }
+      setRuntimes(await api<RuntimeStatus[]>('/api/runtimes'));
     } catch {
       // ignore
     }

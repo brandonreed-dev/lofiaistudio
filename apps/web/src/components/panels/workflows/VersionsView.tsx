@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { WorkflowVersion } from '@lofiaistudio/shared';
 import { Clock, Plus, Save } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { api } from '@/lib/api';
 
 /** Version-history view for a single workflow: list, snapshot, restore. */
 export function VersionsView({ workflowId }: { workflowId: string }) {
@@ -15,11 +16,7 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
 
   const fetchVersions = useCallback(async () => {
     try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions`);
-      if (res.ok) {
-        const data = await res.json();
-        setVersions(data.data ?? []);
-      }
+      setVersions(await api<WorkflowVersion[]>(`/api/workflows/${workflowId}/versions`));
     } catch {
       /* ignore */
     }
@@ -35,19 +32,14 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
     if (saving) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/workflows/${workflowId}/versions`, {
+      await api(`/api/workflows/${workflowId}/versions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: message || undefined }),
       });
-      if (res.ok) {
-        pushToast('Version snapshot saved');
-        setShowSnapshotForm(false);
-        setMessage('');
-        fetchVersions();
-      } else {
-        pushToast('Failed to create snapshot');
-      }
+      pushToast('Version snapshot saved');
+      setShowSnapshotForm(false);
+      setMessage('');
+      fetchVersions();
     } catch {
       pushToast('Failed to create snapshot');
     }
@@ -57,14 +49,8 @@ export function VersionsView({ workflowId }: { workflowId: string }) {
   const restore = useCallback(
     async (versionId: string, versionNumber: number) => {
       try {
-        const res = await fetch(`/api/workflows/${workflowId}/versions/${versionId}/restore`, {
-          method: 'POST',
-        });
-        if (res.ok) {
-          pushToast(`Restored to v${versionNumber}`);
-        } else {
-          pushToast('Failed to restore version');
-        }
+        await api(`/api/workflows/${workflowId}/versions/${versionId}/restore`, { method: 'POST' });
+        pushToast(`Restored to v${versionNumber}`);
       } catch {
         pushToast('Failed to restore version');
       }

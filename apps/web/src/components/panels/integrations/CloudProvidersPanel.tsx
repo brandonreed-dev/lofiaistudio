@@ -4,6 +4,7 @@ import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { KeyRound, CheckCircle, XCircle, RefreshCw, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { ApiError, api } from '@/lib/api';
 
 export function CloudProvidersPanel() {
   const { openDrawer, pushToast } = useOrchestrationStore();
@@ -21,16 +22,10 @@ export function CloudProvidersPanel() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch('/api/cloud-providers');
-      const json = await res.json();
-      if (json.success) {
-        setProviders(json.data);
-      } else {
-        setLoadError('The server reported an error while loading providers.');
-      }
+      setProviders(await api<CloudProviderConfig[]>('/api/cloud-providers'));
     } catch (err) {
       console.error('Failed to load cloud providers:', err);
-      setLoadError(err instanceof Error ? err.message : 'Failed to load cloud providers');
+      setLoadError(err instanceof ApiError ? err.message : 'Failed to load cloud providers');
     } finally {
       setLoading(false);
     }
@@ -43,9 +38,8 @@ export function CloudProvidersPanel() {
   const handleSave = async (providerId: string) => {
     try {
       const providerInfo = CLOUD_PROVIDERS[providerId as keyof typeof CLOUD_PROVIDERS];
-      const res = await fetch(`/api/cloud-providers/${providerId}`, {
+      await api(`/api/cloud-providers/${providerId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           apiKey: apiKeyInput || undefined,
           baseUrl: baseUrlInput || undefined,
@@ -53,51 +47,38 @@ export function CloudProvidersPanel() {
           supportedModalities: providerInfo?.supportedModalities || [],
         }),
       });
-      const json = await res.json();
-      if (json.success) {
-        setEditingProvider(null);
-        setApiKeyInput('');
-        setBaseUrlInput('');
-        await loadProviders();
-      }
+      setEditingProvider(null);
+      setApiKeyInput('');
+      setBaseUrlInput('');
+      await loadProviders();
     } catch (err) {
+      // Previously a rejected save was silent: the response envelope was read but
+      // a non-success `json.success` branch did nothing at all.
       console.error('Failed to save provider:', err);
-      pushToast('Failed to save provider');
+      pushToast(err instanceof ApiError ? `Failed to save provider: ${err.message}` : 'Failed to save provider');
     }
   };
 
   const handleDelete = async (providerId: string) => {
     try {
-      const res = await fetch(`/api/cloud-providers/${providerId}`, {
-        method: 'DELETE',
-      });
-      const json = await res.json();
-      if (json.success) {
-        await loadProviders();
-      } else {
-        pushToast('Failed to delete provider');
-      }
+      await api(`/api/cloud-providers/${providerId}`, { method: 'DELETE' });
+      await loadProviders();
     } catch (err) {
       console.error('Failed to delete provider:', err);
-      pushToast('Failed to delete provider');
+      pushToast(err instanceof ApiError ? `Failed to delete provider: ${err.message}` : 'Failed to delete provider');
     }
   };
 
   const handleValidate = async (providerId: string) => {
     setValidating(providerId);
     try {
-      const res = await fetch(`/api/cloud-providers/${providerId}/validate`, {
+      const { valid } = await api<{ valid: boolean }>(`/api/cloud-providers/${providerId}/validate`, {
         method: 'POST',
       });
-      const json = await res.json();
-      if (json.success) {
-        setValidationResults((prev) => ({ ...prev, [providerId]: json.data.valid }));
-      } else {
-        pushToast('Validation failed');
-      }
+      setValidationResults((prev) => ({ ...prev, [providerId]: valid }));
     } catch (err) {
       console.error('Failed to validate provider:', err);
-      pushToast('Failed to validate provider');
+      pushToast(err instanceof ApiError ? `Validation failed: ${err.message}` : 'Validation failed');
       setValidationResults((prev) => ({ ...prev, [providerId]: false }));
     } finally {
       setValidating(null);

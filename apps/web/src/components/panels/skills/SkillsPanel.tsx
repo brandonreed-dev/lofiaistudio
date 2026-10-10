@@ -1,5 +1,6 @@
 import { triggerDownload, useAppDialog } from '@/components/ui/dialog';
 import { useCollection, createEntity, deleteEntity } from '@/lib/queries/collections';
+import { api } from '@/lib/api';
 import { EmptyState } from '@/components/ui/feedback';
 import { useSkillListPrefs } from '@/stores/listPrefsStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -114,7 +115,7 @@ export function SkillsPanel() {
         if (wf) {
           pushToast(`Triggering workflow "${wf.name}" from skill "${skill.name}"...`);
           try {
-            await fetch(`/api/workflows/${wf.id}/run`, { method: 'POST' });
+            await api(`/api/workflows/${wf.id}/run`, { method: 'POST' });
             pushToast(`Workflow "${wf.name}" started`);
           } catch {
             pushToast('Failed to run workflow');
@@ -125,17 +126,10 @@ export function SkillsPanel() {
       } else if (skill.executionType === 'http' && skill.endpoint) {
         pushToast(`Running "${skill.name}"...`);
         try {
-          const res = await fetch(`/api/skills/${skill.id}/execute`, {
+          const { status, result } = await api<{ status: number; result: unknown }>(`/api/skills/${skill.id}/execute`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ input: skill.runInputDefaults ?? {} }),
           });
-          const data = await res.json();
-          if (!data.success) {
-            pushToast(data.error ?? 'Skill run failed');
-            return;
-          }
-          const { status, result } = data.data as { status: number; result: unknown };
           const snippet = typeof result === 'string' ? result : JSON.stringify(result);
           pushToast(`HTTP ${status}: ${snippet.slice(0, 220)}${snippet.length > 220 ? '…' : ''}`);
           console.log(result);
