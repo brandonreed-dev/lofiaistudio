@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { Avatar } from './avatar';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 describe('Avatar', () => {
   it('renders an image when imageUrl is provided', () => {
@@ -45,5 +46,11 @@ describe('Avatar', () => {
     const { container } = render(<Avatar title="User Avatar" label="U" />);
     const div = container.firstChild as HTMLElement;
     expect(div.getAttribute('title')).toBe('User Avatar');
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<Avatar label="JD" />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

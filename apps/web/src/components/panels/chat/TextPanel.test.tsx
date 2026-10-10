@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TextPanel } from './TextPanel';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 const { chat } = vi.hoisted(() => ({
   chat: {
@@ -288,5 +289,11 @@ describe('TextPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Templates/ }));
     fireEvent.click(screen.getByText('templates-open-chat'));
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
+  });
+
+  it('has no accessibility violations', async () => {
+    render(<TextPanel />);
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

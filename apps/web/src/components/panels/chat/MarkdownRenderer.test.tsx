@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { axeViolations, describeViolations } from '@/test/axe';
 
 function renderHtml(content: string, streaming = false): string {
   const { container } = render(<MarkdownRenderer content={content} streaming={streaming} />);
@@ -66,5 +67,15 @@ describe('MarkdownRenderer', () => {
   it('renders nothing (null) for empty content when not streaming', () => {
     const { container } = render(<MarkdownRenderer content="" />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('has no accessibility violations', async () => {
+    render(
+      <MarkdownRenderer
+        content={'# Heading\n\nSome **bold** text and a [link](https://example.com).\n\n- one\n- two\n\n`code`'}
+      />,
+    );
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });

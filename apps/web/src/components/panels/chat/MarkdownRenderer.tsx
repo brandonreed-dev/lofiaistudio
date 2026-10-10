@@ -33,6 +33,29 @@ function safeLinkUrl(url: string): string | null {
   return null;
 }
 
+/** Matches one markdown list line, capturing its bullet/number marker and text. */
+const LIST_LINE_RE = /^([-*]|\d+\.) (.+)$/;
+
+/**
+ * Wraps a run of consecutive markdown list lines in a real `<ul>`/`<ol>`.
+ *
+ * Emitting `<li>` elements on their own is invalid HTML, and a screen reader does
+ * not announce them as a list or report how many items there are — so the items
+ * have to be grouped rather than replaced one line at a time. The block's trailing
+ * newline is preserved so whatever follows still gets its line break.
+ */
+function wrapList(block: string, tag: 'ul' | 'ol'): string {
+  const items = block
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => `<li style="margin-left:16px;">${line.replace(LIST_LINE_RE, '$2')}</li>`)
+    .join('');
+  const style = `margin:8px 0;padding-left:16px;list-style:${tag === 'ul' ? 'disc' : 'decimal'};`;
+  return block.endsWith('\n')
+    ? `<${tag} style="${style}">${items}</${tag}>\n`
+    : `<${tag} style="${style}">${items}</${tag}>`;
+}
+
 export function MarkdownRenderer({ content, streaming = false }: MarkdownRendererProps) {
   const html = useMemo(() => {
     if (!content && !streaming) return '';
@@ -52,8 +75,10 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
     html = html.replace(/^### (.+)$/gm, '<h3 style="font-size:14px;font-weight:700;margin:12px 0 6px;">$1</h3>');
     html = html.replace(/^## (.+)$/gm, '<h2 style="font-size:16px;font-weight:700;margin:14px 0 6px;">$1</h2>');
     html = html.replace(/^# (.+)$/gm, '<h1 style="font-size:18px;font-weight:700;margin:16px 0 6px;">$1</h1>');
-    html = html.replace(/^[-*] (.+)$/gm, '<li style="margin-left:16px;list-style:disc;">$1</li>');
-    html = html.replace(/^\d+\. (.+)$/gm, '<li style="margin-left:16px;list-style:decimal;">$1</li>');
+    // Consecutive items are grouped into one list: a bare <li> is invalid HTML and
+    // is not announced as a list. See `wrapList`.
+    html = html.replace(/(?:^[-*] .+$(?:\n|$))+/gm, (block) => wrapList(block, 'ul'));
+    html = html.replace(/(?:^\d+\. .+$(?:\n|$))+/gm, (block) => wrapList(block, 'ol'));
     html = html.replace(
       /^> (.+)$/gm,
       '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>',
