@@ -68,29 +68,74 @@ express under the flag).
 
 Not regressions; scope decisions or deferred work.
 
-**Accessibility (the next phase).** The refactor never touched it, and the roadmap
-lists it under v0.2.0 Foundation. Measured:
+**Accessibility — the active track, 6 batches in.** The refactor never touched
+it; the roadmap lists it under v0.2.0 Foundation. Landed so far:
 
-- no a11y tooling at all — `eslint-plugin-jsx-a11y`, `axe-core` and `vitest-axe`
-  are all absent
-- **focus indicators are effectively missing**: 282 elements use `outline-none`,
-  only 2 pair it with a `focus-visible:ring`, and `index.css` has no global
-  `:focus`/`:focus-visible` rule
-- `ui/field.tsx` renders a `<label>` with no `htmlFor`/`id`, so it is not
-  associated with its control — one fix, many panels
-- no skip link, no `prefers-reduced-motion`
-- **All 13 hand-rolled modals are now on Radix** — this was the largest single
-  a11y win in the close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`,
-  `fdb4787`). No component outside `components/ui/` renders a `fixed inset-0`
-  modal any more, so every dialog now has `role="dialog"`, `aria-modal`, Escape
-  handling and a focus trap, plus a real accessible name. One concrete bug fixed
-  on the way: `ConversationSearch`'s footer had always said "Press Esc to close"
-  while nothing handled Escape.
+| Batch | Commit(s) | What |
+|---|---|---|
+| 1 | `e40d213` | tooling: `eslint-plugin-jsx-a11y` + `axe-core` behind `src/test/axe.ts`; backlog measured rather than guessed |
+| 2 | `163ce13` | baseline `:focus-visible` rule in `index.css` |
+| 3 | `6361ec5`, `809cb96`, `2045b32`, `5a3815a`, `90863b2`, `2b11902` | the missing `Input`/`Textarea`/`Select` primitives + `Field` label association, then every control site migrated onto them |
+| 4 | `e46cf93` | 25 icon-only controls given accessible names |
+| 5 | `76070cc` | skip link, `prefers-reduced-motion`, two scoped rule decisions |
 
-**Coverage gap.** The ratchets sit at the measured baseline, not the original
-70/60/70/70 target. The gap is dominated by files with no tests: `GroupChatPanel.tsx`
-(613 lines), `TextParamsPanel.tsx` (481), `TextPanel.tsx`, `TextHistoryTab.tsx`,
-`VoiceOutput.tsx` and the group-chat dialogs are all at 0%.
+Headline: **raw `outline-none` 282 → 7**, and all 7 are correct uses —
+`focus-visible:outline-none` paired with a ring in `button.tsx`/`input.tsx`, the
+dialog container in `dialog.tsx` (where suppressing it is right, since Radix
+focuses it programmatically), and one assertion string. Raw `<select>` in
+application code is zero. The lint ceiling ratcheted 221 → 199.
+
+The primitives were the real find: the identical control `className` string
+appeared **206 times across 39 files** because `ui/` had no `Input` to reach for,
+and every copy carried a bare `outline-none` with no replacement. `Button`
+already did it correctly, so the fix was to give inputs what buttons had.
+
+Findings worth keeping, because they cost time to establish:
+
+- **The two tools do not overlap.** `jsx-a11y` reports *nothing* for
+  `<button><Icon /></button>`; axe's `button-name` is what catches it. Conversely
+  axe does not flag a clickable `div`, which is `jsx-a11y` only. Both are needed.
+- **`jsx-a11y` is blind to `Field`.** Probing four label shapes shows
+  `label-has-associated-control` reports nothing for
+  `<label>{label}</label>{children}` — the shape this codebase uses most — while
+  it *does* flag a label beside a literal `<input>`. Only axe sees it.
+- **axe must run against `document.body` for portalled content.** Scoped to
+  `render(<Dialog />).container` it reports *clean*, because Radix portals
+  elsewhere. A silently-passing assertion is worse than none; documented in
+  `test/axe.ts`.
+- **jsdom applies no CSS**, so `hidden`/`sr-only` classes hide nothing and axe
+  reports elements a browser would skip. Also documented in `test/axe.ts`.
+- **The `--max-warnings` ratchet earned its keep immediately**: migrating
+  controls to `<Input>` pushed `label-has-associated-control` 52 → 73, because
+  the rule is syntactic and cannot see a custom component. Caught by the ceiling,
+  fixed with the rule's own `controlComponents` option.
+
+Still open on this track: the **42+42 `no-static-element-interactions` /
+`click-events-have-key-events` cluster** — clickable `div`s with no key handler,
+which is one repeated pattern rather than 84 problems — and axe assertions exist
+on only five suites, so most components are still unguarded at runtime.
+
+**All 13 hand-rolled modals are on Radix** — the largest single a11y win in the
+close-out, in four commits (`68f9d51`, `3679e7f`, `3bb782f`, `fdb4787`). No
+component outside `components/ui/` renders a `fixed inset-0` modal any more, so
+every dialog has `role="dialog"`, `aria-modal`, Escape handling and a focus trap.
+One concrete bug fixed on the way: `ConversationSearch`'s footer had always said
+"Press Esc to close" while nothing handled Escape.
+
+**Coverage — closed.** The chat-surface ratchet sits at **88.61 / 83.69 / 85.52 /
+90.38**, past the original 70/60/70/70 target on every metric, up from the
+38.7 / 31.4 / 30.8 / 40.6 baseline. Every file that was at 0% (`GroupChatPanel`,
+`TextParamsPanel`, `TextPanel`, `TextHistoryTab`, `VoiceOutput`, the group-chat
+dialogs) is now ~100%, in six commits (`d2e561f`, `9195470`, `b9270a8`, `dead8bf`,
+`d414865`, `5f162bd`) — 15 new test files, 305 new tests, 754 in the suite.
+
+One caveat worth stating plainly: the web net is deliberately narrow
+(`src/components/chat/**`, `src/components/panels/chat/**`, and four
+stores/services — **24 of 261 source files**), so this is a chat-surface number,
+not an app-wide one. 47 of the web's test files sit outside it, so their coverage
+is currently unmeasured. `server` (60%) and `shared` (38%) sit at their own
+measured baselines with broad `src/**` scopes; **`shared` is the weakest net in
+the repo** and the one everything else depends on.
 
 **Small duplications left in place** — each has a behaviour question, not just a
 move:
