@@ -255,7 +255,33 @@ file says so. The constants are a shared contract — the server seeds an agent 
 already-seeded data instead of failing to compile. That is the exact bug the module
 was created to fix.
 
-`server` (60%) now sits at the weakest net in the repo; `shared` no longer does.
+**`server` — the weakest net, and the part of it that was barest.** At 60.5 / 50.7 /
+61.8 / 62.2 it took over from `shared` as the weakest net in the repo, and
+`src/agentTools/**` was the barest part of it at 4.8%. `4573a30` covered that layer:
+618 → 685 tests, server **60.52 → 62.66**, agentTools **4.79 → 37.55**.
+
+Three files account for it. `utils.ts` (40 → 100) and `skillTools.ts` (5 → 100) are
+the helpers and the tool-shape mapping; `managementTools.ts` (0 → 81) is the
+natural-language front door for skill management, which matters because the model
+cannot call Ollama function tools for those — the user's message is pattern-matched
+there before the model ever sees it, so the patterns and their negative cases are
+load-bearing.
+
+**The tests found a real bug.** `handleUserMgmtIntent` stripped the "create skill"
+prefix with `String.replace`, which leaves the original text in place when the
+pattern does not match. So "create skill" with no name at all created a skill
+literally called *"create skill"* — the guard was `skillName.length > 0`, and the
+fallback guaranteed it was non-empty. It is an `exec` + `slice` now.
+
+They also pinned a safety gate that was easy to miss: the delete handler refuses
+unless `confirm` is true, so the model has to ask the user first. My first draft of
+the test asserted the delete happened immediately, which is how it surfaced.
+
+The three covered files are pinned as glob thresholds, because the rest of the
+directory is still bare — `projectTools.ts` at 0%, `runner.ts` at 0.8%,
+`workflowTools.ts` at 4.7%. The larger untouched files elsewhere are
+`services/modelDownloadManager.ts` (232 uncovered lines) and `adapters/comfyui.ts`
+(219).
 
 **Small duplications left in place** — each has a behaviour question, not just a
 move:
