@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
+import { EventEmitter } from 'events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelDownloadJob } from '@lofiaistudio/shared';
 import {
@@ -8,6 +9,8 @@ import {
   modalityForPipelineTag,
   quantizationForFileName,
   repoModelDirName,
+  type DownloadFetch,
+  type FetchResponseLike,
 } from './modelDownloadManager.js';
 
 /**
@@ -53,6 +56,15 @@ vi.mock('./repositories/index.js', () => ({
   },
   settingsRepository: { get: () => ({}), update: () => undefined },
 }));
+
+/**
+ * `runOllamaPull` shells out to the Ollama CLI. Spawning it for real would depend
+ * on the machine, so the child is faked — which also lets a test drive the exact
+ * progress output the CLI writes.
+ */
+const childMocks = vi.hoisted(() => ({ spawn: vi.fn() }));
+
+vi.mock('child_process', () => ({ spawn: childMocks.spawn }));
 
 /** A manager whose fetch never resolves, so queued jobs stay queued. */
 function idleManager(configDir?: string) {
@@ -522,5 +534,273 @@ describe('local files on disk', () => {
     for (const name of ['../secrets.txt', 'a/b.gguf', 'a\\b.gguf', '..', '']) {
       expect(() => manager.deleteLocalModel('text', name)).toThrow('Invalid file name');
     }
+  });
+});
+
+/**
+ * Lets a `runJob` continuation run. The transfer loops' promises resolve inside event
+ * handlers, so a job's status only changes a microtask after the event is emitted.
+ */
+const flush = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+describe('the HTTP transfer loop', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    mocks.jobs = [];
+    childMocks.spawn.mockReset();
+    dir = mkdtempSync(join(tmpdir(), 'lofiai-dl-'));
+  });
+
+  /** A response whose body streams `chunks`, as `fetchImpl` must return. */
+  function streamResponse(
+    chunks: string[],
+    init: { status?: number; headers?: Record<string, string> } = {},
+  ): FetchResponseLike {
+    const status = init.status ?? 200;
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: { get: (name: string) => init.headers?.[name.toLowerCase()] ?? null },
+      body: new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+          controller.close();
+        },
+      }) as never,
+      json: async () => ({}),
+    };
+  }
+
+  /** Waits for a job to reach a terminal status. */
+  async function settle(manager: ModelDownloadManager, id: string): Promise<ModelDownloadJob> {
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      const job = manager.getDownload(id);
+      if (job && ['completed', 'error', 'cancelled', 'paused'].includes(job.status)) return job;
+      if (Date.now() > deadline) throw new Error(`Job ${id} never settled (status ${job?.status})`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+
+  /** Starts a text download against `fetchImpl` and waits for it. */
+  async function download(fetchImpl: DownloadFetch, seedExisting?: string) {
+    const manager = new ModelDownloadManager({ fetchImpl, configDir: dir, maxConcurrent: 1 });
+    const target = join(dir, 'models', 'text', 'model-Q4_K_M.gguf');
+    if (seedExisting !== undefined) {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, seedExisting);
+    }
+    const job = await manager.startDownload({
+      source: 'huggingface',
+      repoId: 'org/model',
+      fileId: 'model-Q4_K_M.gguf',
+      fileName: 'model-Q4_K_M.gguf',
+      modality: 'text',
+      size: 0,
+    } as unknown as Parameters<ModelDownloadManager['startDownload']>[0]);
+    return { manager, job: await settle(manager, job.id), target };
+  }
+
+  it('writes the body to disk and records where it landed', async () => {
+    const { job, target } = await download(async () =>
+      streamResponse(['hello ', 'world'], { headers: { 'content-length': '11' } }),
+    );
+
+    expect(job.status).toBe('completed');
+    expect(job.bytesDone).toBe(11);
+    expect(job.bytesTotal).toBe(11);
+    expect(job.localPath).toBe(target);
+    expect(readFileSync(target, 'utf8')).toBe('hello world');
+  });
+
+  it('resumes from the bytes already on disk', async () => {
+    // A partial file means the request must carry a Range header, and the new bytes
+    // must be appended rather than replacing what is already there.
+    let rangeHeader: string | undefined;
+    const { job } = await download(async (_url, init) => {
+      rangeHeader = init?.headers?.Range;
+      return streamResponse([' rest'], { status: 206, headers: { 'content-length': '5' } });
+    }, 'downloaded');
+
+    expect(rangeHeader).toBe('bytes=10-');
+    expect(job.status).toBe('completed');
+    expect(job.bytesDone).toBe(15);
+    expect(readFileSync(join(dir, 'models', 'text', 'model-Q4_K_M.gguf'), 'utf8')).toBe('downloaded rest');
+  });
+
+  it('starts over when the server ignores the Range request', async () => {
+    // A 200 to a Range request means the whole body is coming, so the partial file
+    // has to be discarded rather than appended to.
+    const { target } = await download(
+      async () => streamResponse(['fresh'], { status: 200, headers: { 'content-length': '5' } }),
+      'stale',
+    );
+
+    expect(readFileSync(target, 'utf8')).toBe('fresh');
+  });
+
+  it('explains a gated repo rather than reporting a bare status', async () => {
+    const { job } = await download(async () => streamResponse([], { status: 401 }));
+
+    expect(job.status).toBe('error');
+    expect(job.error).toContain('may be gated');
+    expect(job.error).toContain('huggingface.token');
+  });
+
+  it('reports any other failing status plainly', async () => {
+    const { job } = await download(async () => streamResponse([], { status: 500 }));
+
+    expect(job.status).toBe('error');
+    expect(job.error).toBe('Download failed: HTTP 500');
+  });
+
+  it('fails rather than hanging when the body is empty', async () => {
+    const { job } = await download(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body: null,
+      json: async () => ({}),
+    }));
+
+    expect(job.status).toBe('error');
+    expect(job.error).toContain('empty response body');
+  });
+
+  it('deletes the partial file when the download is cancelled', async () => {
+    const target = join(dir, 'models', 'text', 'model-Q4_K_M.gguf');
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, 'half a model');
+
+    // Never resolves, and rejects on abort exactly as the real fetch does — a fetch
+    // that ignored its signal would leave the job stuck in `downloading` forever and
+    // the cancellation path would never run.
+    const manager = new ModelDownloadManager({
+      fetchImpl: (_url, init) =>
+        new Promise<never>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('This operation was aborted')));
+        }),
+      configDir: dir,
+      maxConcurrent: 1,
+    });
+    const job = await manager.startDownload({
+      source: 'huggingface',
+      repoId: 'org/model',
+      fileId: 'model-Q4_K_M.gguf',
+      fileName: 'model-Q4_K_M.gguf',
+      modality: 'text',
+      size: 0,
+    } as unknown as Parameters<ModelDownloadManager['startDownload']>[0]);
+
+    manager.cancelDownload(job.id);
+    await expect(settle(manager, job.id)).resolves.toMatchObject({ status: 'cancelled' });
+    expect(existsSync(target)).toBe(false);
+  });
+});
+
+describe('the Ollama pull loop', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    mocks.jobs = [];
+    childMocks.spawn.mockReset();
+    dir = mkdtempSync(join(tmpdir(), 'lofiai-pull-'));
+  });
+
+  /** A fake `ChildProcess` whose streams a test can write progress into. */
+  function fakeChild() {
+    const child = new EventEmitter() as EventEmitter & {
+      stdout: EventEmitter;
+      stderr: EventEmitter;
+      kill: ReturnType<typeof vi.fn>;
+    };
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn();
+    return child;
+  }
+
+  /** Starts an Ollama pull against a fake CLI and hands back the pieces. */
+  async function pull() {
+    const child = fakeChild();
+    childMocks.spawn.mockReturnValue(child);
+    const manager = new ModelDownloadManager({
+      fetchImpl: vi.fn(),
+      configDir: dir,
+      maxConcurrent: 1,
+    });
+    const job = await manager.startDownload({
+      source: 'ollama-registry',
+      repoId: 'qwen2.5:7b',
+      fileName: 'qwen2.5:7b',
+      modality: 'text',
+      size: 0,
+    } as unknown as Parameters<ModelDownloadManager['startDownload']>[0]);
+    return { manager, job, child };
+  }
+
+  it('completes when the CLI exits cleanly', async () => {
+    const { job, child } = await pull();
+
+    child.emit('close', 0);
+    await flush();
+    expect(job.status).toBe('completed');
+    expect(childMocks.spawn).toHaveBeenCalledWith('ollama', ['pull', 'qwen2.5:7b'], { shell: true });
+  });
+
+  it('surfaces the CLI exit code, and the likely cause', async () => {
+    const { job, child } = await pull();
+
+    child.emit('close', 1);
+    await flush();
+    expect(job.status).toBe('error');
+    expect(job.error).toContain('exited with code 1');
+    expect(job.error).toContain('PATH');
+  });
+
+  it('reports a CLI that could not be started at all', async () => {
+    const { job, child } = await pull();
+
+    child.emit('error', new Error('spawn ollama ENOENT'));
+    await flush();
+    expect(job.status).toBe('error');
+    expect(job.error).toContain('Failed to run "ollama pull"');
+    expect(job.error).toContain('ENOENT');
+  });
+
+  it('turns the CLI size line into bytes and a percentage', async () => {
+    const { job, child } = await pull();
+
+    child.stdout?.emit('data', Buffer.from('pulling manifest\n1.5 GB / 4.0 GB  ▕████▏  37%\n'));
+    // `1.5 GB` is binary (1024^3), not decimal.
+    expect(job.bytesDone).toBe(1.5 * 1024 ** 3);
+    expect(job.bytesTotal).toBe(4 * 1024 ** 3);
+    expect(job.progressPercent).toBeCloseTo(37.5, 5);
+  });
+
+  it('falls back to a bare percentage when no sizes are given', async () => {
+    const { job, child } = await pull();
+
+    child.stderr?.emit('data', Buffer.from('verifying sha256 digest 82%\n'));
+    expect(job.progressPercent).toBe(82);
+  });
+
+  it('joins a line split across two chunks instead of parsing each half', async () => {
+    const { job, child } = await pull();
+
+    // The CLI writes progress with \r and the chunk boundary can land mid-number.
+    child.stdout?.emit('data', Buffer.from('1.5 GB / 4.0 G'));
+    child.stdout?.emit('data', Buffer.from('B  ▕████▏  37%\n'));
+
+    expect(job.bytesTotal).toBe(4 * 1024 ** 3);
+    expect(job.progressPercent).toBeCloseTo(37.5, 5);
+  });
+
+  it('kills the CLI when the job is paused', async () => {
+    const { manager, job, child } = await pull();
+
+    manager.pauseDownload(job.id);
+    expect(child.kill).toHaveBeenCalled();
   });
 });
