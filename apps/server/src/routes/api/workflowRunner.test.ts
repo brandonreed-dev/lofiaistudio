@@ -1,8 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+
+/**
+ * The skill node dispatches through `executeHttpSkillRequest`, which makes a real
+ * outbound HTTP call. Stubbed so the skill node's own branches -- which execution type,
+ * whether the skill is enabled, and the usage counters it updates -- are what is tested.
+ */
+vi.mock('../../httpSkillExecutor.js', () => ({
+  executeHttpSkillRequest: vi.fn(async () => ({ status: 200, result: { ok: true } })),
+}));
 
 /**
  * Characterization tests for the workflow execution engine.
@@ -40,7 +49,10 @@ type Row = Record<string, unknown>;
 /** Registry stub with no adapters at all — every lookup misses. */
 const emptyRegistry = () => ({ get: () => undefined, getAll: () => [], findModel: async () => undefined });
 
-function makeServices(registry: unknown = makeFakeAdapterRegistry(makeFakeTextAdapter())) {
+function makeServices(
+  registry: unknown = makeFakeAdapterRegistry(makeFakeTextAdapter()),
+  cloudRegistry: InstanceType<typeof CloudAdapterRegistry> = new CloudAdapterRegistry(),
+) {
   const activities: Row[] = [];
   const now = () => new Date().toISOString();
   const services = createWorkflowServices(
@@ -54,9 +66,54 @@ function makeServices(registry: unknown = makeFakeAdapterRegistry(makeFakeTextAd
         return activity as never;
       },
     },
-    new CloudAdapterRegistry(),
+    cloudRegistry,
   );
   return { services, activities };
+}
+
+/** An adapter that answers every generation modality the runner can dispatch to. */
+function makeMediaAdapter() {
+  return {
+    type: 'comfyui',
+    endpoint: 'http://localhost:8188',
+    isConnected: () => true,
+    getSupportedModalities: () => ['image', 'video', 'audio'],
+    textToImage: async (id: string, prompt: string) => ({ images: [`${id}:${prompt}`], seeds: [1] }),
+    textToVideo: async (id: string, prompt: string) => ({ videoFile: `${id}:${prompt}`, frames: 16, duration: 1 }),
+    synthesize: async (id: string, text: string) => ({ audioFile: `${id}:${text}`, duration: 1 }),
+  } as never;
+}
+
+/**
+ * Registry whose `findModel` reports the modality the caller asked for.
+ *
+ * The runner resolves per modality through `modelResolver`, so one adapter that answers
+ * every kind is what lets a single fixture drive the image, video and audio nodes.
+ */
+function makeMediaRegistry(adapter: unknown = makeMediaAdapter()) {
+  const modalityOf = (id: string) => (id.startsWith('vid') ? 'video' : id.startsWith('tts') ? 'audio' : 'image');
+  return {
+    get: () => adapter,
+    getAll: () => [adapter],
+    findModel: async (modelId: string) => ({
+      adapter,
+      model: {
+        id: modelId,
+        modality: modalityOf(modelId),
+        runtime: 'comfyui',
+        // `resolveTtsModel` is the one resolver that filters on `model.type` as well as
+        // modality -- image and video do not -- so the audio model has to declare it.
+        ...(modelId.startsWith('tts') ? { type: 'tts' } : {}),
+      },
+    }),
+  } as never;
+}
+
+/** A cloud registry with one adapter registered under the given provider id. */
+function makeCloudRegistry(provider: string, adapter: Record<string, unknown>) {
+  const registry = new CloudAdapterRegistry();
+  registry.register({ provider, ...adapter } as never);
+  return registry;
 }
 
 function makeWorkflow(id: string, nodes: Row[], edges: Row[] = []) {
@@ -212,6 +269,518 @@ describe('workflowRunner', () => {
 
       expect(await services.getTtsModel('nope')).toBeUndefined();
       expect(await services.getVideoModel('nope')).toBeUndefined();
+    });
+  });
+
+  describe('media nodes', () => {
+    it('runs a model.image node against a connected image runtime', async () => {
+      const { services } = makeServices(makeMediaRegistry());
+      const workflow = makeWorkflow('wf-image', [
+        { id: 'i1', type: 'model.image', label: 'img', config: { modelId: 'img', prompt: 'a fox' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).i1).toEqual({ images: ['img:a fox'], seeds: [1] });
+    });
+
+    it('skips a model.image node with no image runtime', async () => {
+      const { services } = makeServices(emptyRegistry());
+      const workflow = makeWorkflow('wf-image-skip', [{ id: 'i1', type: 'model.image', label: 'img', config: {} }]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).i1).toEqual({
+        skipped: true,
+        reason: 'No image model available',
+      });
+    });
+
+    it('runs a model.video node and passes the frame settings through', async () => {
+      const { services } = makeServices(makeMediaRegistry());
+      const workflow = makeWorkflow('wf-video', [
+        { id: 'v1', type: 'model.video', label: 'vid', config: { modelId: 'vid', prompt: 'a kite' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).v1).toMatchObject({ videoFile: 'vid:a kite', frames: 16 });
+    });
+
+    it('skips a model.video node with no video runtime', async () => {
+      const { services } = makeServices(emptyRegistry());
+      const workflow = makeWorkflow('wf-video-skip', [{ id: 'v1', type: 'model.video', label: 'vid', config: {} }]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).v1).toEqual({
+        skipped: true,
+        reason: 'Video model unavailable',
+      });
+    });
+
+    it('runs a model.audio.tts node', async () => {
+      const { services } = makeServices(makeMediaRegistry());
+      const workflow = makeWorkflow('wf-tts', [
+        { id: 'a1', type: 'model.audio.tts', label: 'speak', config: { modelId: 'tts', text: 'hello' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).a1).toMatchObject({ audioFile: 'tts:hello' });
+    });
+
+    it('skips a model.audio.tts node with no speech runtime', async () => {
+      const { services } = makeServices(emptyRegistry());
+      const workflow = makeWorkflow('wf-tts-skip', [{ id: 'a1', type: 'model.audio.tts', label: 'speak', config: {} }]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).a1).toEqual({
+        skipped: true,
+        reason: 'No text-to-speech model available',
+      });
+    });
+  });
+
+  describe('cloud provider nodes', () => {
+    it('completes a model.text node through a configured cloud provider', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (_model: string, prompt: string) => `cloud: ${prompt}`,
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-text', [
+        {
+          id: 't1',
+          type: 'model.text',
+          label: 'llm',
+          config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'hi' },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).t1).toEqual({ text: 'cloud: hi', provider: 'openai' });
+    });
+
+    it('skips a cloud text node whose provider is not configured', async () => {
+      // A node naming a provider with no stored key is a configuration gap, not a
+      // failure -- the rest of the workflow still runs.
+      const { services } = makeServices(emptyRegistry(), new CloudAdapterRegistry());
+      const workflow = makeWorkflow('wf-cloud-missing', [
+        { id: 't1', type: 'model.text', label: 'llm', config: { cloudProvider: 'anthropic', cloudModel: 'claude' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).t1).toEqual({
+        skipped: true,
+        reason: 'Cloud provider not configured: anthropic',
+      });
+    });
+
+    it('records a cloud failure on the node rather than failing the run', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async () => {
+          throw new Error('quota exceeded');
+        },
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-throws', [
+        { id: 't1', type: 'model.text', label: 'llm', config: { cloudProvider: 'openai', cloudModel: 'gpt-4o' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('completed');
+      expect(outputOf(run).t1).toEqual({ error: 'quota exceeded', provider: 'openai' });
+    });
+
+    it('generates an image through a cloud provider', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        textToImage: async (_model: string, prompt: string) => ({ images: [`cloud:${prompt}`], seeds: [2] }),
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-image', [
+        {
+          id: 'i1',
+          type: 'model.image',
+          label: 'img',
+          config: { cloudProvider: 'openai', cloudModel: 'dall-e-3', prompt: 'a fox' },
+        },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).i1).toEqual({
+        images: ['cloud:a fox'],
+        seeds: [2],
+        provider: 'openai',
+      });
+    });
+
+    it('skips a cloud image node whose provider cannot generate images', async () => {
+      // The adapter exists (a key is stored) but has no `textToImage`, which is a
+      // capability gap worth naming rather than crashing on.
+      const cloud = makeCloudRegistry('deepseek', { complete: async () => 'text only' });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-image-unsupported', [
+        { id: 'i1', type: 'model.image', label: 'img', config: { cloudProvider: 'deepseek', cloudModel: 'x' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).i1).toEqual({
+        skipped: true,
+        reason: 'Cloud provider deepseek does not support image generation',
+      });
+    });
+
+    it('attaches a cost estimate when a priced cloud provider was used', async () => {
+      // `estimateWorkflowCost` is the only thing that sets `costEstimate`, so this is
+      // what proves the per-node loop after execution runs.
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (_model: string, prompt: string) => `cloud: ${prompt}`,
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cost', [
+        {
+          id: 't1',
+          type: 'model.text',
+          label: 'llm',
+          config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'hello world' },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.costEstimate).toMatchObject({ provider: 'openai', currency: 'USD' });
+      expect(run.costEstimate?.estimatedCost).toBeGreaterThan(0);
+    });
+
+    it('leaves the estimate off when the run cost nothing', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-free', [{ id: 't1', type: 'model.text', label: 'llm', config: {} }]);
+
+      expect(await services.runWorkflow(workflow as never, 'manual')).not.toHaveProperty('costEstimate');
+    });
+
+    it('records a cloud image failure on the node rather than failing the run', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        textToImage: async () => {
+          throw new Error('content policy');
+        },
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-image-throws', [
+        { id: 'i1', type: 'model.image', label: 'img', config: { cloudProvider: 'openai', cloudModel: 'dall-e-3' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('completed');
+      expect(outputOf(run).i1).toEqual({ error: 'content policy', provider: 'openai' });
+    });
+  });
+
+  describe('skill nodes', () => {
+    /** Stores a skill and returns it. */
+    function seedSkill(id: string, overrides: Row = {}) {
+      const skill = {
+        id,
+        name: id,
+        enabled: true,
+        executionType: 'internal',
+        runs7d: 0,
+        usedBy: 0,
+        ...overrides,
+      };
+      dbOperations.addToCollection('skills', skill);
+      return skill;
+    }
+
+    const skillOf = (id: string) => dbOperations.getCollection<Row>('skills').find((s) => s.id === id);
+
+    it('runs an http skill and counts the use', async () => {
+      seedSkill('sk-http', { executionType: 'http', endpoint: 'https://skills.test/run' });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-http', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-http', input: { q: 'x' } } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).s1).toEqual({ result: { ok: true }, status: 200 });
+      // The counters are the panel's "used N times" column, so they have to move.
+      expect(skillOf('sk-http')).toMatchObject({ runs7d: 1, usedBy: 1 });
+    });
+
+    it('records a failing http skill on the node and still counts the use', async () => {
+      seedSkill('sk-http-fail', { executionType: 'http', endpoint: 'https://skills.test/run' });
+      const executor = await import('../../httpSkillExecutor.js');
+      vi.mocked(executor.executeHttpSkillRequest).mockRejectedValueOnce(new Error('skill returned 422'));
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-http-fail', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-http-fail' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).s1).toEqual({ error: 'skill returned 422' });
+      expect(skillOf('sk-http-fail')?.runs7d).toBe(1);
+    });
+
+    it('triggers a workflow skill in the background', async () => {
+      seedSkill('sk-wf', { executionType: 'workflow', workflowId: 'nested-wf' });
+      dbOperations.addToCollection('workflows', makeWorkflow('nested-wf', []));
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-nested', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-wf' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      // Not awaited: the node reports that it fired, and the nested run happens on its own.
+      expect(outputOf(run).s1).toEqual({ triggered: 'nested-wf', note: 'Workflow triggered in background' });
+    });
+
+    it('skips a workflow skill whose workflow is gone', async () => {
+      seedSkill('sk-wf-missing', { executionType: 'workflow', workflowId: 'deleted-wf' });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-nested-missing', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-wf-missing' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).s1).toEqual({
+        skipped: true,
+        reason: 'Workflow not found: deleted-wf',
+      });
+    });
+
+    it('treats any other execution type as an internal call', async () => {
+      seedSkill('sk-internal', { executionType: 'internal' });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-internal', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-internal' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).s1).toEqual({
+        skillName: 'sk-internal',
+        note: 'Skill executed',
+      });
+    });
+
+    it('skips a disabled skill and does not count the use', async () => {
+      seedSkill('sk-off', { enabled: false });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-off', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-off' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).s1).toEqual({ skipped: true, reason: 'Skill disabled' });
+      expect(skillOf('sk-off')?.runs7d).toBe(0);
+    });
+
+    it('names a skill that is not in the collection', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-absent', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'never-existed' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).s1).toEqual({
+        skipped: true,
+        reason: 'Skill not found: never-existed',
+      });
+    });
+  });
+
+  describe('output.file nodes', () => {
+    let outputDir: string;
+
+    beforeAll(() => {
+      // Configured explicitly. The fallback is the single source of truth for the real
+      // outputs directory, so a test that forgot this would write into the developer's
+      // own `~/.lofiaistudio/outputs`.
+      outputDir = mkdtempSync(join(tmpdir(), 'lofi-wf-output-'));
+      dbOperations.setSetting('app', { outputDir });
+    });
+
+    afterAll(() => {
+      rmSync(outputDir, { recursive: true, force: true });
+    });
+
+    /** Reads back a file the run wrote. */
+    const written = (name: string) => readFileSync(join(outputDir, name), 'utf-8');
+
+    it('writes a json file and reports where it landed', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-file-json', [
+        { id: 'f1', type: 'output.file', label: 'file', config: { filename: 'report.json' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      const out = outputOf(run).f1 as Row;
+      expect(out).toMatchObject({ filename: 'report.json', format: 'json' });
+      expect(out.savedTo).toBe(join(outputDir, 'report.json'));
+      // With no selector the file carries the run summary, so the name is in it.
+      expect(JSON.parse(written('report.json'))).toMatchObject({ workflow: 'Workflow wf-file-json' });
+    });
+
+    it('sanitises a filename that would be unsafe on disk', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-file-name', [
+        { id: 'f1', type: 'output.file', label: 'file', config: { filename: 'my report!.json' } },
+      ]);
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      // Spaces and `!` are replaced rather than rejected, so the panel's filename box
+      // does not have to police what a user types.
+      expect(() => written('my_report_.json')).not.toThrow();
+    });
+
+    it('flattens a selected object into csv', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-file-csv',
+        [
+          { id: 'n1', type: 'output.note', label: 'note', config: { note: 'hello' } },
+          {
+            id: 'f1',
+            type: 'output.file',
+            label: 'file',
+            config: { filename: 'out.csv', format: 'csv', dataSelector: 'n1' },
+          },
+        ],
+        [{ id: 'e1', from: 'n1', to: 'f1' }],
+      );
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      // Header row from the object's keys, then the values.
+      expect(written('out.csv')).toBe('note\nhello');
+    });
+
+    it('quotes a csv value that contains a comma', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-file-csv-quote',
+        [
+          { id: 'n1', type: 'output.note', label: 'note', config: { note: 'one, two' } },
+          {
+            id: 'f1',
+            type: 'output.file',
+            label: 'file',
+            config: { filename: 'quoted.csv', format: 'csv', dataSelector: 'n1' },
+          },
+        ],
+        [{ id: 'e1', from: 'n1', to: 'f1' }],
+      );
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      expect(written('quoted.csv')).toBe('note\n"one, two"');
+    });
+
+    it('resolves a nested selector path', async () => {
+      const { services } = makeServices(makeMediaRegistry());
+      const workflow = makeWorkflow(
+        'wf-file-nested',
+        [
+          { id: 'i1', type: 'model.image', label: 'img', config: { modelId: 'img', prompt: 'x' } },
+          {
+            id: 'f1',
+            type: 'output.file',
+            label: 'file',
+            config: { filename: 'nested.json', dataSelector: 'i1.seeds' },
+          },
+        ],
+        [{ id: 'e1', from: 'i1', to: 'f1' }],
+      );
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      expect(JSON.parse(written('nested.json'))).toEqual([1]);
+    });
+
+    it('creates the outputs directory when it does not exist yet', async () => {
+      // The run's first write has to make the tree, not just the leaf file.
+      const fresh = join(outputDir, 'fresh', 'nested');
+      const previous = dbOperations.getSetting<Row>('app') ?? {};
+      dbOperations.setSetting('app', { ...previous, outputDir: fresh });
+      try {
+        const { services } = makeServices();
+        const workflow = makeWorkflow('wf-file-mkdir', [
+          { id: 'f1', type: 'output.file', label: 'file', config: { filename: 'created.json' } },
+        ]);
+
+        await services.runWorkflow(workflow as never, 'manual');
+
+        expect(readFileSync(join(fresh, 'created.json'), 'utf-8')).toContain('wf-file-mkdir');
+      } finally {
+        dbOperations.setSetting('app', { ...previous, outputDir });
+      }
+    });
+
+    it('fails the run when a selector resolves to nothing', async () => {
+      // `JSON.stringify(undefined)` is `undefined`, which `writeFileSync` rejects -- so a
+      // selector pointing past the end of a path fails the run rather than writing a
+      // file containing the word "undefined". Pinned as-is: it is the current behaviour
+      // and the panel shows the error.
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-file-bad-selector',
+        [
+          { id: 'n1', type: 'output.note', label: 'note', config: { note: 'hello' } },
+          {
+            id: 'f1',
+            type: 'output.file',
+            label: 'file',
+            config: { filename: 'nope.json', dataSelector: 'n1.note.deeper' },
+          },
+        ],
+        [{ id: 'e1', from: 'n1', to: 'f1' }],
+      );
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('failed');
+      expect(run.error).toContain('must be of type string');
+    });
+  });
+
+  describe('graph shapes', () => {
+    it('still runs every node when the graph has a cycle', async () => {
+      // `topologicalSort` cannot order a cycle, so its final pass appends whatever the
+      // queue never reached. The workflow runs rather than hanging or dropping nodes --
+      // and the fallback order is declaration order, not an error.
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-cycle',
+        [
+          { id: 'a', type: 'output.note', label: 'a', config: { note: 'A' } },
+          { id: 'b', type: 'output.note', label: 'b', config: { note: 'B' } },
+        ],
+        [
+          { id: 'e1', from: 'a', to: 'b' },
+          { id: 'e2', from: 'b', to: 'a' },
+        ],
+      );
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('completed');
+      expect(Object.keys(outputOf(run)).sort()).toEqual(['a', 'b']);
+    });
+
+    it('ignores an edge that names a node which is not in the graph', async () => {
+      // Edges are filtered against the node set, so a stale edge from a deleted node
+      // does not create a phantom entry or block the sort.
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-stale-edge',
+        [{ id: 'a', type: 'output.note', label: 'a', config: { note: 'A' } }],
+        [
+          { id: 'e1', from: 'deleted-node', to: 'a' },
+          { id: 'e2', from: 'a', to: 'also-deleted' },
+        ],
+      );
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('completed');
+      expect(Object.keys(outputOf(run))).toEqual(['a']);
     });
   });
 });
