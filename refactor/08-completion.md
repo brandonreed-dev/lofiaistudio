@@ -527,6 +527,33 @@ One process note worth recording, because the ratchet did its job: `7763afc` fai
 `WorkflowRun` import in the new test file. A lint budget that only ever gets raised
 quietly is not a budget; this one caught a change that had nothing to do with lint.
 
+`581fc31` and `d053f65` then did `comfyWorkflowRoutes.ts` (17 → 100) and `model3d.ts`
+(26 → 100), taking the server to 78.74 / 67.91 / 81.50 / 80.13 across 1072 tests.
+
+`comfyWorkflowRoutes.ts` was the worst file in `routes/` and the cheapest to finish: the
+handlers had been copy-pasted into the image, video and 3D routers before being extracted
+here, so one test file covers all three modalities. Two details are worth knowing.
+`comfyWorkflowImportRequestSchema` declares `workflow: z.unknown()`, and `z.unknown()`
+accepts `null` — so a *present but falsy* workflow passes the schema and it is the route's
+own `if (!workflow)` that rejects it; the test sends `null` rather than omitting the key,
+because omitting it would fail validation instead and never reach the guard. And the id
+is `<source>/<relative path>`, so it arrives URL-encoded and is decoded before reaching
+the library.
+
+`model3d.ts` follows `video.test.ts`'s approach of using the **real** shared converters
+rather than stubs — they are pure, and it keeps the test honest about the shape the panel
+actually sends. Two behaviours there read as bugs until you follow them back. The runtime
+in the activity event is `local`, not the adapter's type, because `runStudioResponse`
+takes `runtime` from the *request* and this route does not pass one in, so the
+`?? 'local'` fallback always fires. And the text-to-3D message pluralises while the
+image-to-3D one does not: the text route counts files, the image route names its source.
+Both are pinned, since a shared helper would silently change one of them.
+
+One fixture lesson, the same shape as the webhooks one: the activity repository
+accumulates across tests, so `find` returned an *earlier* test's event whenever two tests
+recorded the same title — my pluralisation test read "1 3D model" from the test above it.
+There is now a `latestEvent(title)` helper that takes the most recent match.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
