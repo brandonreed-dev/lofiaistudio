@@ -394,6 +394,29 @@ figures, so a price update does not fail them but a broken formula does.
 Both stay in the denominator. Excluding them would lift the headline figure without
 adding a single test, which is exactly what the widened `include` was meant to stop.
 
+`68e68a3` started on `src/routes/`, which is the largest remaining block — fourteen
+files between 9% and 31%. `activity.ts` went 9.3 → 100 in 13 tests, taking the server to
+74.51 / 64.84 / 75.95 / 76.26 across 910 tests. It is a single handler, but a dense one:
+nine optional filters, a limit clamp and a sort, all applied to the whole collection in
+memory. A wrong filter there does not fail loudly — it silently returns the wrong rows
+to the Activity panel — so the tests pin the semantics that are easy to get subtly
+wrong: the range bounds are inclusive at *both* ends, filters combine as AND rather than
+OR, `type` is a comma-separated list with each entry trimmed, and `q` searches title,
+message, type *and* entityType case-insensitively.
+
+One behaviour worth calling out because it reads like a bug and is not: the clamp is
+`Math.min(Math.max(Number(limit) || 200, 1), 1000)`, so `limit=0` returns the *default*
+rather than an empty list, because `Number('0')` is falsy and takes the fallback.
+`limit=-5` clamps up to one. Both are pinned, since either would be easy to "fix" into a
+regression.
+
+`src/agentChatTools.ts` — the last file in the agent-tool layer still at 0% — turned out
+to be a 13-line pure re-export barrel. It *is* used, by `groupChatOrchestrator` and
+`websocket/chatHandler`, but both `vi.mock` it, so the barrel itself never loads. A test
+asserting its exports would only check what `tsc` already verifies on every build, so it
+joins the email barrel: left at 0% and documented, rather than excluded to lift a
+number.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
