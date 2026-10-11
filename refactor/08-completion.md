@@ -494,6 +494,39 @@ handler. Each gets its own case, because each is a distinct line, but the
 `instanceof Error` false-branch is proven once rather than eight times. That is a floor
 chosen deliberately, not a gap nobody looked at.
 
+`d55cc58`, `2e427b6` and `7763afc` finished the next three: `webhooks.ts` (30 → 100),
+`skills.ts` (31 → 100) and `workflows.ts` (23 → 100). The server is 78.00 / 67.26 / 81.06
+/ 79.40 across 1050 tests.
+
+Almost all of `webhooks.ts`'s uncovered lines were in `POST /webhooks/trigger/:token` —
+the only endpoint in the app meant to be called by another tool, and the only one that
+fires a workflow without waiting for it. Its semantics are the tests: a *disabled*
+webhook 404s, because disabling has to stop it firing rather than just hide it from the
+list; the request body becomes the workflow input verbatim; and **a failing run still
+answers `accepted: true`**, because the endpoint acknowledges and gets out of the way.
+That asymmetry is the design, so it is a test rather than an oversight. The rate limiter
+is mounted but skipped under test — the runner sets `LOFIAISTUDIO_DISABLE_RATE_LIMIT=1`
+so a suite's hundreds of requests do not trip their own limiter — and its 429 behaviour
+is covered in `services/rateLimit.test.ts`, which mounts the middleware directly.
+
+`skills.ts` was all guard ladder: a disabled skill 404s; a non-HTTP skill and an HTTP
+skill with a missing endpoint are refused *separately*, because the caller's mistake is
+different; and the endpoint check is `.trim()`, so a whitespace-only endpoint is as
+missing as an empty one — a case worth pinning, since `if (skill.endpoint)` would accept
+it.
+
+`workflows.ts` has the version logic, which is the part worth reading closely: version
+numbers are derived **per workflow** from the highest existing one rather than from a
+global counter, and the test saves two versions of one workflow and one of another so a
+global counter would fail it. Restore matches on both ids, so a version cannot be pulled
+across workflows, and a version can outlive its workflow — a second 404 from the update
+rather than the lookup.
+
+One process note worth recording, because the ratchet did its job: `7763afc` failed
+`npm run lint` with 99 warnings against a ceiling of 98. The extra one was a stray unused
+`WorkflowRun` import in the new test file. A lint budget that only ever gets raised
+quietly is not a budget; this one caught a change that had nothing to do with lint.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
