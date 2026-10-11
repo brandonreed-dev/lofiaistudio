@@ -219,12 +219,17 @@ export async function runAgentToolChat(options: {
     round++;
   }
   // If we exhausted all rounds but still have partial conversation, return the last assistant text
+  //
+  // `||`, not `??`: every tool round pushes an assistant message, and its content is
+  // `''` when the model only called tools. With `??` the fallback below could never
+  // fire, so a model that looped for eight rounds without producing text left the
+  // user with an empty reply instead of the explanation that was written for it.
   const lastText =
     ollamaMessages
       .filter(
         (m): m is { role: 'assistant'; content: string } => m.role === 'assistant' && typeof m.content === 'string',
       )
-      .pop()?.content ??
+      .pop()?.content ||
     'I exceeded the maximum number of tool call rounds. Please try breaking your request into smaller steps.';
   // â”€â”€ Final DB-verified check â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const skillsAfter = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
