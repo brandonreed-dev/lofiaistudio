@@ -431,6 +431,22 @@ earliest next-run time of all, so a filter regression fails rather than passing 
 That 24-hour test uses timestamps relative to `Date.now()` rather than fixed dates: a
 hard-coded date would silently drift out of the window as the fixture aged.
 
+`be45fed` then did `projects.ts` (26 → 100), and the more valuable half of that was not
+`projects.ts` at all — it was `context.ts`. `projects` is the first router to exercise
+`createCrudRoutes`, the shared CRUD implementation behind **eight** collections, so the
+tests pin behaviour every one of them inherits: the generated-id fallback (generating a
+new id when the caller supplied one would silently duplicate a record instead of
+updating it), the route-stamped timestamps, `name` being required on create only for the
+collections in `NAMED_ON_CREATE`, 404s on update and delete, and the activity
+side-effect on all three verbs. `context.ts` is now pinned on its own at 94.5 / 82.4 /
+100 / 100, because a regression there is a regression in all eight.
+
+One thing worth knowing for the rest of the route files: a test app must mount
+`express.json()` ahead of the router. The first run here failed every create with
+"expected object, received undefined" — the routes read `req.body`, and without the
+parser it is `undefined`, which zod reports as a body-shape error rather than as a
+missing-middleware one.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
