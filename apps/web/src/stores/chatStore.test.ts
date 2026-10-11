@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatStore } from './chatStore';
 import * as chatService from '@/lib/services/chatService';
-import { DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
+import { DEFAULT_MEMORY_CONFIG, DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { ChatMessage } from '@lofiaistudio/shared';
+import { installMemoryStorage } from './shared/testStorage';
+import { STORAGE_KEYS } from './shared';
+import { useModelStore } from './modelStore';
+
+/**
+ * The default jsdom `localStorage` is a stub with no methods, so every
+ * `readJsonStorage`/`writeJsonStorage` call silently takes its catch branch. The
+ * in-memory stand-in is what makes the template persistence assertions mean anything.
+ */
+installMemoryStorage();
 
 vi.mock('@/lib/services/chatService', () => ({
   fetchChatSessionIds: vi.fn(async () => []),
@@ -206,5 +216,353 @@ describe('chatStore message persistence', () => {
     expect(useChatStore.getState().sessions.s1[0].reactions?.['👍'] ?? []).not.toContain('self');
     // The helper deletes the emoji key once the last user removes it.
     expect(mocked.updateChatMessage).toHaveBeenCalledWith('s1', 'user-1', expect.objectContaining({ reactions: {} }));
+  });
+});
+
+describe('chatStore configuration and templates', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useChatStore.setState({
+      sessions: { s1: [userMessage()] },
+      currentSessionId: 's1',
+      systemPrompt: '',
+      parameters: { ...DEFAULT_TEXT_PARAMS },
+      sttModel: null,
+      ttsModel: null,
+      sessionSummaryFormat: 'none',
+      templates: [],
+      memory: { ...DEFAULT_MEMORY_CONFIG, enabled: false, mode: 'window', windowSize: 50, summaryFrequency: 30 },
+      splitActive: false,
+      splitSessionId: null,
+      input: '',
+      replyToId: null,
+      contextDocs: [],
+    });
+  });
+
+  it('setMemory merges a partial config instead of replacing it', () => {
+    useChatStore.getState().setMemory({ enabled: true, windowSize: 10 });
+
+    const { memory } = useChatStore.getState();
+    expect(memory).toMatchObject({ enabled: true, windowSize: 10, mode: 'window', summaryFrequency: 30 });
+  });
+
+  it('stores the speech models and the summary format', () => {
+    useChatStore.getState().setSttModel('whisper-large');
+    useChatStore.getState().setTtsModel('kokoro');
+    useChatStore.getState().setSessionSummaryFormat('bullets');
+
+    expect(useChatStore.getState().sttModel).toBe('whisper-large');
+    expect(useChatStore.getState().ttsModel).toBe('kokoro');
+    expect(useChatStore.getState().sessionSummaryFormat).toBe('bullets');
+
+    // Both are nullable, so clearing back to the default has to work too.
+    useChatStore.getState().setSttModel(null);
+    expect(useChatStore.getState().sttModel).toBeNull();
+  });
+
+  it('toggles the split view and its session', () => {
+    useChatStore.getState().setSplitActive(true);
+    useChatStore.getState().setSplitSessionId('s2');
+
+    expect(useChatStore.getState().splitActive).toBe(true);
+    expect(useChatStore.getState().splitSessionId).toBe('s2');
+  });
+
+  it('setParameters merges into the current parameters', () => {
+    useChatStore.getState().setParameters({ temperature: 0.2 });
+
+    expect(useChatStore.getState().parameters).toMatchObject({ temperature: 0.2 });
+    // The keys the caller did not name are left alone.
+    expect(useChatStore.getState().parameters.maxTokens).toBe(DEFAULT_TEXT_PARAMS.maxTokens);
+  });
+
+  it('sets the system prompt and the composer fields', () => {
+    useChatStore.getState().setSystemPrompt('Be terse.');
+    useChatStore.getState().setInput('draft');
+    useChatStore.getState().setReplyToId('user-1');
+
+    expect(useChatStore.getState().systemPrompt).toBe('Be terse.');
+    expect(useChatStore.getState().input).toBe('draft');
+    expect(useChatStore.getState().replyToId).toBe('user-1');
+  });
+
+  it('adds and removes context documents', () => {
+    const doc = { id: 'doc-1', name: 'notes.md', content: '# notes', type: 'md' as const };
+
+    useChatStore.getState().addContextDoc(doc);
+    expect(useChatStore.getState().contextDocs).toEqual([doc]);
+
+    useChatStore.getState().removeContextDoc('doc-1');
+    expect(useChatStore.getState().contextDocs).toEqual([]);
+  });
+
+  it('setCurrentSession switches the active session', () => {
+    useChatStore.getState().setCurrentSession('s2');
+
+    expect(useChatStore.getState().currentSessionId).toBe('s2');
+  });
+});
+
+describe('chatStore templates', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useChatStore.setState({
+      sessions: { s1: [] },
+      currentSessionId: 's1',
+      systemPrompt: 'Be terse.',
+      parameters: { ...DEFAULT_TEXT_PARAMS, temperature: 0.25 },
+      sttModel: 'whisper-large',
+      ttsModel: 'kokoro',
+      sessionSummaryFormat: 'bullets',
+      templates: [],
+      memory: { ...DEFAULT_MEMORY_CONFIG, enabled: true, windowSize: 10 },
+    });
+    // `saveTemplate` snapshots the composer's current provider/model selection.
+    useModelStore.setState({
+      selectedProvider: { ...useModelStore.getState().selectedProvider, text: 'ollama' },
+      selectedModel: { ...useModelStore.getState().selectedModel, text: 'qwen2.5:7b' },
+    });
+  });
+
+  it('saveTemplate snapshots the whole composer configuration', () => {
+    const template = useChatStore.getState().saveTemplate('Precise', 'for code');
+
+    expect(template).toMatchObject({
+      name: 'Precise',
+      description: 'for code',
+      provider: 'ollama',
+      model: 'qwen2.5:7b',
+      systemPrompt: 'Be terse.',
+      sttModel: 'whisper-large',
+      ttsModel: 'kokoro',
+      sessionSummaryFormat: 'bullets',
+    });
+    expect(template.parameters.temperature).toBe(0.25);
+    expect(template.memory).toMatchObject({ enabled: true, windowSize: 10 });
+    expect(useChatStore.getState().templates[0]).toEqual(template);
+  });
+
+  it('saveTemplate omits a blank description rather than storing whitespace', () => {
+    const blank = useChatStore.getState().saveTemplate('Plain', '   ');
+    const absent = useChatStore.getState().saveTemplate('Plainer');
+
+    expect(blank).not.toHaveProperty('description');
+    expect(absent).not.toHaveProperty('description');
+  });
+
+  it('saveTemplate prepends, so the newest template is first', () => {
+    useChatStore.getState().saveTemplate('First');
+    useChatStore.getState().saveTemplate('Second');
+
+    expect(useChatStore.getState().templates.map((t) => t.name)).toEqual(['Second', 'First']);
+  });
+
+  it('saveTemplate writes the list through to storage', () => {
+    useChatStore.getState().saveTemplate('Persisted');
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.templates) ?? '[]') as Array<{ name: string }>;
+    expect(stored.map((t) => t.name)).toEqual(['Persisted']);
+  });
+
+  it('applyTemplate restores the configuration and the model selection', () => {
+    const template = useChatStore.getState().saveTemplate('Precise');
+    // Move everything away from what the template captured.
+    useChatStore.setState({
+      systemPrompt: 'changed',
+      parameters: { ...DEFAULT_TEXT_PARAMS },
+      sttModel: null,
+      ttsModel: null,
+      sessionSummaryFormat: 'none',
+      memory: { ...DEFAULT_MEMORY_CONFIG },
+    });
+    useModelStore.setState({
+      selectedProvider: { ...useModelStore.getState().selectedProvider, text: null },
+      selectedModel: { ...useModelStore.getState().selectedModel, text: null },
+    });
+
+    useChatStore.getState().applyTemplate(template);
+
+    expect(useChatStore.getState().systemPrompt).toBe('Be terse.');
+    expect(useChatStore.getState().parameters.temperature).toBe(0.25);
+    expect(useChatStore.getState().sttModel).toBe('whisper-large');
+    expect(useChatStore.getState().ttsModel).toBe('kokoro');
+    expect(useChatStore.getState().sessionSummaryFormat).toBe('bullets');
+    expect(useChatStore.getState().memory).toMatchObject({ enabled: true, windowSize: 10 });
+    // The model picker follows the template too, otherwise applying one would leave
+    // the composer pointed at whatever was selected before.
+    expect(useModelStore.getState().selectedProvider.text).toBe('ollama');
+    expect(useModelStore.getState().selectedModel.text).toBe('qwen2.5:7b');
+  });
+
+  it('deleteTemplate removes it and persists the shorter list', () => {
+    const keep = useChatStore.getState().saveTemplate('Keep');
+    const drop = useChatStore.getState().saveTemplate('Drop');
+
+    useChatStore.getState().deleteTemplate(drop.id);
+
+    expect(useChatStore.getState().templates.map((t) => t.id)).toEqual([keep.id]);
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.templates) ?? '[]') as Array<{ name: string }>;
+    expect(stored.map((t) => t.name)).toEqual(['Keep']);
+  });
+});
+
+describe('chatStore tool calls and sessions', () => {
+  const CALLS = [
+    { name: 'search', status: 'running' as const, args: { q: 'x' } },
+    { name: 'read_file', status: 'running' as const, args: { path: 'a.ts' } },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useChatStore.setState({
+      // Two messages, so the "not the one we're updating" path is exercised too.
+      sessions: {
+        s1: [
+          userMessage({ id: 'user-1', role: 'user', content: 'Hi' }),
+          userMessage({ id: 'assistant-1', role: 'assistant', content: '' }),
+        ],
+      },
+      currentSessionId: 's1',
+    });
+  });
+
+  it('setToolCalls attaches the list to the matching message only', () => {
+    useChatStore.getState().setToolCalls('s1', 'assistant-1', CALLS as never);
+
+    expect(useChatStore.getState().sessions.s1[1].toolCalls).toEqual(CALLS);
+    expect(useChatStore.getState().sessions.s1[0].toolCalls).toBeUndefined();
+  });
+
+  it('updateToolCall merges into the named call and leaves the others alone', () => {
+    useChatStore.getState().setToolCalls('s1', 'assistant-1', CALLS as never);
+
+    useChatStore.getState().updateToolCall('s1', 'assistant-1', 'read_file', { status: 'success', result: 'ok' });
+
+    const calls = useChatStore.getState().sessions.s1[1].toolCalls;
+    expect(calls?.[0]).toMatchObject({ name: 'search', status: 'running' });
+    expect(calls?.[1]).toMatchObject({ name: 'read_file', status: 'success', result: 'ok' });
+    // The user's message is untouched.
+    expect(useChatStore.getState().sessions.s1[0].toolCalls).toBeUndefined();
+  });
+
+  it('updateToolCall on a message with no calls yet yields an empty list', () => {
+    // `(msg.toolCalls || [])` means an early update lands as `[]` rather than
+    // being dropped, which is what the panel renders.
+    useChatStore.getState().updateToolCall('s1', 'assistant-1', 'search', { status: 'success' });
+
+    expect(useChatStore.getState().sessions.s1[1].toolCalls).toEqual([]);
+  });
+
+  it('createSession adds an empty session, selects it, and persists it', async () => {
+    const sessionId = await useChatStore.getState().createSession();
+
+    expect(sessionId).toBeTruthy();
+    expect(useChatStore.getState().currentSessionId).toBe(sessionId);
+    expect(useChatStore.getState().sessions[sessionId]).toEqual([]);
+    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId);
+  });
+
+  it('createSession still hands back the id when the server call fails', async () => {
+    // The local session is usable offline; only its persistence is lost.
+    mocked.createChatSession.mockRejectedValueOnce(new Error('offline'));
+
+    const sessionId = await useChatStore.getState().createSession();
+
+    expect(useChatStore.getState().currentSessionId).toBe(sessionId);
+    expect(useChatStore.getState().sessions[sessionId]).toEqual([]);
+  });
+
+  it('every session-scoped action is a no-op for a session that is not loaded', async () => {
+    const before = useChatStore.getState().sessions;
+
+    useChatStore.getState().addReaction('ghost', 'assistant-1', '👍');
+    useChatStore.getState().removeReaction('ghost', 'assistant-1', '👍');
+    useChatStore.getState().editMessage('ghost', 'assistant-1', 'nope');
+    useChatStore.getState().setToolCalls('ghost', 'assistant-1', CALLS as never);
+    useChatStore.getState().updateToolCall('ghost', 'assistant-1', 'search', { status: 'success' });
+    useChatStore.getState().removeMessage('ghost', 'assistant-1');
+    await useChatStore.getState().updateMessage('ghost', 'assistant-1', 'nope');
+
+    expect(useChatStore.getState().sessions).toBe(before);
+    // Nothing reached the server either.
+    expect(mocked.updateChatMessage).not.toHaveBeenCalled();
+    expect(mocked.deleteChatMessage).not.toHaveBeenCalled();
+    expect(mocked.saveChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('addMessage tolerates a session that is not loaded yet', async () => {
+    // `(state.sessions[sessionId] || [])` — a message for an unknown session still
+    // lands, which is what lets a reply arrive before hydration finishes.
+    await useChatStore.getState().addMessage('ghost', userMessage(), { persist: false });
+
+    expect(useChatStore.getState().sessions.ghost).toHaveLength(1);
+  });
+});
+
+describe('chatStore failure paths', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useChatStore.setState({
+      sessions: {
+        s1: [userMessage(), userMessage({ id: 'user-2', content: 'Other' })],
+        s2: [userMessage({ id: 'user-3', content: 'Third' })],
+      },
+      currentSessionId: 's1',
+    });
+  });
+
+  it('a failed persistence round-trip does not disturb the local state', async () => {
+    // Both reaction/edit/delete persistence calls are fire-and-forget with a
+    // `.catch(() => {})`; the local change has to survive the server being down.
+    mocked.updateChatMessage.mockRejectedValue(new Error('offline'));
+    mocked.deleteChatMessage.mockRejectedValue(new Error('offline'));
+
+    useChatStore.getState().editMessage('s1', 'user-1', 'Edited offline');
+    useChatStore.getState().removeMessage('s2', 'user-3');
+    await vi.waitFor(() => {
+      expect(mocked.updateChatMessage).toHaveBeenCalled();
+      expect(mocked.deleteChatMessage).toHaveBeenCalled();
+    });
+    // Let the rejection handlers run.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(useChatStore.getState().sessions.s1[0].content).toBe('Edited offline');
+    expect(useChatStore.getState().sessions.s2).toEqual([]);
+  });
+
+  it('editMessage leaves sibling messages alone', () => {
+    useChatStore.getState().editMessage('s1', 'user-1', 'Edited!');
+
+    expect(useChatStore.getState().sessions.s1[0].content).toBe('Edited!');
+    expect(useChatStore.getState().sessions.s1[1].content).toBe('Other');
+    expect(useChatStore.getState().sessions.s1[1].edited).toBeUndefined();
+  });
+
+  it('hydrateFromServer leaves the selection null when the server has no sessions', async () => {
+    useChatStore.setState({ currentSessionId: null });
+    mocked.fetchChatSessionIds.mockResolvedValue([]);
+
+    await useChatStore.getState().hydrateFromServer();
+
+    // Nothing to select, so the chat tab starts a fresh session rather than
+    // pointing at an id that does not exist.
+    expect(useChatStore.getState().currentSessionId).toBeNull();
+    expect(useChatStore.getState().serverLoaded).toBe(true);
+  });
+
+  it('hydrateFromServer keeps messages that are already in the store', async () => {
+    useChatStore.setState({ sessions: { existing: [userMessage({ id: 'kept' })] } });
+    mocked.fetchChatSessionIds.mockResolvedValue(['a']);
+    mocked.fetchSessionMessages.mockResolvedValue([userMessage({ id: 'from-server' })]);
+
+    await useChatStore.getState().hydrateFromServer();
+
+    // The hydrated session is added; the untouched one is not dropped.
+    expect(useChatStore.getState().sessions.existing[0].id).toBe('kept');
+    expect(useChatStore.getState().sessions.a[0].id).toBe('from-server');
   });
 });

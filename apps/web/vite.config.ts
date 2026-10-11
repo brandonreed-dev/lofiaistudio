@@ -45,8 +45,8 @@ export default defineConfig({
     // 34.62/30.47/30.76/35.43 and the chat numbers are held as glob thresholds
     // rather than being averaged into it.
     //
-    // Next target: `chatStore.ts` at 53/46/43/59, the weakest file still in the net.
-    // After that the leverage is in the wider app, where nothing is pinned yet.
+    // Next target: the wider app, where nothing is pinned yet. `groupChatStore`
+    // (78/66/79/85) is the weakest file still named in the net.
     coverage: {
       provider: 'v8',
       // The whole app, not just the chat surface. Broadening this is what makes the
@@ -67,19 +67,18 @@ export default defineConfig({
         // than as one aggregate, so a regression in either half fails on its own.
         'src/components/chat/**': { statements: 93, branches: 90, functions: 89, lines: 94 },
         'src/components/panels/chat/**': { statements: 93, branches: 84, functions: 92, lines: 93 },
-        // The stores and services behind them. `chatStore` is the weakest file in
-        // the app that is still in the net (53/46/43/59) and is the obvious next
-        // target; pinning it separately keeps it visible instead of letting it hide
-        // inside a merged average.
-        'src/stores/chatStore.ts': { statements: 53, branches: 46, functions: 43, lines: 59 },
+        // The stores and services behind them. `chatStore` was the weakest file in
+        // the net at 53/46/43/59 -- it is now fully covered, so its threshold is a
+        // plain "keep it there" rather than a target.
+        'src/stores/chatStore.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/stores/groupChatStore.ts': { statements: 78, branches: 66, functions: 79, lines: 85 },
         'src/lib/services/chatService.ts': { statements: 100, branches: 93, functions: 100, lines: 100 },
         'src/lib/services/groupChatService.ts': { statements: 100, branches: 87, functions: 100, lines: 100 },
         // Everything else: a baseline, so it can only go up from here.
-        statements: 34,
+        statements: 35,
         branches: 30,
-        functions: 30,
-        lines: 35,
+        functions: 31,
+        lines: 36,
       },
     },
   },
