@@ -15,6 +15,18 @@ vi.mock('../services/outputs.js', () => ({
   persistOutputs: vi.fn(async (_kind: string, urls: string[]) => urls),
 }));
 
+/**
+ * The saved-workflow path reads its graph off disk through the workflow library
+ * singleton. Only `readWorkflow` is replaced; `applyWorkflowOverrides` stays real,
+ * because what these tests assert is that the real injector fills the saved graph in.
+ */
+const workflowMocks = vi.hoisted(() => ({ readWorkflow: vi.fn() }));
+
+vi.mock('../services/comfyWorkflowLibrary.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/comfyWorkflowLibrary.js')>();
+  return { ...actual, comfyWorkflowLibrary: { readWorkflow: workflowMocks.readWorkflow } };
+});
+
 /** A fetch response carrying `body` as JSON. */
 function jsonResponse(body: unknown, status = 200, statusText = 'OK'): Response {
   return {
@@ -479,5 +491,343 @@ describe('video generation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/** A ComfyUI API-format node, as the adapter posts it. */
+type PostedNode = { class_type: string; inputs: Record<string, unknown> };
+
+/** The graph the adapter posted to `/prompt`, keyed by node id. */
+type PostedGraph = Record<string, PostedNode>;
+
+/** Reads the graph out of a `/prompt` request body. */
+function postedGraph(init?: RequestInit): PostedGraph {
+  return (JSON.parse(String(init?.body)) as { prompt: PostedGraph }).prompt;
+}
+
+describe('image-to-video', () => {
+  const WAN = 'wan2.2_ti2v_5B.safetensors';
+  const videoParams = { seed: 7 } as Parameters<ComfyUIAdapter['imageToVideo']>[4];
+
+  /** A Wan-equipped ComfyUI that accepts an upload and returns one saved clip. */
+  function stubImageToVideoRun() {
+    let posted: PostedGraph = {};
+    installFetch((url, init) => {
+      if (url.includes('/object_info/UNETLoader')) return jsonResponse(objectInfo('UNETLoader', 'unet_name', [WAN]));
+      if (url.includes('/object_info/CLIPLoader')) {
+        return jsonResponse(objectInfo('CLIPLoader', 'clip_name', ['umt5.safetensors']));
+      }
+      if (url.includes('/object_info/VAELoader')) {
+        return jsonResponse(objectInfo('VAELoader', 'vae_name', ['wan_vae.safetensors']));
+      }
+      if (url.includes('/object_info/')) return jsonResponse({});
+      if (url.endsWith('/upload/image')) return jsonResponse({ name: 'input_ref.png', subfolder: '', type: 'input' });
+      if (url.endsWith('/prompt')) {
+        posted = postedGraph(init);
+        return jsonResponse({ prompt_id: 'v1' });
+      }
+      if (url.includes('/history/v1')) {
+        return jsonResponse({
+          v1: { outputs: { '9': { videos: [{ filename: 'clip.mp4', subfolder: '', type: 'output' }] } } },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    return () => posted;
+  }
+
+  it('runs an image-to-video job and returns the persisted clip', async () => {
+    stubImageToVideoRun();
+
+    const result = await new ComfyUIAdapter(ENDPOINT).imageToVideo(
+      WAN,
+      'a kite',
+      null,
+      'data:image/png;base64,AAAA',
+      videoParams,
+    );
+
+    expect(result.videoFile).toBe(`${ENDPOINT}/view?filename=clip.mp4&subfolder=&type=output`);
+    expect(result.frames).toBe(81);
+    expect(result.duration).toBeCloseTo(81 / 20, 5);
+  });
+
+  it('wires the uploaded reference image into the latent start_image', async () => {
+    // This is the whole difference between the text-to-video and image-to-video
+    // graphs: `Wan22ImageToVideoLatent.start_image` points at the uploaded frame,
+    // which ComfyUI encodes into the first frames and masks as "preserve".
+    const graph = stubImageToVideoRun();
+
+    await new ComfyUIAdapter(ENDPOINT).imageToVideo(WAN, 'a kite', null, 'data:image/png;base64,AAAA', videoParams);
+
+    const posted = graph();
+    expect(posted['2']).toEqual({ class_type: 'LoadImage', inputs: { image: 'input_ref.png' } });
+    expect(posted['55'].class_type).toBe('Wan22ImageToVideoLatent');
+    expect(posted['55'].inputs.start_image).toEqual(['2', 0]);
+  });
+
+  it('adds the reference node without disturbing the rest of the graph', async () => {
+    // `2` is unused by the text-to-video template, so the image node can take it
+    // without renumbering — the nodes the sampler and decoder reference must not move.
+    const graph = stubImageToVideoRun();
+
+    await new ComfyUIAdapter(ENDPOINT).imageToVideo(WAN, 'a kite', null, 'data:image/png;base64,AAAA', videoParams);
+
+    const posted = graph();
+    expect(posted['37'].class_type).toBe('UNETLoader');
+    expect(posted['58'].class_type).toBe('SaveVideo');
+    expect(posted['58'].inputs.video).toEqual(['57', 0]);
+    expect(posted['57'].inputs.images).toEqual(['8', 0]);
+  });
+});
+
+describe('3D generation', () => {
+  const TRELLIS = 'trellis_image_to_3d.safetensors';
+  const HUNYUAN = 'hunyuan_3d_v2.1.safetensors';
+  const MESH = { filename: 'mesh.glb', subfolder: '', type: 'output' };
+  const params3D = { seed: 3 } as Parameters<ComfyUIAdapter['textTo3D']>[3];
+
+  /**
+   * Routes the loader lookups, captures the posted graph, and returns one mesh.
+   * `outputs` is the `/history` payload, so a test can shape a failure.
+   */
+  function stub3DRun(
+    loaders: { unets?: string[]; imageOnly?: string[] },
+    outputs: unknown = { '9': { '3d': [MESH] } },
+  ) {
+    let posted: PostedGraph = {};
+    installFetch((url, init) => {
+      if (url.includes('/object_info/CheckpointLoaderSimple')) {
+        return jsonResponse(objectInfo('CheckpointLoaderSimple', 'ckpt_name', []));
+      }
+      if (url.includes('/object_info/ImageOnlyCheckpointLoader')) {
+        return jsonResponse(objectInfo('ImageOnlyCheckpointLoader', 'ckpt_name', loaders.imageOnly ?? []));
+      }
+      if (url.includes('/object_info/UNETLoader')) {
+        return jsonResponse(objectInfo('UNETLoader', 'unet_name', loaders.unets ?? []));
+      }
+      if (url.includes('/object_info/CLIPLoader')) {
+        return jsonResponse(objectInfo('CLIPLoader', 'clip_name', ['clip.safetensors']));
+      }
+      if (url.includes('/object_info/VAELoader')) {
+        return jsonResponse(objectInfo('VAELoader', 'vae_name', ['vae.safetensors']));
+      }
+      if (url.includes('/object_info/')) return jsonResponse({});
+      if (url.endsWith('/upload/image')) return jsonResponse({ name: 'input_ref.png' });
+      if (url.endsWith('/prompt')) {
+        posted = postedGraph(init);
+        return jsonResponse({ prompt_id: 'v1' });
+      }
+      if (url.includes('/history/v1')) return jsonResponse({ v1: { outputs } });
+      return jsonResponse({}, 404);
+    });
+    return () => posted;
+  }
+
+  it('runs a text-to-3D job on a Trellis-style unet', async () => {
+    const graph = stub3DRun({ unets: [TRELLIS] });
+
+    const result = await new ComfyUIAdapter(ENDPOINT).textTo3D(TRELLIS, 'a chair', null, params3D);
+
+    expect(result.modelFiles).toEqual([`${ENDPOINT}/view?filename=mesh.glb&subfolder=&type=output`]);
+    expect(result.seeds).toEqual([3]);
+    const posted = graph();
+    expect(posted['1'].inputs.unet_name).toBe(TRELLIS);
+    expect(posted['9'].class_type).toBe('Save3DModel');
+    expect(posted['9'].inputs.filename_prefix).toBe('3d/LoFi_AI_Studio');
+  });
+
+  it('wires a reference image into the image-to-3D template', async () => {
+    const graph = stub3DRun({ unets: [TRELLIS] });
+
+    await new ComfyUIAdapter(ENDPOINT).imageTo3D(TRELLIS, 'a chair', null, 'data:image/png;base64,AAAA', params3D);
+
+    const posted = graph();
+    expect(posted['5']).toEqual({ class_type: 'LoadImage', inputs: { image: 'input_ref.png' } });
+    // The reference is encoded and sampled from, rather than starting from noise.
+    expect(posted['6'].class_type).toBe('VAEEncode');
+    expect(posted['7'].inputs.latent_image).toEqual(['6', 0]);
+    expect(posted['10'].inputs.filename_prefix).toBe('3d/LoFi_AI_Studio_i23d');
+  });
+
+  it('refuses text-to-3D on an image-only checkpoint', async () => {
+    // These cannot do text-to-3D at all; the message has to say which mode to pick.
+    stub3DRun({ unets: [], imageOnly: [HUNYUAN] });
+
+    await expect(new ComfyUIAdapter(ENDPOINT).textTo3D(HUNYUAN, 'a chair', null, params3D)).rejects.toThrow(
+      'is an image-to-3D checkpoint — switch to Image-to-3D mode',
+    );
+  });
+
+  it('runs the bundled Hunyuan3D graph for an image-only checkpoint', async () => {
+    const graph = stub3DRun({ unets: [], imageOnly: [HUNYUAN] });
+
+    const result = await new ComfyUIAdapter(ENDPOINT).imageTo3D(
+      HUNYUAN,
+      'a chair',
+      null,
+      'data:image/png;base64,AAAA',
+      params3D,
+    );
+
+    expect(result.modelFiles).toHaveLength(1);
+    const posted = graph();
+    // The bundled graph's own nodes, with the checkpoint and reference injected.
+    expect(posted['1']).toMatchObject({ class_type: 'ImageOnlyCheckpointLoader', inputs: { ckpt_name: HUNYUAN } });
+    expect(posted['2'].inputs.image).toBe('input_ref.png');
+    expect(posted['3'].class_type).toBe('ModelSamplingAuraFlow');
+  });
+
+  it('reports a 3D model ComfyUI does not have', async () => {
+    stub3DRun({ unets: [TRELLIS] });
+
+    await expect(
+      new ComfyUIAdapter(ENDPOINT).textTo3D('absent.safetensors', 'a chair', null, params3D),
+    ).rejects.toThrow('3D model not found in ComfyUI: absent.safetensors');
+  });
+
+  it('fails when the run produced no mesh', async () => {
+    vi.useFakeTimers();
+    try {
+      stub3DRun({ unets: [TRELLIS] }, { '9': { images: [] } });
+
+      const promise = new ComfyUIAdapter(ENDPOINT).textTo3D(TRELLIS, 'a chair', null, params3D);
+      const assertion = expect(promise).rejects.toThrow('ComfyUI job timed out');
+
+      await vi.advanceTimersByTimeAsync(900_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('load and unload', () => {
+  it('marks a model loaded and unloaded, and reports one it does not have', async () => {
+    installFetch((url) => {
+      if (url.includes('/object_info/CheckpointLoaderSimple')) {
+        return jsonResponse(objectInfo('CheckpointLoaderSimple', 'ckpt_name', ['base.safetensors']));
+      }
+      if (url.includes('/object_info/')) return jsonResponse({});
+      return jsonResponse({}, 404);
+    });
+    const adapter = new ComfyUIAdapter(ENDPOINT);
+    // `loadModel` works off the cached list, so the models have to be fetched first.
+    await adapter.getModels();
+
+    expect(await adapter.loadModel('base.safetensors')).toBe(true);
+    expect(cachedModels(adapter)[0]).toMatchObject({ status: 'loaded' });
+
+    expect(await adapter.unloadModel('base.safetensors')).toBe(true);
+    expect(cachedModels(adapter)[0]).toMatchObject({ status: 'unloaded' });
+
+    // A model ComfyUI does not have cannot be loaded — no error, just false.
+    expect(await adapter.loadModel('absent.safetensors')).toBe(false);
+    expect(await adapter.unloadModel('absent.safetensors')).toBe(false);
+  });
+});
+
+describe('saved workflows', () => {
+  const WAN = 'wan2.2_ti2v_5B.safetensors';
+  const TRELLIS = 'trellis_image_to_3d.safetensors';
+
+  const IMAGE = { filename: 'out.png', subfolder: '', type: 'output' };
+  const CLIP = { filename: 'clip.mp4', subfolder: '', type: 'output' };
+  const MESH = { filename: 'mesh.glb', subfolder: '', type: 'output' };
+
+  /** A saved graph full of placeholder values, as an exported workflow looks. */
+  const SAVED = {
+    '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'placeholder.safetensors' } },
+    '2': { class_type: 'LoadImage', inputs: { image: 'placeholder.png' } },
+    '3': { class_type: 'CLIPTextEncode', inputs: { text: 'placeholder positive' } },
+    '4': { class_type: 'CLIPTextEncode', inputs: { text: 'placeholder negative' } },
+    '5': { class_type: 'KSampler', inputs: { seed: 1, steps: 20, cfg: 8 } },
+    '6': { class_type: 'SaveImage', inputs: {} },
+  };
+
+  /** A ComfyUI that runs a saved workflow, with the loader lists a test asks for. */
+  function stubSavedRun(loaders: { unets?: string[] } = {}, outputs: unknown = { '6': { images: [IMAGE] } }) {
+    let posted: PostedGraph = {};
+    workflowMocks.readWorkflow.mockImplementation(() => JSON.parse(JSON.stringify(SAVED)));
+    installFetch((url, init) => {
+      if (url.includes('/object_info/UNETLoader')) {
+        return jsonResponse(objectInfo('UNETLoader', 'unet_name', loaders.unets ?? []));
+      }
+      if (url.includes('/object_info/CLIPLoader')) {
+        return jsonResponse(objectInfo('CLIPLoader', 'clip_name', ['umt5.safetensors']));
+      }
+      if (url.includes('/object_info/VAELoader')) {
+        return jsonResponse(objectInfo('VAELoader', 'vae_name', ['wan_vae.safetensors']));
+      }
+      if (url.includes('/object_info/')) return jsonResponse({});
+      if (url.endsWith('/upload/image')) return jsonResponse({ name: 'input_ref.png' });
+      if (url.endsWith('/prompt')) {
+        posted = postedGraph(init);
+        return jsonResponse({ prompt_id: 'v1' });
+      }
+      if (url.includes('/history/v1')) return jsonResponse({ v1: { outputs } });
+      return jsonResponse({}, 404);
+    });
+    return () => posted;
+  }
+
+  it('fills a saved image workflow in with the request values', async () => {
+    // The point of the saved-workflow path: the graph on disk keeps whatever the
+    // user exported, and every generation value is injected over the placeholders.
+    const graph = stubSavedRun();
+
+    await new ComfyUIAdapter(ENDPOINT).textToImage('base.safetensors', 'a fox', 'blurry', {
+      seed: 42,
+      steps: 30,
+      cfgScale: 5,
+      workflowId: 'saved-1',
+    } as Parameters<ComfyUIAdapter['textToImage']>[3]);
+
+    expect(workflowMocks.readWorkflow).toHaveBeenCalledWith('saved-1');
+    const posted = graph();
+    expect(posted['1'].inputs.ckpt_name).toBe('base.safetensors');
+    expect(posted['3'].inputs.text).toBe('a fox');
+    expect(posted['4'].inputs.text).toBe('blurry');
+    expect(posted['5'].inputs).toMatchObject({ seed: 42, steps: 30, cfg: 5 });
+  });
+
+  it('points a saved image workflow at the uploaded reference', async () => {
+    const graph = stubSavedRun();
+
+    await new ComfyUIAdapter(ENDPOINT).imageToImage('base.safetensors', 'a fox', null, 'data:image/png;base64,AAAA', {
+      seed: 42,
+      workflowId: 'saved-1',
+    } as Parameters<ComfyUIAdapter['imageToImage']>[4]);
+
+    // Without this the graph would run against whatever image the user exported it
+    // with, not the one they just picked.
+    expect(graph()['2'].inputs.image).toBe('input_ref.png');
+  });
+
+  it('fills a saved video workflow in', async () => {
+    const graph = stubSavedRun({ unets: [WAN] }, { '6': { videos: [CLIP] } });
+
+    await new ComfyUIAdapter(ENDPOINT).textToVideo(WAN, 'a kite', {
+      seed: 9,
+      frames: 121,
+      fps: 24,
+      workflowId: 'saved-1',
+    } as Parameters<ComfyUIAdapter['textToVideo']>[2]);
+
+    const posted = graph();
+    expect(posted['5'].inputs.seed).toBe(9);
+  });
+
+  it('fills a saved 3D workflow in', async () => {
+    const graph = stubSavedRun({ unets: [TRELLIS] }, { '6': { '3d': [MESH] } });
+
+    await new ComfyUIAdapter(ENDPOINT).textTo3D(TRELLIS, 'a chair', null, {
+      seed: 11,
+      steps: 40,
+      workflowId: 'saved-1',
+    } as Parameters<ComfyUIAdapter['textTo3D']>[3]);
+
+    const posted = graph();
+    expect(posted['5'].inputs).toMatchObject({ seed: 11, steps: 40 });
   });
 });
