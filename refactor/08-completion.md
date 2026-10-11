@@ -632,6 +632,28 @@ promise, which is truthy.** Those six answered 200 with an unhandled rejection u
 stub was changed to throw. A test that stubs a rejection against a sync call is not testing
 the catch at all.
 
+`cc4b6a5` and `59de0ce` then did `chat.ts` (72 → 99) and `authMiddleware.ts` (77 → 100),
+taking the server to 85.15 / 75.05 / 85.96 / 86.64 across 1350 tests.
+
+`chat.ts` had no unit test file at all — the 72% it showed came entirely from
+`integration/chat.integration.test.ts`, which drives the message paths. What that left
+uncovered was the session CRUD, the search endpoint, the summarize guards and the whole
+folder router. Three of those guards are rules rather than plumbing: `PUT /sessions/:id`
+filters to an allow-list, so a rename cannot rewrite `messageCount` or re-parent a branch;
+a message can be added to a session that does not exist, because an out-of-order write is
+kept rather than dropped; and the message count never underflows below zero.
+
+`authMiddleware.ts`'s uncovered lines were all the refusal paths, which are the whole
+reason the file exists. Two are worth keeping: the bearer scheme is compared
+case-insensitively (clients do send `bearer`), and a disabled account is refused even
+though its token is still valid — revoking access has to work without hunting down every
+live session, which is why the lookup filters on `status === 'active'` rather than trusting
+the session alone.
+
+One observation about the lint budget: it caught a stray unused symbol in each of the last
+three test files written, taking the count to exactly 98 each time. That is a reasonable
+argument for keeping it where it is rather than raising it.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
