@@ -554,6 +554,31 @@ accumulates across tests, so `find` returned an *earlier* test's event whenever 
 recorded the same title — my pluralisation test read "1 3D model" from the test above it.
 There is now a `latestEvent(title)` helper that takes the most recent match.
 
+`b9cbcc4` and `387fa54` then did `image.ts` (63 → 100, with no test file at all) and
+`models.ts` (34 → 100), taking the server to 79.60 / 68.86 / 82.30 / 81.08 across 1121
+tests. `image.ts` mirrors `model3d.ts` except in one way worth testing: it forwards the
+request's `runtime` into the converter, so the `studioResponse.runtime ?? 'local'`
+fallback has *both* branches reachable there, while `model3d.ts` never passes one and its
+fallback always fires. That asymmetry between two files that otherwise read identically is
+exactly what a shared helper would quietly erase.
+
+`models.ts` is mostly delegation to the download manager, which is already at 100%, so
+the manager is stubbed and what is covered is the route layer. **The most valuable test
+there is not about behaviour at all.** The file carries a load-bearing comment: the
+`/:modality` route is registered *after* the literal `/catalog`, `/repo-files`,
+`/downloads` and `/local` paths, because Express matches in order and a parameterised
+route registered first would shadow every one of them. That is a property no type-checker
+can see and no unit test of a handler can catch — it only breaks at the wiring level. So
+one test hits each literal path and asserts it reached its own manager method rather than
+falling through.
+
+That is the third accumulating-fixture incident this session, after the webhooks one and
+the 3D one. It is worth stating as a convention, because the failure mode is silent: in
+this codebase's route tests, repositories and mock objects both persist across tests, so
+**a lookup by key returns the first match ever recorded, and a call count is a running
+total.** Assertions that read "the most recent match" and a `beforeEach` that resets every
+stub are the two fixes.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
