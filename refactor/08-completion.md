@@ -285,10 +285,18 @@ keyword list, and the Hunyuan3D checkpoints that only appear under
 `ImageOnlyCheckpointLoader`. The rest is the three generation flows end to end and
 their failure paths.
 
-`e644c6c` and `05c4087` finished `src/agentTools/**`, which is now 93.2% overall:
-`projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100, and `runner.ts` — the
-tool-call loop and the last file at 0.8% — 95.96. The server is 69.54 / 59.8 /
-71.19 / 71.36 and the suite is 808 tests.
+`e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
+overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
+`managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
+file at 0.8% — 95.96. The server is 69.91 / 60.55 / 71.34 / 71.69 and the suite is
+822 tests.
+
+`managementTools.ts` is a good example of a file that *looks* covered. Its
+natural-language half (`handleUserMgmtIntent`) was tested; the half the model
+actually calls — the handlers `buildManagementTools` registers — was not, and that
+is where the writes happen. The updatable-key filter there is worth knowing about:
+`runs7d` is silently dropped rather than written, because that tool edits
+definitions rather than usage counters.
 
 `runner.ts`'s tests found one more real bug. Its end-of-loop fallback read
 `.pop()?.content ?? 'I exceeded the maximum number of tool call rounds…'`, but every
