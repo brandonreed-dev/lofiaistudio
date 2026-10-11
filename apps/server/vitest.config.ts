@@ -9,8 +9,8 @@ export default defineConfig({
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
     env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
-    // Regression ratchet at the measured baseline (82.7% statements / 73.4%
-    // branches / 83.5% functions / 84.4% lines) — see the note in
+    // Regression ratchet at the measured baseline (84.5% statements / 74.3%
+    // branches / 85.3% functions / 85.9% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
     //
     // The files below are the ones that have actually been worked, pinned
@@ -38,6 +38,7 @@ export default defineConfig({
         'src/routes/api/comfyWorkflowRoutes.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/dashboard.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/image.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/routes/api/inbox.ts': { statements: 100, branches: 94, functions: 100, lines: 100 },
         'src/routes/api/model3d.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/models.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // Branches are lower here than elsewhere: the router has eight identical
