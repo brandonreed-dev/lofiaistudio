@@ -1,0 +1,225 @@
+import express from 'express';
+import { mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Express } from 'express';
+import type { Project } from '@lofiaistudio/shared';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { apiRequest } from '../../test-utils/transportAuth.js';
+
+/**
+ * Tests for the project routes.
+ *
+ * Two things are being covered here, and the first is the more valuable: `projects`
+ * is the first router to exercise `createCrudRoutes` in `context.ts`, which is the
+ * shared CRUD implementation behind eight collections. The validation, the
+ * generated-id fallback, the 404s and the activity side-effect all live there, so
+ * these tests pin behaviour that every other CRUD collection inherits.
+ *
+ * The second is `GET /projects/:projectId/summary`, which scopes three collections to
+ * one project.
+ */
+let createProjectsRouter: typeof import('./projects.js').createProjectsRouter;
+let repos: typeof import('../../services/repositories/index.js');
+let app: Express;
+let root: string;
+
+beforeAll(async () => {
+  // Point the DB at a throwaway config dir *before* importing (the db module
+  // resolves its path at import time and must not read the dev machine's data).
+  root = mkdtempSync(join(tmpdir(), 'lofi-projects-test-'));
+  process.env.LOFIAISTUDIO_CONFIG_DIR = root;
+  ({ createProjectsRouter } = await import('./projects.js'));
+  repos = await import('../../services/repositories/index.js');
+
+  app = express();
+  // The CRUD routes read `req.body`, so the parser has to be mounted ahead of them.
+  app.use(express.json());
+  app.use('/api/projects', createProjectsRouter());
+});
+
+afterAll(async () => {
+  await cleanupIsolatedStore(root);
+});
+
+/** Creates a project and returns the stored record. */
+async function createProject(body: Record<string, unknown>): Promise<Project> {
+  const res = await apiRequest(app).post('/api/projects').send(body).expect(201);
+  expect(res.body.success).toBe(true);
+  return res.body.data as Project;
+}
+
+/** The activity events recorded against one entity. */
+function activityFor(entityId: string) {
+  return repos.activityRepository.list().filter((event) => event.entityId === entityId);
+}
+
+describe('project CRUD (via the shared createCrudRoutes)', () => {
+  it('creates with a generated id and records an activity event', async () => {
+    const project = await createProject({ name: 'Alpha' });
+
+    expect(project.id).toBeTruthy();
+    expect(project.name).toBe('Alpha');
+    // The id and the timestamps are stamped by the route, not the caller.
+    expect(project.createdAt).toBeTruthy();
+    expect(project.updatedAt).toBeTruthy();
+
+    const events = activityFor(project.id);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'projects.created',
+      entityType: 'projects',
+      // The message names the record rather than reading "undefined was created".
+      message: 'Alpha was created.',
+    });
+  });
+
+  it('keeps a caller-supplied id', async () => {
+    // The seeder and the import path both rely on this; generating a new id would
+    // silently duplicate a record instead of updating it.
+    expect(await createProject({ id: 'fixed-id', name: 'Fixed' })).toMatchObject({ id: 'fixed-id' });
+  });
+
+  it('lists what is stored', async () => {
+    await createProject({ id: 'listed', name: 'Listed' });
+
+    const res = await apiRequest(app).get('/api/projects').expect(200);
+    const ids = (res.body.data as Project[]).map((project) => project.id);
+
+    expect(ids).toContain('listed');
+  });
+
+  it('rejects a create with no name', async () => {
+    const res = await apiRequest(app).post('/api/projects').send({}).expect(400);
+
+    expect(res.body.success).toBe(false);
+    // The message names the offending field rather than saying "invalid body".
+    expect(res.body.error).toContain('name');
+  });
+
+  it('rejects an empty name', async () => {
+    await apiRequest(app).post('/api/projects').send({ name: '' }).expect(400);
+  });
+
+  it('updates a record and bumps updatedAt', async () => {
+    const project = await createProject({ id: 'to-update', name: 'Before' });
+
+    const res = await apiRequest(app).put('/api/projects/to-update').send({ name: 'After' }).expect(200);
+
+    expect(res.body.data).toMatchObject({ id: 'to-update', name: 'After' });
+    expect(Date.parse(res.body.data.updatedAt)).toBeGreaterThanOrEqual(Date.parse(project.updatedAt));
+    expect(activityFor('to-update').some((event) => event.type === 'projects.updated')).toBe(true);
+  });
+
+  it('404s an update for an id that is not there', async () => {
+    const res = await apiRequest(app).put('/api/projects/absent').send({ name: 'X' }).expect(404);
+
+    expect(res.body.error).toContain('not found');
+  });
+
+  it('deletes a record and records the deletion', async () => {
+    await createProject({ id: 'to-delete', name: 'Doomed' });
+
+    const res = await apiRequest(app).delete('/api/projects/to-delete').expect(200);
+    expect(res.body.data).toBe(true);
+
+    const list = await apiRequest(app).get('/api/projects').expect(200);
+    expect((list.body.data as Project[]).map((project) => project.id)).not.toContain('to-delete');
+    expect(activityFor('to-delete').some((event) => event.type === 'projects.deleted')).toBe(true);
+  });
+
+  it('404s a delete for an id that is not there', async () => {
+    const res = await apiRequest(app).delete('/api/projects/absent').expect(404);
+
+    expect(res.body.error).toContain('not found');
+  });
+});
+
+describe('GET /api/projects/:projectId/summary', () => {
+  /** Seeds a project plus a second one to prove the scoping actually filters. */
+  async function seedScoped() {
+    const mine = await createProject({ id: 'mine', name: 'Mine' });
+    const other = await createProject({ id: 'other', name: 'Other' });
+
+    repos.workflowRepository.add({ id: 'w-mine-1', name: 'W1', project: mine.id } as never);
+    repos.workflowRepository.add({ id: 'w-mine-2', name: 'W2', project: mine.id } as never);
+    repos.workflowRepository.add({ id: 'w-other', name: 'W3', project: other.id } as never);
+
+    repos.agentRepository.add({ id: 'a-mine', name: 'A1', project: mine.id } as never);
+    repos.agentRepository.add({ id: 'a-other', name: 'A2', project: other.id } as never);
+
+    // 25 events for this project, so the 20-item cap is exercised.
+    for (let index = 0; index < 25; index += 1) {
+      repos.activityRepository.add({
+        id: `mine-e${index}`,
+        type: 'chat.created',
+        title: 't',
+        message: 'm',
+        tone: 'blue',
+        projectId: mine.id,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+      } as never);
+    }
+    repos.activityRepository.add({
+      id: 'other-e',
+      type: 'chat.created',
+      title: 't',
+      message: 'm',
+      tone: 'blue',
+      projectId: other.id,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    } as never);
+
+    return mine;
+  }
+
+  it('404s a project that is not there', async () => {
+    const res = await apiRequest(app).get('/api/projects/absent/summary').expect(404);
+
+    expect(res.body.error).toContain('Project not found');
+  });
+
+  it('scopes the workflow and agent counts to the project', async () => {
+    const mine = await seedScoped();
+
+    const res = await apiRequest(app).get(`/api/projects/${mine.id}/summary`).expect(200);
+
+    expect(res.body.data).toMatchObject({ workflows: 2, agents: 1 });
+  });
+
+  it('returns the project itself alongside the counts', async () => {
+    const mine = await seedScoped();
+
+    const res = await apiRequest(app).get(`/api/projects/${mine.id}/summary`).expect(200);
+
+    expect(res.body.data.project).toMatchObject({ id: 'mine', name: 'Mine' });
+  });
+
+  it('scopes activity to the project and caps it at twenty', async () => {
+    const mine = await seedScoped();
+
+    const res = await apiRequest(app).get(`/api/projects/${mine.id}/summary`).expect(200);
+    const activity = res.body.data.activity as Array<{ id: string }>;
+
+    expect(activity).toHaveLength(20);
+    // Another project's event must not appear, even though it is the only one that
+    // would otherwise be oldest.
+    expect(activity.map((event) => event.id)).not.toContain('other-e');
+  });
+
+  it('reports a repository failure as a 500 in the standard envelope', async () => {
+    // The summary handler wraps its body in one try/catch, so a failing store has to
+    // surface as a normal failure response rather than an unhandled rejection.
+    const spy = vi.spyOn(repos.projectRepository, 'list').mockImplementation(() => {
+      throw new Error('store unavailable');
+    });
+    try {
+      const res = await apiRequest(app).get('/api/projects/anything/summary').expect(500);
+
+      expect(res.body).toMatchObject({ success: false, error: 'store unavailable' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

@@ -9,8 +9,8 @@ export default defineConfig({
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
     env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
-    // Regression ratchet at the measured baseline (74.8% statements / 64.9%
-    // branches / 76.8% functions / 76.5% lines) — see the note in
+    // Regression ratchet at the measured baseline (75.0% statements / 65.0%
+    // branches / 77.2% functions / 76.7% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
     //
     // The files below are the ones that have actually been worked, pinned
@@ -32,6 +32,10 @@ export default defineConfig({
         'src/costEstimates.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/activity.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
         'src/routes/api/dashboard.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/routes/api/projects.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The shared CRUD implementation behind eight collections. Pinned on its own
+        // because a regression here is a regression in all of them.
+        'src/routes/api/context.ts': { statements: 94, branches: 82, functions: 100, lines: 100 },
         'src/services/modelDownloadManager.ts': { statements: 82, branches: 72, functions: 85, lines: 82 },
         statements: 71,
         branches: 61,
