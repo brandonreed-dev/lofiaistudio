@@ -285,6 +285,30 @@ keyword list, and the Hunyuan3D checkpoints that only appear under
 `ImageOnlyCheckpointLoader`. The rest is the three generation flows end to end and
 their failure paths.
 
+`2eaa2ff` finished it at 94.89 / 86.11 / 100 / 95.08, covering the three surfaces
+that first pass had left: the Wan image-to-video split, the whole 3D path, and the
+saved-workflow branch in all three builders.
+
+Image-to-video is one node's worth of difference from text-to-video, and that is
+exactly what the tests pin: `Wan22ImageToVideoLatent.start_image` pointing at a new
+`LoadImage` under id `2`. The id matters — it is unused by the text-to-video template,
+so the reference can be added without renumbering — and one test asserts the
+sampler/decoder wiring did not move as a result.
+
+The saved-workflow path mocks the workflow library singleton for `readWorkflow` only.
+`applyWorkflowOverrides` stays real, because the assertion worth making is that the
+real injector fills the user's exported placeholders in — a stubbed injector would
+have proved nothing.
+
+Two more test-fidelity finds here, both mine:
+
+- The 3D history stub reported its mesh under a `models` key. ComfyUI uses
+  `meshes`/`glbs`/`3d`; `models` is the *classifier's* output name, not the wire name.
+  Every 3D run therefore polled 900 times and reported a timeout. The failure mode is
+  worth remembering: a wrong key here looks like a hung ComfyUI, not a bad test.
+- Asserting a model's status via `getModels()` is meaningless, because that call
+  re-fetches and rebuilds the list, resetting every status to `unloaded`.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
