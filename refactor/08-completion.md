@@ -285,6 +285,18 @@ keyword list, and the Hunyuan3D checkpoints that only appear under
 `ImageOnlyCheckpointLoader`. The rest is the three generation flows end to end and
 their failure paths.
 
+`e644c6c` and `05c4087` finished `src/agentTools/**`, which is now 93.2% overall:
+`projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100, and `runner.ts` — the
+tool-call loop and the last file at 0.8% — 95.96. The server is 69.54 / 59.8 /
+71.19 / 71.36 and the suite is 808 tests.
+
+`runner.ts`'s tests found one more real bug. Its end-of-loop fallback read
+`.pop()?.content ?? 'I exceeded the maximum number of tool call rounds…'`, but every
+tool round pushes an assistant message whose content is `''` when the model only
+called tools. So `lastText` was never nullish, the explanation written for that case
+could not fire, and a model that looped for all eight rounds without producing text
+left the user with an empty reply. It is `||` now.
+
 **One behaviour recorded rather than fixed:** a `/history` entry that exists but
 classifies to no usable asset does *not* fail fast. `waitForCompletion` keeps
 polling to `maxAttempts` — 600 for images, 900 for video — and only then throws
