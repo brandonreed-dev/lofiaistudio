@@ -249,6 +249,29 @@ exactly this; the tests now install it and check real stored JSON. This is the s
 family as the other mock-fidelity finds — the test double was permissive enough to hide
 what it was standing in for.
 
+`696636f` then did `groupChatStore.ts`, the other store, and found a **bug**: the Judge
+deselect control did nothing. `RoomSettingsDialog` toggles the selected judge off by
+passing `null`, and the store ignored it.
+
+The cause is two helpers that are each correct on their own. `withRoomPatch` takes a
+`Patch<GroupChatRoom>` and routes it through `applyPatch`, which deletes any key
+explicitly set to `undefined` — that is the documented way to clear a key, and the whole
+reason `Patch<T>` exists rather than `Partial<T>`. But the call site built the patch
+with `...defined('judgeAgentId', judgeAgentId ?? undefined)`, and `defined` returns `{}`
+for an undefined value, keeping the key out entirely. `applyPatch` never saw it, so it
+never deleted it. Same shape as the `delete job.error` bug above: an attempt to clear a
+key defeated by the merge that receives it.
+
+`setRoomMode` had the same defect on its "existing judge is no longer on the roster"
+path. That one was masked — `resolveRoomConfig` normalizes a judge who has left the
+roster to `null`, so the room behaved correctly — but the stale id stayed in storage,
+and re-adding the agent later would have silently made it the judge again.
+
+Why it survived: the panel's own test asserts `setRoomJudge` was *called* with `null`,
+which it was. The store's test did not exist. The seam between the two is exactly where
+it hid. Both stores are now at 100/100/100/100 and the app-wide figure is
+**35.71 / 31.20 / 32.10 / 36.29** across 823 tests.
+
 `exclude` is now explicit, which mattered: `src/test/**` had been counted, and
 `axe.ts`, `msw.ts`, `setup.ts` and `utils.ts` are test infrastructure rather than
 application code.
