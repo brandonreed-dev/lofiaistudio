@@ -9,8 +9,8 @@ export default defineConfig({
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
     env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
-    // Regression ratchet at the measured baseline (85.1% statements / 75.0%
-    // branches / 86.0% functions / 86.5% lines) — see the note in
+    // Regression ratchet at the measured baseline (85.2% statements / 75.1%
+    // branches / 86.0% functions / 86.6% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.
     //
     // The files below are the ones that have actually been worked, pinned
@@ -34,6 +34,7 @@ export default defineConfig({
         // The four remaining statements are `model.type` re-checks the resolvers already
         // make, so they are unreachable rather than untested.
         'src/routes/api/audio.ts': { statements: 94, branches: 93, functions: 100, lines: 96 },
+        'src/routes/api/authMiddleware.ts': { statements: 100, branches: 90, functions: 100, lines: 100 },
         'src/routes/api/cloudProviders.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // 208-209 is a guard for `update` returning nothing after the lookup found the
         // row -- a race that cannot be staged through the API.
