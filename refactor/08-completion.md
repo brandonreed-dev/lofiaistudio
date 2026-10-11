@@ -374,6 +374,26 @@ The same test-fidelity trap as ComfyUI showed up here, which is why it is worth 
 asserting `disconnect` cleared the models via `getModels()` proves nothing, because that
 call re-fetches and rebuilds the list. It reads the cache directly.
 
+`37ad35a` then covered `costEstimates.ts` (3.1 → 100), 61 uncovered lines whose only
+caller is the workflow runner's `model.*` node handling. The numbers are user-visible —
+they surface as a cost estimate on a run — so the branches worth pinning are the ones
+that decide *which* rate applies: the HD boundary is `>= 1024` on **either** dimension,
+`dall-e-2` has no `perImageHD` and must stay on the standard rate at 2048px rather than
+fall through to `undefined` and produce `NaN`, and an unpriced provider returns 0. The
+tests derive their expected values from `CLOUD_PRICING` rather than hard-coding dollar
+figures, so a price update does not fail them but a broken formula does.
+
+**Two files are deliberately left at 0%, and that is the honest position:**
+
+- `src/index.ts` is the process entrypoint. It binds a port and starts schedulers on
+  import; the only ways to "test" it are to boot a real server or to mock five modules
+  and assert the mocks were called. Neither measures the file.
+- `src/services/email/index.ts` is a pure re-export barrel. Its 0% is *downstream* of
+  the entrypoint's — nothing loads it in a test, so its re-exports never run.
+
+Both stay in the denominator. Excluding them would lift the headline figure without
+adding a single test, which is exactly what the widened `include` was meant to stop.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
