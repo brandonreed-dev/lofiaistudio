@@ -305,6 +305,32 @@ called tools. So `lastText` was never nullish, the explanation written for that 
 could not fire, and a model that looped for all eight rounds without producing text
 left the user with an empty reply. It is `||` now.
 
+`fa871e6` came back for the transfer loops the job-state-machine pass had left
+behind — `runHttpDownload`, `runOllamaPull` and the partial-file cleanup.
+`modelDownloadManager.ts` is 82.12 now and the server 71.38 / 61.61 / 72.36 / 73.25
+across 836 tests.
+
+The HTTP loop is driven through the same `fetchImpl` seam, with a real
+`ReadableStream` body and a temp `configDir`, so the file genuinely lands on disk and
+the tests can read it back. The branch worth having is the one that stops a resumed
+download from splicing two different revisions together: if the request carried a
+`Range` header and the reply is a `200`, the server ignored the range and the partial
+file has to be discarded rather than appended to. Cancelling, likewise, has to delete
+the partial file.
+
+Both of my first attempts at these failed on *test* fidelity rather than on the
+product, which is the same family as the mock-fidelity finds above:
+
+- The cancellation test used a fetch that never settles and ignores its signal, so
+  aborting left the job in `downloading` forever and the cancellation path never ran.
+  The real fetch rejects on abort, so the fake has to as well.
+- The CLI tests emitted `close` and asserted immediately, but the loop's promise
+  resolves *inside* the event handler, so the status only changes a microtask later.
+
+And one near-miss worth recording: my first resume test captured the `Range` header
+and then asserted it was `undefined` — a placeholder that would have passed while
+checking nothing. It asserts the real value now.
+
 **One behaviour recorded rather than fixed:** a `/history` entry that exists but
 classifies to no usable asset does *not* fail fast. `waitForCompletion` keeps
 polling to `maxAttempts` — 600 for images, 900 for video — and only then throws
