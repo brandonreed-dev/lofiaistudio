@@ -223,9 +223,31 @@ all of `src/`, so the honest app-wide figure is **34.62 / 30.47 / 30.76 / 35.43*
 Widening it did not cost the tight ratchet. Vitest applies the most specific
 threshold glob *and* still checks the global numbers across the whole app, so both
 are enforced: the two chat directories keep per-directory floors (93/90/89/94 and
-93/84/92/93), the four stores/services keep their own — including `chatStore.ts` at
-53/46/43/59, pinned separately so the weakest file stays visible instead of hiding
-inside a merged average — and everything else sits on the 34/30/30/35 baseline.
+93/84/92/93), the four stores/services keep their own, and everything else sits on
+the baseline.
+
+`4c224e7` then took `chatStore.ts` — the file that had been the pin's headline at
+53/46/43/59 — to **100/100/100/100**, and the app-wide figure to
+**35.31 / 30.80 / 31.77 / 36.02** across 805 tests. Nothing in it was hard; it had
+simply never been done. Every setter and composer field, the template round-trip, the
+tool-call updates, session creation, and the `if (!messages) return state` guard on all
+seven session-scoped actions.
+
+The template tests are the ones worth having: `saveTemplate` snapshots the *whole*
+composer — parameters, system prompt, both speech models, the summary format, the
+memory config, and the provider/model selection — so `applyTemplate` has to restore all
+of it. A template that restores the parameters but leaves the model picker on whatever
+was selected before is not doing its job.
+
+**A real find while writing them: the default jsdom `localStorage` in the web
+workspace is a stub with no methods at all** — not `getItem`, not `setItem`, not
+`clear`. Every `readJsonStorage`/`writeJsonStorage` call in every test silently takes
+its catch branch. So any assertion about persisted state was passing vacuously, and the
+first attempt here failed on `localStorage.clear is not a function` rather than on
+anything to do with the store. The workspace already had `shared/testStorage.ts` for
+exactly this; the tests now install it and check real stored JSON. This is the same
+family as the other mock-fidelity finds — the test double was permissive enough to hide
+what it was standing in for.
 
 `exclude` is now explicit, which mattered: `src/test/**` had been counted, and
 `axe.ts`, `msw.ts`, `setup.ts` and `utils.ts` are test infrastructure rather than
