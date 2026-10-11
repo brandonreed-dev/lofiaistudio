@@ -161,7 +161,11 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
       );
       return withRoomPatch(state, roomId, {
         mode,
-        ...defined('judgeAgentId', judgeAgentId),
+        // Explicit `undefined` for the same reason as `setRoomJudge`: a judge that
+        // has left the roster has to be cleared, not merely left untouched. Left
+        // behind, it would silently become the judge again if the agent were
+        // re-added later.
+        judgeAgentId,
         juryAgentIds,
         maxRounds: clampMaxRounds(room.maxRounds),
         maxTurns: clampMaxTurns(room.maxTurns),
@@ -177,7 +181,11 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
         judgeAgentId && !room.agentIds.includes(judgeAgentId) ? [...room.agentIds, judgeAgentId] : room.agentIds;
       return withRoomPatch(state, roomId, {
         agentIds,
-        ...defined('judgeAgentId', judgeAgentId ?? undefined),
+        // Passed through as an explicit `undefined` rather than via `defined`.
+        // `applyPatch` deletes a key set to `undefined`, which is the only way to
+        // clear the judge when it is deselected; `defined` would drop the key
+        // instead and leave the previous judge in place.
+        judgeAgentId: judgeAgentId ?? undefined,
         juryAgentIds: (room.juryAgentIds ?? []).filter((id) => id !== judgeAgentId),
       });
     }),
