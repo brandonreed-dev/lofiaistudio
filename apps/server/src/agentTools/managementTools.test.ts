@@ -168,6 +168,24 @@ describe('handleUserMgmtIntent', () => {
       expect(result).toBeNull();
       expect(mocks.added).toEqual([]);
     });
+
+    it('picks up a description from the message', () => {
+      handleUserMgmtIntent('create skill "Fetcher" description of pulls the feed', agent(ALL_CAPS));
+
+      expect(mocks.added[0]!.description).toBe('pulls the feed');
+    });
+
+    it('reads the workflow execution type too', () => {
+      handleUserMgmtIntent('create skill "Runner" workflow', agent(ALL_CAPS));
+
+      expect(mocks.added[0]!.executionType).toBe('workflow');
+    });
+
+    it('says internal when the message says internal', () => {
+      handleUserMgmtIntent('create skill "Local" internal', agent(ALL_CAPS));
+
+      expect(mocks.added[0]!.executionType).toBe('internal');
+    });
   });
 
   describe('update', () => {
@@ -215,6 +233,30 @@ describe('handleUserMgmtIntent', () => {
 
       expect(content(result)).toEqual({ error: 'Skill "Ghost" not found.' });
       expect(mocks.updated).toEqual([]);
+    });
+
+    it('applies a description from the message', () => {
+      mocks.skills = [skill()];
+
+      handleUserMgmtIntent('update skill "Summarise" description of a better one', agent(ALL_CAPS));
+
+      expect(mocks.updated[0]!.patch).toMatchObject({ description: 'a better one' });
+    });
+
+    it('applies a valid execution type', () => {
+      mocks.skills = [skill()];
+
+      handleUserMgmtIntent('update skill "Summarise" execution type of http', agent(ALL_CAPS));
+
+      expect(mocks.updated[0]!.patch).toMatchObject({ executionType: 'http' });
+    });
+
+    it('turns a mention of enabled into enabled: true', () => {
+      mocks.skills = [skill({ enabled: false })];
+
+      handleUserMgmtIntent('update skill "Summarise" to be enabled', agent(ALL_CAPS));
+
+      expect(mocks.updated[0]!.patch).toMatchObject({ enabled: true });
     });
   });
 
@@ -337,6 +379,87 @@ describe('buildManagementTools', () => {
     await expect(handlers.get(MGMT_SKILL_DELETE)!({ skillName: 'Ghost', confirm: true })).resolves.toEqual({
       error: 'Skill "Ghost" not found.',
     });
+  });
+
+  it('creates through the create handler', async () => {
+    const { handlers } = buildManagementTools(agent({ skillCreate: true }));
+
+    await expect(handlers.get(MGMT_SKILL_CREATE)!({ name: 'Fetcher', category: 'Web' })).resolves.toMatchObject({
+      success: true,
+      skill: { name: 'Fetcher' },
+    });
+    expect(mocks.added[0]).toMatchObject({
+      name: 'Fetcher',
+      category: 'Web',
+      enabled: true,
+      executionType: 'internal',
+      usedBy: 0,
+      runs7d: 0,
+    });
+  });
+
+  it('defaults the category to Custom and the method to POST', async () => {
+    const { handlers } = buildManagementTools(agent({ skillCreate: true }));
+
+    await handlers.get(MGMT_SKILL_CREATE)!({ name: 'X' });
+
+    expect(mocks.added[0]).toMatchObject({ category: 'Custom', method: 'POST' });
+  });
+
+  it('refuses to create a skill with no name', async () => {
+    const { handlers } = buildManagementTools(agent({ skillCreate: true }));
+
+    await expect(handlers.get(MGMT_SKILL_CREATE)!({})).resolves.toEqual({
+      error: 'Skill name is required. You must provide a name for the skill.',
+    });
+    // Whitespace is not a name either.
+    await expect(handlers.get(MGMT_SKILL_CREATE)!({ name: '   ' })).resolves.toHaveProperty('error');
+    expect(mocks.added).toEqual([]);
+  });
+
+  it('updates through the update handler, applying only the known keys', async () => {
+    mocks.skills = [skill()];
+    const { handlers } = buildManagementTools(agent({ skillUpdate: true }));
+
+    await expect(
+      handlers.get(MGMT_SKILL_UPDATE)!({ identifier: 'Summarise', category: 'New', runs7d: 99 }),
+    ).resolves.toMatchObject({ success: true });
+
+    // `runs7d` is not in the updatable set, so it is dropped rather than written --
+    // this tool edits definitions, not usage counters.
+    expect(mocks.updated).toEqual([{ id: 'skill-1', patch: { category: 'New' } }]);
+  });
+
+  it('falls back to the name when the identifier is missing', async () => {
+    mocks.skills = [skill()];
+    const { handlers } = buildManagementTools(agent({ skillUpdate: true }));
+
+    await expect(handlers.get(MGMT_SKILL_UPDATE)!({ name: 'Summarise', category: 'New' })).resolves.toMatchObject({
+      success: true,
+    });
+  });
+
+  it('refuses an update with no skill named at all', async () => {
+    const { handlers } = buildManagementTools(agent({ skillUpdate: true }));
+
+    await expect(handlers.get(MGMT_SKILL_UPDATE)!({})).resolves.toHaveProperty('error');
+    expect(mocks.updated).toEqual([]);
+  });
+
+  it('reports an unknown skill through the update handler', async () => {
+    mocks.skills = [skill()];
+    const { handlers } = buildManagementTools(agent({ skillUpdate: true }));
+
+    await expect(handlers.get(MGMT_SKILL_UPDATE)!({ identifier: 'Ghost' })).resolves.toEqual({
+      error: 'Skill "Ghost" not found.',
+    });
+  });
+
+  it('refuses a delete with no skill named', async () => {
+    const { handlers } = buildManagementTools(agent({ skillDelete: true }));
+
+    await expect(handlers.get(MGMT_SKILL_DELETE)!({ confirm: true })).resolves.toHaveProperty('error');
+    expect(mocks.skills).toEqual([]);
   });
 });
 
