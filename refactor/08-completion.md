@@ -606,6 +606,32 @@ lookup whose id came from the same node set, and a falsy-selector guard behind a
 that already tests truthiness. The file's threshold is 99 statements with a comment saying
 so, rather than a contrived test that pretends to reach them.
 
+`33ea680` and `54e30a9` then did `audio.ts` (50 → 95) and `inbox.ts` (61 → 100), taking the
+server to 84.45 / 74.32 / 85.30 / 85.93 across 1297 tests. `inbox.ts` is 657 lines and
+**31 routes with no test file at all** — the largest untested module left. Everything that
+touches a real mailbox is stubbed; what is covered is the route layer, which is where the
+rules are.
+
+Two of those rules are worth reading. **An `oauth2` account for a provider with no OAuth
+path is downgraded and its orphaned tokens dropped** — only Outlook has an OAuth path, so
+the modal used to offer "Sign in with Microsoft" on Gmail and write tokens nothing could
+renew. The fields are *deleted* rather than blanked, because `undefined` would leave the
+keys present and `exactOptionalPropertyTypes` treats that as a different thing. And
+**`starred` is a flag, not a folder**: most servers have no Starred mailbox, so asking for
+that folder means "flagged mail wherever it lives" rather than for one that would always be
+empty. The counterpart is that the mailbox push is best-effort — a server refusing the
+change must not cost the user their click, so the local update is kept and the outcome
+travels back with the message as `mailbox: { applied, warning }`.
+
+Writing `inbox.ts`'s tests turned up a distinction worth naming, because it applies to
+every route module here. Each of the 31 handlers wraps its body in the same try/catch, so
+the catch is its own line and the only way to reach it is to make the dependency fail — 25
+near-identical tests, so they are a table. **That table exposed that six of the routes call
+their dependency *synchronously*, and `mockRejectedValue` hands a sync caller a rejected
+promise, which is truthy.** Those six answered 200 with an unhandled rejection until the
+stub was changed to throw. A test that stubs a rejection against a sync call is not testing
+the catch at all.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
