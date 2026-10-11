@@ -417,6 +417,20 @@ asserting its exports would only check what `tsc` already verifies on every buil
 joins the email barrel: left at 0% and documented, rather than excluded to lift a
 number.
 
+`6c13d7d` took `dashboard.ts` 20.8 → 100. It is the Dashboard's single read, and every
+field is an aggregate over a different collection, so a mistake shows up as a wrong tile
+rather than an error. The rules worth pinning are the judgement calls the code makes
+once: `active` counts `active` *and* `busy`; `running` counts `running` *and* `pending`,
+because a queued run has not finished either; `runs24h` is a real rolling window rather
+than a calendar day; `nextRunAt` is the earliest among **enabled** tasks only, and is
+omitted rather than nulled when there is nothing to report; and `runtimes.models` *sums*
+models across runtimes rather than counting runtimes that have any — a one-character
+difference with a very different tile. The fixture includes a disabled task with the
+earliest next-run time of all, so a filter regression fails rather than passing quietly.
+
+That 24-hour test uses timestamps relative to `Date.now()` rather than fixed dates: a
+hard-coded date would silently drift out of the window as the fixture aged.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
