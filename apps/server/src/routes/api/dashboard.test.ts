@@ -1,0 +1,201 @@
+import express from 'express';
+import { mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Express } from 'express';
+import type { DashboardSummary } from '@lofiaistudio/shared';
+import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { apiRequest } from '../../test-utils/transportAuth.js';
+
+/**
+ * Tests for `GET /api/dashboard/summary`.
+ *
+ * It was at 20.8% — 73 uncovered lines. The route is the Dashboard's single read, and
+ * every field is an aggregate over a different collection, so a mistake here shows up
+ * as a wrong tile rather than an error. The parts worth pinning are the ones with a
+ * rule in them: the 24-hour window, which statuses count as "active"/"running", the
+ * enabled-only filter behind `nextRunAt`, and the two slice limits.
+ */
+let createDashboardRouter: typeof import('./dashboard.js').createDashboardRouter;
+let repos: typeof import('../../services/repositories/index.js');
+let app: Express;
+let root: string;
+
+/** ISO timestamp `hours` away from now, for the 24-hour window. */
+function ago(hours: number): string {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+}
+
+/** Runtimes as `getStatuses()` returns them, with the two fields the summary reads. */
+const RUNTIMES = [
+  { type: 'ollama', connected: true, models: [{ id: 'a' }, { id: 'b' }] },
+  { type: 'comfyui', connected: false, models: [{ id: 'c' }] },
+  { type: 'llamacpp', connected: true, models: [] },
+];
+
+const adapterRegistry = {
+  getStatuses: async () => RUNTIMES,
+};
+
+beforeAll(async () => {
+  // Point the DB at a throwaway config dir *before* importing (the db module
+  // resolves its path at import time and must not read the dev machine's data).
+  root = mkdtempSync(join(tmpdir(), 'lofi-dashboard-test-'));
+  process.env.LOFIAISTUDIO_CONFIG_DIR = root;
+  ({ createDashboardRouter } = await import('./dashboard.js'));
+  repos = await import('../../services/repositories/index.js');
+
+  for (const [id, status] of [
+    ['a1', 'active'],
+    ['a2', 'busy'],
+    ['a3', 'idle'],
+    ['a4', 'offline'],
+  ] as const) {
+    repos.agentRepository.add({ id, name: id, status } as never);
+  }
+
+  repos.workflowRepository.add({ id: 'w1', name: 'One' } as never);
+  repos.workflowRepository.add({ id: 'w2', name: 'Two' } as never);
+
+  repos.skillRepository.add({ id: 's1', name: 'Enabled', enabled: true } as never);
+  repos.skillRepository.add({ id: 's2', name: 'Disabled', enabled: false } as never);
+
+  repos.taskRepository.add({
+    id: 't1',
+    name: 'Enabled, soonest',
+    enabled: true,
+    nextRunAt: '2026-02-01T09:00:00.000Z',
+  } as never);
+  repos.taskRepository.add({
+    id: 't2',
+    name: 'Enabled, later',
+    enabled: true,
+    nextRunAt: '2026-02-01T18:00:00.000Z',
+  } as never);
+  // Disabled and earliest of all -- it must not win `nextRunAt`.
+  repos.taskRepository.add({
+    id: 't3',
+    name: 'Disabled',
+    enabled: false,
+    nextRunAt: '2026-01-01T00:00:00.000Z',
+  } as never);
+
+  // 14 events, so the 12-item cap is exercised.
+  for (let index = 0; index < 14; index += 1) {
+    repos.activityRepository.add({
+      id: `e${String(index).padStart(2, '0')}`,
+      type: 'chat.created',
+      title: 't',
+      message: 'm',
+      tone: 'blue',
+      createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+    } as never);
+  }
+
+  repos.workflowRunRepository.add({ id: 'r1', workflowId: 'w1', status: 'running', startedAt: ago(1) } as never);
+  repos.workflowRunRepository.add({ id: 'r2', workflowId: 'w1', status: 'pending', startedAt: ago(2) } as never);
+  repos.workflowRunRepository.add({ id: 'r3', workflowId: 'w2', status: 'completed', startedAt: ago(3) } as never);
+  // Just outside the window.
+  repos.workflowRunRepository.add({ id: 'r4', workflowId: 'w2', status: 'failed', startedAt: ago(25) } as never);
+
+  app = express();
+  app.use('/api/dashboard', createDashboardRouter({ adapterRegistry: adapterRegistry as never }));
+});
+
+afterAll(async () => {
+  await cleanupIsolatedStore(root);
+});
+
+/** Fetches the summary, asserting the envelope. */
+async function summary(): Promise<DashboardSummary> {
+  const res = await apiRequest(app).get('/api/dashboard/summary').expect(200);
+  expect(res.body.success).toBe(true);
+  return res.body.data as DashboardSummary;
+}
+
+describe('GET /api/dashboard/summary', () => {
+  it('counts agents, treating both active and busy as active', async () => {
+    // A busy agent is still working, so the tile must not read "1 active" while two
+    // agents are mid-run.
+    expect((await summary()).agents).toEqual({ total: 4, active: 2 });
+  });
+
+  it('counts workflows and splits the last 24 hours from everything else', async () => {
+    const { workflows } = await summary();
+
+    expect(workflows.total).toBe(2);
+    // r1-r3 are inside the window; r4 is 25 hours old.
+    expect(workflows.runs24h).toBe(3);
+  });
+
+  it('counts both running and pending runs as running', async () => {
+    // A queued run has not finished either, and the tile is about outstanding work.
+    expect((await summary()).workflows.running).toBe(2);
+  });
+
+  it('reports the earliest next run among enabled tasks only', async () => {
+    const { tasks } = await summary();
+
+    expect(tasks.total).toBe(3);
+    expect(tasks.enabled).toBe(2);
+    // t3 is disabled and earliest, so picking it would schedule a run that never
+    // happens.
+    expect(tasks.nextRunAt).toBe('2026-02-01T09:00:00.000Z');
+  });
+
+  it('omits nextRunAt when no enabled task has one', async () => {
+    const original = repos.taskRepository.list;
+    const spy = vi.spyOn(repos.taskRepository, 'list').mockReturnValue([]);
+    try {
+      const { tasks } = await summary();
+
+      // The key is absent rather than null, so the UI can hide the row entirely.
+      expect(tasks).not.toHaveProperty('nextRunAt');
+    } finally {
+      spy.mockRestore();
+      expect(repos.taskRepository.list).toBe(original);
+    }
+  });
+
+  it('counts skills, enabled and total', async () => {
+    expect((await summary()).skills).toEqual({ total: 2, enabled: 1 });
+  });
+
+  it('sums models across runtimes rather than counting runtimes with models', async () => {
+    const { runtimes } = await summary();
+
+    expect(runtimes.total).toBe(3);
+    expect(runtimes.connected).toBe(2);
+    // Two from ollama, one from comfyui, none from llamacpp.
+    expect(runtimes.models).toBe(3);
+  });
+
+  it('caps activity at twelve, newest first', async () => {
+    const { activity } = await summary();
+
+    expect(activity).toHaveLength(12);
+    expect(activity[0].id).toBe('e13');
+    // The two oldest fall outside the cap.
+    expect(activity.map((item) => item.id)).not.toContain('e00');
+  });
+
+  it('caps recent runs at eight, newest first', async () => {
+    const { recentRuns } = await summary();
+
+    expect(recentRuns).toHaveLength(4);
+    expect(recentRuns[0].id).toBe('r1');
+    expect(recentRuns.map((run) => run.id)).toEqual(['r1', 'r2', 'r3', 'r4']);
+  });
+
+  it('reports a failing runtime registry as a 500 in the standard envelope', async () => {
+    const spy = vi.spyOn(adapterRegistry, 'getStatuses').mockRejectedValue(new Error('registry down'));
+    try {
+      const res = await apiRequest(app).get('/api/dashboard/summary').expect(500);
+
+      expect(res.body).toMatchObject({ success: false, error: 'registry down' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
