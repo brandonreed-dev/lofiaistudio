@@ -579,6 +579,33 @@ this codebase's route tests, repositories and mock objects both persist across t
 total.** Assertions that read "the most recent match" and a `beforeEach` that resets every
 stub are the two fixes.
 
+`0d63bca` and `aa65a5e` then did `storage.ts` (27 → 100) and `workflowRunner.ts` (60 → 99),
+taking the server to 81.94 / 72.39 / 83.33 / 83.62 across 1183 tests.
+
+`storage.ts` was a lesson in import order. `SOURCE_DIRS` is computed at module load from
+`LOFIAISTUDIO_CONFIG_DIR`, so pointing that at a temp dir makes the `lofiaistudio` source a
+real directory the suite owns — **but only if the import is dynamic.** My first version
+kept a static `import { getMimeCategory } from './storage.js'`, which evaluated the module
+before `beforeAll` set the variable, so the suite was browsing the dev machine's real
+outputs directory. The route tests also pin all three path-traversal guards separately
+(`list`, `upload`, `mkdir`), because a guard that works in one handler and not another is
+the failure mode.
+
+`workflowRunner.ts` is the largest module in `routes/` and the biggest single gap left. It
+now covers every node type past `model.text`, the four cloud-provider paths, the skill
+node's three execution types, `output.file` in json and csv, and the per-node cost loop.
+Three behaviours there read as bugs until you follow them: `resolveTtsModel` is the one
+resolver that *also* filters on `model.type` (so a fixture without it silently takes the
+"no speech runtime" branch); a cyclic graph still runs every node, because
+`topologicalSort`'s final pass appends whatever the queue never reached; and a
+`dataSelector` pointing past the end of a path fails the run, because
+`JSON.stringify(undefined)` is `undefined` and `writeFileSync` rejects it.
+
+Two statements there stay uncovered and both are *unreachable* rather than missed — a node
+lookup whose id came from the same node set, and a falsy-selector guard behind a call site
+that already tests truthiness. The file's threshold is 99 statements with a comment saying
+so, rather than a contrived test that pretends to reach them.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
