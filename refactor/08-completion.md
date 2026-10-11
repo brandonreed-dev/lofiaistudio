@@ -463,6 +463,37 @@ workflow deleted out from under the task. Success records `lastRunAt`/`lastStatu
 preferring `completedAt` over `startedAt`; a run still in flight has no `completedAt`,
 which is its own test; a failing run records nothing.
 
+`3eca315` took `cloudProviders.ts` 14.5 → 100, the largest route gap left. Two things
+there matter more than the CRUD. **The API key must never come back out** — `PUT`
+encrypts before storing and both read endpoints mask, and the tests assert the *whole
+JSON body* does not contain the raw key rather than just checking the `apiKey` field,
+since a leak through some other spread would otherwise pass. It is worth being precise
+about what the mask is: the stored value is ciphertext, so the `xxxxxxxx...yyyy` shown is
+a slice of that, not of the plaintext. It is not a leak, but it is also not a hint; the
+property that matters is that the key never round-trips, and `decrypt(stored) === raw`
+proves it is still usable. And **a key change has to be usable without a restart** — one
+test asserts the effect rather than the call: after a save,
+`getCloudAdapterRegistry().get(id)` resolves.
+
+`6692706` did `organizations.ts` (16 → 100), where the interesting half is again not the
+CRUD but the member routes. They key off a *composite* (orgId + userId) rather than a row
+id, so delete and update both have to tell "not a member" apart from "nothing changed",
+and neither may touch the same user's membership in another organization — pinned with
+two orgs in the fixture, since a single-org store would let a missing filter pass.
+
+That commit also records a behaviour rather than changing it: in `POST /:orgId/members`,
+`...req.body` is spread *after* `orgId: req.params.orgId`, so a caller sending an `orgId`
+in the body gets that org rather than the one it addressed. Nothing in the app sends one
+and the route is already gated behind owner/admin auth, so the impact is nil — but a path
+parameter reading as authoritative while the body silently wins should be a decision
+rather than an accident. The test pins the current behaviour so the next person sees it.
+
+This file's branch threshold is 76 where the other routes sit at 88-100, and the reason
+is worth stating: the router has eight structurally identical `catch` blocks, one per
+handler. Each gets its own case, because each is a distinct line, but the
+`instanceof Error` false-branch is proven once rather than eight times. That is a floor
+chosen deliberately, not a gap nobody looked at.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
