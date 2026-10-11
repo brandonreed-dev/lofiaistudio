@@ -447,6 +447,22 @@ One thing worth knowing for the rest of the route files: a test app must mount
 parser it is `undefined`, which zod reports as a body-shape error rather than as a
 missing-middleware one.
 
+`b0a9829` took `tasks.ts` 20.8 → 100. It has two things beyond plain CRUD, and both are
+why it is worth testing. The first is a validator that refuses to store a cron the
+scheduler cannot read — it exists because a stored-but-unreadable expression leaves a
+task that can never fire, so the write is rejected at the door rather than accepted and
+left to rot. The tests pin that a bad expression is refused with the *parser's* message
+rather than a generic one, that an empty string is refused separately from a malformed
+one, that a task with no cron at all is allowed (manual-only tasks have no schedule),
+and that on update the validator falls back to the *existing* cron when the body does not
+carry one — so renaming a task does not silently drop validation.
+
+The second is the run route's failure ladder, pinned in order because each rung is a
+different user-facing explanation: 404 unknown task, 400 task with no workflow, 404
+workflow deleted out from under the task. Success records `lastRunAt`/`lastStatus`,
+preferring `completedAt` over `startedAt`; a run still in flight has no `completedAt`,
+which is its own test; a failing run records nothing.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
