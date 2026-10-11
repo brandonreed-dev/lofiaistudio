@@ -354,6 +354,26 @@ Two more test-fidelity finds here, both mine:
 - Asserting a model's status via `getModels()` is meaningless, because that call
   re-fetches and rebuilds the list, resetting every status to `unloaded`.
 
+`05a386a` then took `adapters/ollama.ts` — 374 lines with no test file at all, the
+largest untouched file left in the server — to **100/100/100/100** in 28 tests. The
+server is 73.56 / 63.79 / 74.78 / 75.53 across 878 tests.
+
+Ollama streams newline-delimited JSON over the global `fetch`, so the same stubbed
+fetch and real `ReadableStream` body drive every path with no Ollama running. The wire
+format is worth pinning because it is not obvious from the call sites: chat streams
+`{"message":{"content":…}}` and completion streams `{"response":…}`, which is why
+`consumeJsonLines` takes a picker rather than reading one fixed field. A JSON object can
+also straddle a chunk boundary — the shared line reader keeps the partial line, and the
+per-adapter loops it replaced used to drop such an object silently. Options go out under
+Ollama's snake_case names, and keys the caller did not set are omitted rather than sent
+as `undefined`, so Ollama applies its own defaults. `chatCompleteRound` omits `tools`
+when the list is empty (Ollama rejects `tools: []`) and rebuilds each message so a
+tool-call turn's `tool_calls` and a tool result's `tool_name` survive the round trip.
+
+The same test-fidelity trap as ComfyUI showed up here, which is why it is worth naming:
+asserting `disconnect` cleared the models via `getModels()` proves nothing, because that
+call re-fetches and rebuilds the list. It reads the cache directly.
+
 `e644c6c`, `05c4087` and `b6a506f` finished `src/agentTools/**`, which is now 98.75%
 overall: `projectTools.ts` 0 → 99, `workflowTools.ts` 4.7 → 100,
 `managementTools.ts` 81 → 100, and `runner.ts` — the tool-call loop and the last
