@@ -4,6 +4,7 @@ import {
   Activity,
   Boxes,
   Box,
+  CalendarDays,
   Clock,
   Code,
   CreditCard,
@@ -46,6 +47,7 @@ export const NAV: NavGroup[] = [
     title: 'Tools',
     items: [
       { view: 'inbox', icon: Mail },
+      { view: 'calendar', icon: CalendarDays },
       { view: 'text', icon: MessageSquare },
       { view: 'image', icon: ImageIcon },
       { view: 'audio', icon: Music },

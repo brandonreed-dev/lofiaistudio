@@ -33,6 +33,7 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: 'workflows', view: 'workflows', subtitle: 'Automate multi-step tasks' },
   { path: 'skills', view: 'skills', subtitle: 'Extend agent capabilities' },
   { path: 'tasks', view: 'tasks', subtitle: 'Scheduled and running jobs' },
+  { path: 'calendar', view: 'calendar', subtitle: 'Meetings, deadlines and scheduled runs' },
   { path: 'storage', view: 'storage', subtitle: 'Local storage and assets' },
   { path: 'projects', view: 'projects', subtitle: 'Organize your creative work' },
   { path: 'projects/:projectId', view: 'project-editor', subtitle: 'Project editor' },

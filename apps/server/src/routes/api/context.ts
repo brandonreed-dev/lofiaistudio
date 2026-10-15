@@ -3,6 +3,7 @@ import type {
   ActivityEvent,
   Agent,
   ApiResponse,
+  CalendarEvent,
   CrudCollection,
   Integration,
   Model,
@@ -24,7 +25,8 @@ import type { ResolvedModel } from './modelResolver.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
-export type CrudEntity = Agent | Workflow | Skill | TaskSchedule | Project | Integration | Webhook | User;
+export type CrudEntity =
+  Agent | Workflow | Skill | TaskSchedule | CalendarEvent | Project | Integration | Webhook | User;
 
 export interface ApiRouterContext {
   router: Router;

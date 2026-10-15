@@ -1,0 +1,292 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppDialog } from '@/components/ui/dialog';
+import { useCollection, createEntity, updateEntity, deleteEntity } from '@/lib/queries/collections';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useInboxStore } from '@/stores/inboxStore';
+import { useCalendarStore } from '@/stores/calendarStore';
+import { LOCAL_CALENDAR_ID, calendarSources } from './calendarCatalog';
+import {
+  defaultEventDraft,
+  eventFromTask,
+  eventsForDay,
+  findFreeSlot,
+  formatMinutes,
+  hasConflict,
+  parseQuickAdd,
+  suggestionsFromInbox,
+  toEventView,
+  todayKey,
+} from './calendarHelpers';
+import { useCalendarHotkeys } from './hooks/useCalendarHotkeys';
+import { AgendaList } from './parts/AgendaList';
+import { CalendarHeader } from './parts/CalendarHeader';
+import { CalendarRail } from './parts/CalendarRail';
+import { EventDetailPanel } from './parts/EventDetailPanel';
+import { EventModal } from './parts/EventModal';
+import { MonthGrid } from './parts/MonthGrid';
+import { WeekGrid, daysForView } from './parts/WeekGrid';
+import type { CalendarEventView, EventDraft, InboxSuggestion } from './types';
+
+/**
+ * The Calendar panel root.
+ *
+ * Deliberately thin (see `docs/panel-refactor-pattern.md`): the header, the rail
+ * and each view read the store themselves, and the derived event list is built
+ * here once because four parts need the same list. What stays at the root is the
+ * write side — create/update/delete, the free-slot move, the suggestion add — and
+ * the view switch.
+ *
+ * Stored events come from the `calendarEvents` collection; the "Agents &
+ * workflows" overlay is derived from the real scheduled tasks (read-only). No
+ * email-account calendar carries events, because no calendar sync exists yet.
+ */
+export function CalendarPanel() {
+  const navigate = useNavigate();
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+  const dialog = useAppDialog();
+
+  const { data: storedEvents = [] } = useCollection('calendarEvents');
+  const { data: tasks = [] } = useCollection('tasks');
+
+  const emailAccounts = useInboxStore((state) => state.emailAccounts);
+  const messages = useInboxStore((state) => state.messages);
+  const aiTags = useInboxStore((state) => state.aiTags);
+  const aiSummaries = useInboxStore((state) => state.aiSummaries);
+  const loadEmailAccounts = useInboxStore((state) => state.loadEmailAccounts);
+  const loadMessages = useInboxStore((state) => state.loadMessages);
+
+  const view = useCalendarStore((state) => state.view);
+  const cursor = useCalendarStore((state) => state.cursor);
+  const visibleCalendarIds = useCalendarStore((state) => state.visibleCalendarIds);
+  const selectedEventId = useCalendarStore((state) => state.selectedEventId);
+  const dismissedSuggestionIds = useCalendarStore((state) => state.dismissedSuggestionIds);
+  const modal = useCalendarStore((state) => state.modal);
+  const setView = useCalendarStore((state) => state.setView);
+  const setCursor = useCalendarStore((state) => state.setCursor);
+  const selectEvent = useCalendarStore((state) => state.selectEvent);
+  const dismissSuggestion = useCalendarStore((state) => state.dismissSuggestion);
+  const openEventModal = useCalendarStore((state) => state.openEventModal);
+  const closeEventModal = useCalendarStore((state) => state.closeEventModal);
+
+  const quickAddRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void loadEmailAccounts();
+    void loadMessages();
+  }, [loadEmailAccounts, loadMessages]);
+
+  const sources = useMemo(() => calendarSources(emailAccounts), [emailAccounts]);
+
+  /** Calendars an event may be written to. Account calendars are not synced yet. */
+  const writableSources = useMemo(
+    () => sources.filter((source) => source.kind === 'local' || (source.kind === 'account' && source.connected)),
+    [sources],
+  );
+
+  const views = useMemo<CalendarEventView[]>(() => {
+    const stored = storedEvents.map(toEventView);
+    const agentEvents = tasks.map(eventFromTask).filter((event): event is CalendarEventView => event !== null);
+    return [...stored, ...agentEvents];
+  }, [storedEvents, tasks]);
+
+  const suggestions = useMemo(
+    () => suggestionsFromInbox(messages['all'] ?? [], aiSummaries, aiTags, dismissedSuggestionIds),
+    [messages, aiSummaries, aiTags, dismissedSuggestionIds],
+  );
+
+  const eventsOn = useCallback(
+    (dateKey: string) => eventsForDay(views, dateKey, visibleCalendarIds),
+    [views, visibleCalendarIds],
+  );
+
+  const selectedEvent = useMemo(
+    () => views.find((event) => event.id === selectedEventId) ?? null,
+    [views, selectedEventId],
+  );
+
+  const selectedSource = selectedEvent ? sources.find((source) => source.id === selectedEvent.calendarId) : undefined;
+
+  const selectedConflicts = useMemo(
+    () => (selectedEvent ? hasConflict(selectedEvent, eventsOn(selectedEvent.date)) : false),
+    [selectedEvent, eventsOn],
+  );
+
+  const openNewEvent = useCallback(() => openEventModal(defaultEventDraft(cursor)), [cursor, openEventModal]);
+
+  const handleQuickAdd = useCallback(
+    (text: string) => openEventModal(parseQuickAdd(text, new Date())),
+    [openEventModal],
+  );
+
+  const handleCreateAt = useCallback(
+    (dateKey: string, startMinutes: number) => openEventModal(defaultEventDraft(dateKey, startMinutes)),
+    [openEventModal],
+  );
+
+  const handleEditSelected = useCallback(() => {
+    if (!selectedEvent || selectedEvent.readOnly) return;
+    openEventModal({
+      id: selectedEvent.id,
+      name: selectedEvent.name,
+      date: selectedEvent.date,
+      startMinutes: selectedEvent.startMinutes,
+      endMinutes: selectedEvent.endMinutes,
+      calendarId: selectedEvent.calendarId,
+      ...(selectedEvent.notes !== undefined ? { notes: selectedEvent.notes } : {}),
+      ...(selectedEvent.linkedMessageId !== undefined ? { linkedMessageId: selectedEvent.linkedMessageId } : {}),
+      ...(selectedEvent.linkedMessageSubject !== undefined
+        ? { linkedMessageSubject: selectedEvent.linkedMessageSubject }
+        : {}),
+    });
+  }, [openEventModal, selectedEvent]);
+
+  const saveEvent = useCallback(
+    async (draft: EventDraft) => {
+      const payload = {
+        name: draft.name,
+        date: draft.date,
+        startMinutes: draft.startMinutes,
+        endMinutes: draft.endMinutes,
+        calendarId: draft.calendarId,
+      };
+      if (draft.id) await updateEntity('calendarEvents', draft.id, payload);
+      else await createEntity('calendarEvents', payload);
+      closeEventModal();
+    },
+    [closeEventModal],
+  );
+
+  const handleDeleteSelected = useCallback(async () => {
+    if (!selectedEvent || selectedEvent.readOnly) return;
+    const confirmed = await dialog.confirm({
+      title: 'Delete event',
+      message: `Delete “${selectedEvent.name}”?`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
+    await deleteEntity('calendarEvents', selectedEvent.id);
+    selectEvent(null);
+  }, [dialog, selectEvent, selectedEvent]);
+
+  const handleFindFreeSlot = useCallback(async () => {
+    if (!selectedEvent || selectedEvent.readOnly) return;
+    const duration = Math.max(15, selectedEvent.endMinutes - selectedEvent.startMinutes);
+    const others = eventsOn(selectedEvent.date).filter((event) => event.id !== selectedEvent.id);
+    const slot = findFreeSlot(others, duration);
+    if (slot === null) {
+      pushToast('No free slot that day');
+      return;
+    }
+    await updateEntity('calendarEvents', selectedEvent.id, { startMinutes: slot, endMinutes: slot + duration });
+    pushToast(`Moved to ${formatMinutes(slot)}`);
+  }, [eventsOn, pushToast, selectedEvent]);
+
+  const handleAddSuggestion = useCallback(
+    async (suggestion: InboxSuggestion) => {
+      // A suggestion lands on the focused day, or today when the focus is in the past.
+      const date = cursor >= todayKey() ? cursor : todayKey();
+      await createEntity('calendarEvents', {
+        name: suggestion.title,
+        date,
+        startMinutes: 9 * 60,
+        endMinutes: 9 * 60 + suggestion.durationMinutes,
+        calendarId: LOCAL_CALENDAR_ID,
+        linkedMessageId: suggestion.id,
+        linkedMessageSubject: suggestion.sourceSubject,
+      });
+      pushToast('Added · linked to the email');
+    },
+    [cursor, pushToast],
+  );
+
+  const handleOpenInbox = useCallback(() => {
+    void navigate('/inbox');
+  }, [navigate]);
+
+  const handleAddAccount = useCallback(() => {
+    void navigate('/inbox');
+    pushToast('Connect an email account in Inbox');
+  }, [navigate, pushToast]);
+
+  const handleFocusQuickAdd = useCallback(() => quickAddRef.current?.focus(), []);
+
+  const handleEscape = useCallback(() => {
+    if (modal.open) closeEventModal();
+    else selectEvent(null);
+  }, [closeEventModal, modal.open, selectEvent]);
+
+  useCalendarHotkeys({
+    onFocusQuickAdd: handleFocusQuickAdd,
+    onToday: () => setCursor(todayKey()),
+    onNewEvent: openNewEvent,
+    onView: setView,
+    onEscape: handleEscape,
+  });
+
+  return (
+    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-4 pb-4 pt-4 sm:px-7">
+      <CalendarHeader inputRef={quickAddRef} onQuickAdd={handleQuickAdd} onNewEvent={openNewEvent} />
+
+      <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border-c)] bg-[var(--bg-1)]">
+        <CalendarRail
+          sources={sources}
+          suggestions={suggestions}
+          onAddSuggestion={(suggestion) => void handleAddSuggestion(suggestion)}
+          onDismissSuggestion={dismissSuggestion}
+          onAddAccount={handleAddAccount}
+        />
+
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          {view === 'day' || view === 'week' ? (
+            <WeekGrid
+              days={daysForView(view, cursor)}
+              views={views}
+              sources={sources}
+              onSelectEvent={selectEvent}
+              onCreateAt={handleCreateAt}
+            />
+          ) : view === 'month' ? (
+            <MonthGrid
+              views={views}
+              sources={sources}
+              onSelectEvent={selectEvent}
+              onOpenDay={(dateKey) => {
+                setCursor(dateKey);
+                setView('day');
+              }}
+            />
+          ) : (
+            <AgendaList views={views} sources={sources} onSelectEvent={selectEvent} />
+          )}
+
+          {selectedEvent && (
+            <EventDetailPanel
+              event={selectedEvent}
+              source={selectedSource}
+              conflicting={selectedConflicts}
+              onClose={() => selectEvent(null)}
+              onEdit={handleEditSelected}
+              onDelete={() => void handleDeleteSelected()}
+              onFindFreeSlot={() => void handleFindFreeSlot()}
+              onOpenInbox={handleOpenInbox}
+            />
+          )}
+        </div>
+      </div>
+
+      {modal.open && modal.draft && (
+        <EventModal
+          draft={modal.draft}
+          writableSources={writableSources}
+          eventsOn={eventsOn}
+          onSave={(draft) => void saveEvent(draft)}
+          onClose={closeEventModal}
+        />
+      )}
+
+      {dialog.dialog}
+    </div>
+  );
+}

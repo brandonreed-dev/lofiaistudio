@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
   Agent,
+  CalendarEvent,
   Integration,
   Project,
   Skill,
@@ -23,13 +24,15 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
  * every collection after every write" becomes "refetch what is on screen".
  */
 
-export type CollectionName = 'agents' | 'workflows' | 'skills' | 'tasks' | 'projects' | 'integrations' | 'users';
+export type CollectionName =
+  'agents' | 'workflows' | 'skills' | 'tasks' | 'calendarEvents' | 'projects' | 'integrations' | 'users';
 
 export type EntityOf<K extends CollectionName> = {
   agents: Agent;
   workflows: Workflow;
   skills: Skill;
   tasks: TaskSchedule;
+  calendarEvents: CalendarEvent;
   projects: Project;
   integrations: Integration;
   users: User;

@@ -15,6 +15,7 @@ export { SettingsPanel } from './settings/SettingsPanel';
 export { SkillsPanel } from './skills/SkillsPanel';
 export { StoragePanel } from './storage/StoragePanel';
 export { TasksPanel } from './tasks/TasksPanel';
+export { CalendarPanel } from './calendar/CalendarPanel';
 export { ChatPanel } from './chat/ChatPanel';
 export { UsersPanel } from './users/UsersPanel';
 export { VideoPanel } from './video/VideoPanel';

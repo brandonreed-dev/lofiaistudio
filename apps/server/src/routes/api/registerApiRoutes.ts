@@ -15,6 +15,7 @@ import { createSettingsRouter } from './settings.js';
 import { createAgentsRouter } from './agents.js';
 import { createSkillsRouter } from './skills.js';
 import { createTasksRouter } from './tasks.js';
+import { createCalendarRouter } from './calendar.js';
 import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
 import { createWebhooksRouter } from './webhooks.js';
@@ -64,6 +65,7 @@ export function registerApiRoutes(
   router.use('/workflows', createWorkflowsRouter({ runWorkflow }));
   router.use('/skills', createSkillsRouter());
   router.use('/tasks', createTasksRouter({ runWorkflow }));
+  router.use('/calendarEvents', createCalendarRouter());
   router.use('/projects', createProjectsRouter());
   router.use('/integrations', createIntegrationsRouter());
   router.use('/webhooks', createWebhooksRouter({ runWorkflow }));

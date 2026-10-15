@@ -68,4 +68,14 @@ export const STORAGE_KEYS = {
     /** The gallery layout the Projects panel last showed (grid or list). */
     view: 'localai-projects-view',
   },
+  calendar: {
+    /** The last calendar view (day | week | month | agenda). */
+    view: 'localai-calendar-view',
+    /** The focused date (`YYYY-MM-DD`) the panel reopens on. */
+    cursor: 'localai-calendar-cursor',
+    /** Which calendars are ticked on in the rail. */
+    visible: 'localai-calendar-visible',
+    /** Inbox suggestions the user dismissed (client-side only). */
+    dismissed: 'localai-calendar-dismissed',
+  },
 } as const;

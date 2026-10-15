@@ -2,6 +2,7 @@ import type {
   ActivityEvent,
   Agent,
   AppSettings,
+  CalendarEvent,
   ChatFolder,
   ChatMessage,
   ChatSession,
@@ -46,6 +47,7 @@ export const workflowResultRepository = collectionRepository<WorkflowResult>('wo
 export const workflowVersionRepository = collectionRepository<WorkflowVersion>('workflowVersions');
 export const skillRepository = collectionRepository<Skill>('skills');
 export const taskRepository = collectionRepository<TaskSchedule>('tasks');
+export const calendarEventRepository = collectionRepository<CalendarEvent>('calendarEvents');
 export const projectRepository = collectionRepository<Project>('projects');
 export const integrationRepository = collectionRepository<Integration>('integrations');
 export const webhookRepository = collectionRepository<Webhook>('webhooks');

@@ -18,7 +18,7 @@ import { z } from 'zod';
  */
 
 export type CrudCollection =
-  'agents' | 'workflows' | 'skills' | 'tasks' | 'projects' | 'integrations' | 'webhooks' | 'users';
+  'agents' | 'workflows' | 'skills' | 'tasks' | 'calendarEvents' | 'projects' | 'integrations' | 'webhooks' | 'users';
 
 /** Collections whose create payload is known to carry a name. */
 const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
@@ -26,6 +26,8 @@ const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
   'workflows',
   'skills',
   'tasks',
+  // A calendar event's `name` is its title, so the create payload always carries one.
+  'calendarEvents',
   'projects',
   'integrations',
   'users',

@@ -11,6 +11,7 @@ export type View =
   | 'workflows'
   | 'skills'
   | 'tasks'
+  | 'calendar'
   | 'servers'
   | 'models'
   | 'storage'
@@ -44,6 +45,7 @@ export const VIEW_LABELS: Record<View, string> = {
   workflows: 'Workflows',
   skills: 'Skills',
   tasks: 'Tasks & Jobs',
+  calendar: 'Calendar',
   servers: 'Servers',
   models: 'Models',
   storage: 'Storage',

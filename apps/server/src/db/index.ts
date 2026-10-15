@@ -99,6 +99,7 @@ export type CollectionName =
   | 'workflowVersions'
   | 'skills'
   | 'tasks'
+  | 'calendarEvents'
   | 'activity'
   | 'projects'
   | 'integrations'

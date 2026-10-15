@@ -294,6 +294,84 @@ deviations — each one because the mock asserts something the data does not sup
 - **The picker lists what the catalogue defines** — the mock's emoji per category
   are Lucide icons here, matching the node card.
 
+## Worked example: the Calendar panel
+
+The Calendar panel was built from `docs/LoFi AI Studio · Calendar.html` as a new
+panel (not a refactor), so it is the pattern applied from the start:
+
+```
+panels/calendar/
+  CalendarPanel.tsx          # thin root: header + rail + view switch + detail + modal
+  types.ts                   # CalendarView, CalendarEventView, EventDraft, InboxSuggestion
+  calendarHelpers.ts         # pure: dates, lanes, conflicts, free slots, quick-add, agenda, overlays
+  calendarCatalog.ts         # pure: source → colour/label/kind, and the honest account status
+  hooks/useCalendarHotkeys.ts # / quick-add · t today · n new · d/w/m/a views · Esc
+  parts/
+    CalendarHeader.tsx       # Today · ‹ › · title · view seg · quick-add · model pill · New event
+    CalendarRail.tsx         # composes the three rail sections
+    MiniMonth.tsx            # month mini-grid (click focuses the day)
+    CalendarList.tsx         # source checkboxes + "Add account in Inbox"
+    InboxSuggestions.tsx     # real suggestions: Add to calendar / Dismiss
+    WeekGrid.tsx             # day/week time grid: 07–21, lanes, now-line, conflict marker
+    MonthGrid.tsx            # 6×7 grid, ≤3 chips + "+N more"
+    AgendaList.tsx           # upcoming, grouped by day
+    EventDetailPanel.tsx     # conflict + free slot, linked email, prep brief, edit/delete
+    EventModal.tsx           # title/date/start/end/calendar + free slot (ui/Field + Input/Select)
+```
+
+Four decisions worth remembering:
+
+- **A new collection, not a new store of truth.** Events are a
+  `calendarEvents` collection on the server, so `useCollection` /
+  `createEntity` / `updateEntity` / `deleteEntity` and the whole panel's write
+  side came for free; the panel's own store holds only UI state. The one
+  convention cost is that the title is stored as `name` (the generic CRUD
+  requires it and uses it in the activity message), which is why `calendarEvents`
+  joins `NAMED_ON_CREATE`.
+- **Sources are derived.** `calendarSources()` builds the rail from the built-ins
+  plus the connected Inbox accounts, and the "Agents & workflows" calendar is an
+  overlay computed from the real `tasks` collection — never a second copy of the
+  data. `CalendarEventView.readOnly` is what the grid and detail panel branch on,
+  so a scheduled run is visibly not editable.
+- **The panel does not invent data.** No calendar sync exists, so account
+  calendars read *"calendar sync not connected"* and cannot receive events; the
+  suggestions come from mail the inbox AI has already read (empty state otherwise);
+  "Prep me" reuses the inbox summary of the linked email; and the model pill shows
+  the real selected model or "on-device · local".
+- **The keyboard stays in one hook.** `useCalendarHotkeys` owns `/ t n d w m a`
+  and Escape (Escape is checked before the editable-target guard so it still
+  closes the modal from a text field), keeping the root out of the keydown
+  business.
+
+### Verification pass: the Calendar redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each because the mock asserts something the data does not support, or
+because the markup would not be accessible:
+
+- **Email-account calendars show "calendar sync not connected"** (and start
+  unticked), not the mock's `Gmail · live`: there is no CalDAV/Graph sync.
+- **The model pill shows the real selected model**, falling back to
+  "on-device · local", not the mock's hard-coded `llama3.2 · local`.
+- **Inbox suggestions are derived from real classified/summarized mail**; the
+  mock's two cards are literals.
+- **"Prep me" reuses the on-device inbox summary**; the mock prints canned bullets
+  from a `setTimeout`.
+- **Agent/workflow entries are read-only** overlays from `tasks`, not editable
+  events.
+- **Month cells are not click-to-create.** The mock turns a whole cell into a
+  create target; here the date is a real button (focus the day), chips select an
+  event and "+N more" opens the day, so nothing nests interactive elements.
+  Creating happens in Day/Week, or from "New event" (focused date) — and in the
+  week grid the create target is a full-size `<button>` *behind* the events, which
+  keeps the mock's click-empty-space-to-add while staying keyboard reachable.
+- **The event modal closes with Escape or Cancel, not a backdrop click**, because
+  the backdrop handler cannot be expressed accessibly without a focus trap.
+- **A conflict marker is real** (`hasConflict`) rather than the mock's per-event
+  check against the visible set, and "Find a free slot" moves the event through
+  the same `findFreeSlot` the modal uses.
+
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

@@ -10,6 +10,7 @@ export * from './agents.js';
 export * from './workflows.js';
 export * from './skills.js';
 export * from './tasks.js';
+export * from './calendar.js';
 export * from './projects.js';
 export * from './activity.js';
 export * from './settings.js';

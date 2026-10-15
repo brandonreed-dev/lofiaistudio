@@ -33,6 +33,9 @@ const SkillsPage = lazy(() =>
   import('@/components/panels/skills/SkillsPanel').then((m) => ({ default: m.SkillsPanel })),
 );
 const TasksPage = lazy(() => import('@/components/panels/tasks/TasksPanel').then((m) => ({ default: m.TasksPanel })));
+const CalendarPage = lazy(() =>
+  import('@/components/panels/calendar/CalendarPanel').then((m) => ({ default: m.CalendarPanel })),
+);
 const StoragePage = lazy(() =>
   import('@/components/panels/storage/StoragePanel').then((m) => ({ default: m.StoragePanel })),
 );
@@ -82,6 +85,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   workflows: WorkflowsPage,
   skills: SkillsPage,
   tasks: TasksPage,
+  calendar: CalendarPage,
   storage: StoragePage,
   projects: ProjectsPage,
   users: UsersPage,

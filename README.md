@@ -357,10 +357,11 @@ After running the setup script:
 - **3D Models** panel — text-to-3D and image-to-3D generation
 - **Code** panel — a CodeMirror-based editor built into the Studio
 - **Inbox** panel — a unified inbox with connected social account pulls
+- **Calendar** panel — Day/Week/Month/Agenda views, a natural-language quick-add, conflict detection and free-slot search, with scheduled tasks shown as a read-only overlay (see `docs/calendar.md`)
 - Zero-setup local inference for Text (`node-llama-cpp`) and Audio (`transformers.js`), so baseline generation works immediately after install with no separate runtime to configure
 
 **Planned:**
-- **Calendar** — scheduling alongside Tasks
+- Calendar sync (CalDAV / Microsoft Graph) so the email-account calendars in the Calendar panel become writable
 - **CookBook** — a self-evaluating panel that benchmarks your hardware and recommends which local models will actually run well on it
 
 ## Contributing

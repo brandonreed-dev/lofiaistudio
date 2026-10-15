@@ -55,6 +55,9 @@ export default defineConfig({
         // whose `instanceof Error` false-branch is proven once rather than five times.
         'src/routes/api/storage.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
         'src/routes/api/tasks.ts': { statements: 100, branches: 94, functions: 100, lines: 100 },
+        // The calendar-event validator: every branch is a rejection path the panel
+        // depends on, so it is held at full coverage.
+        'src/routes/api/calendar.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/webhooks.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // Statements below 100 on purpose: two defensive guards are unreachable (a node
         // id that came from the same node set, and a falsy selector the call site already
