@@ -1,0 +1,80 @@
+import { create } from 'zustand';
+import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import type { WorkflowTab } from '@/components/panels/workflows/types';
+import { STORAGE_KEYS } from './shared';
+
+/**
+ * The Workflows panel's view state.
+ *
+ * Only what genuinely crosses component boundaries lives here: the active tab,
+ * the workflow being edited (the header, the canvas, the inspector, Runs and
+ * Versions all read it) and the category filter the All-workflows view and the
+ * Categories view share. Everything else — canvas nodes, selection, the node
+ * picker, the inspector tab — is owned by the editor's own hook/parts, per
+ * `docs/panel-refactor-pattern.md`.
+ *
+ * The tab and the selection are persisted, so reopening the panel returns to the
+ * workflow you were editing (the same choice `imageStore` makes for its selected
+ * workflow).
+ *
+ * Server state (the workflows, their runs, the skills/agents the pickers list) is
+ * *not* here — that is react-query's (`lib/queries/collections.ts`).
+ */
+interface PersistedView {
+  tab: WorkflowTab;
+  selectedWorkflowId: string | null;
+}
+
+interface WorkflowsState {
+  tab: WorkflowTab;
+  /** `null` means "whatever the list offers first". */
+  selectedWorkflowId: string | null;
+  categoryFilter: string;
+  setTab: (tab: WorkflowTab) => void;
+  setSelectedWorkflowId: (id: string | null) => void;
+  setCategoryFilter: (category: string) => void;
+  /** Jump to the editor for one workflow (used by the cards and the categories view). */
+  openWorkflow: (id: string) => void;
+}
+
+const PERSISTED_DEFAULTS: PersistedView = { tab: 'editor', selectedWorkflowId: null };
+
+function readPersistedView(): PersistedView {
+  const stored = readJsonStorage<Partial<PersistedView>>(STORAGE_KEYS.workflows.view, {});
+  return {
+    tab: stored.tab ?? PERSISTED_DEFAULTS.tab,
+    selectedWorkflowId: stored.selectedWorkflowId ?? null,
+  };
+}
+
+function persistView(state: WorkflowsState): void {
+  writeJsonStorage(STORAGE_KEYS.workflows.view, {
+    tab: state.tab,
+    selectedWorkflowId: state.selectedWorkflowId,
+  } satisfies PersistedView);
+}
+
+const persisted = readPersistedView();
+
+export const useWorkflowsStore = create<WorkflowsState>((set, get) => ({
+  tab: persisted.tab,
+  selectedWorkflowId: persisted.selectedWorkflowId,
+  categoryFilter: 'All categories',
+
+  setTab: (tab) => {
+    set({ tab });
+    persistView(get());
+  },
+
+  setSelectedWorkflowId: (selectedWorkflowId) => {
+    set({ selectedWorkflowId });
+    persistView(get());
+  },
+
+  setCategoryFilter: (categoryFilter) => set({ categoryFilter }),
+
+  openWorkflow: (id) => {
+    set({ selectedWorkflowId: id, tab: 'editor' });
+    persistView(get());
+  },
+}));

@@ -60,4 +60,8 @@ export const STORAGE_KEYS = {
     /** Locally-configured chat channels (platform relays are not enabled yet). */
     list: 'localai-channels',
   },
+  workflows: {
+    /** The tab the Workflows panel last showed, and the workflow it was editing. */
+    view: 'localai-workflows-view',
+  },
 } as const;

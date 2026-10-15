@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCollection, useWorkflowRuns, runWorkflow, createEntity, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useWorkflowsStore } from '@/stores/workflowsStore';
 import type { Workflow as WorkflowType, Skill, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
 import { convertComfyUI, convertN8N } from '@lofiaistudio/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { Node, Edge } from '@xyflow/react';
-import { Download, Plus, Upload } from 'lucide-react';
 import { triggerDownload } from '@/components/ui/dialog';
 import {
-  type Tab,
   detectFormat,
   isOrchestrationWorkflow,
   workflowCategory,
@@ -19,21 +18,38 @@ import {
   flowToWorkflow,
   EXT_FORMAT_LABEL,
 } from './workflowHelpers';
+import { lastRunByWorkflow } from './workflowEditorHelpers';
 import { RunListWithPolling } from './WorkflowRunsView';
 import { TriggersView } from './TriggersView';
 import { VersionsView } from './VersionsView';
-import { MarketplaceWorkflowsList, WorkflowCategoriesView, AllWorkflowsList } from './WorkflowListsView';
-import { WorkflowEditorView } from './parts/WorkflowEditorView';
+import { MarketplaceWorkflowsList, WorkflowCategoriesView } from './WorkflowListsView';
+import { WorkflowHeader } from './parts/WorkflowHeader';
+import { WorkflowCardsView } from './parts/WorkflowCardsView';
+import { WorkflowEditorTab } from './parts/editor/WorkflowEditorTab';
 
+/**
+ * Workflows panel root.
+ *
+ * Deliberately thin (see `docs/panel-refactor-pattern.md`): the header, the
+ * editor (toolbar, canvas, inspector, execution log), the card grid, Runs,
+ * Triggers and Versions each read what they need themselves. Only genuinely
+ * cross-component state stays here — the active tab, the open workflow and the
+ * category filter (all in `workflowsStore`) — plus the import/export actions,
+ * which are the one thing that has to talk to the panel's file input.
+ */
 export function WorkflowsPanel() {
   const { openDrawer, pushToast } = useOrchestrationStore();
+  const tab = useWorkflowsStore((state) => state.tab);
+  const setTab = useWorkflowsStore((state) => state.setTab);
+  const selectedWorkflowId = useWorkflowsStore((state) => state.selectedWorkflowId);
+  const setSelectedWorkflowId = useWorkflowsStore((state) => state.setSelectedWorkflowId);
+  const openWorkflow = useWorkflowsStore((state) => state.openWorkflow);
+  const categoryFilter = useWorkflowsStore((state) => state.categoryFilter);
+  const setCategoryFilter = useWorkflowsStore((state) => state.setCategoryFilter);
+
   const { data: workflows = [] } = useCollection('workflows');
   const { data: workflowRuns = [] } = useWorkflowRuns();
   const { data: skills = [] } = useCollection('skills');
-  const [tab, setTab] = useState<Tab>('editor');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState('All categories');
-  const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const comfySkillCacheRef = useRef<Map<string, string>>(new Map());
 
@@ -45,7 +61,8 @@ export function WorkflowsPanel() {
     }
   }, [skills]);
 
-  const selected = workflows.find((w) => w.id === selectedId) ?? workflows[0] ?? null;
+  const selected = workflows.find((workflow) => workflow.id === selectedWorkflowId) ?? workflows[0] ?? null;
+  const latestRuns = useMemo(() => lastRunByWorkflow(workflowRuns), [workflowRuns]);
   const visibleWorkflows = useMemo(
     () =>
       workflows.filter(
@@ -78,23 +95,22 @@ export function WorkflowsPanel() {
     [],
   );
 
-  // Export the current orchestration workflow as JSON
-  const exportWorkflow = (wf: WorkflowType) => triggerDownload(`${wf.name}.json`, wf);
+  /** Export a workflow as JSON. */
+  const exportWorkflow = (workflow: WorkflowType) => triggerDownload(`${workflow.name}.json`, workflow);
 
-  // Save the current workflow from the editor
+  /** Save the editor's canvas back to the workflow. */
   const handleSave = useCallback(
     async (workflow: WorkflowType, flowNodes: Node[], flowEdges: Edge[]) => {
-      setSaving(true);
       const updated = flowToWorkflow(workflow, flowNodes, flowEdges);
       try {
         await updateEntity('workflows', workflow.id, updated);
         pushToast('Workflow saved');
       } catch {
         pushToast('Failed to save workflow');
+        throw new Error('save failed');
       }
-      setSaving(false);
     },
-    [updateEntity, pushToast],
+    [pushToast],
   );
 
   // Import JSON: orchestration format → store, external format → convert + store
@@ -143,7 +159,7 @@ export function WorkflowsPanel() {
 
       return skillIdsByClass;
     },
-    [createEntity, pushToast, skills],
+    [pushToast, skills],
   );
 
   const importFiles = useCallback(
@@ -214,12 +230,11 @@ export function WorkflowsPanel() {
             pushToast(`Failed to convert ${file.name}; read-only JSON imports are discarded`);
           }
 
-          setSelectedId(selectedId); // keep selection
           setTab('editor');
         }
       }
     },
-    [createEntity, ensureComfySkills, pushToast, selectedId],
+    [ensureComfySkills, pushToast, setTab],
   );
 
   const installMarketplaceWorkflow = useCallback(
@@ -227,179 +242,71 @@ export function WorkflowsPanel() {
       if (id !== 'mkt-flux-image-creation') return;
       try {
         const created = await createEntity('workflows', createFluxImageWorkflow());
-        setSelectedId(created.id);
+        setSelectedWorkflowId(created.id);
         setTab('editor');
         pushToast('Installed workflow: Flux Image Creation');
       } catch {
         pushToast('Failed to install Flux Image Creation');
       }
     },
-    [createEntity, pushToast],
+    [pushToast, setSelectedWorkflowId, setTab],
   );
-
-  const allCount = workflows.length;
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <div className="mb-[22px] flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Workflows</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
-            Visual node graphs that chain skills, models, and logic. ComfyUI-style for everything.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {selected && tab === 'editor' && (
-            <>
-              <button
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-                onClick={() => exportWorkflow(selected)}
-              >
-                <Download size={14} />
-                Export
-              </button>
-            </>
-          )}
-          <button
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-            onClick={() => fileRef.current?.click()}
-          >
-            <Upload size={14} />
-            Import
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              importFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
-          <button
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            onClick={() => openDrawer('workflow')}
-          >
-            <Plus />
-            New workflow
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <button
-          className={
-            tab === 'editor'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('editor')}
-        >
-          Editor
-        </button>
-        <button
-          className={
-            tab === 'all'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('all')}
-        >
-          All workflows{' '}
-          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
-            {allCount}
-          </span>
-        </button>
-        <button
-          className={
-            tab === 'marketplace'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('marketplace')}
-        >
-          Marketplace
-        </button>
-        <button
-          className={
-            tab === 'categories'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('categories')}
-        >
-          Categories
-        </button>
-        <button
-          className={
-            tab === 'runs'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('runs')}
-        >
-          Runs{' '}
-          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
-            {workflowRuns.length}
-          </span>
-        </button>
-        <button
-          className={
-            tab === 'triggers'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('triggers')}
-        >
-          Triggers
-        </button>
-        <button
-          className={
-            tab === 'versions'
-              ? '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-[var(--accent)] bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-0)] transition-colors'
-              : '-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:text-[var(--text-0)]'
-          }
-          onClick={() => setTab('versions')}
-        >
-          Versions
-        </button>
-      </div>
+      <WorkflowHeader
+        canExport={Boolean(selected)}
+        onExport={() => selected && exportWorkflow(selected)}
+        onImport={() => fileRef.current?.click()}
+        onNewWorkflow={() => openDrawer('workflow')}
+      />
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json"
+        multiple
+        aria-label="Import workflow JSON"
+        className="hidden"
+        onChange={(event) => {
+          void importFiles(event.target.files);
+          event.target.value = '';
+        }}
+      />
 
       {tab === 'editor' &&
         (selected ? (
           <ReactFlowProvider>
-            <WorkflowEditorView
+            <WorkflowEditorTab
+              key={selected.id}
               workflow={selected}
-              workflows={workflows}
-              onRun={() => runWorkflow(selected.id)}
-              onSelect={setSelectedId}
-              onExport={() => exportWorkflow(selected)}
+              latestRun={latestRuns.get(selected.id) ?? null}
               onSave={handleSave}
-              saving={saving}
             />
           </ReactFlowProvider>
         ) : (
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-12 text-center text-[var(--text-2)]">
+          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-12 text-center text-[var(--text-2)]">
             No workflow selected. Create a new one or import a JSON file.
           </div>
         ))}
+
       {tab === 'all' && (
-        <AllWorkflowsList
+        <WorkflowCardsView
           workflows={visibleWorkflows}
+          runs={workflowRuns}
           categoryFilter={categoryFilter}
           categories={workflowCategories}
           onCategoryChange={setCategoryFilter}
-          onEdit={(id) => openDrawer('workflow', id)}
-          onRun={runWorkflow}
+          onOpen={openWorkflow}
+          onRun={(id) => void runWorkflow(id)}
           onExport={exportWorkflow}
           onImport={() => fileRef.current?.click()}
         />
       )}
+
       {tab === 'marketplace' && (
         <MarketplaceWorkflowsList workflows={marketplaceWorkflows} onInstall={installMarketplaceWorkflow} />
       )}
+
       {tab === 'categories' && (
         <WorkflowCategoriesView
           categoryCounts={categoryCounts}
@@ -409,6 +316,7 @@ export function WorkflowsPanel() {
           }}
         />
       )}
+
       {tab === 'runs' && <RunListWithPolling />}
       {tab === 'triggers' && <TriggersView />}
       {tab === 'versions' && selected && <VersionsView workflowId={selected.id} />}

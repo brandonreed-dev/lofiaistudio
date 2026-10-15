@@ -147,6 +147,70 @@ Two decisions worth remembering:
   `ok: false` with a reason until real relays ship, so a saved channel shows
   **Local**/**Paused** instead of a fake "Live".
 
+## Worked example: the Workflows panel
+
+The Workflows panel was redesigned into the editor-first layout from
+`docs/LoFi AI Studio · Workflows redesign.html`. The pattern is unchanged:
+
+```
+panels/workflows/
+  WorkflowsPanel.tsx        # thin root: header + tab bodies + the import file input
+  types.ts                  # WorkflowTab, InspectorTab, NodeRunStatus, EditorSelection
+  nodeCatalog.ts            # pure: node type → category, colour, label, picker entries
+  nodeCard.tsx              # ReactFlow half: icons + the node card
+  workflowHelpers.ts        # existing pure helpers (import / convert / round-trip)
+  workflowEditorHelpers.ts  # pure: run → statuses + log, dirty tracking, last-run map
+  hooks/
+    useWorkflowEditor.ts    # graph, selection, dirty, save, run (ReactFlow-owned state)
+    useWorkflowHotkeys.ts   # f fit · Tab add · Del · Cmd+S · Cmd+Enter · Esc
+  parts/
+    WorkflowHeader.tsx      # title + SubTabs with live counts + Export / Import / New
+    WorkflowCardsView.tsx   # All workflows as cards (Active/Off · nodes · last run)
+    editor/
+      WorkflowEditorTab.tsx # toolbar + canvas + inspector + log
+      EditorToolbar.tsx     # name draft, ● Unsaved, Active switch, Save
+      WorkflowCanvas.tsx    # ReactFlow + the mock's floaters + the picker anchor
+      NodePicker.tsx        # searchable picker (replaces the old palette dropdowns)
+      InspectorPanel.tsx    # overlay: Parameters / Settings / Output
+      ExecutionLog.tsx      # run-derived log drawer
+```
+
+Three decisions worth remembering:
+
+- **The canvas is not a store slice.** Nodes and edges are ReactFlow's own
+  imperative state, so they live in `useWorkflowEditor` — the same reasoning as
+  `useAudioRecorder`. `workflowsStore` keeps only the persisted view state (the
+  active tab and the open workflow), which the header, the cards and Versions all
+  read; `selectedNodeId`, the picker anchor and the inspector tab stay colocated.
+- **One visual registry, not three.** `nodeCatalog.ts` owns the category, colour
+  and label per node type and derives the picker rows from that same table;
+  `nodeCard.tsx` owns only the icons and the card. The old palette, the node head
+  gradient and the inspector badge each carried their own colour table.
+- **The editor does not fake progress.** `WorkflowRun.output` is keyed by node id,
+  so per-node status, the Output tab and the execution log are all derived from the
+  returned run record. The log footer says "not a live tail", a node type the
+  runner never emits output for says so instead of showing an empty box, and
+  "Test step" is absent because the runner has no single-node endpoint — the
+  inspector's button reads "Execute workflow" and says why in its tooltip.
+
+## Verification pass: the Chat and Inbox redesigns
+
+Both were checked against their mocks element by element. They match, with three
+deliberate deviations worth keeping:
+
+- **Channels show Local/Paused, not "Live"** — `channelsService.verifyChannelToken`
+  returns `ok: false` until real relays ship (see the Chat example above).
+- **The Inbox's model pill reads "on-device · local"**, not the mock's
+  `llama3.2 · local`: the panel does not assert a model the server has not
+  confirmed.
+- **The Inbox adds `r` (sync all) and `1`-`6` (folders)** beyond the mock's
+  `/ j k e c`.
+
+`MODALITIES.text.label` in `packages/shared/src/index.ts` used to read `Text`
+while the app's `VIEW_LABELS.text` read `Chat`; the two now agree. The shared
+keyboard predicate moved to `lib/keyboard.ts` (re-exported by `inboxHelpers`) so
+the Workflows editor does not import an Inbox module.
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

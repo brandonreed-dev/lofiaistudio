@@ -6,8 +6,6 @@ import type { Node, Edge } from '@xyflow/react';
  * Kept free of JSX / state so the module is trivially testable and reusable.
  */
 
-export type Tab = 'editor' | 'all' | 'marketplace' | 'categories' | 'runs' | 'triggers' | 'versions';
-
 export type ExternalFormat = 'comfyui' | 'n8n' | 'generic';
 
 export const EXT_FORMAT_LABEL: Record<ExternalFormat, string> = { comfyui: 'ComfyUI', n8n: 'n8n', generic: 'JSON' };

@@ -24,7 +24,19 @@ export type WorkflowNodeType =
   | 'logic.merge'
   | 'utility.comment'
   | 'utility.subworkflow'
-  | 'utility.http';
+  | 'utility.http'
+  /**
+   * A reference to an agent rather than a model or a skill.
+   *
+   * The workflows palette has always emitted this type, but it was declared on
+   * `ProjectNodeType` only, so `flowToWorkflow` had to cast a string into
+   * `WorkflowNode['type']` and every saved agent node was technically invalid.
+   * Declaring it here removes the cast.
+   *
+   * ⚠️ The runner does not execute it yet: an agent node currently produces no
+   * output. The editor's Output tab says so rather than showing an empty box.
+   */
+  | 'agent.ref';
 
 export interface WorkflowNode {
   id: string;

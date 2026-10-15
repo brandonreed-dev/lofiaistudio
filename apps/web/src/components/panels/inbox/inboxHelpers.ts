@@ -355,10 +355,8 @@ export function formatListTime(iso: string, now: Date = new Date()): string {
 
 // ── Keyboard ──
 
-/** True when a keystroke belongs to a text field rather than the panel. */
-export function isEditableTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
-}
+/**
+ * Re-exported from `lib/keyboard` so this module's surface is unchanged; the
+ * Workflows editor uses the same predicate rather than a second copy.
+ */
+export { isEditableTarget } from '@/lib/keyboard';

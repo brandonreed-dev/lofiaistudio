@@ -16,7 +16,10 @@ export * from './schemas/index.js';
 export const MODALITIES = {
   text: {
     id: 'text',
-    label: 'Text',
+    // The panel was renamed Chat (the route stays `/text`). This label is the
+    // shared registry's name for the modality, so it must match the app's
+    // `VIEW_LABELS.text` — the two used to disagree.
+    label: 'Chat',
     icon: 'MessageSquare',
     description: 'Chat and text generation with LLMs',
   },
