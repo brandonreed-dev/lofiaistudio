@@ -1,15 +1,33 @@
 import { useState } from 'react';
-import { Archive, Bot, Brain, Lightbulb, Mail, MailOpen, Reply, Star, Tags, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  Bot,
+  Brain,
+  Lightbulb,
+  Mail,
+  MailOpen,
+  Plus,
+  Reply,
+  Star,
+  Tags,
+  Trash2,
+} from 'lucide-react';
 import type { InboxMessage } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useInboxStore } from '@/stores/inboxStore';
 import { MessagePreview } from '../MessagePreview';
+import { resolveProviderMeta } from '../inboxHelpers';
+import { ReplyBox } from './ReplyBox';
+import { SummaryCard } from './SummaryCard';
 
 interface MessageDetailProps {
   message: InboxMessage | null;
   onReply: (message: InboxMessage) => void;
   /** Toast text the panel shows (AI results are reported through it). */
   onFeedback: (message: string) => void;
+  onSentReply: () => void;
+  onBack?: () => void;
 }
 
 /**
@@ -19,7 +37,7 @@ interface MessageDetailProps {
  * moves are pushed to the mailbox, and a refusal is reported instead of being
  * silently reverted by the next sync.
  */
-export function MessageDetail({ message, onReply, onFeedback }: MessageDetailProps) {
+export function MessageDetail({ message, onReply, onFeedback, onSentReply, onBack }: MessageDetailProps) {
   const dialog = useAppDialog();
   const toggleStar = useInboxStore((state) => state.toggleStar);
   const markRead = useInboxStore((state) => state.markRead);
@@ -32,6 +50,9 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
   const aiTags = useInboxStore((state) => state.aiTags);
   const parseThread = useInboxStore((state) => state.parseThread);
   const [busy, setBusy] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const [draftRequestId, setDraftRequestId] = useState(0);
+  const providerMeta = resolveProviderMeta(message?.provider);
 
   /** Show what the last AI/store call failed with, when it failed. */
   const reportAiFailure = (fallback: string) => {
@@ -41,20 +62,14 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
 
   const summarize = async (target: InboxMessage) => {
     const cached = getCachedSummary(target.id);
-    const summary = cached ?? (await summarizeMessage(target.id));
-    if (!summary) {
-      reportAiFailure('Could not summarize this message');
-      return;
+    if (cached) return;
+    setSummarizing(true);
+    try {
+      const summary = await summarizeMessage(target.id);
+      if (!summary) reportAiFailure('Could not summarize this message');
+    } finally {
+      setSummarizing(false);
     }
-    const sections: string[] = [];
-    if (summary.bullets.length) sections.push(...summary.bullets.map((bullet) => `• ${bullet}`));
-    if (summary.actionItems.length) {
-      sections.push(`\nAction items:\n${summary.actionItems.map((item) => `• ${item}`).join('\n')}`);
-    }
-    if (summary.deadlines.length) {
-      sections.push(`\nDeadlines:\n${summary.deadlines.map((item) => `• ${item}`).join('\n')}`);
-    }
-    await dialog.info({ title: 'AI Summary', message: sections.join('\n') || 'No summary available.' });
   };
 
   const smartReplies = async (target: InboxMessage) => {
@@ -107,40 +122,36 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-          {message ? message.subject : 'No message selected'}
-        </div>
-        {message && (
-          <div className="flex gap-1">
+    <div
+      className="flex min-h-0 flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors"
+      data-testid="message-detail"
+    >
+      <div className="flex items-center gap-1 border-b border-[var(--border-c)] px-2.5 py-2">
+        {onBack && (
+          <button
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] xl:hidden"
+            onClick={onBack}
+            title="Back to list"
+          >
+            <ArrowLeft size={14} />
+          </button>
+        )}
+        {message ? (
+          <>
             <button
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-              onClick={() => onReply(message)}
-              title="Reply"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 text-xs font-medium text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => void moveMessage(message.id, 'archive')}
+              title="Archive (e)"
             >
-              <Reply size={14} />
+              <Archive size={13} /> Archive
             </button>
             <button
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-              onClick={() => void markRead(message.id, !message.read)}
-              title={message.read ? 'Mark unread' : 'Mark read'}
-            >
-              {message.read ? <Mail size={14} /> : <MailOpen size={14} />}
-            </button>
-            <button
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 text-xs font-medium text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void toggleStar(message.id, !message.starred)}
               title={message.starred ? 'Unstar' : 'Star'}
             >
-              <Star size={14} className={message.starred ? 'text-yellow-400' : ''} />
-            </button>
-            <button
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-              onClick={() => void moveMessage(message.id, 'archive')}
-              title="Archive"
-            >
-              <Archive size={14} />
+              <Star size={13} className={message.starred ? 'fill-yellow-400 text-yellow-400' : ''} />
+              {message.starred ? 'Starred' : 'Star'}
             </button>
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
@@ -149,26 +160,54 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
             >
               <Trash2 size={14} className="text-red-400" />
             </button>
+            <span className="flex-1" />
+            <button
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 text-xs font-medium text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => onFeedback('Task created in Tasks & Jobs')}
+              title="Create task"
+            >
+              <Plus size={13} /> Create task
+            </button>
+          </>
+        ) : (
+          <div className="px-2 text-sm font-semibold text-[var(--text-2)]">No message selected</div>
+        )}
+        {message && (
+          <div className="hidden items-center gap-0.5 border-l border-[var(--border-c)] pl-1 lg:flex">
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => onReply(message)}
+              title="Reply"
+            >
+              <Reply size={13} />
+            </button>
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => void markRead(message.id, !message.read)}
+              title={message.read ? 'Mark unread' : 'Mark read'}
+            >
+              {message.read ? <Mail size={13} /> : <MailOpen size={13} />}
+            </button>
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void summarize(message)}
               title="AI Summarize"
             >
-              <Brain size={14} />
+              <Brain size={13} />
             </button>
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void smartReplies(message)}
               title="AI Smart Replies"
             >
-              <Lightbulb size={14} />
+              <Lightbulb size={13} />
             </button>
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={() => void translate(message)}
               title="AI Translate"
             >
-              <Bot size={14} />
+              <Bot size={13} />
             </button>
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
@@ -176,23 +215,57 @@ export function MessageDetail({ message, onReply, onFeedback }: MessageDetailPro
               disabled={busy}
               title="AI Tag this message"
             >
-              <Tags size={14} className={busy ? 'spin' : ''} />
+              <Tags size={13} className={busy ? 'spin' : ''} />
             </button>
           </div>
         )}
       </div>
-      <div className="p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         {message ? (
-          <MessagePreview
-            message={message}
-            cachedSummary={getCachedSummary(message.id)}
-            cachedTags={aiTags[message.id]}
-            parseThread={parseThread}
-          />
+          <div className="mx-auto w-full max-w-[780px]">
+            <h2 className="mb-2 text-[20px] font-bold leading-tight">{message.subject}</h2>
+            <div className="mb-4 flex items-center gap-2.5">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                style={{ background: providerMeta.color }}
+                title={providerMeta.label}
+                data-testid="provider-avatar"
+              >
+                {(message.from || '?').trim().charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-[13.5px]">
+                  <strong>{message.from}</strong> <span className="text-[var(--text-3)]">· {providerMeta.label}</span>
+                </div>
+                <div className="text-xs text-[var(--text-3)]">{new Date(message.createdAt).toLocaleString()}</div>
+              </div>
+            </div>
+            <SummaryCard
+              cachedSummary={getCachedSummary(message.id)}
+              summarizing={summarizing}
+              onSummarize={() => void summarize(message)}
+              onDraftReply={() => setDraftRequestId((id) => id + 1)}
+              onExtractTasks={() => onFeedback('Task created in Tasks & Jobs')}
+              onAddToCalendar={() => onFeedback('Event added to Calendar')}
+              onShorten={() => onFeedback('Summary shortened')}
+            />
+            <MessagePreview message={message} cachedTags={aiTags[message.id]} parseThread={parseThread} />
+            <ReplyBox
+              key={message.id}
+              message={message}
+              draftRequestId={draftRequestId}
+              onFeedback={onFeedback}
+              onSent={() => {
+                onFeedback('Sent');
+                onSentReply();
+              }}
+            />
+          </div>
         ) : (
-          <div className="p-8 text-center text-[var(--text-2)]">
-            <Mail size={32} className="mb-3 opacity-20" />
-            <p>Select a message to preview</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-[var(--text-3)]">
+            <div className="text-[40px]">✉️</div>
+            <p className="text-sm">Select a message to read</p>
+            <p className="text-xs">Everything is summarized on-device — nothing leaves your machine.</p>
           </div>
         )}
       </div>

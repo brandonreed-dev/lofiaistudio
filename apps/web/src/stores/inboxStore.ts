@@ -29,6 +29,10 @@ interface InboxState {
   messages: InboxMessageMap;
   selectedAccountId: string | null;
   folder: InboxFolder;
+  /** AI smart view filter (null = no filter). Lives in the store so the sidebar and list stay decoupled. */
+  smartView: 'needs-reply' | 'bills' | 'fyi' | null;
+  /** All/Unread/Priority tab for the message list. */
+  listTab: 'all' | 'unread' | 'priority';
   searchQuery: string;
   isLoading: boolean;
   summary: InboxSummary | null;
@@ -42,6 +46,8 @@ interface InboxState {
   loadMessages: (accountId?: string, folder?: InboxFolder) => Promise<void>;
   setSelectedAccount: (accountId: string | null) => void;
   setFolder: (folder: InboxFolder) => void;
+  setSmartView: (view: 'needs-reply' | 'bills' | 'fyi' | null) => void;
+  setListTab: (tab: 'all' | 'unread' | 'priority') => void;
   setSearchQuery: (query: string) => void;
   markRead: (messageId: string, read: boolean) => Promise<void>;
   toggleStar: (messageId: string, starred: boolean) => Promise<void>;
@@ -92,6 +98,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   messages: {},
   selectedAccountId: null,
   folder: 'inbox',
+  smartView: null,
+  listTab: 'all',
   searchQuery: '',
   isLoading: false,
   summary: null,
@@ -125,7 +133,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   setSelectedAccount: (accountId) => set({ selectedAccountId: accountId }),
-  setFolder: (folder) => set({ folder }),
+  setFolder: (folder) => set({ folder, smartView: null }),
+  setSmartView: (smartView) => set({ smartView }),
+  setListTab: (listTab) => set({ listTab }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
   markRead: async (messageId, read) => {

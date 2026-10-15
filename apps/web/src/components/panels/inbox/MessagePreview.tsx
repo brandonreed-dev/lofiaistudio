@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Download, FileText, Calendar, Brain } from 'lucide-react';
-import type { InboxMessage, EmailAISummary, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
+import { Download, FileText, Calendar } from 'lucide-react';
+import type { InboxMessage, EmailClassification, EmailThreadTurn } from '@lofiaistudio/shared';
 import { parseEmailThread } from '@lofiaistudio/shared';
 import { downloadAttachment } from '@/lib/emailAttachments';
 import { plainTextToHtml, sanitizeHtml } from '@/lib/htmlSanitizer';
@@ -8,12 +8,16 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 
 interface MessagePreviewProps {
   message: InboxMessage;
-  cachedSummary: EmailAISummary | null;
   cachedTags: EmailClassification | undefined;
   parseThread: (messageId: string) => Promise<EmailThreadTurn[]>;
 }
 
-export function MessagePreview({ message, cachedSummary, cachedTags, parseThread }: MessagePreviewProps) {
+/**
+ * The message body: AI tags, attachments, and the thread/single-body view.
+ * The on-device summary used to render here too; it now lives in
+ * `SummaryCard` so there is exactly one place that owns it.
+ */
+export function MessagePreview({ message, cachedTags, parseThread }: MessagePreviewProps) {
   const [threadTurns, setThreadTurns] = useState<EmailThreadTurn[] | null>(null);
   const pushToast = useOrchestrationStore((state) => state.pushToast);
 
@@ -79,40 +83,6 @@ export function MessagePreview({ message, cachedSummary, cachedTags, parseThread
             <span className="inline-flex h-[18px] items-center gap-[5px] rounded-xl border px-1.5 text-[10px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
               Spam
             </span>
-          )}
-        </div>
-      )}
-
-      {/* AI Summary card */}
-      {cachedSummary && (
-        <div className="mb-3 rounded-[10px] border border-[var(--border-c)] bg-[var(--surface-2)] px-3 py-2 transition-colors">
-          <div className="mb-1.5 flex items-center gap-1.5 font-semibold">
-            <Brain size={12} /> AI Summary
-          </div>
-          <ul className="m-0 pl-[18px] text-xs">
-            {cachedSummary.bullets.map((b, i) => (
-              <li key={i}>{b}</li>
-            ))}
-          </ul>
-          {cachedSummary.actionItems.length > 0 && (
-            <div className="mt-1.5">
-              <strong>Action items:</strong>
-              <ul className="m-0 pl-[18px] text-xs">
-                {cachedSummary.actionItems.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {cachedSummary.deadlines.length > 0 && (
-            <div className="mt-1.5">
-              <strong>Deadlines:</strong>
-              <ul className="m-0 pl-[18px] text-xs">
-                {cachedSummary.deadlines.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-            </div>
           )}
         </div>
       )}

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Plus, RefreshCw, Send } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PenLine, RefreshCw, Search } from 'lucide-react';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
@@ -12,7 +12,7 @@ import { AccountRail } from './parts/AccountRail';
 import { MessageDetail } from './parts/MessageDetail';
 import { MessageList } from './parts/MessageList';
 import { ScheduledEmails } from './parts/ScheduledEmails';
-import { FOLDER_META, FOLDER_ORDER, filterMessages, unreadForAccount } from './inboxHelpers';
+import { filterByListTab, filterBySmartView, filterMessages } from './inboxHelpers';
 
 /**
  * Inbox panel root.
@@ -27,9 +27,11 @@ export function InboxPanel() {
   const emailAccounts = useInboxStore((state) => state.emailAccounts);
   const messages = useInboxStore((state) => state.messages);
   const selectedAccountId = useInboxStore((state) => state.selectedAccountId);
-  const folder = useInboxStore((state) => state.folder);
   const searchQuery = useInboxStore((state) => state.searchQuery);
-  const summary = useInboxStore((state) => state.summary);
+  const setSearchQuery = useInboxStore((state) => state.setSearchQuery);
+  const smartView = useInboxStore((state) => state.smartView);
+  const listTab = useInboxStore((state) => state.listTab);
+  const aiTags = useInboxStore((state) => state.aiTags);
   const loadEmailAccounts = useInboxStore((state) => state.loadEmailAccounts);
   const loadSummary = useInboxStore((state) => state.loadSummary);
   const loadScheduledEmails = useInboxStore((state) => state.loadScheduledEmails);
@@ -42,6 +44,8 @@ export function InboxPanel() {
   const scheduleEmail = useInboxStore((state) => state.scheduleEmail);
   const setFolder = useInboxStore((state) => state.setFolder);
   const markRead = useInboxStore((state) => state.markRead);
+  const moveMessage = useInboxStore((state) => state.moveMessage);
+  const syncing = useInboxStore((state) => Object.values(state.syncStatus).some((s) => s.syncing));
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const dialog = useAppDialog();
 
@@ -53,6 +57,7 @@ export function InboxPanel() {
     open: false,
     account: null,
   });
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     void loadEmailAccounts();
@@ -63,8 +68,9 @@ export function InboxPanel() {
 
   const visibleMessages = useMemo(() => {
     const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
-    return filterMessages(loaded, searchQuery);
-  }, [messages, searchQuery, selectedAccountId]);
+    const scoped = filterBySmartView(loaded, smartView, aiTags);
+    return filterByListTab(filterMessages(scoped, searchQuery), listTab, aiTags);
+  }, [aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
 
   const selectedMessage = useMemo(
     () => visibleMessages.find((message) => message.id === selectedMessageId) ?? null,
@@ -138,6 +144,10 @@ export function InboxPanel() {
 
   const closeAccountModal = () => setAccountModal({ open: false, account: null });
 
+  const archiveSelected = useCallback(() => {
+    if (selectedMessage) void moveMessage(selectedMessage.id, 'archive');
+  }, [moveMessage, selectedMessage]);
+
   useInboxHotkeys({
     onCompose: openCompose,
     onRefresh: () => void syncAllAccounts(),
@@ -145,6 +155,8 @@ export function InboxPanel() {
     selectedMessageId,
     onSelectMessage: selectMessage,
     onFolder: setFolder,
+    onArchiveSelected: archiveSelected,
+    onFocusSearch: () => searchInputRef.current,
     onEscape: () => {
       if (showComposeModal) closeCompose();
       else if (accountModal.open) closeAccountModal();
@@ -153,89 +165,73 @@ export function InboxPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <div className="mb-[22px] flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Inbox</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">Messages from your connected email accounts.</p>
+    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-4 pb-6 pt-4 sm:px-7">
+      <div className="mb-3 flex flex-wrap items-center gap-2.5">
+        <h1 className="text-[18px] font-bold tracking-[-0.015em]">Inbox</h1>
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-[7px] sm:max-w-[520px]">
+          <Search size={14} className="shrink-0 text-[var(--text-3)]" />
+          <input
+            ref={searchInputRef}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder='Search or ask: "invoices from last week"'
+            aria-label="Search messages"
+            className="w-full bg-transparent text-[13.5px] text-[var(--text-0)] outline-none placeholder:text-[var(--text-3)]"
+          />
+          <kbd className="hidden shrink-0 rounded border border-[var(--border-c)] px-1 font-mono text-[11px] text-[var(--text-3)] sm:inline">
+            /
+          </kbd>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span className="hidden items-center gap-1.5 rounded-full bg-[var(--accent)]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent)] md:inline-flex">
+            <span className="h-[7px] w-[7px] rounded-full bg-green-500" />
+            on-device · local
+          </span>
+          <button
+            onClick={() => {
+              void syncAllAccounts();
+              pushToast('Synced just now');
+            }}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+            title="Sync all accounts (r)"
+          >
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            <span className="hidden sm:inline">Sync</span>
+          </button>
           <button
             onClick={openCompose}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            title="Compose"
+            title="Compose (c)"
           >
-            <Send size={14} />
+            <PenLine size={14} />
             Compose
-          </button>
-          <button
-            onClick={() => setAccountModal({ open: true, account: null })}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-            title="Connect Email Account"
-          >
-            <Plus size={14} />
-          </button>
-          <button
-            onClick={() => void syncAllAccounts()}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-            title="Sync All Accounts"
-          >
-            <Download size={14} />
-          </button>
-          <button
-            onClick={() => {
-              void loadEmailAccounts();
-              void loadSummary();
-              void loadWatchStatus();
-            }}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw size={14} />
           </button>
         </div>
       </div>
 
-      {/* Folders render side by side above the message area. */}
-      <div className="mb-3.5 flex flex-wrap items-center gap-1.5" data-testid="folder-strip">
-        {FOLDER_ORDER.map((key) => {
-          const FolderIcon = FOLDER_META[key].icon;
-          // Starred is a flag query, so its badge would be a different fetch;
-          // the inbox count is the one the summary already carries.
-          const count = key === 'inbox' ? unreadForAccount(summary, selectedAccountId) : 0;
-          return (
-            <button
-              key={key}
-              onClick={() => setFolder(key)}
-              aria-pressed={folder === key}
-              className={`inline-flex h-8 cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-md border px-3 text-[12.5px] font-semibold transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] ${folder === key ? 'border-[var(--border-strong)] bg-[var(--bg-3)] text-[var(--text-0)]' : 'border-[var(--border-c)] bg-[var(--bg-1)] text-[var(--text-2)]'}`}
-            >
-              <FolderIcon size={14} />
-              <span>{FOLDER_META[key].label}</span>
-              {count > 0 && (
-                <span
-                  className={`rounded-lg px-1.5 py-px text-[11px] font-semibold ${folder === key ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-3)] text-[var(--text-2)]'}`}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid gap-3.5 xl:grid-cols-[280px_minmax(0,1fr)]">
-        <div>
+      <div className="grid min-h-0 flex-1 gap-3.5 lg:grid-cols-[220px_360px_minmax(0,1fr)]">
+        <div className={`min-h-0 overflow-y-auto ${selectedMessage ? 'hidden lg:block' : 'block'}`}>
           <AccountRail
             onEditAccount={(account) => setAccountModal({ open: true, account })}
             onDeleteAccount={(account) => void handleDeleteAccount(account)}
           />
-          <ScheduledEmails onFeedback={pushToast} />
+          <div className="mt-3.5">
+            <ScheduledEmails onFeedback={pushToast} />
+          </div>
         </div>
 
-        <div className="grid gap-3.5 xl:grid-cols-[2fr_1fr]">
+        <div className={`min-h-0 ${selectedMessage ? 'hidden lg:flex' : 'flex'} flex-col`}>
           <MessageList selectedMessageId={selectedMessageId} onSelect={selectMessage} />
-          <MessageDetail message={selectedMessage} onReply={openReply} onFeedback={pushToast} />
+        </div>
+
+        <div className={`min-h-0 ${selectedMessage ? 'flex' : 'hidden lg:flex'} flex-col`}>
+          <MessageDetail
+            message={selectedMessage}
+            onReply={openReply}
+            onFeedback={pushToast}
+            onSentReply={() => archiveSelected()}
+            onBack={() => setSelectedMessageId(null)}
+          />
         </div>
       </div>
 

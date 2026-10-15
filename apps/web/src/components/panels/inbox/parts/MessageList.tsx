@@ -1,10 +1,18 @@
-import { Search } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { InboxMessage } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
-import { EmptyState, LoadingState } from '@/components/ui/feedback';
-import { filterMessages, messageTags, resolveProviderMeta } from '../inboxHelpers';
-import { Input } from '@/components/ui/input';
+import { LoadingState } from '@/components/ui/feedback';
+import {
+  LIST_TAB_META,
+  LIST_TAB_ORDER,
+  SMART_VIEW_META,
+  filterByListTab,
+  filterBySmartView,
+  filterMessages,
+  formatListTime,
+  rowSummary,
+  smartViewForMessage,
+} from '../inboxHelpers';
 
 interface MessageListProps {
   selectedMessageId: string | null;
@@ -12,17 +20,20 @@ interface MessageListProps {
 }
 
 /**
- * The message column: search, then the newest-first list for the current
- * account and folder. Opening a row marks it read.
+ * The message column: All/Unread/Priority tabs, then the newest-first list
+ * for the current account, folder and smart view. Opening a row marks it read.
  */
 export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
   const messages = useInboxStore((state) => state.messages);
   const selectedAccountId = useInboxStore((state) => state.selectedAccountId);
   const folder = useInboxStore((state) => state.folder);
+  const smartView = useInboxStore((state) => state.smartView);
+  const listTab = useInboxStore((state) => state.listTab);
+  const setListTab = useInboxStore((state) => state.setListTab);
   const searchQuery = useInboxStore((state) => state.searchQuery);
-  const setSearchQuery = useInboxStore((state) => state.setSearchQuery);
   const isLoading = useInboxStore((state) => state.isLoading);
-  const emailAccounts = useInboxStore((state) => state.emailAccounts);
+  const aiTags = useInboxStore((state) => state.aiTags);
+  const aiSummaries = useInboxStore((state) => state.aiSummaries);
   const loadMessages = useInboxStore((state) => state.loadMessages);
 
   useEffect(() => {
@@ -31,66 +42,86 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
 
   const visible = useMemo(() => {
     const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
-    return filterMessages(loaded, searchQuery);
-  }, [messages, searchQuery, selectedAccountId]);
+    const scoped = filterBySmartView(loaded, smartView, aiTags);
+    return filterByListTab(filterMessages(scoped, searchQuery), listTab, aiTags);
+  }, [aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="mb-3.5 flex items-center gap-2 border-b border-[var(--border-c)] px-4 py-2">
-        <Search size={14} className="mr-1.5" />
-        <Input
-          placeholder="Search messages..."
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-        />
+    <div
+      className="flex min-h-0 flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors"
+      data-testid="message-list"
+    >
+      <div
+        className="flex items-center gap-1 border-b border-[var(--border-c)] px-3 py-2"
+        role="group"
+        aria-label="Message filter"
+        data-testid="list-tabs"
+      >
+        {LIST_TAB_ORDER.map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setListTab(tab)}
+            aria-pressed={listTab === tab}
+            className={`cursor-pointer rounded-full px-3 py-[5px] text-[13px] font-medium transition-colors ${
+              listTab === tab ? 'bg-[var(--text-0)] text-[var(--bg-1)]' : 'text-[var(--text-3)] hover:bg-[var(--bg-3)]'
+            }`}
+          >
+            {LIST_TAB_META[tab].label}
+          </button>
+        ))}
       </div>
-      <div className="flex max-h-[min(60vh,620px)] flex-col overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {isLoading ? (
           <LoadingState />
         ) : visible.length === 0 ? (
-          <EmptyState title="No messages." />
+          <div className="p-12 text-center text-[var(--text-3)]">
+            <div className="text-sm">Nothing here. You’re all caught up ✨</div>
+          </div>
         ) : (
           visible.map((message) => {
-            const account = emailAccounts.find((candidate) => candidate.id === message.accountId);
-            const meta = resolveProviderMeta(account?.provider ?? message.provider);
-            const tags = messageTags(message);
+            const view = smartViewForMessage(message, aiTags[message.id]);
+            const viewMeta = view ? SMART_VIEW_META[view] : null;
+            const selected = selectedMessageId === message.id;
             return (
               <button
                 key={message.id}
                 type="button"
                 onClick={() => onSelect(message)}
-                className={`flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0${selectedMessageId === message.id ? ' bg-[var(--bg-2)]' : ''}${!message.read ? ' font-semibold' : ''}`}
+                aria-current={selected}
+                className={`relative block w-full cursor-pointer border-b border-[var(--border-c)] py-3 pl-6 pr-3.5 text-left transition-colors last:border-b-0 hover:bg-[var(--bg-2)]${
+                  selected ? ' bg-[var(--bg-2)]' : ''
+                }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
+                {!message.read && (
                   <span
-                    data-testid="provider-dot"
-                    className="w-2 h-2 rounded-full"
-                    style={{ background: meta.color }}
+                    aria-hidden
+                    className="absolute left-2.5 top-[22px] h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
                   />
+                )}
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`min-w-0 flex-1 truncate text-[13.5px] ${message.read ? 'font-medium' : 'font-bold'}`}
+                  >
+                    {message.from}
+                  </span>
+                  <span className="shrink-0 text-xs text-[var(--text-3)]">{formatListTime(message.createdAt)}</span>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-[13.5px] font-semibold">{message.from}</div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                    {message.subject}
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-3)]">
-                    {message.snippet ?? message.body}
-                    <span className="float-right text-[10px] text-[var(--text-3)]">
-                      {new Date(message.createdAt).toLocaleString()}
+                <div className="mt-px truncate text-[13px] text-[var(--text-1)]">{message.subject}</div>
+                <div className="mt-0.5 line-clamp-2 text-[12.5px] text-[var(--text-3)]">
+                  {viewMeta && (
+                    <span
+                      className={`mr-1.5 inline-block rounded-full px-[7px] py-px align-middle text-[11px] font-semibold ${
+                        view === 'needs-reply'
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          : view === 'bills'
+                            ? 'bg-green-500/15 text-green-600 dark:text-green-400'
+                            : 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                      }`}
+                    >
+                      {viewMeta.shortLabel}
                     </span>
-                  </div>
-                  {tags.length > 0 && (
-                    <div className="mt-1">
-                      {tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="inline-flex h-4 items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-1.5 text-[10px] font-semibold text-[var(--blue)]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
                   )}
+                  {rowSummary(message, aiSummaries[message.id])}
                 </div>
               </button>
             );

@@ -359,7 +359,7 @@ back to the access token's own `upn` / `preferred_username` claims — a missing
 | Connection builders + error mapping | `apps/server/src/services/email/emailAuth.test.ts` |
 | OAuth device-code service | `apps/server/src/services/email/emailOAuth.test.ts` |
 | Inbox routes with a fake mailbox (sync, flags, move, attachments, scheduled) | `apps/server/src/integration/inbox.integration.test.ts` |
-| Panel wiring, split parts, rail/list/detail actions | `apps/web/src/components/panels/inbox/InboxPanel.test.tsx` |
+| Panel wiring, sidebar (folders + smart views + accounts), list tabs, summary card, reply box | `apps/web/src/components/panels/inbox/InboxPanel.test.tsx` |
 | Add/edit/repair account modal | `apps/web/src/components/panels/inbox/EmailAccountModal.test.tsx` |
 | Attachment download URL + error handling | `apps/web/src/lib/emailAttachments.test.ts` |
 | Panel + helpers | `apps/web/src/components/panels/inbox/{inboxHelpers,InboxPanel,EmailAccountModal}.test.tsx` |

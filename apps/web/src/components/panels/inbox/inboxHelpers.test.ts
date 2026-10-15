@@ -1,16 +1,25 @@
-import type { ScheduledEmail } from '@lofiaistudio/shared';
+import type { EmailClassification, ScheduledEmail } from '@lofiaistudio/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PROVIDER_META,
   FOLDER_META,
   FOLDER_ORDER,
+  LIST_TAB_ORDER,
+  SMART_VIEW_META,
+  SMART_VIEW_ORDER,
   accountStatusMeta,
   describeScheduledEmail,
+  filterByListTab,
+  filterBySmartView,
   filterMessages,
+  formatListTime,
   isEditableTarget,
+  isPriorityMessage,
   messageTags,
   pendingScheduledEmails,
   resolveProviderMeta,
+  rowSummary,
+  smartViewForMessage,
   unreadCount,
   unreadForAccount,
 } from './inboxHelpers';
@@ -231,5 +240,83 @@ describe('describeScheduledEmail', () => {
     expect(failed).toContain('failed: SMTP said no');
 
     expect(describeScheduledEmail({ scheduledAt: 'not-a-date' })).toBe('Unknown send time');
+  });
+});
+
+describe('smart views', () => {
+  const classification = (overrides: Partial<EmailClassification> = {}): EmailClassification => ({
+    spam: false,
+    spamScore: 0,
+    urgency: 'low',
+    tags: [],
+    ...overrides,
+  });
+
+  it('covers every smart view with a label', () => {
+    expect(SMART_VIEW_ORDER).toEqual(['needs-reply', 'bills', 'fyi']);
+    for (const view of SMART_VIEW_ORDER) {
+      expect(SMART_VIEW_META[view].label).toBeTruthy();
+      expect(SMART_VIEW_META[view].shortLabel).toBeTruthy();
+    }
+    expect(LIST_TAB_ORDER).toEqual(['all', 'unread', 'priority']);
+  });
+
+  it('routes bills and newsletters before urgency', () => {
+    expect(smartViewForMessage({ aiTags: ['bill'] }, classification({ urgency: 'high' }))).toBe('bills');
+    expect(smartViewForMessage({ aiTags: ['newsletter'] })).toBe('fyi');
+    expect(smartViewForMessage({ aiUrgency: 'high' })).toBe('needs-reply');
+    expect(smartViewForMessage({ aiTags: ['action'] })).toBe('needs-reply');
+  });
+
+  it('prefers the live AI cache over the stored row', () => {
+    expect(smartViewForMessage({ aiTags: ['newsletter'] }, classification({ tags: ['bill'] }))).toBe('bills');
+  });
+
+  it('leaves unclassified mail out of every smart view', () => {
+    expect(smartViewForMessage({})).toBeNull();
+    expect(isPriorityMessage({})).toBe(false);
+    expect(isPriorityMessage({ aiUrgency: 'high' })).toBe(true);
+  });
+
+  it('filters by smart view and by tab', () => {
+    const bill = message({ id: 'bill', aiTags: ['bill'] });
+    const news = message({ id: 'news', aiTags: ['newsletter'] });
+    const urgent = message({ id: 'urgent', aiUrgency: 'high', read: true });
+    const plain = message({ id: 'plain' });
+    const all = [bill, news, urgent, plain];
+
+    expect(filterBySmartView(all, null)).toBe(all);
+    expect(filterBySmartView(all, 'bills').map((m) => m.id)).toEqual(['bill']);
+    expect(filterBySmartView(all, 'fyi').map((m) => m.id)).toEqual(['news']);
+    expect(filterBySmartView(all, 'needs-reply').map((m) => m.id)).toEqual(['urgent']);
+
+    expect(filterByListTab(all, 'all')).toBe(all);
+    expect(filterByListTab(all, 'unread').map((m) => m.id)).toEqual(['bill', 'news', 'plain']);
+    expect(filterByListTab(all, 'priority').map((m) => m.id)).toEqual(['urgent']);
+  });
+
+  it('reads the live cache when filtering by id', () => {
+    const tagged = message({ id: 'live' });
+    const aiTags = { live: classification({ tags: ['receipt'] }) };
+    expect(filterBySmartView([tagged], 'bills', aiTags).map((m) => m.id)).toEqual(['live']);
+    expect(filterByListTab([tagged], 'priority', aiTags)).toEqual([]);
+    const urgentTags = { live: classification({ tags: ['action'] }) };
+    expect(filterByListTab([tagged], 'priority', urgentTags).map((m) => m.id)).toEqual(['live']);
+  });
+
+  it('prefers the cached summary for the row subtitle', () => {
+    expect(rowSummary({ aiSummary: 'Priya wants a quote.' }, null)).toBe('Priya wants a quote.');
+    expect(rowSummary({ snippet: 'Numbers attached' }, { bullets: ['First bullet'] })).toBe('First bullet');
+    expect(rowSummary({ snippet: 'Numbers attached' }, null)).toBe('Numbers attached');
+    expect(rowSummary({}, null)).toBe('No preview available.');
+  });
+
+  it('formats list timestamps like the mock', () => {
+    const now = new Date('2024-01-15T12:00:00');
+    expect(formatListTime('2024-01-15T10:42:00', now)).toContain('10:42');
+    expect(formatListTime('2024-01-14T10:42:00', now)).toBe('Yesterday');
+    expect(formatListTime('2024-01-12T10:42:00', now)).toBe('Fri');
+    expect(formatListTime('2023-09-27T10:42:00', now)).toContain('9/27');
+    expect(formatListTime('not-a-date', now)).toBe('');
   });
 });

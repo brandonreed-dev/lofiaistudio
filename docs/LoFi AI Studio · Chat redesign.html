@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Chat redesign</title>
+<style>
+:root{--bg:#fafaf9;--panel:#fff;--line:#e8e8ee;--tx:#1b1d2a;--mut:#767b94;--acc:#6d4aff;--accb:#efeaff;--ok:#12a36b;--warn:#d9822b;--hov:#f3f3f7;--ub:#f0eefb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121319;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--hov:#202330;--ub:#262245;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121319;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--hov:#202330;--ub:#262245;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.top{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:17px;margin:0 8px 0 0}
+.seg{display:flex;gap:2px;background:var(--hov);padding:3px;border-radius:10px}
+.seg button{border:0;background:none;padding:5px 13px;border-radius:8px;color:var(--mut);font-weight:500}
+.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 3px #0002}
+.seg i{font-style:normal;font-size:11px;color:var(--mut);margin-left:4px}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 12px;font-weight:500}.btn:hover{background:var(--hov)}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}.pri:hover{background:var(--acc);filter:brightness(1.1)}
+.gh{border:0;background:none;padding:5px 9px;border-radius:8px;color:var(--mut)}.gh:hover{background:var(--hov);color:var(--tx)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}.dot.off{background:#c3c6d4}
+.main{flex:1;min-height:0;display:flex;position:relative}
+.view{display:none;flex:1;min-width:0}.view.on{display:flex}
+.side{width:250px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;padding:12px 8px;overflow:auto}
+.side h4{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:14px 10px 6px}
+.row{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:7px 10px;border-radius:8px}
+.row:hover{background:var(--hov)}.row.on{background:var(--accb);color:var(--acc);font-weight:600}
+.row small{color:var(--mut);margin-left:auto;font-weight:400}
+.col{flex:1;display:flex;flex-direction:column;min-width:0}
+.hd{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line)}
+.hd b{font-size:15px}.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--accb);color:var(--acc);font-weight:600;border:0}
+.scroll{flex:1;overflow:auto}
+.thread{max-width:760px;margin:0 auto;padding:28px 20px 12px}
+.m{display:flex;gap:12px;margin-bottom:22px}
+.av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff}
+.m .nm{font-size:12px;font-weight:700;margin-bottom:2px}.m .tx{white-space:pre-wrap;line-height:1.65}
+.m.u{justify-content:flex-end}.m.u .tx{background:var(--ub);padding:9px 14px;border-radius:16px 16px 4px 16px;max-width:80%}
+.t{color:var(--mut);font-size:12px}
+.acts{display:flex;gap:2px;opacity:0;margin-top:2px}.m:hover .acts{opacity:1}
+.acts button{border:0;background:none;color:var(--mut);padding:2px 7px;border-radius:6px;font-size:12px}.acts button:hover{background:var(--hov)}
+.hero{text-align:center;margin:12vh auto 0;color:var(--mut)}.hero h2{color:var(--tx);font-size:26px;margin:0 0 6px}
+.comp{max-width:760px;width:100%;margin:0 auto;padding:0 20px 16px;position:relative}
+.box{border:1px solid var(--line);background:var(--panel);border-radius:18px;box-shadow:0 2px 10px #0001;padding:10px 12px}
+.box:focus-within{border-color:var(--acc)}
+.box textarea{width:100%;border:0;outline:0;resize:none;background:none;min-height:44px;max-height:180px;padding:4px}
+.tb{display:flex;align-items:center;gap:4px}
+.send{background:var(--acc);color:#fff;border:0;border-radius:10px;width:34px;height:34px}
+.hint{text-align:center;color:var(--mut);font-size:11.5px;margin-top:6px}
+.pop{position:absolute;bottom:100%;left:20px;margin-bottom:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:4px;min-width:200px;display:none;z-index:5}
+.pop.on{display:block}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:320px;background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px #0002;transform:translateX(105%);transition:.2s;overflow:auto;padding:16px;z-index:6}
+.drawer.on{transform:none}.drawer h3{margin:0 0 12px;display:flex;align-items:center}
+.f{margin-bottom:14px}.f label{display:flex;font-size:12.5px;font-weight:600;margin-bottom:5px}.f label span{margin-left:auto;color:var(--mut);font-weight:500}
+.f select,.f input[type=text],.f input[type=number],.f textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 10px}
+.f input[type=range]{width:100%;accent-color:var(--acc)}
+.pg{padding:28px;overflow:auto;flex:1}.pgi{max-width:980px;margin:0 auto}
+.pgi h2{margin:0;font-size:22px}.pgi p.s{color:var(--mut);margin:2px 0 18px}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.lr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line)}.lr:last-child{border:0}
+.lr:hover{background:var(--hov)}.lr .go{display:flex;gap:4px;opacity:0}.lr:hover .go{opacity:1}
+.in{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;width:100%;max-width:340px}
+.pb{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.tg{position:relative;width:34px;height:20px;background:#c3c6d4;border-radius:99px;border:0;flex:none}.tg:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.tg.on{background:var(--ok)}.tg.on:after{left:16px}
+.mod{position:fixed;inset:0;background:#0007;display:none;place-items:center;z-index:20}.mod.on{display:grid}
+.mod .card{width:min(460px,92vw);padding:20px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--panel);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:30}.toast.show{opacity:1}
+@media(max-width:820px){.side{display:none}.top{flex-wrap:wrap}}
+</style></head><body>
+<div class="top"><h1>Chat</h1>
+<div class="seg" id="seg"><button data-v="chat" class="on">Chat</button><button data-v="group">Group</button><button data-v="history">History<i>252</i></button><button data-v="templates">Templates<i>3</i></button><button data-v="channels">Channels<i>3</i></button></div>
+<span class="sp"></span><button class="gh" data-a="search" title="Search">🔍</button><button class="gh" data-a="export" title="Export">⤓</button><button class="btn pri" data-a="new">＋ New chat</button></div>
+<div class="main">
+<!-- CHAT -->
+<section class="view on" id="v-chat">
+<aside class="side"><button class="btn" style="margin:0 2px 6px" data-a="new">＋ New chat</button>
+<h4>Pinned</h4><button class="row"><span>📌</span>Qwythos tests</button>
+<h4>Today</h4><div id="sess"></div>
+<h4>Earlier</h4><button class="row">Hello! Who are you?<small>10/1</small></button><button class="row">Hello World<small>9/28</small></button><button class="row" data-go="history" style="color:var(--acc)">View all 252 →</button></aside>
+<div class="col"><div class="hd"><b id="ctitle">Session 45707ed4</b><span class="t" id="cc">2 messages</span><span class="sp"></span>
+<button class="chip" data-a="params" id="mchip"><span class="dot"></span> gemma4:e4b · Ollama ⚙</button></div>
+<div class="scroll" id="sc"><div class="thread" id="th"></div></div>
+<div class="comp"><div class="pop" id="mp"></div><div class="box"><textarea id="in" rows="1" placeholder="Message your local model… (@ to bring in an agent)"></textarea>
+<div class="tb"><button class="gh" data-a="attach" title="Attach">📎</button><button class="gh" id="atb" data-a="at" title="Mention agent">@</button><button class="gh" data-a="tpl">📄 Template</button><span class="sp"></span><button class="gh" data-a="mic" title="Voice">🎙</button><button class="send" data-a="send">↑</button></div></div>
+<div class="hint">Enter to send · Shift+Enter for newline · Runs 100% on this machine</div></div></div>
+<aside class="drawer" id="dr"><h3>Parameters<button class="gh" style="margin-left:auto" data-a="params">✕</button></h3>
+<div class="f"><label>Template</label><select><option>Select a template…</option><option>Qwythos</option><option>Code reviewer</option><option>Summarizer</option></select></div>
+<div class="f"><label>Provider <span><span class="dot"></span> Connected</span></label><select><option>Ollama (12 models)</option><option>llama.cpp</option><option>LM Studio</option></select><div class="t">http://localhost:11434</div></div>
+<div class="f"><label>Model</label><select id="msel"><option>gemma4:e4b (loaded)</option><option>qwen3:4b</option><option>lfm2:1.2b</option></select></div>
+<div class="f"><label>Temperature <span id="r1">0.7</span></label><input type="range" min="0" max="2" step=".1" value=".7" data-r="r1"></div>
+<div class="f"><label>Top P <span id="r2">0.90</span></label><input type="range" min="0" max="1" step=".05" value=".9" data-r="r2"></div>
+<div class="f"><label>Max tokens</label><input type="number" value="2048"></div>
+<details class="f"><summary style="cursor:pointer;font-weight:600;font-size:12.5px;margin-bottom:10px">Advanced sampling</summary>
+<div class="f"><label>Top K <span id="r3">40</span></label><input type="range" min="0" max="100" value="40" data-r="r3"></div>
+<div class="f"><label>Repeat penalty <span id="r4">1.10</span></label><input type="range" min="1" max="2" step=".05" value="1.1" data-r="r4"></div>
+<div class="f"><label>Seed</label><input type="text" placeholder="Random"></div></details>
+<div class="f"><label>System prompt</label><textarea rows="4" placeholder="You are a helpful local assistant…"></textarea></div>
+<div class="f" style="display:flex;align-items:center;gap:10px"><b style="font-size:12.5px">Memory</b><button class="tg on" style="margin-left:auto"></button></div>
+<button class="btn pri" style="width:100%" data-a="savetpl">Save as template</button></aside></section>
+<!-- GROUP -->
+<section class="view" id="v-group">
+<aside class="side"><button class="btn" style="margin:0 2px 6px" data-a="room">＋ New room</button><h4>Rooms</h4>
+<button class="row"><span>👥</span>Test<small>3 agents</small></button><button class="row on"><span>⚖️</span>Judge Jury Test<small>3 agents</small></button></aside>
+<div class="col"><div class="hd" style="flex-wrap:wrap"><b>Judge Jury Test</b><span class="chip">⚖ Judge &amp; Jury</span><span class="t">12 messages · 5 review cycles · max 20</span><span class="sp"></span>
+<div id="ppl" style="display:flex"></div><button class="gh" data-a="addagent">＋ Add agent</button><button class="gh" data-a="rset">⚙ Settings</button></div>
+<div class="scroll"><div class="thread" id="gt"></div></div>
+<div class="comp"><div class="box"><textarea rows="1" placeholder="Message the room — agents coordinate and share context…"></textarea><div class="tb"><button class="gh">📎</button><button class="gh">@</button><span class="sp"></span><button class="send" data-a="gsend">↑</button></div></div></div></div></section>
+<!-- HISTORY -->
+<section class="view" id="v-history"><div class="pg"><div class="pgi">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin-right:auto">History</h2><button class="btn" data-a="folders">📁 Folders</button><button class="btn" data-a="exp">Export JSON</button><button class="btn" data-a="imp">Import JSON</button></div>
+<p class="s">252 sessions · search across every conversation, all stored locally</p>
+<input class="in" id="hq" placeholder="Search history…" style="max-width:100%;margin-bottom:14px"><div class="card" style="padding:0" id="hl"></div></div></div></section>
+<!-- TEMPLATES -->
+<section class="view" id="v-templates"><div class="pg"><div class="pgi">
+<div style="display:flex;align-items:center"><h2 style="margin-right:auto">Templates</h2><button class="btn pri" data-a="savetpl">＋ New from current setup</button></div>
+<p class="s">Reusable bundles of provider, model, parameters, system prompt, voice, summary format and memory.</p><div class="grid" id="tl"></div></div></div></section>
+<!-- CHANNELS -->
+<section class="view" id="v-channels"><div class="pg"><div class="pgi">
+<div style="display:flex;align-items:center"><h2 style="margin-right:auto">Channels</h2><button class="btn pri" data-a="addch">＋ Add channel</button></div>
+<p class="s">Let you and your agents talk where your team already is. Bots run locally and relay through your own tokens.</p>
+<div class="card" style="padding:0;margin-bottom:24px" id="cl"></div>
+<h2 style="font-size:16px;margin-bottom:10px">Connect a platform</h2><div class="grid" id="pf"></div></div></div></section>
+</div>
+<div class="mod" id="mod"><div class="card" id="mc"></div></div><div class="toast" id="toast"></div>
+<script>
+var $=function(i){return document.getElementById(i)},T=function(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1700)};
+var AG={JAYNE:"#0ea5e9",Qwen:"#6366f1",LFM:"#14b8a6",Scout:"#e879a8"};
+var PF=[["Slack","S","#4a154b"],["Microsoft Teams","T","#5059c9"],["Discord","D","#5865f2"],["Telegram","✈","#229ed9"],["WhatsApp","W","#25d366"],["Matrix","M","#111"]];
+var CH=[{p:0,n:"#ops-alerts",w:"Acme workspace",a:["JAYNE"],b:"Ask approval",on:1},{p:2,n:"#local-ai",w:"LFM server",a:["Qwen","LFM"],b:"Respond automatically",on:1},{p:3,n:"Brandon DM",w:"@lofi_bot",a:["JAYNE"],b:"Read only",on:0}];
+var HS=[["45707ed4","Hello World",2,"Today",1],["844008d9","Hello World",2,"Today"],["5cf155e5","Hello World",4,"Yesterday"],["c304ac67","Hello! Who are you?",2,"10/1/2026"],["b44f5304","Hello World",2,"9/28/2026"],["b0464222","Hello World",8,"9/28/2026"],["e05685e7","Hello World",1,"9/28/2026"]];
+var TP=[["Qwythos","ollama · Qwen3.8-4B-Distill Q4_K_M","temp 1.0"],["Code reviewer","ollama · qwen3:4b","temp 0.2"],["Summarizer","ollama · gemma4:e4b","temp 0.3"]];
+var msgs=[{u:1,t:"Hello World"},{a:"AI",t:"Hello World! 👋\n\nHow can I help you today?"}];
+function av(n,c){return '<div class="av" style="background:'+(c||AG[n]||"#6d4aff")+'">'+n[0]+'</div>'}
+function ch(){$("pf").innerHTML=PF.map(function(p,i){return '<button class="card" style="display:flex;gap:12px;align-items:center;text-align:left" data-a="addch" data-i="'+i+'"><div class="pb" style="background:'+p[2]+'">'+p[1]+'</div><div><b>'+p[0]+'</b><div class="t">Connect</div></div></button>'}).join("");
+$("cl").innerHTML=CH.map(function(c,i){return '<div class="lr"><div class="pb" style="background:'+PF[c.p][2]+'">'+PF[c.p][1]+'</div><div style="flex:1;min-width:0"><b>'+c.n+'</b> <span class="t">· '+c.w+'</span><div style="display:flex;gap:4px;margin-top:3px">'+c.a.map(function(x){return '<span class="chip" style="background:'+AG[x]+'22;color:'+AG[x]+'">'+x+'</span>'}).join("")+'</div></div><select class="btn" data-ci="'+i+'"><option'+(c.b=="Respond automatically"?" selected":"")+'>Respond automatically</option><option'+(c.b=="Ask approval"?" selected":"")+'>Ask approval</option><option'+(c.b=="Read only"?" selected":"")+'>Read only</option></select><span class="t"><span class="dot'+(c.on?"":" off")+'"></span> '+(c.on?"Live":"Paused")+'</span><button class="tg'+(c.on?" on":"")+'" data-tg="'+i+'"></button><button class="gh" data-rm="'+i+'">🗑</button></div>'}).join("");$("seg").children[4].lastChild.textContent=CH.length}
+function th(){$("th").innerHTML=msgs.length?msgs.map(function(m){return m.u?'<div class="m u"><div class="tx">'+m.t+'</div></div>':'<div class="m">'+av(m.a,"#8b90ab")+'<div><div class="tx">'+m.t+'</div><div class="acts"><button>Copy</button><button>Retry</button><button>Branch</button><button>🔊</button></div></div></div>'}).join(""):'<div class="hero"><h2>What are we working on?</h2>Everything stays on this machine.</div>';$("cc").textContent=msgs.length+" messages";$("sc").scrollTop=1e9}
+function gt(){var g=[["u","Between Qwen and LFM, who is more capable?"],["JAYNE","Plan: get Qwen’s self-assessment, then call LFM for theirs, and synthesize a balanced comparison."],["Qwen","I can give a straightforward assessment:\n• Strong at reasoning and structured data\n• Needs explicit tool calls for live web access"],["LFM","Compact and fast on-device. Better at short tasks, lighter on long chains of reasoning."]];
+$("gt").innerHTML=g.map(function(m){return m[0]=="u"?'<div class="m u"><div class="tx">'+m[1]+'</div></div>':'<div class="m">'+av(m[0])+'<div><div class="nm" style="color:'+AG[m[0]]+'">'+m[0]+(m[0]=="JAYNE"?' <span class="t">· judge</span>':"")+'</div><div class="tx">'+m[1]+'</div></div></div>'}).join("");
+$("ppl").innerHTML=["JAYNE","Qwen","LFM"].map(function(n){return '<div style="margin-left:-6px">'+av(n)+'</div>'}).join("")}
+function hl(){var q=$("hq").value.toLowerCase(),l="";HS.filter(function(h){return (h[0]+h[1]).toLowerCase().indexOf(q)>-1}).forEach(function(h,i,a){if(!i||a[i-1][3]!=h[3])l+='<div class="t" style="padding:10px 14px 4px;font-weight:700">'+h[3]+'</div>';l+='<div class="lr"><span>💬</span><div style="flex:1"><b>'+h[1]+'</b> '+(h[4]?'<span class="chip">current</span>':"")+'<div class="t">'+h[0]+' · '+h[2]+' messages</div></div><div class="go"><button class="btn" data-a="rn">Rename</button><button class="btn" data-a="br">Branch</button><button class="btn pri" data-go="chat">Resume</button></div></div>'});$("hl").innerHTML=l||'<div class="lr t">No matches</div>'}
+function tl(){$("tl").innerHTML=TP.map(function(t){return '<div class="card"><b>'+t[0]+'</b><div class="t" style="margin:4px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+t[1]+' · '+t[2]+'</div><button class="btn pri" data-go="chat" data-a="use">Use</button> <button class="gh">🗑</button></div>'}).join("")}
+function modal(h){$("mc").innerHTML=h;$("mod").classList.add("on")}
+function view(v){document.querySelectorAll(".view").forEach(function(e){e.classList.remove("on")});$("v-"+v).classList.add("on");[].forEach.call($("seg").children,function(b){b.classList.toggle("on",b.dataset.v==v)})}
+function send(){var i=$("in"),t=i.value.trim();if(!t)return;i.value="";msgs.push({u:1,t:t});var r={a:"AI",t:""};msgs.push(r);th();var s="Running locally on gemma4:e4b. This is a demo reply, but your real model would stream here token by token.",k=0;(function f(){r.t=s.slice(0,k+=3);th();if(k<s.length)setTimeout(f,18)})()}
+document.addEventListener("click",function(e){var x=e.target.closest("[data-go]");if(x)view(x.dataset.go);
+x=e.target.closest("#seg button");if(x)return view(x.dataset.v);
+x=e.target.closest("[data-tg]");if(x){CH[x.dataset.tg].on^=1;return ch()}
+x=e.target.closest("[data-rm]");if(x){CH.splice(x.dataset.rm,1);ch();return T("Channel removed")}
+if(e.target.id=="mod")return $("mod").classList.remove("on");
+if(e.target.closest("[data-mp]")){var n=e.target.closest("[data-mp]").dataset.mp;$("in").value+="@"+n+" ";$("mp").classList.remove("on");return $("in").focus()}
+x=e.target.closest("[data-a]");if(!x)return;var a=x.dataset.a;
+if(a=="send")send();else if(a=="new"){msgs=[];th();view("chat");$("ctitle").textContent="New chat"}
+else if(a=="params")$("dr").classList.toggle("on");
+else if(a=="at"){$("mp").innerHTML='<div class="t" style="padding:6px 10px">Bring an agent into this chat</div>'+Object.keys(AG).map(function(n){return '<button class="row" data-mp="'+n+'">'+av(n)+n+'</button>'}).join("");$("mp").classList.toggle("on")}
+else if(a=="addch"){var i=x.dataset.i||0;modal('<h3 style="margin:0 0 4px">Add channel</h3><div class="t" style="margin-bottom:14px">Tokens are encrypted and stored on this machine only.</div><div class="f"><label>Platform</label><select id="cp">'+PF.map(function(p,j){return '<option value="'+j+'"'+(j==i?" selected":"")+'>'+p[0]+'</option>'}).join("")+'</select></div><div class="f"><label>Bot token / webhook URL</label><input type="text" id="ct" placeholder="Paste token"></div><div class="f"><label>Channel or room</label><input type="text" id="cn" placeholder="#general"></div><div class="f"><label>Agents</label><select id="ca"><option>JAYNE</option><option>Qwen</option><option>LFM</option></select></div><div class="f"><label>Behavior</label><select id="cb"><option>Ask approval</option><option>Respond automatically</option><option>Read only</option></select></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-a="cx">Cancel</button><button class="btn pri" data-a="cadd">Connect</button></div>')}
+else if(a=="cadd"){CH.push({p:+$("cp").value,n:$("cn").value||"#new-channel",w:"New connection",a:[$("ca").value],b:$("cb").value,on:1});ch();$("mod").classList.remove("on");T("Channel connected")}
+else if(a=="cx")$("mod").classList.remove("on");
+else if(a=="room")modal('<h3 style="margin:0 0 14px">New room</h3><div class="f"><label>Name</label><input type="text" placeholder="Room name"></div><div class="f"><label>Mode</label><select><option>Judge &amp; Jury</option><option>Round robin</option><option>Free-for-all</option></select></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-a="cx">Cancel</button><button class="btn pri" data-a="cx">Create</button></div>');
+else if(a=="rset")modal('<h3 style="margin:0 0 14px">Room settings</h3><div class="f"><label>Mode</label><select><option>Judge &amp; Jury</option><option>Round robin</option></select></div><div class="f"><label>Review cycles <span>5</span></label><input type="range" min="1" max="10" value="5"></div><div class="f"><label>Max messages <span>20</span></label><input type="range" min="5" max="50" value="20"></div><div style="text-align:right"><button class="btn pri" data-a="cx">Done</button></div>');
+else if(a=="gsend"||a=="mic"||a=="attach"||a=="tpl"||a=="addagent"||a=="search"||a=="export"||a=="folders"||a=="exp"||a=="imp"||a=="rn"||a=="br"||a=="use"||a=="savetpl")T(({mic:"Voice input (demo)",attach:"Attach files (demo)",tpl:"Template picker (demo)",addagent:"Add agent (demo)",search:"Search (demo)",export:"Exported chat",exp:"Exported JSON",imp:"Import JSON (demo)",folders:"Folders (demo)",rn:"Rename (demo)",br:"Branched into new chat",use:"Template applied",savetpl:"Template saved",gsend:"Sent to room (demo)"})[a])});
+document.addEventListener("input",function(e){var r=e.target.dataset.r;if(r)$(r).textContent=(+e.target.value).toFixed(r=="r3"?0:2).replace(/\.00$/,r=="r1"?".0":".00");if(e.target.id=="hq")hl()});
+document.addEventListener("change",function(e){if(e.target.dataset.ci)CH[e.target.dataset.ci].b=e.target.value;if(e.target.id=="msel")$("mchip").innerHTML='<span class="dot"></span> '+e.target.value.split(" ")[0]+' · Ollama ⚙'});
+$("in").addEventListener("keydown",function(e){if(e.key=="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+$("sess").innerHTML=HS.slice(0,2).map(function(h,i){return '<button class="row'+(i?"":" on")+'">💬 '+h[1]+'<small>'+h[0].slice(0,4)+'</small></button>'}).join("");
+th();gt();hl();tl();ch();
+</script></body></html>

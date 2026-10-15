@@ -1,6 +1,25 @@
-import { Archive, FileText, Inbox, Mail, MessageSquare, Rss, Send, Star, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  FileText,
+  Inbox,
+  Mail,
+  MessageSquare,
+  Newspaper,
+  Receipt,
+  Reply,
+  Rss,
+  Send,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { EmailAccountConfig, InboxFolder, InboxMessage, InboxSummary } from '@lofiaistudio/shared';
+import type {
+  EmailAccountConfig,
+  EmailClassification,
+  InboxFolder,
+  InboxMessage,
+  InboxSummary,
+} from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 
 /**
@@ -204,6 +223,134 @@ export function describeScheduledEmail(
   const label = `${when.toLocaleString()} (${relative})`;
   if (email.status === 'failed') return `${label} — failed: ${email.error ?? 'unknown error'}`;
   return label;
+}
+
+// ── Smart views + list tabs (redesign) ──
+
+export type InboxSmartView = 'needs-reply' | 'bills' | 'fyi';
+export type InboxListTab = 'all' | 'unread' | 'priority';
+
+export interface SmartViewMeta {
+  icon: LucideIcon;
+  label: string;
+  shortLabel: string;
+}
+
+export const SMART_VIEW_META: Record<InboxSmartView, SmartViewMeta> = {
+  'needs-reply': { icon: Reply, label: 'Needs reply', shortLabel: 'Needs reply' },
+  bills: { icon: Receipt, label: 'Bills & receipts', shortLabel: 'Bill' },
+  fyi: { icon: Newspaper, label: 'FYI / newsletters', shortLabel: 'FYI' },
+};
+
+export const SMART_VIEW_ORDER: InboxSmartView[] = ['needs-reply', 'bills', 'fyi'];
+
+export const LIST_TAB_META: Record<InboxListTab, { label: string }> = {
+  all: { label: 'All' },
+  unread: { label: 'Unread' },
+  priority: { label: 'Priority' },
+};
+
+export const LIST_TAB_ORDER: InboxListTab[] = ['all', 'unread', 'priority'];
+
+type ClassifiableMessage = Partial<Pick<InboxMessage, 'aiTags' | 'aiUrgency' | 'aiSummary'>>;
+
+const NEEDS_REPLY_TAGS = new Set(['action', 'deadline', 'follow-up', 'meeting', 'project']);
+const BILL_TAGS = new Set(['bill', 'receipt']);
+const FYI_TAGS = new Set(['newsletter', 'social']);
+
+/** Tags for a message, preferring the live AI cache over the stored row. */
+function tagsForMessage(message: ClassifiableMessage, classification?: EmailClassification | null): string[] {
+  const live = classification?.tags;
+  if (live && live.length > 0) return live.map((tag) => tag.toLowerCase());
+  const stored = messageTags(message);
+  return stored.map((tag) => tag.toLowerCase());
+}
+
+function urgencyForMessage(
+  message: ClassifiableMessage,
+  classification?: EmailClassification | null,
+): string | undefined {
+  return classification?.urgency ?? message.aiUrgency ?? undefined;
+}
+
+/**
+ * Which smart view a message belongs to, if any. Reads the live `aiTags`
+ * cache first (classify-on-demand), then the stored `aiTags`/`aiUrgency`.
+ * Unknown/unclassified mail returns null so it is never filtered out of All.
+ */
+export function smartViewForMessage(
+  message: ClassifiableMessage,
+  classification?: EmailClassification | null,
+): InboxSmartView | null {
+  const tags = tagsForMessage(message, classification);
+  const urgency = urgencyForMessage(message, classification);
+  if (tags.some((tag) => BILL_TAGS.has(tag))) return 'bills';
+  if (tags.some((tag) => FYI_TAGS.has(tag))) return 'fyi';
+  if (urgency === 'high' || tags.some((tag) => NEEDS_REPLY_TAGS.has(tag))) return 'needs-reply';
+  return null;
+}
+
+/** True when a message counts as priority (the Priority tab + dot). */
+export function isPriorityMessage(message: ClassifiableMessage, classification?: EmailClassification | null): boolean {
+  return smartViewForMessage(message, classification) === 'needs-reply';
+}
+
+/** Keep only messages in the selected smart view; null keeps everything. */
+export function filterBySmartView<T extends ClassifiableMessage>(
+  messages: T[],
+  view: InboxSmartView | null,
+  aiTags: Record<string, EmailClassification> = {},
+): T[] {
+  if (!view) return messages;
+  return messages.filter((message) => {
+    const id = (message as { id?: string }).id;
+    const classification = id ? aiTags[id] : undefined;
+    return smartViewForMessage(message, classification) === view;
+  });
+}
+
+/** Keep only messages matching the All/Unread/Priority tab. */
+export function filterByListTab<T extends ClassifiableMessage & { read?: boolean }>(
+  messages: T[],
+  tab: InboxListTab,
+  aiTags: Record<string, EmailClassification> = {},
+): T[] {
+  if (tab === 'unread') return messages.filter((message) => !message.read);
+  if (tab === 'priority')
+    return messages.filter((message) => {
+      const id = (message as { id?: string }).id;
+      return isPriorityMessage(message, id ? aiTags[id] : undefined);
+    });
+  return messages;
+}
+
+/** One-line AI subtitle for a row: cached bullets win, snippet is fallback. */
+export function rowSummary(
+  message: ClassifiableMessage & { snippet?: string; body?: string },
+  summary?: { bullets: string[] } | null,
+): string {
+  const fromSummary = message.aiSummary?.trim();
+  if (fromSummary) return fromSummary;
+  const bullet = summary?.bullets?.[0]?.trim();
+  if (bullet) return bullet;
+  return message.snippet?.trim() || message.body?.trim() || 'No preview available.';
+}
+
+/**
+ * Compact list timestamp matching the mock: today as `10:42 AM`,
+ * yesterday as `Yesterday`, this week as `Mon`, older as `9/27`.
+ */
+export function formatListTime(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+  if (dayDiff <= 0) {
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  if (dayDiff === 1) return 'Yesterday';
+  if (dayDiff < 7) return date.toLocaleDateString([], { weekday: 'short' });
+  return date.toLocaleDateString([], { month: 'numeric', day: 'numeric' });
 }
 
 // ── Keyboard ──

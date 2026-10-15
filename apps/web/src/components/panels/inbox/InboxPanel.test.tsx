@@ -15,9 +15,9 @@ import type {
  * Harness for the Inbox panel.
  *
  * The zustand stores and the app dialog are stubbed so these tests cover the
- * panel wiring: the horizontal folder strip, the accounts rail, and that an
- * Outlook account/message renders instead of crashing on missing provider
- * metadata (the two regressions this suite was added for).
+ * panel wiring: the sidebar (folders + smart views + accounts), the list tabs,
+ * the summary card + reply box, and that an Outlook account/message renders
+ * instead of crashing on missing provider metadata.
  */
 const h = vi.hoisted(() => {
   const store = {
@@ -25,6 +25,8 @@ const h = vi.hoisted(() => {
     messages: {} as Record<string, InboxMessage[]>,
     selectedAccountId: null as string | null,
     folder: 'inbox' as string,
+    smartView: null as 'needs-reply' | 'bills' | 'fyi' | null,
+    listTab: 'all' as 'all' | 'unread' | 'priority',
     searchQuery: '',
     isLoading: false,
     summary: null as InboxSummary | null,
@@ -33,6 +35,10 @@ const h = vi.hoisted(() => {
     aiError: null as string | null,
     scheduledEmails: [] as ScheduledEmail[],
     aiTags: {} as Record<string, EmailClassification>,
+    aiSummaries: {} as Record<
+      string,
+      { messageId: string; bullets: string[]; actionItems: string[]; deadlines: string[]; generatedAt: string }
+    >,
     loadMessages: vi.fn(async () => {}),
     loadEmailAccounts: vi.fn(async () => {}),
     saveEmailAccount: vi.fn(async () => {}),
@@ -45,6 +51,8 @@ const h = vi.hoisted(() => {
     cancelScheduledEmail: vi.fn(async () => {}),
     setSelectedAccount: vi.fn(),
     setFolder: vi.fn(),
+    setSmartView: vi.fn(),
+    setListTab: vi.fn(),
     setSearchQuery: vi.fn(),
     markRead: vi.fn(async () => {}),
     toggleStar: vi.fn(async () => {}),
@@ -57,7 +65,7 @@ const h = vi.hoisted(() => {
     generateSmartReplies: vi.fn(async () => []),
     translateMessage: vi.fn(async () => ''),
     parseThread: vi.fn(async () => []),
-    getCachedSummary: vi.fn(() => null),
+    getCachedSummary: vi.fn((id: string) => h.store.aiSummaries[id] ?? null),
   };
   return {
     store,
@@ -136,6 +144,8 @@ beforeEach(() => {
   h.store.messages = { all: [inboxMessage()] };
   h.store.selectedAccountId = null;
   h.store.folder = 'inbox';
+  h.store.smartView = null;
+  h.store.listTab = 'all';
   h.store.searchQuery = '';
   h.store.isLoading = false;
   h.store.summary = summary;
@@ -143,33 +153,31 @@ beforeEach(() => {
   h.store.watchStatus = {};
   h.store.scheduledEmails = [];
   h.store.aiTags = {};
+  h.store.aiSummaries = {};
 });
 
-const folderStrip = () => screen.getByTestId('folder-strip');
+const sidebar = () => screen.getByTestId('inbox-sidebar');
 
-describe('folder navigation', () => {
-  it('renders the folders side by side in a strip rather than a stacked list', () => {
+describe('sidebar navigation', () => {
+  it('renders folders, smart views and accounts in the sidebar', () => {
     render(<InboxPanel />);
 
-    const strip = folderStrip();
-    expect(strip.className).toContain('flex-wrap');
-
-    const labels = ['Inbox', 'Sent', 'Drafts', 'Starred', 'Archive', 'Trash'];
-    const tabs = labels.map((label) => within(strip).getByRole('button', { name: new RegExp(label) }));
-    expect(tabs).toHaveLength(6);
-    for (const tab of tabs) {
-      // each folder is a horizontal pill, not a stacked full-width row
-      expect(tab.className).toContain('inline-flex');
-      expect(tab.className).toContain('h-8');
+    const side = sidebar();
+    for (const label of ['Inbox', 'Sent', 'Drafts', 'Starred', 'Archive', 'Trash']) {
+      expect(within(side).getByRole('button', { name: new RegExp(label) })).toBeTruthy();
     }
-    expect(strip.closest('ul, ol')).toBeNull();
+    for (const label of ['Needs reply', 'Bills & receipts', 'FYI']) {
+      expect(within(side).getByRole('button', { name: new RegExp(label) })).toBeTruthy();
+    }
+    expect(within(side).getByRole('button', { name: /All accounts/ })).toBeTruthy();
+    expect(screen.queryByTestId('folder-strip')).toBeNull();
   });
 
   it('marks the active folder and switches folder on click', () => {
     render(<InboxPanel />);
 
-    const inboxTab = within(folderStrip()).getByRole('button', { name: /Inbox/ });
-    const sentTab = within(folderStrip()).getByRole('button', { name: /Sent/ });
+    const inboxTab = within(sidebar()).getByRole('button', { name: /Inbox/ });
+    const sentTab = within(sidebar()).getByRole('button', { name: /Sent/ });
 
     expect(inboxTab.getAttribute('aria-pressed')).toBe('true');
     expect(sentTab.getAttribute('aria-pressed')).toBe('false');
@@ -178,10 +186,17 @@ describe('folder navigation', () => {
     expect(h.store.setFolder).toHaveBeenCalledWith('sent');
   });
 
+  it('toggles the smart view on click', () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(within(sidebar()).getByRole('button', { name: /Needs reply/ }));
+    expect(h.store.setSmartView).toHaveBeenCalledWith('needs-reply');
+  });
+
   it('shows unread badges from the server summary for both scopes', () => {
     render(<InboxPanel />);
 
-    expect(within(within(folderStrip()).getByRole('button', { name: /Inbox/ })).getByText('5')).toBeTruthy();
+    expect(within(within(sidebar()).getByRole('button', { name: /Inbox/ })).getByText('5')).toBeTruthy();
     const accountRow = screen.getByTitle('Provided authentication mechanism is not supported');
     expect(within(accountRow).getByText('3')).toBeTruthy();
   });
@@ -352,6 +367,7 @@ describe('reading pane actions', () => {
 
   it('surfaces why an AI action failed instead of going quiet', async () => {
     h.store.aiError = 'No text model is configured';
+    h.store.summarizeMessage.mockResolvedValueOnce(null);
     render(<InboxPanel />);
 
     fireEvent.click(screen.getByText('Quarterly report'));
@@ -361,24 +377,99 @@ describe('reading pane actions', () => {
       expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('No text model is configured')),
     );
   });
+
+  it('archives the open message from the action bar', async () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    fireEvent.click(screen.getByTitle('Archive (e)'));
+
+    await waitFor(() => expect(h.store.moveMessage).toHaveBeenCalledWith('msg-1', 'archive'));
+  });
+
+  it('offers the on-device summary card with its chip row', () => {
+    h.store.aiSummaries = {
+      'msg-1': {
+        messageId: 'msg-1',
+        bullets: ['Priya wants a January quote'],
+        actionItems: ['Send the quote'],
+        deadlines: [],
+        generatedAt: new Date().toISOString(),
+      },
+    };
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+
+    const detail = screen.getByTestId('message-detail');
+    expect(within(detail).getByText(/Summary · On-device/)).toBeTruthy();
+    expect(within(detail).getByText('Priya wants a January quote')).toBeTruthy();
+    expect(within(detail).getByText('Draft reply')).toBeTruthy();
+    expect(within(detail).getByText('Extract tasks')).toBeTruthy();
+  });
+
+  it('drafts a tone-aware reply and sends it', async () => {
+    h.store.generateSmartReplies.mockResolvedValue([
+      { id: 'r1', text: 'Friendly draft', tone: 'friendly' },
+      { id: 'r2', text: 'Concise draft', tone: 'concise' },
+    ]);
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    const detail = screen.getByTestId('message-detail');
+    fireEvent.change(within(detail).getByLabelText('Reply tone'), { target: { value: 'Concise' } });
+    fireEvent.click(within(detail).getByRole('button', { name: '✦ Draft with AI' }));
+
+    expect(h.store.generateSmartReplies).toHaveBeenCalledWith('msg-1');
+    // The tone picker selects the matching smart reply; assert on the raw
+    // `.value` because this suite uses plain vitest matchers (no jest-dom).
+    await waitFor(() =>
+      expect((within(detail).getByTestId('reply-draft') as HTMLTextAreaElement).value).toBe('Concise draft'),
+    );
+
+    fireEvent.click(within(detail).getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(h.store.sendEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: 'acc-outlook', replyToMessageId: 'msg-1' }),
+      ),
+    );
+  });
+
+  it('shows the provider branding in the reading pane header', () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+
+    // Outlook branding must resolve rather than crashing on a missing entry.
+    const avatar = screen.getByTestId('provider-avatar');
+    expect(avatar.getAttribute('title')).toBe('Outlook');
+    expect(avatar.getAttribute('style')).toMatch(/0f6cbd|rgb\(15,\s*108,\s*189\)/);
+  });
 });
 
 describe('message list', () => {
-  it('renders an Outlook message without crashing on unresolvable provider branding', () => {
+  it('renders an Outlook message with its AI subtitle', () => {
     render(<InboxPanel />);
 
     expect(screen.getByText('Alice <alice@example.com>')).toBeTruthy();
     expect(screen.getByText('Quarterly report')).toBeTruthy();
+    expect(screen.getByText('Numbers attached')).toBeTruthy();
+  });
 
-    const dot = screen.getByTestId('provider-dot');
-    expect(dot).not.toBeNull();
-    expect(dot?.getAttribute('style')).toMatch(/0f6cbd|rgb\(15,\s*108,\s*189\)/);
+  it('marks the active list tab and switches tab on click', () => {
+    render(<InboxPanel />);
+
+    const tabs = screen.getByTestId('list-tabs');
+    expect(within(tabs).getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(within(tabs).getByRole('button', { name: 'Unread' }));
+    expect(h.store.setListTab).toHaveBeenCalledWith('unread');
   });
 
   it('routes search input into the store query', () => {
     render(<InboxPanel />);
 
-    fireEvent.change(screen.getByPlaceholderText('Search messages...'), { target: { value: 'nothing matches' } });
+    fireEvent.change(screen.getByLabelText('Search messages'), { target: { value: 'nothing matches' } });
 
     expect(h.store.setSearchQuery).toHaveBeenCalledWith('nothing matches');
   });
@@ -387,13 +478,13 @@ describe('message list', () => {
     h.store.searchQuery = 'nothing matches';
     render(<InboxPanel />);
 
-    expect(screen.getByText('No messages.')).toBeTruthy();
+    expect(screen.getByText(/Nothing here/)).toBeTruthy();
   });
 
   it('opens the compose modal', () => {
     render(<InboxPanel />);
 
-    fireEvent.click(screen.getByTitle('Compose'));
+    fireEvent.click(screen.getByTitle('Compose (c)'));
 
     expect(screen.getByRole('heading', { name: 'Compose' })).toBeTruthy();
   });

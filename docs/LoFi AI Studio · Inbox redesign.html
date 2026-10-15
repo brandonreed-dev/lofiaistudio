@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Inbox redesign</title>
+<style>
+:root{--bg:#f6f7fb;--panel:#fff;--line:#e6e8f0;--tx:#161a2b;--mut:#6b7190;--acc:#6d4aff;--accb:#efeaff;--ok:#12a36b;--warn:#d9822b;--hov:#f2f3f9;--sel:#f0ecff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1117;--panel:#171a23;--line:#262a38;--tx:#eceefa;--mut:#8b91ad;--accb:#2a2250;--hov:#1e2230;--sel:#241f45;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1117;--panel:#171a23;--line:#262a38;--tx:#eceefa;--mut:#8b91ad;--accb:#2a2250;--hov:#1e2230;--sel:#241f45;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:18px;margin:0}.sp{flex:1}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+.search input{border:0;background:none;outline:0;color:var(--tx);width:100%;font:inherit}
+kbd{font:11px monospace;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--mut)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:99px;background:var(--accb);color:var(--acc);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 12px;font-weight:500}
+.btn:hover{background:var(--hov)}.pri{background:var(--acc);border-color:var(--acc);color:#fff}.pri:hover{background:var(--acc);filter:brightness(1.1)}
+.app{flex:1;display:grid;grid-template-columns:220px 360px 1fr;min-height:0}
+.rail{padding:14px 10px;border-right:1px solid var(--line);overflow:auto}
+.rail h4{font-size:11px;letter-spacing:.06em;color:var(--mut);margin:16px 10px 6px;text-transform:uppercase}
+.nav{display:flex;width:100%;align-items:center;gap:9px;border:0;background:none;padding:7px 10px;border-radius:8px;text-align:left}
+.nav:hover{background:var(--hov)}.nav.on{background:var(--sel);color:var(--acc);font-weight:600}
+.nav .n{margin-left:auto;font-size:12px;color:var(--mut)}
+.list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.tabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:5px 12px;border-radius:99px;color:var(--mut);font-weight:500}
+.tab.on{background:var(--tx);color:var(--panel)}
+.items{overflow:auto;flex:1}
+.it{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 14px 12px 16px;position:relative}
+.it:hover{background:var(--hov)}.it.on{background:var(--sel)}
+.it.unread:before{content:"";position:absolute;left:6px;top:20px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.r1{display:flex;gap:8px}.r1 b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it:not(.unread) b{font-weight:500}
+.t{color:var(--mut);font-size:12px}.sub{font-size:13px;margin:1px 0}
+.ai{font-size:12.5px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin-right:6px}
+.t-reply{background:#fdeedd;color:var(--warn)}.t-fyi{background:var(--accb);color:var(--acc)}.t-bill{background:#dcf5ea;color:var(--ok)}
+.read{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.bar{display:flex;gap:6px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0}
+.msg{padding:24px;max-width:780px;width:100%;margin:0 auto}
+.msg h2{margin:0 0 8px;font-size:20px}
+.from{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.sum{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--panel);border-radius:10px;padding:12px 14px;margin-bottom:18px}
+.sum h5{margin:0 0 4px;font-size:12px;color:var(--acc);letter-spacing:.04em}
+.sum ul{margin:6px 0 0;padding-left:18px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:4px 11px;font-size:12.5px}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.body{white-space:pre-wrap;font-size:15px;line-height:1.65}
+.reply{margin-top:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.reply textarea{width:100%;min-height:96px;border:0;outline:0;resize:vertical;padding:12px 14px;background:none;color:var(--tx);font:inherit}
+.rb{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--line);align-items:center}
+.empty{margin:auto;color:var(--mut);text-align:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--panel);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+@media(max-width:900px){.app{grid-template-columns:1fr}.rail,.read{display:none}.app.open .list{display:none}.app.open .read{display:flex}}
+</style></head><body>
+<div class="top">
+  <h1>Inbox</h1>
+  <label class="search">🔍<input id="q" placeholder="Search or ask: “invoices from last week”"><kbd>/</kbd></label>
+  <span class="sp"></span>
+  <span class="pill"><span class="dot"></span>llama3.2 · local</span>
+  <button class="btn" id="sync" title="Sync">⟳</button>
+  <button class="btn pri" id="comp">✎ Compose <kbd style="color:#fff;border-color:#ffffff66">c</kbd></button>
+</div>
+<div class="app" id="app">
+  <aside class="rail">
+    <button class="nav on" data-f="inbox">📥 Inbox <span class="n" id="n-inbox"></span></button>
+    <button class="nav" data-f="starred">⭐ Starred</button>
+    <button class="nav" data-f="sent">📤 Sent</button>
+    <button class="nav" data-f="drafts">📝 Drafts</button>
+    <button class="nav" data-f="archive">🗄 Archive</button>
+    <button class="nav" data-f="trash">🗑 Trash</button>
+    <h4>Smart views · AI</h4>
+    <button class="nav" data-l="reply">🟠 Needs reply <span class="n" id="n-reply"></span></button>
+    <button class="nav" data-l="bill">🟢 Bills &amp; receipts</button>
+    <button class="nav" data-l="fyi">🟣 FYI / newsletters</button>
+    <h4>Accounts</h4>
+    <button class="nav on" data-a="all">All accounts</button>
+    <button class="nav" data-a="gmail"><span class="dot"></span> brandonreed.dev <span class="n">live</span></button>
+    <button class="nav" style="color:var(--mut)">＋ Add account or social feed</button>
+  </aside>
+  <section class="list">
+    <div class="tabs"><button class="tab on" data-t="all">All</button><button class="tab" data-t="unread">Unread</button><button class="tab" data-t="prio">Priority</button></div>
+    <div class="items" id="items"></div>
+  </section>
+  <main class="read" id="read"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var M=[
+{id:1,f:"Priya Nair",e:"priya@northwind.io",s:"Quote for the dashboard rebuild?",t:"10:42 AM",u:1,l:"reply",st:0,sum:"Priya wants a fixed-price quote and timeline for rebuilding her analytics dashboard.",pts:["Needs quote by Friday","Stack: React + Postgres","Budget flexible, deadline is Nov 30"],b:"Hi Brandon,\n\nWe loved the demo. Could you send a fixed-price quote and a rough timeline for rebuilding our analytics dashboard? We're on React and Postgres, and we'd like to launch by Nov 30.\n\nIf you can get it to us by Friday we can kick off next week.\n\nThanks,\nPriya"},
+{id:2,f:"Mercury",e:"no-reply@mercury.com",s:"Your October statement is ready",t:"9:15 AM",u:1,l:"bill",st:0,sum:"Monthly statement available. No action needed unless numbers look off.",pts:["Statement period: October","No flagged transactions"],b:"Your October statement is now available in your dashboard."},
+{id:3,f:"Marcus Cole",e:"marcus@hey.com",s:"Re: D4F old repo — still want it?",t:"Yesterday",u:1,l:"reply",st:1,sum:"Marcus is asking if you still want the old D4F repository before he deletes it.",pts:["Deadline: end of month","Needs a yes/no"],b:"Hey man, cleaning out my GitHub. Do you still want the D4F repo? I'll archive it at month end unless you say otherwise.\n\n– M"},
+{id:4,f:"Changelog Weekly",e:"news@changelog.com",s:"This week in local AI: llama.cpp, MLX and more",t:"Yesterday",u:0,l:"fyi",st:0,sum:"Newsletter: new quantization tricks, MLX updates, and two local-first tool launches.",pts:["3 links relevant to node-llama-cpp"],b:"This week in local AI..."},
+{id:5,f:"Vercel",e:"billing@vercel.com",s:"Receipt for invoice #4821",t:"Mon",u:0,l:"bill",st:0,sum:"Payment received for the Pro plan. Receipt attached.",pts:["Amount charged: monthly plan","Next billing in 30 days"],b:"Thanks for your payment. Your receipt is attached."},
+{id:6,f:"Brandon Reed",e:"brandonreed.dev@gmail.com",s:"Testing",t:"9/27",u:0,l:"fyi",st:0,sum:"A test message: “Testing 1 2 3”. Nothing to act on.",pts:[],b:"Testing 1 2 3"}];
+var $=function(i){return document.getElementById(i)},S={f:"inbox",l:null,t:"all",q:"",sel:null,box:{}};
+function vis(){return M.filter(function(m){var b=S.box[m.id]||"inbox";if(S.f=="starred"){if(!m.st)return 0}else if(b!=S.f)return 0;if(S.l&&m.l!=S.l)return 0;if(S.t=="unread"&&!m.u)return 0;if(S.t=="prio"&&m.l!="reply")return 0;var q=S.q.toLowerCase();return !q||(m.f+m.s+m.sum+m.b).toLowerCase().indexOf(q)>-1})}
+var LB={reply:["Needs reply","t-reply"],bill:["Bill","t-bill"],fyi:["FYI","t-fyi"]};
+function drawList(){var v=vis();$("items").innerHTML=v.length?v.map(function(m){return '<button class="it '+(m.u?"unread ":"")+(S.sel==m.id?"on":"")+'" data-id="'+m.id+'"><div class="r1"><b>'+m.f+'</b><span class="t">'+m.t+'</span></div><div class="sub">'+m.s+'</div><div class="ai"><span class="tag '+LB[m.l][1]+'">'+LB[m.l][0]+'</span>'+m.sum+'</div></button>'}).join(""):'<div class="empty" style="padding:48px 16px">Nothing here. You’re all caught up ✨</div>';
+$("n-inbox").textContent=M.filter(function(m){return m.u&&(S.box[m.id]||"inbox")=="inbox"}).length||"";$("n-reply").textContent=M.filter(function(m){return m.l=="reply"&&(S.box[m.id]||"inbox")=="inbox"}).length||""}
+function drawRead(){var m=M.filter(function(x){return x.id==S.sel})[0];if(!m){$("read").innerHTML='<div class="empty"><div style="font-size:40px">✉️</div>Select a message, or press <kbd>j</kbd> / <kbd>k</kbd><br>Everything is summarized on-device — nothing leaves your machine.</div>';return}
+$("read").innerHTML='<div class="bar"><button class="btn" data-a="archive">🗄 Archive <kbd>e</kbd></button><button class="btn" data-a="star">'+(m.st?"★":"☆")+' Star</button><button class="btn" data-a="trash">🗑</button><span class="sp"></span><button class="btn" data-a="task">＋ Create task</button></div><div class="msg"><h2>'+m.s+'</h2><div class="from"><div class="av">'+m.f[0]+'</div><div><b>'+m.f+'</b> <span class="t">&lt;'+m.e+'&gt;</span><div class="t">'+m.t+'</div></div></div><div class="sum"><h5>✦ SUMMARY · ON-DEVICE</h5>'+m.sum+(m.pts.length?'<ul>'+m.pts.map(function(p){return '<li>'+p+'</li>'}).join("")+'</ul>':"")+'<div class="chips"><button class="chip" data-a="draft">✎ Draft reply</button><button class="chip" data-a="task">☑ Extract tasks</button><button class="chip" data-a="cal">📅 Add to calendar</button><button class="chip" data-a="short">Shorter</button></div></div><div class="body">'+m.b+'</div><div class="reply"><textarea id="rt" placeholder="Reply to '+m.f+'… or click “Draft reply” and let your local model start it."></textarea><div class="rb"><button class="btn pri" data-a="send">Send</button><button class="btn" data-a="draft">✦ Draft with AI</button><select class="btn" id="tone"><option>Friendly</option><option>Concise</option><option>Formal</option></select></div></div></div>'}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1600)}
+function pick(id){S.sel=id;var m=M.filter(function(x){return x.id==id})[0];if(m)m.u=0;$("app").classList.add("open");drawList();drawRead()}
+function move(d){var v=vis(),i=v.map(function(m){return m.id}).indexOf(S.sel);var n=v[Math.max(0,Math.min(v.length-1,i+d))];if(n)pick(n.id)}
+function act(a){var m=M.filter(function(x){return x.id==S.sel})[0];if(!m)return;
+if(a=="archive"||a=="trash"){S.box[m.id]=a;toast(a=="archive"?"Archived":"Moved to trash");S.sel=null;drawList();drawRead();$("app").classList.remove("open")}
+else if(a=="star"){m.st=m.st?0:1;drawRead()}
+else if(a=="draft"){var t=$("tone").value,r=$("rt");r.value="";var txt="Hi "+m.f.split(" ")[0]+",\n\nThanks for reaching out — "+(m.l=="reply"?"I'll get you a clear answer shortly.":"got it.")+"\n\nBest,\nBrandon",i=0;(function s(){r.value=txt.slice(0,i+=3);if(i<txt.length+3)setTimeout(s,15)})();toast("Drafted locally · "+t)}
+else if(a=="send")toast("Sent (demo)");else if(a=="task")toast("Task created in Tasks & Jobs");else if(a=="cal")toast("Event added to Calendar");else toast("Summary shortened")}
+document.addEventListener("click",function(e){var x;
+if(x=e.target.closest(".it"))return pick(+x.dataset.id);
+if(x=e.target.closest("[data-a]")&&e.target.closest(".read"))return act(e.target.closest("[data-a]").dataset.a);
+if(x=e.target.closest(".rail .nav")){if(x.dataset.a)return;document.querySelectorAll(".rail .nav[data-f],.rail .nav[data-l]").forEach(function(n){n.classList.remove("on")});x.classList.add("on");S.f=x.dataset.f||"inbox";S.l=x.dataset.l||null;S.sel=null;drawList();return drawRead()}
+if(x=e.target.closest(".tab")){document.querySelectorAll(".tab").forEach(function(n){n.classList.remove("on")});x.classList.add("on");S.t=x.dataset.t;return drawList()}
+if(e.target.closest("#sync"))toast("Synced just now");if(e.target.closest("#comp"))toast("Compose opens as a slide-over (not in this mock)")});
+$("q").addEventListener("input",function(e){S.q=e.target.value;drawList()});
+document.addEventListener("keydown",function(e){var t=e.target.tagName;if(t=="INPUT"||t=="TEXTAREA"||t=="SELECT"){if(e.key=="Escape")e.target.blur();return}
+if(e.key=="/"){e.preventDefault();$("q").focus()}else if(e.key=="j")move(1);else if(e.key=="k")move(-1);else if(e.key=="e")act("archive");else if(e.key=="c")toast("Compose")});
+drawList();drawRead();
+</script></body></html>

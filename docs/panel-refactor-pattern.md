@@ -42,7 +42,8 @@ already lived in the domain zustand store, so the threading was pure overhead.
    - `useAudioPlayback` — module-level singleton `<audio>` element instead of
      ref-drilling
    - `useAudioHotkeys` / `useInboxHotkeys` — keydown effects parameterized by
-     callbacks
+     callbacks (`c` compose, `r` sync all, `1`-`6` folders, `j`/`k` move,
+     `e` archive the open message, `/` focus search, `Esc` close)
 5. **Pure logic is extracted and unit-tested** — e.g. `historyFilter.ts` next to
    `historyFilter.test.ts`. Components only wire state into it.
 6. **Dead code goes.** State nothing renders, props destructured but never used,
@@ -71,14 +72,36 @@ panels/<panel>/
 
 ## Worked example: the Inbox
 
-`InboxPanel.tsx` is a ~240-line orchestrator over four parts —
-`parts/AccountRail.tsx` (accounts, live badge, edit/repair/delete),
-`parts/MessageList.tsx` (search + rows, which owns the "load messages for this
-account/folder" effect), `parts/MessageDetail.tsx` (the reading pane and its
-actions) and `parts/ScheduledEmails.tsx` (queued mail) — plus
-`hooks/useInboxHotkeys.ts` for the keydown table. The only state left at the root
-is what is genuinely cross-component: the selected message, the two modals, and
-the folder/account selection the parts read from the store.
+The Inbox was redesigned into the three-column, AI-first layout from
+`docs/LoFi AI Studio · Inbox redesign.html`, keeping the pattern intact:
+
+```
+panels/inbox/
+  InboxPanel.tsx          # top bar (search + sync + compose) + 3-col shell
+  inboxHelpers.ts         # pure derivations, incl. the smart-view filters
+  parts/
+    AccountRail.tsx       # sidebar: folders, smart views, accounts
+    MessageList.tsx       # All/Unread/Priority tabs + rows (owns load effect)
+    MessageDetail.tsx     # reading pane: action bar, summary, reply
+    SummaryCard.tsx       # "✦ Summary · On-device" + chip row
+    ReplyBox.tsx          # inline quick reply (tone-aware AI draft)
+    ScheduledEmails.tsx   # queued mail
+  hooks/useInboxHotkeys.ts
+```
+
+`InboxPanel.tsx` stays a thin orchestrator over those parts. The only state left
+at the root is what is genuinely cross-component: the selected message, the two
+modals, and the search-input ref the `/` hotkey focuses. Everything else the
+parts read straight from `inboxStore` — including the two filters that drive the
+new layout, `smartView` (`needs-reply` | `bills` | `fyi` | `null`) and `listTab`
+(`all` | `unread` | `priority`), which the sidebar, the list and the hotkeys all
+need, so they live in the store rather than being prop-drilled.
+
+The AI affordances map onto endpoints that already existed — no new backend:
+`classifyMessage` feeds the smart-view tags, `summarizeMessage` fills
+`SummaryCard`, and `generateSmartReplies` backs `ReplyBox` (the tone picker
+selects one of the three returned replies). "Create task" / "Add to calendar"
+are honest toasts until those stores are wired.
 
 ## Hotkey/Escape ownership
 
