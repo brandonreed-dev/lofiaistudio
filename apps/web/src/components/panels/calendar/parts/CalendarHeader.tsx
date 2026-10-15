@@ -1,8 +1,8 @@
 import type { RefObject } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
-import { useModelStore } from '@/stores/modelStore';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { cn } from '@/lib/utils';
+import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import {
   addDays,
   formatDayLabel,
@@ -37,15 +37,15 @@ export interface CalendarHeaderProps {
   /** Enter in the quick-add box. */
   onQuickAdd: (text: string) => void;
   onNewEvent: () => void;
+  /** Opens the shared model + parameters drawer (the model pill). */
+  onOpenParams: () => void;
 }
 
-export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent }: CalendarHeaderProps) {
+export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent, onOpenParams }: CalendarHeaderProps) {
   const view = useCalendarStore((state) => state.view);
   const cursor = useCalendarStore((state) => state.cursor);
   const setView = useCalendarStore((state) => state.setView);
   const setCursor = useCalendarStore((state) => state.setCursor);
-  const model = useModelStore((state) => state.selectedModel.text);
-  const provider = useModelStore((state) => state.selectedProvider.text);
 
   const weekStart = startOfWeek(fromDateKey(cursor));
   const title =
@@ -137,15 +137,7 @@ export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent }: CalendarHea
         </kbd>
       </label>
 
-      <span
-        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-bg)] px-2.5 py-1 text-[12px] font-semibold text-[var(--accent)]"
-        title="Events are summarised and briefed locally"
-      >
-        <span className="h-[7px] w-[7px] rounded-full bg-[var(--green)]" />
-        {/* The real selected model, or an honest on-device label — never a model
-            the server has not confirmed (see the Inbox deviation). */}
-        {model ? `${model} · ${provider ?? 'local'}` : 'on-device · local'}
-      </span>
+      <ModelParamsChip onOpen={onOpenParams} />
 
       <button
         type="button"

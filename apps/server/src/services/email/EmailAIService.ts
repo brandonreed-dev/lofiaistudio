@@ -17,9 +17,55 @@ import type {
   EmailThreadTurn,
   SmartReplyOption,
   WritingStyle,
+  TextGenerationParams,
 } from '@lofiaistudio/shared';
-import { parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
+import { defined, parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
 import { emailTagRepository, inboxMessageRepository } from '../repositories/index.js';
+
+// -- Model selection --
+
+/**
+ * The model + sampling parameters a caller chose, when it chose any.
+ *
+ * Every field is optional: a request that sends nothing keeps the service's own
+ * defaults, so the endpoints work exactly as before this existed.
+ */
+export interface EmailAIOptions {
+  modelId?: string;
+  params?: Partial<TextGenerationParams>;
+}
+
+/** Sampling knobs the email AI honours; anything else in `params` is ignored. */
+const PARAM_KEYS = ['temperature', 'topP', 'topK', 'repeatPenalty', 'minP', 'maxTokens', 'seed'] as const;
+
+/**
+ * Keeps only the numeric sampling knobs from a request body.
+ *
+ * These values go straight to an adapter, and the request comes from a client
+ * that may send anything — so a string, a `NaN` or an unknown key must never get
+ * through.
+ */
+export function sanitizeTextParams(raw: unknown): Partial<TextGenerationParams> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Partial<TextGenerationParams> = {};
+  for (const key of PARAM_KEYS) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+  }
+  return out;
+}
+
+/** Builds the AI options from a request body (`{ modelId?, params? }`). */
+export function emailAIOptionsFromBody(body: unknown): EmailAIOptions {
+  const record = (body ?? {}) as Record<string, unknown>;
+  const modelId = typeof record.modelId === 'string' && record.modelId ? record.modelId : undefined;
+  return { ...defined('modelId', modelId), params: sanitizeTextParams(record.params) };
+}
+
+/** The method's own defaults, overridden by whatever the caller chose. */
+function mergeParams(defaults: TextGenerationParams, chosen?: Partial<TextGenerationParams>): TextGenerationParams {
+  return { ...defaults, ...(chosen ?? {}) };
+}
 
 // -- Service --
 
@@ -46,8 +92,8 @@ export class EmailAIService {
   }
 
   /** Generate an AI summary of an email message. */
-  async summarizeMessage(message: InboxMessage): Promise<EmailAISummary> {
-    const resolved = await this.resolveTextAdapter();
+  async summarizeMessage(message: InboxMessage, options?: EmailAIOptions): Promise<EmailAISummary> {
+    const resolved = await this.resolveTextAdapter(options?.modelId);
     if (!resolved) {
       return {
         messageId: message.id,
@@ -73,7 +119,11 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 1024 });
+      const raw = await resolved.adapter.complete(
+        resolved.model.id,
+        prompt,
+        mergeParams({ temperature: 0.3, maxTokens: 1024 }, options?.params),
+      );
       const parsed = JSON.parse(this.cleanJsonResponse(raw)) as {
         bullets: string[];
         actionItems: string[];
@@ -109,8 +159,12 @@ export class EmailAIService {
   }
 
   /** Generate contextual smart-reply suggestions (3 options). */
-  async generateSmartReplies(message: InboxMessage, style?: WritingStyle): Promise<SmartReplyOption[]> {
-    const resolved = await this.resolveTextAdapter();
+  async generateSmartReplies(
+    message: InboxMessage,
+    style?: WritingStyle,
+    options?: EmailAIOptions,
+  ): Promise<SmartReplyOption[]> {
+    const resolved = await this.resolveTextAdapter(options?.modelId);
     if (!resolved) return [];
 
     const body = message.bodyHtml || message.body || '';
@@ -136,7 +190,11 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.7, maxTokens: 512 });
+      const raw = await resolved.adapter.complete(
+        resolved.model.id,
+        prompt,
+        mergeParams({ temperature: 0.7, maxTokens: 512 }, options?.params),
+      );
       const parsed = JSON.parse(this.cleanJsonResponse(raw)) as SmartReplyOption[];
       return parsed.map((opt, i) => ({
         id: 'reply-' + Date.now() + '-' + i,
@@ -149,8 +207,8 @@ export class EmailAIService {
   }
 
   /** Classify an email: spam, urgency, tags. */
-  async classifyMessage(message: InboxMessage): Promise<EmailClassification> {
-    const resolved = await this.resolveTextAdapter();
+  async classifyMessage(message: InboxMessage, options?: EmailAIOptions): Promise<EmailClassification> {
+    const resolved = await this.resolveTextAdapter(options?.modelId);
     if (!resolved) return { spam: false, spamScore: 0, urgency: 'low', tags: [] };
 
     const body = message.bodyHtml || message.body || '';
@@ -166,7 +224,11 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.2, maxTokens: 512 });
+      const raw = await resolved.adapter.complete(
+        resolved.model.id,
+        prompt,
+        mergeParams({ temperature: 0.2, maxTokens: 512 }, options?.params),
+      );
       const parsed = JSON.parse(this.cleanJsonResponse(raw)) as EmailClassification;
       this.cacheMessageAIResult(message.id, {
         aiTags: parsed.tags,
@@ -180,8 +242,12 @@ export class EmailAIService {
   }
 
   /** Extract writing style from a set of sent emails. */
-  async extractWritingStyle(accountId: string, sentMessages: InboxMessage[]): Promise<WritingStyle> {
-    const resolved = await this.resolveTextAdapter();
+  async extractWritingStyle(
+    accountId: string,
+    sentMessages: InboxMessage[],
+    options?: EmailAIOptions,
+  ): Promise<WritingStyle> {
+    const resolved = await this.resolveTextAdapter(options?.modelId);
     if (!resolved || sentMessages.length === 0) {
       return {
         accountId,
@@ -206,7 +272,11 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 512 });
+      const raw = await resolved.adapter.complete(
+        resolved.model.id,
+        prompt,
+        mergeParams({ temperature: 0.3, maxTokens: 512 }, options?.params),
+      );
       const parsed = JSON.parse(this.cleanJsonResponse(raw)) as {
         vocabulary: string[];
         tone: 'formal' | 'casual' | 'neutral';
@@ -246,8 +316,8 @@ export class EmailAIService {
   }
 
   /** Translate an email body to a target language. */
-  async translateMessage(message: InboxMessage, targetLanguage: string): Promise<string> {
-    const resolved = await this.resolveTextAdapter();
+  async translateMessage(message: InboxMessage, targetLanguage: string, options?: EmailAIOptions): Promise<string> {
+    const resolved = await this.resolveTextAdapter(options?.modelId);
     if (!resolved) return message.body || '';
     const body = message.bodyHtml || message.body || '';
     const prompt =
@@ -256,7 +326,11 @@ export class EmailAIService {
       '. Return ONLY the translated text.\n\n' +
       body.slice(0, 3000);
     try {
-      return await resolved.adapter.complete(resolved.model.id, prompt, { temperature: 0.3, maxTokens: 2048 });
+      return await resolved.adapter.complete(
+        resolved.model.id,
+        prompt,
+        mergeParams({ temperature: 0.3, maxTokens: 2048 }, options?.params),
+      );
     } catch {
       return message.body || '';
     }

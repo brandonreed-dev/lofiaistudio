@@ -161,7 +161,7 @@ describe('ChatThread', () => {
   it('opens the parameters drawer from the model chip', () => {
     const props = renderThread();
 
-    const chip = screen.getByRole('button', { name: /Chat parameters/ });
+    const chip = screen.getByRole('button', { name: /Model and parameters/ });
     expect(chip.textContent).toContain('gemma4:e4b');
     expect(chip.textContent).toContain('ollama');
 

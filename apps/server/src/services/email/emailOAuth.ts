@@ -20,6 +20,7 @@ import type {
   EmailOAuthDeviceCodeChallenge,
   EmailOAuthDeviceCodePollResult,
   EmailOAuthProviderId,
+  EmailOAuthPurpose,
   EmailOAuthTenant,
   EmailTokenDiagnostics,
 } from '@lofiaistudio/shared';
@@ -32,6 +33,13 @@ export interface OAuthProviderConfig {
   defaultTenant: EmailOAuthTenant;
   /** Space-separated scope list required by the mail protocols. */
   scopes: string[];
+  /**
+   * Scope list for the *calendar* sign-in.
+   *
+   * AAD issues one token per resource, so the Exchange-scoped mail token can
+   * never call Graph — calendar access is a second consent with its own scopes.
+   */
+  calendarScopes: string[];
   /** False while a provider still needs an interactive redirect flow. */
   deviceCodeSupported: boolean;
   docsUrl: string;
@@ -51,6 +59,7 @@ export const OAUTH_PROVIDERS: Record<EmailOAuthProviderId, OAuthProviderConfig> 
       'https://outlook.office.com/IMAP.AccessAsUser.All',
       'https://outlook.office.com/SMTP.Send',
     ],
+    calendarScopes: ['openid', 'profile', 'email', 'offline_access', 'https://graph.microsoft.com/Calendars.ReadWrite'],
     deviceCodeSupported: EMAIL_OAUTH_DEVICE_CODE_SUPPORT.microsoft,
     docsUrl: 'https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code',
   },
@@ -60,6 +69,7 @@ export const OAUTH_PROVIDERS: Record<EmailOAuthProviderId, OAuthProviderConfig> 
     authority: () => 'https://oauth2.googleapis.com',
     defaultTenant: 'common',
     scopes: ['https://mail.google.com/'],
+    calendarScopes: ['https://www.googleapis.com/auth/calendar'],
     /**
      * Kept in sync with the shared provider policy the account modal reads, so
      * the UI can never offer a sign-in the server refuses (and vice versa).
@@ -83,6 +93,8 @@ interface PendingSession {
   provider: EmailOAuthProviderId;
   clientId: string;
   tenant: EmailOAuthTenant;
+  /** Which resource the consent is for; decides the scopes and the validation. */
+  purpose: EmailOAuthPurpose;
   deviceCode: string;
   intervalSeconds: number;
   expiresAt: number;
@@ -250,6 +262,52 @@ export function validateMailToken(accessToken: string, provider: EmailOAuthProvi
   return { ok: true, diagnostics };
 }
 
+/** Resource a *calendar* token must be issued for. */
+const REQUIRED_CALENDAR_RESOURCE: Record<EmailOAuthProviderId, { audience: string; scope: string; apiName: string }> = {
+  microsoft: { audience: 'graph.microsoft.com', scope: 'Calendars.ReadWrite', apiName: 'Microsoft Graph' },
+  google: { audience: 'googleapis.com', scope: 'auth/calendar', apiName: 'Google Calendar API' },
+};
+
+/**
+ * Check that a calendar-scoped token is actually usable for the calendar API.
+ *
+ * The mirror of {@link validateMailToken}: a sign-in can succeed while the token
+ * is useless for calendars — most often because `Calendars.ReadWrite` was added
+ * under the wrong API, or without admin consent, which yields a token the
+ * calendar endpoint refuses. Catching it here turns a confusing sync failure into
+ * an actionable message.
+ */
+export function validateCalendarToken(accessToken: string, provider: EmailOAuthProviderId): TokenValidation {
+  const diagnostics = inspectAccessToken(accessToken);
+  if (!diagnostics.decodable) return { ok: true, diagnostics };
+
+  const required = REQUIRED_CALENDAR_RESOURCE[provider];
+  if (!required) return { ok: true, diagnostics };
+
+  if (diagnostics.audience && !diagnostics.audience.includes(required.audience)) {
+    return {
+      ok: false,
+      diagnostics,
+      error:
+        `This calendar sign-in returned a token for "${diagnostics.audience}", which the calendar API refuses. ` +
+        `Add the delegated permission Calendars.ReadWrite under "${required.apiName}" in the app registration, ` +
+        `grant consent, then connect the calendar again.`,
+    };
+  }
+
+  if (diagnostics.scopes.length > 0 && !diagnostics.scopes.some((scope) => scope.includes(required.scope))) {
+    return {
+      ok: false,
+      diagnostics,
+      error:
+        `The calendar token was issued without the ${required.scope} scope, so the calendar API refused it. ` +
+        `Grant consent for Calendars.ReadWrite under "${required.apiName}", then connect the calendar again.`,
+    };
+  }
+
+  return { ok: true, diagnostics };
+}
+
 function tokensFromPayload(payload: Record<string, unknown>): OAuthTokens {
   const accessToken = payload.access_token;
   if (typeof accessToken !== 'string' || !accessToken) {
@@ -282,6 +340,8 @@ export class EmailOAuthService {
     provider: EmailOAuthProviderId;
     clientId: string;
     tenant?: EmailOAuthTenant;
+    /** `calendar` asks for the calendar scopes instead of the mail ones. */
+    purpose?: EmailOAuthPurpose;
   }): Promise<EmailOAuthDeviceCodeChallenge> {
     const config = OAUTH_PROVIDERS[input.provider];
     if (!config) throw new EmailOAuthError(`Unknown OAuth provider: ${input.provider}`, 'unsupported_provider');
@@ -294,12 +354,13 @@ export class EmailOAuthService {
     const clientId = (input.clientId ?? '').trim();
     if (!clientId) throw new EmailOAuthError('An application (client) ID is required to sign in.', 'missing_client_id');
 
+    const purpose: EmailOAuthPurpose = input.purpose === 'calendar' ? 'calendar' : 'mail';
     const tenant = input.tenant ?? config.defaultTenant;
     this.prune();
 
     const payload = await postForm(`${config.authority(tenant)}/devicecode`, {
       client_id: clientId,
-      scope: config.scopes.join(' '),
+      scope: (purpose === 'calendar' ? config.calendarScopes : config.scopes).join(' '),
     });
 
     const deviceCode = payload.device_code;
@@ -317,6 +378,7 @@ export class EmailOAuthService {
       provider: input.provider,
       clientId,
       tenant,
+      purpose,
       deviceCode,
       intervalSeconds,
       createdAt: Date.now(),
@@ -366,7 +428,10 @@ export class EmailOAuthService {
         device_code: session.deviceCode,
       });
       const tokens = tokensFromPayload(payload);
-      const validation = validateMailToken(tokens.accessToken, session.provider);
+      const validation =
+        session.purpose === 'calendar'
+          ? validateCalendarToken(tokens.accessToken, session.provider)
+          : validateMailToken(tokens.accessToken, session.provider);
       session.diagnostics = validation.diagnostics;
 
       if (!validation.ok) {
@@ -413,6 +478,9 @@ export class EmailOAuthService {
     if (!sessionId) return account;
     const session = this.sessions.get(sessionId);
     if (!session?.tokens) return account;
+    // A calendar consent carries Graph scopes; writing those into the mail fields
+    // would break IMAP with a token Exchange refuses.
+    if (session.purpose !== 'mail') return account;
 
     const next: EmailAccountConfig = {
       ...account,
@@ -507,6 +575,81 @@ export class EmailOAuthService {
     // as different, and only the absent form means "no error".
     delete connected.lastError;
     return { account: connected, refreshed: true };
+  }
+
+  /**
+   * Attach a completed *calendar* sign-in to an account config.
+   *
+   * Kept separate from {@link applySession} because the tokens go to different
+   * fields: the mail token is Exchange-scoped and the calendar token is
+   * Graph-scoped, and neither can be used in the other's place.
+   */
+  applyCalendarSession(sessionId: string | undefined, account: EmailAccountConfig): EmailAccountConfig {
+    if (!sessionId) return account;
+    const session = this.sessions.get(sessionId);
+    if (!session?.tokens || session.purpose !== 'calendar') return account;
+
+    return {
+      ...account,
+      calendarOAuthProvider: session.provider,
+      calendarOAuthClientId: session.clientId,
+      calendarOAuthTenant: session.tenant,
+      calendarOAuthScopes: OAUTH_PROVIDERS[session.provider].calendarScopes,
+      ...defined('calendarOAuthAudience', session.diagnostics?.audience),
+      calendarOAuthAccessToken: session.tokens.accessToken,
+      ...defined('calendarOAuthRefreshToken', session.tokens.refreshToken),
+      calendarOAuthTokenExpiry: session.tokens.expiresAt,
+    };
+  }
+
+  /**
+   * Exchange the calendar refresh token when its access token is missing or
+   * about to lapse, so a sync never fails on a stale token.
+   *
+   * A rejected refresh leaves the stored token alone and reports `refreshed:
+   * false`; the provider call then fails and the account's sync state carries the
+   * reason, which is more useful than a silently skipped sync.
+   */
+  async ensureFreshCalendarToken(
+    account: EmailAccountConfig,
+  ): Promise<{ account: EmailAccountConfig; refreshed: boolean }> {
+    const provider = account.calendarOAuthProvider;
+    if (!provider || !account.calendarOAuthRefreshToken || !account.calendarOAuthClientId) {
+      return { account, refreshed: false };
+    }
+
+    const current = account.calendarOAuthAccessToken
+      ? validateCalendarToken(account.calendarOAuthAccessToken, provider)
+      : null;
+    const usable = current?.ok !== false && Boolean(account.calendarOAuthAccessToken);
+    const expiry = account.calendarOAuthTokenExpiry ? Date.parse(account.calendarOAuthTokenExpiry) : 0;
+    if (usable && expiry - Date.now() > REFRESH_MARGIN_MS) return { account, refreshed: false };
+
+    const config = OAUTH_PROVIDERS[provider];
+    const tenant = account.calendarOAuthTenant ?? config.defaultTenant;
+    try {
+      const payload = await postForm(`${config.authority(tenant)}/token`, {
+        grant_type: 'refresh_token',
+        client_id: account.calendarOAuthClientId,
+        refresh_token: account.calendarOAuthRefreshToken,
+        scope: (account.calendarOAuthScopes ?? config.calendarScopes).join(' '),
+      });
+      const tokens = tokensFromPayload(payload);
+      const validation = validateCalendarToken(tokens.accessToken, provider);
+      if (!validation.ok) return { account, refreshed: false };
+      return {
+        account: {
+          ...account,
+          calendarOAuthAccessToken: tokens.accessToken,
+          ...defined('calendarOAuthRefreshToken', tokens.refreshToken ?? account.calendarOAuthRefreshToken),
+          calendarOAuthTokenExpiry: tokens.expiresAt,
+          ...defined('calendarOAuthAudience', validation.diagnostics.audience),
+        },
+        refreshed: true,
+      };
+    } catch {
+      return { account, refreshed: false };
+    }
   }
 
   /** Test-only: forget every in-flight session. */

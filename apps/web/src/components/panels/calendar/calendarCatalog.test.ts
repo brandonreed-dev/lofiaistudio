@@ -48,9 +48,52 @@ describe('calendarSources', () => {
       kind: 'account',
       connected: false,
     });
-    // Never claims "live": there is no calendar sync in this build.
-    expect(sources[2]!.subtitle).toContain('calendar sync not connected');
-    expect(sources[2]!.subtitle).toContain('Gmail / Google Workspace');
+    // Never claims a sync that has not happened.
+    expect(sources[2]!.subtitle).toBe('Calendar sync not connected');
+  });
+
+  it('points a Microsoft account at the calendar consent', () => {
+    const sources = calendarSources([account({ id: 'acc-2', provider: 'outlook' })]);
+
+    expect(sources[2]!.subtitle).toBe('Connect this calendar to sync it');
+  });
+
+  it('reports a connected calendar with the provider name', () => {
+    const sources = calendarSources(
+      [account({ id: 'acc-1' })],
+      [
+        {
+          id: 'acc-1',
+          accountId: 'acc-1',
+          provider: 'caldav',
+          connected: true,
+          providerCalendarName: 'Work',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          updatedAt: '2026-10-01T00:00:00.000Z',
+        },
+      ],
+    );
+
+    expect(sources[2]).toMatchObject({ connected: true, subtitle: 'Work · synced' });
+  });
+
+  it('surfaces the server’s own reason when a calendar is not syncing', () => {
+    const sources = calendarSources(
+      [account({ id: 'acc-1' })],
+      [
+        {
+          id: 'acc-1',
+          accountId: 'acc-1',
+          provider: 'caldav',
+          connected: false,
+          lastError: 'The calendar server refused the sign-in.',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          updatedAt: '2026-10-01T00:00:00.000Z',
+        },
+      ],
+    );
+
+    expect(sources[2]!.subtitle).toBe('The calendar server refused the sign-in.');
   });
 });
 

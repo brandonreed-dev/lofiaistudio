@@ -1,6 +1,7 @@
 export { emailSyncService } from './EmailSyncService.js';
 export { emailSendService } from './EmailSendService.js';
-export { emailAIService } from './EmailAIService.js';
+export { emailAIService, emailAIOptionsFromBody, sanitizeTextParams } from './EmailAIService.js';
+export type { EmailAIOptions } from './EmailAIService.js';
 export {
   ImapWatcher,
   emailWatcher,

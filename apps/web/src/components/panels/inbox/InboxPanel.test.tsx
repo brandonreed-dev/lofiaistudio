@@ -33,6 +33,9 @@ const h = vi.hoisted(() => {
     syncStatus: {} as Record<string, { syncing: boolean; lastResult?: string }>,
     watchStatus: {} as Record<string, EmailWatchStatus>,
     aiError: null as string | null,
+    pendingOpenMessageId: null as string | null,
+    consumeOpenMessage: vi.fn(),
+    loadMessage: vi.fn(async () => null as InboxMessage | null),
     scheduledEmails: [] as ScheduledEmail[],
     aiTags: {} as Record<string, EmailClassification>,
     aiSummaries: {} as Record<
@@ -91,6 +94,10 @@ vi.mock('@/components/ui/dialog', () => ({
   useAppDialog: () => ({ dialog: null, info: h.info, prompt: h.prompt, confirm: h.confirm }),
 }));
 
+// The drawer's body is a react-query consumer; this suite renders without a
+// QueryClient, so only the *opening* of the drawer is asserted here.
+vi.mock('../shared/params/TextModelParams', () => ({ TextModelParams: () => <div>PARAMS_BODY</div> }));
+
 const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccountConfig => ({
   id: 'acc-outlook',
   provider: 'outlook',
@@ -148,6 +155,7 @@ beforeEach(() => {
   h.store.listTab = 'all';
   h.store.searchQuery = '';
   h.store.isLoading = false;
+  h.store.pendingOpenMessageId = null;
   h.store.summary = summary;
   h.store.syncStatus = {};
   h.store.watchStatus = {};
@@ -487,6 +495,51 @@ describe('message list', () => {
     fireEvent.click(screen.getByTitle('Compose (c)'));
 
     expect(screen.getByRole('heading', { name: 'Compose' })).toBeTruthy();
+  });
+
+  it('opens the model & parameters drawer from the model pill', () => {
+    render(<InboxPanel />);
+
+    expect(screen.queryByText('PARAMS_BODY')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Model and parameters/ }));
+
+    expect(screen.getByText('PARAMS_BODY')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Model & parameters' })).toBeTruthy();
+  });
+
+  it('closes the drawer from its close button', () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Model and parameters/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close parameters' }));
+
+    expect(screen.queryByText('PARAMS_BODY')).toBeNull();
+  });
+
+  it('opens a message another panel deep-linked to, clearing the filters', async () => {
+    // The Calendar's "Open in Inbox" arrives as a pending id; the message may
+    // live in a folder the panel is not showing, so it is looked up by id.
+    h.store.pendingOpenMessageId = 'msg-archived';
+    h.store.loadMessage.mockResolvedValue(inboxMessage({ id: 'msg-archived', folder: 'archive' }));
+
+    render(<InboxPanel />);
+
+    await waitFor(() => expect(h.store.consumeOpenMessage).toHaveBeenCalled());
+    expect(h.store.loadMessage).toHaveBeenCalledWith('msg-archived');
+    expect(h.store.setFolder).toHaveBeenCalledWith('archive');
+    expect(h.store.setListTab).toHaveBeenCalledWith('all');
+    expect(h.store.setSearchQuery).toHaveBeenCalledWith('');
+  });
+
+  it('spends a deep-link request even when the message is gone', async () => {
+    h.store.pendingOpenMessageId = 'missing';
+    h.store.loadMessage.mockResolvedValue(null);
+
+    render(<InboxPanel />);
+
+    await waitFor(() => expect(h.store.consumeOpenMessage).toHaveBeenCalled());
+    expect(h.store.setFolder).not.toHaveBeenCalled();
   });
 
   it('has no accessibility violations', async () => {

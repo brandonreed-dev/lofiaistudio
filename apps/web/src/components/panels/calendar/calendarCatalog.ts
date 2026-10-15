@@ -1,5 +1,5 @@
-import type { CalendarSource, EmailAccountConfig } from '@lofiaistudio/shared';
-import { EMAIL_AUTH_GUIDANCE, isEmailProvider } from '@lofiaistudio/shared';
+import type { CalendarSource, CalendarSyncState, EmailAccountConfig } from '@lofiaistudio/shared';
+import { EMAIL_AUTH_GUIDANCE, calendarSyncMechanism, isEmailProvider } from '@lofiaistudio/shared';
 
 /**
  * The calendars the panel shows, derived — never stored.
@@ -36,8 +36,14 @@ function providerLabel(provider: string): string {
   return isEmailProvider(provider) ? EMAIL_AUTH_GUIDANCE[provider].label : provider;
 }
 
-/** Every calendar the rail lists: the two built-ins then one per email account. */
-export function calendarSources(accounts: EmailAccountConfig[]): CalendarSource[] {
+/**
+ * Every calendar the rail lists: the two built-ins then one per email account.
+ *
+ * An account's calendar is `connected` only once the server has actually reached
+ * it (`CalendarSyncState.connected`) — so the rail never claims a sync that has
+ * not happened, and shows the server's own reason when it has not.
+ */
+export function calendarSources(accounts: EmailAccountConfig[], states: CalendarSyncState[] = []): CalendarSource[] {
   const builtIn: CalendarSource[] = [
     {
       id: LOCAL_CALENDAR_ID,
@@ -57,16 +63,29 @@ export function calendarSources(accounts: EmailAccountConfig[]): CalendarSource[
     },
   ];
 
-  const fromAccounts: CalendarSource[] = accounts.map((account, index) => ({
-    id: account.id,
-    name: account.email || account.label,
-    subtitle: `${providerLabel(account.provider)} · calendar sync not connected`,
-    color: accountColor(index),
-    kind: 'account',
-    connected: false,
-  }));
+  const fromAccounts: CalendarSource[] = accounts.map((account, index) => {
+    const state = states.find((candidate) => candidate.accountId === account.id);
+    const connected = Boolean(state?.connected);
+    return {
+      id: account.id,
+      name: account.email || account.label,
+      subtitle: connected
+        ? `${state?.providerCalendarName ?? providerLabel(account.provider)} · synced`
+        : (state?.lastError ?? notConnectedReason(account.provider)),
+      color: accountColor(index),
+      kind: 'account',
+      connected,
+    };
+  });
 
   return [...builtIn, ...fromAccounts];
+}
+
+/** What the rail says about a calendar that is not syncing yet. */
+function notConnectedReason(provider: string): string {
+  return calendarSyncMechanism(provider) === 'graph'
+    ? 'Connect this calendar to sync it'
+    : 'Calendar sync not connected';
 }
 
 /** The source with this id, or `undefined` when the calendar is not listed. */

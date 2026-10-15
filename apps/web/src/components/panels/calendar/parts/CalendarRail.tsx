@@ -17,12 +17,16 @@ export function CalendarRail({
   onAddSuggestion,
   onDismissSuggestion,
   onAddAccount,
+  onSync,
+  syncing,
 }: {
   sources: CalendarSource[];
   suggestions: InboxSuggestion[];
   onAddSuggestion: (suggestion: InboxSuggestion) => void;
   onDismissSuggestion: (id: string) => void;
   onAddAccount: () => void;
+  onSync: () => void;
+  syncing: boolean;
 }) {
   return (
     <aside className="w-[250px] shrink-0 overflow-auto border-r border-[var(--border-c)] bg-[var(--bg-1)] p-3.5">
@@ -31,7 +35,7 @@ export function CalendarRail({
       <h4 className="mx-0.5 mb-2 mt-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">
         Calendars
       </h4>
-      <CalendarList sources={sources} onAddAccount={onAddAccount} />
+      <CalendarList sources={sources} onAddAccount={onAddAccount} onSync={onSync} syncing={syncing} />
 
       <h4 className="mx-0.5 mb-2 mt-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">
         From your inbox · AI

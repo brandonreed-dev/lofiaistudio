@@ -3,6 +3,7 @@ import type {
   Agent,
   AppSettings,
   CalendarEvent,
+  CalendarSyncState,
   ChatFolder,
   ChatMessage,
   ChatSession,
@@ -48,6 +49,8 @@ export const workflowVersionRepository = collectionRepository<WorkflowVersion>('
 export const skillRepository = collectionRepository<Skill>('skills');
 export const taskRepository = collectionRepository<TaskSchedule>('tasks');
 export const calendarEventRepository = collectionRepository<CalendarEvent>('calendarEvents');
+/** Per-account calendar-sync state (one row per account). */
+export const calendarSyncRepository = collectionRepository<CalendarSyncState>('calendarSync');
 export const projectRepository = collectionRepository<Project>('projects');
 export const integrationRepository = collectionRepository<Integration>('integrations');
 export const webhookRepository = collectionRepository<Webhook>('webhooks');

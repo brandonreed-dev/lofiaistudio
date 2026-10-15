@@ -100,6 +100,7 @@ export type CollectionName =
   | 'skills'
   | 'tasks'
   | 'calendarEvents'
+  | 'calendarSync'
   | 'activity'
   | 'projects'
   | 'integrations'

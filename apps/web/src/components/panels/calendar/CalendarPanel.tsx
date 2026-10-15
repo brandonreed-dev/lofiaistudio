@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useCollection, createEntity, updateEntity, deleteEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useCalendarStore } from '@/stores/calendarStore';
+import { ModelParamsDrawer } from '../shared/params/ModelParamsDrawer';
+import { TextModelParams } from '../shared/params/TextModelParams';
+import { useCalendarSources, syncCalendars } from '@/lib/queries/calendar';
 import { LOCAL_CALENDAR_ID, calendarSources } from './calendarCatalog';
 import {
   defaultEventDraft,
@@ -48,6 +51,7 @@ export function CalendarPanel() {
 
   const { data: storedEvents = [] } = useCollection('calendarEvents');
   const { data: tasks = [] } = useCollection('tasks');
+  const { data: calendarStates = [] } = useCalendarSources();
 
   const emailAccounts = useInboxStore((state) => state.emailAccounts);
   const messages = useInboxStore((state) => state.messages);
@@ -55,6 +59,7 @@ export function CalendarPanel() {
   const aiSummaries = useInboxStore((state) => state.aiSummaries);
   const loadEmailAccounts = useInboxStore((state) => state.loadEmailAccounts);
   const loadMessages = useInboxStore((state) => state.loadMessages);
+  const requestOpenMessage = useInboxStore((state) => state.requestOpenMessage);
 
   const view = useCalendarStore((state) => state.view);
   const cursor = useCalendarStore((state) => state.cursor);
@@ -70,13 +75,15 @@ export function CalendarPanel() {
   const closeEventModal = useCalendarStore((state) => state.closeEventModal);
 
   const quickAddRef = useRef<HTMLInputElement>(null);
+  const [showParams, setShowParams] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     void loadEmailAccounts();
     void loadMessages();
   }, [loadEmailAccounts, loadMessages]);
 
-  const sources = useMemo(() => calendarSources(emailAccounts), [emailAccounts]);
+  const sources = useMemo(() => calendarSources(emailAccounts, calendarStates), [emailAccounts, calendarStates]);
 
   /** Calendars an event may be written to. Account calendars are not synced yet. */
   const writableSources = useMemo(
@@ -201,21 +208,46 @@ export function CalendarPanel() {
     [cursor, pushToast],
   );
 
-  const handleOpenInbox = useCallback(() => {
-    void navigate('/inbox');
-  }, [navigate]);
+  const handleOpenInbox = useCallback(
+    (messageId: string) => {
+      // Ask the Inbox to open this message, then go there: the request survives
+      // the navigation and the Inbox consumes it once the message is loaded.
+      requestOpenMessage(messageId);
+      void navigate('/inbox');
+    },
+    [navigate, requestOpenMessage],
+  );
 
   const handleAddAccount = useCallback(() => {
     void navigate('/inbox');
     pushToast('Connect an email account in Inbox');
   }, [navigate, pushToast]);
 
+  const handleSyncCalendars = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const states = await syncCalendars();
+      const connected = states.filter((state) => state.connected).length;
+      const failed = states.filter((state) => state.lastError).length;
+      pushToast(
+        failed > 0
+          ? `Synced ${connected} calendar${connected === 1 ? '' : 's'} · ${failed} could not sync`
+          : `Synced ${connected} calendar${connected === 1 ? '' : 's'}`,
+      );
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : 'Calendar sync failed');
+    } finally {
+      setSyncing(false);
+    }
+  }, [pushToast]);
+
   const handleFocusQuickAdd = useCallback(() => quickAddRef.current?.focus(), []);
 
   const handleEscape = useCallback(() => {
-    if (modal.open) closeEventModal();
+    if (showParams) setShowParams(false);
+    else if (modal.open) closeEventModal();
     else selectEvent(null);
-  }, [closeEventModal, modal.open, selectEvent]);
+  }, [closeEventModal, modal.open, selectEvent, showParams]);
 
   useCalendarHotkeys({
     onFocusQuickAdd: handleFocusQuickAdd,
@@ -227,7 +259,12 @@ export function CalendarPanel() {
 
   return (
     <div className="mx-auto flex h-full max-w-[1600px] flex-col px-4 pb-4 pt-4 sm:px-7">
-      <CalendarHeader inputRef={quickAddRef} onQuickAdd={handleQuickAdd} onNewEvent={openNewEvent} />
+      <CalendarHeader
+        inputRef={quickAddRef}
+        onQuickAdd={handleQuickAdd}
+        onNewEvent={openNewEvent}
+        onOpenParams={() => setShowParams(true)}
+      />
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border-c)] bg-[var(--bg-1)]">
         <CalendarRail
@@ -236,6 +273,8 @@ export function CalendarPanel() {
           onAddSuggestion={(suggestion) => void handleAddSuggestion(suggestion)}
           onDismissSuggestion={dismissSuggestion}
           onAddAccount={handleAddAccount}
+          onSync={() => void handleSyncCalendars()}
+          syncing={syncing}
         />
 
         <div className="relative flex min-w-0 flex-1 flex-col">
@@ -272,6 +311,15 @@ export function CalendarPanel() {
               onFindFreeSlot={() => void handleFindFreeSlot()}
               onOpenInbox={handleOpenInbox}
             />
+          )}
+
+          {showParams && (
+            <ModelParamsDrawer label="Model & parameters" onClose={() => setShowParams(false)}>
+              <p className="mb-3 text-[12px] text-[var(--text-2)]">
+                Used for the on-device prep brief and for turning inbox suggestions into events.
+              </p>
+              <TextModelParams />
+            </ModelParamsDrawer>
           )}
         </div>
       </div>

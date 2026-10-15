@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
-import { FileText, Settings } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { ChatMessage } from '@/components/chat/ChatMessage';
 import { ChatInput } from '@/components/chat/ChatInput';
+import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import { useChatStore } from '@/stores/chatStore';
-import { useModelStore } from '@/stores';
 import { useChatStream } from '../hooks/useChatStream';
 import { sessionTitle } from '../chatSessionHelpers';
 
@@ -45,8 +45,6 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const branchSession = useChatStore((s) => s.branchSession);
   const sttModel = useChatStore((s) => s.sttModel);
   const ttsModel = useChatStore((s) => s.ttsModel);
-  const selectedTextModel = useModelStore((s) => s.selectedModel.text);
-  const selectedProvider = useModelStore((s) => s.selectedProvider.text);
   const { data: agents = [] } = useCollection('agents');
   const { isGenerating, loadingModel, submit, retry } = useChatStream();
 
@@ -138,18 +136,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
           {messages.length} message{messages.length !== 1 ? 's' : ''}
         </span>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onOpenParams}
-          title="Chat parameters"
-          aria-label={`Chat parameters — ${selectedTextModel || 'no model selected'}`}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)]/25"
-        >
-          <span className="h-[7px] w-[7px] rounded-full bg-green-500" />
-          {selectedTextModel || 'No model'}
-          {selectedProvider ? ` · ${selectedProvider}` : ''}
-          <Settings size={12} />
-        </button>
+        <ModelParamsChip onOpen={onOpenParams} />
       </div>
 
       {loadingModel && (

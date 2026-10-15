@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import type { CalendarSource } from '@lofiaistudio/shared';
 import { useCalendarStore } from '@/stores/calendarStore';
 
@@ -7,10 +7,21 @@ import { useCalendarStore } from '@/stores/calendarStore';
  *
  * Every calendar is ticked independently; the two built-ins start on and any
  * email-account calendar starts off (it is not synced — see `calendarCatalog`).
- * The note and the button beneath are the honest path to more calendars: connect
- * the account in Inbox.
+ * The note and the buttons beneath are the honest path to more calendars: sync
+ * what is connected, or connect an account in Inbox.
  */
-export function CalendarList({ sources, onAddAccount }: { sources: CalendarSource[]; onAddAccount: () => void }) {
+export function CalendarList({
+  sources,
+  onAddAccount,
+  onSync,
+  syncing,
+}: {
+  sources: CalendarSource[];
+  onAddAccount: () => void;
+  /** Push/pull every connected calendar. */
+  onSync: () => void;
+  syncing: boolean;
+}) {
   const visibleCalendarIds = useCalendarStore((state) => state.visibleCalendarIds);
   const toggleCalendar = useCalendarStore((state) => state.toggleCalendar);
 
@@ -42,13 +53,24 @@ export function CalendarList({ sources, onAddAccount }: { sources: CalendarSourc
       <p className="mt-1.5 text-[12px] text-[var(--text-2)]">
         Synced through the email accounts you connected in Inbox.
       </p>
-      <button
-        type="button"
-        className="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-        onClick={onAddAccount}
-      >
-        <Plus size={13} /> Add account in Inbox
-      </button>
+      <div className="mt-2 flex gap-1.5">
+        <button
+          type="button"
+          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={onSync}
+          disabled={syncing}
+        >
+          <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
+          {syncing ? 'Syncing…' : 'Sync'}
+        </button>
+        <button
+          type="button"
+          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+          onClick={onAddAccount}
+        >
+          <Plus size={13} /> Add account
+        </button>
+      </div>
     </div>
   );
 }

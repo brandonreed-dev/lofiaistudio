@@ -16,6 +16,7 @@ import {
   emailSyncService,
   emailSendService,
   emailAIService,
+  emailAIOptionsFromBody,
   emailWatcher,
   restartAccountSync,
   stopAccountSync,
@@ -331,10 +332,18 @@ export function createInboxRouter(): Router {
     try {
       const config = req.body as Record<string, unknown>;
       const sessionId = typeof config.oauthSessionId === 'string' ? config.oauthSessionId : undefined;
-      const account = reconcileAuthMethod(emailOAuthService.applySession(sessionId, normalizeAccountPayload(config)));
+      const calendarSessionId =
+        typeof config.calendarOAuthSessionId === 'string' ? config.calendarOAuthSessionId : undefined;
+      const reconciled = reconcileAuthMethod(
+        emailOAuthService.applySession(sessionId, normalizeAccountPayload(config)),
+      );
+      // The calendar consent is applied after the mail policy has run, so its
+      // Graph-scoped fields are never rewritten as if they were mail auth.
+      const account = emailOAuthService.applyCalendarSession(calendarSessionId, reconciled);
       emailSyncService.saveEmailAccount(account);
-      // Tokens now live with the account; the sign-in session is done.
+      // Tokens now live with the account; the sign-in sessions are done.
       emailOAuthService.releaseSession(sessionId);
+      emailOAuthService.releaseSession(calendarSessionId);
       // Start live updates (plus the polling fallback) for the new mailbox.
       restartAccountSync(account);
       respond(res, account, 201);
@@ -348,18 +357,25 @@ export function createInboxRouter(): Router {
     try {
       const existing = emailSyncService.getEmailAccount(req.params.id);
       if (!existing) return fail(res, 'Account not found', 404);
-      const { oauthSessionId, ...updates } = req.body as Record<string, unknown>;
+      const { oauthSessionId, calendarOAuthSessionId, ...updates } = req.body as Record<string, unknown>;
       const merged = emailOAuthService.applySession(typeof oauthSessionId === 'string' ? oauthSessionId : undefined, {
         ...existing,
         ...updates,
         id: req.params.id,
       } as EmailAccountConfig);
-      const updated: EmailAccountConfig = reconcileAuthMethod({
+      const reconciled: EmailAccountConfig = reconcileAuthMethod({
         ...merged,
         updatedAt: new Date().toISOString(),
       });
+      // Applied after reconciliation so the calendar fields are never part of the
+      // mail auth policy it rewrites.
+      const updated = emailOAuthService.applyCalendarSession(
+        typeof calendarOAuthSessionId === 'string' ? calendarOAuthSessionId : undefined,
+        reconciled,
+      );
       emailSyncService.saveEmailAccount(updated);
       if (typeof oauthSessionId === 'string') emailOAuthService.releaseSession(oauthSessionId);
+      if (typeof calendarOAuthSessionId === 'string') emailOAuthService.releaseSession(calendarOAuthSessionId);
       // Settings may have changed (interval, sync disabled, new token): re-apply.
       restartAccountSync(updated);
       respond(res, updated);
@@ -409,11 +425,14 @@ export function createInboxRouter(): Router {
   // Begin a device-code sign-in. The response never contains tokens.
   router.post('/oauth/:provider/device/start', async (req, res) => {
     try {
-      const body = (req.body ?? {}) as { clientId?: string; tenant?: string };
+      const body = (req.body ?? {}) as { clientId?: string; tenant?: string; purpose?: string };
       const challenge = await emailOAuthService.startDeviceCode({
         provider: req.params.provider as EmailOAuthProviderId,
         clientId: body.clientId ?? '',
         ...defined('tenant', body.tenant as EmailOAuthTenant | undefined),
+        // `calendar` asks for the calendar scopes instead of the mail ones: AAD
+        // issues one token per resource, so the mail token cannot call Graph.
+        ...defined('purpose', body.purpose === 'calendar' ? ('calendar' as const) : undefined),
       });
       respond(res, challenge);
     } catch (error) {
@@ -565,7 +584,10 @@ export function createInboxRouter(): Router {
       const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
-      const result = await emailAIService.summarizeMessage(message as unknown as InboxMessage);
+      const result = await emailAIService.summarizeMessage(
+        message as unknown as InboxMessage,
+        emailAIOptionsFromBody(req.body),
+      );
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -582,6 +604,7 @@ export function createInboxRouter(): Router {
       const result = await emailAIService.generateSmartReplies(
         message as unknown as InboxMessage,
         style ? (style as WritingStyle) : undefined,
+        emailAIOptionsFromBody(req.body),
       );
       respond(res, result as SmartReplyOption[]);
     } catch (error) {
@@ -595,7 +618,10 @@ export function createInboxRouter(): Router {
       const messages = inboxMessageRepository.list();
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
-      const result = await emailAIService.classifyMessage(message as unknown as InboxMessage);
+      const result = await emailAIService.classifyMessage(
+        message as unknown as InboxMessage,
+        emailAIOptionsFromBody(req.body),
+      );
       respond(res, result as EmailClassification);
     } catch (error) {
       fail(res, error);
@@ -623,7 +649,11 @@ export function createInboxRouter(): Router {
       const message = messages.find((m) => m.id === req.params.id);
       if (!message) return fail(res, 'Message not found', 404);
       const targetLanguage = (req.body?.targetLanguage as string) || 'English';
-      const translated = await emailAIService.translateMessage(message as unknown as InboxMessage, targetLanguage);
+      const translated = await emailAIService.translateMessage(
+        message as unknown as InboxMessage,
+        targetLanguage,
+        emailAIOptionsFromBody(req.body),
+      );
       respond(res, { translated });
     } catch (error) {
       fail(res, error);

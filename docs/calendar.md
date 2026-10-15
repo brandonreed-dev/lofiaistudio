@@ -67,6 +67,63 @@ Microsoft Graph calendar sync**, so the panel says so instead of claiming "live"
 Creating an event there is not offered — the modal's calendar select lists only
 writable sources, which today is just Local.
 
+## Calendar sync
+
+Two-way sync with the calendars of the email accounts connected in Inbox.
+
+### Which mechanism, and why
+
+| Provider | Mechanism | Why |
+| --- | --- | --- |
+| iCloud / Apple Mail | CalDAV | `https://caldav.icloud.com`, authenticated with the account's app password |
+| Yahoo | CalDAV | `https://caldav.calendar.yahoo.com` |
+| Generic IMAP | CalDAV | the account supplies a URL (`EmailAccountConfig.calendarUrl`) |
+| Gmail | — | Google's CalDAV endpoint needs an OAuth token this build only requests for mail, so the rail asks for a CalDAV URL instead of guessing |
+| Outlook / M365 | Microsoft Graph | Microsoft publishes no CalDAV endpoint |
+
+**Microsoft needs a second consent.** AAD issues one access token per *resource*:
+the mail sign-in asks for `https://outlook.office.com/IMAP.AccessAsUser.All`, and
+Graph refuses that token. So the calendar is a separate device-code sign-in with
+`Calendars.ReadWrite`, reached from **Inbox → edit the account → Calendar**. Its
+tokens live in the account's `calendarOAuth*` fields, beside — never instead of —
+the mail ones. `validateCalendarToken` rejects a Graph token issued without the
+scope, so a misconfigured app registration fails with an actionable message
+rather than an empty calendar.
+
+### How a pass reconciles
+
+`calendarSyncPlan.planSync` is pure and unit-tested; the rule is per event:
+
+- edited locally **since the last sync** (`updatedAt > lastSyncedAt`) → pushed;
+- otherwise the **remote wins**, so a change made on a phone appears here;
+- a remote etag that differs from the stored one → pulled;
+- a local event whose remote counterpart has vanished → removed, *unless* it was
+  edited locally since the last sync, in which case it is recreated remotely
+  rather than silently dropped;
+- before the first sync everything counts as locally edited.
+
+Failures are recorded, never swallowed: the account's `CalendarSyncState` carries
+`lastError` (and `connected: false`), and an event whose push was refused carries
+`syncError`, which the detail panel shows. A delete is local-first — an
+unreachable provider must not make an event undeletable.
+
+### API
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/calendarEvents/sources` | per-account sync state (the rail's source of truth) |
+| `POST /api/calendarEvents/sync` | sync every account |
+| `POST /api/calendarEvents/sync/:accountId` | sync one account |
+| `POST/PUT/DELETE /api/calendarEvents[/:id]` | CRUD, with the write pushed to the provider |
+
+### Not implemented (deliberate)
+
+- Recurrence (`RRULE`) is not expanded: the master event is stored as-is.
+- A `TZID` timestamp is read at face value (resolving a real timezone needs a tz
+  database); a UTC (`…Z`) timestamp is converted to local time, and writes always
+  emit floating local time so a round trip never shifts an event.
+- Google calendar sync, for the token reason above.
+
 ## Inbox suggestions and the prep brief
 
 Both reuse inbox data that already exists; neither invents content.
@@ -115,11 +172,12 @@ merged in, so a partial update is validated against the row it would produce.
 
 ## Not implemented (deliberate)
 
-- Calendar sync (CalDAV / Microsoft Graph). Account calendars are listed as *not
-  connected* and cannot receive events.
-- Timezones, all-day events and recurrence.
-- Deep-linking to a specific message: "Open in Inbox" navigates to `/inbox`; it
-  does not yet pre-select the message.
+- Timezones, all-day events and recurrence are limited as described under
+  *Calendar sync → Not implemented*.
+- Deep-linking to a specific message is **done**: "Open in Inbox" calls
+  `inboxStore.requestOpenMessage(id)` and the Inbox consumes the request — it
+  clears the filters that could hide the message, looks it up by id (so it works
+  for a message in any folder) and selects it.
 - Click-to-create in the **Month** view (the mock's behaviour): the month is for
   overview and navigation (the date button focuses the day, chips select an event,
   "+N more" opens the day). Creating happens in Day/Week or from "New event", which

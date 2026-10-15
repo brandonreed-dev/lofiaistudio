@@ -261,9 +261,10 @@ deliberate deviations worth keeping:
 
 - **Channels show Local/Paused, not "Live"** — `channelsService.verifyChannelToken`
   returns `ok: false` until real relays ship (see the Chat example above).
-- **The Inbox's model pill reads "on-device · local"**, not the mock's
-  `llama3.2 · local`: the panel does not assert a model the server has not
-  confirmed.
+- **The Inbox's model pill is the shared `ModelParamsChip`**, not a static
+  "on-device · local" label: clicking it opens the same model + parameters drawer
+  the Chat panel uses, and the Inbox's AI calls now send that selection (see the
+  shared-params note above).
 - **The Inbox adds `r` (sync all) and `1`-`6` (folders)** beyond the mock's
   `/ j k e c`.
 
@@ -349,15 +350,55 @@ Checked against the mock element by element. It matches, with these deliberate
 deviations — each because the mock asserts something the data does not support, or
 because the markup would not be accessible:
 
-- **Email-account calendars show "calendar sync not connected"** (and start
-  unticked), not the mock's `Gmail · live`: there is no CalDAV/Graph sync.
-- **The model pill shows the real selected model**, falling back to
-  "on-device · local", not the mock's hard-coded `llama3.2 · local`.
+- **Email-account calendars report their real state**, not the mock's
+  `Gmail · live`: the rail reads the server's `CalendarSyncState`, so an account
+  shows *"Connect this calendar to sync it"* (Microsoft, which needs a second
+  consent), the server's own `lastError`, or `<calendar> · synced` — never a sync
+  that has not happened. They also start unticked.
+- **The model pill is the shared `ModelParamsChip`** — the same control the Chat
+  and Inbox panels render — so clicking it changes the model and its parameters
+  everywhere, and the Calendar's on-device brief uses them. (The mock's
+  hard-coded `llama3.2 · local` label is not carried over.)
 - **Inbox suggestions are derived from real classified/summarized mail**; the
   mock's two cards are literals.
 - **"Prep me" reuses the on-device inbox summary**; the mock prints canned bullets
   from a `setTimeout`.
 - **Agent/workflow entries are read-only** overlays from `tasks`, not editable
+## Shared: the model pill and its parameters
+
+The Chat, Inbox and Calendar panels all run on the same text model, so they share
+one control for it — clicking the pill anywhere opens the same model and
+parameter controls:
+
+```
+panels/shared/params/
+  ModelParamsChip.tsx      # the pill (model · provider) that opens the drawer
+  ModelParamsDrawer.tsx    # the right-hand overlay: label + close + children
+  TextModelParams.tsx      # provider → model → schema-driven sampling fields
+  textRuntimeParams.ts     # per-provider parameter surface (pure, moved here)
+```
+
+Three decisions:
+
+- **One selection, not three.** The pill reads
+  `modelStore.selectedModel/selectedProvider.text` and the fields write
+  `chatStore.parameters` — the values the server already receives with a text
+  request. A panel-local selection would have made the Inbox and Calendar pills
+  decorative, which is exactly what the earlier "on-device · local" label avoided.
+- **The panels' AI calls send it.** `inboxStore` builds `{ modelId, params }` from
+  the shared selection for summarize / classify / smart-replies / translate, and
+  `EmailAIService` merges it over each method's own defaults — so a request with no
+  selection behaves exactly as it did before. `sanitizeTextParams` keeps only the
+  numeric knobs, because that value goes straight to an adapter.
+- **The chat-only extras stay in the chat panel.** Templates, the system prompt,
+  the voice models, the summary format and chat memory are `TextParamsPanel`'s; the
+  shared component is only the model + sampling surface.
+
+The pure schema module moved out of `panels/chat/parts/` for the same reason
+`lib/keyboard.ts` did: the Inbox and Calendar panels must not import a Chat module
+to render a provider dropdown.
+
+
   events.
 - **Month cells are not click-to-create.** The mock turns a whole cell into a
   create target; here the date is a real button (focus the day), chips select an

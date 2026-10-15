@@ -225,3 +225,54 @@ export function hasOAuthSignIn(provider: string | null | undefined): boolean {
 export function oauthProviderForEmailProvider(provider: string | null | undefined): EmailOAuthProviderId | null {
   return emailSignInOptions(provider).find((option) => option.method === 'oauth2')?.oauthProvider ?? null;
 }
+
+// ── Calendar sync ─────────────────────────────────────────────────────────────
+
+/**
+ * How each mail provider's calendar is reached.
+ *
+ * **CalDAV** covers every provider that accepts an app password for mail —
+ * iCloud, Yahoo, a generic IMAP server and Gmail — because it authenticates with
+ * the same credentials the account already stores.
+ *
+ * **Microsoft Graph** is the only path for Outlook/M365: Microsoft has no CalDAV
+ * endpoint, and the mail token cannot be reused because AAD issues a token per
+ * resource (an `outlook.office.com` token is refused by Graph). That is why a
+ * Microsoft account needs a second, calendar-scoped sign-in.
+ */
+export const CALENDAR_SYNC_MECHANISMS: Record<EmailProviderId, 'caldav' | 'graph'> = {
+  outlook: 'graph',
+  gmail: 'caldav',
+  yahoo: 'caldav',
+  icloud: 'caldav',
+  'apple-mail': 'caldav',
+  email: 'caldav',
+};
+
+/** The mechanism that reaches this provider's calendar. */
+export function calendarSyncMechanism(provider: string | null | undefined): 'caldav' | 'graph' | null {
+  return isEmailProvider(provider) ? CALENDAR_SYNC_MECHANISMS[provider] : null;
+}
+
+/**
+ * Public CalDAV endpoints, where a provider publishes one.
+ *
+ * `null` means there is no endpoint this build can use: a **generic IMAP** server
+ * has no well-known address (the account supplies one), and **Google** does not
+ * accept a password for CalDAV — its endpoint needs an OAuth token, which this
+ * build only requests for mail. Both are reported as "needs a calendar URL"
+ * rather than guessed at.
+ */
+export const CALDAV_SERVERS: Record<EmailProviderId, string | null> = {
+  outlook: null,
+  icloud: 'https://caldav.icloud.com',
+  'apple-mail': 'https://caldav.icloud.com',
+  yahoo: 'https://caldav.calendar.yahoo.com',
+  gmail: null,
+  email: null,
+};
+
+/** The published CalDAV endpoint for a provider, when it has one. */
+export function caldavBaseUrlFor(provider: string | null | undefined): string | null {
+  return isEmailProvider(provider) ? CALDAV_SERVERS[provider] : null;
+}

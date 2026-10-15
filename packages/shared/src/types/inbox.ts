@@ -23,6 +23,15 @@ export type EmailAuthMethod = 'password' | 'app-password' | 'oauth2';
 export type EmailOAuthTenant = 'common' | 'organizations' | 'consumers';
 
 /**
+ * Which resource a device-code sign-in is for.
+ *
+ * AAD issues one token per resource, so the Exchange-scoped mail token can never
+ * call Microsoft Graph. Calendar access is therefore a *separate* consent with
+ * its own token, stored alongside the mail one.
+ */
+export type EmailOAuthPurpose = 'mail' | 'calendar';
+
+/**
  * Device-code sign-in challenge. The browser only ever receives the user code
  * and a session id — access and refresh tokens stay on the server.
  */
@@ -114,9 +123,24 @@ export interface EmailAccountConfig {
   oauthAccessToken?: string;
   oauthRefreshToken?: string;
   oauthTokenExpiry?: string;
+  // ── Calendar sign-in (Microsoft Graph needs its own consent) ──────────
+  /** Provider that granted calendar access; set only once that sign-in completes. */
+  calendarOAuthProvider?: EmailOAuthProviderId;
+  calendarOAuthClientId?: string;
+  calendarOAuthTenant?: EmailOAuthTenant;
+  calendarOAuthAccessToken?: string;
+  calendarOAuthRefreshToken?: string;
+  calendarOAuthTokenExpiry?: string;
+  calendarOAuthAudience?: string;
+  calendarOAuthScopes?: string[];
   // Sync settings
   syncEnabled: boolean;
   syncIntervalMinutes: number;
+  /**
+   * CalDAV base URL, when the provider publishes none (a self-hosted server).
+   * Ignored for providers with a well-known endpoint, and unused by Microsoft.
+   */
+  calendarUrl?: string;
   // Status
   status: 'connected' | 'disconnected' | 'needs_auth';
   lastSyncAt?: string;

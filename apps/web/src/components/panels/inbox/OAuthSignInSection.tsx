@@ -30,6 +30,18 @@ export interface OAuthSignInSectionProps {
   tenant: EmailOAuthTenant;
   signedInEmail?: string;
   disabled?: boolean;
+  /**
+   * `calendar` asks for the calendar scopes instead of the mail ones.
+   *
+   * AAD issues one token per resource, so an Outlook mailbox needs a *second*
+   * consent before its calendar can be read — this is the switch for that.
+   */
+  purpose?: 'mail' | 'calendar';
+  /**
+   * Prefix for this section's `data-testid`s. The account modal renders a second
+   * instance for the calendar consent, so the two must not collide.
+   */
+  testIdPrefix?: string;
   onClientIdChange: (value: string) => void;
   onTenantChange: (value: EmailOAuthTenant) => void;
   onSignedIn: (input: { sessionId: string; email?: string }) => void;
@@ -49,6 +61,8 @@ export function OAuthSignInSection({
   tenant,
   signedInEmail,
   disabled,
+  purpose = 'mail',
+  testIdPrefix = 'oauth',
   onClientIdChange,
   onTenantChange,
   onSignedIn,
@@ -65,12 +79,16 @@ export function OAuthSignInSection({
   const begin = useCallback(async () => {
     setState({ phase: 'starting' });
     try {
-      const challenge = await startEmailSignIn(provider, { clientId, tenant });
+      const challenge = await startEmailSignIn(provider, {
+        clientId,
+        tenant,
+        ...(purpose === 'calendar' ? { purpose: 'calendar' as const } : {}),
+      });
       setState({ phase: 'waiting', challenge });
     } catch (error) {
       setState({ phase: 'error', error: (error as Error).message });
     }
-  }, [clientId, provider, startEmailSignIn, tenant]);
+  }, [clientId, provider, purpose, startEmailSignIn, tenant]);
 
   const cancel = useCallback(() => {
     if (state.phase === 'waiting') void cancelEmailSignIn(state.challenge.sessionId);
@@ -141,7 +159,7 @@ export function OAuthSignInSection({
             value={clientId}
             disabled={disabled || state.phase === 'waiting'}
             onChange={(event) => onClientIdChange(event.target.value)}
-            data-testid="oauth-client-id"
+            data-testid={`${testIdPrefix}-client-id`}
           />
         </Field>
         <Field label="Account type">
@@ -165,7 +183,7 @@ export function OAuthSignInSection({
       {state.phase === 'waiting' && (
         <div className="p-3 rounded text-xs bg-[var(--bg-3)] space-y-2">
           <div>
-            Enter the code <strong data-testid="oauth-user-code">{state.challenge.userCode}</strong> at{' '}
+            Enter the code <strong data-testid={`${testIdPrefix}-user-code`}>{state.challenge.userCode}</strong> at{' '}
             {state.challenge.verificationUri ? (
               <a className="underline" href={state.challenge.verificationUri} target="_blank" rel="noreferrer">
                 {state.challenge.verificationUri}
@@ -203,7 +221,7 @@ export function OAuthSignInSection({
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           disabled={disabled || state.phase === 'starting' || !clientId.trim()}
           onClick={() => void begin()}
-          data-testid="oauth-sign-in"
+          data-testid={`${testIdPrefix}-sign-in`}
         >
           {state.phase === 'starting' ? 'Starting…' : `Sign in with ${EMAIL_OAUTH_PROVIDER_LABELS[provider]}`}
         </button>

@@ -32,6 +32,7 @@ const h = vi.hoisted(() => ({
     aiError: null as string | null,
     loadEmailAccounts: vi.fn(async () => {}),
     loadMessages: vi.fn(async () => {}),
+    requestOpenMessage: vi.fn(),
     summarizeMessage: vi.fn(async () => null),
   },
   pushToast: vi.fn(),
@@ -57,6 +58,11 @@ vi.mock('@/stores/orchestrationStore', () => {
 vi.mock('@/components/ui/dialog', () => ({
   useAppDialog: () => ({ dialog: null, info: vi.fn(), prompt: vi.fn(), confirm: h.confirm }),
 }));
+
+// The drawer body is a react-query consumer; this suite only asserts that the
+// pill opens it, so the body itself is stubbed (the shared params UI has its own
+// coverage in the Chat panel's suite).
+vi.mock('../shared/params/TextModelParams', () => ({ TextModelParams: () => <div>PARAMS_BODY</div> }));
 
 /** Thursday, 15 October 2026 — the day the seeded events sit on. */
 const CURSOR = '2026-10-15';
@@ -117,6 +123,8 @@ installMsw(
     return apiOk(true);
   }),
   http.get('/api/tasks', () => apiOk(TASKS)),
+  http.get('/api/calendarEvents/sources', () => apiOk([])),
+  http.post('/api/calendarEvents/sync', () => apiOk([])),
 );
 
 function renderPanel() {
@@ -280,6 +288,29 @@ describe('CalendarPanel', () => {
 
     fireEvent.keyDown(document, { key: 'a' });
     expect(useCalendarStore.getState().view).toBe('agenda');
+  });
+
+  it('opens the model & parameters drawer from the model pill', async () => {
+    renderPanel();
+    await screen.findByText('Team standup');
+
+    expect(screen.queryByText('PARAMS_BODY')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Model and parameters/ }));
+
+    expect(screen.getByText('PARAMS_BODY')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Model & parameters' })).toBeTruthy();
+  });
+
+  it('opens the linked email in the Inbox, asking for that message', async () => {
+    renderPanel();
+
+    fireEvent.click(await screen.findByText('Call with Priya'));
+    const panel = await screen.findByLabelText('Event details');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Open in Inbox' }));
+
+    expect(h.store.requestOpenMessage).toHaveBeenCalledWith('m1');
+    expect(await screen.findByText('INBOX')).toBeTruthy();
   });
 
   it('adds an inbox suggestion as an event linked to its message', async () => {

@@ -18,11 +18,29 @@ import type {
   SmartReplyOption,
   WritingStyle,
   EmailThreadTurn,
+  TextGenerationParams,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { useChatStore } from './chatStore';
+import { useModelStore } from './modelStore';
 
 type InboxMessageMap = Record<string, InboxMessage[]>;
+
+/**
+ * The model + parameters the Inbox's AI calls should run on.
+ *
+ * The Inbox, Calendar and Chat panels share one text selection
+ * (`modelStore.selectedModel/selectedProvider.text`) and one parameter set
+ * (`chatStore.parameters`) — that is what the model pill edits and what the
+ * server receives. Reading them here is what makes the pill functional rather
+ * than decorative: a request with no selection keeps the server's own default.
+ */
+function aiSelection(): { modelId?: string; params: TextGenerationParams } {
+  const modelId = useModelStore.getState().selectedModel.text;
+  const params = useChatStore.getState().parameters;
+  return { ...(modelId ? { modelId } : {}), params };
+}
 
 interface InboxState {
   emailAccounts: EmailAccountConfig[];
@@ -42,6 +60,12 @@ interface InboxState {
   watchStatus: Record<string, EmailWatchStatus>;
   /** Why the last AI request failed, so the panel can say so out loud. */
   aiError: string | null;
+  /**
+   * A message another panel asked the Inbox to open (the Calendar's "Open in
+   * Inbox"). Consumed once the panel has selected it, so the request is spent
+   * rather than re-applied on every visit.
+   */
+  pendingOpenMessageId: string | null;
 
   loadMessages: (accountId?: string, folder?: InboxFolder) => Promise<void>;
   setSelectedAccount: (accountId: string | null) => void;
@@ -57,14 +81,21 @@ interface InboxState {
   loadEmailAccounts: () => Promise<void>;
   /** Live-sync phases (IDLE watch vs. polling) for the account rail. */
   loadWatchStatus: () => Promise<void>;
-  saveEmailAccount: (config: EmailAccountConfig, oauthSessionId?: string) => Promise<void>;
+  saveEmailAccount: (
+    config: EmailAccountConfig,
+    oauthSessionId?: string,
+    calendarOAuthSessionId?: string,
+  ) => Promise<void>;
   deleteEmailAccount: (accountId: string) => Promise<void>;
   testEmailConnection: (config: Partial<EmailAccountConfig>) => Promise<EmailConnectionTestResult>;
   // OAuth2 / Modern Auth (device-code sign-in)
+  /** Sign in to a provider for mail, or for the calendar (`purpose: 'calendar'`). */
   startEmailSignIn: (
     provider: EmailOAuthProviderId,
-    input: { clientId: string; tenant?: EmailOAuthTenant },
+    input: { clientId: string; tenant?: EmailOAuthTenant; purpose?: 'calendar' },
   ) => Promise<EmailOAuthDeviceCodeChallenge>;
+  /** Attach a completed calendar sign-in to an account. */
+  connectCalendar: (accountId: string, calendarOAuthSessionId: string) => Promise<void>;
   pollEmailSignIn: (provider: EmailOAuthProviderId, sessionId: string) => Promise<EmailOAuthDeviceCodePollResult>;
   cancelEmailSignIn: (sessionId: string) => Promise<void>;
   syncAccount: (accountId: string) => Promise<{ added: number; updated: number; errors: string[] }>;
@@ -91,6 +122,12 @@ interface InboxState {
   aiSummaries: Record<string, EmailAISummary>;
   aiReplies: Record<string, SmartReplyOption[]>;
   aiTags: Record<string, EmailClassification>;
+  /** Ask the Inbox to open one message (used by the Calendar's deep link). */
+  requestOpenMessage: (messageId: string) => void;
+  /** Spend the pending request once it has been honoured. */
+  consumeOpenMessage: () => void;
+  /** Fetch one message by id, for a deep link from another panel. */
+  loadMessage: (messageId: string) => Promise<InboxMessage | null>;
 }
 
 export const useInboxStore = create<InboxState>((set, get) => ({
@@ -110,6 +147,18 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   aiReplies: {},
   aiTags: {},
   aiError: null,
+  pendingOpenMessageId: null,
+
+  requestOpenMessage: (pendingOpenMessageId) => set({ pendingOpenMessageId }),
+  consumeOpenMessage: () => set({ pendingOpenMessageId: null }),
+
+  loadMessage: async (messageId) => {
+    try {
+      return await api<InboxMessage>(`/api/inbox/messages/${messageId}`);
+    } catch {
+      return null;
+    }
+  },
 
   loadMessages: async (accountId, folder) => {
     set({ isLoading: true });
@@ -215,10 +264,14 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     }
   },
 
-  saveEmailAccount: async (config, oauthSessionId) => {
+  saveEmailAccount: async (config, oauthSessionId, calendarOAuthSessionId) => {
     await api('/api/inbox/accounts', {
       method: 'POST',
-      body: JSON.stringify(oauthSessionId ? { ...config, oauthSessionId } : config),
+      body: JSON.stringify({
+        ...config,
+        ...(oauthSessionId ? { oauthSessionId } : {}),
+        ...(calendarOAuthSessionId ? { calendarOAuthSessionId } : {}),
+      }),
     });
     await get().loadEmailAccounts();
   },
@@ -247,6 +300,20 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       method: 'POST',
       body: JSON.stringify(input),
     });
+  },
+
+  /**
+   * Attach a completed calendar sign-in to an account.
+   *
+   * A second consent, not a second account: the calendar token is Graph-scoped and
+   * the mail token is Exchange-scoped, so both are stored on the same account.
+   */
+  connectCalendar: async (accountId, calendarOAuthSessionId) => {
+    await api(`/api/inbox/accounts/${accountId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ calendarOAuthSessionId }),
+    });
+    await get().loadEmailAccounts();
   },
 
   pollEmailSignIn: async (provider, sessionId) => {
@@ -346,7 +413,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
 
   summarizeMessage: async (messageId) => {
     try {
-      const summary = await api<EmailAISummary>(`/api/inbox/messages/${messageId}/summarize`, { method: 'POST' });
+      const summary = await api<EmailAISummary>(`/api/inbox/messages/${messageId}/summarize`, {
+        method: 'POST',
+        body: JSON.stringify(aiSelection()),
+      });
       set((state) => ({ aiSummaries: { ...state.aiSummaries, [messageId]: summary }, aiError: null }));
       return summary;
     } catch (err) {
@@ -361,7 +431,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     try {
       const replies = await api<SmartReplyOption[]>(`/api/inbox/messages/${messageId}/smart-replies`, {
         method: 'POST',
-        body: JSON.stringify({ style }),
+        body: JSON.stringify({ style, ...aiSelection() }),
       });
       set((state) => ({ aiReplies: { ...state.aiReplies, [messageId]: replies }, aiError: null }));
       return replies;
@@ -375,6 +445,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     try {
       const classification = await api<EmailClassification>(`/api/inbox/messages/${messageId}/classify`, {
         method: 'POST',
+        body: JSON.stringify(aiSelection()),
       });
       set((state) => ({ aiTags: { ...state.aiTags, [messageId]: classification }, aiError: null }));
       return classification;
@@ -396,7 +467,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     try {
       const result = await api<{ translated: string }>(`/api/inbox/messages/${messageId}/translate`, {
         method: 'POST',
-        body: JSON.stringify({ targetLanguage }),
+        body: JSON.stringify({ targetLanguage, ...aiSelection() }),
       });
       set({ aiError: null });
       return result.translated || '';

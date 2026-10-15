@@ -12,13 +12,14 @@ import type {
 import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { OAuthSignInSection } from './OAuthSignInSection';
+import { calendarSyncMechanism } from '@lofiaistudio/shared';
 import { Input, Select } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 
 interface EmailAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (config: EmailAccountConfig, oauthSessionId?: string) => void;
+  onSave: (config: EmailAccountConfig, oauthSessionId?: string, calendarOAuthSessionId?: string) => void;
   initialConfig?: Partial<EmailAccountConfig>;
 }
 
@@ -106,6 +107,8 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
   const [oauthClientId, setOauthClientId] = useState(initialConfig?.oauthClientId ?? '');
   const [oauthTenant, setOauthTenant] = useState<EmailOAuthTenant>(initialConfig?.oauthTenant ?? 'common');
   const [oauthSessionId, setOauthSessionId] = useState<string | undefined>();
+  /** A completed *calendar* consent, kept apart from the mail one. */
+  const [calendarSessionId, setCalendarSessionId] = useState<string | undefined>();
   const [oauthSignedInEmail, setOauthSignedInEmail] = useState<string | undefined>();
 
   if (!isOpen) return null;
@@ -233,7 +236,7 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
   };
 
   const handleSave = () => {
-    void onSave(outgoingConfig, oauthSessionId);
+    void onSave(outgoingConfig, oauthSessionId, calendarSessionId);
     onClose();
   };
   const lb = 'block text-xs font-medium mb-1';
@@ -389,6 +392,40 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 }}
                 onSignOut={clearSignIn}
               />
+            ) : null}
+
+            {/*
+              Calendar consent. Microsoft has no CalDAV endpoint and AAD issues one
+              token per resource, so an Outlook mailbox needs this second sign-in
+              before its calendar can be read or written. It appears only for a
+              saved account — the consent attaches to an account id. Other
+              providers reuse the account's own credentials, so they need none.
+            */}
+            {config.id && calendarSyncMechanism(config.provider) === 'graph' && selectedOption.oauthProvider ? (
+              <div className="mt-4 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-3">
+                <div className="mb-1 text-xs font-semibold text-[var(--text-1)]">Calendar</div>
+                <p className="mb-2 text-[11px] text-[var(--text-3)]">
+                  {config.calendarOAuthRefreshToken || calendarSessionId
+                    ? 'Calendar access granted. Events sync from the Calendar panel.'
+                    : 'Grant calendar access to read and write this mailbox’s calendar. The mail sign-in cannot be reused — Microsoft issues one token per service.'}
+                </p>
+                <OAuthSignInSection
+                  provider={selectedOption.oauthProvider}
+                  clientId={oauthClientId}
+                  tenant={oauthTenant}
+                  purpose="calendar"
+                  testIdPrefix="oauth-calendar"
+                  disabled={!oauthClientId.trim()}
+                  {...defined(
+                    'signedInEmail',
+                    config.calendarOAuthRefreshToken || calendarSessionId ? config.email : undefined,
+                  )}
+                  onClientIdChange={setOauthClientId}
+                  onTenantChange={setOauthTenant}
+                  onSignedIn={({ sessionId }) => setCalendarSessionId(sessionId)}
+                  onSignOut={() => setCalendarSessionId(undefined)}
+                />
+              </div>
             ) : null}
 
             {activeTab === 'imap' && (

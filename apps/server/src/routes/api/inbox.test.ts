@@ -52,21 +52,29 @@ const emailMocks = vi.hoisted(() => ({
   },
   oauth: {
     applySession: vi.fn((_sessionId: string | undefined, account: EmailAccountConfig) => account),
+    applyCalendarSession: vi.fn((_sessionId: string | undefined, account: EmailAccountConfig) => account),
     releaseSession: vi.fn(),
     startDeviceCode: vi.fn(),
     pollDeviceCode: vi.fn(),
     ensureFreshToken: vi.fn(),
+    ensureFreshCalendarToken: vi.fn(async (account: EmailAccountConfig) => ({ account, refreshed: false })),
   },
 }));
 
-vi.mock('../../services/email/index.js', () => ({
-  emailSyncService: emailMocks.sync,
-  emailSendService: emailMocks.send,
-  emailAIService: emailMocks.ai,
-  emailWatcher: emailMocks.watcher,
-  restartAccountSync: emailMocks.restartAccountSync,
-  stopAccountSync: emailMocks.stopAccountSync,
-}));
+vi.mock('../../services/email/index.js', async (importOriginal) => {
+  // Keep the module's real helpers (`emailAIOptionsFromBody`, `sanitizeTextParams`)
+  // so the route's body parsing is exercised; only the services are stubbed.
+  const actual = await importOriginal<typeof import('../../services/email/index.js')>();
+  return {
+    ...actual,
+    emailSyncService: emailMocks.sync,
+    emailSendService: emailMocks.send,
+    emailAIService: emailMocks.ai,
+    emailWatcher: emailMocks.watcher,
+    restartAccountSync: emailMocks.restartAccountSync,
+    stopAccountSync: emailMocks.stopAccountSync,
+  };
+});
 
 vi.mock('../../services/email/imapActions.js', () => emailMocks.imap);
 
@@ -429,7 +437,9 @@ describe('GET /api/inbox/messages/:id/attachments/:index', () => {
 
       await apiRequest(app).post('/api/inbox/messages/m1/smart-replies').send({ style: 'formal' }).expect(200);
 
-      expect(emailMocks.ai.generateSmartReplies).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), 'formal');
+      expect(emailMocks.ai.generateSmartReplies).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), 'formal', {
+        params: {},
+      });
     });
 
     it('passes undefined rather than a default style when none is sent', async () => {
@@ -439,7 +449,11 @@ describe('GET /api/inbox/messages/:id/attachments/:index', () => {
 
       await apiRequest(app).post('/api/inbox/messages/m1/smart-replies').send({}).expect(200);
 
-      expect(emailMocks.ai.generateSmartReplies).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), undefined);
+      expect(emailMocks.ai.generateSmartReplies).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'm1' }),
+        undefined,
+        { params: {} },
+      );
     });
 
     it('classifies a message', async () => {
@@ -458,7 +472,9 @@ describe('GET /api/inbox/messages/:id/attachments/:index', () => {
       const res = await apiRequest(app).post('/api/inbox/messages/m1/translate').send({}).expect(200);
 
       expect(res.body.data).toEqual({ translated: 'translated' });
-      expect(emailMocks.ai.translateMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), 'English');
+      expect(emailMocks.ai.translateMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), 'English', {
+        params: {},
+      });
     });
 
     it('honours an explicit target language', async () => {
@@ -467,7 +483,38 @@ describe('GET /api/inbox/messages/:id/attachments/:index', () => {
 
       await apiRequest(app).post('/api/inbox/messages/m1/translate').send({ targetLanguage: 'French' }).expect(200);
 
-      expect(emailMocks.ai.translateMessage).toHaveBeenCalledWith(expect.anything(), 'French');
+      expect(emailMocks.ai.translateMessage).toHaveBeenCalledWith(expect.anything(), 'French', { params: {} });
+    });
+
+    it('passes the chosen model and sampling parameters to the AI', async () => {
+      // This is what makes the panel's model pill functional: the selection
+      // travels with the request instead of the server always using its default.
+      seedMessage('m1');
+      emailMocks.ai.summarizeMessage.mockResolvedValue({ bullets: [] });
+
+      await apiRequest(app)
+        .post('/api/inbox/messages/m1/summarize')
+        .send({ modelId: 'gemma4:e4b', params: { temperature: 0.4, maxTokens: 700 } })
+        .expect(200);
+
+      expect(emailMocks.ai.summarizeMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), {
+        modelId: 'gemma4:e4b',
+        params: { temperature: 0.4, maxTokens: 700 },
+      });
+    });
+
+    it('drops junk from the parameter payload', async () => {
+      seedMessage('m1');
+      emailMocks.ai.summarizeMessage.mockResolvedValue({ bullets: [] });
+
+      await apiRequest(app)
+        .post('/api/inbox/messages/m1/summarize')
+        .send({ modelId: '', params: { temperature: 'hot', maxTokens: 512, evil: true, seed: Number.NaN } })
+        .expect(200);
+
+      expect(emailMocks.ai.summarizeMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), {
+        params: { maxTokens: 512 },
+      });
     });
 
     it('parses a conversation thread', async () => {

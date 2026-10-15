@@ -7,6 +7,9 @@ import { useInboxStore } from '@/stores/inboxStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ComposeEmailModal } from './ComposeEmailModal';
 import { EmailAccountModal } from './EmailAccountModal';
+import { ModelParamsChip } from '../shared/params/ModelParamsChip';
+import { ModelParamsDrawer } from '../shared/params/ModelParamsDrawer';
+import { TextModelParams } from '../shared/params/TextModelParams';
 import { useInboxHotkeys } from './hooks/useInboxHotkeys';
 import { AccountRail } from './parts/AccountRail';
 import { MessageDetail } from './parts/MessageDetail';
@@ -32,6 +35,13 @@ export function InboxPanel() {
   const smartView = useInboxStore((state) => state.smartView);
   const listTab = useInboxStore((state) => state.listTab);
   const aiTags = useInboxStore((state) => state.aiTags);
+  const isLoading = useInboxStore((state) => state.isLoading);
+  const pendingOpenMessageId = useInboxStore((state) => state.pendingOpenMessageId);
+  const consumeOpenMessage = useInboxStore((state) => state.consumeOpenMessage);
+  const loadMessage = useInboxStore((state) => state.loadMessage);
+  const loadMessages = useInboxStore((state) => state.loadMessages);
+  const setListTab = useInboxStore((state) => state.setListTab);
+  const setSelectedAccount = useInboxStore((state) => state.setSelectedAccount);
   const loadEmailAccounts = useInboxStore((state) => state.loadEmailAccounts);
   const loadSummary = useInboxStore((state) => state.loadSummary);
   const loadScheduledEmails = useInboxStore((state) => state.loadScheduledEmails);
@@ -50,6 +60,7 @@ export function InboxPanel() {
   const dialog = useAppDialog();
 
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [showParams, setShowParams] = useState(false);
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [replyToMessageId, setReplyToMessageId] = useState<string | null>(null);
   /** `account` is the one being edited; null means "connect a new account". */
@@ -65,6 +76,54 @@ export function InboxPanel() {
     void loadScheduledEmails();
     void loadWatchStatus();
   }, [loadEmailAccounts, loadSummary, loadScheduledEmails, loadWatchStatus]);
+
+  /**
+   * A deep link (the Calendar's "Open in Inbox") asks for one message to be
+   * opened. It may not be in the loaded list — the panel only loads the folder
+   * it is showing — so the message is looked up by id first, then the filters
+   * that could hide it are cleared and it is selected. The request is spent
+   * either way, so it fires once instead of on every later visit.
+   */
+  useEffect(() => {
+    if (!pendingOpenMessageId || isLoading) return;
+    let cancelled = false;
+
+    const open = async () => {
+      const known = Object.values(messages)
+        .flat()
+        .find((message) => message.id === pendingOpenMessageId);
+      const target = known ?? (await loadMessage(pendingOpenMessageId));
+      if (cancelled) return;
+      if (target) {
+        // `all` is the unfiltered bucket, so drop the account filter to keep the
+        // message in scope; `setFolder` also clears the smart view.
+        setSelectedAccount(null);
+        setFolder(target.folder);
+        setListTab('all');
+        setSearchQuery('');
+        setSelectedMessageId(target.id);
+        // Load the folder the message lives in, so it is in the list it renders from.
+        void loadMessages(undefined, target.folder);
+      }
+      consumeOpenMessage();
+    };
+
+    void open();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    consumeOpenMessage,
+    isLoading,
+    loadMessage,
+    loadMessages,
+    messages,
+    pendingOpenMessageId,
+    setFolder,
+    setListTab,
+    setSearchQuery,
+    setSelectedAccount,
+  ]);
 
   const visibleMessages = useMemo(() => {
     const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
@@ -101,8 +160,12 @@ export function InboxPanel() {
     setShowComposeModal(true);
   };
 
-  const handleSaveAccount = async (config: EmailAccountConfig, oauthSessionId?: string) => {
-    await saveEmailAccount(config, oauthSessionId);
+  const handleSaveAccount = async (
+    config: EmailAccountConfig,
+    oauthSessionId?: string,
+    calendarOAuthSessionId?: string,
+  ) => {
+    await saveEmailAccount(config, oauthSessionId, calendarOAuthSessionId);
     const saved = useInboxStore
       .getState()
       .emailAccounts.find((account) => account.id === config.id || account.email === config.email);
@@ -158,7 +221,8 @@ export function InboxPanel() {
     onArchiveSelected: archiveSelected,
     onFocusSearch: () => searchInputRef.current,
     onEscape: () => {
-      if (showComposeModal) closeCompose();
+      if (showParams) setShowParams(false);
+      else if (showComposeModal) closeCompose();
       else if (accountModal.open) closeAccountModal();
       else setSelectedMessageId(null);
     },
@@ -183,10 +247,7 @@ export function InboxPanel() {
           </kbd>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full bg-[var(--accent)]/15 px-2.5 py-1 text-xs font-semibold text-[var(--accent)] md:inline-flex">
-            <span className="h-[7px] w-[7px] rounded-full bg-green-500" />
-            on-device · local
-          </span>
+          <ModelParamsChip className="hidden md:inline-flex" onOpen={() => setShowParams(true)} />
           <button
             onClick={() => {
               void syncAllAccounts();
@@ -209,7 +270,7 @@ export function InboxPanel() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3.5 lg:grid-cols-[220px_360px_minmax(0,1fr)]">
+      <div className="relative grid min-h-0 flex-1 gap-3.5 lg:grid-cols-[220px_360px_minmax(0,1fr)]">
         <div className={`min-h-0 overflow-y-auto ${selectedMessage ? 'hidden lg:block' : 'block'}`}>
           <AccountRail
             onEditAccount={(account) => setAccountModal({ open: true, account })}
@@ -233,6 +294,15 @@ export function InboxPanel() {
             onBack={() => setSelectedMessageId(null)}
           />
         </div>
+
+        {showParams && (
+          <ModelParamsDrawer label="Model & parameters" onClose={() => setShowParams(false)}>
+            <p className="mb-3 text-[12px] text-[var(--text-2)]">
+              Used for on-device summaries, classification, smart replies and translation.
+            </p>
+            <TextModelParams />
+          </ModelParamsDrawer>
+        )}
       </div>
 
       {/* Remounting on reactivation gives the modal the account it was opened
