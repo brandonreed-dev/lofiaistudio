@@ -1,132 +1,109 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { TextTemplatesTab } from './TextTemplatesTab';
+import { DEFAULT_MEMORY_CONFIG, DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
 import type { TextTemplate } from '../types';
-import { axeViolations, describeViolations } from '@/test/axe';
+import { TextTemplatesTab } from './TextTemplatesTab';
 
-const stores = vi.hoisted(() => ({
-  templates: [] as TextTemplate[],
-  applyTemplate: vi.fn(),
-  deleteTemplate: vi.fn(),
-  pushToast: vi.fn(),
+const { chat } = vi.hoisted(() => ({
+  chat: {
+    templates: [] as TextTemplate[],
+    applyTemplate: vi.fn(),
+    deleteTemplate: vi.fn(),
+  },
 }));
 
 vi.mock('@/stores/chatStore', () => ({
-  useChatStore: (selector: (state: typeof stores) => unknown) => selector(stores),
+  useChatStore: (selector: (state: typeof chat) => unknown) => selector(chat),
 }));
 
+const pushToast = vi.fn();
 vi.mock('@/stores/orchestrationStore', () => ({
-  useOrchestrationStore: (selector: (state: typeof stores) => unknown) => selector(stores),
+  useOrchestrationStore: (selector: (state: unknown) => unknown) => selector({ pushToast }),
+}));
+
+vi.mock('./TextTemplateSaveDialog', () => ({
+  TextTemplateSaveDialog: ({ open }: { open: boolean }) => (open ? <div>SAVE_DIALOG</div> : null),
 }));
 
 function template(overrides: Partial<TextTemplate> = {}): TextTemplate {
   return {
     id: 't1',
-    name: 'Coding',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    provider: null,
-    model: null,
-    parameters: {},
+    name: 'Qwythos',
+    createdAt: new Date().toISOString(),
+    provider: 'ollama',
+    model: 'qwen3:4b',
+    parameters: { ...DEFAULT_TEXT_PARAMS, temperature: 0.2 },
     systemPrompt: '',
     sttModel: null,
     ttsModel: null,
     sessionSummaryFormat: 'none',
-    memory: { enabled: false, mode: 'none', windowSize: 10, summaryFrequency: 5 },
+    memory: { ...DEFAULT_MEMORY_CONFIG },
     ...overrides,
   };
 }
 
 describe('TextTemplatesTab', () => {
   beforeEach(() => {
-    stores.templates = [];
-    stores.applyTemplate.mockReset();
-    stores.deleteTemplate.mockReset();
-    stores.pushToast.mockReset();
+    vi.clearAllMocks();
+    chat.templates = [];
   });
 
-  it('counts the saved templates', () => {
-    stores.templates = [template()];
-    const { unmount } = render(<TextTemplatesTab onOpenChat={() => {}} />);
-    expect(screen.getByText('1 template')).toBeTruthy();
-    unmount();
-
-    stores.templates = [template(), template({ id: 't2', name: 'Writing' })];
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
-    expect(screen.getByText('2 templates')).toBeTruthy();
-  });
-
-  it('shows the empty state when nothing is saved', () => {
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
+  it('shows the empty state with no templates', () => {
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
     expect(screen.getByText('No saved templates')).toBeTruthy();
-    expect(screen.getByText(/Configure the Parameters panel/)).toBeTruthy();
   });
 
-  it('falls back to "Default settings" when a template captures nothing', () => {
-    stores.templates = [template()];
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
+  it('renders a card per template with a one-line summary', () => {
+    chat.templates = [template()];
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
-    expect(screen.getByText('Default settings')).toBeTruthy();
+    expect(screen.getByText('Qwythos')).toBeTruthy();
+    expect(screen.getByText(/ollama · qwen3:4b · temp 0.2/)).toBeTruthy();
   });
 
-  it('summarises provider, model, temperature and memory', () => {
-    stores.templates = [
-      template({
-        provider: 'unsloth',
-        model: 'gemma3',
-        parameters: { temperature: 0.7 },
-        memory: { enabled: true, mode: 'window', windowSize: 10, summaryFrequency: 5 },
-      }),
-    ];
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
-
-    expect(screen.getByText('unsloth · gemma3 · temp 0.7 · memory:window')).toBeTruthy();
-  });
-
-  it('omits the temperature when it was not captured', () => {
-    stores.templates = [template({ provider: 'ollama', model: 'llama3' })];
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
-
-    expect(screen.getByText('ollama · llama3')).toBeTruthy();
-  });
-
-  it('shows the description only when there is one', () => {
-    stores.templates = [template({ description: 'for refactors' })];
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
-
-    expect(screen.getByText('for refactors')).toBeTruthy();
-  });
-
-  it('applies a template, toasts and returns to chat', () => {
+  it('applies a template and returns to chat', () => {
     const onOpenChat = vi.fn();
     const saved = template();
-    stores.templates = [saved];
+    chat.templates = [saved];
     render(<TextTemplatesTab onOpenChat={onOpenChat} />);
 
-    fireEvent.click(screen.getByText('Coding'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
 
-    expect(stores.applyTemplate).toHaveBeenCalledWith(saved);
-    expect(stores.pushToast).toHaveBeenCalledWith('Applied template "Coding"');
+    expect(chat.applyTemplate).toHaveBeenCalledWith(saved);
+    expect(pushToast).toHaveBeenCalledWith('Applied template "Qwythos"');
     expect(onOpenChat).toHaveBeenCalledTimes(1);
   });
 
-  it('deletes a template without applying it or leaving the tab', () => {
-    const onOpenChat = vi.fn();
-    stores.templates = [template()];
-    render(<TextTemplatesTab onOpenChat={onOpenChat} />);
+  it('deletes a template', () => {
+    chat.templates = [template()];
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Qwythos' }));
 
-    expect(stores.deleteTemplate).toHaveBeenCalledWith('t1');
-    // stopPropagation must keep the row's apply handler from firing.
-    expect(stores.applyTemplate).not.toHaveBeenCalled();
-    expect(onOpenChat).not.toHaveBeenCalled();
-    expect(stores.pushToast).not.toHaveBeenCalled();
+    expect(chat.deleteTemplate).toHaveBeenCalledWith('t1');
   });
 
-  it('has no accessibility violations', async () => {
-    render(<TextTemplatesTab onOpenChat={() => {}} />);
+  it('opens the save dialog from "New from current setup"', () => {
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
-    expect(describeViolations(await axeViolations(document.body))).toBe('');
+    expect(screen.queryByText('SAVE_DIALOG')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /New from current setup/ }));
+
+    expect(screen.getByText('SAVE_DIALOG')).toBeTruthy();
+  });
+
+  it('describes a template with nothing configured as default settings', () => {
+    chat.templates = [
+      template({
+        provider: null,
+        model: null,
+        parameters: { ...DEFAULT_TEXT_PARAMS, temperature: undefined },
+        memory: { ...DEFAULT_MEMORY_CONFIG, enabled: false },
+      }),
+    ];
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
+
+    expect(screen.getByText('Default settings')).toBeTruthy();
   });
 });

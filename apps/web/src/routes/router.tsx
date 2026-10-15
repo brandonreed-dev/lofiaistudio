@@ -13,7 +13,7 @@ import { APP_ROUTES } from './routePaths';
 const DashboardPage = lazy(() =>
   import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })),
 );
-const TextPage = lazy(() => import('@/components/panels/chat/TextPanel').then((m) => ({ default: m.TextPanel })));
+const TextPage = lazy(() => import('@/components/panels/chat/ChatPanel').then((m) => ({ default: m.ChatPanel })));
 const ImagePage = lazy(() => import('@/components/panels/image/ImagePanel').then((m) => ({ default: m.ImagePanel })));
 const AudioPage = lazy(() => import('@/components/panels/audio/AudioPanel').then((m) => ({ default: m.AudioPanel })));
 const VideoPage = lazy(() => import('@/components/panels/video/VideoPanel').then((m) => ({ default: m.VideoPanel })));

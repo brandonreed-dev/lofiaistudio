@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChatMessage, ChatSession, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { openStudioSocket } from '@/lib/services/ws';
@@ -8,9 +8,41 @@ import { openStudioSocket } from '@/lib/services/ws';
  * instead of talking to `fetch`/`api` directly (keeps stores I/O-free).
  */
 
+/**
+ * Lists every chat session with its metadata (name, message count, timestamps).
+ * The sidebar/history read the full records; `fetchChatSessionIds` is the
+ * id-only view for callers that genuinely need nothing else.
+ */
+export async function fetchChatSessions(): Promise<ChatSession[]> {
+  return api<ChatSession[]>('/api/chat/sessions');
+}
+
 export async function fetchChatSessionIds(): Promise<string[]> {
-  const sessions = await api<Array<{ id: string }>>('/api/chat/sessions');
-  return sessions.map((s) => s.id);
+  return (await fetchChatSessions()).map((s) => s.id);
+}
+
+/** Session metadata that the client may update (the server whitelists these). */
+export interface ChatSessionUpdates {
+  name?: string;
+  modelId?: string;
+  systemPrompt?: string;
+  folderId?: string | null;
+  tags?: string[];
+  pinnedMessageIds?: string[];
+  summary?: string;
+}
+
+/** Updates session metadata (rename, folder, tags, summary). */
+export async function updateChatSession(sessionId: string, updates: ChatSessionUpdates): Promise<ChatSession> {
+  return api<ChatSession>(`/api/chat/sessions/${sessionId}`, {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  });
+}
+
+/** Deletes a session and all of its messages. */
+export async function deleteChatSession(sessionId: string): Promise<void> {
+  await api(`/api/chat/sessions/${sessionId}`, { method: 'DELETE' });
 }
 
 export async function fetchSessionMessages(sessionId: string): Promise<ChatMessage[]> {

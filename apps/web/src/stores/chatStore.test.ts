@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatStore } from './chatStore';
 import * as chatService from '@/lib/services/chatService';
 import { DEFAULT_MEMORY_CONFIG, DEFAULT_TEXT_PARAMS } from '@lofiaistudio/shared';
-import type { ChatMessage } from '@lofiaistudio/shared';
+import type { ChatMessage, ChatSession } from '@lofiaistudio/shared';
 import { installMemoryStorage } from './shared/testStorage';
 import { STORAGE_KEYS } from './shared';
 import { useModelStore } from './modelStore';
@@ -15,9 +15,13 @@ import { useModelStore } from './modelStore';
 installMemoryStorage();
 
 vi.mock('@/lib/services/chatService', () => ({
+  fetchChatSessions: vi.fn(async () => []),
   fetchChatSessionIds: vi.fn(async () => []),
   fetchSessionMessages: vi.fn(async () => []),
   createChatSession: vi.fn(async () => {}),
+  createChatSessionRecord: vi.fn(async () => {}),
+  renameChatSession: vi.fn(async () => {}),
+  deleteChatSession: vi.fn(async () => {}),
   saveChatMessage: vi.fn(async () => {}),
   updateChatMessage: vi.fn(async () => {}),
   deleteChatMessage: vi.fn(async () => {}),
@@ -25,6 +29,21 @@ vi.mock('@/lib/services/chatService', () => ({
 }));
 
 const mocked = vi.mocked(chatService);
+
+/** A minimal session record, as the list endpoint returns it. */
+function chatSession(overrides: Partial<ChatSession> = {}): ChatSession {
+  return {
+    id: 'a',
+    name: 'New Chat',
+    modelId: '',
+    pinnedMessageIds: [],
+    tags: [],
+    messageCount: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
 
 function userMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -116,7 +135,7 @@ describe('chatStore message persistence', () => {
   });
 
   it('hydrateFromServer loads all sessions and flags serverLoaded', async () => {
-    mocked.fetchChatSessionIds.mockResolvedValue(['a', 'b']);
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a' }), chatSession({ id: 'b' })]);
     mocked.fetchSessionMessages.mockResolvedValueOnce([userMessage({ id: 'm1' })]).mockResolvedValueOnce([]);
 
     await useChatStore.getState().hydrateFromServer();
@@ -126,8 +145,17 @@ describe('chatStore message persistence', () => {
     expect(useChatStore.getState().sessions.b).toEqual([]);
   });
 
+  it('hydrateFromServer keeps the session metadata the list endpoint returns', async () => {
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a', name: 'Qwythos tests', messageCount: 2 })]);
+    mocked.fetchSessionMessages.mockResolvedValue([]);
+
+    await useChatStore.getState().hydrateFromServer();
+
+    expect(useChatStore.getState().sessionMeta.a).toMatchObject({ name: 'Qwythos tests', messageCount: 2 });
+  });
+
   it('hydrateFromServer skips sessions whose messages fail to load', async () => {
-    mocked.fetchChatSessionIds.mockResolvedValue(['a', 'bad']);
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a' }), chatSession({ id: 'bad' })]);
     mocked.fetchSessionMessages
       .mockResolvedValueOnce([userMessage({ id: 'm1' })])
       .mockRejectedValueOnce(new Error('boom'));
@@ -140,7 +168,7 @@ describe('chatStore message persistence', () => {
   });
 
   it('hydrateFromServer keeps serverLoaded false when the session list fails', async () => {
-    mocked.fetchChatSessionIds.mockRejectedValue(new Error('offline'));
+    mocked.fetchChatSessions.mockRejectedValue(new Error('offline'));
 
     await useChatStore.getState().hydrateFromServer();
 
@@ -151,7 +179,7 @@ describe('chatStore message persistence', () => {
 
   it('hydrateFromServer selects the first session when none is set', async () => {
     useChatStore.setState({ currentSessionId: null });
-    mocked.fetchChatSessionIds.mockResolvedValue(['a', 'b']);
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a' }), chatSession({ id: 'b' })]);
     mocked.fetchSessionMessages.mockResolvedValue([]);
 
     await useChatStore.getState().hydrateFromServer();
@@ -161,7 +189,7 @@ describe('chatStore message persistence', () => {
 
   it('hydrateFromServer does not override an existing session selection', async () => {
     useChatStore.setState({ currentSessionId: 's1' });
-    mocked.fetchChatSessionIds.mockResolvedValue(['a', 'b']);
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a' }), chatSession({ id: 'b' })]);
     mocked.fetchSessionMessages.mockResolvedValue([]);
 
     await useChatStore.getState().hydrateFromServer();
@@ -503,6 +531,139 @@ describe('chatStore tool calls and sessions', () => {
   });
 });
 
+describe('chatStore session management', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useChatStore.setState({
+      sessions: {
+        s1: [
+          userMessage({ id: 'u1', content: 'Hi' }),
+          userMessage({ id: 'a1', role: 'assistant', content: 'Hello!' }),
+          userMessage({ id: 'u2', content: 'More' }),
+        ],
+      },
+      sessionMeta: { s1: chatSession({ id: 's1', name: 'New Chat' }) },
+      currentSessionId: 's1',
+      pinnedSessionIds: [],
+      serverLoaded: true,
+    });
+  });
+
+  it('createSession records metadata so the sidebar can title it', async () => {
+    const sessionId = await useChatStore.getState().createSession();
+
+    expect(useChatStore.getState().sessionMeta[sessionId]).toMatchObject({ name: 'New Chat', messageCount: 0 });
+  });
+
+  it('renameSession updates the local metadata and persists it', async () => {
+    await useChatStore.getState().renameSession('s1', '  Qwythos tests  ');
+
+    expect(useChatStore.getState().sessionMeta.s1.name).toBe('Qwythos tests');
+    expect(mocked.renameChatSession).toHaveBeenCalledWith('s1', 'Qwythos tests');
+  });
+
+  it('renameSession ignores a blank name', async () => {
+    await useChatStore.getState().renameSession('s1', '   ');
+
+    expect(useChatStore.getState().sessionMeta.s1.name).toBe('New Chat');
+    expect(mocked.renameChatSession).not.toHaveBeenCalled();
+  });
+
+  it('deleteSession drops the session, its messages and its pin, then deletes on the server', async () => {
+    useChatStore.setState({ pinnedSessionIds: ['s1'] });
+
+    await useChatStore.getState().deleteSession('s1');
+
+    expect(useChatStore.getState().sessions.s1).toBeUndefined();
+    expect(useChatStore.getState().sessionMeta.s1).toBeUndefined();
+    expect(useChatStore.getState().currentSessionId).toBeNull();
+    expect(useChatStore.getState().pinnedSessionIds).toEqual([]);
+    expect(mocked.deleteChatSession).toHaveBeenCalledWith('s1');
+  });
+
+  it('branchSession copies the conversation up to the chosen message', async () => {
+    const branchId = await useChatStore.getState().branchSession('s1', 'a1');
+
+    expect(branchId).toBeTruthy();
+    expect(useChatStore.getState().currentSessionId).toBe(branchId);
+    // Up to and including 'a1' — the later 'u2' is not carried over.
+    expect(useChatStore.getState().sessions[branchId as string].map((m) => m.content)).toEqual(['Hi', 'Hello!']);
+    expect(mocked.createChatSessionRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ id: branchId, branchParentId: 's1' }),
+    );
+  });
+
+  it('branchSession with no message id copies the whole conversation', async () => {
+    const branchId = await useChatStore.getState().branchSession('s1');
+
+    expect(useChatStore.getState().sessions[branchId as string]).toHaveLength(3);
+  });
+
+  it('branchSession is a no-op for an empty session', async () => {
+    useChatStore.setState({ sessions: { empty: [] } });
+
+    await expect(useChatStore.getState().branchSession('empty')).resolves.toBeNull();
+    expect(mocked.createChatSessionRecord).not.toHaveBeenCalled();
+  });
+
+  it('togglePinnedSession pins, unpins, and persists the list', () => {
+    useChatStore.getState().togglePinnedSession('s1');
+    expect(useChatStore.getState().pinnedSessionIds).toEqual(['s1']);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.pinnedSessions) ?? '[]')).toEqual(['s1']);
+
+    useChatStore.getState().togglePinnedSession('s1');
+    expect(useChatStore.getState().pinnedSessionIds).toEqual([]);
+  });
+
+  it('renameSession is a no-op for a session with no metadata', async () => {
+    await useChatStore.getState().renameSession('ghost', 'Nope');
+
+    expect(useChatStore.getState().sessionMeta.ghost).toBeUndefined();
+    expect(mocked.renameChatSession).not.toHaveBeenCalled();
+  });
+
+  it('deleteSession keeps the current selection when a different session is deleted', async () => {
+    useChatStore.setState({ sessions: { s1: [], s2: [] }, sessionMeta: {}, currentSessionId: 's1' });
+
+    await useChatStore.getState().deleteSession('s2');
+
+    expect(useChatStore.getState().currentSessionId).toBe('s1');
+    expect(useChatStore.getState().sessions.s1).toEqual([]);
+  });
+
+  it('branchSession returns null for a session that is not loaded', async () => {
+    await expect(useChatStore.getState().branchSession('ghost')).resolves.toBeNull();
+  });
+
+  it('branchSession with an unknown message id copies the whole conversation', async () => {
+    const branchId = await useChatStore.getState().branchSession('s1', 'missing');
+
+    expect(useChatStore.getState().sessions[branchId as string]).toHaveLength(3);
+  });
+
+  it('branchSession tolerates a session with no metadata', async () => {
+    useChatStore.setState({ sessionMeta: {} });
+
+    const branchId = await useChatStore.getState().branchSession('s1');
+
+    expect(useChatStore.getState().sessionMeta[branchId as string]).toMatchObject({
+      modelId: '',
+      branchRootId: 's1',
+    });
+  });
+
+  it('createSession tolerates no selected model', async () => {
+    const previous = useModelStore.getState().selectedModel;
+    useModelStore.setState({ selectedModel: { ...previous, text: null } });
+
+    const sessionId = await useChatStore.getState().createSession();
+
+    expect(useChatStore.getState().sessionMeta[sessionId].modelId).toBe('');
+    useModelStore.setState({ selectedModel: previous });
+  });
+});
+
 describe('chatStore failure paths', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -544,7 +705,7 @@ describe('chatStore failure paths', () => {
 
   it('hydrateFromServer leaves the selection null when the server has no sessions', async () => {
     useChatStore.setState({ currentSessionId: null });
-    mocked.fetchChatSessionIds.mockResolvedValue([]);
+    mocked.fetchChatSessions.mockResolvedValue([]);
 
     await useChatStore.getState().hydrateFromServer();
 
@@ -556,7 +717,7 @@ describe('chatStore failure paths', () => {
 
   it('hydrateFromServer keeps messages that are already in the store', async () => {
     useChatStore.setState({ sessions: { existing: [userMessage({ id: 'kept' })] } });
-    mocked.fetchChatSessionIds.mockResolvedValue(['a']);
+    mocked.fetchChatSessions.mockResolvedValue([chatSession({ id: 'a' })]);
     mocked.fetchSessionMessages.mockResolvedValue([userMessage({ id: 'from-server' })]);
 
     await useChatStore.getState().hydrateFromServer();

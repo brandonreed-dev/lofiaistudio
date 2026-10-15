@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { TextPanel } from './TextPanel';
+import { ChatPanel } from './ChatPanel';
 import { axeViolations, describeViolations } from '@/test/axe';
 
-const { chat } = vi.hoisted(() => ({
+const { chat, channels } = vi.hoisted(() => ({
   chat: {
     sessions: {} as Record<string, { role: string; content: string; timestamp: Date }[]>,
+    sessionMeta: {} as Record<string, unknown>,
     currentSessionId: null as string | null,
     templates: [] as unknown[],
     createSession: vi.fn(),
@@ -15,17 +16,37 @@ const { chat } = vi.hoisted(() => ({
     serverLoaded: false,
     hydrateFromServer: vi.fn(),
   },
+  channels: { channels: [] as unknown[] },
 }));
 
 vi.mock('@/stores/chatStore', () => ({
   useChatStore: (selector: (state: typeof chat) => unknown) => selector(chat),
 }));
+vi.mock('@/stores/channelsStore', () => ({
+  useChannelsStore: (selector: (state: typeof channels) => unknown) => selector(channels),
+}));
 
-// The tab bodies have their own suites (or are covered by later batches), so
-// they are stubbed here to keep this focused on the panel's own behaviour.
+// The tab bodies have their own suites, so they are stubbed here to keep this
+// focused on the panel's own behaviour.
 vi.mock('./GroupChatPanel', () => ({ GroupChatPanel: () => <div>GROUP_STUB</div> }));
-vi.mock('./parts/TextChatTab', () => ({ TextChatTab: () => <div>CHAT_STUB</div> }));
-vi.mock('./parts/TextParamsPanel', () => ({ TextParamsPanel: () => <div>PARAMS_STUB</div> }));
+vi.mock('./parts/TextChatTab', () => ({
+  TextChatTab: ({
+    onOpenParams,
+    onOpenHistory,
+    onOpenTemplates,
+  }: {
+    onOpenParams: () => void;
+    onOpenHistory: () => void;
+    onOpenTemplates: () => void;
+  }) => (
+    <div>
+      CHAT_STUB
+      <button onClick={onOpenParams}>chat-open-params</button>
+      <button onClick={onOpenHistory}>chat-open-history</button>
+      <button onClick={onOpenTemplates}>chat-open-templates</button>
+    </div>
+  ),
+}));
 vi.mock('./parts/TextHistoryTab', () => ({
   TextHistoryTab: ({ onOpenChat }: { onOpenChat: () => void }) => (
     <div>
@@ -42,6 +63,8 @@ vi.mock('./parts/TextTemplatesTab', () => ({
     </div>
   ),
 }));
+vi.mock('./parts/channels/ChannelsTab', () => ({ ChannelsTab: () => <div>CHANNELS_STUB</div> }));
+vi.mock('./parts/ChatParamsDrawer', () => ({ ChatParamsDrawer: () => <div>PARAMS_STUB</div> }));
 vi.mock('./ConversationSearch', () => ({
   ConversationSearch: ({ onClose, onNavigate }: { onClose: () => void; onNavigate: (sessionId: string) => void }) => (
     <div>
@@ -59,11 +82,12 @@ async function exportedText(): Promise<string> {
   return blob.text();
 }
 
-describe('TextPanel', () => {
+describe('ChatPanel', () => {
   let createObjectURL: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     chat.sessions = {};
+    chat.sessionMeta = {};
     chat.currentSessionId = null;
     chat.templates = [];
     chat.systemPrompt = '';
@@ -72,6 +96,7 @@ describe('TextPanel', () => {
     chat.createSession.mockReset();
     chat.setCurrentSession.mockReset();
     chat.hydrateFromServer.mockReset();
+    channels.channels = [];
 
     createObjectURL = vi.fn(() => 'blob:mock');
     URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
@@ -83,25 +108,25 @@ describe('TextPanel', () => {
   });
 
   it('renders the panel heading', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
-    expect(screen.getByRole('heading', { name: 'Text' })).toBeTruthy();
-    expect(screen.getByText(/AI chat platform with voice, memory/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
   });
 
   it('opens on the Chat tab', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
     expect(screen.queryByText('GROUP_STUB')).toBeNull();
     expect(screen.queryByText('HISTORY_STUB')).toBeNull();
     expect(screen.queryByText('TEMPLATES_STUB')).toBeNull();
+    expect(screen.queryByText('CHANNELS_STUB')).toBeNull();
   });
 
   it('switches between tabs', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Group Chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Group' }));
     expect(screen.getByText('GROUP_STUB')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
@@ -110,57 +135,60 @@ describe('TextPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Templates/ }));
     expect(screen.getByText('TEMPLATES_STUB')).toBeTruthy();
 
+    fireEvent.click(screen.getByRole('button', { name: /^Channels/ }));
+    expect(screen.getByText('CHANNELS_STUB')).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
   });
 
-  it('shows the session and template counts on the tabs', () => {
+  it('shows the session, template and channel counts on the tabs', () => {
     chat.sessions = { s1: [], s2: [] };
     chat.templates = [{}, {}];
-    render(<TextPanel />);
+    channels.channels = [{}];
+    render(<ChatPanel />);
 
     expect(screen.getByRole('button', { name: 'History 2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Templates 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Channels 1' })).toBeTruthy();
   });
 
   it('hydrates from the server once on mount', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(chat.hydrateFromServer).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-hydrate when the store is already loaded', () => {
     chat.serverLoaded = true;
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(chat.hydrateFromServer).not.toHaveBeenCalled();
   });
 
   it('creates a session once hydration settles with none selected', () => {
     chat.serverLoaded = true;
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(chat.createSession).toHaveBeenCalledTimes(1);
   });
 
   it('does not spawn a session before hydration settles', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
-    // Otherwise an empty session would be created before the hydrated one,
-    // with its history, arrives.
     expect(chat.createSession).not.toHaveBeenCalled();
   });
 
   it('does not spawn a session when one is already selected', () => {
     chat.serverLoaded = true;
     chat.currentSessionId = 's1';
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(chat.createSession).not.toHaveBeenCalled();
   });
 
   it('toggles search with Cmd+K and Ctrl+K', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     expect(screen.getByText('SEARCH_STUB')).toBeTruthy();
@@ -170,7 +198,7 @@ describe('TextPanel', () => {
   });
 
   it('ignores other key presses', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     fireEvent.keyDown(window, { key: 'j', metaKey: true });
     fireEvent.keyDown(window, { key: 'k' });
@@ -179,7 +207,7 @@ describe('TextPanel', () => {
   });
 
   it('stops listening for the shortcut once unmounted', () => {
-    const { unmount } = render(<TextPanel />);
+    const { unmount } = render(<ChatPanel />);
     unmount();
 
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
@@ -189,42 +217,18 @@ describe('TextPanel', () => {
 
   it('starts a new chat from the header', () => {
     chat.currentSessionId = 's1';
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }));
-
-    expect(chat.createSession).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('CHAT_STUB')).toBeTruthy();
-  });
-
-  it('starts a new chat from the history tab', () => {
-    chat.currentSessionId = 's1';
-    render(<TextPanel />);
-
-    fireEvent.click(screen.getByRole('button', { name: /^History/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
 
     expect(chat.createSession).toHaveBeenCalledTimes(1);
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
-  });
-
-  it('toggles the parameters sidebar', () => {
-    chat.currentSessionId = 's1';
-    render(<TextPanel />);
-
-    expect(screen.queryByText('PARAMS_STUB')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Parameters' }));
-    expect(screen.getByText('PARAMS_STUB')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Parameters' }));
-    expect(screen.queryByText('PARAMS_STUB')).toBeNull();
   });
 
   it('hides Export until the session has messages', () => {
     chat.currentSessionId = 's1';
     chat.sessions = { s1: [] };
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
   });
@@ -234,7 +238,7 @@ describe('TextPanel', () => {
     chat.sessions = { s1: [{ role: 'user', content: 'hello', timestamp: new Date() }] };
     chat.systemPrompt = 'be nice';
     chat.contextDocs = [{ name: 'doc.md' }];
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 
@@ -248,16 +252,16 @@ describe('TextPanel', () => {
 
   it('opens search from the header button', () => {
     chat.currentSessionId = 's1';
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Search (Cmd+K)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search conversations' }));
 
     expect(screen.getByText('SEARCH_STUB')).toBeTruthy();
   });
 
   it('selects a search result and returns to chat', () => {
     chat.currentSessionId = 's1';
-    render(<TextPanel />);
+    render(<ChatPanel />);
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
 
@@ -270,7 +274,7 @@ describe('TextPanel', () => {
 
   it('closes search without selecting anything', () => {
     chat.currentSessionId = 's1';
-    render(<TextPanel />);
+    render(<ChatPanel />);
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
 
     fireEvent.click(screen.getByText('search-close'));
@@ -279,8 +283,18 @@ describe('TextPanel', () => {
     expect(chat.setCurrentSession).not.toHaveBeenCalled();
   });
 
+  it('opens the parameters drawer from the chat tab', () => {
+    chat.currentSessionId = 's1';
+    render(<ChatPanel />);
+
+    expect(screen.queryByText('PARAMS_STUB')).toBeNull();
+
+    fireEvent.click(screen.getByText('chat-open-params'));
+    expect(screen.getByText('PARAMS_STUB')).toBeTruthy();
+  });
+
   it('returns to chat from the history and templates tabs', () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     fireEvent.click(screen.getByText('history-open-chat'));
@@ -291,8 +305,16 @@ describe('TextPanel', () => {
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
   });
 
+  it('jumps to the history tab from the chat sidebar', () => {
+    render(<ChatPanel />);
+
+    fireEvent.click(screen.getByText('chat-open-history'));
+
+    expect(screen.getByText('HISTORY_STUB')).toBeTruthy();
+  });
+
   it('has no accessibility violations', async () => {
-    render(<TextPanel />);
+    render(<ChatPanel />);
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
   });

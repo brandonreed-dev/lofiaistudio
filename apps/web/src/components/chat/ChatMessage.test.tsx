@@ -240,6 +240,34 @@ describe('ChatMessage', () => {
     expect(onDelete).toHaveBeenCalledWith('m1');
   });
 
+  it('reports a retry', () => {
+    const onRetry = vi.fn();
+    const { container } = renderMessage({ onRetry });
+    fireEvent.mouseEnter(root(container));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(onRetry).toHaveBeenCalledWith('m1');
+  });
+
+  it('reports a branch', () => {
+    const onBranch = vi.fn();
+    const { container } = renderMessage({ onBranch });
+    fireEvent.mouseEnter(root(container));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Branch' }));
+
+    expect(onBranch).toHaveBeenCalledWith('m1');
+  });
+
+  it('hides the retry and branch actions when no handlers are given', () => {
+    const { container } = renderMessage();
+    fireEvent.mouseEnter(root(container));
+
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
+  });
+
   it('hides the reaction bar when the message is read-only', () => {
     renderMessage();
 

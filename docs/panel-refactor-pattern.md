@@ -103,6 +103,50 @@ The AI affordances map onto endpoints that already existed — no new backend:
 selects one of the three returned replies). "Create task" / "Add to calendar"
 are honest toasts until those stores are wired.
 
+## Worked example: the Chat panel
+
+The Text panel was redesigned into the three-column, session-first layout from
+`docs/LoFi AI Studio · Chat redesign.html` and renamed **Chat** (the route stays
+`/text`; only the label changed). The pattern is unchanged:
+
+```
+panels/chat/
+  ChatPanel.tsx            # root: header, segmented tabs, params/search flags, setup effects
+  types.ts                 # ChatPanelTab, TextTemplate, channel types
+  chatSessionHelpers.ts    # pure: sessionTitle, sessionPreview, groupSessionsByRecency
+  hooks/
+    useChatStream.ts       # submit / stop / retry — the generation controller
+    useChatHotkeys.ts      # Cmd/Ctrl+K search, Escape
+  parts/
+    ChatHeader.tsx         # title + segmented tabs (live counts) + search/export/new
+    ChatSidebar.tsx        # New chat + Pinned/Today/Earlier + "View all N →"
+    ChatThread.tsx         # thread header (model chip → drawer) + hero + messages + composer
+    ChatParamsDrawer.tsx   # right overlay wrapping TextParamsPanel
+    TextChatTab.tsx        # tab orchestrator: sidebar beside thread
+    TextHistoryTab.tsx     # search + grouped list + Rename/Branch/Resume/Delete
+    TextTemplatesTab.tsx   # card grid + "New from current setup"
+    channels/…             # local-only channels: list, platform grid, add dialog
+```
+
+`ChatPanel.tsx` stays a thin orchestrator: the active tab, the params drawer and
+the search overlay are the only cross-component state. Everything else the parts
+read straight from `chatStore` / `channelsStore`.
+
+Two decisions worth remembering:
+
+- **Session metadata lives in the store.** `hydrateFromServer` uses
+  `fetchChatSessions()` (the list endpoint already returns names, timestamps and
+  message counts) and keeps them in `sessionMeta`, so the sidebar can group and
+  title sessions without an N+1. Pinned sessions are a **client-side** list
+  (`pinnedSessionIds`, persisted) rather than a server field.
+- **Generation is a hook, not a component.** `useChatStream` owns submit, stop
+  and retry so the composer and the per-message Retry action share one path.
+  Retry drops the target message *and* everything after it before re-sending, so
+  the prompt is never duplicated in the re-sent history.
+- **Channels are honest.** `channelsService.verifyChannelToken` returns
+  `ok: false` with a reason until real relays ship, so a saved channel shows
+  **Local**/**Paused** instead of a fake "Live".
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

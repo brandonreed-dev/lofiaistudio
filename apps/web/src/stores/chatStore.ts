@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import type { ChatMessage, TextGenerationParams, ChatMemoryConfig, ToolCallInfo } from '@lofiaistudio/shared';
+import type {
+  ChatMessage,
+  ChatSession,
+  TextGenerationParams,
+  ChatMemoryConfig,
+  ToolCallInfo,
+} from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import {
@@ -13,9 +19,12 @@ import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { useModelStore } from './modelStore';
 import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
 import {
-  fetchChatSessionIds,
+  fetchChatSessions,
   fetchSessionMessages,
   createChatSession,
+  createChatSessionRecord,
+  renameChatSession,
+  deleteChatSession,
   saveChatMessage,
   updateChatMessage,
   deleteChatMessage,
@@ -38,6 +47,8 @@ function persistMessageUpdate(sessionId: string, messageId: string, updates: Cha
 
 interface ChatState extends StreamingSlice {
   sessions: Record<string, ChatMessage[]>;
+  /** Session metadata (name, timestamps, message count) keyed by session id. */
+  sessionMeta: Record<string, ChatSession>;
   currentSessionId: string | null;
   systemPrompt: string;
   parameters: TextGenerationParams;
@@ -75,6 +86,19 @@ interface ChatState extends StreamingSlice {
 
   createSession: () => Promise<string>;
   setCurrentSession: (sessionId: string) => void;
+  /** Renames a session (local metadata + server PUT). */
+  renameSession: (sessionId: string, name: string) => Promise<void>;
+  /** Deletes a session and its messages. */
+  deleteSession: (sessionId: string) => Promise<void>;
+  /**
+   * Forks a session into a new chat. Passing a message id copies the history up
+   * to and including that message (the per-message "Branch" action); omitting it
+   * copies the whole conversation (the history row action).
+   */
+  branchSession: (sessionId: string, upToMessageId?: string) => Promise<string | null>;
+  /** Session ids pinned to the top of the chat sidebar (persisted locally). */
+  pinnedSessionIds: string[];
+  togglePinnedSession: (sessionId: string) => void;
   addMessage: (sessionId: string, message: ChatMessage, options?: { persist?: boolean }) => Promise<void>;
   updateMessage: (sessionId: string, messageId: string, content: string) => Promise<void>;
   removeMessage: (sessionId: string, messageId: string) => void;
@@ -95,8 +119,11 @@ interface ChatState extends StreamingSlice {
 
 export const useChatStore = create<ChatState>((set, get, api) => ({
   sessions: {},
+  sessionMeta: {},
   currentSessionId: null,
   serverLoaded: false,
+
+  pinnedSessionIds: readJsonStorage<string[]>(STORAGE_KEYS.chat.pinnedSessions, []),
 
   splitActive: false,
   setSplitActive: (active) => set({ splitActive: active }),
@@ -108,13 +135,16 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   hydrateFromServer: async () => {
     try {
-      const sessionIds = await fetchChatSessionIds();
+      // The list endpoint already carries every session's metadata (name,
+      // timestamps, message count) — keep it so the sidebar/history can render
+      // titles and grouping without a second round-trip.
+      const sessions = await fetchChatSessions();
       // Fetch every session's messages in parallel — sessions hydrate as a
       // batch instead of a slow sequential N+1.
       const entries = await Promise.all(
-        sessionIds.map(async (id) => {
+        sessions.map(async (session) => {
           try {
-            return [id, await fetchSessionMessages(id)] as const;
+            return [session.id, await fetchSessionMessages(session.id)] as const;
           } catch {
             // Skip sessions whose messages cannot be loaded
             return null;
@@ -123,17 +153,20 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       );
 
       set((state) => {
-        const sessions = { ...state.sessions };
+        const nextSessions = { ...state.sessions };
+        const sessionMeta = { ...state.sessionMeta };
+        for (const session of sessions) sessionMeta[session.id] = session;
         for (const entry of entries) {
           if (!entry) continue;
           const [id, msgs] = entry;
-          sessions[id] = msgs;
+          nextSessions[id] = msgs;
         }
         // Select the most recent hydrated session so the chat tab has
         // content after reload instead of spawning an empty session.
-        const firstId = sessionIds[0];
+        const firstId = sessions[0]?.id;
         return {
-          sessions,
+          sessions: nextSessions,
+          sessionMeta,
           serverLoaded: true,
           currentSessionId: state.currentSessionId ?? firstId ?? null,
         };
@@ -260,8 +293,20 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   createSession: async () => {
     const sessionId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const meta: ChatSession = {
+      id: sessionId,
+      name: 'New Chat',
+      modelId: useModelStore.getState().selectedModel.text ?? '',
+      pinnedMessageIds: [],
+      tags: [],
+      messageCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
     set((state) => ({
       sessions: { ...state.sessions, [sessionId]: [] },
+      sessionMeta: { ...state.sessionMeta, [sessionId]: meta },
       currentSessionId: sessionId,
     }));
     try {
@@ -273,6 +318,95 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   },
 
   setCurrentSession: (sessionId) => set({ currentSessionId: sessionId }),
+
+  renameSession: async (sessionId, name) => {
+    const trimmed = name.trim();
+    const existing = get().sessionMeta[sessionId];
+    // No local metadata means the session is not loaded — a rename here would
+    // write to the server for something the panel cannot show.
+    if (!trimmed || !existing) return;
+    set((state) => ({
+      sessionMeta: { ...state.sessionMeta, [sessionId]: { ...existing, name: trimmed } },
+    }));
+    try {
+      await renameChatSession(sessionId, trimmed);
+    } catch {
+      /* ignore — the rename simply does not persist */
+    }
+  },
+
+  deleteSession: async (sessionId) => {
+    set((state) => {
+      const { [sessionId]: _removed, ...restSessions } = state.sessions;
+      const { [sessionId]: _removedMeta, ...restMeta } = state.sessionMeta;
+      return {
+        sessions: restSessions,
+        sessionMeta: restMeta,
+        currentSessionId: state.currentSessionId === sessionId ? null : state.currentSessionId,
+        pinnedSessionIds: state.pinnedSessionIds.filter((id) => id !== sessionId),
+      };
+    });
+    writeJsonStorage(STORAGE_KEYS.chat.pinnedSessions, get().pinnedSessionIds);
+    try {
+      await deleteChatSession(sessionId);
+    } catch {
+      /* ignore — the session is gone locally either way */
+    }
+  },
+
+  branchSession: async (sessionId, upToMessageId) => {
+    const source = get().sessions[sessionId];
+    if (!source || source.length === 0) return null;
+    // Copy up to (and including) the chosen message, or the whole conversation.
+    const cutIndex = upToMessageId ? source.findIndex((m) => m.id === upToMessageId) : source.length - 1;
+    const messages = cutIndex >= 0 ? source.slice(0, cutIndex + 1) : source;
+    // Give the copy its own message ids once, and persist exactly those.
+    const branchMessages = messages.map((message) => ({ ...message, id: crypto.randomUUID() }));
+
+    const branchId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const meta: ChatSession = {
+      id: branchId,
+      name: `Branch of ${sessionId.slice(0, 8)}`,
+      modelId: get().sessionMeta[sessionId]?.modelId ?? '',
+      pinnedMessageIds: [],
+      tags: [],
+      branchParentId: sessionId,
+      branchRootId: get().sessionMeta[sessionId]?.branchRootId ?? sessionId,
+      messageCount: branchMessages.length,
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((state) => ({
+      sessions: { ...state.sessions, [branchId]: branchMessages },
+      sessionMeta: { ...state.sessionMeta, [branchId]: meta },
+      currentSessionId: branchId,
+    }));
+    try {
+      await createChatSessionRecord({
+        id: branchId,
+        name: meta.name,
+        modelId: meta.modelId,
+        branchParentId: sessionId,
+        ...defined('branchRootId', meta.branchRootId),
+      });
+      for (const message of branchMessages) {
+        await saveChatMessage(branchId, message);
+      }
+    } catch {
+      /* ignore — branching failed; keep the local copy */
+    }
+    return branchId;
+  },
+
+  togglePinnedSession: (sessionId) => {
+    set((state) => ({
+      pinnedSessionIds: state.pinnedSessionIds.includes(sessionId)
+        ? state.pinnedSessionIds.filter((id) => id !== sessionId)
+        : [sessionId, ...state.pinnedSessionIds],
+    }));
+    writeJsonStorage(STORAGE_KEYS.chat.pinnedSessions, get().pinnedSessionIds);
+  },
 
   addMessage: async (sessionId, message, options) => {
     set((state) => ({

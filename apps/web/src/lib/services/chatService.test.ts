@@ -5,8 +5,10 @@ import {
   createChatSessionRecord,
   deleteChatFolder,
   deleteChatMessage,
+  deleteChatSession,
   fetchChatFolders,
   fetchChatSessionIds,
+  fetchChatSessions,
   fetchSessionMessages,
   openChatStream,
   renameChatSession,
@@ -14,6 +16,7 @@ import {
   searchChatMessages,
   summarizeChatSession,
   updateChatMessage,
+  updateChatSession,
   type ChatStreamCallbacks,
   type ChatStreamRequest,
 } from '@/lib/services/chatService';
@@ -266,6 +269,27 @@ describe('chatService REST helpers', () => {
     server.use(http.get('/api/chat/sessions', () => apiOk([{ id: 's1' }, { id: 's2' }])));
 
     await expect(fetchChatSessionIds()).resolves.toEqual(['s1', 's2']);
+  });
+
+  it('reads the full session records', async () => {
+    const sessions = [{ id: 's1', name: 'Qwythos tests', messageCount: 2 }];
+    server.use(http.get('/api/chat/sessions', () => apiOk(sessions)));
+
+    await expect(fetchChatSessions()).resolves.toEqual(sessions);
+  });
+
+  it('updates session metadata', async () => {
+    const captured = captureBody('put', '/api/chat/sessions/s1');
+
+    await updateChatSession('s1', { name: 'Renamed' });
+
+    expect(captured.value).toEqual({ name: 'Renamed' });
+  });
+
+  it('deletes a session', async () => {
+    server.use(http.delete('/api/chat/sessions/s1', () => apiOk(true)));
+
+    await expect(deleteChatSession('s1')).resolves.toBeUndefined();
   });
 
   it("reads a session's messages", async () => {

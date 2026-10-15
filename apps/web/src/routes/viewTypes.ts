@@ -39,7 +39,7 @@ export const VIEW_LABELS: Record<View, string> = {
   audio: 'Audio',
   video: 'Video',
   '3d': '3D Models',
-  text: 'Text',
+  text: 'Chat',
   agents: 'Agents',
   workflows: 'Workflows',
   skills: 'Skills',

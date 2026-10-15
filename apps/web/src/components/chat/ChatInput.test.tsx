@@ -80,6 +80,35 @@ describe('ChatInput', () => {
     expect(onChange).toHaveBeenCalledWith('hi');
   });
 
+  it('opens the mention list from the @ button', () => {
+    const onChange = vi.fn();
+    render(<ChatInput value="hey" onChange={onChange} onSubmit={() => {}} isGenerating={false} agents={AGENTS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mention an agent' }));
+
+    expect(onChange).toHaveBeenCalledWith('hey@');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+  });
+
+  it('renders the template button only when a handler is given', () => {
+    const { rerender } = render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
+    expect(screen.queryByRole('button', { name: /Template/ })).toBeNull();
+
+    const onOpenTemplates = vi.fn();
+    rerender(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        onOpenTemplates={onOpenTemplates}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Template/ }));
+
+    expect(onOpenTemplates).toHaveBeenCalledTimes(1);
+  });
+
   it('submits on Enter but not on Shift+Enter', () => {
     const onSubmit = vi.fn();
     render(<ChatInput value="hi" onChange={() => {}} onSubmit={onSubmit} isGenerating={false} />);

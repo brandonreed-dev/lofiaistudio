@@ -1,33 +1,69 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { MessageSquare, Upload } from 'lucide-react';
 import { useChatStore } from '@/stores/chatStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { MessageSquare } from 'lucide-react';
 import { ChatFolderManager } from '../ChatFolderManager';
-import { createChatSessionRecord, renameChatSession, saveChatMessage } from '@/lib/services/chatService';
 import { Input } from '@/components/ui/input';
+import { createChatSessionRecord } from '@/lib/services/chatService';
+import { sessionPreview, sessionTitle, sortSessionsByRecency } from '../chatSessionHelpers';
 
 interface TextHistoryTabProps {
-  /** Switches the panel to the chat tab (the only cross-component bit). */
+  /** Switches the panel back to the chat tab. */
   onOpenChat: () => void;
 }
 
 /**
- * History tab. Owns the rename/folder/branch UI state; everything else comes
- * from the stores. The only prop is the tab switch callback.
+ * History tab from the mock: a full-width page with Folders / Export / Import
+ * actions, a search box, and a grouped list whose rows rename, branch or resume
+ * on hover. Rename/branch/delete go through the store so the panel never talks
+ * to a service directly.
  */
 export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
   const sessions = useChatStore((s) => s.sessions);
+  const sessionMeta = useChatStore((s) => s.sessionMeta);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
   const hydrateFromServer = useChatStore((s) => s.hydrateFromServer);
+  const renameSession = useChatStore((s) => s.renameSession);
+  const deleteSession = useChatStore((s) => s.deleteSession);
+  const branchSession = useChatStore((s) => s.branchSession);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
+  const [query, setQuery] = useState('');
   const [showFolderManager, setShowFolderManager] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editSessionName, setEditSessionName] = useState('');
 
-  const sessionEntries = Object.entries(sessions);
-  const sessionCount = sessionEntries.length;
+  const allSessions = useMemo(() => sortSessionsByRecency(Object.values(sessionMeta)), [sessionMeta]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return allSessions;
+    return allSessions.filter((session) => {
+      const messages = sessions[session.id] ?? [];
+      const haystack = [session.id, session.name, ...messages.map((m) => m.content)].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [allSessions, query, sessions]);
+
+  const handleResume = useCallback(
+    (sessionId: string) => {
+      setCurrentSession(sessionId);
+      onOpenChat();
+    },
+    [setCurrentSession, onOpenChat],
+  );
+
+  const handleBranch = useCallback(
+    async (sessionId: string) => {
+      const branchId = await branchSession(sessionId);
+      if (branchId) {
+        pushToast('Branched into a new chat');
+        onOpenChat();
+      }
+    },
+    [branchSession, onOpenChat, pushToast],
+  );
 
   const handleStartRename = useCallback((sessionId: string, currentName: string) => {
     setEditingSessionId(sessionId);
@@ -36,84 +72,44 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
 
   const handleSaveRename = useCallback(
     async (sessionId: string) => {
-      if (!editSessionName.trim()) return;
-      try {
-        await renameChatSession(sessionId, editSessionName.trim());
-        setCurrentSession(sessionId);
-      } catch {
-        // ignore — the rename simply does not persist
-      }
+      await renameSession(sessionId, editSessionName);
       setEditingSessionId(null);
       setEditSessionName('');
     },
-    [editSessionName, setCurrentSession],
+    [editSessionName, renameSession],
   );
 
-  const handleBranchSession = useCallback(
+  const handleDelete = useCallback(
     async (sessionId: string) => {
-      const sessionMessages = sessions[sessionId] || [];
-      if (sessionMessages.length === 0) return;
-      const branchId = crypto.randomUUID();
-      const branchRoot = sessionId;
-      try {
-        await createChatSessionRecord({
-          id: branchId,
-          name: `Branch of ${sessionId.slice(0, 8)}`,
-          modelId: '',
-          branchParentId: sessionId,
-          branchRootId: branchRoot,
-        });
-        for (const m of sessionMessages) {
-          await saveChatMessage(branchId, {
-            ...m,
-            id: crypto.randomUUID(),
-            timestamp: m.timestamp instanceof Date ? m.timestamp : new Date(m.timestamp),
-          });
-        }
-      } catch {
-        // ignore — branching failed; keep the current session
-      }
-      setCurrentSession(branchId);
-      onOpenChat();
+      await deleteSession(sessionId);
+      pushToast('Session deleted');
     },
-    [sessions, setCurrentSession, onOpenChat],
-  );
-
-  const handleSelectSession = useCallback(
-    (sessionId: string) => {
-      setCurrentSession(sessionId);
-      onOpenChat();
-    },
-    [setCurrentSession, onOpenChat],
+    [deleteSession, pushToast],
   );
 
   const handleExportJson = useCallback(() => {
-    const blob = new Blob([JSON.stringify({ sessions }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ sessions: allSessions }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `conversations-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [sessions]);
+  }, [allSessions]);
 
   const handleImportJson = useCallback(
     async (file: File) => {
-      const text = await file.text();
       try {
-        const data = JSON.parse(text);
-        if (data.sessions && Array.isArray(data.sessions)) {
-          for (const s of data.sessions) {
-            await createChatSessionRecord({
-              id: s.id,
-              name: s.name,
-              modelId: s.modelId,
-              createdAt: s.createdAt,
-              updatedAt: s.updatedAt,
-            });
-          }
-          await hydrateFromServer();
+        const data = JSON.parse(await file.text()) as { sessions?: Array<Record<string, unknown>> };
+        if (!data.sessions || !Array.isArray(data.sessions)) throw new Error('bad shape');
+        for (const session of data.sessions) {
+          await createChatSessionRecord({
+            id: String(session.id),
+            name: String(session.name ?? 'Imported chat'),
+            modelId: String(session.modelId ?? ''),
+          });
         }
+        await hydrateFromServer();
       } catch {
         pushToast('Invalid JSON file');
       }
@@ -121,31 +117,27 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
     [hydrateFromServer, pushToast],
   );
 
-  const refreshHistory = useCallback(() => {
-    void hydrateFromServer();
-  }, [hydrateFromServer]);
-
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-          <MessageSquare size={14} />
-          Chat History
-        </div>
-        <div className="flex items-center gap-1.5">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-[980px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-[22px] font-bold tracking-[-0.015em]">History</h2>
           <button
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-            onClick={() => setShowFolderManager((prev: boolean) => !prev)}
+            type="button"
+            onClick={() => setShowFolderManager((prev) => !prev)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           >
-            {showFolderManager ? 'Hide Folders' : 'Folders'}
+            {showFolderManager ? 'Hide folders' : 'Folders'}
           </button>
           <button
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+            type="button"
             onClick={handleExportJson}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           >
             Export JSON
           </button>
-          <label className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors cursor-pointer">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]">
+            <Upload size={13} />
             Import JSON
             <input
               type="file"
@@ -158,112 +150,121 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
               }}
             />
           </label>
-          <span className="text-xs text-[var(--text-2)]">
-            {sessionCount} session{sessionCount !== 1 ? 's' : ''}
-          </span>
         </div>
-      </div>
-      {showFolderManager && (
-        <ChatFolderManager
-          isOpen={showFolderManager}
-          onClose={() => setShowFolderManager(false)}
-          onRefresh={refreshHistory}
-        />
-      )}{' '}
-      <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
-        {sessionEntries.length === 0 && (
-          <div className="p-8 text-center text-[var(--text-2)]">No chat sessions yet. Start a new chat to begin.</div>
-        )}
-        {sessionEntries.map(([sessionId, sessionMessages]: [string, { content: string; timestamp: unknown }[]]) => {
-          const firstMsg = sessionMessages[0];
-          const preview = firstMsg
-            ? firstMsg.content.slice(0, 80) + (firstMsg.content.length > 80 ? '...' : '')
-            : 'Empty session';
-          const msgCount = sessionMessages.length;
-          const isCurrent = sessionId === currentSessionId;
-          const lastMsg = sessionMessages[sessionMessages.length - 1];
-          const lastTime = lastMsg?.timestamp;
-          const timeStr = lastTime ? new Date(String(lastTime)).toLocaleDateString() : '';
-          const isEditing = editingSessionId === sessionId;
+        <p className="mb-3 mt-0.5 text-[13.5px] text-[var(--text-2)]">
+          {allSessions.length} session{allSessions.length !== 1 ? 's' : ''} · search across every conversation, all
+          stored locally
+        </p>
 
-          return (
-            <div
-              className={`flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0${isCurrent ? ' bg-[var(--bg-2)]' : ''}`}
-              key={sessionId}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)]">
-                <MessageSquare size={14} />
-              </div>
-              <div className="min-w-0 flex-1">
-                {isEditing ? (
-                  <div className="flex w-full items-center gap-1">
-                    <Input
-                      className="flex-1 px-1.5 py-[3px] text-xs"
-                      value={editSessionName}
-                      onChange={(e) => setEditSessionName(e.target.value)}
-                      onBlur={() => handleSaveRename(sessionId)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveRename(sessionId);
-                        if (e.key === 'Escape') {
-                          setEditingSessionId(null);
-                          setEditSessionName('');
-                        }
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="flex w-full cursor-pointer flex-col items-start text-left"
-                    onClick={() => handleSelectSession(sessionId)}
-                  >
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      {sessionId.slice(0, 8)}
-                      {isCurrent && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)] ml-1.5">
-                          current
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {msgCount} message{msgCount !== 1 ? 's' : ''}
-                      {timeStr && <span> · {timeStr}</span>}
-                      {preview && <span> · {preview}</span>}
-                    </div>
-                  </button>
-                )}
-              </div>
-              {!isEditing && (
-                <div className="flex items-center gap-1">
-                  <button
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                    onClick={() => handleStartRename(sessionId, sessionId.slice(0, 8))}
-                    title="Rename"
-                  >
-                    Rename
-                  </button>
-                  {msgCount > 0 && (
-                    <button
-                      className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                      onClick={() => handleBranchSession(sessionId)}
-                      title="Branch conversation"
-                    >
-                      Branch
-                    </button>
-                  )}
-                  <button
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                    onClick={() => handleSelectSession(sessionId)}
-                  >
-                    <MessageSquare size={12} />
-                    Resume
-                  </button>
-                </div>
-              )}
+        <div className="mb-3.5">
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search history…"
+            aria-label="Search history"
+          />
+        </div>
+
+        {showFolderManager && (
+          <ChatFolderManager
+            isOpen={showFolderManager}
+            onClose={() => setShowFolderManager(false)}
+            onRefresh={() => void hydrateFromServer()}
+          />
+        )}
+
+        <div
+          className="overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]"
+          data-testid="history-list"
+        >
+          {visible.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[var(--text-2)]">
+              {allSessions.length === 0 ? 'No chat sessions yet. Start a new chat to begin.' : 'No matches.'}
             </div>
-          );
-        })}
+          ) : (
+            visible.map((session) => {
+              const messages = sessions[session.id] ?? [];
+              const isCurrent = session.id === currentSessionId;
+              const isEditing = editingSessionId === session.id;
+              return (
+                <div
+                  key={session.id}
+                  className={`group flex items-center gap-3 border-b border-[var(--border-c)] px-3.5 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]${
+                    isCurrent ? ' bg-[var(--bg-2)]' : ''
+                  }`}
+                >
+                  <MessageSquare size={16} className="shrink-0 text-[var(--text-3)]" />
+                  <div className="min-w-0 flex-1">
+                    {isEditing ? (
+                      <Input
+                        className="w-full"
+                        value={editSessionName}
+                        onChange={(e) => setEditSessionName(e.target.value)}
+                        onBlur={() => void handleSaveRename(session.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') void handleSaveRename(session.id);
+                          if (e.key === 'Escape') {
+                            setEditingSessionId(null);
+                            setEditSessionName('');
+                          }
+                        }}
+                        aria-label="Session name"
+                        autoFocus
+                      />
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                          <span className="truncate">{sessionTitle(session, messages)}</span>
+                          {isCurrent && (
+                            <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-2 py-px text-[11px] font-semibold text-[var(--accent)]">
+                              current
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 truncate text-xs text-[var(--text-3)]">
+                          {session.id.slice(0, 8)} · {messages.length} message{messages.length === 1 ? '' : 's'} ·{' '}
+                          {sessionPreview(session, messages)}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  {!isEditing && (
+                    <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => handleStartRename(session.id, session.name)}
+                        className="inline-flex h-7 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleBranch(session.id)}
+                        className="inline-flex h-7 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                      >
+                        Branch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(session.id)}
+                        className="inline-flex h-7 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResume(session.id)}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white transition-colors hover:bg-[#8c6cff]"
+                      >
+                        Resume
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );

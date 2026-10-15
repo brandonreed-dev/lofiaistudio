@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Square, Upload } from 'lucide-react';
+import { AtSign, FileText, Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
@@ -20,6 +20,8 @@ interface ChatInputProps {
   placeholder?: string;
   agents?: Agent[];
   onAgentMention?: (agent: Agent) => void;
+  /** Opens the template picker (the composer's Template button). */
+  onOpenTemplates?: () => void;
   sttModelId?: string | null;
 }
 
@@ -42,6 +44,7 @@ export function ChatInput({
   placeholder = 'Type a message...',
   agents = [],
   onAgentMention,
+  onOpenTemplates,
   sttModelId,
 }: ChatInputProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -185,6 +188,16 @@ export function ChatInput({
     [value, onChange, onVoiceTranscription],
   );
 
+  // The composer's "@" button opens the mention list by appending a trigger;
+  // typing "@" directly does the same thing.
+  const insertMention = useCallback(() => {
+    onChange(value + '@');
+    setShowMentions(true);
+    setMentionQuery('');
+    setMentionIndex(0);
+    inputRef.current?.focus();
+  }, [value, onChange]);
+
   // The mention/command popovers are listboxes owned by the textarea: focus stays
   // in the textarea and the arrow keys move `aria-activedescendant` over the rows.
   const filteredAgents = filterAgents(agents, mentionQuery);
@@ -300,9 +313,32 @@ export function ChatInput({
             <Upload size={12} />
             Attach
           </button>
+          {agents.length > 0 && (
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={insertMention}
+              disabled={disabled}
+              title="Mention an agent"
+            >
+              <AtSign size={12} />
+            </button>
+          )}
+          {onOpenTemplates && (
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={onOpenTemplates}
+              disabled={disabled}
+              title="Insert a template"
+            >
+              <FileText size={12} />
+              Template
+            </button>
+          )}
           {agents.length > 0 && <span className="text-[11px] text-[var(--text-3)]">@mention an agent to invoke</span>}
         </div>
-        <span className="text-[11px] text-[var(--text-3)]">Enter to send &middot; Shift+Enter for newline</span>
+        <span className="text-[11px] text-[var(--text-3)]">
+          Enter to send &middot; Shift+Enter for newline &middot; Runs 100% on this machine
+        </span>
       </div>
 
       <input

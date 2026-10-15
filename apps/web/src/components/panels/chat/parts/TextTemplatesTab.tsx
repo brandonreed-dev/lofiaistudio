@@ -1,8 +1,10 @@
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useChatStore } from '@/stores/chatStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { EmptyState } from '@/components/ui/feedback';
-import { FileText, Trash2 } from 'lucide-react';
 import type { TextTemplate } from '../types';
+import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
 
 interface TextTemplatesTabProps {
   /** Panel root: jump back to the chat after loading a template. */
@@ -14,9 +16,7 @@ function describe(template: TextTemplate): string {
   const parts: string[] = [];
   if (template.provider) parts.push(template.provider);
   if (template.model) parts.push(template.model);
-  if (template.parameters.temperature !== undefined) {
-    parts.push(`temp ${template.parameters.temperature}`);
-  }
+  if (template.parameters.temperature !== undefined) parts.push(`temp ${template.parameters.temperature}`);
   if (template.memory.enabled) parts.push(`memory:${template.memory.mode}`);
   return parts.join(' · ') || 'Default settings';
 }
@@ -31,6 +31,7 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
   const applyTemplate = useChatStore((s) => s.applyTemplate);
   const deleteTemplate = useChatStore((s) => s.deleteTemplate);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const [showSave, setShowSave] = useState(false);
 
   const handleApply = (template: TextTemplate) => {
     applyTemplate(template);
@@ -39,61 +40,52 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-          <FileText size={14} />
-          Templates
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-[980px]">
+        <div className="flex items-center gap-2">
+          <h2 className="mr-auto text-[22px] font-bold tracking-[-0.015em]">Templates</h2>
+          <button
+            type="button"
+            onClick={() => setShowSave(true)}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          >
+            <Plus size={14} />
+            New from current setup
+          </button>
         </div>
-        <span className="text-xs text-[var(--text-2)]">
-          {templates.length} template{templates.length !== 1 ? 's' : ''}
-        </span>
-      </div>
-      <div className="p-4">
-        <p className="mb-2.5 text-[11px] text-[var(--text-3)]">
-          Save your current provider, model, parameters, system prompt, voice models, summary format, and memory
-          settings from Parameters → Save Template.
+        <p className="mb-4 mt-0.5 text-[13.5px] text-[var(--text-2)]">
+          Reusable bundles of provider, model, parameters, system prompt, voice, summary format and memory.
         </p>
+
         {templates.length === 0 ? (
           <EmptyState
             title="No saved templates"
-            subtitle="Configure the Parameters panel, then click “Save Template” to capture this setup for reuse."
+            subtitle="Configure the Parameters drawer, then click “New from current setup” to capture this setup for reuse."
           />
         ) : (
-          <div className="flex flex-col">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
             {templates.map((template) => (
               <div
                 key={template.id}
-                className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
+                className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5"
+                data-testid="template-card"
               >
-                {/*
-                  The row holds two actions, so it is not itself a button — a
-                  button may not contain another. The primary action (apply)
-                  wraps the content and the delete control sits beside it, which
-                  also removes the need for `stopPropagation`.
-                */}
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                  onClick={() => handleApply(template)}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">{template.name}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {describe(template)}
-                    </div>
-                    {template.description && (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
-                        {template.description}
-                      </div>
-                    )}
-                  </div>
-                </button>
-                <div className="flex items-center gap-1">
+                <b className="text-[13.5px] font-semibold">{template.name}</b>
+                <div className="mb-3 mt-1 truncate text-xs text-[var(--text-3)]">{describe(template)}</div>
+                <div className="flex items-center gap-2">
                   <button
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                    title="Delete this template"
+                    type="button"
+                    onClick={() => handleApply(template)}
+                    className="inline-flex h-7 cursor-pointer items-center rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#8c6cff]"
+                  >
+                    Use
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => deleteTemplate(template.id)}
+                    aria-label={`Delete ${template.name}`}
+                    title="Delete this template"
+                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)]"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -103,6 +95,8 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
           </div>
         )}
       </div>
+
+      <TextTemplateSaveDialog open={showSave} onClose={() => setShowSave(false)} />
     </div>
   );
 }

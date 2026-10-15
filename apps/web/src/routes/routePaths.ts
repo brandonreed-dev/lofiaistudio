@@ -22,7 +22,7 @@ export interface AppRouteDef {
 
 export const APP_ROUTES: AppRouteDef[] = [
   { path: 'dashboard', view: 'dashboard', subtitle: 'Your workspace at a glance' },
-  { path: 'text', view: 'text', subtitle: 'Chat and text generation' },
+  { path: 'text', view: 'text', subtitle: 'Chat, agents and multi-agent group conversations' },
   { path: 'image', view: 'image', subtitle: 'Image generation and editing' },
   { path: 'audio', view: 'audio', subtitle: 'Audio generation and transcription' },
   { path: 'video', view: 'video', subtitle: 'Video generation' },

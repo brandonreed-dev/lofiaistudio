@@ -261,25 +261,21 @@ export function GroupChatPanel() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-7 pb-12 pt-6">
-      {/* Header */}
-      <div className="mb-[22px] flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Group Chat</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
-            Multi-agent group conversations. Add agents to a room and they'll coordinate and share context.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            onClick={() => setShowCreate(true)}
-            disabled={agents.length === 0}
-          >
-            <Plus />
-            New Room
-          </button>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Toolbar: the panel header owns the page title, so this is just the
+          room action for the group view. */}
+      <div className="mb-3 flex items-center gap-2">
+        <p className="mr-auto text-[13px] text-[var(--text-2)]">
+          Multi-agent group conversations — add agents to a room and they coordinate and share context.
+        </p>
+        <button
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={() => setShowCreate(true)}
+          disabled={agents.length === 0}
+        >
+          <Plus />
+          New Room
+        </button>
       </div>
 
       {/* Room Selector / Chat Area */}

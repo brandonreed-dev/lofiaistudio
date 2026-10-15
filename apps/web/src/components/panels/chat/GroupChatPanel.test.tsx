@@ -210,10 +210,12 @@ describe('GroupChatPanel', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'user-1' });
   });
 
-  it('renders the panel heading', () => {
+  it('renders the room action and the group-chat hint', () => {
     render(<GroupChatPanel />);
 
-    expect(screen.getByRole('heading', { name: 'Group Chat' })).toBeTruthy();
+    // The panel header owns the page title now, so the group view shows the
+    // room action plus its own hint line instead of a second <h1>.
+    expect(screen.getByRole('button', { name: /New Room/ })).toBeTruthy();
     expect(screen.getByText(/Multi-agent group conversations/)).toBeTruthy();
   });
 

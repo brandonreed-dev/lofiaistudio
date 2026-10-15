@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Copy, Download, Edit2, Check, X, Reply, Code2 } from 'lucide-react';
+import { Copy, Download, Edit2, Check, X, Reply, Code2, RefreshCw, GitBranch } from 'lucide-react';
 import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceOutput } from './VoiceOutput';
@@ -19,6 +19,10 @@ interface ChatMessageProps {
   onEdit?: (messageId: string, newContent: string) => void;
   onDelete?: (messageId: string) => void;
   onReact?: (messageId: string, emoji: string) => void;
+  /** Re-run generation from this message (drops everything after it). */
+  onRetry?: (messageId: string) => void;
+  /** Fork the conversation from this message into a new chat. */
+  onBranch?: (messageId: string) => void;
   isLast?: boolean;
   ttsModelId?: string | null;
 }
@@ -31,6 +35,8 @@ export function ChatMessage({
   onEdit,
   onDelete,
   onReact,
+  onRetry,
+  onBranch,
   isLast,
   ttsModelId,
 }: ChatMessageProps) {
@@ -173,6 +179,24 @@ export function ChatMessage({
               >
                 <Copy size={10} />
               </button>
+              {onRetry && (
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Retry"
+                  onClick={() => onRetry(message.id)}
+                >
+                  <RefreshCw size={10} />
+                </button>
+              )}
+              {onBranch && (
+                <button
+                  className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+                  title="Branch"
+                  onClick={() => onBranch(message.id)}
+                >
+                  <GitBranch size={10} />
+                </button>
+              )}
               {!isUser && extractCodeBlocks(message.content).length > 0 && (
                 <button
                   className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"

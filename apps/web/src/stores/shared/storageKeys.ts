@@ -53,5 +53,11 @@ export const STORAGE_KEYS = {
     selectedModel: 'localai-chat-model',
     /** User-saved chat parameter templates. */
     templates: 'localai-chat-templates',
+    /** Session ids the user pinned to the top of the chat sidebar. */
+    pinnedSessions: 'localai-chat-pinnedSessions',
+  },
+  channels: {
+    /** Locally-configured chat channels (platform relays are not enabled yet). */
+    list: 'localai-channels',
   },
 } as const;

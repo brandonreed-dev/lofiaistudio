@@ -1,0 +1,89 @@
+import { Download, FileText, MessageSquare, Plus, Radio, Search, Users } from 'lucide-react';
+import { SubTab } from '@/components/ui/field';
+import { useChatStore } from '@/stores/chatStore';
+import { useChannelsStore } from '@/stores/channelsStore';
+import type { ChatPanelTab } from '../types';
+
+interface ChatHeaderProps {
+  tab: ChatPanelTab;
+  onTab: (tab: ChatPanelTab) => void;
+  onNewChat: () => void;
+  onSearch: () => void;
+  onExport: () => void;
+  /** Export is only offered once the open session has messages. */
+  canExport: boolean;
+}
+
+/**
+ * The panel's top bar: the title, the segmented tab strip with live counts, and
+ * the search / export / new-chat actions. Reads the counts from the stores so
+ * the root stays a thin orchestrator.
+ */
+export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExport }: ChatHeaderProps) {
+  const sessionCount = useChatStore((s) => Object.keys(s.sessions).length);
+  const templateCount = useChatStore((s) => s.templates.length);
+  const channelCount = useChannelsStore((s) => s.channels.length);
+
+  const onChatTab = tab === 'chat';
+
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h1 className="text-[18px] font-bold tracking-[-0.015em]">Chat</h1>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {onChatTab && (
+            <button
+              type="button"
+              onClick={onSearch}
+              title="Search conversations (Cmd+K)"
+              aria-label="Search conversations"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+            >
+              <Search size={14} />
+            </button>
+          )}
+          {onChatTab && canExport && (
+            <button
+              type="button"
+              onClick={onExport}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+            >
+              <Download size={14} />
+              Export
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onNewChat}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          >
+            <Plus size={14} />
+            New chat
+          </button>
+        </div>
+      </div>
+
+      <div className="mb-4 flex gap-0.5 border-b border-[var(--border-c)]">
+        <SubTab active={tab === 'chat'} onClick={() => onTab('chat')}>
+          <MessageSquare size={13} />
+          Chat
+        </SubTab>
+        <SubTab active={tab === 'group'} onClick={() => onTab('group')}>
+          <Users size={13} />
+          Group
+        </SubTab>
+        <SubTab active={tab === 'history'} onClick={() => onTab('history')}>
+          History <span className="text-[11px] text-[var(--text-3)]">{sessionCount}</span>
+        </SubTab>
+        <SubTab active={tab === 'templates'} onClick={() => onTab('templates')}>
+          <FileText size={13} />
+          Templates <span className="text-[11px] text-[var(--text-3)]">{templateCount}</span>
+        </SubTab>
+        <SubTab active={tab === 'channels'} onClick={() => onTab('channels')}>
+          <Radio size={13} />
+          Channels <span className="text-[11px] text-[var(--text-3)]">{channelCount}</span>
+        </SubTab>
+      </div>
+    </>
+  );
+}
