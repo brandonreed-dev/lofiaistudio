@@ -64,4 +64,8 @@ export const STORAGE_KEYS = {
     /** The tab the Workflows panel last showed, and the workflow it was editing. */
     view: 'localai-workflows-view',
   },
+  projects: {
+    /** The gallery layout the Projects panel last showed (grid or list). */
+    view: 'localai-projects-view',
+  },
 } as const;

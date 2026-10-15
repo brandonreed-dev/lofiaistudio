@@ -193,6 +193,67 @@ Three decisions worth remembering:
   "Test step" is absent because the runner has no single-node endpoint — the
   inspector's button reads "Execute workflow" and says why in its tooltip.
 
+## Worked example: the Projects panel
+
+The Projects panel was redesigned into the gallery + editor layout from
+`docs/LoFi AI Studio · Projects redesign.html`. The pattern is unchanged:
+
+```
+panels/projects/
+  ProjectsPanel.tsx          # thin gallery root: filters, cards, bulk actions
+  ProjectEditorPage.tsx      # thin editor root + its view (ReactFlowProvider)
+  types.ts                   # ProjectGalleryView, ProjectStatusFilter, ProjectEnvFilter, EditorEnvFilter, EditorSelection
+  projectCatalog.ts          # pure: node type → category, colour, label; palette entries; REFERENCE_PROJECT_ID
+  projectNodeCard.tsx        # ReactFlow half: icons + the node card
+  projectGraphHelpers.ts     # pure: flow conversions, nodeEnvironment, card stats, preview, filters
+  projectEditorHelpers.ts    # pure: dirty tracking + the export payload
+  hooks/
+    useProjectEditor.ts      # graph, selection, dirty, save, export (ReactFlow-owned state)
+    useProjectEditorHotkeys.ts # f fit · Tab add · Del · Cmd+S · Esc
+  parts/
+    ProjectGalleryHeader.tsx # PageHeader + grid|list toggle + New project
+    ProjectFilterBar.tsx     # status chips with real counts · search · environment select
+    ProjectCard.tsx          # preview, hover checkbox, badges, chips, footer actions
+    ProjectPreview.tsx       # the thumbnail, from projectPreviewLayout()
+    ProjectStatusBadge.tsx   # the status pill (card + editor toolbar)
+    ProjectBulkBar.tsx       # Archive / Export / Delete / Clear
+    editor/
+      ProjectEditorToolbar.tsx   # ← Projects · name · status · ● Unsaved · env seg · health · Save
+      ProjectCanvas.tsx          # ReactFlow + the mock's floaters + the picker anchor
+      ProjectResourcePicker.tsx  # searchable picker (replaces the old drag palette column)
+      ProjectInspectorPanel.tsx  # overlay: name, environment, notes, connections + NodeConfigEditor
+      EditorHealthPopover.tsx    # runtime status rows, from the shared runtimes query
+```
+
+Four decisions worth remembering:
+
+- **The editor stayed a route, not a tab.** `/projects` is the gallery and
+  `/projects/:projectId` is the editor, so "Open editor" and "← Projects" are
+  navigations. That is the repo's "the URL is the source of truth for navigation"
+  rule (see `routes/routePaths.ts`), and it keeps deep links, refresh and
+  back/forward working — which the Workflows panel does not need because its
+  editor was never a route. Nothing in `router.tsx` changed.
+- **The gallery's view state is a small store, the graph is a hook.**
+  `projectsStore` keeps only what crosses component boundaries — the persisted
+  grid/list layout, the two filters, the search text and the selection — so the
+  header, the filter bar, the cards and the bulk bar subscribe directly.
+  `useProjectEditor` owns nodes/edges/selection, which is ReactFlow's own
+  imperative state, exactly as `useWorkflowEditor` does.
+- **Environment membership is derived, never stored twice.** `ProjectNode` has no
+  `env` field: a node belongs to an environment when it *is* an
+  `environment.*` node or when its `parentId` points at one.
+  `nodeEnvironment()`/`environmentNodeId()` are the single rule, shared by the
+  connection guard, the filter's dimming and the inspector's select — which is why
+  the inspector moves a node by setting its parent, and disables an environment the
+  graph has no node for instead of writing a field nothing reads.
+- **The panel does not invent data.** The thumbnail is drawn from the project's own
+  nodes and edges (the mock synthesises a graph from the node count, which would
+  show a full canvas for a project whose nodes are all stacked at the origin); the
+  filter chips show the real collection counts; the health button shows the real
+  `connected/total` from `/api/runtimes` (via `useRuntimes`, replacing the old
+  hand-rolled `setInterval` cache in `SystemHealthPanel`); and "Reference" is one
+  named constant rather than a literal repeated at each call site.
+
 ## Verification pass: the Chat and Inbox redesigns
 
 Both were checked against their mocks element by element. They match, with three
@@ -210,6 +271,28 @@ deliberate deviations worth keeping:
 while the app's `VIEW_LABELS.text` read `Chat`; the two now agree. The shared
 keyboard predicate moved to `lib/keyboard.ts` (re-exported by `inboxHelpers`) so
 the Workflows editor does not import an Inbox module.
+
+## Verification pass: the Projects redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the data does not support:
+
+- **The environment filter offers `local` / `staging` / `production`**, not the
+  mock's `dev` / `staging` / `prod`: those are the values `Project.environment`
+  actually holds. The *node* environment filter in the editor does use
+  `dev` / `staging` / `prod`, because that is what `environment.*` node types are
+  called.
+- **Card counts are real** — the mock's `13 nodes · 2 envs · 0 members` were
+  literals; here they come from `projectCardStats`.
+- **Create goes through the shared drawer**, not the mock's inline modal, the same
+  affordance every other panel uses for "New …". The mock's "Start from: Reference
+  project" is not carried over yet: it needs either a template endpoint or a
+  client-side copy of the reference project's graph, and it would touch the shared
+  `QuickDrawer`.
+- **Bulk Delete is kept** (behind `useAppDialog`'s confirm) alongside the mock's
+  Archive / Export / Clear, rather than dropping capability the old panel had.
+- **The picker lists what the catalogue defines** — the mock's emoji per category
+  are Lucide icons here, matching the node card.
 
 ## Hotkey/Escape ownership
 
