@@ -11,6 +11,7 @@ import { createResponsesRouter } from './responses.js';
 import { createActivityRouter } from './activity.js';
 import { createDashboardRouter } from './dashboard.js';
 import { createInboxRouter } from './inbox.js';
+import { createChannelsRouter } from './channels.js';
 import { createSettingsRouter } from './settings.js';
 import { createAgentsRouter } from './agents.js';
 import { createSkillsRouter } from './skills.js';
@@ -78,6 +79,7 @@ export function registerApiRoutes(
 
   // ── Inbox & settings ────────────────────────────────────────────────
   router.use('/inbox', createInboxRouter());
+  router.use('/channels', createChannelsRouter());
   router.use('/settings', createSettingsRouter());
 
   // ── Legacy top-level STT/TTS (backward-compatible) ──────────────────

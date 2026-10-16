@@ -11,8 +11,8 @@ const { chat, channels } = vi.hoisted(() => ({
 vi.mock('@/stores/chatStore', () => ({
   useChatStore: (selector: (state: typeof chat) => unknown) => selector(chat),
 }));
-vi.mock('@/stores/channelsStore', () => ({
-  useChannelsStore: (selector: (state: typeof channels) => unknown) => selector(channels),
+vi.mock('@/lib/queries/channels', () => ({
+  useChannels: () => ({ data: channels.channels }),
 }));
 
 function renderHeader(overrides: Partial<Parameters<typeof ChatHeader>[0]> = {}) {

@@ -7,6 +7,9 @@ import type {
   ChatFolder,
   ChatMessage,
   ChatSession,
+  Channel,
+  ChannelApproval,
+  ChannelMessage,
   CloudProviderConfig,
   EmailAccountConfig,
   Integration,
@@ -87,6 +90,15 @@ export const inboxMessageRepository = collectionRepository<InboxMessage>('inboxM
 export const scheduledEmailRepository = collectionRepository<ScheduledEmail>('scheduledEmails');
 /** Writing-style rows: loose objects, no id (see `EmailAIService`). */
 export const emailTagRepository = collectionRepository<Record<string, unknown>>('emailTags');
+
+// ── Channels ──
+
+/** Configured chat channels (one bot connection each). */
+export const channelRepository = collectionRepository<Channel>('channels');
+/** Channel transcripts; also the agent's rolling memory per channel. */
+export const channelMessageRepository = collectionRepository<ChannelMessage>('channelMessages');
+/** Drafted replies held for approval (`behavior: 'approval'`). */
+export const channelApprovalRepository = collectionRepository<ChannelApproval>('channelApprovals');
 
 // ── Accounts ──
 

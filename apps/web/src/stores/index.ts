@@ -9,8 +9,6 @@ export { useModelStore, repoFilesKey } from './modelStore';
 
 export { useChatStore } from './chatStore';
 
-export { useChannelsStore } from './channelsStore';
-
 export { useGroupChatStore } from './groupChatStore';
 
 export { useSettingsStore } from './settingsStore';

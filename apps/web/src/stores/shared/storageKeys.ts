@@ -56,10 +56,6 @@ export const STORAGE_KEYS = {
     /** Session ids the user pinned to the top of the chat sidebar. */
     pinnedSessions: 'localai-chat-pinnedSessions',
   },
-  channels: {
-    /** Locally-configured chat channels (platform relays are not enabled yet). */
-    list: 'localai-channels',
-  },
   workflows: {
     /** The tab the Workflows panel last showed, and the workflow it was editing. */
     view: 'localai-workflows-view',

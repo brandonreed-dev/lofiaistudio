@@ -17,6 +17,7 @@ export * from './settings.js';
 export * from './api.js';
 export * from './integrations.js';
 export * from './inbox.js';
+export * from './channels.js';
 export * from './users.js';
 export * from './organizations.js';
 export * from './auth.js';

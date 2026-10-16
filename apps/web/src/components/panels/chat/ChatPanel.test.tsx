@@ -22,8 +22,9 @@ const { chat, channels } = vi.hoisted(() => ({
 vi.mock('@/stores/chatStore', () => ({
   useChatStore: (selector: (state: typeof chat) => unknown) => selector(chat),
 }));
-vi.mock('@/stores/channelsStore', () => ({
-  useChannelsStore: (selector: (state: typeof channels) => unknown) => selector(channels),
+// The header reads the channel count from the query cache.
+vi.mock('@/lib/queries/channels', () => ({
+  useChannels: () => ({ data: channels.channels, isLoading: false }),
 }));
 
 // The tab bodies have their own suites, so they are stubbed here to keep this

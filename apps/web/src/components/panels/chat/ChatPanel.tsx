@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useChatStore } from '@/stores/chatStore';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { ChatPanelTab } from './types';
 import { ChatHeader } from './parts/ChatHeader';
 import { ChatParamsDrawer } from './parts/ChatParamsDrawer';
@@ -33,6 +34,7 @@ export function ChatPanel() {
   const contextDocs = useChatStore((s) => s.contextDocs);
   const serverLoaded = useChatStore((s) => s.serverLoaded);
   const hydrateFromServer = useChatStore((s) => s.hydrateFromServer);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const messages = useMemo(
     () => (currentSessionId ? sessions[currentSessionId] || [] : []),
@@ -121,7 +123,7 @@ export function ChatPanel() {
         {tab === 'group' && <GroupChatPanel />}
         {tab === 'history' && <TextHistoryTab onOpenChat={openChat} />}
         {tab === 'templates' && <TextTemplatesTab onOpenChat={openChat} />}
-        {tab === 'channels' && <ChannelsTab />}
+        {tab === 'channels' && <ChannelsTab onFeedback={pushToast} />}
         {showParams && tab === 'chat' && <ChatParamsDrawer onClose={() => setShowParams(false)} />}
       </div>
 

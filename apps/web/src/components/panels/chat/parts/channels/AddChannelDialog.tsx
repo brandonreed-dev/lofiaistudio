@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import type { ChannelTestResult } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
-import { CHANNEL_PLATFORMS, verifyChannelToken } from '@/lib/services/channelsService';
+import { useCreateChannel, useTestDraftToken } from '@/lib/queries/channels';
+import { CHANNEL_PLATFORM_META, isPlatformImplemented } from '@/lib/services/channelsService';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
-import { useChannelsStore } from '@/stores/channelsStore';
 import type { ChannelBehavior, ChannelPlatform } from '../../types';
 
 const BEHAVIORS: { value: ChannelBehavior; label: string }[] = [
@@ -17,35 +19,53 @@ interface AddChannelDialogProps {
   /** Platform preselected by the tile that opened the dialog. */
   initialPlatform: ChannelPlatform;
   onClose: () => void;
-  /** Reports the honest connection result (relays are deferred). */
+  /** Reports the outcome once the channel is saved. */
   onConnected: (message: string) => void;
 }
 
 /**
- * "Add channel" dialog. The token is stored locally with the channel; the
- * platform relay is deferred, so `verifyChannelToken` returns the reason the UI
- * reports instead of a fake success.
+ * "Add channel" dialog.
+ *
+ * The token is verified **before** anything is saved, so a typo never leaves a
+ * half-configured channel behind. Saving enables the channel, which starts the
+ * relay: the bot then picks the chat up from the first message it receives, so
+ * there is no separate wiring step.
  */
 export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddChannelDialogProps) {
-  const addChannel = useChannelsStore((s) => s.addChannel);
+  const createChannel = useCreateChannel();
+  const testToken = useTestDraftToken();
   const { data: agents = [] } = useCollection('agents');
+
   const [platform, setPlatform] = useState<ChannelPlatform>(initialPlatform);
-  const [token, setToken] = useState('');
+  const [botToken, setBotToken] = useState('');
   const [name, setName] = useState('');
   const [agentId, setAgentId] = useState(agents[0]?.id ?? '');
   const [behavior, setBehavior] = useState<ChannelBehavior>('approval');
+  const [result, setResult] = useState<ChannelTestResult | null>(null);
 
-  const connect = async () => {
-    const result = await verifyChannelToken(platform, token);
-    addChannel({
-      platform,
-      name,
-      workspace: token.trim() ? 'Token saved locally' : 'New connection',
-      agentIds: agentId ? [agentId] : [],
-      behavior,
-    });
-    onConnected(result.reason);
-    onClose();
+  const implemented = isPlatformImplemented(platform);
+  // A verified token is the gate: editing it again requires a fresh test.
+  const verified = result?.success === true;
+  const canSave = verified && Boolean(name.trim()) && !createChannel.isPending;
+
+  const onTokenChange = (value: string) => {
+    setBotToken(value);
+    setResult(null);
+  };
+
+  const runTest = () => {
+    testToken.mutate(botToken, { onSuccess: (outcome) => setResult(outcome) });
+  };
+
+  const save = () => {
+    createChannel.mutate(
+      { platform, name: name.trim(), botToken, agentIds: agentId ? [agentId] : [], behavior, enabled: true },
+      {
+        onSuccess: (channel) =>
+          onConnected(`${channel.name} saved. Message your bot in Telegram — it will pick up the chat and reply.`),
+        onError: () => onConnected('Could not save the channel.'),
+      },
+    );
   };
 
   return (
@@ -60,36 +80,64 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[min(460px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-5">
           <Dialog.Title className="text-sm font-semibold">Add channel</Dialog.Title>
           <Dialog.Description className="mt-1 text-xs text-[var(--text-2)]">
-            Tokens are stored on this machine only. Platform relays are not enabled in this build.
+            The bot token is encrypted on this machine and never sent back to the browser.
           </Dialog.Description>
 
           <div className="mt-4 flex flex-col gap-3">
             <Field label="Platform">
-              <Select value={platform} onChange={(e) => setPlatform(e.target.value as ChannelPlatform)}>
-                {CHANNEL_PLATFORMS.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
+              <Select value={platform} onChange={(event) => setPlatform(event.target.value as ChannelPlatform)}>
+                {CHANNEL_PLATFORM_META.map((entry) => (
+                  <option key={entry.id} value={entry.id} disabled={!isPlatformImplemented(entry.id)}>
                     {entry.label}
+                    {isPlatformImplemented(entry.id) ? '' : ' (coming soon)'}
                   </option>
                 ))}
               </Select>
             </Field>
 
-            <Field label="Bot token / webhook URL">
+            <Field label="Bot token" hint="From @BotFather → your bot → API Token.">
               <Input
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste token"
+                value={botToken}
+                onChange={(event) => onTokenChange(event.target.value)}
+                placeholder="123456789:AAH…"
                 autoComplete="off"
+                spellCheck={false}
               />
             </Field>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={runTest}
+                disabled={!implemented || !botToken.trim() || testToken.isPending}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {testToken.isPending ? 'Testing…' : 'Test connection'}
+              </button>
+              {verified && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+                  <CheckCircle2 size={13} />
+                  Connected as {result?.identity}
+                </span>
+              )}
+            </div>
 
-            <Field label="Channel or room">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="#general" />
+            {result && !result.success && (
+              <div className="rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-xs">
+                <div className="flex items-start gap-1.5 font-semibold text-red-500">
+                  <XCircle size={13} className="mt-px shrink-0" />
+                  <span>{result.error}</span>
+                </div>
+                {result.hint && <p className="mt-1 text-[var(--text-2)]">{result.hint}</p>}
+              </div>
+            )}
+
+            <Field label="Channel name" hint="Just a label for this list.">
+              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Brandon DM" />
             </Field>
 
             {agents.length > 0 ? (
               <Field label="Agent">
-                <Select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+                <Select value={agentId} onChange={(event) => setAgentId(event.target.value)}>
                   {agents.map((agent) => (
                     <option key={agent.id} value={agent.id}>
                       {agent.name}
@@ -99,12 +147,13 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
               </Field>
             ) : (
               <p className="text-xs text-[var(--text-3)]">
-                No agents yet — create one under Agents, then add it to this channel.
+                No agents yet — the channel will answer with the default text model. Create one under Agents to give it
+                a persona.
               </p>
             )}
 
             <Field label="Behavior">
-              <Select value={behavior} onChange={(e) => setBehavior(e.target.value as ChannelBehavior)}>
+              <Select value={behavior} onChange={(event) => setBehavior(event.target.value as ChannelBehavior)}>
                 {BEHAVIORS.map((entry) => (
                   <option key={entry.value} value={entry.value}>
                     {entry.label}
@@ -113,8 +162,7 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
               </Select>
             </Field>
           </div>
-
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-5 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -124,10 +172,12 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
             </button>
             <button
               type="button"
-              onClick={() => void connect()}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={save}
+              disabled={!canSave}
+              title={verified ? undefined : 'Test the token first'}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Connect
+              Save channel
             </button>
           </div>
         </Dialog.Content>

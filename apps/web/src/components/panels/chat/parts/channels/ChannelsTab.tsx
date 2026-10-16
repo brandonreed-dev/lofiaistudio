@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCollection } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { useChannelsStore } from '@/stores/channelsStore';
-import { CHANNEL_PLATFORMS, platformMeta } from '@/lib/services/channelsService';
+import { useChannels, useDeleteChannel, useUpdateChannel } from '@/lib/queries/channels';
+import { CHANNEL_PLATFORM_META, isPlatformImplemented, platformMeta } from '@/lib/services/channelsService';
 import { Select } from '@/components/ui/input';
 import type { ChannelBehavior, ChannelPlatform } from '../../types';
 import { AddChannelDialog } from './AddChannelDialog';
+import { PendingApprovals } from './PendingApprovals';
+import { TranscriptDialog } from './TranscriptDialog';
 
 const BEHAVIORS: { value: ChannelBehavior; label: string }[] = [
   { value: 'respond', label: 'Respond automatically' },
@@ -14,19 +16,35 @@ const BEHAVIORS: { value: ChannelBehavior; label: string }[] = [
   { value: 'readonly', label: 'Read only' },
 ];
 
+/** How a relay phase reads on the row. */
+const PHASE_META: Record<string, { label: string; dot: string }> = {
+  polling: { label: 'Live', dot: 'bg-green-500' },
+  connecting: { label: 'Connecting', dot: 'bg-amber-500' },
+  retrying: { label: 'Reconnecting', dot: 'bg-amber-500' },
+  stopped: { label: 'Paused', dot: 'bg-[var(--bg-4)]' },
+};
+
+interface ChannelsTabProps {
+  /** Reports what the server actually did, so failures are never silent. */
+  onFeedback: (message: string) => void;
+}
+
 /**
- * Channels tab: the configured channels plus the platform tiles that open the
- * add dialog. Channels are local-only in this build, so the status reads
- * "Local"/"Paused" — never a live bot that does not exist yet.
+ * Channels tab: the configured channels with their live relay phase, the
+ * approval queue, and the platform tiles.
+ *
+ * The status it shows is the relay's real phase, and every failure carries the
+ * server's own wording — a refused token, a bot already being polled elsewhere,
+ * a chat that has not been messaged yet — rather than a generic error.
  */
-export function ChannelsTab() {
-  const channels = useChannelsStore((s) => s.channels);
-  const removeChannel = useChannelsStore((s) => s.removeChannel);
-  const toggleChannel = useChannelsStore((s) => s.toggleChannel);
-  const setBehavior = useChannelsStore((s) => s.setBehavior);
+export function ChannelsTab({ onFeedback }: ChannelsTabProps) {
+  const { data: channels = [], isLoading } = useChannels();
   const { data: agents = [] } = useCollection('agents');
+  const updateChannel = useUpdateChannel();
+  const deleteChannel = useDeleteChannel();
   const pushToast = useOrchestrationStore((s) => s.pushToast);
   const [dialogPlatform, setDialogPlatform] = useState<ChannelPlatform | null>(null);
+  const [transcriptId, setTranscriptId] = useState<string | null>(null);
 
   const agentName = (id: string) => agents.find((agent) => agent.id === id)?.name ?? id.slice(0, 6);
 
@@ -42,7 +60,7 @@ export function ChannelsTab() {
           <h2 className="mr-auto text-[22px] font-bold tracking-[-0.015em]">Channels</h2>
           <button
             type="button"
-            onClick={() => setDialogPlatform('slack')}
+            onClick={() => setDialogPlatform('telegram')}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           >
             <Plus size={14} />
@@ -52,17 +70,23 @@ export function ChannelsTab() {
         <p className="mb-4 mt-0.5 text-[13.5px] text-[var(--text-2)]">
           Let you and your agents talk where your team already is. Bots run locally and relay through your own tokens.
         </p>
+
+        <PendingApprovals onFeedback={onFeedback} />
         <div
           className="overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]"
           data-testid="channel-list"
         >
-          {channels.length === 0 ? (
+          {isLoading ? (
+            <div className="p-8 text-center text-sm text-[var(--text-2)]">Loading channels…</div>
+          ) : channels.length === 0 ? (
             <div className="p-8 text-center text-sm text-[var(--text-2)]">
               No channels yet. Connect a platform below.
             </div>
           ) : (
             channels.map((channel) => {
               const meta = platformMeta(channel.platform);
+              const phase = PHASE_META[channel.relay.phase] ?? PHASE_META.stopped!;
+              const broken = Boolean(channel.lastError);
               return (
                 <div
                   key={channel.id}
@@ -79,7 +103,7 @@ export function ChannelsTab() {
                     <div className="truncate text-[13.5px] font-semibold">
                       {channel.name} <span className="font-normal text-[var(--text-3)]">· {channel.workspace}</span>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap gap-1">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1">
                       {channel.agentIds.length === 0 ? (
                         <span className="text-[11px] text-[var(--text-3)]">No agents</span>
                       ) : (
@@ -92,11 +116,29 @@ export function ChannelsTab() {
                           </span>
                         ))
                       )}
+                      {channel.pendingApprovals > 0 && (
+                        <span className="rounded-full bg-amber-500/15 px-2 py-px text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          {channel.pendingApprovals} to approve
+                        </span>
+                      )}
+                      {channel.lastError && (
+                        <span
+                          className="max-w-[220px] truncate text-[11px] text-[var(--text-3)]"
+                          title={channel.lastError}
+                        >
+                          {channel.lastError}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <Select
                     value={channel.behavior}
-                    onChange={(e) => setBehavior(channel.id, e.target.value as ChannelBehavior)}
+                    onChange={(e) =>
+                      updateChannel.mutate(
+                        { channelId: channel.id, input: { behavior: e.target.value as ChannelBehavior } },
+                        { onError: () => onFeedback('Could not change the behaviour.') },
+                      )
+                    }
                     aria-label={`Behavior for ${channel.name}`}
                     className="w-auto"
                   >
@@ -106,11 +148,16 @@ export function ChannelsTab() {
                       </option>
                     ))}
                   </Select>
+                  <button
+                    type="button"
+                    onClick={() => setTranscriptId(channel.id)}
+                    className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                  >
+                    Transcript
+                  </button>
                   <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-[var(--text-3)]">
-                    <span
-                      className={`h-[7px] w-[7px] rounded-full ${channel.enabled ? 'bg-green-500' : 'bg-[var(--bg-4)]'}`}
-                    />
-                    {channel.enabled ? 'Local' : 'Paused'}
+                    <span className={`h-[7px] w-[7px] rounded-full ${broken ? 'bg-red-500' : phase.dot}`} />
+                    {broken ? 'Error' : phase.label}
                   </span>
                   <button
                     type="button"
@@ -118,17 +165,24 @@ export function ChannelsTab() {
                     aria-checked={channel.enabled}
                     aria-label={`Enable ${channel.name}`}
                     className={toggleClass(channel.enabled)}
-                    onClick={() => toggleChannel(channel.id)}
+                    onClick={() =>
+                      updateChannel.mutate(
+                        { channelId: channel.id, input: { enabled: !channel.enabled } },
+                        { onError: () => onFeedback('Could not change the channel.') },
+                      )
+                    }
                   />
                   <button
                     type="button"
                     aria-label={`Remove ${channel.name}`}
                     title="Remove channel"
-                    onClick={() => {
-                      removeChannel(channel.id);
-                      pushToast('Channel removed');
-                    }}
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                    onClick={() =>
+                      deleteChannel.mutate(channel.id, {
+                        onSuccess: () => pushToast('Channel removed'),
+                        onError: () => onFeedback('Could not remove the channel.'),
+                      })
+                    }
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -137,28 +191,33 @@ export function ChannelsTab() {
             })
           )}
         </div>
+
         <h2 className="mb-2.5 mt-6 text-[16px] font-semibold">Connect a platform</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
-          {CHANNEL_PLATFORMS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              onClick={() => setDialogPlatform(entry.id)}
-              className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 text-left transition-colors hover:border-[var(--accent)]"
-            >
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-extrabold text-white"
-                style={{ background: entry.color }}
-                aria-hidden
+          {CHANNEL_PLATFORM_META.map((entry) => {
+            const implemented = isPlatformImplemented(entry.id);
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setDialogPlatform(entry.id)}
+                disabled={!implemented}
+                className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 text-left transition-colors hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--border-c)]"
               >
-                {entry.glyph}
-              </div>
-              <div>
-                <b className="text-[13.5px]">{entry.label}</b>
-                <div className="text-xs text-[var(--text-3)]">Connect</div>
-              </div>
-            </button>
-          ))}
+                <div
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] font-extrabold text-white"
+                  style={{ background: entry.color }}
+                  aria-hidden
+                >
+                  {entry.glyph}
+                </div>
+                <div>
+                  <b className="text-[13.5px]">{entry.label}</b>
+                  <div className="text-xs text-[var(--text-3)]">{implemented ? 'Connect' : 'Coming soon'}</div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -166,7 +225,16 @@ export function ChannelsTab() {
         <AddChannelDialog
           initialPlatform={dialogPlatform}
           onClose={() => setDialogPlatform(null)}
-          onConnected={pushToast}
+          onConnected={onFeedback}
+        />
+      )}
+
+      {transcriptId && (
+        <TranscriptDialog
+          channelId={transcriptId}
+          channelName={channels.find((c) => c.id === transcriptId)?.name ?? 'Channel'}
+          onClose={() => setTranscriptId(null)}
+          onFeedback={onFeedback}
         />
       )}
     </div>

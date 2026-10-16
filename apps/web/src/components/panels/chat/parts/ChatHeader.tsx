@@ -1,7 +1,7 @@
 import { Download, FileText, MessageSquare, Plus, Radio, Search, Users } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useChatStore } from '@/stores/chatStore';
-import { useChannelsStore } from '@/stores/channelsStore';
+import { useChannels } from '@/lib/queries/channels';
 import type { ChatPanelTab } from '../types';
 
 interface ChatHeaderProps {
@@ -22,7 +22,9 @@ interface ChatHeaderProps {
 export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExport }: ChatHeaderProps) {
   const sessionCount = useChatStore((s) => Object.keys(s.sessions).length);
   const templateCount = useChatStore((s) => s.templates.length);
-  const channelCount = useChannelsStore((s) => s.channels.length);
+  // The tab polls; the header only needs the count, so it reads the cache.
+  const { data: channels = [] } = useChannels({ poll: false });
+  const channelCount = channels.length;
 
   const onChatTab = tab === 'chat';
 

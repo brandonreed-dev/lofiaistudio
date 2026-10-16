@@ -143,9 +143,12 @@ Two decisions worth remembering:
   and retry so the composer and the per-message Retry action share one path.
   Retry drops the target message *and* everything after it before re-sending, so
   the prompt is never duplicated in the re-sent history.
-- **Channels are honest.** `channelsService.verifyChannelToken` returns
-  `ok: false` with a reason until real relays ship, so a saved channel shows
-  **Local**/**Paused** instead of a fake "Live".
+- **Channels are server-backed.** `channelsService.verifyChannelToken` is gone:
+  the relay lives on the server (`apps/server/src/services/channels/`) and the
+  tab reads it through `lib/queries/channels.ts`. The bot token is encrypted at
+  rest and only ever returned masked, so the tab shows the relay's real phase
+  (Live / Connecting / Reconnecting / Paused / Error) instead of a local guess.
+  See `docs/channels-telegram.md`.
 
 ## Worked example: the Workflows panel
 

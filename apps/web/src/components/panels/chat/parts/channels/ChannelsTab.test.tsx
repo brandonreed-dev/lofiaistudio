@@ -1,145 +1,212 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import type { Channel } from '../../types';
+import type { ChannelWithStatus } from '@lofiaistudio/shared';
 import { ChannelsTab } from './ChannelsTab';
 
-const { channels } = vi.hoisted(() => ({
-  channels: {
-    channels: [] as Channel[],
-    removeChannel: vi.fn(),
-    toggleChannel: vi.fn(),
-    setBehavior: vi.fn(),
+const { queries, mutate } = vi.hoisted(() => ({
+  queries: { channels: [] as ChannelWithStatus[], agents: [{ id: 'a1', name: 'JAYNE' }], isLoading: false },
+  mutate: {
+    update: vi.fn(),
+    remove: vi.fn((_id: string, options?: { onSuccess?: () => void }) => options?.onSuccess?.()),
   },
 }));
 
-vi.mock('@/stores/channelsStore', () => ({
-  useChannelsStore: (selector: (state: typeof channels) => unknown) => selector(channels),
+vi.mock('@/lib/queries/channels', () => ({
+  useChannels: () => ({ data: queries.channels, isLoading: queries.isLoading }),
+  useUpdateChannel: () => ({ mutate: mutate.update }),
+  useDeleteChannel: () => ({ mutate: mutate.remove }),
 }));
-
-vi.mock('@/lib/queries/collections', () => ({
-  useCollection: () => ({ data: [{ id: 'a1', name: 'JAYNE' }] }),
-}));
+vi.mock('@/lib/queries/collections', () => ({ useCollection: () => ({ data: queries.agents }) }));
 
 const pushToast = vi.fn();
 vi.mock('@/stores/orchestrationStore', () => ({
   useOrchestrationStore: (selector: (state: unknown) => unknown) => selector({ pushToast }),
 }));
 
-vi.mock('./AddChannelDialog', () => ({
-  AddChannelDialog: ({ onConnected, onClose }: { onConnected: (m: string) => void; onClose: () => void }) => (
+vi.mock('./PendingApprovals', () => ({ PendingApprovals: () => <div>APPROVALS_STUB</div> }));
+vi.mock('./TranscriptDialog', () => ({
+  TranscriptDialog: ({ channelName, onClose }: { channelName: string; onClose: () => void }) => (
     <div>
-      ADD_DIALOG
-      <button onClick={() => onConnected('saved locally')}>dialog-connect</button>
+      TRANSCRIPT_STUB:{channelName}
+      <button onClick={onClose}>close-transcript</button>
+    </div>
+  ),
+}));
+vi.mock('./AddChannelDialog', () => ({
+  AddChannelDialog: ({
+    initialPlatform,
+    onConnected,
+    onClose,
+  }: {
+    initialPlatform: string;
+    onConnected: (message: string) => void;
+    onClose: () => void;
+  }) => (
+    <div>
+      ADD_DIALOG:{initialPlatform}
+      <button onClick={() => onConnected('saved')}>dialog-connect</button>
       <button onClick={onClose}>dialog-close</button>
     </div>
   ),
 }));
 
-function channel(overrides: Partial<Channel> = {}): Channel {
+function channel(overrides: Partial<ChannelWithStatus> = {}): ChannelWithStatus {
   return {
     id: 'c1',
-    platform: 'slack',
-    name: '#ops-alerts',
-    workspace: 'Acme workspace',
+    platform: 'telegram',
+    name: 'Brandon DM',
+    workspace: '@my_bot',
     agentIds: ['a1'],
-    behavior: 'approval',
+    behavior: 'respond',
     enabled: true,
-    createdAt: new Date().toISOString(),
+    chatId: '12345',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    relay: { channelId: 'c1', phase: 'polling', attempts: 0 },
+    pendingApprovals: 0,
     ...overrides,
   };
+}
+
+function renderTab(onFeedback = vi.fn()) {
+  render(<ChannelsTab onFeedback={onFeedback} />);
+  return onFeedback;
 }
 
 describe('ChannelsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    channels.channels = [];
+    queries.channels = [];
+    queries.agents = [{ id: 'a1', name: 'JAYNE' }];
+    queries.isLoading = false;
+  });
+
+  it('shows a loading state while the list is in flight', () => {
+    queries.isLoading = true;
+    renderTab();
+
+    expect(screen.getByText('Loading channels…')).toBeTruthy();
   });
 
   it('shows the empty state with no channels', () => {
-    render(<ChannelsTab />);
+    renderTab();
 
     expect(screen.getByText('No channels yet. Connect a platform below.')).toBeTruthy();
   });
 
-  it('renders a row per channel with its agent chip and local status', () => {
-    channels.channels = [channel()];
-    render(<ChannelsTab />);
+  it('renders a channel with its agent, relay phase and live badge', () => {
+    queries.channels = [channel()];
+    renderTab();
 
-    expect(screen.getByText('#ops-alerts')).toBeTruthy();
+    expect(screen.getByText('Brandon DM')).toBeTruthy();
     expect(screen.getByText('JAYNE')).toBeTruthy();
-    expect(screen.getByText('Local')).toBeTruthy();
+    expect(screen.getByText('Live')).toBeTruthy();
   });
 
-  it('reports a paused channel', () => {
-    channels.channels = [channel({ enabled: false })];
-    render(<ChannelsTab />);
+  it('reads a paused and an errored relay distinctly', () => {
+    queries.channels = [
+      channel({
+        id: 'c1',
+        name: 'Paused one',
+        enabled: false,
+        relay: { channelId: 'c1', phase: 'stopped', attempts: 0 },
+      }),
+      channel({
+        id: 'c2',
+        name: 'Broken one',
+        relay: { channelId: 'c2', phase: 'retrying', attempts: 3 },
+        lastError: 'Unauthorized',
+      }),
+    ];
+    renderTab();
 
     expect(screen.getByText('Paused')).toBeTruthy();
-    expect(screen.getByRole('switch', { name: 'Enable #ops-alerts' })).toBeTruthy();
+    expect(screen.getByText('Error')).toBeTruthy();
+    expect(screen.getByText('Unauthorized')).toBeTruthy();
   });
 
-  it('changes the behavior', () => {
-    channels.channels = [channel()];
-    render(<ChannelsTab />);
+  it('surfaces the approval queue size on the row', () => {
+    queries.channels = [channel({ pendingApprovals: 2 })];
+    renderTab();
 
-    fireEvent.change(screen.getByLabelText('Behavior for #ops-alerts'), { target: { value: 'readonly' } });
-
-    expect(channels.setBehavior).toHaveBeenCalledWith('c1', 'readonly');
+    expect(screen.getByText('2 to approve')).toBeTruthy();
   });
 
-  it('toggles a channel', () => {
-    channels.channels = [channel()];
-    render(<ChannelsTab />);
+  it('changes the behaviour', () => {
+    queries.channels = [channel()];
+    renderTab();
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Enable #ops-alerts' }));
+    fireEvent.change(screen.getByLabelText('Behavior for Brandon DM'), { target: { value: 'readonly' } });
 
-    expect(channels.toggleChannel).toHaveBeenCalledWith('c1');
+    expect(mutate.update).toHaveBeenCalledWith({ channelId: 'c1', input: { behavior: 'readonly' } }, expect.anything());
   });
 
-  it('removes a channel and reports it', () => {
-    channels.channels = [channel()];
-    render(<ChannelsTab />);
+  it('toggles a channel on and off', () => {
+    queries.channels = [channel()];
+    renderTab();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove #ops-alerts' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable Brandon DM' }));
 
-    expect(channels.removeChannel).toHaveBeenCalledWith('c1');
+    expect(mutate.update).toHaveBeenCalledWith({ channelId: 'c1', input: { enabled: false } }, expect.anything());
+  });
+
+  it('removes a channel and confirms it', () => {
+    queries.channels = [channel()];
+    renderTab();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Brandon DM' }));
+
+    expect(mutate.remove).toHaveBeenCalledWith('c1', expect.anything());
     expect(pushToast).toHaveBeenCalledWith('Channel removed');
   });
 
-  it('opens the add dialog from a platform tile', () => {
-    render(<ChannelsTab />);
+  it('reports an update failure instead of swallowing it', () => {
+    queries.channels = [channel()];
+    mutate.update.mockImplementationOnce((_args: unknown, options?: { onError?: () => void }) => options?.onError?.());
+    const onFeedback = renderTab();
 
-    expect(screen.queryByText('ADD_DIALOG')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Discord/ }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable Brandon DM' }));
 
-    expect(screen.getByText('ADD_DIALOG')).toBeTruthy();
+    expect(onFeedback).toHaveBeenCalledWith('Could not change the channel.');
   });
 
-  it('reports the connection result and closes the dialog', () => {
-    render(<ChannelsTab />);
+  it('opens and closes the transcript', () => {
+    queries.channels = [channel()];
+    renderTab();
 
-    fireEvent.click(screen.getByRole('button', { name: /Slack/ }));
-    fireEvent.click(screen.getByText('dialog-connect'));
+    expect(screen.queryByText(/TRANSCRIPT_STUB/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Transcript' }));
+    expect(screen.getByText(/TRANSCRIPT_STUB:Brandon DM/)).toBeTruthy();
 
-    expect(pushToast).toHaveBeenCalledWith('saved locally');
-
-    fireEvent.click(screen.getByRole('button', { name: /Discord/ }));
-    fireEvent.click(screen.getByText('dialog-close'));
-    expect(screen.queryByText('ADD_DIALOG')).toBeNull();
+    fireEvent.click(screen.getByText('close-transcript'));
+    expect(screen.queryByText(/TRANSCRIPT_STUB/)).toBeNull();
   });
 
-  it('opens the add dialog from the header button', () => {
-    render(<ChannelsTab />);
+  it('enables Telegram and marks the rest as coming soon', () => {
+    renderTab();
+
+    expect(screen.getByRole('button', { name: /Telegram/ }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: /Slack/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getAllByText('Coming soon').length).toBeGreaterThan(0);
+  });
+
+  it('opens the add dialog from the header and reports the outcome', () => {
+    const onFeedback = renderTab();
 
     fireEvent.click(screen.getByRole('button', { name: /Add channel/ }));
+    expect(screen.getByText('ADD_DIALOG:telegram')).toBeTruthy();
 
-    expect(screen.getByText('ADD_DIALOG')).toBeTruthy();
+    fireEvent.click(screen.getByText('dialog-connect'));
+    expect(onFeedback).toHaveBeenCalledWith('saved');
   });
 
-  it('renders a channel with no agents attached', () => {
-    channels.channels = [channel({ agentIds: [] })];
-    render(<ChannelsTab />);
+  it('opens the add dialog from a platform tile and closes it', () => {
+    renderTab();
 
-    expect(screen.getByText('No agents')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Telegram/ }));
+    expect(screen.getByText('ADD_DIALOG:telegram')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('dialog-close'));
+    expect(screen.queryByText(/ADD_DIALOG/)).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import type { ChatMemoryConfig, ProviderId, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChannelBehavior, ChannelPlatform } from '@lofiaistudio/shared';
 
 export type ChatPanelTab = 'chat' | 'group' | 'history' | 'templates' | 'channels';
 
@@ -38,27 +39,14 @@ export interface TextTemplate {
 
 // ── Channels ──────────────────────────────────────────────────────────────
 //
-// A "channel" lets you and your agents talk where your team already is. The
-// configuration is stored locally; the platform relays (Slack, Teams, …) are
-// not enabled in this build, so a channel is a saved intent, not a live bot.
-
-/** Platforms a channel can target. */
-export type ChannelPlatform = 'slack' | 'teams' | 'discord' | 'telegram' | 'whatsapp' | 'matrix';
-
-/** How an agent responds on a channel. */
-export type ChannelBehavior = 'respond' | 'approval' | 'readonly';
-
-export interface Channel {
-  id: string;
-  platform: ChannelPlatform;
-  /** Channel or room name, e.g. `#ops-alerts`. */
-  name: string;
-  /** Workspace or bot handle the channel belongs to. */
-  workspace: string;
-  /** Agent ids allowed to speak on the channel. */
-  agentIds: string[];
-  behavior: ChannelBehavior;
-  /** Whether the user has armed the channel (relays are still deferred). */
-  enabled: boolean;
-  createdAt: string;
-}
+// The channel types live in `@lofiaistudio/shared` because the server owns the
+// connection and both sides have to agree on the shape. Re-exported here so the
+// panel keeps a single import site.
+export type {
+  Channel,
+  ChannelApproval,
+  ChannelMessage,
+  ChannelRelayStatus,
+  ChannelTestResult,
+} from '@lofiaistudio/shared';
+export type { ChannelBehavior, ChannelPlatform };

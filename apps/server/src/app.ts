@@ -12,6 +12,8 @@ import { httpLogger } from './services/logger.js';
 
 import { emailAIService } from './services/email/index.js';
 import { emailSyncService } from './services/email/index.js';
+import { channelService } from './services/channels/index.js';
+import { defined } from '@lofiaistudio/shared';
 // ... existing imports
 
 export function createApp() {
@@ -81,6 +83,10 @@ export function createApp() {
   const defaultTextModel = config.defaultTextModel;
   emailAIService.setAdapterRegistry(adapterRegistry, defaultTextModel || undefined);
   emailSyncService.setAdapterRegistry(adapterRegistry, defaultTextModel || undefined);
+
+  // Channel relays answer through the same registry, so a channel can reply from
+  // a local runtime or a cloud provider without either being special-cased.
+  channelService.configure(adapterRegistry, { ...defined('defaultModel', defaultTextModel || undefined) });
 
   // API routes
   app.use('/api', createApiRouter(adapterRegistry));

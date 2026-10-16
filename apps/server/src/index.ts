@@ -5,6 +5,7 @@ import { startTaskScheduler } from './scheduler/index.js';
 import { startEmailScheduler } from './scheduler/emailScheduler.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
 import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
+import { startAllChannelRelays, stopAllChannelRelays } from './services/channels/index.js';
 import { config } from './config.js';
 import {
   bindHost,
@@ -65,6 +66,9 @@ server.listen(PORT, HOST, () => {
   // the fallback. Runs after listen() so a slow mailbox cannot delay the API.
   startAllAccountSync();
 
+  // Chat channels: one long-poll loop per enabled channel, for the same reason.
+  startAllChannelRelays(adapterRegistry);
+
   // Attempt to connect to runtimes on startup
   adapterRegistry.connectAll().then((statuses) => {
     log.info('Runtime statuses:');
@@ -81,6 +85,9 @@ server.listen(PORT, HOST, () => {
 function shutdown(signal: string) {
   log.info(`${signal} received, shutting down gracefully...`);
   stopAllAccountSync();
+  // Aborts any in-flight Telegram long poll, which would otherwise hold the
+  // event loop (and the port) open for up to 30 seconds.
+  stopAllChannelRelays();
   stopScheduler();
   stopEmailScheduler();
   server.close(() => {
