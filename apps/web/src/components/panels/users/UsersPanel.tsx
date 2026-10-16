@@ -1,14 +1,16 @@
 import { useAppDialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/feedback';
 import { Field, SubTab } from '@/components/ui/field';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, Save, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { User, Organization, OrganizationMember, OrganizationMemberRole } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { Input, Select } from '@/components/ui/input';
-
-type Tab = 'members' | 'workers' | 'settings';
+import { pathForView } from '@/routes/routePaths';
+import { RolesTab } from './parts/RolesTab';
+import { parseUsersTab, usersTabSearch, type UsersTab } from './usersPanelHelpers';
 
 const ROLES: OrganizationMemberRole[] = ['owner', 'admin', 'member', 'viewer'];
 const STATUSES = ['active', 'invited', 'disabled'] as const;
@@ -36,11 +38,19 @@ function statusChip(status: string): string {
 export function UsersPanel() {
   const { pushToast } = useOrchestrationStore();
   const dialog = useAppDialog();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // The tab is URL state so `/roles` can redirect straight to it (see
+  // `usersPanelHelpers`); everything else here is panel-local.
+  const tab = parseUsersTab(searchParams.get('tab'));
+  const setTab = useCallback(
+    (next: UsersTab) => navigate(`${pathForView('users')}${usersTabSearch(next)}`, { replace: true }),
+    [navigate],
+  );
   const [users, setUsers] = useState<User[]>([]);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('members');
   const [filter, setFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -306,9 +316,9 @@ export function UsersPanel() {
       {dialog.dialog}
       <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Users &amp; Organizations</h1>
+          <h1 className="text-[22px] font-bold tracking-[-0.015em]">Users, Roles &amp; Organizations</h1>
           <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
-            Invite team members, organize them into organizations, and manage roles.
+            Invite team members, organize them into organizations, and control what each role can access.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -412,6 +422,9 @@ export function UsersPanel() {
                 {selectedOrg ? members.length : users.length}
               </span>
             </SubTab>
+            <SubTab active={tab === 'roles'} onClick={() => setTab('roles')}>
+              Roles
+            </SubTab>
             {selectedOrg && (
               <SubTab active={tab === 'workers'} onClick={() => setTab('workers')}>
                 Workers
@@ -423,132 +436,135 @@ export function UsersPanel() {
               </SubTab>
             )}
           </div>
-          {isLoading ? (
-            <LoadingState />
-          ) : loadError && users.length === 0 && organizations.length === 0 ? (
-            <ErrorState title="Failed to load data" message={loadError} onRetry={reloadAll} />
-          ) : (
-            <>
-              {!selectedOrg && (
-                <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
-                  <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-                    <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                      All Users
+          {/* Roles is app-wide, so it renders without waiting on users/organizations. */}
+          {tab === 'roles' && <RolesTab />}
+          {tab !== 'roles' &&
+            (isLoading ? (
+              <LoadingState />
+            ) : loadError && users.length === 0 && organizations.length === 0 ? (
+              <ErrorState title="Failed to load data" message={loadError} onRetry={reloadAll} />
+            ) : (
+              <>
+                {!selectedOrg && (
+                  <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
+                    <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+                      <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
+                        All Users
+                      </div>
+                      <div className="flex gap-1">
+                        {(editingUser || inviting) && (
+                          <button
+                            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+                            onClick={() => {
+                              setEditingUser(null);
+                              setInviting(false);
+                            }}
+                          >
+                            <X size={12} />
+                            Close
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex gap-1">
-                      {(editingUser || inviting) && (
-                        <button
-                          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                          onClick={() => {
-                            setEditingUser(null);
-                            setInviting(false);
-                          }}
-                        >
-                          <X size={12} />
-                          Close
-                        </button>
+                    <div className="p-4">
+                      <div className="mb-2.5 flex items-center gap-2">
+                        <Input
+                          placeholder="Search by name or email..."
+                          value={filter}
+                          onChange={(e) => setFilter(e.target.value)}
+                        />
+                        <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                          <option value="all">All roles</option>
+                          {ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </Select>
+                        <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                          <option value="all">All statuses</option>
+                          {STATUSES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+
+                      {filtered.length === 0 ? (
+                        <EmptyState title="No users found" subtitle="Adjust the search or invite a new user." />
+                      ) : (
+                        <div className="flex flex-col">
+                          {filtered.map((user) => (
+                            <div
+                              key={user.id}
+                              className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]"
+                            >
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
+                                {user.name.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 text-[13.5px] font-semibold">
+                                  {user.name}
+                                  <span className={roleChip(user.role)}>{user.role}</span>
+                                  <span className={statusChip(user.status)}>{user.status}</span>
+                                  {user.provider && <span className={CHIP_BLUE}>{user.provider}</span>}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                                  {user.email}
+                                  {user.lastActive ? ` · last active ${user.lastActive}` : ''}
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
+                                  onClick={() => openEdit(user)}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]"
+                                  onClick={() => removeUser(user)}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </div>
-                  <div className="p-4">
-                    <div className="mb-2.5 flex items-center gap-2">
-                      <Input
-                        placeholder="Search by name or email..."
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                      />
-                      <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-                        <option value="all">All roles</option>
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </Select>
-                      <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                        <option value="all">All statuses</option>
-                        {STATUSES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
+                )}
 
-                    {filtered.length === 0 ? (
-                      <EmptyState title="No users found" subtitle="Adjust the search or invite a new user." />
-                    ) : (
-                      <div className="flex flex-col">
-                        {filtered.map((user) => (
-                          <div
-                            key={user.id}
-                            className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]"
-                          >
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                              {user.name.slice(0, 2).toUpperCase()}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                                {user.name}
-                                <span className={roleChip(user.role)}>{user.role}</span>
-                                <span className={statusChip(user.status)}>{user.status}</span>
-                                {user.provider && <span className={CHIP_BLUE}>{user.provider}</span>}
-                              </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                                {user.email}
-                                {user.lastActive ? ` · last active ${user.lastActive}` : ''}
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                                onClick={() => openEdit(user)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] text-[var(--red)]"
-                                onClick={() => removeUser(user)}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+                {!selectedOrg && (editingUser || inviting) && (
+                  <UserFormCard
+                    editing={editingUser}
+                    editName={editName}
+                    editEmail={editEmail}
+                    editRole={editRole}
+                    onName={setEditName}
+                    onEmail={setEditEmail}
+                    onRole={setEditRole}
+                    onSave={saveEdit}
+                    onCancel={() => {
+                      setEditingUser(null);
+                    }}
+                  />
+                )}
 
-              {!selectedOrg && (editingUser || inviting) && (
-                <UserFormCard
-                  editing={editingUser}
-                  editName={editName}
-                  editEmail={editEmail}
-                  editRole={editRole}
-                  onName={setEditName}
-                  onEmail={setEditEmail}
-                  onRole={setEditRole}
-                  onSave={saveEdit}
-                  onCancel={() => {
-                    setEditingUser(null);
-                  }}
-                />
-              )}
-
-              {!selectedOrg && inviting && (
-                <InviteCard
-                  email={inviteEmail}
-                  role={inviteRole}
-                  onEmail={setInviteEmail}
-                  onRole={setInviteRole}
-                  onInvite={inviteUser}
-                  onCancel={() => setInviting(false)}
-                />
-              )}
-            </>
-          )}
+                {!selectedOrg && inviting && (
+                  <InviteCard
+                    email={inviteEmail}
+                    role={inviteRole}
+                    onEmail={setInviteEmail}
+                    onRole={setInviteRole}
+                    onInvite={inviteUser}
+                    onCancel={() => setInviting(false)}
+                  />
+                )}
+              </>
+            ))}
           {creatingOrg && (
             <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3.5">
               <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">

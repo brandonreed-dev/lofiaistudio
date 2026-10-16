@@ -748,6 +748,11 @@ move:
 persistence at all — to be fixed in a future Auth/sign-in sprint.
 `agentChatTools.ts` stays as a façade (2 importers).
 
+> **Update.** That Auth/sign-in sprint happened: the matrix is now a `roles`
+> collection behind `requireAuth`/`requireRole`, the Roles tab lives in the Users
+> panel, `/roles` redirects to `/users?tab=roles`, and `panels/roles/RolesPanel.tsx`
+> is gone. See `docs/auth.md` for the current state.
+
 **Housekeeping.** `docs/contributors.md` and `docs/credits.md` are empty.
 `docs/panel-refactor-pattern.md` and `apps/web/src/stores/README.md` were
 refreshed after Step 13.

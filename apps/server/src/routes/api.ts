@@ -11,6 +11,7 @@ import { createAuthRouter } from './api/auth.js';
 import { createCodeRouter } from './api/code.js';
 import { createOrganizationsRouter } from './api/organizations.js';
 import { createUsersRouter } from './api/users.js';
+import { createRolesRouter } from './api/roles.js';
 import { requireAuth, requireRole } from './api/authMiddleware.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
@@ -71,14 +72,16 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // Code editor workspace routes (self-contained module, own root resolution)
   router.use('/code', createCodeRouter(outputsDir()));
 
-  // Users & organizations — admin-only when auth is enforced.
+  // Users, organizations and roles — admin-only when auth is enforced.
   const enforceAuth = settingsRepository.get<boolean>('auth.enabled') === true;
   if (enforceAuth) {
     router.use('/users', requireAuth, requireRole('owner', 'admin'));
     router.use('/organizations', requireAuth, requireRole('owner', 'admin'));
+    router.use('/roles', requireAuth, requireRole('owner', 'admin'));
   }
   router.use('/users', createUsersRouter());
   router.use('/organizations', createOrganizationsRouter());
+  router.use('/roles', createRolesRouter());
 
   // Workflow ComfyUI manifest + the rest of the workflow surface live in
   // `registerApiRoutes` (see workflows.ts).

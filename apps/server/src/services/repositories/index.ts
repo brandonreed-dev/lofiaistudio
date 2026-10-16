@@ -15,6 +15,7 @@ import type {
   Organization,
   OrganizationMember,
   Project,
+  RoleDefinition,
   ScheduledEmail,
   Skill,
   TaskSchedule,
@@ -96,6 +97,11 @@ export const userRepository = collectionRepository<StoredUser>('users');
 export const sessionRepository = collectionRepository<UserSession>('sessions');
 export const organizationRepository = collectionRepository<Organization>('organizations');
 export const organizationMemberRepository = collectionRepository<OrganizationMember>('organizationMembers');
+/**
+ * Role definitions — the permission matrix the Users panel's Roles tab edits.
+ * Seeded with the four built-ins by `routes/api/roles.ts` on first read.
+ */
+export const roleRepository = collectionRepository<RoleDefinition>('roles');
 
 // ── Settings & runtime state ──
 

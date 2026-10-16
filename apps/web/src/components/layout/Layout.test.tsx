@@ -70,7 +70,15 @@ vi.mock('@/lib/queries/runtimes', () => ({
 }));
 
 vi.mock('@/stores/authStore', () => ({
-  useAuthStore: () => ({ user: null, logout: vi.fn() }),
+  // The account menu reads more of the store than the old sign-out icon did, so
+  // the mock has to carry the fields it renders against.
+  useAuthStore: () => ({
+    user: null,
+    status: null,
+    knownAccounts: [],
+    logout: vi.fn(),
+    changePassword: vi.fn(),
+  }),
 }));
 
 const collectionsActions = vi.hoisted(() => ({

@@ -22,7 +22,6 @@ const Model3DPage = lazy(() =>
 );
 const InboxPage = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
 const UsersPage = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
-const RolesPage = lazy(() => import('@/components/panels/roles/RolesPanel').then((m) => ({ default: m.RolesPanel })));
 const AgentsPage = lazy(() =>
   import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })),
 );
@@ -90,7 +89,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   projects: ProjectsPage,
   users: UsersPage,
   organizations: UsersPage,
-  roles: RolesPage,
+  roles: RolesRedirect,
   servers: ServersPanel,
   models: ModelsPanel,
   activity: ActivityPanel,
@@ -109,6 +108,18 @@ for (const def of APP_ROUTES) {
   if (def.view !== 'project-editor' && !(def.view in VIEW_PAGES)) {
     throw new Error(`[router] No page mapped for routed view "${def.view}"`);
   }
+}
+
+/**
+ * `/roles` folded into the Users panel's Roles tab.
+ *
+ * The route survives so an existing bookmark, or `pathForView('roles')`, still
+ * lands somewhere sensible instead of falling through to the dashboard. The
+ * redirect carries `?tab=roles` because the Users panel reads its tab from the
+ * URL — that is what makes this a real deep link rather than a bounce.
+ */
+function RolesRedirect() {
+  return <Navigate to="/users?tab=roles" replace />;
 }
 
 /** Handle attached to each route so the topbar can read view metadata via `useMatches()`. */

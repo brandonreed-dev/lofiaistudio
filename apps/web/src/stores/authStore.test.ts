@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from './authStore';
 import * as authService from '@/lib/services/authService';
 import { clearAuthToken, getAuthToken, setAuthToken } from '@/lib/authToken';
+import { clearKnownAccounts } from '@/lib/authAccounts';
 import { installMemoryStorage } from './shared/testStorage';
 
 vi.mock('@/lib/services/authService', () => ({
@@ -10,6 +11,7 @@ vi.mock('@/lib/services/authService', () => ({
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),
+  changePassword: vi.fn(),
 }));
 
 installMemoryStorage();
@@ -35,7 +37,15 @@ describe('useAuthStore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearAuthToken();
-    useAuthStore.setState({ initialized: false, user: null, status: null, error: null });
+    clearKnownAccounts();
+    useAuthStore.setState({
+      initialized: false,
+      user: null,
+      status: null,
+      error: null,
+      knownAccounts: [],
+      notice: null,
+    });
   });
 
   it('login stores the token and current user', async () => {
@@ -109,5 +119,50 @@ describe('useAuthStore', () => {
 
     expect(getAuthToken()).toBeNull();
     expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  it('remembers the account on login so the menu can offer a switch', async () => {
+    mocked.login.mockResolvedValue({ user: USER, token: 'tok-1' });
+
+    await useAuthStore.getState().login('ada@example.com', 'password123');
+
+    expect(useAuthStore.getState().knownAccounts.map((entry) => entry.email)).toEqual(['ada@example.com']);
+    // Only the address and display name are kept — never a credential.
+    expect(Object.keys(useAuthStore.getState().knownAccounts[0]!).sort()).toEqual(['email', 'lastUsedAt', 'name']);
+  });
+
+  it('changePassword ends the session, because the server revokes every session', async () => {
+    mocked.changePassword.mockResolvedValue({ ok: true });
+    setAuthToken('tok-live');
+    useAuthStore.setState({ user: USER });
+
+    await useAuthStore.getState().changePassword('password123', 'a-new-password');
+
+    expect(getAuthToken()).toBeNull();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useAuthStore.getState().notice).toMatch(/Password changed/);
+    expect(useAuthStore.getState().error).toBeNull();
+  });
+
+  it('changePassword surfaces a refusal and keeps the session', async () => {
+    mocked.changePassword.mockRejectedValue(new Error('Current password is incorrect'));
+    setAuthToken('tok-live');
+    useAuthStore.setState({ user: USER });
+
+    await expect(useAuthStore.getState().changePassword('wrong', 'a-new-password')).rejects.toThrow();
+
+    expect(useAuthStore.getState().error).toMatch(/Current password is incorrect/);
+    expect(getAuthToken()).toBe('tok-live');
+    expect(useAuthStore.getState().user?.id).toBe('u1');
+  });
+
+  it('clearNotice drops the one-shot success message', async () => {
+    mocked.changePassword.mockResolvedValue({ ok: true });
+    useAuthStore.setState({ user: USER });
+    await useAuthStore.getState().changePassword('password123', 'a-new-password');
+
+    useAuthStore.getState().clearNotice();
+
+    expect(useAuthStore.getState().notice).toBeNull();
   });
 });

@@ -50,4 +50,4 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 
 /** Minimum-length guard used by register / password-change handlers. */
-export const MIN_PASSWORD_LENGTH = 8;
+export { MIN_PASSWORD_LENGTH } from '@lofiaistudio/shared';

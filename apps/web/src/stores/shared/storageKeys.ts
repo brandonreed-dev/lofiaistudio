@@ -78,4 +78,11 @@ export const STORAGE_KEYS = {
     /** Inbox suggestions the user dismissed (client-side only). */
     dismissed: 'localai-calendar-dismissed',
   },
+  auth: {
+    /**
+     * Addresses this browser has signed in as (email + name only, never a
+     * password) so the account menu can offer "Switch user".
+     */
+    knownAccounts: 'localai-auth-known-accounts',
+  },
 } as const;

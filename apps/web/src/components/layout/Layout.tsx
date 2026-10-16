@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useCollection } from '@/lib/queries/collections';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
-import { Bell, Bot, LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useConnectRuntimes } from '@/lib/queries/runtimes';
 import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
@@ -14,6 +14,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CommandPalette } from './CommandPalette';
 import { QuickDrawer } from './QuickDrawer';
 import { CheckMark } from './CheckMark';
+import { AccountMenu } from './AccountMenu';
 import { NAV, breadcrumbGroupFor } from './navigation';
 import { pathForView } from '@/routes/routePaths';
 import { Input } from '@/components/ui/input';
@@ -24,9 +25,8 @@ function PanelLoading() {
 
 export function Layout() {
   const navigate = useNavigate();
-  const { executionMode } = useAppStore();
   const { mutate: connectRuntimes } = useConnectRuntimes();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const {
     setCommandOpen,
     agentChatOpen: chatOpen,
@@ -114,10 +114,6 @@ export function Layout() {
     isAdmin ? group : { ...group, items: group.items.filter((item) => !ADMIN_VIEWS.has(item.view)) },
   ).filter((group) => group.items.length > 0);
 
-  const handleSignOut = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
   const chatParticipant: ChatParticipant | null =
     (selectedChatAgent ?? defaultAgent)
       ? {
@@ -171,34 +167,7 @@ export function Layout() {
           </div>
         </div>
 
-        <div
-          className={cn(
-            'm-3 flex cursor-pointer items-center gap-2.5 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-2)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-3)]',
-            collapsed ? 'justify-center p-1.5' : 'px-3 py-2.5',
-          )}
-        >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#ec4899] to-[#f59e0b] text-[13px] font-bold text-white">
-            {user ? user.name.trim().charAt(0).toUpperCase() : 'B'}
-          </div>
-          <div className={cn('min-w-0 flex-1', collapsed && 'hidden')}>
-            <div className="truncate text-left text-[13px] font-semibold">{user ? user.name : "Brandon's Studio"}</div>
-            <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.05em] text-[var(--green)] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[var(--green)] before:shadow-[0_0_6px_var(--green)] before:content-['']">
-              {executionMode === 'local' ? 'Local Only' : 'Cloud Enabled'}
-            </div>
-          </div>
-          {user && (
-            <button
-              className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4 ml-auto"
-              title="Sign out"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleSignOut();
-              }}
-            >
-              <LogOut size={14} />
-            </button>
-          )}
-        </div>
+        <AccountMenu collapsed={collapsed} />
 
         <nav className="flex-1 overflow-y-auto px-2 pb-3">
           {navGroups.map((group) => (

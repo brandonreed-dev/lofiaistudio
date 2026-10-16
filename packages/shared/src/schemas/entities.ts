@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 /**
  * Body schemas for the generic CRUD routes (`createCrudRoutes`).
- *
  * Before this, `createCrudRoutes` did `{ ...req.body, id, createdAt, updatedAt }
  * as T` with no check at all — a POST with an array body, or a non-string `id`,
  * was stored as-is, and its activity message printed "undefined was created"
@@ -18,7 +17,16 @@ import { z } from 'zod';
  */
 
 export type CrudCollection =
-  'agents' | 'workflows' | 'skills' | 'tasks' | 'calendarEvents' | 'projects' | 'integrations' | 'webhooks' | 'users';
+  | 'agents'
+  | 'workflows'
+  | 'skills'
+  | 'tasks'
+  | 'calendarEvents'
+  | 'projects'
+  | 'integrations'
+  | 'webhooks'
+  | 'users'
+  | 'roles';
 
 /** Collections whose create payload is known to carry a name. */
 const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
@@ -31,6 +39,8 @@ const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
   'projects',
   'integrations',
   'users',
+  // A role's `name` is the role union member (`owner`, `admin`, …) — always set.
+  'roles',
 ]);
 
 /** Create body: `id` optional (the server generates one), `name` required where known. */

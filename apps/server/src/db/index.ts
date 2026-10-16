@@ -116,6 +116,7 @@ export type CollectionName =
   | 'emailTags'
   | 'organizations'
   | 'organizationMembers'
+  | 'roles'
   | 'users'
   | 'sessions';
 

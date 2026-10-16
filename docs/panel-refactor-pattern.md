@@ -412,6 +412,73 @@ to render a provider dropdown.
   check against the visible set, and "Find a free slot" moves the event through
   the same `findFreeSlot` the modal uses.
 
+## Worked example: the Auth page
+
+`AuthPage` already existed as one 217-line file holding the card shell, the form
+markup, the field state, the submit path and a `renderForm` helper declared
+*inside* the component. It is now the pattern applied to a page:
+
+```
+panels/auth/
+  AuthPage.tsx              # thin root: mode, redirect-if-signed-in, ?email= / ?switch= prefill
+  types.ts                  # AuthMode, AuthCredentials
+  authHelpers.ts            # pure: canRegister, effectiveMode, credentialsProblem, modeCopy
+  hooks/useAuthForm.ts      # fields + submit + submitting (one form's local state)
+  parts/
+    AuthCard.tsx            # card shell: brand mark, title, subtitle
+    AuthForm.tsx            # fields, submit, mode toggle, status chips
+    ChangePasswordCard.tsx  # current/new/confirm — also used by the account-menu dialog
+```
+
+Three decisions worth remembering:
+
+- **The rules are pure and shared.** `effectiveMode` (registration closes → the
+  page falls back to sign-in) and `credentialsProblem` (which reads
+  `emailProblem`/`passwordProblem` from `packages/shared/src/authPolicy.ts`) are
+  unit-tested functions, not conditionals buried in JSX. The form's hint, its
+  `minLength` and the server's guard are now one constant — they used to be three
+  independent `8`s.
+- **Only the tab-crossing state is at the root.** The page owns the redirect
+  effects and the query parameters; the fields live in `useAuthForm`, and the
+  submit path (which action to call, and the dashboard navigation) lives there
+  too, because the form is its only consumer.
+- **`AuthCard` is shared with a dialog.** The account menu's change-password
+  dialog renders `ChangePasswordCard` — the same component the page would use —
+  rather than a second form that could drift from it.
+
+## Worked example: the Users panel (Members + Roles)
+
+The Users panel gained the Roles tab, and `panels/roles/RolesPanel.tsx` — a
+`useState` prototype with no persistence — was folded into it and deleted:
+
+```
+panels/users/
+  UsersPanel.tsx            # thin root: sidebar, tabs, org-scoped sections
+  usersPanelHelpers.ts      # pure: the ?tab= contract (parse / write / org-scoped)
+  rolesHelpers.ts           # pure: enabledCount, toggleCapability, initialRoleId, selectedRole
+  parts/
+    RolesTab.tsx            # the matrix: load, optimistic toggle, reset defaults
+```
+
+Three decisions worth remembering:
+
+- **The tab is URL state.** `/roles` now redirects to `/users?tab=roles`, which
+  only works if the panel *reads* its tab from the URL. So the tab is
+  `parseUsersTab(searchParams.get('tab'))` and `setTab` writes the search string
+  back — the same "the URL is the source of truth" rule the router follows for
+  navigation, applied to one panel's tabs. `usersTabSearch` writes nothing for the
+  default tab, so the base URL stays `/users`.
+- **Roles are not org-scoped, so the tab never waits on one.** `RolesTab` renders
+  from its own fetch, outside the panel's `isLoading`/`loadError` branch — a
+  broken `/api/users` must not blank the permission matrix. That branch is
+  `tab !== 'roles' && (…)`, which is exactly the shape the first version got
+  wrong: `tab !== 'roles' && isLoading ? … : …` bound the guard to the *first*
+  arm of the ternary and let the Members content render under the Roles tab.
+- **The optimistic write is the whole map, not a delta.** `toggleCapability`
+  returns a new permissions record and the panel PUTs it, because the server's
+  validator checks every key and a delta would be judged against the stored row
+  anyway. The row is then replaced by the server's answer, or reloaded when the
+  write is refused.
 
 ## Hotkey/Escape ownership
 

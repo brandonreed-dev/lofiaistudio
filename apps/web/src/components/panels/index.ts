@@ -9,7 +9,6 @@ export { ImagePanel } from './image/ImagePanel';
 export { InboxPanel } from './inbox/InboxPanel';
 export { ModelsPanel } from './models/ModelsPanel';
 export { ProjectsPanel } from './projects/ProjectsPanel';
-export { RolesPanel } from './roles/RolesPanel';
 export { ServersPanel } from './servers/ServersPanel';
 export { SettingsPanel } from './settings/SettingsPanel';
 export { SkillsPanel } from './skills/SkillsPanel';

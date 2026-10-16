@@ -9,6 +9,8 @@ export * from './responseConverters.js';
 export * from './groupChatLimits.js';
 export * from './emailProviders.js';
 export * from './emailThreadParser.js';
+export * from './authPolicy.js';
+export * from './roles.js';
 export * from './seed.js';
 export * from './schemas/index.js';
 

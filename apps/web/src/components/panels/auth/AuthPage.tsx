@@ -1,22 +1,36 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Loader2, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
-import { Input } from '@/components/ui/input';
+import { AuthCard } from './parts/AuthCard';
+import { AuthForm } from './parts/AuthForm';
+import { useAuthForm } from './hooks/useAuthForm';
+import { canRegister, modeCopy } from './authHelpers';
 
 /**
- * Sign-in / create-account page. Unauthenticated users land here whenever the
- * app is in auth-enforced mode; the first account on a fresh install bootstraps
- * the owner role and flips auth on.
+ * Sign-in / create-account page.
+ *
+ * Unauthenticated users land here whenever the app is in auth-enforced mode; the
+ * first account on a fresh install bootstraps the owner role and flips auth on.
+ * Two query parameters are supported:
+ *
+ *  - `?email=` prefills the address, which is how the account menu's "Switch
+ *    user" hands the chosen account over;
+ *  - `?switch=1` lists the accounts this browser has signed in as, so switching
+ *    is a click plus the password rather than retyping the address.
  */
 export function AuthPage() {
   const navigate = useNavigate();
-  const { initialized, status, user, error, load, login, register } = useAuthStore();
-  const [mode, setMode] = useState<'login' | 'register'>('register');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [params] = useSearchParams();
+  const { initialized, status, user, error, notice, knownAccounts, load, clearError, clearNotice } = useAuthStore();
+
+  const prefillEmail = params.get('email') ?? '';
+  const switching = params.get('switch') === '1';
+
+  const form = useAuthForm({
+    initialMode: canRegister(status) ? 'register' : 'login',
+    initialEmail: prefillEmail,
+  });
 
   useEffect(() => {
     if (!initialized) void load();
@@ -27,26 +41,9 @@ export function AuthPage() {
     if (initialized && user) navigate('/dashboard', { replace: true });
   }, [initialized, user, navigate]);
 
-  const canRegister = status?.registrationOpen ?? false;
-  const effectiveMode = canRegister ? mode : 'login';
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      if (effectiveMode === 'register') {
-        await register(name.trim(), email.trim(), password);
-      } else {
-        await login(email.trim(), password);
-      }
-      navigate('/dashboard', { replace: true });
-    } catch {
-      // Error is surfaced from the store.
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const authEnabled = status?.enabled ?? false;
+  const copy = modeCopy(form.mode, authEnabled);
+  const accounts = switching ? knownAccounts : [];
 
   if (!initialized) {
     return (
@@ -58,160 +55,74 @@ export function AuthPage() {
 
   return (
     <div className="grid min-h-screen place-items-center bg-[var(--bg-1)] p-6">
-      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors w-full max-w-[400px] p-0">
-        <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border)] px-6 py-5">
-          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[0_0_18px_-4px_var(--accent-glow)]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-5 w-5">
-              <path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
-          </div>
-          <div className="mt-3">
-            <div className="text-lg font-semibold">LoFi AI Studio</div>
-            <div className="mt-1 text-xs text-[var(--text-2)]">
-              {effectiveMode === 'register'
-                ? 'Create the first account to secure this Studio'
-                : 'Sign in to access your Studio'}
+      <div className="w-full max-w-[400px]">
+        <AuthCard title={copy.title} subtitle={copy.subtitle}>
+          {notice && (
+            <div className="mx-6 mt-4 rounded-md border border-[rgba(16,185,129,0.25)] bg-[rgba(16,185,129,0.1)] px-2.5 py-2 text-[13px] text-[var(--green)]">
+              {notice}
             </div>
-          </div>
-        </div>
-        {renderForm({
-          effectiveMode,
-          mode,
-          setMode,
-          name,
-          setName,
-          email,
-          setEmail,
-          password,
-          setPassword,
-          error,
-          submitting,
-          submit,
-          canRegister,
-          status,
-        })}
+          )}
+
+          {accounts.length > 0 && (
+            <div className="border-b border-[var(--border-c)] p-3">
+              <div className="px-1 pb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--text-3)]">
+                Switch user
+              </div>
+              {accounts.map((account) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => {
+                    form.setMode('login');
+                    form.setField('email', account.email);
+                    form.setField('password', '');
+                    clearError();
+                    clearNotice();
+                  }}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#ec4899] to-[#f59e0b] text-[12px] font-bold text-white">
+                    {account.name.trim().charAt(0).toUpperCase() || <UserRound size={13} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold">{account.name}</span>
+                    <span className="block truncate text-[11.5px] text-[var(--text-2)]">{account.email}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <AuthForm
+            mode={form.mode}
+            requestedMode={form.requestedMode}
+            onModeChange={(next) => {
+              form.setMode(next);
+              clearError();
+              clearNotice();
+            }}
+            credentials={form.credentials}
+            onFieldChange={form.setField}
+            error={error}
+            submitting={form.submitting}
+            onSubmit={form.submit}
+            registrationOpen={form.registrationOpen}
+            authEnabled={authEnabled}
+          />
+        </AuthCard>
+
+        {/* With sign-in off, `/login` is reachable by choice, so it needs a way back. */}
+        {!authEnabled && (
+          <button
+            type="button"
+            className="mx-auto mt-3 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold text-[var(--text-2)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+            onClick={() => navigate('/dashboard')}
+          >
+            <ArrowLeft size={14} />
+            Back to the Studio
+          </button>
+        )}
       </div>
     </div>
   );
-  interface AuthFormProps {
-    effectiveMode: 'login' | 'register';
-    mode: 'login' | 'register';
-    setMode: (mode: 'login' | 'register') => void;
-    name: string;
-    setName: (value: string) => void;
-    email: string;
-    setEmail: (value: string) => void;
-    password: string;
-    setPassword: (value: string) => void;
-    error: string | null;
-    submitting: boolean;
-    submit: (event: FormEvent) => void;
-    canRegister: boolean;
-    status: { enabled: boolean } | null;
-  }
-
-  function renderForm(props: AuthFormProps) {
-    const {
-      effectiveMode,
-      mode,
-      setMode,
-      name,
-      setName,
-      email,
-      setEmail,
-      password,
-      setPassword,
-      error,
-      submitting,
-      submit,
-      canRegister,
-      status,
-    } = props;
-
-    return (
-      <form className="grid gap-3 p-6" onSubmit={submit}>
-        {status && !status.enabled && (
-          <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)] justify-self-start">
-            Local-first: sign-in is off until you create an account
-          </div>
-        )}
-
-        {effectiveMode === 'register' && (
-          <label className="grid gap-1">
-            <span className="text-xs text-[var(--text-2)]">Name</span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ada Lovelace"
-              autoComplete="name"
-              required
-            />
-          </label>
-        )}
-
-        <label className="grid gap-1">
-          <span className="text-xs text-[var(--text-2)]">Email</span>
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            autoComplete="email"
-            required
-          />
-        </label>
-
-        <label className="grid gap-1">
-          <span className="text-xs text-[var(--text-2)]">Password</span>
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 8 characters"
-            autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'}
-            minLength={8}
-            required
-          />
-        </label>
-
-        {error && (
-          <div className="rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 py-2 text-[13px] text-[var(--red)]">
-            {error}
-          </div>
-        )}
-
-        <button
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1 justify-center"
-          type="submit"
-          disabled={submitting}
-        >
-          {submitting ? (
-            <Loader2 className="animate-spin" size={14} />
-          ) : effectiveMode === 'register' ? (
-            <UserPlus size={14} />
-          ) : (
-            <LogIn size={14} />
-          )}
-          {effectiveMode === 'register' ? 'Create account' : 'Sign in'}
-          {!submitting && <ArrowRight size={14} />}
-        </button>
-
-        {canRegister && (
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] justify-center"
-            onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
-          >
-            {mode === 'register' ? 'Already have an account? Sign in' : 'Create a new account'}
-          </button>
-        )}
-
-        {!canRegister && (
-          <div className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold mt-1 justify-self-center">
-            Registration is closed — ask an owner or admin to create your account
-          </div>
-        )}
-      </form>
-    );
-  }
 }

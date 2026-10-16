@@ -17,6 +17,7 @@ const { createAuthRouter } = await import('../routes/api/auth.js');
 const { requireAuth, requireRole } = await import('../routes/api/authMiddleware.js');
 const { createUsersRouter } = await import('../routes/api/users.js');
 const { createOrganizationsRouter } = await import('../routes/api/organizations.js');
+const { createRolesRouter } = await import('../routes/api/roles.js');
 const { makeFakeTextAdapter, makeFakeAdapterRegistry, testLoadShared } =
   await import('../test-utils/sharedTestLoaders.js');
 
@@ -50,8 +51,10 @@ describe('Auth API integration (register + login + enforcement)', () => {
     // guards that `createApiRouter` applies when auth is enforced.
     router.use('/users', requireAuth, requireRole('owner', 'admin'));
     router.use('/organizations', requireAuth, requireRole('owner', 'admin'));
+    router.use('/roles', requireAuth, requireRole('owner', 'admin'));
     router.use('/users', createUsersRouter());
     router.use('/organizations', createOrganizationsRouter());
+    router.use('/roles', createRolesRouter());
 
     app.use('/api', router);
   });
@@ -196,9 +199,31 @@ describe('Auth API integration (register + login + enforcement)', () => {
     await apiRequest(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`).expect(401);
   });
 
-  it('gates admin surfaces (users/orgs) behind auth and role', async () => {
+  it('gates admin surfaces (users/orgs/roles) behind auth and role', async () => {
     await apiRequest(app).get('/api/users').expect(401);
     await apiRequest(app).get('/api/organizations').expect(401);
+    await apiRequest(app).get('/api/roles').expect(401);
     await apiRequest(app).get('/api/users').set('Authorization', 'Bearer garbage-token').expect(401);
+    await apiRequest(app).get('/api/roles').set('Authorization', 'Bearer garbage-token').expect(401);
+  });
+
+  it('lets an owner read the seeded role matrix through the guard', async () => {
+    // Re-authenticate: the previous test logged the owner out.
+    const login = await apiRequest(app)
+      .post('/api/auth/login')
+      .send({ email: 'ada@example.com', password: 'a-new-password' })
+      .expect(200);
+
+    const res = await apiRequest(app)
+      .get('/api/roles')
+      .set('Authorization', `Bearer ${login.body.data.token}`)
+      .expect(200);
+
+    expect((res.body.data as Array<{ name: string }>).map((role) => role.name)).toEqual([
+      'owner',
+      'admin',
+      'member',
+      'viewer',
+    ]);
   });
 });

@@ -8,6 +8,7 @@ import type {
   Integration,
   Model,
   Project,
+  RoleDefinition,
   RuntimeType,
   Skill,
   TaskSchedule,
@@ -26,7 +27,7 @@ import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
 export type CrudEntity =
-  Agent | Workflow | Skill | TaskSchedule | CalendarEvent | Project | Integration | Webhook | User;
+  Agent | Workflow | Skill | TaskSchedule | CalendarEvent | Project | Integration | Webhook | User | RoleDefinition;
 
 export interface ApiRouterContext {
   router: Router;
@@ -78,6 +79,18 @@ export function fail(res: Response, error: unknown, status = 500): Response {
     error: error instanceof Error ? error.message : String(error),
   };
   return res.status(status).json(response);
+}
+
+/**
+ * What to call a row in an activity message.
+ *
+ * `name` is validated on create for the collections that have one, and the id is
+ * the fallback so a message never reads "undefined was created". Typed loosely on
+ * purpose: the union's members all declare `name` today, but the *wire* schema
+ * still lets a webhook omit it, so the fallback has to stay reachable.
+ */
+function entityLabel(entity: { name?: string; id: string }): string {
+  return entity.name ?? entity.id;
 }
 
 export function createApiRouteHelpers(router: Router) {
@@ -158,7 +171,7 @@ export function createApiRouteHelpers(router: Router) {
         title: `${collection.slice(0, -1)} created`,
         // `name` is validated on create for the collections that have one; the id
         // is the fallback so a message never reads "undefined was created".
-        message: `${entity.name ?? entity.id} was created.`,
+        message: `${entityLabel(entity)} was created.`,
         tone: 'green',
         entityType: collection,
         entityId: entity.id,
@@ -182,7 +195,7 @@ export function createApiRouteHelpers(router: Router) {
       addActivity({
         type: `${collection}.updated`,
         title: `${collection.slice(0, -1)} updated`,
-        message: `${updated.name ?? updated.id} was updated.`,
+        message: `${entityLabel(updated)} was updated.`,
         tone: 'purple',
         entityType: collection,
         entityId: updated.id,
