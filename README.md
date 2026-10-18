@@ -47,7 +47,8 @@ The project is under active, ongoing development. The current release is v0.1.0;
 - **Agents** — personas, assigned skills, and persistent memory
 - **Workflows** — a visual, node-based editor; import/export compatible with ComfyUI and n8n graphs
 - **Skills** — the smallest unit of capability: an HTTP call, internal logic, or a workflow trigger
-- **Tasks** — cron-based scheduling for unattended runs, with history and an activity heatmap
+- **Tasks** — a Kanban board: columns, priorities, labels, due dates, subtasks and comments, with agents and people as assignees (see `docs/tasks-board.md`)
+- **Jobs** — cron-based scheduling for unattended runs, with history and an activity heatmap
 - **Group Chat** — multiple agents in one room: either they all take turns (round robin) or a Judge orchestrates a jury of specialists
 - **Marketplace** — shared skills and workflows
 
@@ -259,9 +260,14 @@ The Judge speaks every turn (visible in the chat) and reports each delegation in
 1. Browse files from connected runtimes in the Storage panel
 2. Navigate directories, preview, download, or open files in a new tab
 
-### Tasks & Schedules
-1. Create scheduled jobs with cron expressions in the Tasks panel
-2. Link tasks to workflows for automated execution
+### Tasks
+1. Create cards on the board — press `c`, or use a column's *＋ Add card*; drag to move, or change **Status** in the card's drawer
+2. Give a card a priority, labels, a due date, subtasks and comments; assign it to a person or an agent
+3. Assigning an agent unlocks *Ask @agent*, which opens the Chat composer with the card's brief
+
+### Jobs & Schedules
+1. Create scheduled jobs with cron expressions in the Jobs panel
+2. Link jobs to workflows for automated execution
 3. Monitor history, upcoming runs, and the activity heatmap
 
 ### Local vs Cloud Mode

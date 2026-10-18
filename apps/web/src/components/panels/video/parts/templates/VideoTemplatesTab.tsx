@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/feedback';
 import { useVideoStore, type SavedVideoConfig } from '@/stores/videoStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -7,6 +7,8 @@ import { applyVideoTemplate } from './applyVideoTemplate';
 interface VideoTemplatesTabProps {
   /** Panel root: jump back to the generator after loading a template. */
   onLoadConfig: () => void;
+  /** Opens the panel's one Save-template dialog. */
+  onSaveTemplate: () => void;
 }
 
 /** Compact one-line summary of a saved template's key settings. */
@@ -23,11 +25,11 @@ function describe(config: SavedVideoConfig): string {
 }
 
 /**
- * Saved-template browser for the video generator. Saving happens in the
- * Parameters panel ("Save Template"); this tab lists, loads, and deletes
- * templates.
+ * Saved templates as the mock's card grid, with "＋ From current settings"
+ * opening the same dialog the parameters rail uses — one save path, so the two
+ * cannot drift.
  */
-export function VideoTemplatesTab({ onLoadConfig }: VideoTemplatesTabProps) {
+export function VideoTemplatesTab({ onLoadConfig, onSaveTemplate }: VideoTemplatesTabProps) {
   const savedConfigs = useVideoStore((s) => s.savedConfigs);
   const deleteConfig = useVideoStore((s) => s.deleteConfig);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
@@ -39,66 +41,65 @@ export function VideoTemplatesTab({ onLoadConfig }: VideoTemplatesTabProps) {
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Templates</div>
-        <span className="text-xs text-[var(--text-2)]">
-          {savedConfigs.length} template{savedConfigs.length !== 1 ? 's' : ''}
-        </span>
-      </div>
-      <div className="p-4">
-        <p className="mb-2.5 text-[11px] text-[var(--text-3)]">
-          Save a template from Parameters → Save Template, then load or delete it here.
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-[12px] text-[var(--text-2)]">
+          Saves provider, model, frame size, frames, FPS and sampling.
         </p>
-        {savedConfigs.length === 0 ? (
-          <EmptyState
-            title="No saved templates"
-            subtitle="Configure Parameters, then click “Save Template” to capture this setup for reuse."
-          />
-        ) : (
-          <div className="flex flex-col">
-            {savedConfigs.map((config) => (
-              <div
-                key={config.id}
-                className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
-              >
-                {/* Row holds both "load" and "delete", so the primary action wraps the content. */}
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={onSaveTemplate}
+        >
+          <Plus size={14} />
+          From current settings
+        </button>
+      </div>
+
+      {savedConfigs.length === 0 ? (
+        <EmptyState
+          title="No saved templates"
+          subtitle="Dial in a look in the generator, then save it from Parameters → Save as template."
+        />
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+          {savedConfigs.map((config) => (
+            <div
+              key={config.id}
+              className="flex flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-4 transition-colors"
+            >
+              <div className="flex items-start gap-2">
+                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-0)]">
+                  {config.name}
+                </span>
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                  onClick={() => handleLoad(config)}
+                  className="cursor-pointer text-[var(--text-2)] transition-colors hover:text-[var(--red)]"
+                  title="Delete this template"
+                  aria-label={`Delete template ${config.name}`}
+                  onClick={() => deleteConfig(config.id)}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      {config.name}
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] px-2 py-0.5 text-[11px] font-semibold text-[var(--blue)]">
-                        {config.mode ?? 'text-to-video'}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {describe(config)}
-                    </div>
-                    {config.description && (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
-                        {config.description}
-                      </div>
-                    )}
-                  </div>
+                  <Trash2 size={14} />
                 </button>
-                <div className="flex items-center gap-1">
-                  <button
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                    title="Delete this template"
-                    onClick={() => deleteConfig(config.id)}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+              <p className="mb-3 mt-1 truncate text-[12px] text-[var(--text-2)]" title={describe(config)}>
+                {config.mode ? `${config.mode} · ` : ''}
+                {describe(config)}
+              </p>
+              {config.description && (
+                <p className="mb-3 line-clamp-2 text-[12px] italic text-[var(--text-2)]">{config.description}</p>
+              )}
+              <button
+                type="button"
+                className="mt-auto inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#8c6cff]"
+                onClick={() => handleLoad(config)}
+              >
+                Use
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

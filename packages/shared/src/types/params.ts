@@ -97,11 +97,20 @@ export interface TranscriptSegment {
   text: string;
 }
 
+/**
+ * Output formats the 3D routes can ask a runtime for.
+ *
+ * The list is what ComfyUI's `Save3DModel` widget accepts (`glb`, `obj`, `stl`,
+ * `ply`, `splat`), and it matches `MODEL_3D_EXTENSIONS` server-side, so a format
+ * the panel offers is always one the Storage panel can also preview/classify.
+ */
+export type Model3DFormat = 'glb' | 'obj' | 'ply' | 'stl' | 'splat';
+
 export interface Model3DGenerationParams {
   steps?: number;
   cfgScale?: number;
   seed?: number;
-  format?: 'glb' | 'obj' | 'ply' | 'splat';
+  format?: Model3DFormat;
   textureResolution?: number;
   batchSize?: number;
   guidanceScale?: number;

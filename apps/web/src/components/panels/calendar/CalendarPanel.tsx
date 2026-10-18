@@ -50,7 +50,7 @@ export function CalendarPanel() {
   const dialog = useAppDialog();
 
   const { data: storedEvents = [] } = useCollection('calendarEvents');
-  const { data: tasks = [] } = useCollection('tasks');
+  const { data: tasks = [] } = useCollection('taskSchedules');
   const { data: calendarStates = [] } = useCalendarSources();
 
   const emailAccounts = useInboxStore((state) => state.emailAccounts);

@@ -15,7 +15,11 @@ export interface DashboardSummary {
     runs24h: number;
     running: number;
   };
-  tasks: {
+  /**
+   * Cron schedules (the Jobs panel). Named `jobs` rather than `tasks` because the
+   * `tasks` domain is now the Kanban board — see `types/tasks.ts`.
+   */
+  jobs: {
     total: number;
     enabled: number;
     nextRunAt?: string;

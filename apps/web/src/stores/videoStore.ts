@@ -6,7 +6,6 @@ import { writeJsonStorage } from '@/lib/storage';
 import {
   createCappedHistorySlice,
   createComfyWorkflowSlice,
-  createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
   createSortFilterSlice,
@@ -16,7 +15,6 @@ import {
   STORAGE_KEYS,
   type CappedHistorySlice,
   type ComfyWorkflowSlice,
-  type GalleryDisplaySlice,
   type PromptTemplatesSlice,
   type SavedConfigsSlice,
   type SortFilterSlice,
@@ -34,6 +32,13 @@ export interface GeneratedVideo {
   timestamp: Date;
   duration: number;
   frames: number;
+  /**
+   * Whether this run attached a start frame. Recorded at generation time so the
+   * lightbox's Mode row reads what actually happened rather than inferring it
+   * from whatever is in the composer now (mirrors `GeneratedImage.usedReference`).
+   * Absent on clips stored before image-to-video existed.
+   */
+  usedReference?: boolean;
 }
 
 /** Text-to-video vs image-to-video. */
@@ -50,8 +55,6 @@ export function videoModeFor(referenceImage: string | null): VideoMode {
 
 /** Persisted history cap — shared by `addVideo` and the external-file handoff. */
 const VIDEO_HISTORY_LIMIT = 200;
-
-export type VideoResult = { type: 'video'; data: GeneratedVideo };
 
 export interface SavedVideoConfig {
   id: string;
@@ -76,16 +79,9 @@ export interface VideoPromptTemplate {
 
 export type VideoSortOption = 'newest' | 'oldest' | 'duration-asc' | 'duration-desc' | 'frames-asc' | 'frames-desc';
 
-/** @legacy alias kept for existing panel imports */
-export type SortOption = VideoSortOption;
-
-/** @legacy alias re-exported from shared */
-export type Density = 'compact' | 'comfortable' | 'spacious';
-
 interface VideoState
   extends
     ComfyWorkflowSlice,
-    GalleryDisplaySlice<'grid' | 'list'>,
     SortFilterSlice<VideoSortOption>,
     StarredSlice,
     TaggingSlice,
@@ -110,14 +106,31 @@ interface VideoState
 
   // Current results
   videos: GeneratedVideo[];
+  /**
+   * Registers a freshly generated clip. It is *not* selected: the new tile
+   * appears at the front of the grid, which is where the user is looking, and
+   * the lightbox stays shut until they click one.
+   */
   addVideo: (video: GeneratedVideo) => void;
   /**
    * Registers an external video file (e.g. opened from the Storage panel) as a
-   * history entry so it can be inspected. Re-opening the same URL focuses the
-   * existing entry instead of duplicating it.
+   * history entry so it can be inspected, and selects it so the lightbox opens.
+   * Re-opening the same URL focuses the existing entry instead of duplicating it.
    */
   addExternalVideo: (url: string, name: string) => void;
+  /**
+   * Drops a clip from the session's results *and* from the persisted history —
+   * a clip generated this session lives in both, and a delete that only touched
+   * one would leave it visible in the other grid. Closes the lightbox if it was
+   * showing the clip.
+   */
+  removeVideo: (id: string) => void;
   clearVideos: () => void;
+
+  /**
+   * The clip the lightbox is showing. Both the generator's grid and the history
+   * grid open it, and `null` means the lightbox is closed.
+   */
   selectedVideo: GeneratedVideo | null;
   setSelectedVideo: (video: GeneratedVideo | null) => void;
 
@@ -135,14 +148,6 @@ interface VideoState
 
   // Prompt templates (legacy positional API)
   addPromptTemplate: (name: string, prompt: string, negativePrompt?: string) => void;
-
-  // Selected result for detail
-  selectedResult: VideoResult | null;
-  setSelectedResult: (result: VideoResult | null) => void;
-
-  // Playback (panel-wide, one video at a time)
-  currentlyPlaying: string | null;
-  setCurrentlyPlaying: (id: string | null) => void;
 }
 
 function reviveVideo(raw: GeneratedVideo): GeneratedVideo {
@@ -174,17 +179,12 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
     set({
       videos: [video, ...get().videos],
       history,
-      selectedVideo: video,
-      selectedResult: { type: 'video', data: video },
     });
   },
   addExternalVideo: (url, name) => {
     const existing = [...get().videos, ...get().history].find((video) => video.url === url);
     if (existing) {
-      set({
-        selectedVideo: existing,
-        selectedResult: { type: 'video', data: existing },
-      });
+      set({ selectedVideo: existing });
       return;
     }
     const entry: GeneratedVideo = {
@@ -203,16 +203,21 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
       videos: [entry, ...get().videos],
       history,
       selectedVideo: entry,
-      selectedResult: { type: 'video', data: entry },
     });
+  },
+  removeVideo: (id) => {
+    get().removeFromHistory(id);
+    set((state) => ({
+      videos: state.videos.filter((video) => video.id !== id),
+      selectedVideo: state.selectedVideo?.id === id ? null : state.selectedVideo,
+    }));
   },
   clearVideos: () => set({ videos: [], selectedVideo: null }),
   selectedVideo: null,
   setSelectedVideo: (selectedVideo) => set({ selectedVideo }),
 
-  // Shared slices: display, sort/filter, starring, tagging, history, templates, configs
+  // Shared slices: sort/filter, starring, tagging, history, templates, configs
   ...createComfyWorkflowSlice<VideoState>('video')(set, get, api),
-  ...createGalleryDisplaySlice<VideoState, 'grid' | 'list'>({ defaultViewMode: 'grid' })(set, get, api),
   ...createSortFilterSlice<VideoState, VideoSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<VideoState>({ storageKey: STORAGE_KEYS.video.starredIds })(set, get, api),
   ...createTaggingSlice<VideoState>({ storageKey: STORAGE_KEYS.video.tags })(set, get, api),
@@ -254,12 +259,4 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   addPromptTemplate: (name, prompt, negativePrompt) => {
     get().addTemplate({ name, prompt, ...defined('negativePrompt', negativePrompt) });
   },
-
-  // Selected result for detail
-  selectedResult: null,
-  setSelectedResult: (selectedResult) => set({ selectedResult }),
-
-  // Playback
-  currentlyPlaying: null,
-  setCurrentlyPlaying: (currentlyPlaying) => set({ currentlyPlaying }),
 }));

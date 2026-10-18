@@ -7,7 +7,7 @@ import {
   activityRepository,
   agentRepository,
   skillRepository,
-  taskRepository,
+  taskScheduleRepository,
   workflowRepository,
   workflowRunRepository,
 } from '../../services/repositories/index.js';
@@ -29,12 +29,12 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
 
   router.get('/summary', async (_req, res) => {
     try {
-      const [runtimes, agents, workflows, skills, tasks, activity, runs] = await Promise.all([
+      const [runtimes, agents, workflows, skills, taskSchedules, activity, runs] = await Promise.all([
         adapterRegistry.getStatuses(),
         Promise.resolve(agentRepository.list()),
         Promise.resolve(workflowRepository.list()),
         Promise.resolve(skillRepository.list()),
-        Promise.resolve(taskRepository.list()),
+        Promise.resolve(taskScheduleRepository.list()),
         Promise.resolve(
           activityRepository
             .list()
@@ -49,7 +49,7 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         ),
       ]);
       const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-      const enabledTasks = tasks.filter((task) => task.enabled);
+      const enabledTasks = taskSchedules.filter((task) => task.enabled);
       const nextRunAt = enabledTasks
         .map((task) => task.nextRunAt)
         .filter((value): value is string => Boolean(value))
@@ -64,8 +64,8 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
           runs24h: runs.filter((run) => Date.parse(run.startedAt) >= dayAgo).length,
           running: runs.filter((run) => run.status === 'running' || run.status === 'pending').length,
         },
-        tasks: {
-          total: tasks.length,
+        jobs: {
+          total: taskSchedules.length,
           enabled: enabledTasks.length,
           ...defined('nextRunAt', nextRunAt),
         },

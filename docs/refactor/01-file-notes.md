@@ -338,34 +338,85 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/image/imageHistoryFilter.test.ts
 
 ### apps/web/src/components/panels/video
-- [ ] panels/video/VideoPanel.tsx
-- [ ] panels/video/types.ts
-- [ ] panels/video/videoHistoryFilter.ts
-- [ ] panels/video/hooks/useReferenceImage.ts
-- [ ] panels/video/hooks/useVideoDownloads.ts
-- [ ] panels/video/hooks/useVideoGeneration.ts
-- [ ] panels/video/hooks/useVideoModels.ts
-- [ ] panels/video/hooks/useVideoPlayback.ts
+- [x] panels/video/VideoPanel.tsx
+- [x] panels/video/VideoPanel.test.tsx
+- [x] panels/video/types.ts
+- [x] panels/video/videoHistoryFilter.ts
+- [x] panels/video/videoHistoryFilter.test.ts
+- [x] panels/video/videoParamsHelpers.ts
+- [x] panels/video/videoParamsHelpers.test.ts
+- [x] panels/video/videoPromptHelpers.ts
+- [x] panels/video/videoPromptHelpers.test.ts
+- [x] panels/video/hooks/useLastFrame.ts
+- [x] panels/video/hooks/useReferenceImage.ts
+- [x] panels/video/hooks/useVideoActions.ts
+- [x] panels/video/hooks/useVideoDownloads.ts
+- [x] panels/video/hooks/useVideoGeneration.ts
+- [x] panels/video/hooks/useVideoHotkeys.ts
+- [x] panels/video/hooks/useVideoModels.ts
+- [x] panels/video/hooks/useVideoRuntime.ts
+- [x] panels/video/hooks/useVideoSaveToStorage.ts
+- [x] panels/video/parts/VideoHeader.tsx
+- [x] panels/video/parts/generator/ModelSelectCard.tsx
+- [x] panels/video/parts/generator/VideoEmptyState.tsx
+- [x] panels/video/parts/generator/VideoGeneratingTile.tsx
+- [x] panels/video/parts/generator/VideoGeneratorTab.tsx
+- [x] panels/video/parts/generator/VideoParamsRail.tsx
+- [x] panels/video/parts/generator/VideoPromptComposer.tsx
+- [x] panels/video/parts/generator/VideoResultsGrid.tsx
+- [x] panels/video/parts/generator/WorkflowCard.tsx
+- [x] panels/video/parts/history/HistoryToolbar.tsx
+- [x] panels/video/parts/history/VideoHistoryTab.tsx
+- [x] panels/video/parts/lightbox/VideoDetails.tsx
+- [x] panels/video/parts/lightbox/VideoLightbox.tsx
+- [x] panels/video/parts/shared/StarButton.tsx
+- [x] panels/video/parts/shared/VideoCard.tsx
+- [x] panels/video/parts/templates/VideoTemplateSaveDialog.tsx
+- [x] panels/video/parts/templates/VideoTemplatesTab.tsx
+- [x] panels/video/parts/templates/applyVideoTemplate.ts
 ### apps/web/src/components/panels/model3d
-- [ ] panels/model3d/Model3DPanel.tsx
-- [ ] panels/model3d/Model3DViewer.tsx
-- [ ] panels/model3d/types.ts
-- [ ] panels/model3d/hooks/useModel3DCatalog.ts
-- [ ] panels/model3d/hooks/useModel3DGeneration.ts
-- [ ] panels/model3d/hooks/useReferenceImage.ts
-- [ ] panels/model3d/parts/generator/ActionCard.tsx
-- [ ] panels/model3d/parts/generator/ModeToggle.tsx
-- [ ] panels/model3d/parts/generator/Model3DGeneratorTab.tsx
-- [ ] panels/model3d/parts/generator/ModelSelectCard.tsx
-- [ ] panels/model3d/parts/generator/ParamsPanel.tsx
-- [ ] panels/model3d/parts/generator/PromptCard.tsx
-- [ ] panels/model3d/parts/generator/ReferenceImageCard.tsx
-- [ ] panels/model3d/parts/generator/ResultsGallery.tsx
-- [ ] panels/model3d/parts/generator/SavedConfigsCard.tsx
-- [ ] panels/model3d/parts/generator/WorkflowCard.tsx
-- [ ] panels/model3d/parts/history/Model3DHistoryTab.tsx
-- [ ] panels/model3d/parts/shared/ModelDetail.tsx
-- [ ] panels/model3d/parts/shared/StarButton.tsx
+- [x] panels/model3d/Model3DPanel.tsx
+- [x] panels/model3d/Model3DPanel.test.tsx
+- [x] panels/model3d/Model3DViewer.tsx
+- [x] panels/model3d/types.ts
+- [x] panels/model3d/model3dParamsHelpers.ts
+- [x] panels/model3d/model3dParamsHelpers.test.ts
+- [x] panels/model3d/model3dPromptHelpers.ts
+- [x] panels/model3d/model3dPromptHelpers.test.ts
+- [x] panels/model3d/model3dStats.ts
+- [x] panels/model3d/model3dStats.test.ts
+- [x] panels/model3d/model3dHistoryFilter.ts
+- [x] panels/model3d/hooks/useModel3DModels.ts
+- [x] panels/model3d/hooks/useModel3DGeneration.ts
+- [x] panels/model3d/hooks/useModel3DActions.ts
+- [x] panels/model3d/hooks/useModel3DRuntime.ts
+- [x] panels/model3d/hooks/useModel3DGeometry.ts
+- [x] panels/model3d/hooks/useModel3DThumbnail.ts
+- [x] panels/model3d/hooks/useModel3DSaveToStorage.ts
+- [x] panels/model3d/hooks/useModel3DDownloads.ts
+- [x] panels/model3d/hooks/useModel3DHotkeys.ts
+- [x] panels/model3d/hooks/useReferenceImage.ts
+- [x] panels/model3d/parts/Model3DHeader.tsx
+- [x] panels/model3d/parts/generator/Model3DGeneratorTab.tsx
+- [x] panels/model3d/parts/generator/Model3DViewport.tsx
+- [x] panels/model3d/parts/generator/Model3DViewportToolbar.tsx
+- [x] panels/model3d/parts/generator/Model3DStats.tsx
+- [x] panels/model3d/parts/generator/Model3DStrip.tsx
+- [x] panels/model3d/parts/generator/Model3DEmptyState.tsx
+- [x] panels/model3d/parts/generator/Model3DGeneratingOverlay.tsx
+- [x] panels/model3d/parts/generator/Model3DPromptComposer.tsx
+- [x] panels/model3d/parts/generator/Model3DParamsRail.tsx
+- [x] panels/model3d/parts/generator/Model3DRailSections.tsx
+- [x] panels/model3d/parts/generator/Model3DDetailsPanel.tsx
+- [x] panels/model3d/parts/generator/ModelSelectCard.tsx
+- [x] panels/model3d/parts/generator/WorkflowCard.tsx
+- [x] panels/model3d/parts/history/Model3DHistoryTab.tsx
+- [x] panels/model3d/parts/history/HistoryToolbar.tsx
+- [x] panels/model3d/parts/shared/Model3DCard.tsx
+- [x] panels/model3d/parts/shared/Model3DThumb.tsx
+- [x] panels/model3d/parts/templates/Model3DTemplatesTab.tsx
+- [x] panels/model3d/parts/templates/Model3DTemplateSaveDialog.tsx
+- [x] panels/model3d/parts/templates/applyModel3DTemplate.ts
 
 ### apps/web/src/components/panels/inbox
 - [ ] panels/inbox/ComposeEmailModal.tsx
@@ -447,13 +498,6 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/workflows/parts/nodeConfigEditors.tsx
 - [ ] panels/workflows/workflowHelpers.test.ts
 
-- [ ] panels/video/parts/generator/ActionCard.tsx
-- [ ] panels/video/parts/generator/ModelSelectCard.tsx
-- [ ] panels/video/parts/generator/ParamsPanel.tsx
-- [ ] panels/video/parts/generator/PromptCard.tsx
-- [ ] panels/video/parts/generator/ReferenceImageCard.tsx
-- [ ] panels/video/parts/generator/ResultsGallery.tsx
-- [ ] panels/video/parts/generator/VideoGeneratorTab.tsx
 ### apps/web/src/components/shared
 - [ ] shared/ExecutionModeToggle.tsx
 - [ ] shared/ModelSelector.tsx
@@ -1060,6 +1104,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 ### imageStore.ts / audioStore.ts / videoStore.ts / model3dStore.ts
 - **Quality**: Four highly-parallel modality stores (params/prompt/reference/generation + ComfyUI workflows + result arrays + shared slices + legacy aliases). Consistent and readable.
 - **Duplication**: the `WORKFLOW_STORAGE_KEY` + `readWorkflowIdStorage`/`writeWorkflowIdStorage` trio is duplicated in image/video/model3d (differing only in key). The `@legacy alias` types (`SortOption`, `Density`) are repeated per store. `addExternalImage`/`addExternalVideo`/`addExternalModel` (Storage-panel handoff) are near-identical. The whole "ComfyUI workflow library" slice (workflows/workflowsLoading/workflowsError/selectedWorkflowId/fetchWorkflows/setSelectedWorkflowId) is duplicated across image/video/model3d stores → a strong candidate for a shared slice factory.
+- **Updated (Video redesign)**: `videoStore` was pruned — `selectedResult`/`VideoResult`, `currentlyPlaying` and the gallery-display slice (`viewMode`/`density`) are gone, `GeneratedVideo.usedReference` records the run’s mode, `removeVideo` clears a clip from both `videos` and `history`, and the `@legacy alias` pair above is no longer repeated there.
 
 ### orchestrationStore.ts / orchestrationUi.ts
 - **Quality**: Generic CRUD (`createEntity`/`updateEntity`/`deleteEntity`/`loadCollection`) over a `CollectionName`/`EntityMap`. UI-only state split into `orchestrationUi.ts`. Good.
@@ -1384,6 +1429,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 ## components/panels/video
 ### VideoPanel.tsx / videoHistoryFilter.ts
 - **Quality**: mirrors ImagePanel; `filterAndSortVideoHistory` pure + tested. Good.
+- **Redesign (Video redesign)**: rebuilt to the `docs/LoFi AI Studio · Video redesign.html` layout under `docs/panel-refactor-pattern.md` — `VideoHeader` plus `VideoGeneratorTab` / `VideoParamsRail` / `VideoPromptComposer` / `VideoResultsGrid`, one shared `VideoCard`, and `parts/lightbox/{VideoLightbox,VideoDetails}` replacing `ResultsGallery` + `ResultDetail`. The pure logic split into `videoParamsHelpers.ts` and `videoPromptHelpers.ts` (both tested); `useVideoActions` / `useVideoRuntime` / `useVideoSaveToStorage` / `useLastFrame` / `useVideoHotkeys` were added; `useVideoPlayback` + `PlayButton` and the `selectedResult` / `currentlyPlaying` / gallery-display store slices were removed. See the `panels/video` note under *File Notes*.
 
 ## components/panels/workflows
 ### WorkflowsPanel.tsx
@@ -1619,17 +1665,13 @@ mirroring the source. No new patterns beyond those already noted.
 
 Notes are appended per file in review order below.
 
-- [ ] panels/video/parts/generator/WorkflowCard.tsx
-- [ ] panels/video/parts/history/HistoryRow.tsx
-- [ ] panels/video/parts/history/HistoryToolbar.tsx
-- [ ] panels/video/parts/history/ResultDetail.tsx
-- [ ] panels/video/parts/history/VideoHistoryTab.tsx
-- [ ] panels/video/parts/shared/PlayButton.tsx
-- [ ] panels/video/parts/shared/StarButton.tsx
-- [ ] panels/video/parts/templates/VideoTemplateSaveDialog.tsx
-- [ ] panels/video/parts/templates/VideoTemplatesTab.tsx
-- [ ] panels/video/parts/templates/applyVideoTemplate.ts
-- [ ] panels/video/videoHistoryFilter.test.ts
+### panels/video
+
+- **Redesign**: rebuilt from `docs/LoFi AI Studio · Video redesign.html` following `docs/panel-refactor-pattern.md` — a results-first generator, one composer box, a collapsible parameters rail, one shared `VideoCard`, and a lightbox that replaced both `ResultsGallery` and the History tab’s `ResultDetail`.
+- **Removed**: `parts/generator/{ActionCard,PromptCard,ReferenceImageCard,ParamsPanel,ResultsGallery}.tsx`, `parts/history/{HistoryRow,ResultDetail}.tsx`, `parts/shared/PlayButton.tsx`, `hooks/useVideoPlayback.ts`.
+- **Added**: `videoParamsHelpers.ts` + test, `videoPromptHelpers.ts` + test, `VideoPanel.test.tsx`, `hooks/{useVideoActions,useVideoRuntime,useVideoSaveToStorage,useLastFrame,useVideoHotkeys}.ts`, `parts/VideoHeader.tsx`, `parts/generator/{VideoResultsGrid,VideoEmptyState,VideoGeneratingTile,VideoPromptComposer,VideoParamsRail}.tsx`, `parts/shared/VideoCard.tsx`, `parts/lightbox/{VideoLightbox,VideoDetails}.tsx`.
+- **Store**: see the `videoStore.ts` note under *stores* — `selectedResult`, `currentlyPlaying` and the gallery-display slice were dropped, `GeneratedVideo.usedReference` was added, and `removeVideo` clears a clip from both `videos` and `history`.
+- **Verification**: the mock-by-mock check and its deliberate deviations are recorded in `docs/panel-refactor-pattern.md` → *Verification pass: the Video redesign*.
 
 
 ### apps/web/src/components/panels/comingsoon

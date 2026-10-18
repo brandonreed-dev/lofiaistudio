@@ -11,6 +11,7 @@ import type {
   RoleDefinition,
   RuntimeType,
   Skill,
+  Task,
   TaskSchedule,
   User,
   Webhook,
@@ -27,7 +28,17 @@ import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
 
 export type CrudEntity =
-  Agent | Workflow | Skill | TaskSchedule | CalendarEvent | Project | Integration | Webhook | User | RoleDefinition;
+  | Agent
+  | Workflow
+  | Skill
+  | Task
+  | TaskSchedule
+  | CalendarEvent
+  | Project
+  | Integration
+  | Webhook
+  | User
+  | RoleDefinition;
 
 export interface ApiRouterContext {
   router: Router;

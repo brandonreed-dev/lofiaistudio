@@ -158,7 +158,7 @@ export function EventDetailPanel({
 
         {event.readOnly && (
           <p className="mt-3 flex items-start gap-1.5 text-[12px] text-[var(--text-2)]">
-            <CalendarClock size={13} className="mt-0.5 shrink-0" /> Scheduled run — manage it in Tasks &amp; Jobs.
+            <CalendarClock size={13} className="mt-0.5 shrink-0" /> Scheduled run — manage it in Jobs.
           </p>
         )}
       </div>

@@ -24,7 +24,7 @@ export function QuickDrawer() {
   const { data: agents = [] } = useCollection('agents');
   const { data: workflows = [] } = useCollection('workflows');
   const { data: skills = [] } = useCollection('skills');
-  const { data: tasks = [] } = useCollection('tasks');
+  const { data: taskSchedules = [] } = useCollection('taskSchedules');
   const { data: projects = [] } = useCollection('projects');
   const { data: integrations = [] } = useCollection('integrations');
 
@@ -32,7 +32,7 @@ export function QuickDrawer() {
     agent: 'agents',
     workflow: 'workflows',
     skill: 'skills',
-    task: 'tasks',
+    job: 'taskSchedules',
     project: 'projects',
     integration: 'integrations',
   } as const;
@@ -40,7 +40,7 @@ export function QuickDrawer() {
     agent: agents,
     workflow: workflows,
     skill: skills,
-    task: tasks,
+    job: taskSchedules,
     project: projects,
     integration: integrations,
   };
@@ -151,7 +151,7 @@ export function QuickDrawer() {
                     <option value="agent">Agent</option>
                     <option value="workflow">Workflow</option>
                     <option value="skill">Skill</option>
-                    <option value="task">Task</option>
+                    <option value="job">Job</option>
                     <option value="project">Project</option>
                     <option value="integration">Integration</option>
                   </Select>
@@ -435,7 +435,7 @@ export function QuickDrawer() {
                   </div>
                 </>
               )}
-              {currentKind === 'task' && (
+              {currentKind === 'job' && (
                 <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                   <span>Cron</span>
                   <Input name="cron" defaultValue={(entity as { cron?: string } | null)?.cron ?? '*/30 * * * *'} />
@@ -646,7 +646,7 @@ function buildDrawerPayload(
       configSchema,
     };
   }
-  if (kind === 'task')
+  if (kind === 'job')
     return {
       name,
       cron: String(form.get('cron') || '*/30 * * * *'),

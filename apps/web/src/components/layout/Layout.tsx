@@ -40,7 +40,10 @@ export function Layout() {
   const { data: agents = [] } = useCollection('agents');
   const { data: workflows = [] } = useCollection('workflows');
   const { data: skills = [] } = useCollection('skills');
-  const { data: tasks = [] } = useCollection('tasks');
+  // Schedules (the Jobs panel) and board cards (the Tasks panel) are two different
+  // collections: `taskSchedules` is a cron schedule, `tasks` is a Kanban card.
+  const { data: taskSchedules = [] } = useCollection('taskSchedules');
+  const { data: boardTasks = [] } = useCollection('tasks');
   const [collapsed, setCollapsed] = useState(false);
   const { theme, setTheme } = useAppStore();
 
@@ -94,7 +97,9 @@ export function Layout() {
     if (view === 'agents') return String(agents.length);
     if (view === 'workflows') return String(workflows.length);
     if (view === 'skills') return String(skills.length);
-    if (view === 'tasks') return String(tasks.length);
+    if (view === 'jobs') return String(taskSchedules.length);
+    // The board badge counts what is still in flight, not the whole backlog.
+    if (view === 'tasks') return String(boardTasks.filter((task) => task.status !== 'done').length);
     return fallback;
   };
 

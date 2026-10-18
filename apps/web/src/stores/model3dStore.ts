@@ -1,15 +1,15 @@
 import { create } from 'zustand';
-import type { Model3DGenerationParams, Patch } from '@lofiaistudio/shared';
+import type { Model3DFormat, Model3DGenerationParams, Patch } from '@lofiaistudio/shared';
 import { applyPatch, DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
-  createGalleryDisplaySlice,
   createSavedConfigsSlice,
+  createSortFilterSlice,
   createStarredSlice,
   STORAGE_KEYS,
   type ComfyWorkflowSlice,
-  type GalleryDisplaySlice,
   type SavedConfigsSlice,
+  type SortFilterSlice,
   type StarredSlice,
 } from './shared';
 
@@ -18,10 +18,10 @@ import {
  * outside the generator (e.g. opened from the Storage panel). The viewer keys
  * off `params.format`, so an unknown extension falls back to the glb default.
  */
-function formatFromFilename(name: string): NonNullable<Model3DGenerationParams['format']> {
+function formatFromFilename(name: string): Model3DFormat {
   const ext = name.split('.').pop()?.toLowerCase();
   if (ext === 'gltf') return 'glb'; // model-viewer renders both; glb is closest
-  if (ext === 'obj' || ext === 'ply' || ext === 'splat') return ext;
+  if (ext === 'obj' || ext === 'ply' || ext === 'stl' || ext === 'splat') return ext;
   return 'glb';
 }
 
@@ -34,6 +34,25 @@ export interface GeneratedModel3D {
   modelId: string;
   timestamp: Date;
   seed?: number;
+  /**
+   * Whether this run attached a reference image. Recorded at generation time so
+   * the details panel reads what actually happened rather than inferring it from
+   * whatever is in the composer now (mirrors `GeneratedVideo.usedReference` and
+   * `GeneratedImage.usedReference`). Absent on models stored before image-to-3D
+   * existed.
+   */
+  usedReference?: boolean;
+}
+
+/**
+ * Text-to-3D vs image-to-3D. The flow is *derived* from the reference image
+ * (mirrors the image and video panels): a reference image means image-to-3D, so
+ * there is no independent mode state to keep in sync.
+ */
+export type Model3DMode = 'text-to-3d' | 'image-to-3d';
+
+export function model3dModeFor(referenceImage: string | null): Model3DMode {
+  return referenceImage ? 'image-to-3d' : 'text-to-3d';
 }
 
 export interface SavedModel3DConfig {
@@ -41,9 +60,13 @@ export interface SavedModel3DConfig {
   name: string;
   prompt: string;
   negativePrompt: string;
-  mode: 'text-to-3d' | 'image-to-3d';
   params: Model3DGenerationParams;
   createdAt: string;
+  /** Informational only — the flow is derived from the reference image. */
+  mode?: Model3DMode;
+  /** The model the template was saved with, so "Use" restores provider + model. */
+  modelId?: string;
+  description?: string;
 }
 
 export interface Model3DPresetConfig {
@@ -53,31 +76,31 @@ export interface Model3DPresetConfig {
   params: Partial<Model3DGenerationParams>;
 }
 
+export type Model3DSortOption = 'newest' | 'oldest' | 'steps-desc' | 'steps-asc';
+
 export const MODEL3D_PRESET_CONFIGS: Model3DPresetConfig[] = [
   {
     id: 'quality',
     name: 'High Quality',
     label: 'Quality',
-    params: { steps: 40, cfgScale: 8, textureResolution: 2048 },
+    params: { steps: 40, cfgScale: 8, textureResolution: 2048, octreeResolution: 384 },
   },
-  { id: 'fast', name: 'Fast Draft', label: 'Fast', params: { steps: 15, cfgScale: 6, textureResolution: 512 } },
+  {
+    id: 'fast',
+    name: 'Fast Draft',
+    label: 'Fast',
+    params: { steps: 15, cfgScale: 6, textureResolution: 512, octreeResolution: 128 },
+  },
   {
     id: 'balanced',
     name: 'Balanced',
     label: 'Balanced',
-    params: { steps: 25, cfgScale: 7.5, textureResolution: 1024 },
+    params: { steps: 25, cfgScale: 7.5, textureResolution: 1024, octreeResolution: 256 },
   },
 ];
 
-/** @legacy alias re-exported from shared */
-export type Model3DDensity = 'compact' | 'comfortable' | 'spacious';
-
 interface Model3DState
-  extends
-    ComfyWorkflowSlice,
-    GalleryDisplaySlice<'grid' | 'single'>,
-    StarredSlice,
-    SavedConfigsSlice<SavedModel3DConfig> {
+  extends ComfyWorkflowSlice, SortFilterSlice<Model3DSortOption>, StarredSlice, SavedConfigsSlice<SavedModel3DConfig> {
   // Parameters
   params: Model3DGenerationParams;
   setParams: (params: Patch<Model3DGenerationParams>) => void;
@@ -88,11 +111,7 @@ interface Model3DState
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
 
-  // Mode
-  mode: 'text-to-3d' | 'image-to-3d';
-  setMode: (mode: 'text-to-3d' | 'image-to-3d') => void;
-
-  // Reference image for image-to-3d
+  // Reference image for image-to-3d (present → image-to-3d)
   referenceImage: string | null;
   setReferenceImage: (image: string | null) => void;
   referenceImageFile: File | null;
@@ -102,7 +121,7 @@ interface Model3DState
   isGenerating: boolean;
   setIsGenerating: (generating: boolean) => void;
 
-  // Generated models
+  // Generated models (the session's results; the History tab reads this list)
   models: GeneratedModel3D[];
   addModels: (models: GeneratedModel3D[]) => void;
   /**
@@ -118,13 +137,25 @@ interface Model3DState
   selectedModel: GeneratedModel3D | null;
   setSelectedModel: (model: GeneratedModel3D | null) => void;
 
+  /**
+   * Snapshot thumbnails, keyed by model id — captured from the viewport with
+   * `model-viewer`'s `toDataURL()` once a model has actually rendered, so a tile
+   * shows what the model looks like instead of a synthetic placeholder. Kept in
+   * memory only: the models list is session state, so there is no storage quota
+   * to fill with base64 images.
+   */
+  thumbnails: Record<string, string>;
+  setThumbnail: (id: string, dataUrl: string) => void;
+
   // Saved configs (legacy multi-arg API)
   saveConfig: (
     name: string,
     prompt: string,
     negativePrompt: string,
-    mode: 'text-to-3d' | 'image-to-3d',
+    mode: Model3DMode,
     params: Model3DGenerationParams,
+    modelId?: string,
+    description?: string,
   ) => void;
   loadConfigIntoGenerator: (config: SavedModel3DConfig) => void;
 }
@@ -143,11 +174,7 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   negativePrompt: '',
   setNegativePrompt: (negativePrompt) => set({ negativePrompt }),
 
-  // Mode
-  mode: 'text-to-3d',
-  setMode: (mode) => set({ mode }),
-
-  // Reference image
+  // Mode is derived from the reference image — see `model3dModeFor`.
   referenceImage: null,
   setReferenceImage: (referenceImage) => set({ referenceImage }),
   referenceImageFile: null,
@@ -178,34 +205,53 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
       return { models: [entry, ...state.models], selectedModel: entry };
     }),
   removeModel: (id) =>
-    set((state) => ({
-      models: state.models.filter((m) => m.id !== id),
-      selectedModel: state.selectedModel?.id === id ? null : state.selectedModel,
-    })),
-  clearModels: () => set({ models: [], selectedModel: null }),
+    set((state) => {
+      // The snapshot belongs to the entry it was captured from.
+      const { [id]: _removed, ...thumbnails } = state.thumbnails;
+      return {
+        models: state.models.filter((m) => m.id !== id),
+        selectedModel: state.selectedModel?.id === id ? null : state.selectedModel,
+        thumbnails,
+      };
+    }),
+  clearModels: () => set({ models: [], selectedModel: null, thumbnails: {} }),
 
   // Selected model
   selectedModel: null,
   setSelectedModel: (selectedModel) => set({ selectedModel }),
 
-  // Shared slices: display, starring, saved configs
+  // Snapshot thumbnails
+  thumbnails: {},
+  setThumbnail: (id, dataUrl) => set((state) => ({ thumbnails: { ...state.thumbnails, [id]: dataUrl } })),
+
+  // Shared slices: sort/filter, starring, saved configs
   ...createComfyWorkflowSlice<Model3DState>('3d')(set, get, api),
-  ...createGalleryDisplaySlice<Model3DState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
+  ...createSortFilterSlice<Model3DState, Model3DSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<Model3DState>({ storageKey: STORAGE_KEYS.model3d.starredIds })(set, get, api),
   ...createSavedConfigsSlice<Model3DState, SavedModel3DConfig>({
     storageKey: STORAGE_KEYS.model3d.savedConfigs,
+    prepend: true,
   })(set, get, api),
 
   // Legacy public alias over the shared configs slice
-  saveConfig: (name, prompt, negativePrompt, mode, params) => {
-    get().addSavedConfig({ name, prompt, negativePrompt, mode, params: { ...params } });
+  saveConfig: (name, prompt, negativePrompt, mode, params, modelId, description) => {
+    get().addSavedConfig({
+      name,
+      prompt,
+      negativePrompt,
+      params: { ...params },
+      mode,
+      ...(modelId ? { modelId } : {}),
+      ...(description ? { description } : {}),
+    });
   },
   loadConfigIntoGenerator: (config) => {
     set({
       prompt: config.prompt,
       negativePrompt: config.negativePrompt,
-      mode: config.mode,
       params: { ...config.params },
     });
+    // Restore the ComfyUI workflow the config was saved with, if any.
+    if (config.params.workflowId) get().setSelectedWorkflowId(config.params.workflowId);
   },
 }));

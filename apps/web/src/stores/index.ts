@@ -15,6 +15,7 @@ export { useSettingsStore } from './settingsStore';
 
 export { useModel3DStore } from './model3dStore';
 export { useInboxStore } from './inboxStore';
+export { useTasksStore } from './tasksStore';
 export { useCodeStore, getOpenBufferPaths } from './codeStore';
 export type { CodeStore, CodeFileNode, CodeBuffer } from './codeStore';
 

@@ -26,6 +26,8 @@ interface MessageDetailProps {
   onReply: (message: InboxMessage) => void;
   /** Toast text the panel shows (AI results are reported through it). */
   onFeedback: (message: string) => void;
+  /** Create a board card from this message — the Tasks panel owns the collection. */
+  onCreateTask: (message: InboxMessage) => void;
   onSentReply: () => void;
   onBack?: () => void;
 }
@@ -37,7 +39,7 @@ interface MessageDetailProps {
  * moves are pushed to the mailbox, and a refusal is reported instead of being
  * silently reverted by the next sync.
  */
-export function MessageDetail({ message, onReply, onFeedback, onSentReply, onBack }: MessageDetailProps) {
+export function MessageDetail({ message, onReply, onFeedback, onCreateTask, onSentReply, onBack }: MessageDetailProps) {
   const dialog = useAppDialog();
   const toggleStar = useInboxStore((state) => state.toggleStar);
   const markRead = useInboxStore((state) => state.markRead);
@@ -163,7 +165,7 @@ export function MessageDetail({ message, onReply, onFeedback, onSentReply, onBac
             <span className="flex-1" />
             <button
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 text-xs font-medium text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
-              onClick={() => onFeedback('Task created in Tasks & Jobs')}
+              onClick={() => onCreateTask(message)}
               title="Create task"
             >
               <Plus size={13} /> Create task
@@ -245,7 +247,7 @@ export function MessageDetail({ message, onReply, onFeedback, onSentReply, onBac
               summarizing={summarizing}
               onSummarize={() => void summarize(message)}
               onDraftReply={() => setDraftRequestId((id) => id + 1)}
-              onExtractTasks={() => onFeedback('Task created in Tasks & Jobs')}
+              onExtractTasks={() => onCreateTask(message)}
               onAddToCalendar={() => onFeedback('Event added to Calendar')}
               onShorten={() => onFeedback('Summary shortened')}
             />

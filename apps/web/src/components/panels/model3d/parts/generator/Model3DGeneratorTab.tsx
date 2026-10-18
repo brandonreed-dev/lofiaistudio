@@ -1,55 +1,57 @@
-import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
-import { ModeToggle } from './ModeToggle';
-import { ModelSelectCard } from './ModelSelectCard';
-import { WorkflowCard } from './WorkflowCard';
-import { PromptCard } from './PromptCard';
-import { ReferenceImageCard } from './ReferenceImageCard';
-import { ActionCard } from './ActionCard';
-import { ResultsGallery } from './ResultsGallery';
-import { SavedConfigsCard } from './SavedConfigsCard';
-import { ParamsPanel } from './ParamsPanel';
+import type { RefObject } from 'react';
+import { useModel3DStore } from '@/stores/model3dStore';
+import type { Model3DActions } from '../../hooks/useModel3DActions';
+import { Model3DDetailsPanel } from './Model3DDetailsPanel';
+import { Model3DParamsRail } from './Model3DParamsRail';
+import { Model3DPromptComposer } from './Model3DPromptComposer';
+import { Model3DStrip } from './Model3DStrip';
+import { Model3DViewport } from './Model3DViewport';
 
 interface Model3DGeneratorTabProps {
-  /** Owned by the panel: the header "Parameters" button shares it. */
+  /** Owned by the panel: the header's Parameters button shares it. */
   showParams: boolean;
   setShowParams: (show: boolean) => void;
-  /** Owned by the panel: the header "Save Config" button shares it. */
-  showSaveConfig: boolean;
-  setShowSaveConfig: (show: boolean) => void;
-  /** Panel root: switch to the generator tab (used when loading a config). */
-  onLoadModelConfig: (model: GeneratedModel3D) => void;
+  /** Everything the tiles and the viewport can do to a model. */
+  actions: Model3DActions;
   onGenerate: () => void;
+  /** Opens the panel's one Save-template dialog. */
+  onSaveTemplate: () => void;
+  /** The prompt box, so the `/` hotkey can focus it. */
+  promptRef: RefObject<HTMLTextAreaElement>;
 }
 
-/** Generator tab layout orchestrator. All state comes from the store or local parts. */
+/**
+ * Generator tab layout orchestrator: the viewport, the session strip, the
+ * selected model's details, the composer and the parameters rail.
+ *
+ * The viewport shows the explicitly selected model, falling back to the newest —
+ * the same value the tiles highlight — so the three can never disagree. All state
+ * comes from the store or from the parts.
+ */
 export function Model3DGeneratorTab({
   showParams,
   setShowParams,
-  showSaveConfig,
-  setShowSaveConfig,
-  onLoadModelConfig,
+  actions,
   onGenerate,
+  onSaveTemplate,
+  promptRef,
 }: Model3DGeneratorTabProps) {
-  const mode = useModel3DStore((s) => s.mode);
+  const setPrompt = useModel3DStore((s) => s.setPrompt);
+  const models = useModel3DStore((s) => s.models);
+  const selectedModel = useModel3DStore((s) => s.selectedModel);
+  const activeModel = selectedModel ?? models[0] ?? null;
 
   return (
-    <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_300px]' : ''}`}>
-      <div className="flex flex-col gap-3.5">
-        <ModeToggle />
-        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
-          <div className="flex flex-col gap-3">
-            <ModelSelectCard />
-            <WorkflowCard />
-            <PromptCard />
-            {mode === 'image-to-3d' && <ReferenceImageCard />}
-            <ActionCard onGenerate={onGenerate} />
-          </div>
+    <div className={`grid items-start gap-3.5 ${showParams ? 'grid-cols-[minmax(0,1fr)_318px]' : ''}`}>
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-h-[38vh] flex-col">
+          <Model3DViewport model={activeModel} onPickExample={setPrompt} onExport={actions.download} />
         </div>
-        <ResultsGallery onLoadModelConfig={onLoadModelConfig} />
-        <SavedConfigsCard open={showSaveConfig} onClose={() => setShowSaveConfig(false)} />
+        <Model3DStrip actions={actions} />
+        <Model3DDetailsPanel model={activeModel} actions={actions} />
+        <Model3DPromptComposer onGenerate={onGenerate} promptRef={promptRef} />
       </div>
-
-      {showParams && <ParamsPanel onClose={() => setShowParams(false)} />}
+      {showParams && <Model3DParamsRail onClose={() => setShowParams(false)} onSaveTemplate={onSaveTemplate} />}
     </div>
   );
 }

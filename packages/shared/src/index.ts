@@ -1,5 +1,5 @@
 // Core types
-import type { CloudProvider, RuntimeType } from './types/index.js';
+import type { CloudProvider, Model3DFormat, RuntimeType } from './types/index.js';
 
 export * from './types/index.js';
 export * from './defined.js';
@@ -176,7 +176,7 @@ export const DEFAULT_3D_PARAMS = {
   cfgScale: 7.5,
   // No default seed: leaving it out means "let the runtime pick", which is the
   // only way to express that under `exactOptionalPropertyTypes`.
-  format: 'glb' as 'glb' | 'obj' | 'ply' | 'splat',
+  format: 'glb' as Model3DFormat,
   textureResolution: 1024,
   batchSize: 1,
   guidanceScale: 7.5,

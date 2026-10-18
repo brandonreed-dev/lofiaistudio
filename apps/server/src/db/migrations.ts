@@ -48,6 +48,23 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    /**
+     * The scheduled-work collection moved from `tasks` to `taskSchedules`.
+     *
+     * The app grew a second, unrelated `tasks` domain — the Kanban board (see
+     * `docs/tasks-board.md`) — so the schedules had to give the name up. The
+     * rename is a pure row move: the entity JSON is unchanged, so nothing has to
+     * be re-validated and a rollback is `UPDATE collections SET name = 'tasks'
+     * WHERE name = 'taskSchedules'` (only safe while the board is still empty).
+     *
+     * A pre-SQLite JSON store never sees this: its import maps the old key too
+     * (`LEGACY_COLLECTION_ALIASES` in `db/index.ts`), because the import runs
+     * after migrations.
+     */
+    id: '0001_rename_tasks_to_task_schedules',
+    sql: `UPDATE collections SET name = 'taskSchedules' WHERE name = 'tasks';`,
+  },
 ];
 
 /** The minimal slice of `node:sqlite`'s `DatabaseSync` this module needs. */

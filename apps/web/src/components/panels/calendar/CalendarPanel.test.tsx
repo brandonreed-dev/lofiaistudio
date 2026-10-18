@@ -122,7 +122,7 @@ installMsw(
     writes.push({ method: 'DELETE', url: `/api/calendarEvents/${String(params.id)}`, body: null });
     return apiOk(true);
   }),
-  http.get('/api/tasks', () => apiOk(TASKS)),
+  http.get('/api/taskSchedules', () => apiOk(TASKS)),
   http.get('/api/calendarEvents/sources', () => apiOk([])),
   http.post('/api/calendarEvents/sync', () => apiOk([])),
 );

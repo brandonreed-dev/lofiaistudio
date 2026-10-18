@@ -1,3 +1,6 @@
+import type { GeneratedVideo } from '@/stores/videoStore';
+import { videoFilename } from '../videoPromptHelpers';
+
 /** Triggers a browser download for a video URL. */
 export function downloadVideo(url: string, filename: string): void {
   const a = document.createElement('a');
@@ -6,9 +9,17 @@ export function downloadVideo(url: string, filename: string): void {
   a.click();
 }
 
-/** Downloads a set of videos sequentially. */
-export async function batchDownloadVideos(videos: { url: string; id: string }[]): Promise<void> {
+/**
+ * Downloads a set of videos sequentially, reporting how many were requested —
+ * a batch of twenty otherwise looks like nothing happened.
+ */
+export async function batchDownloadVideos(
+  videos: Pick<GeneratedVideo, 'id' | 'prompt' | 'url'>[],
+  pushToast?: (message: string) => void,
+): Promise<void> {
+  if (videos.length === 0) return;
   for (const video of videos) {
-    if (video.url) await downloadVideo(video.url, `video-${video.id.slice(0, 8)}.mp4`);
+    if (video.url) downloadVideo(video.url, videoFilename(video));
   }
+  pushToast?.(`Downloading ${videos.length} video${videos.length !== 1 ? 's' : ''}`);
 }

@@ -56,10 +56,12 @@ Sources are **derived, never stored** (`calendarCatalog.calendarSources`):
 | `agents` | Agents & workflows | *Scheduled runs* | no — read-only overlay |
 | `<account id>` | the account's address | `<Provider> · calendar sync not connected` | no — not synced |
 
-The **`agents` overlay** is computed from the real `tasks` collection:
-`eventFromTask` turns an enabled task's `nextRunAt` into a 15-minute read-only
-entry on the `agents` calendar. A disabled task, or one with no computed next run,
-produces nothing — the grid never shows a run that will not happen.
+The **`agents` overlay** is computed from the real `taskSchedules` collection (the cron
+schedules the Jobs panel edits — it was called `tasks` until migration 0001 gave that name
+to the Kanban board, see `docs/tasks-board.md`): `eventFromTask` turns an enabled schedule's
+`nextRunAt` into a 15-minute read-only entry on the `agents` calendar. A disabled schedule,
+or one with no computed next run, produces nothing — the grid never shows a run that will
+not happen.
 
 The **email-account calendars** are listed because the accounts exist, but they
 are marked `connected: false` and start unticked: this build has **no CalDAV or

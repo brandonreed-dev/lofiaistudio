@@ -43,11 +43,11 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
     try {
       const body = parseBody(res, model3DTextTo3DRequestSchema, req.body);
       if (!body) return;
-      const { modelId, prompt, negativePrompt, params } = body;
+      const { modelId, prompt, negativePrompt, params, runtime } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, params }),
+        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
       );
       const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({
@@ -69,11 +69,18 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
     try {
       const body = parseBody(res, model3DImageTo3DRequestSchema, req.body);
       if (!body) return;
-      const { modelId, prompt, negativePrompt, referenceImage, params } = body;
+      const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
       const studioResponse = await runStudioResponse(
         adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, referenceImage, params }),
+        (await loadShared()).model3DToResponseRequest({
+          modelId,
+          prompt,
+          negativePrompt,
+          referenceImage,
+          params,
+          runtime,
+        }),
       );
       const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({

@@ -5,6 +5,7 @@ import type {
   Integration,
   Project,
   Skill,
+  Task,
   TaskSchedule,
   User,
   Workflow,
@@ -25,13 +26,24 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
  */
 
 export type CollectionName =
-  'agents' | 'workflows' | 'skills' | 'tasks' | 'calendarEvents' | 'projects' | 'integrations' | 'users';
+  | 'agents'
+  | 'workflows'
+  | 'skills'
+  /** Kanban board cards — the Tasks panel. */
+  | 'tasks'
+  /** Cron schedules — the Jobs panel. Renamed from `tasks` (migration 0001). */
+  | 'taskSchedules'
+  | 'calendarEvents'
+  | 'projects'
+  | 'integrations'
+  | 'users';
 
 export type EntityOf<K extends CollectionName> = {
   agents: Agent;
   workflows: Workflow;
   skills: Skill;
-  tasks: TaskSchedule;
+  tasks: Task;
+  taskSchedules: TaskSchedule;
   calendarEvents: CalendarEvent;
   projects: Project;
   integrations: Integration;
@@ -126,9 +138,9 @@ export async function runWorkflow(id: string): Promise<WorkflowRun> {
   return run;
 }
 
-/** Run a scheduled task, then refresh. */
-export async function runTask(id: string): Promise<WorkflowRun> {
-  const run = await api<WorkflowRun>(`/api/tasks/${id}/run`, {
+/** Run a scheduled job (a cron task), then refresh. */
+export async function runJob(id: string): Promise<WorkflowRun> {
+  const run = await api<WorkflowRun>(`/api/taskSchedules/${id}/run`, {
     method: 'POST',
     body: JSON.stringify({}),
   });

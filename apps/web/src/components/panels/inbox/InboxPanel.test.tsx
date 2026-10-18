@@ -98,6 +98,20 @@ vi.mock('@/components/ui/dialog', () => ({
 // QueryClient, so only the *opening* of the drawer is asserted here.
 vi.mock('../shared/params/TextModelParams', () => ({ TextModelParams: () => <div>PARAMS_BODY</div> }));
 
+/**
+ * The collection layer, mocked for the same reason as the drawer body above: this
+ * suite renders without a QueryClient. `createEntity` is a spy so the "Create task"
+ * test can assert the payload it writes to the board's `tasks` collection.
+ */
+const collections = vi.hoisted(() => ({
+  createEntity: vi.fn(async (_collection: string, payload: unknown) => ({ id: 'created', ...(payload as object) })),
+}));
+
+vi.mock('@/lib/queries/collections', () => ({
+  useCollection: () => ({ data: [] }),
+  createEntity: collections.createEntity,
+}));
+
 const outlookAccount = (overrides: Partial<EmailAccountConfig> = {}): EmailAccountConfig => ({
   id: 'acc-outlook',
   provider: 'outlook',
@@ -546,5 +560,29 @@ describe('message list', () => {
     render(<InboxPanel />);
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('create task from a message', () => {
+  it('writes a card to the board’s tasks collection, from the message', async () => {
+    render(<InboxPanel />);
+
+    fireEvent.click(screen.getByText('Quarterly report'));
+    fireEvent.click(await screen.findByTitle('Create task'));
+
+    await waitFor(() =>
+      expect(collections.createEntity).toHaveBeenCalledWith(
+        'tasks',
+        expect.objectContaining({
+          name: 'Quarterly report',
+          status: 'todo',
+          priority: 'medium',
+          key: 'LFS-101',
+          description: expect.stringContaining('Alice <alice@example.com>'),
+        }),
+      ),
+    );
+    // The panel says where the card went, rather than claiming a job was scheduled.
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('Task created in Tasks')));
   });
 });

@@ -21,6 +21,7 @@ export type CrudCollection =
   | 'workflows'
   | 'skills'
   | 'tasks'
+  | 'taskSchedules'
   | 'calendarEvents'
   | 'projects'
   | 'integrations'
@@ -33,7 +34,10 @@ const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
   'agents',
   'workflows',
   'skills',
+  // A board card's `name` is its title, so the create payload always carries one.
   'tasks',
+  // A schedule's `name` is what the Jobs panel lists it as.
+  'taskSchedules',
   // A calendar event's `name` is its title, so the create payload always carries one.
   'calendarEvents',
   'projects',

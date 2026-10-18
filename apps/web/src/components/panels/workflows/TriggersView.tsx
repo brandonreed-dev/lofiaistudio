@@ -33,7 +33,7 @@ export function TriggersView() {
     try {
       const [webhookList, taskList] = await Promise.all([
         api<Webhook[]>('/api/webhooks'),
-        api<ScheduleTask[]>('/api/tasks'),
+        api<ScheduleTask[]>('/api/taskSchedules'),
       ]);
       setWebhooks(webhookList);
       setTasks(taskList);
@@ -51,7 +51,7 @@ export function TriggersView() {
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
-        setTasks(await api<ScheduleTask[]>('/api/tasks'));
+        setTasks(await api<ScheduleTask[]>('/api/taskSchedules'));
       } catch {
         /* ignore */
       }

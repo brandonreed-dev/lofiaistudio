@@ -86,7 +86,7 @@ const collectionsActions = vi.hoisted(() => ({
   updateEntity: vi.fn(async (c: string, id: string, p: unknown) => ({ id, ...(p as object) })),
   deleteEntity: vi.fn(async () => undefined),
   runWorkflow: vi.fn(async () => ({})),
-  runTask: vi.fn(async () => ({})),
+  runJob: vi.fn(async () => ({})),
   refreshCollections: vi.fn(),
 }));
 

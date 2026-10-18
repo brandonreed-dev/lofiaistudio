@@ -68,9 +68,12 @@ describe('db/index', () => {
       expect(skills.some((s) => s.id === 'skill-reddit-topic-comments')).toBe(true);
     });
 
-    it('seeds workflows, tasks, projects, integrations and activity', () => {
+    it('seeds workflows, task schedules, projects, integrations and activity', () => {
       expect(ids('workflows')).toEqual(expect.arrayContaining(['workflow-daily-shorts', 'workflow-runtime-check']));
-      expect(ids('tasks')).toContain('task-daily-shorts');
+      // The schedule collection is `taskSchedules` (migration 0001); `tasks` is the
+      // Kanban board and is seeded empty.
+      expect(ids('taskSchedules')).toContain('task-daily-shorts');
+      expect(ids('tasks')).toEqual([]);
       expect(ids('projects')).toEqual(
         expect.arrayContaining(['project-ai-clips', 'project-internal', LOFIAISTUDIO_PROJECT_ID]),
       );

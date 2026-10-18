@@ -98,7 +98,13 @@ export type CollectionName =
   | 'workflowResults'
   | 'workflowVersions'
   | 'skills'
+  /**
+   * The Kanban board's work items (`Task`). Unrelated to `taskSchedules` — a card has a
+   * status, a priority and subtasks, while a schedule has a cron expression.
+   */
   | 'tasks'
+  /** Cron schedules (`TaskSchedule`) — the Jobs panel. Renamed from `tasks` by migration 0001. */
+  | 'taskSchedules'
   | 'calendarEvents'
   | 'calendarSync'
   | 'activity'
@@ -153,6 +159,23 @@ function upsertRuntimeConnection(type: string, value: unknown): void {
 }
 
 /**
+ * Collection names the legacy JSON store used that have since been renamed.
+ *
+ * The import runs **after** migrations (`applyMigrations` is called at module
+ * load, the import at the bottom of this file), so a rename migration can never
+ * reach a JSON store's rows — they arrive under their old keys. Mapping here is
+ * what stops an old `tasks` array (cron schedules) from landing in the
+ * collection the Kanban board now owns.
+ */
+const LEGACY_COLLECTION_ALIASES: Record<string, StoreName> = {
+  tasks: 'taskSchedules',
+};
+
+function resolveLegacyCollection(name: string): StoreName {
+  return LEGACY_COLLECTION_ALIASES[name] ?? (name as StoreName);
+}
+
+/**
  * One-time import of the pre-SQLite JSON store.
  *
  * Only runs when the database has no rows yet, so it can never overwrite live
@@ -188,7 +211,7 @@ function importLegacyStore(): void {
           if (!entry || typeof entry !== 'object') continue;
           const entity = entry as Record<string, unknown>;
           const id = typeof entity.id === 'string' && entity.id ? entity.id : `imported-${rows + 1}`;
-          upsertRow(name as StoreName, id, entity);
+          upsertRow(resolveLegacyCollection(name), id, entity);
           rows += 1;
         }
         continue;
@@ -199,7 +222,7 @@ function importLegacyStore(): void {
         for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
           if (name === 'settings') upsertSetting(key, entry);
           else if (name === 'runtimeConnections') upsertRuntimeConnection(key, entry);
-          else upsertRow(name as StoreName, key, entry);
+          else upsertRow(resolveLegacyCollection(name), key, entry);
           rows += 1;
         }
       }
@@ -398,7 +421,7 @@ function createDefaults() {
     },
   ];
 
-  const tasks = [
+  const taskSchedules = [
     {
       id: 'task-daily-shorts',
       name: 'Daily Shorts Pipeline',
@@ -492,7 +515,7 @@ function createDefaults() {
     },
   ];
 
-  return { agents, skills, workflows, tasks, projects, integrations, activity };
+  return { agents, skills, workflows, taskSchedules, projects, integrations, activity };
 }
 
 const DEFAULT_CAPABILITIES = {

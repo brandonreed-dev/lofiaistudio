@@ -1,67 +1,94 @@
 import { Router } from 'express';
-import type { TaskSchedule, Workflow, WorkflowRun } from '@lofiaistudio/shared';
+import type { Task } from '@lofiaistudio/shared';
+import { TASK_PRIORITIES, TASK_STATUSES } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
-import { parseCron } from '../../scheduler/cronParser.js';
-import { taskRepository, workflowRepository } from '../../services/repositories/index.js';
 
 /**
- * Scheduled-task CRUD + one-off execution.
+ * Kanban board cards.
  *
  * Mounted at `/tasks`, so the public paths are `GET/POST /tasks`,
- * `GET/PUT/DELETE /tasks/:id`, and `POST /tasks/:id/run`.
+ * `GET/PUT/DELETE /tasks/:id` — the generic CRUD surface plus a validator.
+ *
+ * The validator exists because a card the board cannot place is a card that
+ * silently disappears: a `status` outside `TASK_STATUSES` matches no column, and a
+ * non-integer `order` makes the sort arbitrary. On update the stored row is merged
+ * in first, so a partial patch is judged against the record it would produce (the
+ * same rule the calendar and roles validators follow).
+ *
+ * Not to be confused with `/taskSchedules`, which is the Jobs panel.
  */
 
-export interface TasksRouterDeps {
-  runWorkflow: (
-    workflow: Workflow,
-    trigger: WorkflowRun['trigger'],
-    input?: Record<string, unknown>,
-  ) => Promise<WorkflowRun>;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function createTasksRouter(deps: TasksRouterDeps): Router {
+function validateTask(body: Record<string, unknown>, existing?: Task): string | undefined {
+  const status = body.status ?? existing?.status;
+  if (status !== undefined && !TASK_STATUSES.includes(status as Task['status'])) {
+    return `status must be one of: ${TASK_STATUSES.join(', ')}`;
+  }
+
+  const priority = body.priority ?? existing?.priority;
+  if (priority !== undefined && !TASK_PRIORITIES.includes(priority as Task['priority'])) {
+    return `priority must be one of: ${TASK_PRIORITIES.join(', ')}`;
+  }
+
+  const labels = body.labels ?? existing?.labels;
+  if (labels !== undefined && (!Array.isArray(labels) || labels.some((label) => typeof label !== 'string'))) {
+    return 'labels must be an array of strings';
+  }
+
+  const order = body.order ?? existing?.order;
+  if (order !== undefined && (typeof order !== 'number' || !Number.isFinite(order) || order < 0)) {
+    return 'order must be a non-negative number';
+  }
+
+  const dueDate = body.dueDate ?? existing?.dueDate;
+  if (dueDate !== undefined && dueDate !== null && (typeof dueDate !== 'string' || !DATE_PATTERN.test(dueDate))) {
+    return 'dueDate must be a YYYY-MM-DD string';
+  }
+
+  const subtasks = body.subtasks ?? existing?.subtasks;
+  if (
+    subtasks !== undefined &&
+    (!Array.isArray(subtasks) ||
+      subtasks.some(
+        (subtask) =>
+          !isRecord(subtask) ||
+          typeof subtask.id !== 'string' ||
+          typeof subtask.title !== 'string' ||
+          typeof subtask.done !== 'boolean',
+      ))
+  ) {
+    return 'subtasks must be an array of { id, title, done }';
+  }
+
+  const comments = body.comments ?? existing?.comments;
+  if (
+    comments !== undefined &&
+    (!Array.isArray(comments) ||
+      comments.some(
+        (comment) =>
+          !isRecord(comment) ||
+          typeof comment.id !== 'string' ||
+          typeof comment.authorName !== 'string' ||
+          typeof comment.body !== 'string' ||
+          (comment.kind !== 'user' && comment.kind !== 'agent'),
+      ))
+  ) {
+    return 'comments must be an array of { id, authorName, kind, body }';
+  }
+
+  return undefined;
+}
+
+export function createTasksRouter(): Router {
   const router = Router();
-  const { respond, fail, now, createCrudRoutes } = createApiRouteHelpers(router);
-  const { runWorkflow } = deps;
+  const { createCrudRoutes } = createApiRouteHelpers(router);
 
-  /**
-   * Refuse to store a schedule the scheduler cannot read.
-   *
-   * The next run is computed from this string, so an expression that does not parse
-   * leaves a task that can never fire — better to reject the write and say why. The
-   * scheduler still guards its own tick, for data written before this check existed.
-   */
-  createCrudRoutes<TaskSchedule>('/', 'tasks', (body, existing) => {
-    const cron = 'cron' in body ? body.cron : existing?.cron;
-    if (cron === undefined) return undefined;
-    if (typeof cron !== 'string') return 'cron must be a string';
-    try {
-      parseCron(cron);
-      return undefined;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  });
-
-  // Run a task's underlying workflow now
-  router.post('/:id/run', async (req, res) => {
-    try {
-      const task = taskRepository.list().find((entry) => entry.id === req.params.id);
-      if (!task) return fail(res, `Task not found: ${req.params.id}`, 404);
-      if (!task.workflowId) return fail(res, `Task ${task.id} has no workflowId`, 400);
-      const workflow = workflowRepository.list().find((entry) => entry.id === task.workflowId);
-      if (!workflow) return fail(res, `Workflow not found for task: ${task.workflowId}`, 404);
-      const run = await runWorkflow(workflow, 'task', { taskId: task.id, ...(req.body?.input ?? {}) });
-      taskRepository.update(task.id, {
-        lastRunAt: run.completedAt ?? run.startedAt,
-        lastStatus: run.status,
-        updatedAt: now(),
-      });
-      respond(res, run, 201);
-    } catch (error) {
-      fail(res, error);
-    }
-  });
+  createCrudRoutes<Task>('/', 'tasks', validateTask);
 
   return router;
 }

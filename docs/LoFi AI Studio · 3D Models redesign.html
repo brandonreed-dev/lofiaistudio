@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · 3D Models redesign</title>
+<style>
+:root{--bg:#f7f7fa;--panel:#fff;--line:#e6e8f0;--tx:#1b1d2a;--mut:#767b94;--acc:#6d4aff;--accb:#efeaff;--ok:#12a36b;--err:#e5484d;--hov:#f2f3f8;--vp:#eceef6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--hov:#202330;--vp:#14151d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--hov:#202330;--vp:#14151d;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.sp{flex:1}.t{color:var(--mut);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 12px;font-weight:500}.btn:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}.pri:hover{background:var(--acc);filter:brightness(1.1)}
+.gh{border:0;background:none;padding:5px 9px;border-radius:8px;color:var(--mut)}.gh:hover{background:var(--hov);color:var(--tx)}
+.top{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}.top h1{font-size:17px;margin:0 8px 0 0}
+.seg{display:flex;background:var(--hov);padding:3px;border-radius:10px}.seg button{border:0;background:none;padding:5px 13px;border-radius:8px;color:var(--mut);font-weight:500}.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 3px #0002}.seg i{font-style:normal;font-size:11px;margin-left:4px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}.dot{width:8px;height:8px;border-radius:50%;background:var(--err)}.dot.on{background:var(--ok)}
+.app{flex:1;min-height:0;display:flex}.view{display:none;flex:1;min-width:0}.view.on{display:flex}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 20px 0;gap:10px}
+.mode{display:flex;gap:8px;align-items:center}
+.vp{flex:1;min-height:200px;position:relative;border-radius:16px;background:var(--vp);border:1px solid var(--line);overflow:hidden}.vp canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.vp canvas:active{cursor:grabbing}
+.tl{position:absolute;top:10px;left:10px;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:3px;z-index:2}.tl button{border:0;background:none;border-radius:8px;padding:5px 9px;color:var(--mut);font-size:12.5px}.tl button.on{background:var(--accb);color:var(--acc);font-weight:600}.tl button:hover{background:var(--hov)}
+.sc{position:absolute;left:12px;bottom:10px;z-index:2;display:flex;gap:6px;flex-wrap:wrap}.sc span{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px 9px;font-size:12px;color:var(--mut)}
+.ex{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:6px}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:3;text-align:center;padding:20px}.ov.load{background:#0009;color:#fff}.ov.emp{pointer-events:none}.ov.emp>*{pointer-events:auto}
+.ov h2{margin:0;font-size:22px}.ov p{margin:0;color:var(--mut);max-width:420px}
+.bar{height:6px;width:240px;background:#fff4;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .15s}
+.gal{display:flex;gap:8px;overflow:auto;min-height:74px;align-items:center}.gal .th{width:68px;height:68px;border-radius:12px;border:2px solid var(--line);background:var(--vp) center/cover;flex:none;cursor:pointer}.gal .th.on{border-color:var(--acc)}
+.comp{padding:0 0 16px}.box{border:1px solid var(--line);background:var(--panel);border-radius:18px;box-shadow:0 2px 12px #0001;padding:10px 12px}.box:focus-within{border-color:var(--acc)}
+.box textarea{width:100%;border:0;outline:0;resize:none;background:none;min-height:44px;padding:4px}
+.tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ch{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 11px;font-size:12.5px;color:var(--mut)}.ch:hover,.ch.on{border-color:var(--acc);color:var(--acc);background:var(--accb)}
+.rf{height:34px;min-width:34px;border-radius:9px;border:1px dashed var(--mut);display:flex;align-items:center;gap:6px;color:var(--mut);background-size:cover;background-position:center;position:relative;cursor:pointer;padding:0 10px;font-size:12.5px}.rf.has{border-style:solid;border-color:var(--acc);width:34px;padding:0}.rf.req{border-color:var(--acc);color:var(--acc)}.rf b{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:var(--tx);color:var(--panel);font-size:10px;display:none;place-items:center}.rf.has b{display:grid}
+.np{display:none;margin:6px 0 2px}.np.on{display:block}.np input{width:100%;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--bg)}
+.side{width:318px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:6px 16px 20px}.side.off{display:none}
+.side details{border-bottom:1px solid var(--line);padding:10px 0}.side summary{font-weight:700;font-size:13px;cursor:pointer;list-style:none;display:flex}.side summary:after{content:"▾";margin-left:auto;color:var(--mut)}
+.f{margin-top:12px}.f label{display:flex;font-size:12.5px;font-weight:600;margin-bottom:5px}.f label span{margin-left:auto;color:var(--mut);font-weight:500}.f .t{margin-top:3px}
+.f input[type=number],.f input[type=text],.f select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 10px}.f input[type=range]{width:100%;accent-color:var(--acc)}
+.r2{display:flex;gap:8px}.r2 .f{flex:1;margin:0}.pre{display:flex;gap:4px;margin-top:12px}.pre button{flex:1}
+.pg{flex:1;overflow:auto;padding:24px 26px}.pgi{max-width:1000px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.gc{border:1px solid var(--line);background:var(--panel);border-radius:14px;overflow:hidden;cursor:pointer}.gc:hover{border-color:var(--acc)}.gc .im{aspect-ratio:1;background:var(--vp) center/cover}.gc div.b{padding:8px 12px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--panel);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:30}.toast.show{opacity:1}
+@media(max-width:900px){.side{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:-8px 0 24px #0003}}
+</style></head><body>
+<div class="top"><h1>3D Models</h1><div class="seg" id="seg"><button class="on" data-v="gen">Generator</button><button data-v="his">History<i id="hc">0</i></button></div><span class="sp"></span>
+<span class="st"><span class="dot" id="pd"></span><span id="ptx">ComfyUI · offline</span></span><button class="btn" id="srt" data-a="start">⏻ Start ComfyUI</button><button class="btn" data-a="par">⚙ Parameters</button></div>
+<div class="app">
+<section class="view on" id="v-gen"><div class="col">
+<div class="mode"><div class="seg" id="ms"><button class="on" data-m="t">✦ Text to 3D</button><button data-m="i">🧊 Image to 3D</button></div><span class="sp"></span><span class="t" id="eta"></span></div>
+<div class="vp" id="vp"><div class="tl"><button class="on" data-tg="rot">↻ Spin</button><button data-tg="wire">◫ Wireframe</button><button class="on" data-tg="grid">▦ Grid</button><button data-tg="clay">◐ Clay</button><button data-a="rst">⌖ Reset</button></div>
+<div class="ex"><select class="btn" id="fmt2"><option>GLB</option><option>OBJ</option><option>STL</option><option>PLY</option></select><button class="btn pri" data-a="dl">⤓ Export</button></div><div class="sc" id="sc"></div><div class="ov emp" id="ov"></div></div>
+<div class="gal" id="gal"></div>
+<div class="comp"><div class="box"><textarea id="pr" rows="2" placeholder="Describe the object — shape, material, style…"></textarea><div class="np" id="npw"><input id="np" placeholder="Negative prompt — floating parts, holes, noise…"></div>
+<div class="tb"><div class="rf" id="rf" data-a="ref"><span id="rft">＋ Reference image</span><b data-a="rfx">✕</b></div><input type="file" id="fi" accept="image/*" hidden><button class="ch" data-a="np">− Negative</button><span class="sp"></span><button class="btn pri" id="gb" data-a="gen">✦ Generate <span style="opacity:.7;font-size:11px">Ctrl+↵</span></button></div></div></div></div>
+<aside class="side" id="side">
+<details open><summary>Model &amp; workflow</summary><div class="f"><label>3D model</label><select id="mdl"></select><div class="t" id="mh"></div></div>
+<div class="f"><label>ComfyUI workflow</label><div class="r2"><select id="wf" style="flex:1"></select><button class="btn" data-a="imp">Import</button></div></div></details>
+<details open><summary>Quality</summary><div class="pre" id="pre"><button class="ch" data-q="q">Quality</button><button class="ch" data-q="f">Fast</button><button class="ch on" data-q="b">Balanced</button></div>
+<div class="f"><label>Steps <span id="sv">25</span></label><input type="range" id="stp" min="1" max="100" value="25"></div><div class="f"><label>CFG scale <span id="cv">7.5</span></label><input type="range" id="cfg" min="0" max="20" step=".5" value="7.5"></div></details>
+<details open><summary>Output</summary><div class="f"><label>Format</label><select id="fmt"><option>GLB</option><option>OBJ</option><option>STL</option><option>PLY</option></select></div><div class="f"><label>Texture resolution</label><select id="tex"><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select></div></details>
+<details><summary>Mesh (advanced)</summary><div class="f"><label>Octree resolution</label><select id="oct"><option>128</option><option selected>256</option><option>384</option><option>512</option></select><div class="t">Hunyuan3D workflows · mesh density</div></div><div class="f"><label>Mesh threshold</label><select id="thr"><option>0.4</option><option>0.5</option><option selected>0.6</option><option>0.7</option></select><div class="t">VoxelToMesh iso-surface · higher = tighter</div></div></details>
+<details open><summary>Seed</summary><div class="f"><div class="r2"><input type="text" id="sd" placeholder="Random"><button class="btn" data-a="dice">🎲</button></div></div></details></aside></section>
+<section class="view" id="v-his"><div class="pg"><div class="pgi"><h2 style="margin:0 0 14px">History</h2><div class="grid" id="hg"></div></div></div></section>
+</div><div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+function T(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var UP=0,GEN=[],MODE="t",REF=null,RUN=0,uid=0,CUR=null,O={rot:1,wire:0,grid:1,clay:0},EX=[["A stylized ceramic vase with blue glaze","vase"],["A low-poly boulder with mossy top","rock"],["A cute round robot mascot","robot"],["A twisted metal knot sculpture","knot"]];
+var Q={q:[50,7.5,"2048","384"],f:[15,5,"512","128"],b:[25,7.5,"1024","256"]};
+function rng(s){return function(){s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+/* three setup */
+var R,S,C,G,GR,AX={y:.6,x:.35,d:5},DR=null;
+function init(){if(!window.THREE){$("ov").innerHTML='<h2>3D viewer unavailable</h2><p>Couldn’t load the 3D library (offline?). The rest of the page works.</p>';return}
+R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(2,devicePixelRatio));$("vp").insertBefore(R.domElement,$("vp").firstChild);S=new THREE.Scene();C=new THREE.PerspectiveCamera(40,1,.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0x8890b0,.9));var d=new THREE.DirectionalLight(0xffffff,.9);d.position.set(3,5,4);S.add(d);var d2=new THREE.DirectionalLight(0x9db4ff,.35);d2.position.set(-4,2,-3);S.add(d2);
+GR=new THREE.GridHelper(8,16,0x9aa0ba,0xcfd2e0);GR.material.transparent=true;GR.material.opacity=.45;GR.position.y=-1.2;S.add(GR);G=new THREE.Group();S.add(G);
+var cv=R.domElement;cv.addEventListener("pointerdown",function(e){DR={x:e.clientX,y:e.clientY};O.rot&&0;cv.setPointerCapture(e.pointerId)});cv.addEventListener("pointermove",function(e){if(!DR)return;AX.y+=(e.clientX-DR.x)*.008;AX.x=Math.max(-1.2,Math.min(1.4,AX.x+(e.clientY-DR.y)*.008));DR={x:e.clientX,y:e.clientY}});cv.addEventListener("pointerup",function(){DR=null});
+cv.addEventListener("wheel",function(e){e.preventDefault();AX.d=Math.max(2.5,Math.min(10,AX.d*(e.deltaY>0?1.08:.92)))},{passive:false});
+new ResizeObserver(rsz).observe($("vp"));rsz();loop()}
+function rsz(){if(!R)return;var w=$("vp").clientWidth,h=$("vp").clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+function loop(){requestAnimationFrame(loop);if(O.rot&&!DR)AX.y+=.006;C.position.set(Math.sin(AX.y)*Math.cos(AX.x)*AX.d,Math.sin(AX.x)*AX.d,Math.cos(AX.y)*Math.cos(AX.x)*AX.d);C.lookAt(0,0,0);R.render(S,C)}
+function col(seed){var r=rng(seed);return new THREE.Color().setHSL(r(),.55,.55)}
+function build(g){while(G.children.length)G.remove(G.children[0]);var r=rng(g.seed),c=col(g.seed),mat=function(cc){return new THREE.MeshStandardMaterial({color:cc||c,roughness:.5,metalness:.1,flatShading:g.kind=="rock"})},add=function(geo,m,x,y,z){var me=new THREE.Mesh(geo,m||mat());me.position.set(x||0,y||0,z||0);G.add(me);return me};
+if(g.kind=="vase"){var p=[];for(var i=0;i<=24;i++){var t=i/24;p.push(new THREE.Vector2(.35+.55*Math.sin(t*Math.PI*(1.1+r()*.3))*(1-t*.3)+.12*t,(t-.5)*2.4))}add(new THREE.LatheGeometry(p,48))}
+else if(g.kind=="knot")add(new THREE.TorusKnotGeometry(.8,.28,160,28,2,3+Math.floor(r()*3)));
+else if(g.kind=="rock"){var geo=new THREE.IcosahedronGeometry(1.2,3),ps=geo.attributes.position;for(var j=0;j<ps.count;j++){var v=new THREE.Vector3().fromBufferAttribute(ps,j),k=1+(Math.sin(v.x*3.1+g.seed)*Math.cos(v.y*2.7)+Math.sin(v.z*3.7))*.12;v.multiplyScalar(k);ps.setXYZ(j,v.x,v.y*.85,v.z)}geo.computeVertexNormals();add(geo)}
+else if(g.kind=="robot"){var m2=mat(new THREE.Color(0xdfe3f2)),mm=mat(c);add(new THREE.SphereGeometry(.75,32,24),mm,0,.35,0);add(new THREE.CylinderGeometry(.55,.65,.9,32),m2,0,-.65,0);add(new THREE.SphereGeometry(.12,16,12),mat(new THREE.Color(0x222233)),-.28,.5,.65);add(new THREE.SphereGeometry(.12,16,12),mat(new THREE.Color(0x222233)),.28,.5,.65);add(new THREE.CylinderGeometry(.04,.04,.5,8),m2,0,1.25,0);add(new THREE.SphereGeometry(.1,12,10),mm,0,1.55,0);add(new THREE.CylinderGeometry(.14,.14,.7,12),m2,-.85,-.55,0);add(new THREE.CylinderGeometry(.14,.14,.7,12),m2,.85,-.55,0)}
+else{for(var q=0;q<5;q++)add(new THREE.CylinderGeometry(.9-q*.15,1-q*.15,.5,6+Math.floor(r()*6)),mat(new THREE.Color().setHSL((r()+q*.02)%1,.45,.5+q*.04)),0,-1+q*.52,0)}
+var v=0,f=0;G.traverse(function(o){if(o.isMesh){var a=o.geometry.attributes.position.count;v+=a;f+=o.geometry.index?o.geometry.index.count/3:a/3}});g.v=Math.round(v);g.f=Math.round(f);G.scale.setScalar(1);var b=new THREE.Box3().setFromObject(G),sz=b.getSize(new THREE.Vector3()),s=2.4/Math.max(sz.x,sz.y,sz.z);G.scale.setScalar(s);G.position.y=-(b.min.y*s)-1.2;G.traverse(function(o){if(o.isMesh)o.material.wireframe=!!O.wire});shade()}
+function shade(){G.traverse(function(o){if(o.isMesh){o.material.wireframe=!!O.wire;if(O.clay){if(!o.userData.oc)o.userData.oc=o.material.color.clone();o.material.color.set(0xd9d4cc);o.material.roughness=.9}else if(o.userData.oc){o.material.color.copy(o.userData.oc);o.material.roughness=.5}}});GR.visible=!!O.grid}
+function kind(p,seed){var l=(p||"").toLowerCase();return /vase|pot|cup|bottle|jar/.test(l)?"vase":/knot|ring|donut|torus/.test(l)?"knot":/rock|stone|mountain|boulder|asteroid/.test(l)?"rock":/robot|character|figure|mascot|creature/.test(l)?"robot":/tower|castle|building|pagoda|stack/.test(l)?"tower":["vase","knot","rock","robot","tower"][seed%5]}
+function thumb(){R.render(S,C);var c=document.createElement("canvas");c.width=c.height=160;var x=c.getContext("2d"),s=R.domElement,m=Math.min(s.width,s.height);x.drawImage(s,(s.width-m)/2,(s.height-m)/2,m,m,0,0,160,160);return c.toDataURL("image/png")}
+function pillUp(){$("pd").className="dot"+(UP?" on":"");$("ptx").textContent="ComfyUI · "+(UP?"connected":"offline");$("srt").style.display=UP?"none":"";$("mdl").innerHTML=UP?'<option value="">Select a 3D model…</option><option selected>hunyuan_3d_v2.1.safetensors</option><option>trellis-xl-fp16.safetensors</option>':'<option value="">Runtime offline</option>';$("wf").innerHTML='<option>Auto (built-in template)</option>'+(UP?'<option>hunyuan3d-textured.json</option>':"");$("mh").textContent=UP?"":"Start ComfyUI to detect models. No models? Install a 3D node pack (Hunyuan3D, Trellis) — see the install guide in Models."}
+function sl(){$("sv").textContent=$("stp").value;$("cv").textContent=(+$("cfg").value).toFixed(1);var s=Math.round($("stp").value*(+$("oct").value/256)*(+$("tex").value/1024+.5)*.25);$("eta").textContent=(MODE=="t"?"text-to-3D":"image-to-3D")+" · ~"+s+"s"}
+function ov(){var el=$("ov");if(RUN)return;if(CUR){el.innerHTML="";el.className="ov emp";return}el.className="ov emp";el.innerHTML='<h2>What should we build?</h2><p>'+(MODE=="t"?"Describe an object and the model will sculpt it. Everything runs on this machine.":"Drop a reference image below and it will be turned into a textured mesh.")+'</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:560px">'+EX.map(function(e,i){return '<button class="ch" data-ex="'+i+'">'+e[0]+'</button>'}).join("")+'</div>'}
+function sc(g){$("sc").innerHTML=g?'<span>'+g.v.toLocaleString()+' verts</span><span>'+g.f.toLocaleString()+' faces</span><span>'+g.fmt+' · ~'+Math.max(1,Math.round(g.f*.045))+' KB</span><span>seed '+g.seed+'</span>':""}
+function show(id){var g=GEN.filter(function(x){return x.id==id})[0];if(!g)return;CUR=id;build(g);sc(g);ov();gal();$("fmt2").value=g.fmt}
+function gal(){$("gal").innerHTML=GEN.map(function(g){return '<div class="th'+(g.id==CUR?" on":"")+'" data-g="'+g.id+'" style="background-image:url('+g.th+')" title="'+esc(g.p)+'"></div>'}).join("");$("hc").textContent=GEN.length;$("hg").innerHTML=GEN.length?GEN.map(function(g){return '<div class="gc" data-g="'+g.id+'"><div class="im" style="background-image:url('+g.th+')"></div><div class="b"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(g.p)+'</b><span class="t">'+g.fmt+' · '+g.f.toLocaleString()+' faces</span></div></div>'}).join(""):'<div class="t" style="grid-column:1/-1;text-align:center;padding:50px">Nothing generated yet — your models will appear here.</div>'}
+function run(){if(RUN)return;var p=$("pr").value.trim();if(!UP){T("ComfyUI is offline — start it first");$("srt").focus();return}if(!$("mdl").value){T("Select a 3D model in Parameters");$("side").classList.remove("off");return}
+if(MODE=="i"&&!REF){T("Add a reference image first");$("rf").classList.add("req");return}if(MODE=="t"&&!p){T("Describe the object first");$("pr").focus();return}
+RUN=1;$("gb").disabled=true;$("gb").textContent="Generating…";var el=$("ov"),steps=+$("stp").value,seed=$("sd").value?+$("sd").value:Math.floor(Math.random()*4e9),ph=["Sampling shape…","Extracting mesh…","Baking texture "+$("tex").value+"px…"],st=0;el.className="ov load";
+var iv=setInterval(function(){st++;var pc=Math.min(100,st/steps*100);el.innerHTML='<h2>'+ph[Math.min(2,Math.floor(pc/34))]+'</h2><div class="bar"><i style="width:'+pc+'%"></i></div><span class="t" style="color:#fff9">Step '+Math.min(st,steps)+'/'+steps+'</span>';
+if(st>steps){clearInterval(iv);var g={id:++uid,p:p||"Image to 3D",seed:seed,kind:kind(p,seed),fmt:$("fmt").value,mode:MODE};build(g);RUN=0;CUR=g.id;g.th=thumb();GEN.unshift(g);$("gb").disabled=false;$("gb").innerHTML='✦ Generate <span style="opacity:.7;font-size:11px">Ctrl+↵</span>';ov();sc(g);gal();T("Model ready — drag to orbit")}},Math.max(50,1600/steps))}
+function setRef(u){REF=u;var r=$("rf");r.classList.toggle("has",!!u);r.classList.remove("req");r.style.backgroundImage=u?"url("+u+")":"";$("rft").textContent=u?"":(MODE=="i"?"＋ Reference image (required)":"＋ Reference image")}
+function mode(m){MODE=m;[].forEach.call($("ms").children,function(b){b.classList.toggle("on",b.dataset.m==m)});$("pr").placeholder=m=="t"?"Describe the object — shape, material, style…":"Optional: add notes about the object (material, scale…)";setRef(REF);$("rf").classList.toggle("req",m=="i"&&!REF);sl();ov()}
+document.addEventListener("click",function(e){var x;
+if(x=e.target.closest("#seg button")){["gen","his"].forEach(function(k){$("v-"+k).classList.toggle("on",k==x.dataset.v)});[].forEach.call($("seg").children,function(b){b.classList.toggle("on",b==x)});return}
+if(x=e.target.closest("[data-m]"))return mode(x.dataset.m);
+if(x=e.target.closest("[data-q]")){var q=Q[x.dataset.q];$("stp").value=q[0];$("cfg").value=q[1];$("tex").value=q[2];$("oct").value=q[3];[].forEach.call($("pre").children,function(b){b.classList.toggle("on",b==x)});return sl()}
+if(x=e.target.closest("[data-tg]")){var k=x.dataset.tg;O[k]=O[k]?0:1;x.classList.toggle("on",!!O[k]);if(G)shade();return}
+if(x=e.target.closest("[data-ex]")){$("pr").value=EX[+x.dataset.ex][0];return $("pr").focus()}
+if(x=e.target.closest("[data-g]")){["gen","his"].forEach(function(k){$("v-"+k).classList.toggle("on",k=="gen")});[].forEach.call($("seg").children,function(b){b.classList.toggle("on",b.dataset.v=="gen")});return show(+x.dataset.g)}
+if(!(x=e.target.closest("[data-a]")))return;var a=x.dataset.a;
+if(a=="gen")run();else if(a=="par")$("side").classList.toggle("off");else if(a=="np")$("npw").classList.toggle("on");
+else if(a=="start"){$("srt").textContent="Starting…";setTimeout(function(){UP=1;$("srt").textContent="⏻ Start ComfyUI";pillUp();T("ComfyUI connected · 2 3D models detected")},900)}
+else if(a=="ref")$("fi").click();else if(a=="rfx"){e.stopPropagation();setRef(null)}
+else if(a=="rst"){AX={y:.6,x:.35,d:5}}else if(a=="dice")$("sd").value=Math.floor(Math.random()*4e9);else if(a=="imp")T("Import a ComfyUI workflow .json (demo)");
+else if(a=="dl")T(CUR?"Exported "+$("fmt2").value+" to Storage (demo)":"Generate a model first")});
+document.addEventListener("input",function(e){if(["stp","cfg"].indexOf(e.target.id)>-1)sl()});
+document.addEventListener("change",function(e){var i=e.target.id;if(["oct","tex","thr","fmt"].indexOf(i)>-1)sl();if(i=="fi"&&e.target.files[0]){var r=new FileReader();r.onload=function(){setRef(r.result);T("Reference added")};r.readAsDataURL(e.target.files[0])}if(i=="fmt2"){var g=GEN.filter(function(z){return z.id==CUR})[0];if(g)g.fmt=e.target.value;sc(g)}});
+document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key=="Enter")run()});
+init();pillUp();mode("t");gal();
+</script></body></html>

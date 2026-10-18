@@ -61,20 +61,20 @@ beforeAll(async () => {
   repos.skillRepository.add({ id: 's1', name: 'Enabled', enabled: true } as never);
   repos.skillRepository.add({ id: 's2', name: 'Disabled', enabled: false } as never);
 
-  repos.taskRepository.add({
+  repos.taskScheduleRepository.add({
     id: 't1',
     name: 'Enabled, soonest',
     enabled: true,
     nextRunAt: '2026-02-01T09:00:00.000Z',
   } as never);
-  repos.taskRepository.add({
+  repos.taskScheduleRepository.add({
     id: 't2',
     name: 'Enabled, later',
     enabled: true,
     nextRunAt: '2026-02-01T18:00:00.000Z',
   } as never);
   // Disabled and earliest of all -- it must not win `nextRunAt`.
-  repos.taskRepository.add({
+  repos.taskScheduleRepository.add({
     id: 't3',
     name: 'Disabled',
     enabled: false,
@@ -134,27 +134,27 @@ describe('GET /api/dashboard/summary', () => {
     expect((await summary()).workflows.running).toBe(2);
   });
 
-  it('reports the earliest next run among enabled tasks only', async () => {
-    const { tasks } = await summary();
+  it('reports the earliest next run among enabled jobs only', async () => {
+    const { jobs } = await summary();
 
-    expect(tasks.total).toBe(3);
-    expect(tasks.enabled).toBe(2);
+    expect(jobs.total).toBe(3);
+    expect(jobs.enabled).toBe(2);
     // t3 is disabled and earliest, so picking it would schedule a run that never
     // happens.
-    expect(tasks.nextRunAt).toBe('2026-02-01T09:00:00.000Z');
+    expect(jobs.nextRunAt).toBe('2026-02-01T09:00:00.000Z');
   });
 
-  it('omits nextRunAt when no enabled task has one', async () => {
-    const original = repos.taskRepository.list;
-    const spy = vi.spyOn(repos.taskRepository, 'list').mockReturnValue([]);
+  it('omits nextRunAt when no enabled job has one', async () => {
+    const original = repos.taskScheduleRepository.list;
+    const spy = vi.spyOn(repos.taskScheduleRepository, 'list').mockReturnValue([]);
     try {
-      const { tasks } = await summary();
+      const { jobs } = await summary();
 
       // The key is absent rather than null, so the UI can hide the row entirely.
-      expect(tasks).not.toHaveProperty('nextRunAt');
+      expect(jobs).not.toHaveProperty('nextRunAt');
     } finally {
       spy.mockRestore();
-      expect(repos.taskRepository.list).toBe(original);
+      expect(repos.taskScheduleRepository.list).toBe(original);
     }
   });
 

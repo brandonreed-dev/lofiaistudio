@@ -21,6 +21,7 @@ import type {
   RoleDefinition,
   ScheduledEmail,
   Skill,
+  Task,
   TaskSchedule,
   User,
   UserSession,
@@ -51,7 +52,13 @@ export const workflowRunRepository = collectionRepository<WorkflowRun>('workflow
 export const workflowResultRepository = collectionRepository<WorkflowResult>('workflowResults');
 export const workflowVersionRepository = collectionRepository<WorkflowVersion>('workflowVersions');
 export const skillRepository = collectionRepository<Skill>('skills');
-export const taskRepository = collectionRepository<TaskSchedule>('tasks');
+/**
+ * Cron schedules — the Jobs panel. Renamed from `tasks` by migration 0001, so the
+ * `tasks` collection could become the Kanban board (`taskRepository` below).
+ */
+export const taskScheduleRepository = collectionRepository<TaskSchedule>('taskSchedules');
+/** Kanban board cards (`Task`) — the Tasks panel. Unrelated to the schedules above. */
+export const taskRepository = collectionRepository<Task>('tasks');
 export const calendarEventRepository = collectionRepository<CalendarEvent>('calendarEvents');
 /** Per-account calendar-sync state (one row per account). */
 export const calendarSyncRepository = collectionRepository<CalendarSyncState>('calendarSync');

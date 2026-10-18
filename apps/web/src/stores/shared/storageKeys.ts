@@ -64,6 +64,11 @@ export const STORAGE_KEYS = {
     /** The gallery layout the Projects panel last showed (grid or list). */
     view: 'localai-projects-view',
   },
+  tasks: {
+    /** The Tasks board's layout (board or list) and the project it was filtered to. */
+    view: 'localai-tasks-view',
+    projectId: 'localai-tasks-project',
+  },
   calendar: {
     /** The last calendar view (day | week | month | agenda). */
     view: 'localai-calendar-view',

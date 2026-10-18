@@ -54,7 +54,10 @@ export default defineConfig({
         // Same shape as `organizations.ts`: five structurally identical `catch` blocks
         // whose `instanceof Error` false-branch is proven once rather than five times.
         'src/routes/api/storage.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
-        'src/routes/api/tasks.ts': { statements: 100, branches: 94, functions: 100, lines: 100 },
+        'src/routes/api/taskSchedules.ts': { statements: 100, branches: 94, functions: 100, lines: 100 },
+        // The board-card validator: every branch is a card the board could not place,
+        // so it is held at full coverage.
+        'src/routes/api/tasks.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // The calendar-event validator: every branch is a rejection path the panel
         // depends on, so it is held at full coverage.
         'src/routes/api/calendar.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },

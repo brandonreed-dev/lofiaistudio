@@ -5,7 +5,14 @@
  * of the data/CRUD code. A future two-store split can build on this boundary.
  */
 
-export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'task' | 'project' | 'integration' | 'quick-create' | null;
+/**
+ * The entity the quick-create drawer can edit.
+ *
+ * `'job'` (not `'task'`) because a *task* is now a Kanban card: the drawer creates
+ * cron schedules, and the board has its own inline quick-add. See
+ * `docs/tasks-board.md`.
+ */
+export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'job' | 'project' | 'integration' | 'quick-create' | null;
 
 export interface Toast {
   id: string;

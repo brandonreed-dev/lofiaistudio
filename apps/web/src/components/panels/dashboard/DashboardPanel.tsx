@@ -56,7 +56,7 @@ export function DashboardPanel() {
   const connected = summary?.runtimes.connected ?? runtimes.filter((runtime) => runtime.connected).length;
   const totalRuntimes = summary?.runtimes.total ?? runtimes.length;
   const modelCount = summary?.runtimes.models ?? runtimes.reduce((sum, runtime) => sum + runtime.models.length, 0);
-  const nextTask = summary?.tasks.nextRunAt ? relativeTime(summary.tasks.nextRunAt) : 'not scheduled';
+  const nextJob = summary?.jobs.nextRunAt ? relativeTime(summary.jobs.nextRunAt) : 'not scheduled';
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
@@ -141,8 +141,8 @@ export function DashboardPanel() {
         />
         <StatCard
           icon={<Clock />}
-          value={String(summary?.tasks.enabled ?? 0)}
-          label={`Scheduled tasks / next ${nextTask}`}
+          value={String(summary?.jobs.enabled ?? 0)}
+          label={`Scheduled jobs / next ${nextJob}`}
           barColor="var(--pink)"
           iconBg="rgba(236,72,153,0.12)"
           iconColor="var(--pink)"

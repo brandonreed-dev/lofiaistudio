@@ -1,14 +1,14 @@
 import type { TaskSchedule } from '@lofiaistudio/shared';
 import { computeNextRunAt } from './cronParser.js';
 import { selfOrigin } from '../services/selfOrigin.js';
-import { taskRepository } from '../services/repositories/index.js';
+import { taskScheduleRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('scheduler');
 
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
-    const tasks = taskRepository.list();
+    const tasks = taskScheduleRepository.list();
     const due = tasks.filter(
       (task) => task.enabled && task.workflowId && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now(),
     );
@@ -22,17 +22,17 @@ export function startTaskScheduler(port: string | number) {
         // run the workflow every tick. Disable it and say why: the task list shows it as
         // off, and the log names the expression.
         log.error({ err: error }, `Disabling task with an unsupported schedule: ${task.name}`);
-        taskRepository.update(task.id, { enabled: false, updatedAt: new Date().toISOString() });
+        taskScheduleRepository.update(task.id, { enabled: false, updatedAt: new Date().toISOString() });
         continue;
       }
 
-      taskRepository.update(task.id, {
+      taskScheduleRepository.update(task.id, {
         nextRunAt,
         updatedAt: new Date().toISOString(),
       });
 
       try {
-        await fetch(`${selfOrigin(port)}/api/tasks/${task.id}/run`, {
+        await fetch(`${selfOrigin(port)}/api/taskSchedules/${task.id}/run`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ input: { scheduled: true } }),

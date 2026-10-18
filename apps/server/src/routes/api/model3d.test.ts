@@ -119,13 +119,46 @@ describe('POST /api/3d/text-to-3d', () => {
     expect(event).toMatchObject({
       tone: 'amber',
       entityType: 'runtime',
-      // The route does not pass a runtime into the converter, so `studioResponse.runtime`
-      // is unset and the `?? 'local'` fallback is what names it. A cloud provider that
-      // reported one would be named instead.
+      // This request names no runtime, so `studioResponse.runtime` is unset and the
+      // `?? 'local'` fallback is what names it. A request that does name one is
+      // covered by the next test.
       entityId: 'local',
     });
     // A single file reads as "1 3D model", not "1 3D models".
     expect(event?.message).toBe('local generated 1 3D model.');
+  });
+
+  it('resolves the model on the runtime the panel asked for', async () => {
+    // The panel's rail is provider-first, so the runtime it picked has to reach the
+    // resolver — otherwise a model id that exists on two runtimes resolves arbitrarily.
+    const runtimes: Array<string | undefined> = [];
+    const adapter = model3DAdapter();
+    const instance = express();
+    instance.use(express.json({ limit: '5mb' }));
+    instance.use(
+      '/api/3d',
+      createModel3DRouter({
+        adapterRegistry: {
+          getAll: () => [adapter],
+          findModel: async (modelId: string, runtime?: string) => {
+            runtimes.push(runtime);
+            const models = await adapter.getModels();
+            return models.some((entry) => entry.id === modelId) ? { adapter, model: models[0] } : undefined;
+          },
+        } as never,
+        cloudAdapterRegistry: new CloudAdapterRegistry(),
+        loadShared: async () => ({ model3DToResponseRequest, responseModel3D }),
+      }),
+    );
+
+    await apiRequest(instance)
+      .post('/api/3d/text-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', params: {}, runtime: 'comfyui' })
+      .expect(200);
+
+    expect(runtimes).toEqual(['comfyui']);
+    // ...and the run records that runtime rather than falling back to 'local'.
+    expect(latestEvent('3D model generation completed')?.message).toBe('comfyui generated 1 3D model.');
   });
 
   it('pluralises the message when a run returns more than one file', async () => {

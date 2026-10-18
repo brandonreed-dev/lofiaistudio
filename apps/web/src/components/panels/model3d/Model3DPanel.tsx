@@ -1,42 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Save, Settings } from 'lucide-react';
-import { SubTab } from '@/components/ui/field';
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { Model3DPanelTab } from './types';
-import { useModel3DCatalog } from './hooks/useModel3DCatalog';
+import { useModel3DModels } from './hooks/useModel3DModels';
 import { useModel3DGeneration } from './hooks/useModel3DGeneration';
+import { useModel3DActions } from './hooks/useModel3DActions';
+import { useModel3DHotkeys } from './hooks/useModel3DHotkeys';
+import { Model3DHeader } from './parts/Model3DHeader';
 import { Model3DGeneratorTab } from './parts/generator/Model3DGeneratorTab';
 import { Model3DHistoryTab } from './parts/history/Model3DHistoryTab';
+import { Model3DTemplatesTab } from './parts/templates/Model3DTemplatesTab';
+import { Model3DTemplateSaveDialog } from './parts/templates/Model3DTemplateSaveDialog';
+import { applyModel3DTemplate } from './parts/templates/applyModel3DTemplate';
 
 /**
- * 3D panel root. Composes the focused hooks (catalog, generation) and owns
- * only the state that is truly cross-component: the active tab and the two
- * generator flags the header buttons share. Everything else lives in
- * `useModel3DStore` (or the model/orchestration stores) or in the part that
- * renders it.
+ * 3D panel root. Composes the focused hooks (models, generation, actions,
+ * hotkeys) and owns only the state that is truly cross-component: the active tab,
+ * the parameters-rail flag, the save-template dialog and the prompt-box ref the
+ * `/` hotkey focuses. Everything else lives in `useModel3DStore` (or the
+ * orchestration store) or in the part that renders it.
+ *
+ * The dialog lives here rather than in the rail, so the rail's button, the
+ * Templates tab's "From current settings" button and Ctrl/Cmd+S all open the same
+ * one — and Ctrl+S does not have to force the rail open to reach it.
  */
 export function Model3DPanel() {
-  useModel3DCatalog();
+  useModel3DModels();
   const { generate } = useModel3DGeneration();
 
   const [tab, setTab] = useState<Model3DPanelTab>('generator');
-  const [showParams, setShowParams] = useState(false);
-  const [showSaveConfig, setShowSaveConfig] = useState(false);
+  // The mock keeps the rail visible; the header's Parameters button toggles it.
+  const [showParams, setShowParams] = useState(true);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
 
-  const models = useModel3DStore((s) => s.models);
-  const loadConfigIntoGenerator = useModel3DStore((s) => s.loadConfigIntoGenerator);
+  const isGenerating = useModel3DStore((s) => s.isGenerating);
+  const setSelectedModel = useModel3DStore((s) => s.setSelectedModel);
   const addExternalModel = useModel3DStore((s) => s.addExternalModel);
-  const setViewMode = useModel3DStore((s) => s.setViewMode);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const location = useLocation();
   const navigate = useNavigate();
 
   // The Storage panel deep-links 3D files here via router state. Register the
-  // file as a history entry, focus it, then clear the state so a reload or a
-  // back-navigation doesn't re-trigger the import.
+  // file as a history entry (which also selects it), show it in the viewport,
+  // then clear the state so a reload or a back-navigation doesn't re-trigger it.
   const handledPreviewRef = useRef<string | null>(null);
   useEffect(() => {
     const state = location.state as { previewModelUrl?: string; previewModelName?: string } | null;
@@ -45,86 +54,84 @@ export function Model3DPanel() {
     handledPreviewRef.current = url;
     const name = state?.previewModelName ?? url.split('/').pop() ?? 'model.glb';
     addExternalModel(url, decodeURIComponent(name));
-    setTab('history');
-    setViewMode('single');
+    setTab('generator');
     pushToast('Opened model from Storage');
     navigate(location.pathname, { replace: true, state: null });
-  }, [location, addExternalModel, setViewMode, pushToast, navigate]);
+  }, [location, addExternalModel, pushToast, navigate]);
 
-  /** Load a generated model's prompt/params into the generator and jump there. */
+  /** Clicking a tile points the viewport at that model — there is no lightbox. */
+  const openInViewport = (model: GeneratedModel3D) => {
+    setSelectedModel(model);
+    setTab('generator');
+  };
+
+  /**
+   * Load a generated model's settings back into the generator. The template
+   * helper is the same one the Templates tab uses, so a reused model restores its
+   * prompt, params and checkpoint identically — and the recorded seed comes with
+   * the params, so the run is reproducible.
+   */
   const loadModelConfig = (model: GeneratedModel3D) => {
-    loadConfigIntoGenerator({
+    applyModel3DTemplate({
       id: model.id,
       name: model.prompt,
       prompt: model.prompt,
       negativePrompt: model.negativePrompt ?? '',
-      mode: 'text-to-3d',
       params: { ...model.params },
+      modelId: model.modelId,
       createdAt: model.timestamp.toISOString(),
+      ...(model.usedReference ? { mode: 'image-to-3d' as const } : {}),
     });
     setTab('generator');
     setShowParams(true);
-    setViewMode('grid');
-    pushToast('Loaded model config into generator');
+    setSelectedModel(null);
+    pushToast('Loaded model settings into generator');
   };
+
+  const actions = useModel3DActions({ onReuseSettings: loadModelConfig, onOpenInViewport: openInViewport });
+
+  useModel3DHotkeys({
+    tab,
+    isGenerating,
+    onGenerate: () => void generate(),
+    onSaveTemplate: () => setShowSaveTemplate(true),
+    onFocusPrompt: () => promptRef.current?.focus(),
+    // Topmost overlay first: the save dialog, then the parameters rail.
+    onEscape: () => {
+      if (showSaveTemplate) {
+        setShowSaveTemplate(false);
+        return;
+      }
+      if (tab === 'generator') setShowParams(false);
+    },
+  });
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <div className="mb-[22px] flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold tracking-[-0.015em]">3D Models</h1>
-          <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">
-            Generate 3D models with local runtimes. Browse history, save configs, and download models.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {tab === 'generator' && (
-            <>
-              {models.length > 0 && (
-                <button
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-                  onClick={() => setShowSaveConfig(!showSaveConfig)}
-                >
-                  <Save size={14} />
-                  Save Config
-                </button>
-              )}
-              <button
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-                onClick={() => setShowParams(!showParams)}
-              >
-                <Settings size={14} />
-                Parameters
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <SubTab active={tab === 'generator'} onClick={() => setTab('generator')}>
-          Generator
-        </SubTab>
-        <SubTab active={tab === 'history'} onClick={() => setTab('history')}>
-          History{' '}
-          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
-            {models.length}
-          </span>
-        </SubTab>
-      </div>
-
-      {tab === 'generator' ? (
+      <Model3DHeader
+        tab={tab}
+        onTab={setTab}
+        showParams={showParams}
+        onToggleParams={() => setShowParams((open) => !open)}
+      />
+      {tab === 'generator' && (
         <Model3DGeneratorTab
           showParams={showParams}
           setShowParams={setShowParams}
-          showSaveConfig={showSaveConfig}
-          setShowSaveConfig={setShowSaveConfig}
-          onLoadModelConfig={loadModelConfig}
+          actions={actions}
           onGenerate={() => void generate()}
+          onSaveTemplate={() => setShowSaveTemplate(true)}
+          promptRef={promptRef}
         />
-      ) : (
-        <Model3DHistoryTab onLoadModelConfig={loadModelConfig} />
       )}
+      {tab === 'history' && <Model3DHistoryTab actions={actions} />}
+      {tab === 'templates' && (
+        <Model3DTemplatesTab
+          onLoadConfig={() => setTab('generator')}
+          onSaveTemplate={() => setShowSaveTemplate(true)}
+        />
+      )}
+      <Model3DTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
     </div>
   );
 }

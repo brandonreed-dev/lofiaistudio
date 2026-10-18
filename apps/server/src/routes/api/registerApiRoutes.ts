@@ -15,6 +15,7 @@ import { createChannelsRouter } from './channels.js';
 import { createSettingsRouter } from './settings.js';
 import { createAgentsRouter } from './agents.js';
 import { createSkillsRouter } from './skills.js';
+import { createTaskSchedulesRouter } from './taskSchedules.js';
 import { createTasksRouter } from './tasks.js';
 import { createCalendarRouter } from './calendar.js';
 import { createProjectsRouter } from './projects.js';
@@ -65,7 +66,9 @@ export function registerApiRoutes(
   router.use('/agents', createAgentsRouter());
   router.use('/workflows', createWorkflowsRouter({ runWorkflow }));
   router.use('/skills', createSkillsRouter());
-  router.use('/tasks', createTasksRouter({ runWorkflow }));
+  router.use('/taskSchedules', createTaskSchedulesRouter({ runWorkflow }));
+  // The Kanban board's cards. A different domain from the schedules above.
+  router.use('/tasks', createTasksRouter());
   router.use('/calendarEvents', createCalendarRouter());
   router.use('/projects', createProjectsRouter());
   router.use('/integrations', createIntegrationsRouter());

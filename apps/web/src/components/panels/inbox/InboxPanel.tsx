@@ -3,6 +3,7 @@ import { PenLine, RefreshCw, Search } from 'lucide-react';
 import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
+import { createEntity, useCollection } from '@/lib/queries/collections';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ComposeEmailModal } from './ComposeEmailModal';
@@ -16,6 +17,7 @@ import { MessageDetail } from './parts/MessageDetail';
 import { MessageList } from './parts/MessageList';
 import { ScheduledEmails } from './parts/ScheduledEmails';
 import { filterByListTab, filterBySmartView, filterMessages } from './inboxHelpers';
+import { nextTaskKey, tasksByColumn } from '../tasks/taskBoardHelpers';
 
 /**
  * Inbox panel root.
@@ -58,6 +60,8 @@ export function InboxPanel() {
   const syncing = useInboxStore((state) => Object.values(state.syncStatus).some((s) => s.syncing));
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const dialog = useAppDialog();
+  // The board's cards, so a task created from a message lands where the board puts one.
+  const { data: boardTasks = [] } = useCollection('tasks');
 
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [showParams, setShowParams] = useState(false);
@@ -211,6 +215,34 @@ export function InboxPanel() {
     if (selectedMessage) void moveMessage(selectedMessage.id, 'archive');
   }, [moveMessage, selectedMessage]);
 
+  /**
+   * Turn a message into a board card.
+   *
+   * The Tasks panel owns the `tasks` collection, but the create path is the shared one
+   * every panel uses (`createEntity`), so this needs no new endpoint — only the board's
+   * two pure helpers, to put the card at the end of Todo with the next display key.
+   * Before this the button was a toast that claimed a task had been created.
+   */
+  const createTaskFromMessage = useCallback(
+    (message: InboxMessage) => {
+      const subject = message.subject || 'Email follow-up';
+      const todoColumn = tasksByColumn(boardTasks).todo;
+      const order = todoColumn.length ? todoColumn[todoColumn.length - 1]!.order + 1 : 0;
+      void createEntity('tasks', {
+        name: subject,
+        key: nextTaskKey(boardTasks),
+        description: `From ${message.from} — ${subject}`,
+        status: 'todo',
+        priority: 'medium',
+        labels: [],
+        subtasks: [],
+        comments: [],
+        order,
+      }).then(() => pushToast(`Task created in Tasks: ${subject}`));
+    },
+    [boardTasks, pushToast],
+  );
+
   useInboxHotkeys({
     onCompose: openCompose,
     onRefresh: () => void syncAllAccounts(),
@@ -290,6 +322,7 @@ export function InboxPanel() {
             message={selectedMessage}
             onReply={openReply}
             onFeedback={pushToast}
+            onCreateTask={createTaskFromMessage}
             onSentReply={() => archiveSelected()}
             onBack={() => setSelectedMessageId(null)}
           />

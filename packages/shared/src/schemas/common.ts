@@ -99,7 +99,7 @@ export const model3DParamsSchema = z.looseObject({
   steps: z.number().optional(),
   cfgScale: z.number().optional(),
   seed: z.number().optional(),
-  format: z.enum(['glb', 'obj', 'ply', 'splat']).optional(),
+  format: z.enum(['glb', 'obj', 'ply', 'stl', 'splat']).optional(),
   textureResolution: z.number().optional(),
   batchSize: z.number().optional(),
   guidanceScale: z.number().optional(),

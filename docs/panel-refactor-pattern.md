@@ -683,6 +683,286 @@ or because the markup would not be accessible:
 - **`Clear` and `Clear all` ask first** (`useAppDialog`): the session list is the only
   copy of a recording that was never saved anywhere else.
 
+## Worked example: the Video panel
+
+The Video panel was redesigned into the results-first, rail-based layout from
+`docs/LoFi AI Studio · Video redesign.html` — the third generator panel
+to be converted (the 3D Models panel followed it). The pattern is unchanged:
+
+```
+panels/video/
+  VideoPanel.tsx             # thin root: tab, rail flag, save dialog, prompt ref
+  types.ts                   # VideoPanelTab
+  videoParamsHelpers.ts      # pure: size presets, clamp/step, swap, seeds,
+                             #   clipDuration / formatClipDuration / describeClip
+  videoPromptHelpers.ts      # pure: starter prompts, motion chips, applyMotion, filename
+  videoHistoryFilter.ts      # existing pure filter/sort (unchanged)
+  hooks/
+    useVideoModels.ts        # unchanged: fetch + refresh the workflow library
+    useVideoGeneration.ts    # + { prompt, seed } overrides; records usedReference
+    useVideoActions.ts       # one action surface: reuse / variation / download /
+                             #   saveToStorage / continueFromLastFrame / remove
+    useVideoRuntime.ts       # the header pill: /api/runtimes + reconnect
+    useVideoSaveToStorage.ts # mp4 → Storage source ('videos')
+    useLastFrame.ts          # final-frame extraction (video → canvas → data URL)
+    useVideoHotkeys.ts       # Ctrl+↵ · Ctrl+S · / · Esc
+    useReferenceImage.ts · useVideoDownloads.ts   # kept
+  parts/
+    VideoHeader.tsx          # title + runtime pill + reconnect + SubTabs with counts
+    generator/
+      VideoGeneratorTab.tsx  # orchestrator: results + composer + rail
+      VideoResultsGrid.tsx   # empty state · in-flight tile · grid of VideoCard
+      VideoEmptyState.tsx · VideoGeneratingTile.tsx
+      VideoPromptComposer.tsx# prompt, negative, start frame, size chips, motion chips, Generate
+      VideoParamsRail.tsx    # Model & runtime / Frame / Sampling / Seed / Templates
+      ModelSelectCard.tsx · WorkflowCard.tsx   # kept, reused inside the rail
+    shared/VideoCard.tsx     # the tile both grids render (hover preview, duration badge)
+    history/                 # VideoHistoryTab (grid + toolbar), HistoryToolbar
+    lightbox/                # VideoLightbox (native controls) + VideoDetails
+    templates/               # VideoTemplatesTab (+ "From current settings"), save dialog
+```
+
+Four decisions worth remembering:
+
+- **Nothing is drawn; everything is a real file.** The mock synthesises video by
+  painting frames onto a `<canvas>` from an LCG seed. Here a tile renders the actual
+  `<video>` element (`muted`, `preload="metadata"`, hover-to-preview) and the lightbox
+  plays it with the browser's own `<video controls>` — so the scrubber, the elapsed
+  time and the duration are the file's, not a synthetic timeline. Hover previews are
+  muted so several tiles can never fight over the audio device.
+- **The panel does not fake progress.** `POST /api/video/*` answers in a single
+  response with no progress channel, so the in-flight tile shows an indeterminate
+  spinner and the real elapsed time rather than the mock's step counter, progress bar
+  and `~Ns` ETA. The clock is kept (unlike the Image panel's) because a Wan render is
+  measured in minutes.
+- **One action surface, one tile, one selection.** `useVideoActions` is called once at
+  the root and handed down as a single object; the generator's grid, the history grid
+  and the lightbox all render the same `VideoCard`/`VideoDetails`. The lightbox
+  replaced *two* components — `ResultsGallery` and the History tab's `ResultDetail`
+  card — and the two selection mechanisms (`selectedVideo` **and** the single-member
+  `selectedResult` union) collapsed into `selectedVideo`, so `useVideoPlayback`, the
+  hidden module-level `<video>` element and `currentlyPlaying` went with them. The
+  unused gallery-display slice (`viewMode`/`density`) went too — rule 6.
+- **The mode is recorded, not inferred.** `GeneratedVideo.usedReference` is written at
+  generation time and is what the lightbox's Mode row reads; inferring it from
+  `store.referenceImage` would relabel yesterday's clip as soon as a new start frame
+  was attached.
+
+### Verification pass: the Video redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the data does not support,
+or because the markup would not be accessible:
+
+- **No canvas-drawn frames, and no hand-drawn scrubber** (see the first decision
+  above): the mock's `.im canvas` tiles and `.ctl` slider become the real video
+  element and the browser's native controls.
+- **No step counter, progress bar or `~Ns` ETA** (see the second decision above). The
+  in-flight tile reports elapsed time and says why it cannot report steps.
+- **"⏻ Start runtime" is "Reconnect runtimes"**, shown only while the runtime is
+  offline. `POST /api/runtimes/connect` is `adapterRegistry.connectAll()`: it re-probes
+  the configured runtimes and does not launch a process, so "Start" would be a claim
+  the endpoint cannot keep.
+- **"Continue from last frame" extracts the real final frame.** The mock redraws its
+  synthetic frame at `f = 0.999`; here an off-DOM `<video>` is seeked to just before
+  the end and drawn to a canvas (`useLastFrame`). The clip is served from this app's
+  own origin, so the canvas is not tainted; if the read fails the panel says so rather
+  than handing back a blank start frame.
+- **The Seed row shows the requested seed or `random`.** Unlike `POST /api/image/*`,
+  the video endpoint returns no seed, so `video.params.seed ?? 'random'` is the honest
+  value — and "Make variation" steps *that* seed forward.
+- **History keeps its capabilities.** The mock's history header is search-only; the
+  toolbar's sort, starred filter, tags, batch download and clear-all are all kept, over
+  the same tiles the generator renders.
+- **The tab strip is `SubTab`**, not the mock's pill `.seg` — the repo standard the
+  Image, Audio and Workflows headers already use.
+- **No "✦ Enhance".** The mock offers none for video, and adding one would be a
+  text-model rewrite step the design does not ask for.
+- **Delete clears both lists.** A clip generated this session lives in `videos` *and*
+  `history`; `videoStore.removeVideo` drops it from both, so a delete cannot leave the
+  clip sitting in the other grid.
+
+## Worked example: the 3D Models panel
+
+The 3D Models panel was redesigned into the viewport-first layout from
+`docs/LoFi AI Studio · 3D Models redesign.html` — the last generator panel to be
+converted. The pattern is unchanged:
+
+```
+panels/model3d/
+  Model3DPanel.tsx           # thin root: tab, rail flag, save dialog, prompt ref, Storage deep-link
+  Model3DViewer.tsx          # the <model-viewer> wrapper: auto-rotate / shadow-intensity + a typed handle
+  types.ts                   # Model3DPanelTab, Model3DFormat (re-exported from shared)
+  model3dParamsHelpers.ts    # pure: option tables, seeds, describeParams / describeModel
+  model3dPromptHelpers.ts    # pure: starter ideas, model3dFilename
+  model3dStats.ts            # pure: GLB/glTF JSON chunk → { vertices, triangles }
+  model3dHistoryFilter.ts    # pure: search / sort / starred filter
+  hooks/
+    useModel3DModels.ts      # workflow-library refresh (was useModel3DCatalog)
+    useModel3DGeneration.ts  # + { prompt, seed } overrides; sends the runtime; records usedReference
+    useModel3DActions.ts     # one action surface: open / reuse / variation / download / Storage / remove
+    useModel3DRuntime.ts     # the header pill: /api/runtimes + reconnect
+    useModel3DGeometry.ts    # measured verts/faces (glTF JSON) + file size (HEAD), cached per URL
+    useModel3DThumbnail.ts   # `toDataURL()` snapshot → the store
+    useModel3DSaveToStorage.ts · useModel3DDownloads.ts · useModel3DHotkeys.ts · useReferenceImage.ts
+  parts/
+    Model3DHeader.tsx        # title + runtime pill + reconnect + SubTabs with counts
+    generator/
+      Model3DGeneratorTab.tsx    # orchestrator: viewport + strip + details + composer + rail
+      Model3DViewport.tsx        # THE viewer: toolbar, stats, Export, empty state, in-flight overlay
+      Model3DViewportToolbar.tsx # Spin / Shadows / Clay / Reset — only what model-viewer honours
+      Model3DStats.tsx · Model3DStrip.tsx · Model3DEmptyState.tsx · Model3DGeneratingOverlay.tsx
+      Model3DPromptComposer.tsx  # prompt, negative prompt, reference tile, Generate
+      Model3DParamsRail.tsx      # Templates → Provider → Model & workflow → Quality → Output → Mesh → Seed
+      Model3DRailSections.tsx    # the Output / Mesh / Seed groups
+      Model3DDetailsPanel.tsx    # the selected model's metadata + actions
+      ModelSelectCard.tsx (provider-scoped) · WorkflowCard.tsx
+    history/ Model3DHistoryTab.tsx · HistoryToolbar.tsx
+    shared/ Model3DCard.tsx · Model3DThumb.tsx
+    templates/ Model3DTemplatesTab.tsx · Model3DTemplateSaveDialog.tsx · applyModel3DTemplate.ts
+```
+
+Five decisions worth remembering:
+
+- **No mode switch and no lightbox.** The mock's Text-to-3D / Image-to-3D toggle is
+  gone: attaching a reference image *is* what makes the next run image-to-3D
+  (`model3dModeFor`, the same derivation the image and video panels use), and
+  `GeneratedModel3D.usedReference` records which flow actually ran. The mock also has
+  no lightbox, and it does not need one — the generator's viewport is already
+  full-size — so a model is "opened" by pointing the viewport at it, which is what the
+  strip and the history tiles do (`useModel3DActions.openInViewport`).
+- **One viewer, one WebGL context.** Because the viewport is the only live
+  `<model-viewer>`, the tiles are snapshots: `useModel3DThumbnail` captures a frame with
+  the element's own `toDataURL()` once it reports `loaded`, and `Model3DThumb` falls back
+  to a format-badged placeholder for a model nobody has looked at yet. A live viewer per
+  tile would be a context (and a render loop) per tile, and browsers cap those at roughly
+  sixteen. Thumbnails are in-memory only, like the models list they belong to.
+- **The statistics are measured, not drawn.** `model3dStats.ts` parses the glTF JSON
+  chunk — `accessors[].count` is exactly what the viewer draws — and the file size comes
+  from a `HEAD` on the media URL, which `express.static` answers. A format with no
+  readable index (OBJ, PLY, splat) omits those two chips rather than showing a plausible
+  number, which is what the mock's synthetic geometry would have produced.
+- **The toolbar offers only what the viewer honours.** `model-viewer` has `auto-rotate`,
+  `shadow-intensity` and a scene-graph material API, so Spin, Shadows and Clay are real
+  (Clay snapshots each material's PBR factors and restores them on toggle-off); Reset
+  re-frames the camera. The mock's "Wireframe" is absent because nothing exposes
+  `wireframe`. Boolean attributes are **spread conditionally** in `Model3DViewer`, because
+  lit reads a boolean attribute by presence — `auto-rotate="false"` would mean `true`.
+- **The provider is real, which needed a one-line server fix.** The rail is
+  provider-first (the newest converted panel's order), and `POST /api/3d/*` now forwards
+  the body's `runtime` into `model3DToResponseRequest`, so the picked provider reaches
+  `findModel(modelId, '3d', runtime)` instead of being ignored. Without it the dropdown
+  would have been decorative.
+
+### Verification pass: the 3D Models redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the runtime does not
+support, or because the markup would not be accessible:
+
+- **No `⏻ Start ComfyUI`.** `POST /api/runtimes/connect` re-probes the configured
+  runtimes; it does not launch a process, so the button says **Reconnect runtimes** and
+  only appears while the runtime is offline (the Image/Video precedent).
+- **No `Wireframe`**, and the mock's `Grid` is **Shadows** (`shadow-intensity`):
+  model-viewer exposes neither a wireframe flag nor a ground-grid helper.
+- **Clay is a material override**, not a clay renderer — reversible, and documented as
+  such in its tooltip.
+- **Export does not convert.** The mock offers a GLB/OBJ/STL/PLY `<select>`; the panel
+  shows the format the run actually produced as a badge and downloads that file, because
+  nothing in the pipeline transcodes meshes.
+- **No progress bar, step counter or `~Ns` ETA.** `POST /api/3d/*` answers in one response
+  with no progress channel, so the in-flight overlay shows an indeterminate spinner and
+  the real elapsed time (a Hunyuan/Trellis build is measured in minutes, so the clock is
+  kept) and says why it cannot report steps.
+- **No canvas-drawn previews.** The strip and the history grid show a captured frame or a
+  placeholder; the mock paints synthetic geometry from an LCG seed.
+- **`verts`/`faces`/size are real** — parsed from the file, or absent.
+- **The empty state's four buttons are starter ideas** (`EXAMPLE_PROMPTS`), not history,
+  and they only fill the prompt box.
+- **History keeps its capabilities.** The mock's History is a bare card grid; the
+  toolbar's search, sort, starred filter, batch download and clear-all are kept over the
+  same tiles.
+- **The details live in a panel, not a modal.** The mock has no details surface at all, so
+  `Model3DDetailsPanel` carries what the old History tab's detail card did (prompt,
+  recorded metadata, star, download, delete) plus Save to Storage — no capability was lost
+  to the redesign, and no second WebGL viewer was introduced to hold it.
+- **`STL` was added to the shared format union** (`Model3DFormat`), because the mock offers
+  it and `Save3DModel` accepts it; the storage layer already classified `.stl` as a 3D
+  asset.
+- **The existing option sets are kept** (octree `128/256/320/512`, threshold `0.4/0.6/0.8`)
+  rather than the mock's `384` / `0.5–0.7`, with `4096px` added to the texture choices.
+- **A template restores its checkpoint**, which the mock's template select does not: "Use"
+  applies the saved model through `selectModelForProvider`, so provider and model cannot
+  disagree with the template.
+
+## Worked example: the Tasks panel (the Kanban board)
+
+The Tasks panel was built from `docs/LoFi AI Studio · Board.html` as a new panel, and the
+old "Tasks & Jobs" panel became **Jobs** (`/jobs`, `panels/jobs/JobsPanel.tsx`) so `tasks`
+could mean cards. See `docs/tasks-board.md` for the domain and the migration.
+
+```
+panels/tasks/
+  TasksPanel.tsx             # thin root: header + filter bar + board|list + drawer + integrations dialog
+  types.ts                   # TaskBoardView, TaskFilters, QuickAddColumn
+  taskCatalog.ts             # columns · priorities · labels · tracker list · key prefix
+  taskBoardHelpers.ts        # pure: filter, columns, drop planning, keys, overdue, progress, assignees
+  hooks/
+    useTaskBoard.ts          # the ONE write surface (create / move / patch / subtask / comment)
+    useTaskHotkeys.ts        # / search · c new · Esc
+  parts/
+    TaskBoardHeader.tsx · TaskFilterBar.tsx · TaskBoardView.tsx · TaskColumn.tsx · TaskCard.tsx
+    TaskListView.tsx · TaskDetailDrawer.tsx · TaskSubtasks.tsx · TaskActivity.tsx
+    TaskAgentPanel.tsx · TaskIntegrationsDialog.tsx
+    shared/ TaskPriorityMark.tsx · TaskLabelChip.tsx · TaskAssigneeAvatar.tsx
+```
+
+Five decisions worth remembering:
+
+- **The rename was its own step.** The collection move (`tasks` → `taskSchedules`), the
+  route move (`/tasks` → `/taskSchedules`, the panel to `/jobs`), the repository/route-file
+  renames and the migration landed together, with no new feature in the diff, and the
+  board came after. A rename that also adds a panel is a rename you cannot review.
+- **The store holds only what crosses components.** `tasksStore` keeps the layout, the
+  project, the three filter axes, the open card and the quick-add column. The drag's
+  in-flight card lives in `TaskBoardView` (ephemeral, one component tree), the drawer's
+  title/description drafts live in the drawer (reset by `key={task.id}`), and the
+  integrations dialog's open flag lives in the root because two controls open it.
+- **One write surface.** `useTaskBoard(tasks)` is called once and handed down, so the
+  quick-add, the drag, the drawer's selects, subtasks and comments share one create/patch
+  path — and `moveTask` is where the single-PUT drop lives.
+- **The board does not fake anything the mock fakes.** "Run agent" became "Ask @agent" (a
+  Chat prefill whose `@`-mention is what actually routes to that agent), the integrations
+  dialog reads the real `integrations` collection, and email/event linking is absent with
+  the reason stated in the drawer. `docs/tasks-board.md` has the full table.
+- **Two renderings, one dataset.** Board and List both render `tasksByColumn(visible)`, so
+  the filter, the ordering and the counts cannot disagree between them.
+
+### Verification pass: the Board redesign
+
+Checked against the mock element by element. It matches, with these deliberate deviations —
+each one because the mock asserts something the data does not support, or because the
+markup would not be accessible:
+
+- **No seeded cards.** The mock's twelve tasks (and its `LFS-` counter, relative due dates
+  and synthetic avatars) are fixtures; the board starts empty and says so.
+- **The project switcher lists real projects** — the mock's three options were literals.
+- **Agent vs person is derived**, not a flag on the card: the avatar's shape and the
+  drawer's "(agent)" suffix come from which collection holds `assigneeId`.
+- **`status` is a string union, not a column index** (`in_progress`, not the mock's `doing`),
+  and the columns/priorities come from `@lofiaistudio/shared` — the same lists the server
+  validator checks — so a card can never be written into a column the board cannot draw.
+- **A drop is one write.** The mock's drop handler re-sorts an in-memory array; here
+  `planDrop` computes a midpoint order (or a column renumber when there is no room), which
+  is what makes dragging cheap enough to persist per card.
+- **The card is a `<button>`.** The mock's card is a clickable `div`; a button is reachable
+  by keyboard, and the card holds no nested controls. Dragging is an enhancement on top,
+  with the drawer's Status select as the accessible equivalent.
+- **The mock's "Connect & import" is not carried over** (nothing to import), and its
+  "Run agent" is not carried over as a fake (see above).
+- **The Inbox's Create task is wired for real** rather than left as the toast the earlier
+  pattern doc called out as a placeholder.
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

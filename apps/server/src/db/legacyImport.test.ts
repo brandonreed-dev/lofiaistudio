@@ -67,4 +67,30 @@ describe('legacy JSON import', () => {
     // Left in place so the user can repair it.
     expect(existsSync(legacyPath)).toBe(true);
   });
+
+  it('files an old `tasks` array under `taskSchedules`, not the board collection', async () => {
+    const configDir = mkdtempSync(join(tmpdir(), 'lofiai-legacy-alias-'));
+    const legacyPath = join(configDir, LEGACY_STORE_FILE_NAME);
+    // A JSON store written before the collection was renamed: its `tasks` entries are
+    // cron schedules, and the import runs *after* migrations, so the rename migration
+    // cannot reach them.
+    writeFileSync(
+      legacyPath,
+      JSON.stringify({
+        tasks: [{ id: 't-legacy', name: 'Nightly', cron: '0 3 * * *' }],
+        agents: [{ id: 'a-legacy', name: 'JAYNE' }],
+      }),
+      'utf-8',
+    );
+    process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
+
+    vi.resetModules();
+    const { dbOperations, closeDatabase } = await import('./index.js');
+    try {
+      expect(dbOperations.getCollection('taskSchedules').map((row) => row.id)).toEqual(['t-legacy']);
+      expect(dbOperations.getCollection('tasks')).toEqual([]);
+    } finally {
+      closeDatabase();
+    }
+  });
 });

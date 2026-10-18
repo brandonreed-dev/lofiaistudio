@@ -4,6 +4,7 @@
 
 import type { CloudProvider, Modality } from './modality.js';
 import type { RuntimeType } from './modality.js';
+import type { Model3DFormat } from './params.js';
 
 /** Lifecycle states a model moves through while a runtime loads/unloads it. */
 export type ModelStatus = 'loading' | 'loaded' | 'unloaded' | 'error';
@@ -55,7 +56,7 @@ export interface VideoModel extends BaseModel {
 
 export interface Model3DModel extends BaseModel {
   modality: '3d';
-  defaultFormat?: 'glb' | 'obj' | 'ply' | 'splat';
+  defaultFormat?: Model3DFormat;
   supportsTexturing?: boolean;
   supportsImageTo3D?: boolean;
   maxBatchSize?: number;

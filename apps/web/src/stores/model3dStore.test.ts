@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useModel3DStore } from './model3dStore';
+import { model3dModeFor, useModel3DStore } from './model3dStore';
 import { installMemoryStorage } from './shared/testStorage';
 
 installMemoryStorage();
@@ -21,13 +21,12 @@ describe('useModel3DStore', () => {
     useModel3DStore.setState({
       models: [],
       selectedModel: null,
+      thumbnails: {},
       prompt: '',
       negativePrompt: '',
       referenceImage: null,
       referenceImageFile: null,
       isGenerating: false,
-      viewMode: 'grid',
-      density: 'comfortable',
     });
   });
 
@@ -74,9 +73,44 @@ describe('useModel3DStore', () => {
     const state = store.getState();
     expect(state.prompt).toBe('a spaceship');
     expect(state.negativePrompt).toBe('ugly');
-    expect(state.mode).toBe('text-to-3d');
     expect(state.params.steps).toBe(40);
     expect(state.params.cfgScale).toBe(8);
+  });
+
+  it('saveConfig keeps the model and description that the Templates tab restores', () => {
+    const store = useModel3DStore;
+    store
+      .getState()
+      .saveConfig('Vase', 'a vase', '', 'text-to-3d', { steps: 25 }, 'hunyuan_3d_v2.1.safetensors', 'Blue glaze');
+
+    expect(store.getState().savedConfigs[0]).toMatchObject({
+      name: 'Vase',
+      modelId: 'hunyuan_3d_v2.1.safetensors',
+      description: 'Blue glaze',
+    });
+  });
+
+  it('derives the flow from the reference image instead of storing a mode', () => {
+    expect(model3dModeFor(null)).toBe('text-to-3d');
+    expect(model3dModeFor('data:image/png;base64,AAA')).toBe('image-to-3d');
+  });
+
+  it('keeps snapshot thumbnails with their model and drops them on delete', () => {
+    const store = useModel3DStore;
+    store.getState().addModels([makeModel('a')]);
+    store.getState().setThumbnail('a', 'data:image/png;base64,THUMB');
+    expect(store.getState().thumbnails.a).toBe('data:image/png;base64,THUMB');
+
+    store.getState().removeModel('a');
+    expect(store.getState().thumbnails).toEqual({});
+  });
+
+  it('clearModels empties the snapshot cache too', () => {
+    const store = useModel3DStore;
+    store.getState().addModels([makeModel('a')]);
+    store.getState().setThumbnail('a', 'data:image/png;base64,THUMB');
+    store.getState().clearModels();
+    expect(store.getState().thumbnails).toEqual({});
   });
 
   it('toggleStar adds/removes star status', () => {

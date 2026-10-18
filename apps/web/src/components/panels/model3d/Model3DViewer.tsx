@@ -1,4 +1,5 @@
 import '@google/model-viewer';
+import { forwardRef } from 'react';
 
 // model-viewer registers a global <model-viewer> custom element. Provide JSX
 // typing since it isn't part of the default React HTML intrinsic set.
@@ -13,12 +14,40 @@ declare global {
         'camera-controls'?: boolean | string;
         'interaction-prompt'?: string;
         'shadow-intensity'?: string | number;
-        exposure?: string | number;
-        'camera-orbit'?: string;
-        'disable-zoom'?: boolean | string;
       };
     }
   }
+}
+
+/** The subset of the scene-graph PBR facade the Clay toggle reads and writes. */
+export interface ModelViewerPbrMaterial {
+  baseColorFactor?: number[];
+  roughnessFactor?: number;
+  setBaseColorFactor?: (value: string | number[]) => void;
+  setRoughnessFactor?: (value: number) => void;
+}
+
+export interface ModelViewerMaterial {
+  pbrMetallicRoughness?: ModelViewerPbrMaterial;
+}
+
+/**
+ * The imperative surface of `<model-viewer>` this panel uses.
+ *
+ * Declared structurally rather than imported from the package so the component
+ * and its hooks stay testable (jsdom has no WebGL) and so a version bump cannot
+ * silently change what the panel depends on. Every member is optional: the
+ * element only provides them once its module has loaded.
+ */
+export interface ModelViewerHandle extends HTMLElement {
+  /** model-viewer's own readiness flag — the only safe gate before a snapshot. */
+  loaded?: boolean;
+  model?: { materials?: ModelViewerMaterial[] } | null;
+  /** Snapshot of the current frame (see the thumbnail hook). */
+  toDataURL?: (type?: string, encoderOptions?: number) => string;
+  /** Re-frames the camera on its default orbit — the toolbar's Reset. */
+  jumpCameraToGoal?: () => void;
+  cameraOrbit?: string;
 }
 
 interface Model3DViewerProps {
@@ -26,28 +55,40 @@ interface Model3DViewerProps {
   alt?: string;
   style?: React.CSSProperties;
   className?: string;
+  /** `↻ Spin`. Off omits the attribute entirely — see the note below. */
+  autoRotate?: boolean;
+  interactionPrompt?: string;
+  shadowIntensity?: string | number;
 }
 
 /**
  * Interactive embedded 3D viewer backed by @google/model-viewer.
  * Supports glTF/GLB sources; fall back to a preview/download card for formats
  * the viewer cannot render (obj/ply/splat).
+ *
+ * **Boolean attributes are spread conditionally, never passed as `false`.** Lit's
+ * boolean converter (which model-viewer uses) reads an attribute by *presence*,
+ * so `auto-rotate="false"` would mean `true` — turning Spin off has to remove the
+ * attribute rather than write a falsy value to it.
  */
-export function Model3DViewer({ src, alt, style, className }: Model3DViewerProps) {
+export const Model3DViewer = forwardRef<ModelViewerHandle, Model3DViewerProps>(function Model3DViewer(
+  { src, alt, style, className, autoRotate = true, interactionPrompt = '-1', shadowIntensity = 1.2 },
+  ref,
+) {
   return (
     <model-viewer
+      ref={ref}
       className={className}
       style={style}
       src={src}
       alt={alt ?? 'Generated 3D model'}
-      auto-rotate
+      {...(autoRotate ? { 'auto-rotate': true } : {})}
       camera-controls
-      interaction-prompt="-1"
-      shadow-intensity="1.2"
-      exposure="1"
+      interaction-prompt={interactionPrompt}
+      shadow-intensity={shadowIntensity}
     />
   );
-}
+});
 
 /**
  * True when a generated model URL can be previewed with model-viewer.
