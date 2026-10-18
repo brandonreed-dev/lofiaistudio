@@ -483,6 +483,100 @@ Three decisions worth remembering:
   anyway. The row is then replaced by the server's answer, or reloaded when the
   write is refused.
 
+## Worked example: the Image panel
+
+The Image panel was redesigned into the composer-first layout from
+`docs/LoFi AI Studio · Image redesign.html`. The pattern is unchanged:
+
+```
+panels/image/
+  ImagePanel.tsx             # thin root: tab, parameters flag, prompt ref, Storage deep-link
+  types.ts                   # ImagePanelTab
+  imageParamsHelpers.ts      # pure: aspect ratio → dimensions, size clamp, swap, seeds
+  imagePromptHelpers.ts      # pure: example prompts, style chips, filenames, Enhance cleanup
+  imageHistoryFilter.ts      # existing pure filter/sort (unchanged)
+  hooks/
+    useImageModels.ts        # workflow-library refresh on mount
+    useImageGeneration.ts    # generate (+ per-run prompt/seed overrides)
+    useImageActions.ts       # reuse / reference / variation / download / save / delete, in one place
+    useImageRuntime.ts       # /api/runtimes status + the reconnect mutation
+    useImageEnhance.ts       # "✦ Enhance" through the shared local text model
+    useImageSaveToStorage.ts # upload a render into a Storage source
+    useImageHotkeys.ts       # Ctrl/Cmd+↵ · / · Esc
+    useReferenceImage.ts · useImageDownloads.ts
+  parts/
+    ImageHeader.tsx          # title + runtime pill + reconnect + SubTabs with live counts
+    generator/ImageGeneratorTab.tsx   # rail + results + composer
+    generator/ImageParamsRail.tsx     # Model & runtime / Size / Sampling / Image-to-image / Seed / Templates
+    generator/ImagePromptComposer.tsx # prompt, negative, reference tile, aspect + style chips, Enhance, Generate
+    generator/ImageResultsGrid.tsx    # empty state · in-flight tile · grid (+ starred/batch row)
+    generator/ImageEmptyState.tsx · ImageGeneratingTile.tsx
+    generator/ModelSelectCard.tsx · WorkflowCard.tsx   # kept, reused inside the rail
+    history/ImageHistoryTab.tsx · HistoryToolbar.tsx
+    lightbox/ImageLightbox.tsx · ImageDetails.tsx
+    templates/ImageTemplatesTab.tsx · ImageTemplateSaveDialog.tsx
+    shared/ImageCard.tsx     # the tile both grids render
+```
+
+Four decisions worth remembering:
+
+- **One action surface, one tile.** `useImageActions` is called once at the root and
+  handed down as a single object; the generator's grid, the history grid and the
+  lightbox all render the same `ImageCard`/`ImageDetails`. A per-tile hook would have
+  re-created the generate callback and the storage lookup per image, and three
+  near-copies of "use as reference" would have drifted.
+- **The lightbox replaced two components, not one.** `ResultsGallery` (generator) and
+  the History tab's `ResultDetail` card each showed a selected image; there is now one
+  `selectedImage` in the store that both grids write and one lightbox that reads it.
+  `viewMode`/`density` (a gallery-display slice nothing rendered) and the never-read
+  `selectedImage` write on generation went with them — rule 6.
+- **Size became real.** `ImageGenerationParams.width/height` existed but had no UI;
+  the aspect chips, the W/H inputs, the ⇄ swap and the 16-px clamp now write it, so a
+  "16:9" render is an actual 768×432 request rather than a label.
+- **Two new services, both one-shot.** `lib/services/textService.ts` wraps
+  `POST /api/text/complete` for Enhance (the Chat panel streams over the WebSocket;
+  this needs a single answer) and `lib/services/storageUpload.ts` wraps
+  `POST /api/storage/upload/:sourceId` for Save to Storage. The latter needed one
+  change to the shared client: `api()` now omits `Content-Type` when the body is
+  `FormData`, so the browser sets the multipart boundary itself.
+
+### Verification pass: the Image redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the endpoint cannot do:
+
+- **The tab strip is `SubTab`, not the mock's pill `.seg`** — the repo standard that
+  the sibling Video/Audio panels and the Workflows header already use.
+- **"⏻ Start runtime" is "Reconnect runtimes"**, and it only appears while the runtime
+  is offline. `POST /api/runtimes/connect` is `adapterRegistry.connectAll()`: it
+  re-probes the configured runtimes and does not launch a process, so "Start" would be
+  a claim the endpoint cannot keep. The pill's dot is the real `/api/runtimes` state
+  for the selected image provider.
+- **No step counter and no progress bar.** `POST /api/image/*` answers in a single
+  response with no progress channel, so the in-flight tile shows a spinner and the real
+  elapsed time and says so. The mock's `~Ns` ETA is gone for the same reason — there is
+  no timing data to compute one.
+- **"✦ Enhance" is a real local rewrite.** It calls the shared text model
+  (`modelStore.selectedModel.text` + `chatStore.parameters`) through
+  `/api/text/complete` and normalises the reply (`normalizeEnhancedPrompt`), rather than
+  the mock's `setTimeout` that appended a fixed phrase. With no text model selected the
+  button explains that instead of failing.
+- **"⤓ Save to Storage" uploads for real** to the Storage panel's active source
+  (loading the source list if it has not been read yet) and toasts which source received
+  the file; with no source configured the button is disabled and its tooltip says why.
+- **The examples are examples.** The empty state's four cards are `EXAMPLE_PROMPTS` —
+  static starter ideas, not history — and clicking one only fills the prompt.
+- **History keeps its capabilities.** The mock's history is search-only; the toolbar's
+  sort, starred filter, batch download and clear-all are kept, over the same grid tiles
+  the generator renders.
+- **Delete removes the session entry, not the file.** Rendered images live in the store
+  for the session (favourites, tags, templates and saved configs persist); the
+  confirmation says so, and a file already saved to Storage is untouched.
+- **The generation mode is recorded, not inferred.** `GeneratedImage.usedReference` is
+  what the lightbox's Mode row reads; the first version inferred it from
+  `params.strength`, which has a UI default and would have mislabelled a real
+  image-to-image run as text-to-image.
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

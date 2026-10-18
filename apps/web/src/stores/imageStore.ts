@@ -3,7 +3,6 @@ import type { ImageGenerationParams, Patch } from '@lofiaistudio/shared';
 import { applyPatch, DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
-  createGalleryDisplaySlice,
   createPromptTemplatesSlice,
   createSavedConfigsSlice,
   createSortFilterSlice,
@@ -11,7 +10,6 @@ import {
   createTaggingSlice,
   STORAGE_KEYS,
   type ComfyWorkflowSlice,
-  type GalleryDisplaySlice,
   type PromptTemplatesSlice,
   type SavedConfigsSlice,
   type SortFilterSlice,
@@ -28,6 +26,13 @@ export interface GeneratedImage {
   modelId: string;
   timestamp: Date;
   seed?: number;
+  /**
+   * Whether the run that produced this image used a reference image. `undefined`
+   * means "unknown" (an image opened from Storage), which is different from
+   * `false` — the lightbox reports the mode from this rather than guessing from
+   * a parameter that has a default.
+   */
+  usedReference?: boolean;
 }
 
 export interface SavedImageConfig {
@@ -79,16 +84,9 @@ export const PRESET_CONFIGS: PresetConfig[] = [
 export type ImageSortOption =
   'newest' | 'oldest' | 'seed-asc' | 'seed-desc' | 'resolution-asc' | 'resolution-desc' | 'steps-asc' | 'steps-desc';
 
-/** @legacy alias kept for existing panel imports */
-export type SortOption = ImageSortOption;
-
-/** @legacy alias re-exported from shared */
-export type Density = 'compact' | 'comfortable' | 'spacious';
-
 interface ImageState
   extends
     ComfyWorkflowSlice,
-    GalleryDisplaySlice<'grid' | 'single'>,
     SortFilterSlice<ImageSortOption>,
     StarredSlice,
     TaggingSlice,
@@ -123,15 +121,16 @@ interface ImageState
    * focuses the existing entry instead of duplicating it.
    */
   addExternalImage: (url: string, name: string) => void;
+  /** Drops one image from the history (the lightbox's Delete). */
+  removeImage: (id: string) => void;
   clearImages: () => void;
 
-  // Selected image for viewing
+  /**
+   * The image the lightbox is showing. Both the generator's tiles and the
+   * history grid open it, and `null` means the lightbox is closed.
+   */
   selectedImage: GeneratedImage | null;
   setSelectedImage: (image: GeneratedImage | null) => void;
-
-  // Selected history image (detail sidebar in the History tab)
-  selectedHistoryImage: GeneratedImage | null;
-  setSelectedHistoryImage: (image: GeneratedImage | null) => void;
 
   // Legacy public alias over the shared templates slice
   addPromptTemplate: (template: Omit<PromptTemplate, 'id' | 'createdAt'>) => void;
@@ -199,7 +198,7 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   addExternalImage: (url, name) =>
     set((state) => {
       const existing = state.images.find((m) => m.url === url);
-      if (existing) return { selectedImage: existing, selectedHistoryImage: existing };
+      if (existing) return { selectedImage: existing };
       const entry: GeneratedImage = {
         id: `storage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
         url,
@@ -211,22 +210,22 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
       return {
         images: [entry, ...state.images],
         selectedImage: entry,
-        selectedHistoryImage: entry,
       };
     }),
+  removeImage: (id) =>
+    set((state) => ({
+      images: state.images.filter((image) => image.id !== id),
+      // The lightbox must not keep showing an image that no longer exists.
+      selectedImage: state.selectedImage?.id === id ? null : state.selectedImage,
+    })),
   clearImages: () => set({ images: [], selectedImage: null }),
 
-  // Selected image
+  // Selected image (the lightbox target)
   selectedImage: null,
   setSelectedImage: (selectedImage) => set({ selectedImage }),
 
-  // Selected history image (detail sidebar in the History tab)
-  selectedHistoryImage: null,
-  setSelectedHistoryImage: (selectedHistoryImage) => set({ selectedHistoryImage }),
-
-  // Shared slices: gallery display, sort/filter, starring, tagging, templates, saved configs
+  // Shared slices: sort/filter, starring, tagging, templates, saved configs
   ...createComfyWorkflowSlice<ImageState>('image')(set, get, api),
-  ...createGalleryDisplaySlice<ImageState, 'grid' | 'single'>({ defaultViewMode: 'grid' })(set, get, api),
   ...createSortFilterSlice<ImageState, ImageSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<ImageState>({ storageKey: STORAGE_KEYS.image.starredIds })(set, get, api),
   ...createTaggingSlice<ImageState>({

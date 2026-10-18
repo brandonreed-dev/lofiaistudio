@@ -1,40 +1,43 @@
-import type { GeneratedImage } from '@/stores/imageStore';
-import { ReferenceImageCard } from './ReferenceImageCard';
-import { PromptCard } from './PromptCard';
-import { ActionCard } from './ActionCard';
-import { ResultsGallery } from './ResultsGallery';
-import { ParamsPanel } from './ParamsPanel';
+import type { RefObject } from 'react';
+import { useImageStore } from '@/stores/imageStore';
+import type { ImageActions } from '../../hooks/useImageActions';
+import { ImageParamsRail } from './ImageParamsRail';
+import { ImagePromptComposer } from './ImagePromptComposer';
+import { ImageResultsGrid } from './ImageResultsGrid';
 
 interface ImageGeneratorTabProps {
-  /** Owned by the panel: the header "Parameters" button shares it. */
+  /** Owned by the panel: the header's Parameters button shares it. */
   showParams: boolean;
   setShowParams: (show: boolean) => void;
-  /** Panel root: switch to the generator tab (used when loading a config). */
-  onLoadImageConfig: (image: GeneratedImage) => void;
+  /** Everything the tiles and the lightbox can do to an image. */
+  actions: ImageActions;
   onGenerate: () => void;
+  /** The prompt box, so the `/` hotkey can focus it. */
+  promptRef: RefObject<HTMLTextAreaElement>;
 }
 
-/** Generator tab layout orchestrator. All state comes from the store or local parts. */
+/**
+ * Generator tab layout orchestrator: the results grid, the composer and the
+ * parameters rail. All state comes from the store or from the parts.
+ */
 export function ImageGeneratorTab({
   showParams,
   setShowParams,
-  onLoadImageConfig,
+  actions,
   onGenerate,
+  promptRef,
 }: ImageGeneratorTabProps) {
-  return (
-    <div className={`grid gap-3.5 ${showParams ? 'grid-cols-[1fr_280px]' : ''}`}>
-      <div className="flex flex-col gap-3.5">
-        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-3.5">
-          <div className="flex flex-col gap-3">
-            <PromptCard />
-            <ReferenceImageCard />
-            <ActionCard onGenerate={onGenerate} />
-          </div>
-        </div>
-        <ResultsGallery onLoadImageConfig={onLoadImageConfig} />
-      </div>
+  const setPrompt = useImageStore((s) => s.setPrompt);
 
-      {showParams && <ParamsPanel onClose={() => setShowParams(false)} />}
+  return (
+    <div className={`grid items-start gap-3.5 ${showParams ? 'grid-cols-[minmax(0,1fr)_318px]' : ''}`}>
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-h-[38vh] flex-col">
+          <ImageResultsGrid actions={actions} onPickExample={setPrompt} />
+        </div>
+        <ImagePromptComposer onGenerate={onGenerate} promptRef={promptRef} />
+      </div>
+      {showParams && <ImageParamsRail onClose={() => setShowParams(false)} />}
     </div>
   );
 }

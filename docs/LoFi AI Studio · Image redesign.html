@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Image redesign</title>
+<style>
+:root{--bg:#f7f7fa;--panel:#fff;--line:#e6e8f0;--tx:#1b1d2a;--mut:#767b94;--acc:#6d4aff;--accb:#efeaff;--ok:#12a36b;--okb:#dcf5ea;--err:#e5484d;--errb:#fde2e3;--hov:#f2f3f8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--okb:#12382b;--errb:#40191c;--hov:#202330;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--okb:#12382b;--errb:#40191c;--hov:#202330;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.sp{flex:1}.t{color:var(--mut);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 12px;font-weight:500}.btn:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}.pri:hover{background:var(--acc);filter:brightness(1.1)}
+.gh{border:0;background:none;padding:5px 9px;border-radius:8px;color:var(--mut)}.gh:hover{background:var(--hov);color:var(--tx)}
+.top{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;margin:0 8px 0 0}
+.seg{display:flex;background:var(--hov);padding:3px;border-radius:10px}.seg button{border:0;background:none;padding:5px 13px;border-radius:8px;color:var(--mut);font-weight:500}.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 3px #0002}.seg i{font-style:normal;font-size:11px;margin-left:4px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}.dot{width:8px;height:8px;border-radius:50%;background:var(--err)}.dot.on{background:var(--ok)}
+.app{flex:1;min-height:0;display:flex}
+.view{display:none;flex:1;min-width:0}.view.on{display:flex}
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.res{flex:1;overflow:auto;padding:22px 26px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-items:start}
+.im{position:relative;border-radius:14px;overflow:hidden;background:var(--hov);cursor:zoom-in;border:1px solid var(--line)}
+.im img{width:100%;display:block}.im .ov{position:absolute;inset:0;background:linear-gradient(transparent 55%,#000a);opacity:0;transition:.15s;display:flex;align-items:flex-end;padding:8px;gap:4px}.im:hover .ov{opacity:1}
+.ov button{border:0;background:#fff3;color:#fff;border-radius:8px;padding:4px 8px;backdrop-filter:blur(6px);font-size:12px}.ov button:hover{background:#fff6}
+.fv{position:absolute;top:8px;right:8px;border:0;background:#0006;color:#fff;border-radius:50%;width:28px;height:28px;opacity:0}.im:hover .fv,.fv.on{opacity:1}.fv.on{color:#ffcc33}
+.ld{border-radius:14px;border:1px dashed var(--acc);background:var(--accb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--acc);font-weight:600;padding:12px}
+.bar{height:6px;width:70%;background:#fff6;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);transition:width .1s}
+.empty{max-width:640px;margin:7vh auto 0;text-align:center}.empty h2{font-size:26px;margin:0 0 6px}.empty p{color:var(--mut);margin:0 0 20px}
+.ex{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}.ex button{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;text-align:left}.ex button:hover{border-color:var(--acc)}.ex b{display:block;font-size:13px}.ex span{color:var(--mut);font-size:12.5px}
+.comp{padding:0 26px 16px}.box{border:1px solid var(--line);background:var(--panel);border-radius:18px;box-shadow:0 2px 12px #0001;padding:10px 12px;max-width:900px;margin:0 auto}.box:focus-within{border-color:var(--acc)}
+.box textarea{width:100%;border:0;outline:0;resize:none;background:none;min-height:48px;padding:4px}
+.tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ch{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 11px;font-size:12.5px;color:var(--mut)}.ch:hover,.ch.on{border-color:var(--acc);color:var(--acc);background:var(--accb)}
+.rf{width:34px;height:34px;border-radius:9px;border:1px dashed var(--mut);display:grid;place-items:center;color:var(--mut);background-size:cover;background-position:center;position:relative;cursor:pointer}.rf.has{border-style:solid;border-color:var(--acc)}.rf b{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:var(--tx);color:var(--panel);font-size:10px;display:none;place-items:center}.rf.has b{display:grid}
+.np{display:none;margin:6px 0 2px}.np.on{display:block}.np input{width:100%;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--bg)}
+.side{width:318px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:6px 16px 20px}.side.off{display:none}
+.side details{border-bottom:1px solid var(--line);padding:10px 0}.side summary{font-weight:700;font-size:13px;cursor:pointer;list-style:none;display:flex}.side summary:after{content:"▾";margin-left:auto;color:var(--mut)}
+.f{margin-top:12px}.f label{display:flex;font-size:12.5px;font-weight:600;margin-bottom:5px}.f label span{margin-left:auto;color:var(--mut);font-weight:500}
+.f input[type=number],.f input[type=text],.f select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 10px}.f input[type=range]{width:100%;accent-color:var(--acc)}.f .t{margin-top:3px}
+.r2{display:flex;gap:8px;align-items:flex-end}.r2 .f{flex:1;margin:0}
+.pg{flex:1;overflow:auto;padding:24px 26px}.pgi{max-width:1000px;margin:0 auto}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 16px}
+.mod{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:20;padding:20px}.mod.on{display:grid}
+.lb{display:flex;width:min(980px,96vw);max-height:90vh;background:var(--panel);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.lb .iv{flex:1;background:#0a0a10;display:grid;place-items:center;min-width:0}.lb img{max-width:100%;max-height:90vh;display:block}
+.lb .mi{width:290px;padding:16px;overflow:auto}.lb dl{margin:10px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}.lb dt{color:var(--mut)}.lb dd{margin:0;text-align:right}
+.sm{width:min(420px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--panel);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:30}.toast.show{opacity:1}
+@media(max-width:900px){.side{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:-8px 0 24px #0003}.lb{flex-direction:column;overflow:auto}.lb .mi{width:auto}}
+</style></head><body>
+<div class="top"><h1>Image</h1><div class="seg" id="seg"><button class="on" data-v="gen">Generator</button><button data-v="his">History<i id="hc">0</i></button><button data-v="tpl">Templates<i id="tc">0</i></button></div><span class="sp"></span>
+<span class="st" id="pst"><span class="dot" id="pd"></span><span id="ptx">Unsloth · offline</span></span><button class="btn" id="srt" data-a="start">⏻ Start runtime</button><button class="btn" data-a="par">⚙ Parameters</button></div>
+<div class="app">
+<section class="view on" id="v-gen"><div class="col"><div class="res" id="res"></div>
+<div class="comp"><div class="box"><textarea id="pr" rows="2" placeholder="Describe the image you want to generate…"></textarea><div class="np" id="npw"><input id="np" placeholder="Negative prompt — what to avoid (blurry, extra fingers…)"></div>
+<div class="tb"><div class="rf" id="rf" data-a="ref" title="Reference image (optional) — enables image-to-image">＋<b data-a="rfx">✕</b></div><input type="file" id="fi" accept="image/*" hidden>
+<span id="ars" style="display:flex;gap:4px"></span><button class="ch" data-a="np">− Negative</button><button class="ch" data-a="enh">✦ Enhance</button><span class="sp"></span><span class="t" id="eta"></span><button class="btn pri" id="gb" data-a="gen">✦ Generate <span style="opacity:.7;font-size:11px">Ctrl+↵</span></button></div></div>
+<div style="max-width:900px;margin:6px auto 0;display:flex;gap:6px;flex-wrap:wrap" id="stl"></div></div></div>
+<aside class="side" id="side">
+<details open><summary>Model &amp; runtime</summary><div class="f"><label>Provider</label><select id="prv"><option value="u">Unsloth (localhost:8888)</option><option value="c">ComfyUI (localhost:8188)</option></select></div><div class="f"><label>Image model</label><select id="mdl"></select><div class="t" id="mh"></div></div></details>
+<details open><summary>Size</summary><div class="f"><div class="r2"><div class="f"><label>Width</label><input type="number" id="w" value="512" step="16"></div><button class="gh" data-a="swap" title="Swap">⇄</button><div class="f"><label>Height</label><input type="number" id="h" value="512" step="16"></div></div><div class="t">Multiples of 16 · 256–2752 on Unsloth</div></div></details>
+<details open><summary>Sampling</summary><div class="f"><label>Steps <span id="stv">20</span></label><input type="range" id="stp" min="1" max="100" value="20"></div><div class="f"><label>Guidance <span id="gv">7.5</span></label><input type="range" id="gd" min="0" max="20" step=".5" value="7.5"></div><div class="f"><label>Batch size</label><input type="number" id="bt" min="1" max="8" value="1"><div class="t">Images per pass (max 32 on Unsloth)</div></div></details>
+<details open><summary>Image-to-image</summary><div class="f"><label>Denoise strength <span id="dv">0.7</span></label><input type="range" id="dn" min="0" max="1" step=".05" value=".7" disabled><div class="t" id="dh">Add a reference image to enable.</div></div></details>
+<details open><summary>Seed</summary><div class="f"><div class="r2"><div class="f"><input type="text" id="sd" placeholder="Random"></div><button class="btn" data-a="dice">🎲</button></div><div class="t">Blank = random each time</div></div></details>
+<div class="f" style="display:flex;gap:8px"><select id="tsel" style="flex:1;border:1px solid var(--line);border-radius:9px;padding:7px;background:var(--bg)"><option>No saved templates</option></select></div><button class="btn pri" style="width:100%;margin-top:10px" data-a="savet">💾 Save as template</button></aside></section>
+<section class="view" id="v-his"><div class="pg"><div class="pgi"><div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><h2 style="margin:0;margin-right:auto">History</h2><input class="btn" id="hq" placeholder="Search prompts…" style="text-align:left;width:240px"></div><div class="grid" id="hg"></div></div></div></section>
+<section class="view" id="v-tpl"><div class="pg"><div class="pgi"><div style="display:flex;align-items:center;margin-bottom:6px"><h2 style="margin:0;margin-right:auto">Templates</h2><button class="btn pri" data-a="savet">＋ From current settings</button></div><p class="t" style="margin:0 0 14px">Saves provider, model, size, sampling and negative prompt.</p><div class="grid" id="tg" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))"></div></div></div></section>
+</div>
+<div class="mod" id="mod"></div><div class="toast" id="toast"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function T(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var UP={u:0,c:0},MODELS={u:["sdxl-turbo.safetensors","flux1-schnell-q4.gguf","sd15-realistic.safetensors"],c:[]},GEN=[],TP=[],REF=null,RUN=0,uid=0;
+var AR=[["1:1",1,1],["3:2",3,2],["2:3",2,3],["16:9",16,9],["9:16",9,16]],ARS="1:1";
+var STY=["Photoreal","Cinematic","Anime","Watercolor","3D render","Pixel art"],NEG="blurry, low quality, extra fingers, watermark";
+var EXS=[["Cozy cabin in a snowy forest","Warm lights, soft film grain, golden hour"],["Retro-futuristic city skyline","Neon, rain, ultra-wide cinematic"],["Portrait of a fox in armor","Detailed, painterly, dramatic lighting"],["Isometric home lab","Soft shadows, pastel, 3D render"]];
+function rng(s){return function(){s=(s*1664525+1013904223)%4294967296;return s/4294967296}}
+function art(seed,w,h){var c=document.createElement("canvas"),k=Math.min(1,360/Math.max(w,h));c.width=Math.round(w*k);c.height=Math.round(h*k);var x=c.getContext("2d"),r=rng(seed||1),h0=r()*360;
+var g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,"hsl("+h0+",70%,"+(25+r()*20)+"%)");g.addColorStop(1,"hsl("+(h0+60+r()*80)+",75%,"+(45+r()*20)+"%)");x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+for(var i=0;i<7;i++){var cx=r()*c.width,cy=r()*c.height,rad=(.15+r()*.4)*Math.max(c.width,c.height),rg=x.createRadialGradient(cx,cy,0,cx,cy,rad);rg.addColorStop(0,"hsla("+(h0+r()*200)+",85%,65%,.55)");rg.addColorStop(1,"transparent");x.fillStyle=rg;x.fillRect(0,0,c.width,c.height)}
+x.fillStyle="#0000000a";for(i=0;i<60;i++)x.fillRect(r()*c.width,r()*c.height,2,2);return c.toDataURL("image/jpeg",.82)}
+function pillUp(){var p=$("prv").value,on=UP[p];$("pd").className="dot"+(on?" on":"");$("ptx").textContent=(p=="u"?"Unsloth":"ComfyUI")+" · "+(on?"connected":"offline");$("srt").style.display=on?"none":"";$("mdl").innerHTML=on?'<option value="">Select an image model…</option>'+MODELS[p].map(function(m){return '<option>'+m+'</option>'}).join(""):'<option value="">Runtime offline</option>';$("mh").textContent=on?"":(p=="u"?"Start the runtime to load checkpoints.":"No models — runtime is down.")}
+function ars(){$("ars").innerHTML=AR.map(function(a){return '<button class="ch'+(ARS==a[0]?" on":"")+'" data-ar="'+a[0]+'">'+a[0]+'</button>'}).join("");$("stl").innerHTML=STY.map(function(s){return '<button class="ch" data-sty="'+s+'">+ '+s+'</button>'}).join("")}
+function eta(){var s=+$("stp").value*(+$("bt").value)*.35;$("eta").textContent="~"+Math.round(s)+"s"+(REF?" · img2img":"")}
+function gen_(){return {w:+$("w").value,h:+$("h").value}}
+function res(load){var h="";if(!GEN.length&&!load)h='<div class="empty"><h2>What should we create?</h2><p>Everything renders on this machine. Start with an idea, or pick one.</p><div class="ex">'+EXS.map(function(e,i){return '<button data-ex="'+i+'"><b>'+e[0]+'</b><span>'+e[1]+'</span></button>'}).join("")+'</div></div>';
+else h='<div class="grid">'+(load?'<div class="ld" style="aspect-ratio:'+gen_().w+'/'+gen_().h+'">Generating… <div class="bar"><i id="pbar" style="width:0"></i></div><span id="pst2" class="t" style="color:var(--acc)"></span></div>':"")+GEN.map(function(g){return '<div class="im" data-im="'+g.id+'" style="aspect-ratio:'+g.w+'/'+g.h+'"><img src="'+g.url+'"><button class="fv'+(g.fav?" on":"")+'" data-fv="'+g.id+'">★</button><div class="ov"><button data-act="ref" data-id="'+g.id+'">Use as ref</button><button data-act="var" data-id="'+g.id+'">Variation</button><button data-act="dl" data-id="'+g.id+'">⤓</button></div></div>'}).join("")+'</div>';$("res").innerHTML=h;$("hc").textContent=GEN.length}
+function setRef(u){REF=u;var r=$("rf");r.classList.toggle("has",!!u);r.style.backgroundImage=u?"url("+u+")":"";r.firstChild.textContent=u?"":"＋";$("dn").disabled=!u;$("dh").textContent=u?"Lower = closer to the reference.":"Add a reference image to enable.";eta()}
+function run(opts){opts=opts||{};if(RUN)return;var p=$("pr").value.trim(),pr=$("prv").value;
+if(!UP[pr]){T("Runtime is offline — start it first");$("srt").focus();return}if(!$("mdl").value){T("Select an image model in Parameters");$("side").classList.remove("off");$("mdl").focus();return}if(!p){T("Describe the image first");$("pr").focus();return}
+RUN=1;$("gb").disabled=true;$("gb").textContent="Generating…";var n=+$("bt").value,w=+$("w").value,h=+$("h").value,steps=+$("stp").value,done=0;res(1);
+(function one(){var seed=opts.seed!=null?opts.seed+done:($("sd").value?+$("sd").value+done:Math.floor(Math.random()*4e9)),st=0,iv=setInterval(function(){st+=Math.max(1,Math.round(steps/18));var pc=Math.min(100,st/steps*100);if($("pbar")){$("pbar").style.width=pc+"%";$("pst2").textContent="Step "+Math.min(st,steps)+"/"+steps+(n>1?" · image "+(done+1)+"/"+n:"")}
+if(st>=steps){clearInterval(iv);GEN.unshift({id:++uid,url:art(seed,w,h),w:w,h:h,p:p,np:$("np").value,model:$("mdl").value,steps:steps,g:$("gd").value,seed:seed,ref:!!REF,fav:0});done++;if(done<n){res(1);one()}else{RUN=0;$("gb").disabled=false;$("gb").innerHTML='✦ Generate <span style="opacity:.7;font-size:11px">Ctrl+↵</span>';res();his();T(n>1?n+" images ready":"Image ready")}else res(1)}},80)})()}
+function his(){var q=$("hq").value.toLowerCase(),l=GEN.filter(function(g){return g.p.toLowerCase().indexOf(q)>-1});$("hg").innerHTML=l.length?l.map(function(g){return '<div><div class="im" data-im="'+g.id+'" style="aspect-ratio:'+g.w+'/'+g.h+'"><img src="'+g.url+'"></div><div class="t" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(g.p)+'</div></div>'}).join(""):'<div class="t" style="grid-column:1/-1;text-align:center;padding:50px">'+(GEN.length?"No matches":"Nothing generated yet — your images will appear here.")+'</div>';
+$("tc").textContent=TP.length;$("tg").innerHTML=TP.length?TP.map(function(t,i){return '<div class="card"><b>'+esc(t.n)+'</b><div class="t" style="margin:4px 0 10px">'+t.model+" · "+t.w+"×"+t.h+" · "+t.steps+" steps · cfg "+t.g+'</div><button class="btn pri" data-use="'+i+'">Use</button> <button class="gh" data-tdel="'+i+'">🗑</button></div>'}).join(""):'<div class="t" style="grid-column:1/-1;text-align:center;padding:50px">No templates yet. Dial in a look, then Save as template.</div>';$("tsel").innerHTML=TP.length?'<option>Select a template…</option>'+TP.map(function(t,i){return '<option value="'+i+'">'+esc(t.n)+'</option>'}).join(""):'<option>No saved templates</option>'}
+function lb(id){var g=GEN.filter(function(x){return x.id==id})[0];if(!g)return;$("mod").innerHTML='<div class="lb"><div class="iv"><img src="'+g.url+'"></div><div class="mi"><div style="display:flex"><b>Details</b><span class="sp"></span><button class="gh" data-a="cm">✕</button></div><p style="margin:8px 0;font-size:13px">'+esc(g.p)+'</p><dl><dt>Model</dt><dd>'+g.model.split(".")[0]+'</dd><dt>Size</dt><dd>'+g.w+'×'+g.h+'</dd><dt>Steps</dt><dd>'+g.steps+'</dd><dt>Guidance</dt><dd>'+g.g+'</dd><dt>Seed</dt><dd>'+g.seed+'</dd><dt>Mode</dt><dd>'+(g.ref?"image-to-image":"text-to-image")+'</dd></dl><div style="display:grid;gap:6px"><button class="btn pri" data-act="reuse" data-id="'+g.id+'">Reuse settings</button><button class="btn" data-act="var" data-id="'+g.id+'">Make variation</button><button class="btn" data-act="ref" data-id="'+g.id+'">Use as reference</button><button class="btn" data-act="dl" data-id="'+g.id+'">⤓ Save to Storage</button><button class="btn" data-act="del" data-id="'+g.id+'">🗑 Delete</button></div></div></div>';$("mod").classList.add("on")}
+function view(v){["gen","his","tpl"].forEach(function(k){$("v-"+k).classList.toggle("on",k==v)});[].forEach.call($("seg").children,function(b){b.classList.toggle("on",b.dataset.v==v)});his()}
+document.addEventListener("click",function(e){var x;
+if(e.target.id=="mod")return $("mod").classList.remove("on");
+if(x=e.target.closest("#seg button"))return view(x.dataset.v);
+if(x=e.target.closest("[data-ar]")){ARS=x.dataset.ar;var a=AR.filter(function(z){return z[0]==ARS})[0],b=768,w=a[1]>=a[2]?b:Math.round(b*a[1]/a[2]/16)*16,h=a[1]>=a[2]?Math.round(b*a[2]/a[1]/16)*16:b;if(a[0]=="1:1"){w=h=512}$("w").value=w;$("h").value=h;return ars()}
+if(x=e.target.closest("[data-sty]")){$("pr").value=($("pr").value.replace(/\s+$/,"")+", "+x.dataset.sty.toLowerCase()).replace(/^, /,"");return $("pr").focus()}
+if(x=e.target.closest("[data-ex]")){$("pr").value=EXS[+x.dataset.ex][0]+", "+EXS[+x.dataset.ex][1].toLowerCase();return $("pr").focus()}
+if(x=e.target.closest("[data-fv]")){e.stopPropagation();var g=GEN.filter(function(z){return z.id==x.dataset.fv})[0];g.fav^=1;return res()}
+if(x=e.target.closest("[data-use]")){var t=TP[+x.dataset.use];$("w").value=t.w;$("h").value=t.h;$("stp").value=t.steps;$("gd").value=t.g;$("np").value=t.np;sl();view("gen");return T("Template applied")}
+if(x=e.target.closest("[data-tdel]")){TP.splice(+x.dataset.tdel,1);return his()}
+if(x=e.target.closest("[data-act]")){e.stopPropagation();var id=+x.dataset.id,g=GEN.filter(function(z){return z.id==id})[0],ac=x.dataset.act;
+if(ac=="ref"){setRef(g.url);$("mod").classList.remove("on");view("gen");T("Reference set — adjust denoise strength")}
+else if(ac=="var"){$("pr").value=g.p;$("mod").classList.remove("on");view("gen");run({seed:g.seed+1})}
+else if(ac=="reuse"){$("pr").value=g.p;$("np").value=g.np;$("w").value=g.w;$("h").value=g.h;$("stp").value=g.steps;$("gd").value=g.g;$("sd").value=g.seed;sl();$("mod").classList.remove("on");view("gen");T("Settings restored (seed locked)")}
+else if(ac=="dl")T("Saved to Storage (demo)");else if(ac=="del"){GEN=GEN.filter(function(z){return z.id!=id});$("mod").classList.remove("on");res();his()}return}
+if(x=e.target.closest("[data-im]"))return lb(+x.dataset.im);
+if(!(x=e.target.closest("[data-a]")))return;var a=x.dataset.a;
+if(a=="gen")run();else if(a=="cm")$("mod").classList.remove("on");
+else if(a=="start"){$("srt").textContent="Starting…";setTimeout(function(){UP[$("prv").value]=1;$("srt").textContent="⏻ Start runtime";pillUp();T("Unsloth connected · 3 checkpoints found")},900)}
+else if(a=="par")$("side").classList.toggle("off");
+else if(a=="np")$("npw").classList.toggle("on");
+else if(a=="enh"){var p=$("pr").value.trim();if(!p)return T("Write a short idea first");x.textContent="✦ Thinking…";setTimeout(function(){$("pr").value=p.replace(/[,.\s]+$/,"")+", highly detailed, soft cinematic lighting, shallow depth of field, rich color grading, 35mm photo";if(!$("np").value){$("np").value=NEG;$("npw").classList.add("on")}x.textContent="✦ Enhance";T("Prompt enhanced locally")},700)}
+else if(a=="ref")$("fi").click();else if(a=="rfx"){e.stopPropagation();setRef(null)}
+else if(a=="swap"){var w=$("w").value;$("w").value=$("h").value;$("h").value=w}
+else if(a=="dice")$("sd").value=Math.floor(Math.random()*4e9);
+else if(a=="savet")$("mod").innerHTML='<div class="sm"><h3 style="margin:0 0 12px">Save template</h3><div class="f" style="margin-top:0"><label>Name</label><input type="text" id="tn" placeholder="e.g. Cinematic 16:9"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-a="cm">Cancel</button><button class="btn pri" data-a="tsv">Save</button></div></div>',$("mod").classList.add("on");
+else if(a=="tsv"){TP.push({n:$("tn").value||"Untitled",model:$("mdl").value||"no model",w:+$("w").value,h:+$("h").value,steps:+$("stp").value,g:$("gd").value,np:$("np").value});$("mod").classList.remove("on");his();T("Template saved")}});
+function sl(){$("stv").textContent=$("stp").value;$("gv").textContent=(+$("gd").value).toFixed(1);$("dv").textContent=(+$("dn").value).toFixed(2).replace(/0$/,"");eta()}
+document.addEventListener("input",function(e){if(["stp","gd","dn","bt"].indexOf(e.target.id)>-1)sl();if(e.target.id=="hq")his()});
+document.addEventListener("change",function(e){var i=e.target.id;if(i=="prv")pillUp();if(i=="w"||i=="h"){var v=Math.max(256,Math.min(2752,Math.round(+e.target.value/16)*16));e.target.value=v}if(i=="bt")e.target.value=Math.max(1,Math.min(8,+e.target.value||1));if(i=="tsel"&&e.target.value!=""&&TP[+e.target.value]){var t=TP[+e.target.value];$("w").value=t.w;$("h").value=t.h;$("stp").value=t.steps;$("gd").value=t.g;sl()}
+if(i=="fi"&&e.target.files[0]){var r=new FileReader();r.onload=function(){setRef(r.result);T("Reference added — image-to-image on")};r.readAsDataURL(e.target.files[0])}});
+document.addEventListener("keydown",function(e){if(e.key=="Escape")$("mod").classList.remove("on");if((e.ctrlKey||e.metaKey)&&e.key=="Enter")run()});
+pillUp();ars();res();his();sl();
+</script></body></html>

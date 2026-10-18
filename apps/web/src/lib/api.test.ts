@@ -51,4 +51,27 @@ describe('api', () => {
     expect(method).toBe('POST');
     expect(body).toBe('{"a":1}');
   });
+
+  it('lets the browser set the multipart boundary for a FormData body', async () => {
+    let contentType: string | null = null;
+    let method = '';
+    server.use(
+      http.post('/api/example', ({ request }) => {
+        contentType = request.headers.get('content-type');
+        method = request.method;
+        return apiOk({ uploaded: true });
+      }),
+    );
+
+    const form = new FormData();
+    form.append('file', new Blob(['bytes'], { type: 'image/png' }), 'a-red-fox.png');
+
+    await expect(api('/api/example', { method: 'POST', body: form })).resolves.toEqual({ uploaded: true });
+    expect(method).toBe('POST');
+    // A hand-set `application/json` would make the server reject the multipart
+    // body, so the boundary the browser chose is what must arrive. (The body
+    // itself is not parsed here: MSW's multipart decoding is not what this test
+    // is about.)
+    expect(contentType).toMatch(/^multipart\/form-data; boundary=/);
+  });
 });

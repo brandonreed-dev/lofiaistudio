@@ -1,7 +1,9 @@
-import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/feedback';
 import { useImageStore, type SavedImageConfig } from '@/stores/imageStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { ImageTemplateSaveDialog } from './ImageTemplateSaveDialog';
 
 interface ImageTemplatesTabProps {
   /** Panel root: jump back to the generator after loading a template. */
@@ -16,19 +18,21 @@ function describe(config: SavedImageConfig): string {
   }
   if (config.params.steps) parts.push(`${config.params.steps} steps`);
   if (config.params.cfgScale) parts.push(`CFG ${config.params.cfgScale}`);
+  if (config.params.strength !== undefined) parts.push(`denoise ${config.params.strength}`);
   return parts.join(' · ') || 'Default settings';
 }
 
 /**
- * Saved-template browser for the image generator. Saving happens in the
- * Parameters panel ("Save Template"); this tab lists, loads, and deletes
- * templates.
+ * Saved templates as the mock's card grid, with "＋ From current settings"
+ * opening the same dialog the parameters rail uses — one save path, so the two
+ * cannot drift.
  */
 export function ImageTemplatesTab({ onLoadConfig }: ImageTemplatesTabProps) {
   const savedConfigs = useImageStore((s) => s.savedConfigs);
   const deleteConfig = useImageStore((s) => s.deleteConfig);
   const loadConfigIntoGenerator = useImageStore((s) => s.loadConfigIntoGenerator);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const [showSave, setShowSave] = useState(false);
 
   const handleLoad = (config: SavedImageConfig) => {
     loadConfigIntoGenerator(config);
@@ -37,61 +41,66 @@ export function ImageTemplatesTab({ onLoadConfig }: ImageTemplatesTabProps) {
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Templates</div>
-        <span className="text-xs text-[var(--text-2)]">
-          {savedConfigs.length} template{savedConfigs.length !== 1 ? 's' : ''}
-        </span>
-      </div>
-      <div className="p-4">
-        <p className="mb-2.5 text-[11px] text-[var(--text-3)]">
-          Save a template from Parameters → Save Template, then load or delete it here.
+    <div className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-[12px] text-[var(--text-2)]">
+          Saves provider, model, size, sampling and the negative prompt.
         </p>
-        {savedConfigs.length === 0 ? (
-          <EmptyState
-            title="No saved templates"
-            subtitle="Configure Parameters, then click “Save Template” to capture this setup for reuse."
-          />
-        ) : (
-          <div className="flex flex-col">
-            {savedConfigs.map((config) => (
-              <div
-                key={config.id}
-                className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors hover:bg-[var(--bg-2)] last:border-b-0"
-              >
-                {/* Row holds both "load" and "delete", so the primary action wraps the content. */}
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={() => setShowSave(true)}
+        >
+          <Plus size={14} />
+          From current settings
+        </button>
+      </div>
+
+      {savedConfigs.length === 0 ? (
+        <EmptyState
+          title="No saved templates"
+          subtitle="Dial in a look in the generator, then save it from Parameters → Save as template."
+        />
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+          {savedConfigs.map((config) => (
+            <div
+              key={config.id}
+              className="flex flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-4 transition-colors"
+            >
+              <div className="flex items-start gap-2">
+                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-0)]">
+                  {config.name}
+                </span>
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-                  onClick={() => handleLoad(config)}
+                  className="cursor-pointer text-[var(--text-2)] transition-colors hover:text-[var(--red)]"
+                  title="Delete this template"
+                  aria-label={`Delete template ${config.name}`}
+                  onClick={() => deleteConfig(config.id)}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">{config.name}</div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {describe(config)}
-                    </div>
-                    {config.description && (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)] italic">
-                        {config.description}
-                      </div>
-                    )}
-                  </div>
+                  <Trash2 size={14} />
                 </button>
-                <div className="flex items-center gap-1">
-                  <button
-                    className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                    title="Delete this template"
-                    onClick={() => deleteConfig(config.id)}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+              <p className="mb-3 mt-1 truncate text-[12px] text-[var(--text-2)]" title={describe(config)}>
+                {describe(config)}
+              </p>
+              {config.description && (
+                <p className="mb-3 line-clamp-2 text-[12px] italic text-[var(--text-2)]">{config.description}</p>
+              )}
+              <button
+                type="button"
+                className="mt-auto inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#8c6cff]"
+                onClick={() => handleLoad(config)}
+              >
+                Use
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <ImageTemplateSaveDialog open={showSave} onClose={() => setShowSave(false)} />
     </div>
   );
 }

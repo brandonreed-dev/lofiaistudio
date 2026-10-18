@@ -16,10 +16,13 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
   const launchToken = getTransportToken();
+  // A multipart body must not carry a Content-Type header of its own: the
+  // browser has to set it so the boundary matches the payload it builds.
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   const response = await fetch(path, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       // The launcher's transport token, unrelated to the user session above. The
       // app-wide interceptor also adds it (see lib/transportFetch.ts); setting it

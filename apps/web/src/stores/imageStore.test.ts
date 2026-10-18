@@ -41,8 +41,40 @@ describe('useImageStore (ComfyUI parity)', () => {
     expect(store.getState().images.map((m) => m.id)).toEqual(['second', 'first']);
   });
 
+  describe('removeImage (the lightbox Delete)', () => {
+    it('drops just that image', () => {
+      const store = useImageStore;
+      store.getState().addImages([makeImage('keep'), makeImage('drop')]);
+
+      store.getState().removeImage('drop');
+
+      expect(store.getState().images.map((m) => m.id)).toEqual(['keep']);
+    });
+
+    it('closes the lightbox when the open image is deleted', () => {
+      const store = useImageStore;
+      store.getState().addImages([makeImage('open')]);
+      store.getState().setSelectedImage(store.getState().images[0]);
+
+      store.getState().removeImage('open');
+
+      expect(store.getState().selectedImage).toBeNull();
+    });
+
+    it('leaves an unrelated lightbox target alone', () => {
+      const store = useImageStore;
+      store.getState().addImages([makeImage('other'), makeImage('drop')]);
+      const other = store.getState().images.find((m) => m.id === 'other')!;
+      store.getState().setSelectedImage(other);
+
+      store.getState().removeImage('drop');
+
+      expect(store.getState().selectedImage?.id).toBe('other');
+    });
+  });
+
   describe('addExternalImage (Storage panel handoff)', () => {
-    it('registers the file as a history entry and selects it', () => {
+    it('registers the file as a history entry and opens it', () => {
       const store = useImageStore;
       store.getState().addExternalImage('http://localhost:3001/api/files/lofiaistudio/images/a/img.png', 'img.png');
 
@@ -51,7 +83,6 @@ describe('useImageStore (ComfyUI parity)', () => {
       expect(entry.prompt).toBe('img.png');
       expect(entry.modelId).toBe('storage');
       expect(store.getState().selectedImage?.id).toBe(entry.id);
-      expect(store.getState().selectedHistoryImage?.id).toBe(entry.id);
     });
 
     it('focuses the existing entry instead of duplicating on re-open', () => {
