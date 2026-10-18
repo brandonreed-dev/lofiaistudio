@@ -1,4 +1,4 @@
-import type { AudioParams } from '@lofiaistudio/shared';
+import type { AudioParams, TranscriptSegment } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -10,6 +10,13 @@ export interface TranscribeResult {
   text: string;
   duration?: number;
   language?: string;
+  /**
+   * Timed spans, when the engine reports them. Declared on the *response* only —
+   * no adapter emits segments today (see `TranscriptSegment`), so this is the
+   * seam that lets the panel's timestamped rows and `.srt` export switch on by
+   * themselves once one does.
+   */
+  segments?: TranscriptSegment[];
 }
 
 export interface SynthesizeResult {

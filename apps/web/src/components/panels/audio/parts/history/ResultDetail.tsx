@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Mic, Volume2, X, Download, Trash2, Tag as TagIcon } from 'lucide-react';
 import { useAudioStore } from '@/stores/audioStore';
-import { downloadAudio } from '../../hooks/useAudioPlayback';
+import { downloadAudio } from '../../hooks/useAudioDownloads';
 import { StarButton } from '../shared/StarButton';
 import { CopyButton } from '../shared/CopyButton';
 import { Input } from '@/components/ui/input';

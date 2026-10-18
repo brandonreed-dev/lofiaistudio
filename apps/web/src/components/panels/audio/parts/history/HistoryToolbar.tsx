@@ -1,11 +1,14 @@
 import { FileAudio, Star, Search, ArrowUpDown, Download, Trash2 } from 'lucide-react';
 import { useAudioStore, type AudioSortOption } from '@/stores/audioStore';
-import { downloadAudio } from '../../hooks/useAudioPlayback';
+import { useAppDialog } from '@/components/ui/dialog';
+import { downloadAudio, downloadText } from '../../hooks/useAudioDownloads';
 import { Input, Select } from '@/components/ui/input';
 
 /**
  * History card header + search/sort controls, and the bulk actions
  * (batch download, metadata export, clear all). Fully store-driven.
+ *
+ * Clear All asks first: it is the only action here that cannot be undone.
  */
 export function HistoryToolbar() {
   const history = useAudioStore((s) => s.history);
@@ -19,6 +22,7 @@ export function HistoryToolbar() {
   const setSortBy = useAudioStore((s) => s.setSortBy);
   const clearHistory = useAudioStore((s) => s.clearHistory);
   const setSelectedResult = useAudioStore((s) => s.setSelectedResult);
+  const { dialog, confirm } = useAppDialog();
 
   const targets = showStarsOnly ? history.filter((r) => isStarred(r.data.id)) : history;
 
@@ -50,22 +54,28 @@ export function HistoryToolbar() {
         timestamp: r.data.timestamp,
       };
     });
-    const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audio-metadata-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadText(
+      JSON.stringify(metadata, null, 2),
+      `audio-metadata-${new Date().toISOString().slice(0, 10)}.json`,
+      'application/json',
+    );
   };
 
-  const handleClearHistory = () => {
+  const handleClearHistory = async () => {
+    const confirmed = await confirm({
+      title: 'Clear all audio history?',
+      message: `This removes all ${history.length} stored results, including starred ones and their tags.`,
+      confirmLabel: 'Clear all',
+      danger: true,
+    });
+    if (!confirmed) return;
     clearHistory();
     setSelectedResult(null);
   };
 
   return (
     <>
+      {dialog}
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
           <FileAudio size={14} />
@@ -103,7 +113,7 @@ export function HistoryToolbar() {
               </button>
               <button
                 className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-                onClick={handleClearHistory}
+                onClick={() => void handleClearHistory()}
               >
                 <Trash2 size={12} />
                 Clear All

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAudioStore } from '@/stores/audioStore';
 
 /**
@@ -11,14 +11,6 @@ let sharedAudioElement: HTMLAudioElement | null = null;
 function getAudioElement(): HTMLAudioElement {
   if (!sharedAudioElement) sharedAudioElement = new Audio();
   return sharedAudioElement;
-}
-
-/** Triggers a browser download for an audio URL. */
-export function downloadAudio(url: string, filename: string): void {
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
 }
 
 export function useAudioPlayback() {
@@ -41,4 +33,40 @@ export function useAudioPlayback() {
   );
 
   return { currentlyPlaying, togglePlayback };
+}
+
+/**
+ * Playback position (0–1) for one result, so its waveform can show how far it
+ * has been played.
+ *
+ * A separate hook from `useAudioPlayback` because it listens to `timeupdate`:
+ * folding that into the play/pause hook would re-render every result card in the
+ * list several times a second while one clip plays. Here the listener is only
+ * attached while this id is the one playing, so exactly one card re-renders.
+ */
+export function useAudioPlaybackProgress(id: string): number {
+  const currentlyPlaying = useAudioStore((s) => s.currentlyPlaying);
+  const [progress, setProgress] = useState(0);
+  const active = currentlyPlaying === id;
+
+  useEffect(() => {
+    if (!active) {
+      setProgress(0);
+      return;
+    }
+    const audio = getAudioElement();
+    const update = () => {
+      const { duration, currentTime } = audio;
+      setProgress(Number.isFinite(duration) && duration > 0 ? Math.min(1, currentTime / duration) : 0);
+    };
+    update();
+    audio.addEventListener('timeupdate', update);
+    audio.addEventListener('ended', update);
+    return () => {
+      audio.removeEventListener('timeupdate', update);
+      audio.removeEventListener('ended', update);
+    };
+  }, [active]);
+
+  return active ? progress : 0;
 }

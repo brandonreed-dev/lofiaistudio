@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Audio redesign</title>
+<style>
+:root{--bg:#f7f7fa;--panel:#fff;--line:#e6e8f0;--tx:#1b1d2a;--mut:#767b94;--acc:#6d4aff;--accb:#efeaff;--ok:#12a36b;--okb:#dcf5ea;--err:#e5484d;--hov:#f2f3f8;--wv:#cfd2e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--okb:#12382b;--hov:#202330;--wv:#363a50;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101117;--panel:#191b24;--line:#272a38;--tx:#ececf8;--mut:#8b90ab;--accb:#2a2250;--okb:#12382b;--hov:#202330;--wv:#363a50;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+.sp{flex:1}.t{color:var(--mut);font-size:12px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:6px 12px;font-weight:500}.btn:hover{background:var(--hov)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}.pri:hover{background:var(--acc);filter:brightness(1.1)}
+.gh{border:0;background:none;padding:5px 9px;border-radius:8px;color:var(--mut)}.gh:hover{background:var(--hov);color:var(--tx)}
+.top{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}.top h1{font-size:17px;margin:0 8px 0 0}
+.seg{display:flex;background:var(--hov);padding:3px;border-radius:10px}.seg button{border:0;background:none;padding:5px 13px;border-radius:8px;color:var(--mut);font-weight:500}.seg button.on{background:var(--panel);color:var(--tx);box-shadow:0 1px 3px #0002}.seg i{font-style:normal;font-size:11px;margin-left:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.app{flex:1;min-height:0;display:flex}.view{display:none;flex:1;min-width:0}.view.on{display:flex}
+.col{flex:1;overflow:auto;padding:22px 26px 40px}.in{max-width:860px;margin:0 auto}
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.mb{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 16px;text-align:left}.mb:hover{border-color:var(--acc)}.mb.on{border-color:var(--acc);background:var(--accb)}
+.mb .ic{width:38px;height:38px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:18px}.mb b{display:block}.mb span{font-size:12.5px;color:var(--mut)}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;transition:.15s}.drop.hv{border-color:var(--acc);background:var(--accb)}
+.rec{width:68px;height:68px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:26px;box-shadow:0 0 0 8px var(--accb);margin-bottom:12px}.rec.on{background:var(--err);box-shadow:0 0 0 8px #e5484d33;animation:pu 1.2s infinite}@keyframes pu{50%{box-shadow:0 0 0 14px #e5484d11}}
+.wv{display:flex;align-items:center;gap:2px;height:44px}.wv i{flex:1;min-width:2px;border-radius:2px;background:var(--wv);transition:background .1s}.wv i.p{background:var(--acc)}
+.fc{display:flex;align-items:center;gap:12px}.fc .wv{flex:1}
+.ra{display:flex;align-items:center;gap:10px;margin-top:14px}
+.ta{width:100%;min-height:120px;border:0;outline:0;resize:vertical;background:none;font-size:15px;line-height:1.6}
+.res h3{margin:26px 0 10px;font-size:14px;display:flex;align-items:center}
+.rc{margin-bottom:10px}.rc .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.bd{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--accb);color:var(--acc)}
+.seg2{display:flex;gap:10px;padding:5px 6px;border-radius:8px;cursor:pointer}.seg2:hover{background:var(--hov)}.seg2 .ts{font:12px ui-monospace,monospace;color:var(--acc);flex:none;padding-top:2px}.seg2.on{background:var(--accb)}
+.pb{width:38px;height:38px;border-radius:50%;border:0;background:var(--acc);color:#fff;flex:none}
+.sbar{height:6px;background:var(--hov);border-radius:99px;overflow:hidden;margin-top:10px}.sbar i{display:block;height:100%;background:var(--acc);width:0;transition:width .15s}
+.side{width:318px;flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 20px}.side.off{display:none}
+.f{margin-top:14px}.f label{display:flex;font-size:12.5px;font-weight:600;margin-bottom:5px}.f label span{margin-left:auto;color:var(--mut);font-weight:500}
+.f select,.f input[type=text]{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 10px}.f input[type=range]{width:100%;accent-color:var(--acc)}.f .t{margin-top:4px}
+.cs{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:6px;display:flex;align-items:center;gap:10px}.tg{position:relative;width:34px;height:20px;background:#c3c6d4;border-radius:99px;border:0;flex:none}.tg:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.tg.on{background:var(--ok)}.tg.on:after{left:16px}
+.lr{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}.lr:last-child{border:0}.lr:hover{background:var(--hov)}.lr .go{display:flex;gap:4px;opacity:0}.lr:hover .go{opacity:1}
+.ty{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accb);flex:none}
+.mod{position:fixed;inset:0;background:#0007;display:none;place-items:center;z-index:20}.mod.on{display:grid}.sm{width:min(420px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--panel);padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:30}.toast.show{opacity:1}
+@media(max-width:900px){.side{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:-8px 0 24px #0003}.mode{grid-template-columns:1fr}}
+</style></head><body>
+<div class="top"><h1>Audio</h1><div class="seg" id="seg"><button class="on" data-v="gen">Generator</button><button data-v="his">History<i id="hc">8</i></button><button data-v="tpl">Templates<i id="tc">0</i></button></div><span class="sp"></span>
+<span class="pill"><span class="dot"></span><span id="pt">whisper-base · CPU</span></span><button class="btn" data-a="par">⚙ Parameters</button></div>
+<div class="app">
+<section class="view on" id="v-gen"><div class="col"><div class="in">
+<div class="mode"><button class="mb on" data-m="stt"><div class="ic">🎙</div><div><b>Speech to Text</b><span>Transcribe a file or a recording</span></div></button><button class="mb" data-m="tts"><div class="ic">🔊</div><div><b>Text to Speech</b><span>Turn text into a spoken WAV</span></div></button></div>
+<div id="stt"><div class="card"><div id="inp"></div><div class="ra"><span class="t" id="sm">Mode: local · nothing leaves this machine</span><span class="sp"></span><button class="btn pri" id="tb" data-a="trans">🎙 Transcribe</button></div></div></div>
+<div id="tts" style="display:none"><div class="card"><div style="display:flex;align-items:center"><b style="font-size:13px">Text to synthesize</b><span class="sp"></span><button class="gh" data-a="tsave">📄 Save text</button></div><textarea class="ta" id="tx" placeholder="Type or paste what should be spoken…"></textarea><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn" data-ex="Welcome to LoFi AI Studio. Everything you hear was generated on this machine.">Sample: welcome</button><button class="btn" data-ex="Heads up: your Runtime Health Check workflow finished successfully with no issues.">Sample: status update</button></div>
+<div class="ra"><span class="t" id="cc">0 characters · mms-tts-eng</span><span class="sp"></span><button class="btn pri" id="sb" data-a="syn">🔊 Synthesize speech</button></div></div></div>
+<div class="res"><h3><span id="rt">Transcriptions</span><span class="sp"></span><span class="t" id="rc" style="margin-right:10px">0 results</span><button class="gh" style="color:var(--err)" data-a="clr">🗑 Clear</button></h3><div id="rs"></div></div>
+</div></div>
+<aside class="side" id="side"><div style="display:flex;align-items:center"><b>Parameters</b><span class="sp"></span><button class="gh" data-a="par">✕</button></div>
+<div class="f"><label>Template</label><select id="tsel"><option>No saved templates</option></select></div>
+<div class="f"><label id="pl">STT provider</label><select><option>Built-in (transformers.js) · 3</option></select><div class="t"><span class="dot" style="display:inline-block;margin-right:5px"></span>Connected · built-in: transformers.js</div></div>
+<div class="f"><label id="ml">STT model</label><select id="msel"></select></div>
+<div class="f"><label>Compute device</label><select id="dev"><option>CPU — most compatible</option><option>GPU — WebGPU / DirectML / CUDA</option></select><div class="t" id="dh">GPU falls back to CPU when unavailable.</div></div>
+<div id="sp1"><div class="f"><label>Language</label><select id="lang"><option>Auto detect</option><option>English</option><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option></select></div><div class="cs"><button class="tg" id="trn" data-a="trn"></button><div><b style="font-size:13px">Translate to English</b></div></div></div>
+<div id="sp2" style="display:none"><div class="f"><label>Speed <span id="spv">1.0×</span></label><input type="range" id="spd" min=".5" max="2" step=".1" value="1"><div class="t">Built-in engine renders WAV; speed is applied by resampling and pitch is ignored.</div></div></div>
+<button class="btn pri" style="width:100%;margin-top:18px" data-a="savet">💾 Save template</button></aside></section>
+<section class="view" id="v-his"><div class="col"><div class="in"><div style="display:flex;align-items:center;margin-bottom:12px;gap:8px"><h2 style="margin:0;margin-right:auto">History</h2><div class="seg" id="hf"><button class="on" data-hf="all">All</button><button data-hf="stt">Speech</button><button data-hf="tts">Spoken</button></div></div><div class="card" style="padding:0" id="hl"></div></div></div></section>
+<section class="view" id="v-tpl"><div class="col"><div class="in"><div style="display:flex;align-items:center;margin-bottom:12px"><h2 style="margin:0;margin-right:auto">Templates</h2><button class="btn pri" data-a="savet">＋ From current settings</button></div><div class="card" id="tl"></div></div></div></section>
+</div><div class="mod" id="mod"></div><div class="toast" id="toast"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+function T(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var M="stt",SRC=null,REC=0,RT=0,RI=null,RUN=0,TP=[],OUT={stt:[],tts:[]},HF="all",PL=null,uid=0;
+var HIS=[["stt","meeting-notes.m4a","Okay so the plan for the launch is to finish auth first…","Today",72],["tts","Status update","Heads up: your Runtime Health Check workflow finished…","Today",9],["stt","Voice memo 3","Remember to reply to Priya about the quote by Friday.","Yesterday",14],["tts","Welcome message","Welcome to LoFi AI Studio. Everything you hear…","Yesterday",8],["stt","standup.wav","Yesterday I wired up the inbox summaries and today…","Mon",95],["stt","Voice memo 2","Idea: a calendar view that links straight to emails.","Mon",11],["tts","Intro line","Hey, it's Brandon. This is a local text to speech test.","Sun",6],["stt","test-clip.wav","Testing one two three.","Sun",4]];
+var SAMPLE=[[0,"Okay, so here's the plan for the week."],[4,"First, finish the auth flow and lock down the user roles."],[9,"Then record the narrative demo and post it to the community."],[14,"If anyone asks, the whole thing runs locally on one machine."]];
+var MODELS={stt:["whisper-tiny","whisper-base","whisper-small"],tts:["mms-tts-eng","speecht5_tts"]};
+function mmss(s){s=Math.round(s);return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+function bars(seed,n,pr){var s=seed||7,h="";for(var i=0;i<n;i++){s=(s*1664525+1013904223)%4294967296;var v=.2+.8*Math.abs(Math.sin(i*.45+s/4e9*3))*(s/4294967296*.6+.4);h+='<i class="'+(pr!=null&&i/n<pr?"p":"")+'" style="height:'+Math.round(v*100)+'%"></i>'}return h}
+function inp(){var el=$("inp");if(REC){el.innerHTML='<div style="text-align:center;padding:10px 0"><button class="rec on" data-a="rec">■</button><div style="font-size:22px;font-weight:700;font-variant-numeric:tabular-nums" id="rtm">'+mmss(RT)+'</div><div class="wv" id="lv" style="margin-top:10px">'+bars(Math.random()*1e6,64)+'</div><div class="t" style="margin-top:8px">Recording… click stop when done. Saved as WAV automatically.</div></div>';return}
+if(SRC){el.innerHTML='<div class="fc"><div class="ty">🎵</div><div><b>'+esc(SRC.name)+'</b><div class="t">'+mmss(SRC.dur)+' · '+SRC.kind+'</div></div><div class="wv">'+bars(SRC.seed,70)+'</div><button class="gh" data-a="rm" title="Remove">✕</button></div>';return}
+el.innerHTML='<div class="drop" id="dz"><button class="rec" data-a="rec" title="Record">🎙</button><div><b>Click to record</b> <span class="t">or drop an audio file here</span></div><div style="margin-top:10px"><button class="btn" data-a="file">⤒ Choose file</button><input type="file" id="fi" accept="audio/*" hidden></div><div class="t" style="margin-top:8px">WAV, MP3, M4A, OGG · recordings are converted to WAV automatically</div></div>'}
+function rs(){var m=M,l=OUT[m];$("rt").textContent=m=="stt"?"Transcriptions":"Generated audio";$("rc").textContent=l.length+" results";
+$("rs").innerHTML=l.length?l.map(function(r){return m=="stt"?'<div class="card rc"><div class="hd"><b>'+esc(r.name)+'</b><span class="bd">'+r.lang+'</span><span class="t">'+r.model+' · '+mmss(r.dur)+'</span><span class="sp"></span><button class="btn" data-copy="'+r.id+'">Copy</button><button class="btn" data-a="srt">SRT</button><button class="btn" data-a="tochat">→ Chat</button><button class="gh" data-del="'+r.id+'">🗑</button></div>'+r.seg.map(function(s){return '<div class="seg2"><span class="ts">'+mmss(s[0])+'</span><span>'+esc(s[1])+'</span></div>'}).join("")+'</div>':'<div class="card rc"><div class="hd"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%">'+esc(r.text)+'</b><span class="t">'+r.model+' · '+r.sp+'×</span><span class="sp"></span><button class="btn" data-a="dl">⤓ WAV</button><button class="btn" data-reuse="'+r.id+'">Reuse</button><button class="gh" data-del="'+r.id+'">🗑</button></div><div class="fc"><button class="pb" data-play="'+r.id+'" id="pb'+r.id+'">▶</button><div class="wv" id="wv'+r.id+'">'+bars(r.seed,70)+'</div><span class="t" style="width:34px;text-align:right">'+mmss(r.dur)+'</span></div></div>'}).join(""):'<div class="card" style="text-align:center;padding:36px 16px;color:var(--mut)">'+(m=="stt"?"No transcriptions yet — record or drop a file, then Transcribe.":"No audio yet — enter text and Synthesize speech.")+'</div>'}
+function mode(m){M=m;[].forEach.call(document.querySelectorAll(".mb"),function(b){b.classList.toggle("on",b.dataset.m==m)});$("stt").style.display=m=="stt"?"":"none";$("tts").style.display=m=="tts"?"":"none";$("sp1").style.display=m=="stt"?"":"none";$("sp2").style.display=m=="tts"?"":"none";$("pl").textContent=m=="stt"?"STT provider":"TTS provider";$("ml").textContent=m=="stt"?"STT model":"TTS model";$("msel").innerHTML=MODELS[m].map(function(x,i){return '<option'+(m=="stt"&&i==1?" selected":"")+'>'+x+'</option>'}).join("");pt();rs()}
+function pt(){$("pt").textContent=$("msel").value+" · "+($("dev").selectedIndex?"GPU":"CPU");$("cc").textContent=$("tx").value.length+" characters · "+$("msel").value}
+function his(){var l=HIS.filter(function(h){return HF=="all"||h[0]==HF});$("hl").innerHTML=l.map(function(h){return '<div class="lr"><div class="ty">'+(h[0]=="stt"?"🎙":"🔊")+'</div><div style="flex:1;min-width:0"><b>'+esc(h[1])+'</b><div class="t" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(h[2])+'</div></div><span class="t">'+mmss(h[4])+' · '+h[3]+'</span><div class="go"><button class="btn" data-a="reh">Reuse</button><button class="btn" data-a="tochat">→ Chat</button></div></div>'}).join("");
+$("tc").textContent=TP.length;$("tl").innerHTML=TP.length?TP.map(function(t,i){return '<div class="lr"><div class="ty">'+(t.m=="stt"?"🎙":"🔊")+'</div><div style="flex:1"><b>'+esc(t.n)+'</b><div class="t">'+t.s+'</div></div><button class="btn pri" data-use="'+i+'">Use</button><button class="gh" data-tdel="'+i+'">🗑</button></div>'}).join(""):'<div style="text-align:center;padding:40px 16px;color:var(--mut)">No templates yet. Pick a model and language you like, then save it.</div>';$("tsel").innerHTML=TP.length?'<option>Select a template…</option>'+TP.map(function(t,i){return '<option value="'+i+'">'+esc(t.n)+'</option>'}).join(""):'<option>No saved templates</option>'}
+function view(v){["gen","his","tpl"].forEach(function(k){$("v-"+k).classList.toggle("on",k==v)});[].forEach.call($("seg").children,function(b){b.classList.toggle("on",b.dataset.v==v)});his()}
+function trans(){if(RUN)return;if(!SRC)return T("Record or choose an audio file first");RUN=1;var b=$("tb"),ph=["Loading "+$("msel").value+"…","Transcribing locally…","Finishing up…"],i=0;b.disabled=true;b.textContent=ph[0];var iv=setInterval(function(){i++;if(i<3)b.textContent=ph[i];else{clearInterval(iv);var tr=$("trn").classList.contains("on");OUT.stt.unshift({id:++uid,name:SRC.name,dur:SRC.dur,model:$("msel").value,lang:tr?"EN (translated)":($("lang").value=="Auto detect"?"EN · detected":$("lang").value.slice(0,2).toUpperCase()),seg:SAMPLE.filter(function(s){return s[0]<SRC.dur}).concat(SRC.dur<5?[]:[]),text:SAMPLE.map(function(s){return s[1]}).join(" ")});if(!OUT.stt[0].seg.length)OUT.stt[0].seg=[SAMPLE[0]];HIS.unshift(["stt",SRC.name,SAMPLE[0][1],"Today",SRC.dur]);$("hc").textContent=HIS.length;RUN=0;b.disabled=false;b.textContent="🎙 Transcribe";rs();T("Transcribed on-device")}},800)}
+function syn(){var t=$("tx").value.trim();if(!t)return T("Enter some text first");if(RUN)return;RUN=1;var b=$("sb");b.disabled=true;b.textContent="Synthesizing…";setTimeout(function(){var sp=+$("spd").value,d=Math.max(2,t.split(/\s+/).length*.42/sp);OUT.tts.unshift({id:++uid,text:t,model:$("msel").value,sp:sp.toFixed(1),dur:d,seed:Math.floor(Math.random()*1e6)});HIS.unshift(["tts",t.slice(0,24),t,"Today",Math.round(d)]);$("hc").textContent=HIS.length;RUN=0;b.disabled=false;b.textContent="🔊 Synthesize speech";rs();T("Audio ready")},900)}
+function play(id){var r=OUT.tts.filter(function(x){return x.id==id})[0],pb=$("pb"+id);if(PL){clearInterval(PL.iv);if("speechSynthesis"in window)speechSynthesis.cancel();var old=PL.id;PL=null;var o=$("pb"+old);if(o)o.textContent="▶";if(old==id)return}
+pb.textContent="❚❚";var st=Date.now(),iv=setInterval(function(){var p=Math.min(1,(Date.now()-st)/1000/r.dur),w=$("wv"+id);if(w)w.innerHTML=bars(r.seed,70,p);if(p>=1){clearInterval(iv);PL=null;if($("pb"+id))$("pb"+id).textContent="▶"}},120);PL={id:id,iv:iv};
+try{if("speechSynthesis"in window){var u=new SpeechSynthesisUtterance(r.text);u.rate=+r.sp;speechSynthesis.speak(u)}}catch(e){}}
+function startRec(){REC=1;RT=0;inp();RI=setInterval(function(){RT+=.12;var t=$("rtm");if(t)t.textContent=mmss(RT);var l=$("lv");if(l)l.innerHTML=bars(Math.random()*1e6,64)},120)}
+function stopRec(){REC=0;clearInterval(RI);SRC={name:"Recording "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}),dur:Math.max(3,RT),kind:"recording",seed:Math.floor(Math.random()*1e6)};inp()}
+function fileIn(f){if(!f)return;var a=new Audio(URL.createObjectURL(f));SRC={name:f.name,dur:Math.max(3,f.size/16000),kind:"file",seed:f.size%1e6};a.onloadedmetadata=function(){if(isFinite(a.duration)){SRC.dur=a.duration;inp()}};inp();T("File added")}
+document.addEventListener("click",function(e){var x;
+if(e.target.id=="mod")return $("mod").classList.remove("on");
+if(x=e.target.closest("#seg button"))return view(x.dataset.v);
+if(x=e.target.closest("[data-m]"))return mode(x.dataset.m);
+if(x=e.target.closest("[data-hf]")){HF=x.dataset.hf;[].forEach.call($("hf").children,function(b){b.classList.toggle("on",b==x)});return his()}
+if(x=e.target.closest("[data-ex]")){$("tx").value=x.dataset.ex;return pt()}
+if(x=e.target.closest("[data-play]"))return play(+x.dataset.play);
+if(x=e.target.closest("[data-copy]")){return T("Transcript copied")}
+if(x=e.target.closest("[data-del]")){OUT[M]=OUT[M].filter(function(r){return r.id!=x.dataset.del});return rs()}
+if(x=e.target.closest("[data-reuse]")){$("tx").value=OUT.tts.filter(function(r){return r.id==x.dataset.reuse})[0].text;pt();return T("Text restored")}
+if(x=e.target.closest("[data-use]")){var t=TP[+x.dataset.use];mode(t.m);$("msel").value=t.model;pt();view("gen");return T("Template applied")}
+if(x=e.target.closest("[data-tdel]")){TP.splice(+x.dataset.tdel,1);return his()}
+if(!(x=e.target.closest("[data-a]")))return;var a=x.dataset.a;
+if(a=="rec"){REC?stopRec():startRec()}else if(a=="file")$("fi").click();else if(a=="rm"){SRC=null;inp()}
+else if(a=="trans")trans();else if(a=="syn")syn();else if(a=="par")$("side").classList.toggle("off");
+else if(a=="clr"){OUT[M]=[];rs()}else if(a=="trn")x.classList.toggle("on");
+else if(a=="srt")T("Exported .srt (demo)");else if(a=="tochat")T("Sent to Chat as a new message");else if(a=="dl")T("Saved WAV to Storage (demo)");else if(a=="reh"){T("Restored from history")}
+else if(a=="tsave")T("Text saved");
+else if(a=="savet"){$("mod").innerHTML='<div class="sm"><h3 style="margin:0 0 12px">Save template</h3><div class="f" style="margin-top:0"><label>Name</label><input type="text" id="tn" placeholder="e.g. Fast English notes"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-a="cm">Cancel</button><button class="btn pri" data-a="tsv">Save</button></div></div>';$("mod").classList.add("on")}
+else if(a=="cm")$("mod").classList.remove("on");
+else if(a=="tsv"){TP.push({n:$("tn").value||"Untitled",m:M,model:$("msel").value,s:(M=="stt"?"Speech to text":"Text to speech")+" · "+$("msel").value+" · "+($("dev").selectedIndex?"GPU":"CPU")});$("mod").classList.remove("on");his();T("Template saved")}});
+document.addEventListener("change",function(e){var i=e.target.id;if(i=="fi")fileIn(e.target.files[0]);if(i=="msel"||i=="dev")pt();if(i=="tsel"&&TP[+e.target.value]){var t=TP[+e.target.value];mode(t.m);$("msel").value=t.model;pt()}});
+document.addEventListener("input",function(e){if(e.target.id=="tx")pt();if(e.target.id=="spd")$("spv").textContent=(+e.target.value).toFixed(1)+"×"});
+document.addEventListener("dragover",function(e){var z=e.target.closest("#dz");if(z){e.preventDefault();z.classList.add("hv")}});
+document.addEventListener("dragleave",function(e){var z=$("dz");if(z)z.classList.remove("hv")});
+document.addEventListener("drop",function(e){if(e.target.closest("#dz")){e.preventDefault();fileIn(e.dataTransfer.files[0])}});
+document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key=="Enter"){M=="stt"?trans():syn()}if(e.key=="Escape")$("mod").classList.remove("on")});
+mode("stt");inp();his();
+</script></body></html>

@@ -13,6 +13,7 @@ const synthesis = (id: string, text: string, duration: number, timestamp: string
 });
 
 const baseOptions: Omit<HistoryFilterOptions, 'searchQuery' | 'sortBy' | 'showStarsOnly'> = {
+  kind: 'all',
   isStarred: () => false,
   getTags: () => [],
 };
@@ -98,6 +99,37 @@ describe('filterAndSortAudioHistory', () => {
       getTags: () => [],
     });
     expect(starred.map((r) => r.data.id)).toEqual(['s1']);
+  });
+
+  it('filters to one kind of result', () => {
+    const speech = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'newest',
+      showStarsOnly: false,
+      kind: 'stt',
+    });
+    expect(speech.map((r) => r.data.id)).toEqual(['t1', 't2']);
+
+    const spoken = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: '',
+      sortBy: 'newest',
+      showStarsOnly: false,
+      kind: 'tts',
+    });
+    expect(spoken.map((r) => r.data.id)).toEqual(['s1']);
+  });
+
+  it('combines the kind filter with a search', () => {
+    const combined = filterAndSortAudioHistory(history, {
+      ...baseOptions,
+      searchQuery: 'hello',
+      sortBy: 'newest',
+      showStarsOnly: false,
+      kind: 'tts',
+    });
+    expect(combined).toEqual([]);
   });
 
   it('does not mutate the input array', () => {

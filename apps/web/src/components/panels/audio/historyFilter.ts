@@ -1,4 +1,5 @@
 import type { AudioResult, AudioSortOption } from '@/stores/audioStore';
+import type { HistoryKindFilter } from './types';
 
 /**
  * Pure history filtering/sorting for the audio panel. Kept out of components so
@@ -9,6 +10,8 @@ export interface HistoryFilterOptions {
   searchQuery: string;
   sortBy: AudioSortOption;
   showStarsOnly: boolean;
+  /** All / Speech / Spoken — filters on the result kind, not its contents. */
+  kind: HistoryKindFilter;
   isStarred: (id: string) => boolean;
   getTags: (id: string) => string[];
 }
@@ -24,9 +27,13 @@ function matchesQuery(result: AudioResult, query: string, getTags: (id: string) 
 
 export function filterAndSortAudioHistory(
   history: AudioResult[],
-  { searchQuery, sortBy, showStarsOnly, isStarred, getTags }: HistoryFilterOptions,
+  { searchQuery, sortBy, showStarsOnly, kind, isStarred, getTags }: HistoryFilterOptions,
 ): AudioResult[] {
   let results = [...history];
+  if (kind !== 'all') {
+    const wanted = kind === 'stt' ? 'transcription' : 'synthesis';
+    results = results.filter((result) => result.type === wanted);
+  }
   if (showStarsOnly) results = results.filter((r) => isStarred(r.data.id));
   if (searchQuery.trim()) results = results.filter((r) => matchesQuery(r, searchQuery.trim(), getTags));
 

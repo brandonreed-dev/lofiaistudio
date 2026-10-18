@@ -78,6 +78,25 @@ export interface AudioParams {
   device?: AudioDevice;
 }
 
+/**
+ * One timed span of a transcription.
+ *
+ * Optional everywhere and **never produced by this build**: the local STT
+ * adapter contract is `transcribe(): { text, duration }` (see `AudioAdapter`),
+ * so no engine reports word- or segment-level timing. The type exists so the
+ * panel can render timestamped transcript rows and export a real `.srt` the day
+ * an engine starts emitting them — the UI branches on the data being present,
+ * not on which engine ran, so nothing has to be rewritten when that happens.
+ *
+ * Offsets are **seconds from the start of the audio**, matching the `duration`
+ * already carried on a result.
+ */
+export interface TranscriptSegment {
+  start: number;
+  end: number;
+  text: string;
+}
+
 export interface Model3DGenerationParams {
   steps?: number;
   cfgScale?: number;

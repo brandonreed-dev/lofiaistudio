@@ -577,6 +577,112 @@ deviations — each one because the mock asserts something the endpoint cannot d
   `params.strength`, which has a UI default and would have mislabelled a real
   image-to-image run as text-to-image.
 
+## Worked example: the Audio panel
+
+The Audio panel was redesigned into the two-direction, rail-based layout from
+`docs/LoFi AI Studio · Audio redesign.html`. The pattern is unchanged:
+
+```
+panels/audio/
+  AudioPanel.tsx             # thin root: header, 3 tabs, rail flag, the one save dialog
+  types.ts                   # AudioPanelTab, HistoryKindFilter
+  audioHelpers.ts            # pure: duration / day bucket / device labels, run-mode copy,
+                             #   samples, provider options, transcript rows + export
+  historyFilter.ts           # existing pure filter/sort (+ the All/Speech/Spoken kind filter)
+  hooks/
+    useAudioModels.ts        # unchanged: fetch + keep each direction's selection resolvable
+    useAudioGeneration.ts    # records the model (+ speed, + segments) on each result
+    useAudioRecorder.ts      # capture + wall-clock timer + live RMS meter
+    useAudioPlayback.ts      # the shared <audio> element; + progress for the playing card
+    useAudioDownloads.ts     # downloadAudio / downloadText (moved out of useAudioPlayback)
+    useAudioWaveform.ts      # decode → cached peak buckets
+    useAudioRuntime.ts       # the header pill: the active direction's model + /api/runtimes
+    useAudioActions.ts       # reuse / download / export / save text / Storage / → Chat / remove
+    useAudioSaveToStorage.ts # WAV → Storage source
+    useAudioHotkeys.ts       # Ctrl+↵ · Ctrl+S · 1-3 · Esc
+  parts/
+    AudioHeader.tsx          # PageHeader(actions) + SubTabs with live counts
+    generator/
+      AudioGeneratorTab.tsx  # orchestrator: cards + input + run row + results + rail
+      ModeCards.tsx          # Speech to Text / Text to Speech
+      SttInputCard.tsx       # drop zone · recording · ready clip
+      TtsInputCard.tsx       # textarea, samples, Save text, Snippets
+      SnippetMenu.tsx        # saved text snippets (owns its open/naming/Escape state)
+      RunRow.tsx             # the mode caption + the run button
+      AudioResultList.tsx · AudioResultCard.tsx
+      AudioParamsRail.tsx    # provider → model → device → language/speed → Save template
+    history/                 # AudioHistoryTab (+ kind filter), HistoryToolbar,
+                             # HistoryRow, ResultDetail
+    templates/               # AudioTemplatesTab (+ "From current settings"), save dialog
+    shared/                  # AudioWaveform, PlayButton (+ round), StarButton, CopyButton
+```
+
+Four decisions worth remembering:
+
+- **The transcript is built for timing it does not have yet.** No engine in this
+  build reports segments — `AudioAdapter.transcribe()` returns `{ text, duration }` —
+  so the mock's timestamped lines and `SRT` export could not be honest.
+  `TranscriptSegment` is declared in `packages/shared`, `TranscriptionResult.segments`
+  is optional, and two pure helpers own the branch: `transcriptLines` renders
+  timestamped rows when segments exist and paragraph rows when they do not, and
+  `transcriptExport` returns a `.srt` + the label "SRT" in the first case and a `.txt`
+  + "TXT" in the second. The card has one render path and one export button, so the
+  day an engine reports timing the UI switches itself on — and both branches are
+  covered by tests, so the dormant one cannot rot.
+- **A result records the model it was made with.** The mock shows
+  `whisper-base · m:ss`; `TranscriptionResult` had no model field, and reading the
+  *current* selection would relabel yesterday's results whenever the picker moved.
+  `modelId`/`modelName` (and `speed` for a synthesis) are written at generation time
+  and are optional, so entries persisted before this change simply render without
+  them.
+- **The waveforms are measured, not drawn.** The mock synthesises bars from a seed.
+  `useAudioWaveform` decodes the clip and reduces it to peak buckets, memoised at
+  module level so a result card and its history row share one decode; anything
+  undecodable (jsdom, a revoked blob URL) renders a flat row rather than a plausible
+  shape. The live meter is real too: `useAudioRecorder` reads an `AnalyserNode` on
+  the recording's own `MediaStream`, and `levelFromWaveform` is exported so the maths
+  is testable without a microphone.
+- **One save dialog, one action surface.** The dialog moved from the Parameters rail
+  to the panel root, so the rail's button, the Templates tab's "From current
+  settings" and Ctrl/Cmd+S all open the same one — and Ctrl+S no longer has to force
+  the rail open to reach it. `useAudioActions` is called once at the root and handed
+  down, so the Storage lookup and the Chat prefill exist once rather than per card.
+
+### Verification pass: the Audio redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the data does not support,
+or because the markup would not be accessible:
+
+- **No timestamped transcript rows and no `SRT` yet** (see the first decision above).
+  The export button reads `⤓ TXT` and becomes `⤓ SRT` on its own.
+- **The tab strip is `SubTab`**, not the mock's pill `.seg` — the repo standard the
+  Image, Chat and Workflows headers already use. The History tab's
+  All/Speech/Spoken control *is* a pill group, because it filters a list rather than
+  switching views.
+- **The header pill is audio-specific**: the active direction's model, plus the
+  compute device only for the built-in transformers.js engine, which is the one
+  runtime that reads `params.device`. It is not the shared `ModelParamsChip`, which
+  is the *text* model control.
+- **The provider caption is the shared `ProviderSelect`** (its Connected/Offline chip
+  and endpoint come from `/api/providers`), not a second dropdown that could
+  disagree with the image/video panels.
+- **`Mode: local · nothing leaves this machine` is derived** from `executionMode`; in
+  cloud mode the caption says where the audio goes instead of repeating the claim.
+- **"→ Chat" prefills the Chat composer** — appending to an existing draft, never
+  replacing it — and opens the panel. It does not silently send a message.
+- **`⤓ WAV`, `Save text` and `To Storage` are real**: a browser download, a `.txt`
+  blob, and an upload into the Storage panel's active source (disabled with an
+  explanation when no source is configured).
+- **History `Reuse` is TTS-only.** A transcription's source audio is never persisted,
+  so those rows offer `Copy` rather than a button that would restore nothing.
+- **History keeps search, sort, starred, batch download and metadata export**, none of
+  which the mock's filter-only header shows.
+- **The snippet menu is kept and relabelled "Snippets"** — a reusable piece of text is
+  not the Templates tab's saved settings, and the two used to share the word.
+- **`Clear` and `Clear all` ask first** (`useAppDialog`): the session list is the only
+  copy of a recording that was never saved anywhere else.
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

@@ -69,6 +69,12 @@ export function useAudioGeneration() {
         text: result.text,
         duration: result.duration ?? 0,
         ...defined('language', result.language),
+        // Recorded at generation time: by the time this is read back from history
+        // the panel's selection may have moved on, so the model cannot be looked
+        // up later. `segments` rides along when an engine reports timing.
+        ...defined('modelId', selectedSttModel ?? undefined),
+        ...defined('modelName', audioModels.find((candidate) => candidate.id === selectedSttModel)?.name),
+        ...defined('segments', result.segments),
         audioFileName: audioFile?.name ?? 'recording.wav',
         timestamp: new Date(),
       });
@@ -86,6 +92,7 @@ export function useAudioGeneration() {
     selectedSttModel,
     sttProvider,
     runtimeFor,
+    audioModels,
     params.language,
     params.translate,
     params.device,
@@ -122,6 +129,11 @@ export function useAudioGeneration() {
         duration: result.duration ?? 0,
         audioUrl: result.audioUrl || result.audioFile,
         timestamp: new Date(),
+        // Recorded at generation time (see `addTranscription`), so the card can
+        // show `model · speed×` and "Reuse" can restore the same speed.
+        ...defined('modelId', selectedTtsModel ?? undefined),
+        ...defined('modelName', audioModels.find((candidate) => candidate.id === selectedTtsModel)?.name),
+        ...defined('speed', params.speed || 1.0),
       });
       setText('');
     } catch (err) {
@@ -135,6 +147,7 @@ export function useAudioGeneration() {
     selectedTtsModel,
     ttsProvider,
     runtimeFor,
+    audioModels,
     params.speed,
     params.pitch,
     params.outputFormat,

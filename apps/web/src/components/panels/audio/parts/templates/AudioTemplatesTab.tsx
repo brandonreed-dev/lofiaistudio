@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/feedback';
 import { useAudioStore, type SavedAudioConfig } from '@/stores/audioStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
@@ -7,13 +7,19 @@ import { describeAudioTemplate } from './templateSummary';
 interface AudioTemplatesTabProps {
   /** Panel root: jump back to the generator after loading a template. */
   onLoadConfig: () => void;
+  /** Panel root owns the save dialog, so this tab and the rail share one. */
+  onSaveTemplate: () => void;
 }
 
 /**
- * Saved-template browser for the audio panel. Saving happens in the Parameters
- * panel ("Save Template"); this tab lists, loads, and deletes templates.
+ * Saved-template browser for the audio panel.
+ *
+ * Saving is offered from both places it makes sense — the Parameters rail (where
+ * the settings are edited) and the button here, which is what a user who has
+ * finished dialling something in will look for. Both open the panel root's single
+ * dialog, so there is no second copy of it to drift.
  */
-export function AudioTemplatesTab({ onLoadConfig }: AudioTemplatesTabProps) {
+export function AudioTemplatesTab({ onLoadConfig, onSaveTemplate }: AudioTemplatesTabProps) {
   const savedConfigs = useAudioStore((s) => s.savedConfigs);
   const deleteConfig = useAudioStore((s) => s.deleteConfig);
   const loadConfigIntoGenerator = useAudioStore((s) => s.loadConfigIntoGenerator);
@@ -27,20 +33,30 @@ export function AudioTemplatesTab({ onLoadConfig }: AudioTemplatesTabProps) {
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Templates</div>
         <span className="text-xs text-[var(--text-2)]">
           {savedConfigs.length} template{savedConfigs.length !== 1 ? 's' : ''}
         </span>
+        <span className="flex-1" />
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={onSaveTemplate}
+        >
+          <Plus size={14} />
+          From current settings
+        </button>
       </div>
       <div className="p-4">
         <p className="mb-2.5 text-[11px] text-[var(--text-3)]">
-          Save a template from Parameters → Save Template, then load or delete it here.
+          A template captures the direction, provider, model and parameters. Load one here, or pick it from the
+          Parameters rail.
         </p>
         {savedConfigs.length === 0 ? (
           <EmptyState
             title="No saved templates"
-            subtitle="Configure Parameters, then click “Save Template” to capture this setup for reuse."
+            subtitle="Dial in the settings you like, then click “From current settings” to capture them for reuse."
           />
         ) : (
           <div className="flex flex-col">

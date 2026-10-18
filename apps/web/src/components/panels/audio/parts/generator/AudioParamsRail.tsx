@@ -1,33 +1,37 @@
-import { useMemo, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { Save, SlidersHorizontal, X } from 'lucide-react';
+import { RUNTIME_LABELS, defined, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
-import { useAudioStore } from '@/stores/audioStore';
+import { Select } from '@/components/ui/input';
 import { useProviders } from '@/lib/queries/providers';
+import { useAudioStore } from '@/stores/audioStore';
 import { ProviderSelect } from '../../../shared/ProviderSelect';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
-import { AudioTemplateSaveDialog } from '../templates/AudioTemplateSaveDialog';
+import { audioProviderOptions } from '../../audioHelpers';
 import { audioTemplatesForMode } from '../templates/templateSummary';
-import { RUNTIME_LABELS, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
-import { Select } from '@/components/ui/input';
 
-interface ParamsPanelProps {
+interface AudioParamsRailProps {
   onClose: () => void;
-  /** Owned by the panel so the Ctrl/Cmd+S hotkey can open the save dialog too. */
-  showSaveTemplate: boolean;
-  setShowSaveTemplate: (show: boolean) => void;
+  /** The panel root owns the save dialog, so the tab and Ctrl+S share it. */
+  onSaveTemplate: () => void;
 }
+
+const SECTION = 'flex flex-col gap-3.5 p-4';
 
 /**
  * Mode-specific provider, model and parameter controls.
  *
  * Provider comes first (per mode — STT and TTS keep independent choices), the
- * model list is scoped to it, and the visible parameters follow the runtime:
- * the built-in/Qwen3 engines expose speed/pitch/translate, Unsloth only honours
+ * model list is scoped to it, and the visible parameters follow the runtime: the
+ * built-in/Qwen3 engines expose speed/pitch/translate, Unsloth only honours
  * language (STT) and always returns WAV (TTS), and the built-in transformers.js
  * engine additionally exposes its ONNX compute device.
+ *
+ * The save dialog is *not* rendered here — the panel root owns it, so the
+ * Templates tab's "From current settings" button and the Ctrl/Cmd+S hotkey open
+ * the same dialog instead of three copies of one.
  */
-export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: ParamsPanelProps) {
+export function AudioParamsRail({ onClose, onSaveTemplate }: AudioParamsRailProps) {
   const mode = useAudioStore((s) => s.mode);
   const params = useAudioStore((s) => s.params);
   const setParams = useAudioStore((s) => s.setParams);
@@ -44,6 +48,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   const savedConfigs = useAudioStore((s) => s.savedConfigs);
   const loadConfigIntoGenerator = useAudioStore((s) => s.loadConfigIntoGenerator);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const translateId = useId();
 
   const isStt = mode === 'stt';
 
@@ -57,6 +62,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
     if (config) loadConfigIntoGenerator(config);
     setSelectedTemplateId('');
   };
+
   const kindModels = isStt ? sttModels : ttsModels;
   const selectedModel = isStt ? selectedSttModel : selectedTtsModel;
   const setSelectedModel = isStt ? setSelectedSttModel : setSelectedTtsModel;
@@ -69,14 +75,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   const isUnsloth = effectiveProvider === 'unsloth';
   const isTransformers = effectiveProvider === 'transformers';
 
-  // Only runtimes that advertise a model of this kind are offered — plus the
-  // built-in transformers.js engine, which is compiled into the app and
-  // downloads its ONNX models on demand. Without it a fresh install could never
-  // select the built-in engine for text-to-speech (it has no model yet).
-  const availableProviders = useMemo(
-    () => Array.from(new Set<string>([...kindModels.map((model) => model.runtime), 'transformers'])) as ProviderId[],
-    [kindModels],
-  );
+  const availableProviders = useMemo(() => audioProviderOptions(kindModels), [kindModels]);
 
   // With no provider picked yet, list everything so the panel still works on a
   // directory hiccup; otherwise scope to the provider.
@@ -86,7 +85,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
 
   /**
    * Runtimes that cannot serve a request right now, for the model option labels.
-   * `providers` is loaded for the audio modality by the ProviderSelect above, so
+   * `providers` is loaded for the audio modality by the `ProviderSelect` below, so
    * an offline wrapper (Qwen3 audio with its service down) is visible *before* a
    * request fails — otherwise every model looks equally usable in this list.
    */
@@ -104,10 +103,14 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit">
+    <div className="flex h-fit flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
+        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
+          <SlidersHorizontal size={14} />
+          Parameters
+        </div>
         <button
+          type="button"
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
           onClick={onClose}
         >
@@ -115,8 +118,9 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           Close
         </button>
       </div>
-      <div className="flex flex-col gap-3.5 p-4">
-        <Field label="Templates">
+
+      <div className={SECTION}>
+        <Field label="Templates" hint="Saved in the Templates tab.">
           <Select
             value={selectedTemplateId}
             onChange={(e) => handleTemplateChange(e.target.value)}
@@ -132,6 +136,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             ))}
           </Select>
         </Field>
+
         <ProviderSelect
           modality="audio"
           label={isStt ? 'STT Provider' : 'TTS Provider'}
@@ -139,6 +144,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           onChange={handleProviderChange}
           only={availableProviders}
         />
+
         <Field label={isStt ? 'STT Model' : 'TTS Model'}>
           <Select
             value={visibleModels.some((model) => model.id === selectedModel) ? selectedModel || '' : ''}
@@ -164,6 +170,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               : 'No models for this provider yet.'}
           </span>
         )}
+
         {isTransformers && (
           <Field
             label="Compute Device"
@@ -203,11 +210,11 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  id="translate"
+                  id={translateId}
                   checked={params.translate || false}
                   onChange={(e) => setParams({ translate: e.target.checked })}
                 />
-                <label htmlFor="translate" className="text-xs text-[var(--text-1)]">
+                <label htmlFor={translateId} className="text-xs text-[var(--text-1)]">
                   Translate to English
                 </label>
               </div>
@@ -217,7 +224,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
           <>
             {!isUnsloth && (
               <>
-                <Field label={`Speed: ${params.speed || 1.0}x`}>
+                <Field label={`Speed: ${(params.speed || 1.0).toFixed(1)}×`}>
                   <input
                     type="range"
                     min="0.5"
@@ -225,11 +232,11 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                     step="0.1"
                     value={params.speed || 1.0}
                     onChange={(e) => setParams({ speed: parseFloat(e.target.value) })}
-                    className="w-full"
+                    className="w-full accent-[var(--accent)]"
                   />
                 </Field>
                 {!isTransformers && (
-                  <Field label={`Pitch: ${params.pitch || 1.0}x`}>
+                  <Field label={`Pitch: ${(params.pitch || 1.0).toFixed(1)}×`}>
                     <input
                       type="range"
                       min="0.5"
@@ -237,7 +244,7 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
                       step="0.1"
                       value={params.pitch || 1.0}
                       onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
-                      className="w-full"
+                      className="w-full accent-[var(--accent)]"
                     />
                   </Field>
                 )}
@@ -263,15 +270,15 @@ export function ParamsPanel({ onClose, showSaveTemplate, setShowSaveTemplate }: 
             )}
           </>
         )}
+
         <button
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
-          onClick={() => setShowSaveTemplate(true)}
+          type="button"
+          className="mt-1 inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={onSaveTemplate}
         >
           <Save size={14} />
-          Save Template
+          Save template
         </button>
-
-        <AudioTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
       </div>
     </div>
   );

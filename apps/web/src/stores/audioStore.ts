@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AudioParams, Patch } from '@lofiaistudio/shared';
+import type { AudioParams, Patch, TranscriptSegment } from '@lofiaistudio/shared';
 import { applyPatch, defined } from '@lofiaistudio/shared';
 import {
   createCappedHistorySlice,
@@ -34,6 +34,19 @@ export interface TranscriptionResult {
   audioFileName: string;
   timestamp: Date;
   language?: string;
+  /**
+   * Model that produced this result, recorded at generation time. The card shows
+   * `model · duration`; without this it could only be guessed from whichever
+   * model happens to be selected by the time the result is read.
+   */
+  modelId?: string;
+  modelName?: string;
+  /**
+   * Timed spans, when the engine reported them. Always absent in this build (see
+   * `TranscriptSegment`) — the card renders timestamped rows only when they
+   * exist, and exports `.srt` instead of `.txt` for the same reason.
+   */
+  segments?: TranscriptSegment[];
 }
 
 export interface SynthesisResult {
@@ -43,6 +56,11 @@ export interface SynthesisResult {
   duration: number;
   timestamp: Date;
   voice: string;
+  /** Model that produced this result (see `TranscriptionResult.modelId`). */
+  modelId?: string;
+  modelName?: string;
+  /** Speed actually requested, so "Reuse" restores it and the card can show it. */
+  speed?: number;
 }
 
 export type AudioResult =
