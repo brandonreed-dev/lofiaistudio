@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -67,6 +67,25 @@ vi.mock('../shared/params/TextModelParams', () => ({ TextModelParams: () => <div
 /** Thursday, 15 October 2026 — the day the seeded events sit on. */
 const CURSOR = '2026-10-15';
 
+/**
+ * The clock the suite runs on — the same day as the fixtures.
+ *
+ * The panel resolves a day word and a suggestion's fallback day against **today**,
+ * not against the focused date:
+ *
+ *   `parseQuickAdd(text, new Date())`                (the mock's parser: "tomorrow" is real tomorrow)
+ *   `cursor >= todayKey() ? cursor : todayKey()`     (a suggestion lands on the focused day, or today)
+ *
+ * so the suite has to fix "today". Left on the wall clock, the two assertions that
+ * depend on it drift with the run date: "tomorrow" becomes the day after whenever
+ * the suite runs, and a cursor of 2026-10-15 falls into the past, which sends the
+ * suggestion to today instead of the focused day. That is exactly how those two
+ * tests broke.
+ *
+ * Only `Date` is faked, so `waitFor`'s polling and MSW keep their real timers.
+ */
+const NOW = new Date(2026, 9, 15, 7, 0, 0);
+
 function makeEvent(overrides: Partial<CalendarEvent> & { id: string }): CalendarEvent {
   return {
     name: 'Event',
@@ -104,6 +123,32 @@ const TASKS: TaskSchedule[] = [
     updatedAt: '2026-10-01T00:00:00.000Z',
   },
 ];
+
+/**
+ * One inbox message the AI has already read, so the rail offers a suggestion:
+ * `suggestionsFromInbox` needs either a summary deadline or a classification tag.
+ */
+function seedSuggestion() {
+  h.store.messages = {
+    all: [
+      {
+        id: 'm1',
+        accountId: 'acc',
+        provider: 'gmail',
+        folder: 'inbox',
+        from: 'Priya Nair <priya@northwind.io>',
+        subject: 'Quote for the dashboard rebuild?',
+        read: true,
+        starred: false,
+        flagged: false,
+        answered: false,
+      },
+    ],
+  };
+  h.store.aiSummaries = {
+    m1: { messageId: 'm1', bullets: [], actionItems: [], deadlines: ['Friday'], generatedAt: 'x' },
+  };
+}
 
 /** Records what the panel writes, so a test can assert the wire payload. */
 const writes: { method: string; url: string; body: unknown }[] = [];
@@ -145,6 +190,12 @@ function renderPanel() {
 }
 
 beforeEach(() => {
+  // Pin "today" to the fixture day (see `NOW`): the panel's day-word parsing and
+  // the suggestion's day rule both read the clock, so the assertions below would
+  // otherwise depend on when the suite runs.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+
   writes.length = 0;
   h.confirm.mockResolvedValue(false);
   h.store.messages = {};
@@ -159,6 +210,10 @@ beforeEach(() => {
     dismissedSuggestionIds: [],
     modal: { open: false, draft: null },
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('CalendarPanel', () => {
@@ -314,25 +369,7 @@ describe('CalendarPanel', () => {
   });
 
   it('adds an inbox suggestion as an event linked to its message', async () => {
-    h.store.messages = {
-      all: [
-        {
-          id: 'm1',
-          accountId: 'acc',
-          provider: 'gmail',
-          folder: 'inbox',
-          from: 'Priya Nair <priya@northwind.io>',
-          subject: 'Quote for the dashboard rebuild?',
-          read: true,
-          starred: false,
-          flagged: false,
-          answered: false,
-        },
-      ],
-    };
-    h.store.aiSummaries = {
-      m1: { messageId: 'm1', bullets: [], actionItems: [], deadlines: ['Friday'], generatedAt: 'x' },
-    };
+    seedSuggestion();
     renderPanel();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }));
@@ -351,6 +388,26 @@ describe('CalendarPanel', () => {
           linkedMessageSubject: 'Quote for the dashboard rebuild?',
         },
       }),
+    );
+  });
+
+  it('lands an inbox suggestion on today when the focused day is in the past', async () => {
+    seedSuggestion();
+    // A week behind the pinned clock, so the suggestion's day rule takes its
+    // fallback branch: `cursor >= todayKey() ? cursor : todayKey()`.
+    useCalendarStore.setState({ cursor: '2026-10-08' });
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to calendar' }));
+
+    await waitFor(() =>
+      expect(writes).toContainEqual(
+        expect.objectContaining({
+          method: 'POST',
+          url: '/api/calendarEvents',
+          body: expect.objectContaining({ name: 'Follow up: Friday', date: '2026-10-15' }),
+        }),
+      ),
     );
   });
 });

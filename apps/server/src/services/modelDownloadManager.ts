@@ -543,6 +543,20 @@ export class ModelDownloadManager extends EventEmitter {
     return true;
   }
 
+  /**
+   * Forget a finished job's record.
+   *
+   * Deliberately *not* destructive: the file on disk is left alone, because
+   * "clear the list" and "delete my weights" are different intentions (the
+   * latter is `deleteLocalModel`). A job still queued, running or paused is
+   * refused — cancelling is the action that one needs.
+   */
+  removeDownload(id: string): boolean {
+    const job = this.getDownload(id);
+    if (!job || ['queued', 'downloading', 'paused'].includes(job.status)) return false;
+    return downloadRepository.remove(id);
+  }
+
   /** On startup: jobs interrupted by a server restart become paused and resumable. */
   resumeInterruptedDownloads(): void {
     for (const job of this.listDownloads()) {

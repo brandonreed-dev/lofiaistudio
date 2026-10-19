@@ -452,6 +452,28 @@ describe('the download job lifecycle', () => {
     expect(manager.cancelDownload('nope')).toBe(false);
   });
 
+  it('forgets a finished job without deleting the file it produced', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+    mocks.jobs[0]!.status = 'completed';
+    mocks.jobs[0]!.localPath = join('models', 'text', 'model.gguf');
+
+    expect(manager.removeDownload(job.id)).toBe(true);
+    expect(manager.listDownloads()).toEqual([]);
+    // The row is gone; the file on disk is not this method's business.
+    expect(mocks.jobs).toEqual([]);
+  });
+
+  it('refuses to forget a job that is still in flight', async () => {
+    const manager = queuedManager();
+    const job = await manager.startDownload(startRequest());
+
+    // A queued/downloading/paused job needs cancelling, not clearing.
+    expect(manager.removeDownload(job.id)).toBe(false);
+    expect(manager.removeDownload('nope')).toBe(false);
+    expect(manager.listDownloads()).toHaveLength(1);
+  });
+
   it('pauses the jobs a restart interrupted, so they can be resumed', async () => {
     const manager = queuedManager();
     await manager.startDownload(startRequest({ fileId: 'a.gguf' }));

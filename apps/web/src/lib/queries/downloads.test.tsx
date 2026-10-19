@@ -6,11 +6,13 @@ import type { ModelDownloadJob } from '@lofiaistudio/shared';
 import {
   applyDownloadEvent,
   downloadKeys,
+  useDeleteDownloadJob,
   useDeleteLocalModel,
   useDownloads,
   usePauseDownload,
   useStartDownload,
 } from './downloads';
+import { modelKeys } from './models';
 import { queryClient, queryDefaults } from '@/lib/queryClient';
 import { api } from '@/lib/api';
 
@@ -114,6 +116,34 @@ describe('useDeleteLocalModel', () => {
     await waitFor(() => expect(mockApi).toHaveBeenCalled());
     expect(mockApi.mock.calls[0][0]).toBe('/api/models/local/audio/Xenova%2Fwhisper%20tiny');
     expect(mockApi.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+
+  it('refreshes the model lists too, so a deleted model stops being advertised', async () => {
+    mockApi.mockResolvedValue(undefined);
+    const { client, Wrapper } = makeWrapper();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    client.setQueryData(modelKeys.forModality('text'), [job()]);
+
+    const { result } = renderHook(() => useDeleteLocalModel(), { wrapper: Wrapper });
+    result.current.mutate({ modality: 'text', fileName: 'model.gguf' });
+
+    // The panel used to do the model half by hand, so any other caller left a
+    // stale list advertising weights that no longer exist.
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: modelKeys.all }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: downloadKeys.all });
+  });
+});
+
+describe('useDeleteDownloadJob', () => {
+  it('deletes the finished job row without touching the file', async () => {
+    mockApi.mockResolvedValue(undefined);
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useDeleteDownloadJob(), { wrapper: Wrapper });
+    result.current.mutate('job-1');
+
+    await waitFor(() => expect(mockApi).toHaveBeenCalled());
+    expect(mockApi.mock.calls[0]).toEqual(['/api/models/downloads/job-1', { method: 'DELETE' }]);
   });
 });
 

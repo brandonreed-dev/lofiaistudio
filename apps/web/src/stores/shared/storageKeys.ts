@@ -64,6 +64,10 @@ export const STORAGE_KEYS = {
     /** The gallery layout the Projects panel last showed (grid or list). */
     view: 'localai-projects-view',
   },
+  models: {
+    /** The Models panel's layout for the Installed tab (list or grid). */
+    view: 'localai-models-view',
+  },
   tasks: {
     /** The Tasks board's layout (board or list) and the project it was filtered to. */
     view: 'localai-tasks-view',

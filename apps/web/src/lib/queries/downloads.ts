@@ -3,6 +3,7 @@ import type { Modality, ModelDownloadJob, ModelStatusServerEvent, StartDownloadR
 import { api } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
 import { initDownloadEvents as initDownloadEventsService } from '@/lib/services/downloadEvents';
+import { modelKeys } from './models';
 
 /**
  * Model downloads: a server-owned list that the WebSocket keeps fresh.
@@ -92,6 +93,28 @@ export function useDeleteLocalModel() {
   return useMutation({
     mutationFn: ({ modality, fileName }: { modality: Modality; fileName: string }) =>
       api(`/api/models/local/${modality}/${encodeURIComponent(fileName)}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      // The file is gone, so both the job list *and* every model list that could
+      // still be advertising it have to be refetched. The panel used to do the
+      // second half by hand, which meant any other caller left a stale list.
+      void client.invalidateQueries({ queryKey: downloadKeys.all });
+      void client.invalidateQueries({ queryKey: modelKeys.all });
+    },
+  });
+}
+
+/**
+ * Forget a finished job's record.
+ *
+ * This is list hygiene, not deletion: the file on disk is untouched
+ * (`useDeleteLocalModel` is the destructive one). The endpoint refuses a job that
+ * is still queued/downloading/paused, because cancelling is what that job needs.
+ */
+export function useDeleteDownloadJob() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/models/downloads/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: downloadKeys.all });
     },

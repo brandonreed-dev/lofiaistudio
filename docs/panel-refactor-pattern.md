@@ -963,6 +963,93 @@ markup would not be accessible:
 - **The Inbox's Create task is wired for real** rather than left as the toast the earlier
   pattern doc called out as a placeholder.
 
+## Worked example: the Models panel
+
+The Models panel was redesigned into the stats-first, drawer-based layout from
+`docs/LoFi AI Studio · Models redesign.html`. The pattern is unchanged:
+
+```
+panels/models/
+  ModelsPanel.tsx            # thin root: tab, drawer selection, delete confirm, hotkeys
+  types.ts                   # ModelsPanelTab, ModelViewMode, ModelFilters, LoadSemantics
+  modelPanelHelpers.ts       # pure: metadata extraction, load semantics, filters, stats, ETA
+  hooks/
+    useModelFilters.ts       # filter axes → visible list + the option lists
+    useModelsRuntime.ts      # header pill: connected/total from /api/runtimes
+    useModelMemory.ts        # stat card 4, from a runtime's own VRAM
+    useModelLoadActions.ts   # load / unload, reporting the endpoint's real answer
+    useModelsHotkeys.ts      # / search · Esc drawer
+  parts/
+    ModelsHeader.tsx         # title + runtime pill + reconnect + SubTab strip with counts
+    installed/               # InstalledTab, ModelStatsRow, ModelFilterBar,
+                             #   ModelTable, ModelGrid
+    detail/ModelDetailsDrawer.tsx   # the one load/unload surface
+    catalog/                 # CatalogTab, CatalogSearchBar, CatalogRepoCard, OllamaPullRow
+    downloads/               # DownloadsTab, DownloadJobCard
+    shared/ModelBadges.tsx   # icon, read-only status chip, modality chip
+```
+
+Four decisions worth remembering:
+
+- **Load/unload is not in the list, and the table says why.** Half the runtimes
+  cannot honour a load: `comfyui`, `qwen3-asr`/`qwen3-tts` and Unsloth's text/audio
+  path only flip a flag in the adapter's own cached list, and Ollama's `loadModel`
+  is `POST /api/pull` — a download. `loadSemantics(model)` is the pure table that
+  classifies each model, and the drawer's button follows it: *Load into memory*,
+  *Pull model*, or nothing plus a caption. The list's load state is a read-only
+  `ModelStatusChip`, because a `role="switch"` that cannot act on half the rows
+  announces an operable control that does nothing.
+- **The stats are counted, not decorated.** Installed/loaded come from the list; *On
+  disk* sums only the sizes the runtimes reported and says how many it covers; *Memory
+  in use* shows a runtime's own `vramUsage`/`vramTotal` (ComfyUI is the only one that
+  advertises them) and reads *"Not reported"* otherwise. There is no machine-RAM
+  figure anywhere in the app and no per-model attribution, so the mock's segmented
+  `32 GB` bar had no honest source.
+- **The filter axes are store state, the graph-free parts are hooks.** `modelsStore`
+  holds the layout (persisted) and the four filters, because the filter bar, the list
+  and the counts all read them — the `tasksStore` reasoning. The load path is a hook
+  called once by the root, so the drawer and any future surface share one place where
+  a refused load is turned into a message.
+- **The panel does not invent data.** A repo's "fits your RAM" badge is gone (no RAM
+  data, and no per-quantization sizes in the search response); the per-job "N files"
+  disclosure is gone (one job is one file); the row's second line is hidden when a
+  runtime's id *is* its name, which is the normal case for Ollama.
+
+### Verification pass: the Models redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserts something the data does not support,
+or because the markup would not be accessible:
+
+- **The tab strip is `SubTab`**, not the mock's pill `.seg` — the repo standard the
+  Image/Video/3D/Workflows headers already use. The Installed and Downloads tabs carry
+  live counts.
+- **No Load switch in the table** (see the first decision above). The mock's per-row
+  toggle and its bulk *Unload all* are both absent; the drawer is where a load state
+  can be acted on and explained.
+- **No "Memory in use / 32 GB" bar**, no per-model segments.
+- **No `Q4: fits your RAM` badge** on a catalog repo.
+- **No "N files" disclosure** on a download row — the repo id and the local path take
+  its place.
+- **The catalog modality select offers the four searchable modalities** (All / Text /
+  Image / Audio / Video), not the mock's "Embedding": non-audio searches are GGUF
+  searches and `modalityForPipelineTag` never resolves to `embedding` or `3d`.
+- **The details surface is a drawer**, replacing the old inline detail card. It keeps
+  everything that card did (metadata, unload, delete, source) and adds the real
+  load/pull action and *Use in …*, which sets provider **and** model together and then
+  navigates.
+- **"Clear completed" is a real endpoint** (`DELETE /api/models/downloads/:id`) that
+  removes the rows and leaves the files, with a confirmation that says so; deleting
+  weights stays the per-row *Delete file*, offered only for a completed HuggingFace
+  job.
+- **History keeps its capabilities** where the mock had none to lose: pause/resume/
+  cancel, the error text, and the *ollama* chip all survive the restyle, and the ETA is
+  computed from the server's own `speedBps` rather than shown as a placeholder.
+- **Two bugs were fixed on the way**: `useAllModels` returns five modalities but the
+  panel merged only four (3D models never appeared), and `useDeleteLocalModel`
+  invalidated only the download list (any caller other than the panel left a model list
+  advertising deleted weights).
+
 ## Hotkey/Escape ownership
 
 Each component handles Escape for the overlays *it* renders (e.g. the TTS

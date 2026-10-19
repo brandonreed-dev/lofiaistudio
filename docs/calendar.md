@@ -199,3 +199,13 @@ npm test -w @lofiaistudio/web -- src/components/panels/calendar
 npm test -w @lofiaistudio/server -- src/routes/api/calendar.test.ts
 ```
 
+`CalendarPanel.test.tsx` **pins the clock** to the day its fixtures live on
+(`vi.useFakeTimers({ toFake: ['Date'] })` + `vi.setSystemTime`). Two assertions read
+the clock through the panel rather than through a prop: quick-add resolves "tomorrow"
+with `parseQuickAdd(text, new Date())`, and a suggestion's day is
+`cursor >= todayKey() ? cursor : todayKey()`. Unpinned, both drift with the run date —
+the first becomes "the day after whenever the suite runs", and a cursor that has
+fallen into the past sends the second to today instead of the focused day. That is
+exactly how those two tests broke; `lands an inbox suggestion on today when the
+focused day is in the past` now covers the fallback branch deliberately.
+

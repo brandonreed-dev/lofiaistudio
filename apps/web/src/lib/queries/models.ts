@@ -77,7 +77,7 @@ export function useUnloadModel() {
 
   return useMutation({
     mutationFn: (model: Model) =>
-      api(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/unload`, { method: 'POST' }),
+      api<boolean>(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/unload`, { method: 'POST' }),
     onSuccess: (_result, model) => {
       void client.invalidateQueries({ queryKey: modelKeys.forModality(model.modality) });
     },
@@ -90,7 +90,7 @@ export function useLoadModel() {
 
   return useMutation({
     mutationFn: (model: Model) =>
-      api(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/load`, { method: 'POST' }),
+      api<boolean>(`/api/models/${model.runtime}/${encodeURIComponent(model.id)}/load`, { method: 'POST' }),
     onSuccess: (_result, model) => {
       void client.invalidateQueries({ queryKey: modelKeys.forModality(model.modality) });
     },

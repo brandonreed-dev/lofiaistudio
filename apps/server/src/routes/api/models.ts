@@ -139,6 +139,13 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
     respond(res, ok, ok ? 200 : 409);
   });
 
+  // Forget a finished job's record. List hygiene only — the file on disk is left
+  // alone, so this is what the Downloads tab's "Clear completed" calls.
+  router.delete('/downloads/:id', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.removeDownload(req.params.id!);
+    respond(res, ok, ok ? 200 : 409);
+  });
+
   // List model files downloaded into the Studio-managed models directory
   router.get('/local', (_req: Request, res: Response) => {
     respond(res, modelDownloadManager.listLocalFiles());

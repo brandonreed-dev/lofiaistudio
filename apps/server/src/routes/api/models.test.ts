@@ -29,6 +29,7 @@ const managerMocks = vi.hoisted(() => ({
   pauseDownload: vi.fn(),
   resumeDownload: vi.fn(),
   cancelDownload: vi.fn(),
+  removeDownload: vi.fn(),
   listLocalFiles: vi.fn(),
   deleteLocalModel: vi.fn(),
 }));
@@ -313,6 +314,25 @@ describe('download jobs', () => {
     await apiRequest(app([])).post('/api/models/downloads/job-1/cancel').send({}).expect(409);
 
     expect(paused.body.data).toBe(false);
+  });
+
+  it('forgets a finished job’s row without deleting the file', async () => {
+    managerMocks.removeDownload.mockReturnValue(true);
+
+    const res = await apiRequest(app([])).delete('/api/models/downloads/job-1').expect(200);
+
+    expect(res.body.data).toBe(true);
+    expect(managerMocks.removeDownload).toHaveBeenCalledWith('job-1');
+    // Clearing the list must never delete weights -- that is the /local route.
+    expect(managerMocks.deleteLocalModel).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the job is still in flight', async () => {
+    managerMocks.removeDownload.mockReturnValue(false);
+
+    const res = await apiRequest(app([])).delete('/api/models/downloads/job-1').expect(409);
+
+    expect(res.body.data).toBe(false);
   });
 });
 
