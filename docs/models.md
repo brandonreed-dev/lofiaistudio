@@ -68,6 +68,72 @@ Consequences, all deliberate:
   `false` becomes *"The ComfyUI runtime refused to load this model."* in the drawer
   instead of leaving the row looking unchanged.
 
+## Audio models: what the built-in engine will and will not run
+
+Audio is the one modality where "downloaded" is not the same as "usable", because
+the built-in engine (`transformers` / transformers.js) reads a specific on-disk
+shape. A directory under `~/.lofiaistudio/models/audio/<repo>/` becomes a model in
+the Audio panel's pickers only when **all three** hold:
+
+1. it has a `config.json`;
+2. `classifyModelDir` recognises the family — `whisper` / `moonshine` / `wav2vec`
+   are STT; `vits` (MMS-TTS), `speecht5`, `supertonic`, `musicgen` and
+   `style_text_to_speech_2` (Kokoro) are TTS;
+3. it holds at least one `.onnx` file. A *config-only* directory is skipped, so a
+   repo that ships no ONNX weights can never put a model in the picker that would
+   only fail to load.
+
+Two failure modes this catches, both seen in practice:
+
+- **Kokoro.** `onnx-community/Kokoro-82M-ONNX` ships a stripped config —
+  `{"model_type": "style_text_to_speech_2"}` — with no `architectures` and no
+  "kokoro" string anywhere, because transformers.js names the architecture after
+  its config class (`StyleTextToSpeech2Model`). Matching only the model *name* left
+  a correctly downloaded Kokoro invisible in the picker.
+- **A repo with no ONNX at all.** A safetensors-only checkpoint (the Qwen3 ASR/TTS
+  repos belong to the external `qwen3-asr` / `qwen3-tts` runtimes, and the bundled
+  transformers.js 4.x does not implement those families) downloads its
+  config/tokenizer files and nothing runnable. The Catalog now warns before the
+  download is queued, and the finished row's **Delete model** removes the whole repo
+  directory that download produced.
+
+If a model is installed and still not offered, check the Audio panel's **STT/TTS
+Provider** first: the model select is scoped to the chosen provider, so a
+`transformers` model is hidden while another runtime is selected.
+
+A finished download also **refreshes the model lists** (the `download_complete`
+frame invalidates them once), so a new model shows up in the pickers without a
+reload.
+
+### Voices
+
+A model that ships voice packs advertises them: `getModels` lists `voices/*.bin`
+(Kokoro's eleven packs — `af_bella`, `am_adam`, …) as `AudioModel.voices`, and the
+Audio panel's Parameters rail then shows a **Voice** select for the selected TTS
+model. The value travels as `params.voice`; the server resolves it to
+`voices/<name>.bin`, refuses an unknown name with the list of available ones, and
+returns the voice it actually used so the result card records it. The rail also
+says whether speed is native or a resample (see below).
+
+Three details that are not obvious:
+
+- **Kokoro is run through the model class, not the pipeline.** transformers.js's
+  `text-to-speech` task is an alias for `text-to-audio`, whose candidate classes are
+  `vits`, `musicgen`, `supertonic` and `speecht5` — `style_text_to_speech_2` is not
+  among them, so `pipeline('text-to-speech', …)` throws
+  `Unsupported model type "style_text_to_speech_2" for task "text-to-audio"`. The
+  adapter loads `AutoTokenizer` + `StyleTextToSpeech2Model` itself and declares the
+  inputs that class omits (`forward_params = ['input_ids', 'style', 'speed']`) —
+  without that the ONNX session fails with *"Missing the following inputs: style,
+  speed"*, because the base class feeds only the keys it declares.
+- **The style vector is chosen per token count.** A voice pack is 512 rows of 256
+  floats, one row per phoneme-sequence length, and the model takes row
+  `len(tokens)` (`styleRowFor`) — so a request's `style` input is `[1, 256]`, not the
+  whole pack.
+- **Kokoro's speed is its own parameter**, so pitch survives; the pipeline families
+  get a resample instead, where pitch does not. The rail's caption states which
+  applies. Kokoro renders at **24 kHz** (its config carries no `sampling_rate`).
+
 ## The installed tab
 
 - **Stat row** — installed, loaded in memory, on disk (Σ reported sizes), and memory
@@ -121,7 +187,7 @@ plus pause/resume/cancel.
 | Action | What it does |
 | --- | --- |
 | Pause / Resume / Cancel | `POST /api/models/downloads/:id/{pause,resume,cancel}` |
-| **Delete file** | `DELETE /api/models/local/:modality/:fileName` — removes the weights. Only offered for a completed **HuggingFace** job, because an Ollama pull lives in Ollama's own store. |
+| **Delete file** / **Delete model** | `DELETE /api/models/downloads/:id/file` — removes what the job produced. The server resolves the target, because it is not always the file the job tracked: an **audio** download owns a repo *directory* (the transformers.js layout), so the button reads "Delete model" and removes the directory; anything else deletes its file. Only offered for a completed **HuggingFace** job, because an Ollama pull lives in Ollama's own store. |
 | **Clear** (per row) | `DELETE /api/models/downloads/:id` — forgets the **row**; the file is untouched. |
 | **Clear completed** | The same call for every completed row, behind a confirmation that says the files stay on disk. |
 
@@ -133,9 +199,11 @@ nothing to expand.
 | Route | Purpose |
 | --- | --- |
 | `DELETE /api/models/downloads/:id` | Forget a finished job's record (`removeDownload`). 409 while the job is queued/downloading/paused — that one needs cancelling. |
+| `DELETE /api/models/downloads/:id/file` | Delete what a finished job produced (`deleteJobOutput`): its file, or the whole repo directory for an audio download. 409 when there is nothing of ours to remove. |
 
-`removeDownload` deliberately does not touch the filesystem; deleting weights stays
-`DELETE /api/models/local/:modality/:fileName`.
+`removeDownload` deliberately does not touch the filesystem; deleting weights is
+`deleteJobOutput` (per job) or `DELETE /api/models/local/:modality/:fileName` (per
+path).
 
 `useDeleteLocalModel` now invalidates the **model lists** as well as the download
 list. The panel used to do the model half by hand, so any other caller left a list

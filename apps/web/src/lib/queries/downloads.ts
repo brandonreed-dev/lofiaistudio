@@ -38,7 +38,18 @@ function upsert(jobs: ModelDownloadJob[], job: ModelDownloadJob): ModelDownloadJ
 
 /** Push one job into the cached list. Also used by the `/ws` event stream. */
 export function applyDownloadEvent(job: ModelDownloadJob): void {
+  const previous = queryClient.getQueryData<ModelDownloadJob[]>(downloadKeys.all)?.find((entry) => entry.id === job.id);
+
   queryClient.setQueryData(downloadKeys.all, (jobs: ModelDownloadJob[] = []) => upsert(jobs, job));
+
+  // A finished download changes what the runtimes can advertise, so refresh the
+  // model lists — otherwise a model that just landed on disk is missing from every
+  // picker (and from the Installed tab) until something else happens to refetch.
+  // Guarded on the transition so the progress frames that follow a completion do
+  // not refetch the lists again.
+  if (job.status === 'completed' && previous?.status !== 'completed') {
+    void queryClient.invalidateQueries({ queryKey: modelKeys.all });
+  }
 }
 
 /** Queue a download. The endpoint returns the job it created, so seed the cache with it. */
@@ -107,7 +118,7 @@ export function useDeleteLocalModel() {
  * Forget a finished job's record.
  *
  * This is list hygiene, not deletion: the file on disk is untouched
- * (`useDeleteLocalModel` is the destructive one). The endpoint refuses a job that
+ * (`useDeleteJobOutput` is the destructive one). The endpoint refuses a job that
  * is still queued/downloading/paused, because cancelling is what that job needs.
  */
 export function useDeleteDownloadJob() {
@@ -117,6 +128,28 @@ export function useDeleteDownloadJob() {
     mutationFn: (id: string) => api(`/api/models/downloads/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: downloadKeys.all });
+    },
+  });
+}
+
+/**
+ * Delete what a finished job put on disk.
+ *
+ * The server resolves the target, because it is not always the file the job
+ * tracked: an audio download owns a repo *directory* (the transformers.js layout),
+ * so deleting the tracked `config.json` would leave the model behind. It also
+ * refuses a job that owns nothing here (an Ollama pull keeps its blobs in Ollama's
+ * own store).
+ */
+export function useDeleteJobOutput() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api(`/api/models/downloads/${id}/file`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: downloadKeys.all });
+      // The weights are gone, so any list still advertising them is stale.
+      void client.invalidateQueries({ queryKey: modelKeys.all });
     },
   });
 }

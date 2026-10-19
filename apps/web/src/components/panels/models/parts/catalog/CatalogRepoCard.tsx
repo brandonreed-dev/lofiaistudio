@@ -36,6 +36,11 @@ export function CatalogRepoCard({
   onDownload,
   onDownloadAll,
 }: CatalogRepoCardProps) {
+  // Audio repos are the only ones the built-in engine runs from ONNX, so a repo
+  // with none is a download that cannot produce a usable model there.
+  const missingOnnxWeights =
+    repo.modality === 'audio' && files.length > 0 && !files.some((file) => file.path.toLowerCase().endsWith('.onnx'));
+
   return (
     <div className="flex flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3.5 transition-colors hover:border-[var(--accent)]">
       <div className="flex items-start gap-2.5">
@@ -90,6 +95,12 @@ export function CatalogRepoCard({
           {!filesLoading && files.length === 0 && (
             <div className="p-3 text-xs text-[var(--text-2)]">
               {repo.modality === 'audio' ? 'No ONNX files found.' : 'No GGUF files found.'}
+            </div>
+          )}
+          {missingOnnxWeights && (
+            <div className="border-b border-[var(--border-c)] bg-[rgba(245,158,11,0.08)] p-3 text-[11.5px] leading-[1.5] text-[var(--amber)]">
+              This repo ships no ONNX weights — only config/tokenizer files. The built-in audio engine runs ONNX, so
+              downloading these files will not give you a usable model.
             </div>
           )}
           {files.map((file) => (

@@ -96,6 +96,13 @@ describe('classifyModelDir', () => {
     expect(classifyModelDir(config)).toBe('tts');
   });
 
+  it('classifies the config a real Kokoro download ships', () => {
+    // onnx-community/Kokoro-82M-v1.0-ONNX has no `architectures` and no "kokoro"
+    // anywhere: transformers.js names the architecture after its config class
+    // (`StyleTextToSpeech2Model`), which is the only signal in the file.
+    expect(classifyModelDir(JSON.stringify({ model_type: 'style_text_to_speech_2' }))).toBe('tts');
+  });
+
   it('classifies the text-to-speech families the built-in engine can run', () => {
     // MMS-TTS repos (e.g. Xenova/mms-tts-eng) declare `vits`; Supertonic repos
     // ship `voices/*.bin` speaker packs alongside their ONNX weights.

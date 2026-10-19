@@ -32,7 +32,8 @@ interface DownloadJobCardProps {
   onPause: () => void;
   onResume: () => void;
   onCancel: () => void;
-  onDeleteFile: () => void;
+  /** Delete what this job put on disk (a file, or an audio repo directory). */
+  onDeleteOutput: () => void;
   onForget: () => void;
 }
 
@@ -48,10 +49,12 @@ const PRIMARY =
  * files" disclosure has nothing to expand; the repo id is shown instead. Speed
  * and ETA are the transfer's own numbers (`speedBps` comes from the server).
  */
-export function DownloadJobCard({ job, onPause, onResume, onCancel, onDeleteFile, onForget }: DownloadJobCardProps) {
+export function DownloadJobCard({ job, onPause, onResume, onCancel, onDeleteOutput, onForget }: DownloadJobCardProps) {
   const percent = downloadProgress(job);
   const eta = downloadEtaSeconds(job);
   const active = job.status === 'queued' || job.status === 'downloading' || job.status === 'paused';
+  // An audio download owns a repo *directory*, not the single file the job tracks.
+  const deletesModel = job.modality === 'audio';
 
   return (
     <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-3 transition-colors">
@@ -100,10 +103,14 @@ export function DownloadJobCard({ job, onPause, onResume, onCancel, onDeleteFile
           <button
             type="button"
             className={GHOST}
-            title={`Delete ${job.fileName} from ~/.lofiaistudio/models/${job.modality}/`}
-            onClick={onDeleteFile}
+            title={
+              deletesModel
+                ? `Delete ${job.repoId} from ~/.lofiaistudio/models/audio/`
+                : `Delete ${job.fileName} from ~/.lofiaistudio/models/${job.modality}/`
+            }
+            onClick={onDeleteOutput}
           >
-            <Trash2 size={12} /> Delete file
+            <Trash2 size={12} /> {deletesModel ? 'Delete model' : 'Delete file'}
           </button>
         )}
 

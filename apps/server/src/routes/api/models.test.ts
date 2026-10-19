@@ -30,6 +30,7 @@ const managerMocks = vi.hoisted(() => ({
   resumeDownload: vi.fn(),
   cancelDownload: vi.fn(),
   removeDownload: vi.fn(),
+  deleteJobOutput: vi.fn(),
   listLocalFiles: vi.fn(),
   deleteLocalModel: vi.fn(),
 }));
@@ -331,6 +332,27 @@ describe('download jobs', () => {
     managerMocks.removeDownload.mockReturnValue(false);
 
     const res = await apiRequest(app([])).delete('/api/models/downloads/job-1').expect(409);
+
+    expect(res.body.data).toBe(false);
+  });
+
+  it('deletes what a finished job put on disk', async () => {
+    managerMocks.deleteJobOutput.mockReturnValue(true);
+
+    const res = await apiRequest(app([])).delete('/api/models/downloads/job-1/file').expect(200);
+
+    expect(res.body.data).toBe(true);
+    expect(managerMocks.deleteJobOutput).toHaveBeenCalledWith('job-1');
+    // The manager resolves the target (an audio download owns a repo *directory*),
+    // so the route must not hand it a single file name.
+    expect(managerMocks.deleteLocalModel).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when a job owns nothing to delete', async () => {
+    // An Ollama pull, or a job that has not finished: there is no output of ours.
+    managerMocks.deleteJobOutput.mockReturnValue(false);
+
+    const res = await apiRequest(app([])).delete('/api/models/downloads/job-1/file').expect(409);
 
     expect(res.body.data).toBe(false);
   });

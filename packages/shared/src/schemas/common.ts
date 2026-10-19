@@ -117,4 +117,9 @@ export const audioParamsSchema = z.looseObject({
   translate: z.boolean().optional(),
   /** Execution provider override (e.g. `gpu`), passed through to the adapter. */
   device: z.string().optional(),
+  /**
+   * Voice to speak with, for models that have voice packs (Kokoro's
+   * `voices/<name>.bin`). An engine with no voices ignores it.
+   */
+  voice: z.string().optional(),
 });

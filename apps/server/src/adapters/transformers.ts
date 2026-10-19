@@ -1,10 +1,18 @@
 import { join, resolve, basename } from 'path';
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, KOKORO_MODEL_TYPE } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type SttAdapter, type TtsAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
-import { TARGET_SAMPLE_RATE, audioDataToBuffer, classifyModelDir, decodeWav, encodeWav, resampleTo } from './wav.js';
+import {
+  TARGET_SAMPLE_RATE,
+  audioDataToBuffer,
+  classifyModelDir,
+  decodeWav,
+  encodeWav,
+  modelTypeOf,
+  resampleTo,
+} from './wav.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('transformers');
@@ -40,6 +48,34 @@ function nodeDevices(): string[] {
     default:
       return ['webgpu', 'cpu'];
   }
+}
+
+/**
+ * True when `dir` holds at least one `.onnx` file, two levels deep.
+ *
+ * `onnx/model.onnx` is the transformers.js layout, but quantized variants
+ * (`onnx/model_q4.onnx`) and the occasional nested variant folder both occur, so
+ * the walk is a shallow recursion rather than a single `existsSync`.
+ *
+ * A *config-only* directory is not a usable model: transformers.js needs the
+ * weights, and the Catalog happily lists a repo's config/tokenizer files even when
+ * it ships none (safetensors-only checkpoints, the external Qwen3 audio runtimes'
+ * repos). Requiring the weights is what keeps a name that can only fail to load out
+ * of the Audio panel's picker.
+ */
+function hasOnnxWeights(dir: string, depth = 2): boolean {
+  if (depth < 0) return false;
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith('.onnx')) return true;
+    if (entry.isDirectory() && hasOnnxWeights(join(dir, entry.name), depth - 1)) return true;
+  }
+  return false;
 }
 
 /**
@@ -148,8 +184,96 @@ interface TransformersPipelineLike {
   dispose?(): void;
 }
 
+/**
+ * A transformers.js class as this adapter uses it.
+ *
+ * The member is `from_pretrained` because that is the library's own API — the
+ * adapter does not get to rename it. A mapped key keeps the repo's camelCase
+ * class-member rule out of a name the adapter does not own.
+ */
+type PretrainedClass<T> = {
+  [K in 'from_pretrained']: (path: string, options?: Record<string, unknown>) => Promise<T>;
+};
+
 interface TransformersModuleLike {
   pipeline(task: string, model: string, options?: Record<string, unknown>): Promise<TransformersPipelineLike>;
+  /**
+   * Kokoro (`style_text_to_speech_2`) is run through these instead of `pipeline`:
+   * the `text-to-audio` task's candidate classes are vits/musicgen/supertonic
+   * (plus speecht5 for the spectrogram half), so asking the pipeline for one
+   * fails with `Unsupported model type "style_text_to_speech_2" for task
+   * "text-to-audio"`. The library exports the model class, and its own Kokoro
+   * example drives it directly — which is what {@link TransformersAudioAdapter.synthesizeKokoro}
+   * does.
+   */
+  AutoTokenizer?: PretrainedClass<KokoroTokenizer>;
+  StyleTextToSpeech2Model?: PretrainedClass<KokoroModel>;
+  Tensor?: new (type: 'float32', data: Float32Array, dims: number[]) => unknown;
+}
+
+/** Kokoro's `model_type` — the family this adapter runs by hand. */
+const KOKORO_FAMILY = KOKORO_MODEL_TYPE;
+/** Kokoro's output rate. Its shipped config carries no `sampling_rate`. */
+const KOKORO_SAMPLE_RATE = 24_000;
+/** One style vector per token length, 256 floats wide. */
+const KOKORO_STYLE_DIM = 256;
+
+interface KokoroTokenizer {
+  (text: string, options?: Record<string, unknown>): { input_ids: { dims: number[] } };
+}
+
+interface KokoroModel {
+  (inputs: Record<string, unknown>): Promise<{ waveform?: { data: Float32Array } }>;
+  /** The keys `_call` feeds to the ONNX session (`pick(model_kwargs, forward_params)`). */
+  forward_params: string[];
+}
+
+/** A loaded Kokoro model: the tokenizer, the session, and its voice packs. */
+interface KokoroRuntime {
+  tokenizer: KokoroTokenizer;
+  model: KokoroModel;
+  tensor: (type: 'float32', data: Float32Array, dims: number[]) => unknown;
+  dir: string;
+  voices: string[];
+  /** Voice packs read so far, by name — each is ~0.5 MB of float32. */
+  packs: Map<string, Float32Array>;
+}
+
+/** Voice names in `<dir>/voices/*.bin`, sorted. Empty when the repo ships none. */
+export function listVoiceNames(dir: string): string[] {
+  const voicesDir = join(dir, 'voices');
+  if (!existsSync(voicesDir)) return [];
+  return readdirSync(voicesDir)
+    .filter((entry) => entry.toLowerCase().endsWith('.bin'))
+    .map((entry) => entry.replace(/\.bin$/i, ''))
+    .sort();
+}
+
+/**
+ * The style vector for a token count: row `n` of the voice pack.
+ *
+ * A Kokoro voice pack holds one 256-float style per phoneme-sequence length (512
+ * rows), and the model takes the row matching `input_ids`' length — the same
+ * `ref_s = voice[len(tokens)]` the reference implementation uses.
+ */
+export function styleRowFor(pack: Float32Array, tokenCount: number): Float32Array {
+  const rows = Math.floor(pack.length / KOKORO_STYLE_DIM);
+  if (rows === 0) throw new Error('Voice pack is empty');
+  const row = Math.min(Math.max(tokenCount, 0), rows - 1);
+  return pack.subarray(row * KOKORO_STYLE_DIM, (row + 1) * KOKORO_STYLE_DIM);
+}
+
+/** The voice to speak with: the requested one when the model has it, else the first. */
+export function pickVoice(voices: string[], requested?: string): string {
+  const wanted = requested?.trim();
+  if (wanted) {
+    if (voices.includes(wanted)) return wanted;
+    throw new Error(
+      `Voice "${wanted}" is not available${voices.length > 0 ? ` (available: ${voices.join(', ')})` : ''}.`,
+    );
+  }
+  if (voices.length === 0) throw new Error('This model ships no voice packs (expected voices/*.bin).');
+  return voices[0]!;
 }
 
 /** Map our `stt`/`tts` model kind to a transformers.js pipeline task. */
@@ -165,6 +289,13 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
   private _loadingModelId: string | null = null;
   private _module: TransformersModuleLike | null = null;
   private _pipelines = new Map<string, TransformersPipelineLike>();
+  /**
+   * Loaded Kokoro runtimes, keyed by device + model.
+   *
+   * These are not pipelines: see `TransformersModuleLike.AutoTokenizer` for why
+   * Kokoro is driven through the model class directly.
+   */
+  private _kokoro = new Map<string, KokoroRuntime>();
   /** ONNX device for this process when a request does not name one. */
   private _device: string | null = null;
   /**
@@ -198,6 +329,7 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
 
   async disconnect(): Promise<void> {
     this._pipelines.clear();
+    this._kokoro.clear();
     this._activeModelId = null;
     this._connected = false;
   }
@@ -214,7 +346,14 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
 
   /**
    * Each direct sub-directory of `models/audio/` that contains a `config.json`
-   * is one downloaded model (transformers.js repo layout, sub-dirs preserved).
+   * *and* ONNX weights is one downloaded model (transformers.js repo layout,
+   * sub-dirs preserved).
+   *
+   * The weights are part of the check, not just the config: a repo with no ONNX
+   * assets — a safetensors-only checkpoint, or one of the external Qwen3 audio
+   * runtimes' repos — still yields a directory of config/tokenizer files, and
+   * offering that as a model would put a name in the Audio panel's picker that can
+   * only ever fail to load.
    */
   async getModels(): Promise<Model[]> {
     if (!existsSync(this.modelsDir)) {
@@ -227,13 +366,20 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
       const dir = join(this.modelsDir, entry.name);
       const configPath = join(dir, 'config.json');
       if (!existsSync(configPath)) continue;
+      if (!hasOnnxWeights(dir)) continue;
       let kind: 'stt' | 'tts' | undefined;
+      let config = '';
       try {
-        kind = classifyModelDir(readFileSync(configPath, 'utf-8'));
+        config = readFileSync(configPath, 'utf-8');
+        kind = classifyModelDir(config);
       } catch {
         kind = undefined;
       }
       if (!kind) continue;
+      const family = modelTypeOf(config);
+      // Kokoro ships its voices as `voices/<name>.bin` packs, so the panel can offer
+      // them; every other family has none and the control stays hidden.
+      const voices = kind === 'tts' ? listVoiceNames(dir) : [];
       models.push({
         id: entry.name,
         name: entry.name,
@@ -243,9 +389,13 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
           this._activeModelId === entry.name ? 'loaded' : this._loadingModelId === entry.name ? 'loading' : 'unloaded',
         runtime: this.type,
         ...defined('languages', kind === 'stt' ? ['auto', 'en'] : undefined),
+        ...defined('voices', voices.length > 0 ? voices : undefined),
+        // Kokoro's config carries no `sampling_rate`; its rate is a property of the
+        // architecture, and it is what the WAV header is written with.
+        ...defined('sampleRate', family === KOKORO_FAMILY ? KOKORO_SAMPLE_RATE : undefined),
         source: 'huggingface',
         localPath: dir,
-        metadata: { engine: 'transformers.js' },
+        metadata: { engine: 'transformers.js', ...(family ? { family } : {}) },
       });
     }
     this._models = models;
@@ -256,15 +406,21 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
     const model = (await this.getModels()).find((entry) => entry.id === modelId);
     if (!model) return false;
 
-    // Create the pipeline eagerly: it is the expensive part (ONNX weights +
-    // session init on the resolved device), and `loadModel` is what the UI's
-    // Load button calls. First use then responds immediately instead of
-    // appearing to hang.
     this._activeModelId = modelId;
     this._loadingModelId = modelId;
     this.emitModelStatus({ runtime: this.type, modelId, state: 'loading' });
     try {
-      await this.pipelineFor(modelId, taskForType(model.type as 'stt' | 'tts'));
+      if (model.metadata?.family === KOKORO_FAMILY) {
+        // No pipeline to warm: build the tokenizer + session so the first request
+        // responds immediately, exactly as the eager pipeline does for the rest.
+        await this.kokoroFor(modelId, this.deviceForRequest(undefined));
+      } else {
+        // Create the pipeline eagerly: it is the expensive part (ONNX weights +
+        // session init on the resolved device), and `loadModel` is what the UI's
+        // Load button calls. First use then responds immediately instead of
+        // appearing to hang.
+        await this.pipelineFor(modelId, taskForType(model.type as 'stt' | 'tts'));
+      }
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
       return true;
     } catch (error) {
@@ -292,6 +448,7 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
         }
       }
       this._pipelines.clear();
+      this._kokoro.clear();
       const previous = this._activeModelId;
       this._activeModelId = null;
       if (previous) {
@@ -382,6 +539,96 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
     return this._device;
   }
 
+  /**
+   * Loads (and caches) the tokenizer + session for a Kokoro model.
+   *
+   * The `text-to-audio` pipeline cannot build this model — `style_text_to_speech_2`
+   * is not among its candidate classes — so the pieces the pipeline would have
+   * assembled are assembled here instead.
+   */
+  private async kokoroFor(modelId: string, device: string): Promise<KokoroRuntime> {
+    const key = `kokoro:${device}:${modelId}`;
+    const cached = this._kokoro.get(key);
+    if (cached) return cached;
+
+    const dir = resolve(this.modelsDir, modelId);
+    const mod = await this.module();
+    const { AutoTokenizer, StyleTextToSpeech2Model, Tensor } = mod;
+    if (!AutoTokenizer || !StyleTextToSpeech2Model || !Tensor) {
+      throw new Error(
+        'This transformers.js build cannot run Kokoro models (AutoTokenizer / StyleTextToSpeech2Model / Tensor are missing).',
+      );
+    }
+
+    const tokenizer = await AutoTokenizer.from_pretrained(dir, { local_files_only: true });
+    const model = await StyleTextToSpeech2Model.from_pretrained(dir, pipelineOptions(device));
+    // The base class feeds the session with `pick(model_kwargs, this.forward_params)`,
+    // and this model's class body is empty — so its own inputs are dropped unless
+    // they are declared. Without this the ONNX session fails with
+    // "Missing the following inputs: style, speed".
+    model.forward_params = ['input_ids', 'style', 'speed'];
+
+    const runtime: KokoroRuntime = {
+      tokenizer,
+      model,
+      tensor: (type, data, dims) => new Tensor(type, data, dims),
+      dir,
+      voices: listVoiceNames(dir),
+      packs: new Map(),
+    };
+    this._kokoro.set(key, runtime);
+    return runtime;
+  }
+
+  /** Reads a voice pack (cached: each is ~0.5 MB of float32). */
+  private voicePack(runtime: KokoroRuntime, voice: string): Float32Array {
+    const cached = runtime.packs.get(voice);
+    if (cached) return cached;
+    const raw = readFileSync(join(runtime.dir, 'voices', `${voice}.bin`));
+    const pack = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
+    runtime.packs.set(voice, pack);
+    return pack;
+  }
+
+  /**
+   * Kokoro synthesis: tokenize, pick the voice's style row for that token count,
+   * run the model, and write a 24 kHz WAV.
+   *
+   * `speed` is the model's own parameter (pitch is preserved), not the resampling
+   * the pipeline path uses.
+   */
+  private async synthesizeKokoro(
+    modelId: string,
+    text: string,
+    params: AudioParams,
+  ): Promise<{ audioFile: string; duration: number; voice: string }> {
+    const device = this.deviceForRequest(params.device);
+    const runtime = await this.kokoroFor(modelId, device);
+    const voice = pickVoice(runtime.voices, params.voice);
+    const tokens = runtime.tokenizer(text);
+    const tokenCount = tokens.input_ids.dims[1] ?? 0;
+    const speed = params.speed && params.speed > 0 ? params.speed : 1;
+    const startedAt = Date.now();
+
+    const output = await runtime.model({
+      input_ids: tokens.input_ids,
+      style: runtime.tensor('float32', styleRowFor(this.voicePack(runtime, voice), tokenCount), [1, KOKORO_STYLE_DIM]),
+      speed: runtime.tensor('float32', Float32Array.of(speed), [1]),
+    });
+    const samples = output.waveform?.data;
+    if (!samples?.length) throw new Error('Kokoro returned no audio');
+    log.info(
+      `'${modelId}' text-to-audio ready in ${Date.now() - startedAt}ms (device=${device}, voice=${voice}, ${tokenCount} tokens)`,
+    );
+
+    const wav = encodeWav(samples instanceof Float32Array ? samples : new Float32Array(samples), KOKORO_SAMPLE_RATE);
+    return {
+      audioFile: `data:audio/wav;base64,${wav.toString('base64')}`,
+      duration: samples.length / KOKORO_SAMPLE_RATE,
+      voice,
+    };
+  }
+
   async transcribe(
     modelId: string,
     audioData: string,
@@ -405,7 +652,11 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
     modelId: string,
     text: string,
     params: AudioParams,
-  ): Promise<{ audioFile: string; duration: number }> {
+  ): Promise<{ audioFile: string; duration: number; voice?: string }> {
+    // Kokoro is driven through the model class: the text-to-audio pipeline has no
+    // candidate class for `style_text_to_speech_2` (see `kokoroFor`).
+    if (this.familyOf(modelId) === KOKORO_FAMILY) return this.synthesizeKokoro(modelId, text, params);
+
     const pipe = await this.pipelineFor(modelId, 'text-to-speech', params.device);
     // Voice-capable families (SpeechT5, Supertonic, …) read a speaker embedding
     // from this option — a repo file path or URL; VITS-family models ignore it.
@@ -428,6 +679,15 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
       audioFile: `data:audio/wav;base64,${wav.toString('base64')}`,
       duration: samples.length / sampleRate,
     };
+  }
+
+  /** The model's `config.json` `model_type` — the family, e.g. `style_text_to_speech_2`. */
+  private familyOf(modelId: string): string | undefined {
+    try {
+      return modelTypeOf(readFileSync(join(resolve(this.modelsDir, modelId), 'config.json'), 'utf-8'));
+    } catch {
+      return undefined;
+    }
   }
 
   /** Downloaded repo directories live under `models/audio/<repoName>/...`. */

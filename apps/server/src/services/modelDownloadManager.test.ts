@@ -550,6 +550,65 @@ describe('local files on disk', () => {
     expect(idleManager(dir).listLocalFiles()).toEqual([]);
   });
 
+  it('deletes the repo directory an audio job produced, not one file from it', async () => {
+    seed('audio', join('Kokoro-82M-ONNX', 'config.json'), '{}');
+    seed('audio', join('Kokoro-82M-ONNX', 'onnx', 'model.onnx'), 'onnx');
+    const manager = idleManager(dir);
+    const job = await manager.startDownload({
+      source: 'huggingface',
+      repoId: 'onnx-community/Kokoro-82M-ONNX',
+      fileId: 'config.json',
+      fileName: 'config.json',
+      modality: 'audio',
+    });
+    mocks.jobs[0]!.status = 'completed';
+
+    // The job tracks one file, but the download owns the whole repo directory —
+    // deleting `config.json` alone would leave the repo behind.
+    expect(manager.deleteJobOutput(job.id)).toBe(true);
+    expect(existsSync(join(dir, 'models', 'audio', 'Kokoro-82M-ONNX'))).toBe(false);
+  });
+
+  it('deletes the single file a text job produced', async () => {
+    seed('text', 'model.gguf', 'gguf');
+    const manager = idleManager(dir);
+    const job = await manager.startDownload({
+      source: 'huggingface',
+      repoId: 'org/model',
+      fileId: 'model.gguf',
+      fileName: 'model.gguf',
+      modality: 'text',
+    });
+    mocks.jobs[0]!.status = 'completed';
+
+    expect(manager.deleteJobOutput(job.id)).toBe(true);
+    expect(existsSync(join(dir, 'models', 'text', 'model.gguf'))).toBe(false);
+  });
+
+  it('refuses to delete the output of an unfinished or Ollama-owned job', async () => {
+    const manager = idleManager(dir);
+    const running = await manager.startDownload({
+      source: 'huggingface',
+      repoId: 'org/model',
+      fileId: 'a.gguf',
+      fileName: 'a.gguf',
+      modality: 'text',
+    });
+    const pulled = await manager.startDownload({
+      source: 'ollama-registry',
+      repoId: 'llama3.2:1b',
+      fileId: 'llama3.2:1b',
+      fileName: 'llama3.2:1b',
+      modality: 'text',
+    });
+    mocks.jobs[1]!.status = 'completed';
+
+    expect(manager.deleteJobOutput(running.id)).toBe(false);
+    // Ollama keeps its blobs in its own store; there is nothing of ours to remove.
+    expect(manager.deleteJobOutput(pulled.id)).toBe(false);
+    expect(manager.deleteJobOutput('nope')).toBe(false);
+  });
+
   it('refuses a name that could escape the modality directory', () => {
     const manager = idleManager(dir);
 

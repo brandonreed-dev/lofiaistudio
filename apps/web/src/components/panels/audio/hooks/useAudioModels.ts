@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useModels } from '@/lib/queries/models';
-import type { AudioModel } from '@lofiaistudio/shared';
+import type { AudioModel, AudioParams, Patch } from '@lofiaistudio/shared';
 import { useAudioStore } from '@/stores/audioStore';
 
 /** Derives the STT/TTS model lists and the active models from the stores. */
@@ -70,6 +70,30 @@ function useSelectionSync(
 }
 
 /**
+ * Keeps the chosen voice valid for the selected TTS model.
+ *
+ * A voice belongs to the *model* (Kokoro's `voices/<name>.bin` packs), so switching
+ * models can leave a name behind that the new one does not have — which the server
+ * refuses. A model with no packs clears the value instead of keeping it: the
+ * pipeline families read `voice` as a *speaker embedding path* (SpeechT5), so a
+ * leftover Kokoro name would be fetched as a file.
+ *
+ * This runs at the panel root rather than in the parameters rail, because the rail
+ * can be closed — a request must never carry a voice the selected model lacks.
+ */
+function useVoiceSync(
+  model: AudioModel | null,
+  voice: string | undefined,
+  setParams: (patch: Patch<AudioParams>) => void,
+) {
+  useEffect(() => {
+    const voices = model?.voices ?? [];
+    const next = voices.length === 0 ? undefined : voice && voices.includes(voice) ? voice : voices[0];
+    if (next !== voice) setParams({ voice: next });
+  }, [model, voice, setParams]);
+}
+
+/**
  * Panel-level audio model wiring: fetches the audio model catalog, keeps each
  * direction's selection valid for the chosen provider, and picks a model as soon
  * as the catalog (or a freshly downloaded model) provides one.
@@ -82,8 +106,11 @@ export function useAudioModels() {
   const setSelectedTtsModel = useAudioStore((s) => s.setSelectedTtsModel);
   const sttProvider = useAudioStore((s) => s.sttProvider);
   const ttsProvider = useAudioStore((s) => s.ttsProvider);
-  const { sttModels, ttsModels } = useAudioModelLists();
+  const voice = useAudioStore((s) => s.params.voice);
+  const setParams = useAudioStore((s) => s.setParams);
+  const { sttModels, ttsModels, activeTtsModel } = useAudioModelLists();
 
   useSelectionSync(sttModels, sttProvider, selectedSttModel, setSelectedSttModel);
   useSelectionSync(ttsModels, ttsProvider, selectedTtsModel, setSelectedTtsModel);
+  useVoiceSync(activeTtsModel, voice, setParams);
 }

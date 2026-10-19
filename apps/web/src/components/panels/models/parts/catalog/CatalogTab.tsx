@@ -79,11 +79,18 @@ export function CatalogTab() {
         return;
       }
       const totalBytes = files.reduce((sum, file) => sum + (file.size || 0), 0);
+      // An audio repo with no ONNX weights can never produce a model the built-in
+      // engine runs — say so before the user commits, not after nothing appears.
+      const missingOnnxWeights =
+        repo.modality === 'audio' && !files.some((file) => file.path.toLowerCase().endsWith('.onnx'));
       const confirmed = await dialog.confirm({
         title: 'Download all files',
         message:
           `Queue all ${files.length} file(s) from ${repo.repoId}?` +
-          (totalBytes > 0 ? `\n\nTotal size: ${formatBytes(totalBytes)}.` : ''),
+          (totalBytes > 0 ? `\n\nTotal size: ${formatBytes(totalBytes)}.` : '') +
+          (missingOnnxWeights
+            ? '\n\nNote: this repo ships no ONNX weights — you would be downloading config/tokenizer files only, which the built-in audio engine cannot run.'
+            : ''),
         confirmLabel: 'Download all',
       });
       if (!confirmed) return;

@@ -119,6 +119,9 @@ export function useAudioGeneration() {
           // Only the built-in transformers.js engine runs ONNX locally, so it is
           // the only runtime that reads `device`.
           ...(runtime === 'transformers' ? { device: params.device } : {}),
+          // Kokoro speaks with one of its `voices/<name>.bin` packs; engines with
+          // no voices ignore this.
+          ...(params.voice ? { voice: params.voice } : {}),
         },
         runtime,
       });
@@ -152,6 +155,9 @@ export function useAudioGeneration() {
     params.pitch,
     params.outputFormat,
     params.device,
+    // The voice is a request parameter too: without it in this list, a voice picked
+    // after mount would never reach the wire (the callback closes over `params`).
+    params.voice,
     addSynthesis,
     setText,
     setIsProcessing,

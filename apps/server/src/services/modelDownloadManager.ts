@@ -557,6 +557,23 @@ export class ModelDownloadManager extends EventEmitter {
     return downloadRepository.remove(id);
   }
 
+  /**
+   * Delete what a finished job put on disk.
+   *
+   * Audio downloads are repo *directories* (the transformers.js layout), so the
+   * target is the repo's directory name rather than the file the job tracked —
+   * deleting `config.json` out of a repo directory would remove nothing. An Ollama
+   * pull owns nothing here (Ollama keeps its blobs in its own store), and an
+   * unfinished job owns a partial file, which `cancelDownload` is for.
+   */
+  deleteJobOutput(id: string): boolean {
+    const job = this.getDownload(id);
+    if (!job || job.status !== 'completed') return false;
+    if (job.source === 'ollama-registry') return false;
+    const target = job.modality === 'audio' ? repoModelDirName(job.repoId) : basename(job.fileName);
+    return this.deleteLocalModel(job.modality, target);
+  }
+
   /** On startup: jobs interrupted by a server restart become paused and resumable. */
   resumeInterruptedDownloads(): void {
     for (const job of this.listDownloads()) {

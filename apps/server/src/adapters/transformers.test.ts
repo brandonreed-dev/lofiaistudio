@@ -13,6 +13,15 @@ const state = vi.hoisted(() => ({
   pipelineImpl: null as null | ((input: unknown, options?: Record<string, unknown>) => Promise<unknown>),
   /** Device that `pipeline()` rejects, mimicking onnxruntime EP failures. */
   pipelineFailsFor: null as string | null,
+  /** Kokoro is driven through the model class instead of the pipeline. */
+  kokoro: {
+    tokenizers: [] as string[],
+    models: [] as string[],
+    feeds: [] as Array<Record<string, { data?: Float32Array; dims?: number[] }>>,
+    /** The last model object, so a test can read its patched `forward_params`. */
+    last: null as null | { forward_params: string[] },
+    waveform: new Float32Array([0.25, -0.25, 0.5, -0.5]),
+  },
 }));
 
 vi.mock('@huggingface/transformers', () => ({
@@ -23,20 +32,72 @@ vi.mock('@huggingface/transformers', () => ({
     }
     return (input: unknown, opts?: Record<string, unknown>) => state.pipelineImpl!(input, opts);
   },
+  AutoTokenizer: {
+    from_pretrained: async (path: string) => {
+      state.kokoro.tokenizers.push(path);
+      return () => ({ input_ids: { dims: [1, 4], data: new Int32Array(4) } });
+    },
+  },
+  StyleTextToSpeech2Model: {
+    from_pretrained: async (path: string) => {
+      state.kokoro.models.push(path);
+      const model = Object.assign(
+        async (inputs: Record<string, { data?: Float32Array; dims?: number[] }>) => {
+          state.kokoro.feeds.push(inputs);
+          return { waveform: { data: state.kokoro.waveform } };
+        },
+        { forward_params: [] as string[] },
+      );
+      state.kokoro.last = model;
+      return model;
+    },
+  },
+  Tensor: class {
+    constructor(
+      readonly type: string,
+      readonly data: Float32Array,
+      readonly dims: number[],
+    ) {}
+  },
 }));
 
 const WHISPER_CONFIG = JSON.stringify({ model_type: 'whisper', architectures: ['WhisperForConditionalGeneration'] });
 const KOKORO_CONFIG = JSON.stringify({ model_type: 'kokoro', architectures: ['KokoroForConditionalGeneration'] });
+/** The stripped config `onnx-community/Kokoro-82M-v1.0-ONNX` actually ships. */
+const KOKORO_ONNX_COMMUNITY_CONFIG = JSON.stringify({ model_type: 'style_text_to_speech_2' });
+/** A repo the built-in engine cannot run, as downloaded: config + tokenizer only. */
+const QWEN3_ASR_CONFIG = JSON.stringify({
+  model_type: 'qwen3_asr',
+  architectures: ['Qwen3ASRForConditionalGeneration'],
+});
 
 describe('TransformersAudioAdapter', () => {
   let modelsDir: string;
   const tempDirs: string[] = [];
   const originalDevice = process.env.LOFIAISTUDIO_AUDIO_DEVICE;
 
-  const makeModelDir = (name: string, config: string): string => {
+  /**
+   * A downloaded model directory. `weights: false` writes the config without the
+   * `onnx/` payload, which is what a repo that ships no ONNX assets leaves behind.
+   * `voices` writes Kokoro-style `voices/<name>.bin` packs (two 256-float rows, so
+   * row selection is observable: row 0 is 0.1, row 1 is 0.9).
+   */
+  const makeModelDir = (name: string, config: string, { weights = true, voices = [] } = {}): string => {
     const dir = join(modelsDir, name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'config.json'), config);
+    if (weights) {
+      mkdirSync(join(dir, 'onnx'), { recursive: true });
+      writeFileSync(join(dir, 'onnx', 'model.onnx'), 'onnx');
+    }
+    for (const voice of voices) {
+      const voicesDir = join(dir, 'voices');
+      mkdirSync(voicesDir, { recursive: true });
+      const pack = new Float32Array(2 * 256);
+      pack.fill(0.1, 0, 256);
+      pack.fill(0.9, 256);
+      writeFileSync(join(voicesDir, `${voice}.bin`), Buffer.from(pack.buffer));
+    }
     return dir;
   };
 
@@ -46,6 +107,10 @@ describe('TransformersAudioAdapter', () => {
     state.pipelineCalls.length = 0;
     state.pipelineImpl = null;
     state.pipelineFailsFor = null;
+    state.kokoro.tokenizers.length = 0;
+    state.kokoro.models.length = 0;
+    state.kokoro.feeds.length = 0;
+    state.kokoro.last = null;
     delete process.env.LOFIAISTUDIO_AUDIO_DEVICE;
   });
 
@@ -70,6 +135,106 @@ describe('TransformersAudioAdapter', () => {
     expect(kokoro?.type).toBe('tts');
     expect(whisper?.runtime).toBe('transformers');
     expect(existsSync(whisper!.localPath!)).toBe(true);
+  });
+
+  it('lists a Kokoro model whose config only names its architecture class', async () => {
+    // The real download (onnx-community/Kokoro-82M-ONNX) carries no "kokoro"
+    // string, so a name-only classifier left it invisible in the panel.
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG);
+
+    const models = await new TransformersAudioAdapter(modelsDir).getModels();
+
+    expect(models.map((model) => `${model.id}:${model.type}`)).toEqual(['Kokoro-82M-ONNX:tts']);
+  });
+
+  it('skips a config-only download, which has no ONNX weights to run', async () => {
+    makeModelDir('Qwen3-ASR-1.7B', QWEN3_ASR_CONFIG, { weights: false });
+    makeModelDir('whisper-tiny', WHISPER_CONFIG);
+
+    const models = await new TransformersAudioAdapter(modelsDir).getModels();
+
+    // The Qwen3 repo is safetensors-only (and not a family this release runs), so
+    // the download leaves config files behind and nothing loadable. Offering it
+    // would put a model in the picker that can only fail.
+    expect(models.map((model) => model.id)).toEqual(['whisper-tiny']);
+  });
+
+  it('advertises a Kokoro model’s voice packs and its 24 kHz rate', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['am_adam', 'af_bella'] });
+
+    const models = await new TransformersAudioAdapter(modelsDir).getModels();
+
+    expect(models[0]).toMatchObject({
+      type: 'tts',
+      voices: ['af_bella', 'am_adam'],
+      sampleRate: 24000,
+      metadata: { engine: 'transformers.js', family: 'style_text_to_speech_2' },
+    });
+  });
+
+  it('synthesizes with Kokoro through the model class, not the pipeline', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['af_bella', 'am_adam'] });
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    const result = await adapter.synthesize('Kokoro-82M-ONNX', 'Hello', { voice: 'am_adam' });
+
+    // `pipeline('text-to-speech')` is `text-to-audio`, whose candidate classes do
+    // not include this family — the model class is driven directly instead.
+    expect(state.pipelineCalls).toHaveLength(0);
+    expect(state.kokoro.models).toHaveLength(1);
+    // The class only feeds the keys it declares, so Kokoro's own inputs must be in
+    // that list or the ONNX session fails with "Missing … style, speed".
+    expect(state.kokoro.last?.forward_params).toEqual(['input_ids', 'style', 'speed']);
+
+    const feed = state.kokoro.feeds[0]!;
+    expect(feed.style?.dims).toEqual([1, 256]);
+    // 4 tokens clamp to the last row of the 2-row pack (the 0.9 row).
+    expect(feed.style?.data?.[0]).toBeCloseTo(0.9);
+    expect(feed.speed?.data?.[0]).toBe(1);
+    expect(result.voice).toBe('am_adam');
+
+    const wav = Buffer.from(result.audioFile.split(',')[1]!, 'base64');
+    expect(wav.readUInt32LE(24)).toBe(24000);
+    expect(result.duration).toBeCloseTo(state.kokoro.waveform.length / 24000);
+  });
+
+  it('defaults to the first voice and hands speed to the model', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['af_bella', 'am_adam'] });
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    const result = await adapter.synthesize('Kokoro-82M-ONNX', 'Hello', { speed: 1.5 });
+
+    expect(result.voice).toBe('af_bella');
+    // Kokoro's speed is its own parameter (pitch preserved), not a resample.
+    expect(state.kokoro.feeds[0]?.speed?.data?.[0]).toBe(1.5);
+  });
+
+  it('names the voices it has when the requested one is missing', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['af_bella', 'am_adam'] });
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    await expect(adapter.synthesize('Kokoro-82M-ONNX', 'Hello', { voice: 'nope' })).rejects.toThrow(
+      /Voice "nope" is not available \(available: af_bella, am_adam\)/,
+    );
+  });
+
+  it('reports a Kokoro model with no voice packs instead of guessing', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG);
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    await expect(adapter.synthesize('Kokoro-82M-ONNX', 'Hello', {})).rejects.toThrow(/no voice packs/);
+  });
+
+  it('loads a Kokoro model without touching the pipeline path', async () => {
+    makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['af_bella'] });
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    expect(await adapter.loadModel('Kokoro-82M-ONNX')).toBe(true);
+
+    expect(state.kokoro.tokenizers).toHaveLength(1);
+    expect(state.pipelineCalls).toHaveLength(0);
+    const listed = (await adapter.getModels()).find((model) => model.id === 'Kokoro-82M-ONNX');
+    expect(listed?.status).toBe('loaded');
   });
 
   it('reports a connected status with discovered models', async () => {

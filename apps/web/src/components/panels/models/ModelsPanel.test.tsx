@@ -43,6 +43,7 @@ const downloadActions = vi.hoisted(() => ({
   cancelDownload: { mutate: vi.fn() },
   deleteLocalModel: { mutate: vi.fn(), mutateAsync: vi.fn(async () => undefined), isPending: false },
   deleteJob: { mutate: vi.fn() },
+  deleteOutput: { mutate: vi.fn() },
   initDownloadEvents: vi.fn(),
 }));
 
@@ -73,6 +74,7 @@ vi.mock('@/lib/queries/downloads', () => ({
   useCancelDownload: () => downloadActions.cancelDownload,
   useDeleteLocalModel: () => downloadActions.deleteLocalModel,
   useDeleteDownloadJob: () => downloadActions.deleteJob,
+  useDeleteJobOutput: () => downloadActions.deleteOutput,
 }));
 
 vi.mock('@/lib/queries/runtimes', () => ({
@@ -489,6 +491,39 @@ describe('ModelsPanel — catalog file browsing', () => {
     expect(screen.queryByText('No ONNX files found.')).toBeNull();
   });
 
+  it('warns when an audio repo ships no ONNX weights', () => {
+    storeState.catalog = [audioRepo];
+    storeState.repoFiles = {
+      'audio:Xenova/whisper-tiny': [
+        { path: 'config.json', fileName: 'config.json', size: 800 },
+        { path: 'tokenizer.json', fileName: 'tokenizer.json', size: 2_000 },
+      ],
+    };
+    openCatalog();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
+
+    // Downloading these would leave a directory the built-in engine cannot run, so
+    // the card says so instead of letting the user find out from an empty picker.
+    expect(screen.getByText(/ships no ONNX weights/)).toBeTruthy();
+  });
+
+  it('repeats the no-ONNX warning in the Download all confirmation', async () => {
+    storeState.catalog = [audioRepo];
+    storeState.repoFiles = {
+      'audio:Xenova/whisper-tiny': [{ path: 'config.json', fileName: 'config.json', size: 800 }],
+    };
+    openCatalog();
+
+    fireEvent.click(screen.getByRole('button', { name: /Download all/ }));
+
+    await waitFor(() =>
+      expect(dialogHarness.confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('no ONNX weights') }),
+      ),
+    );
+  });
+
   it('queues every file of a repo with Download all', async () => {
     storeState.catalog = [audioRepo];
     storeState.repoFiles = {
@@ -611,12 +646,29 @@ describe('ModelsPanel — downloads', () => {
     downloadState.downloads = [job({ status: 'completed' })];
     openDownloads();
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete file/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
 
-    expect(downloadActions.deleteLocalModel.mutate).toHaveBeenCalledWith({
-      modality: 'text',
-      fileName: 'model.gguf',
-    });
+    // The server resolves the target, so a single-file job deletes its file and an
+    // audio job deletes its repo directory.
+    expect(downloadActions.deleteOutput.mutate).toHaveBeenCalledWith('job-1');
+  });
+
+  it('deletes an audio download as a model, because it owns a repo directory', () => {
+    downloadState.downloads = [
+      job({
+        status: 'completed',
+        modality: 'audio',
+        repoId: 'onnx-community/Kokoro-82M-ONNX',
+        fileName: 'config.json',
+      }),
+    ];
+    openDownloads();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete model' }));
+
+    expect(downloadActions.deleteOutput.mutate).toHaveBeenCalledWith('job-1');
+    // Deleting the tracked `config.json` would leave the model on disk.
+    expect(screen.queryByRole('button', { name: 'Delete file' })).toBeNull();
   });
 
   it('never offers a file delete for a completed Ollama pull', () => {
@@ -625,7 +677,7 @@ describe('ModelsPanel — downloads', () => {
 
     // Ollama keeps its blobs in its own store, so deleting "the downloaded file"
     // would 404 against ~/.lofiaistudio/models/.
-    expect(screen.queryByRole('button', { name: /Delete file/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Delete file|Delete model/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
   });
 

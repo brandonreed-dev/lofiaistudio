@@ -4,7 +4,7 @@ import { useAppDialog } from '@/components/ui/dialog';
 import {
   useCancelDownload,
   useDeleteDownloadJob,
-  useDeleteLocalModel,
+  useDeleteJobOutput,
   useDownloads,
   usePauseDownload,
   useResumeDownload,
@@ -26,7 +26,7 @@ export function DownloadsTab() {
   const pauseDownload = usePauseDownload();
   const resumeDownload = useResumeDownload();
   const cancelDownload = useCancelDownload();
-  const deleteLocalModel = useDeleteLocalModel();
+  const deleteOutput = useDeleteJobOutput();
   const deleteJob = useDeleteDownloadJob();
   const dialog = useAppDialog();
   const pushToast = useOrchestrationStore((state) => state.pushToast);
@@ -74,7 +74,7 @@ export function DownloadsTab() {
             onPause={() => pauseDownload.mutate(job.id)}
             onResume={() => resumeDownload.mutate(job.id)}
             onCancel={() => cancelDownload.mutate(job.id)}
-            onDeleteFile={() => deleteLocalModel.mutate({ modality: job.modality, fileName: job.fileName })}
+            onDeleteOutput={() => deleteOutput.mutate(job.id)}
             onForget={() => deleteJob.mutate(job.id)}
           />
         ))}
@@ -91,7 +91,7 @@ export function DownloadsTab() {
                 onPause={() => pauseDownload.mutate(job.id)}
                 onResume={() => resumeDownload.mutate(job.id)}
                 onCancel={() => cancelDownload.mutate(job.id)}
-                onDeleteFile={() => deleteLocalModel.mutate({ modality: job.modality, fileName: job.fileName })}
+                onDeleteOutput={() => deleteOutput.mutate(job.id)}
                 onForget={() => deleteJob.mutate(job.id)}
               />
             ))}

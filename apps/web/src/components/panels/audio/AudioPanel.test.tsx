@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { AudioModel, ProviderDescriptor, RuntimeStatus } from '@lofiaistudio/shared';
-import { apiOk, http, installMsw } from '@/test/msw';
+import { KOKORO_MODEL_TYPE } from '@lofiaistudio/shared';
+import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useAudioStore } from '@/stores/audioStore';
@@ -57,6 +58,22 @@ const TTS_MODEL: AudioModel = {
   status: 'loaded',
   runtime: 'transformers',
   type: 'tts',
+};
+
+/**
+ * A Kokoro download: the one family that ships voice packs, so the panel has a
+ * voice to offer and the request carries it.
+ */
+const KOKORO_MODEL: AudioModel = {
+  id: 'Kokoro-82M-ONNX',
+  name: 'Kokoro-82M-ONNX',
+  modality: 'audio',
+  status: 'unloaded',
+  runtime: 'transformers',
+  type: 'tts',
+  voices: ['af_bella', 'am_adam'],
+  sampleRate: 24000,
+  metadata: { engine: 'transformers.js', family: KOKORO_MODEL_TYPE },
 };
 
 const PROVIDERS: ProviderDescriptor[] = [
@@ -189,6 +206,42 @@ describe('AudioPanel', () => {
       params: { speed: 1.5 },
     });
     expect(useAudioStore.getState().syntheses[0]).toMatchObject({ modelName: 'mms-tts-eng', speed: 1.5 });
+  });
+
+  it('offers the model’s voices and sends the chosen one', async () => {
+    server.use(http.get('/api/models/audio', () => apiOk([STT_MODEL, KOKORO_MODEL])));
+    useAudioStore.setState({ mode: 'tts', text: 'hello there', ttsProvider: 'transformers' });
+    renderPanel();
+    await screen.findByRole('button', { name: /Synthesize speech/ });
+
+    fireEvent.click(screen.getByRole('button', { name: /Parameters/ }));
+
+    const voice = (await screen.findByLabelText('Voice')) as HTMLSelectElement;
+    // The first pack is preselected, so a request never carries an empty voice.
+    expect(voice.value).toBe('af_bella');
+    expect(screen.getByRole('option', { name: 'am_adam' })).toBeTruthy();
+
+    fireEvent.change(voice, { target: { value: 'am_adam' } });
+    fireEvent.click(screen.getByRole('button', { name: /Synthesize speech/ }));
+
+    await waitFor(() => expect(posts[0]?.url).toBe('/api/audio/synthesize'));
+    expect(posts[0].body).toMatchObject({
+      modelId: 'Kokoro-82M-ONNX',
+      params: { voice: 'am_adam' },
+    });
+  });
+
+  it('repairs a voice the selected model does not have', async () => {
+    server.use(http.get('/api/models/audio', () => apiOk([STT_MODEL, KOKORO_MODEL])));
+    useAudioStore.setState({
+      mode: 'tts',
+      ttsProvider: 'transformers',
+      params: { ...useAudioStore.getState().params, voice: 'not-a-voice' },
+    });
+    renderPanel();
+
+    // A voice belongs to the model, so a leftover name is replaced rather than sent.
+    await waitFor(() => expect(useAudioStore.getState().params.voice).toBe('af_bella'));
   });
 
   it('runs the active direction on Ctrl+Enter', async () => {

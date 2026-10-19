@@ -42,6 +42,15 @@ export interface AudioModel extends BaseModel {
   type: 'stt' | 'tts';
   sampleRate?: number;
   languages?: string[];
+  /**
+   * Voice names this model can speak with, when it has any.
+   *
+   * Kokoro ships its voices as `voices/<name>.bin` packs inside the repo, so the
+   * names are read from disk. A model with no voice packs (MMS-TTS, Whisper) has
+   * none, and the Audio panel then hides the Voice control instead of offering an
+   * empty list.
+   */
+  voices?: string[];
 }
 
 export interface VideoModel extends BaseModel {

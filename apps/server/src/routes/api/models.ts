@@ -139,6 +139,13 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
     respond(res, ok, ok ? 200 : 409);
   });
 
+  // Delete the file (or audio repo directory) a finished job produced. Registered
+  // before `/downloads/:id` so the extra segment is never read as an id.
+  router.delete('/downloads/:id/file', (req: Request, res: Response) => {
+    const ok = modelDownloadManager.deleteJobOutput(req.params.id!);
+    respond(res, ok, ok ? 200 : 409);
+  });
+
   // Forget a finished job's record. List hygiene only — the file on disk is left
   // alone, so this is what the Downloads tab's "Clear completed" calls.
   router.delete('/downloads/:id', (req: Request, res: Response) => {

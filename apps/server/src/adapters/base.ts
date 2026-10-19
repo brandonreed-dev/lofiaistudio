@@ -121,7 +121,16 @@ export interface SttAdapter extends RuntimeAdapter {
 
 /** Text-to-speech. See {@link SttAdapter} for why the two are separate. */
 export interface TtsAdapter extends RuntimeAdapter {
-  synthesize(modelId: string, text: string, params: AudioParams): Promise<{ audioFile: string; duration: number }>;
+  synthesize(
+    modelId: string,
+    text: string,
+    params: AudioParams,
+  ): Promise<{
+    audioFile: string;
+    duration: number;
+    /** The voice actually used, when the engine has voices (Kokoro, SpeechT5). */
+    voice?: string;
+  }>;
 }
 
 // Video model adapter interface

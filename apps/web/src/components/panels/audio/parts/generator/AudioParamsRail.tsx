@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { Save, SlidersHorizontal, X } from 'lucide-react';
-import { RUNTIME_LABELS, defined, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
+import { RUNTIME_LABELS, KOKORO_MODEL_TYPE, defined, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/input';
 import { useProviders } from '@/lib/queries/providers';
@@ -68,6 +68,16 @@ export function AudioParamsRail({ onClose, onSaveTemplate }: AudioParamsRailProp
   const setSelectedModel = isStt ? setSelectedSttModel : setSelectedTtsModel;
   const provider = isStt ? sttProvider : ttsProvider;
   const setProvider = isStt ? setSttProvider : setTtsProvider;
+  const selectedEntry = kindModels.find((model) => model.id === selectedModel);
+  /**
+   * Voices the selected model can speak with.
+   *
+   * Only the models that ship voice packs have any (Kokoro's `voices/*.bin`), so
+   * the control is hidden rather than shown empty for MMS-TTS and Whisper.
+   */
+  const voices = selectedEntry?.voices ?? [];
+  /** Kokoro applies `speed` itself, so pitch survives (see `KOKORO_MODEL_TYPE`). */
+  const nativeSpeed = selectedEntry?.metadata?.family === KOKORO_MODEL_TYPE;
 
   // Fall back to the runtime that owns the selected model so sessions saved
   // before providers existed keep working.
@@ -222,6 +232,24 @@ export function AudioParamsRail({ onClose, onSaveTemplate }: AudioParamsRailProp
           </>
         ) : (
           <>
+            {voices.length > 0 && (
+              <Field
+                label="Voice"
+                hint={`${voices.length} voice pack${voices.length === 1 ? '' : 's'} shipped with this model.`}
+              >
+                <Select
+                  aria-label="Voice"
+                  value={params.voice ?? voices[0]}
+                  onChange={(e) => setParams({ voice: e.target.value })}
+                >
+                  {voices.map((voice) => (
+                    <option key={voice} value={voice}>
+                      {voice}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {!isUnsloth && (
               <>
                 <Field label={`Speed: ${(params.speed || 1.0).toFixed(1)}×`}>
@@ -254,7 +282,9 @@ export function AudioParamsRail({ onClose, onSaveTemplate }: AudioParamsRailProp
               <span className="text-[11px] text-[var(--text-3)]">
                 {isUnsloth
                   ? 'Unsloth TTS always returns WAV and manages pacing internally.'
-                  : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
+                  : nativeSpeed
+                    ? 'The built-in engine always renders a WAV file: this model applies speed itself, so pitch is preserved.'
+                    : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
               </span>
             ) : (
               <Field label="Output Format">

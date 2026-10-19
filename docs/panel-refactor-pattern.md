@@ -642,6 +642,13 @@ Four decisions worth remembering:
   shape. The live meter is real too: `useAudioRecorder` reads an `AnalyserNode` on
   the recording's own `MediaStream`, and `levelFromWaveform` is exported so the maths
   is testable without a microphone.
+- **The Voice control is new** (the mock has none): the *model* advertises its own
+  `voices/*.bin` packs, the rail offers them for the selected TTS model, and
+  `useAudioModels` keeps the chosen name valid for that model — so switching models
+  cannot send a voice the server would refuse, and a model with no packs clears the
+  value rather than passing a stale name as a speaker-embedding path. `docs/models.md`
+  documents the Kokoro path (why it is driven through the model class, why the style
+  row is per token count, and why its speed preserves pitch).
 - **One save dialog, one action surface.** The dialog moved from the Parameters rail
   to the panel root, so the rail's button, the Templates tab's "From current
   settings" and Ctrl/Cmd+S all open the same one — and Ctrl+S no longer has to force
@@ -1040,15 +1047,22 @@ or because the markup would not be accessible:
   navigates.
 - **"Clear completed" is a real endpoint** (`DELETE /api/models/downloads/:id`) that
   removes the rows and leaves the files, with a confirmation that says so; deleting
-  weights stays the per-row *Delete file*, offered only for a completed HuggingFace
-  job.
+  weights is the per-row delete, offered only for a completed HuggingFace job. That
+  button goes through `DELETE /api/models/downloads/:id/file`, because the target is
+  not always the file the job tracked — an **audio** download owns a repo
+  *directory*, so the server resolves it and the label reads "Delete model".
 - **History keeps its capabilities** where the mock had none to lose: pause/resume/
   cancel, the error text, and the *ollama* chip all survive the restyle, and the ETA is
   computed from the server's own `speedBps` rather than shown as a placeholder.
-- **Two bugs were fixed on the way**: `useAllModels` returns five modalities but the
-  panel merged only four (3D models never appeared), and `useDeleteLocalModel`
-  invalidated only the download list (any caller other than the panel left a model list
-  advertising deleted weights).
+- **Bugs found and fixed on the way**: `useAllModels` returns five modalities but the
+  panel merged only four (3D models never appeared); `useDeleteLocalModel` invalidated
+  only the download list (any caller other than the panel left a model list advertising
+  deleted weights); the audio classifier matched Kokoro by *name*, but the shipped
+  config only carries `model_type: style_text_to_speech_2`, so a correctly downloaded
+  Kokoro was invisible; a *config-only* audio directory was offered as a model it could
+  never load; a finished download never refreshed the model lists; and an audio
+  download's "Delete file" targeted a single config file instead of the repo directory.
+  `docs/models.md` documents the audio rules.
 
 ## Hotkey/Escape ownership
 

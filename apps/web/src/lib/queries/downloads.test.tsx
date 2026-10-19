@@ -7,6 +7,7 @@ import {
   applyDownloadEvent,
   downloadKeys,
   useDeleteDownloadJob,
+  useDeleteJobOutput,
   useDeleteLocalModel,
   useDownloads,
   usePauseDownload,
@@ -147,6 +148,33 @@ describe('useDeleteDownloadJob', () => {
   });
 });
 
+describe('useDeleteJobOutput', () => {
+  it('asks the server to delete what the job produced', async () => {
+    mockApi.mockResolvedValue(undefined);
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useDeleteJobOutput(), { wrapper: Wrapper });
+    result.current.mutate('job-1');
+
+    await waitFor(() => expect(mockApi).toHaveBeenCalled());
+    // The server resolves the target: an audio download owns a repo *directory*,
+    // so the client must not guess a file name.
+    expect(mockApi.mock.calls[0]).toEqual(['/api/models/downloads/job-1/file', { method: 'DELETE' }]);
+  });
+
+  it('refreshes both the job list and the model lists', async () => {
+    mockApi.mockResolvedValue(undefined);
+    const { client, Wrapper } = makeWrapper();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    const { result } = renderHook(() => useDeleteJobOutput(), { wrapper: Wrapper });
+    result.current.mutate('job-1');
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: modelKeys.all }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: downloadKeys.all });
+  });
+});
+
 describe('applyDownloadEvent', () => {
   it('prepends a job the cache has not seen', () => {
     sharedClient.setQueryData(downloadKeys.all, [job({ id: 'old' })]);
@@ -171,5 +199,41 @@ describe('applyDownloadEvent', () => {
     applyDownloadEvent(job({ id: 'first' }));
 
     expect(sharedClient.getQueryData(downloadKeys.all)).toEqual([job({ id: 'first' })]);
+  });
+
+  it('refreshes the model lists when a download finishes', () => {
+    sharedClient.setQueryData(downloadKeys.all, [job({ id: 'j', status: 'downloading' })]);
+    const invalidate = vi.spyOn(sharedClient, 'invalidateQueries');
+
+    applyDownloadEvent(job({ id: 'j', status: 'completed' }));
+
+    // Without this, a model that just landed on disk is missing from every picker
+    // until something else happens to refetch.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: modelKeys.all });
+    invalidate.mockRestore();
+  });
+
+  it('does not refetch for progress frames', () => {
+    const invalidate = vi.spyOn(sharedClient, 'invalidateQueries');
+    sharedClient.setQueryData(downloadKeys.all, [job({ id: 'j', status: 'downloading' })]);
+
+    applyDownloadEvent(job({ id: 'j', status: 'downloading', progress: 50 }));
+
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: modelKeys.all });
+    invalidate.mockRestore();
+  });
+
+  it('refreshes once for a completion, not again for a repeat of it', () => {
+    const invalidate = vi.spyOn(sharedClient, 'invalidateQueries');
+    sharedClient.setQueryData(downloadKeys.all, [job({ id: 'j', status: 'downloading' })]);
+
+    applyDownloadEvent(job({ id: 'j', status: 'completed' }));
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    // A frame that repeats the completion must not refetch the lists again.
+    applyDownloadEvent(job({ id: 'j', status: 'completed' }));
+    expect(invalidate).toHaveBeenCalledTimes(1);
+
+    invalidate.mockRestore();
   });
 });

@@ -99,6 +99,17 @@ export const CLOUD_PROVIDERS = {
   },
 } as const;
 
+/**
+ * Kokoro's `model_type`.
+ *
+ * The built-in audio engine has to treat this family specially on both sides:
+ * transformers.js's `text-to-audio` pipeline has no candidate class for it (so the
+ * adapter drives the model class directly), it ships its voices as
+ * `voices/<name>.bin` packs, and its speed is a model parameter — pitch is
+ * preserved — rather than the resampling every other TTS family gets.
+ */
+export const KOKORO_MODEL_TYPE = 'style_text_to_speech_2';
+
 export const RUNTIME_LABELS: Record<RuntimeType, string> = {
   'llama-cpp': 'Built-in (llama.cpp)',
   ollama: 'Ollama',

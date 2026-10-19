@@ -136,15 +136,31 @@ export function audioDataToBuffer(audioData: string): Buffer {
   return Buffer.from(payload, 'base64');
 }
 
+/** The config's `model_type` (the architecture family), when it declares one. */
+export function modelTypeOf(configJson: string): string | undefined {
+  try {
+    const config = JSON.parse(configJson) as Record<string, unknown>;
+    return typeof config.model_type === 'string' ? config.model_type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Infer whether a downloaded model directory is speech-to-text or text-to-speech.
  *
  * Families are the ones the installed transformers.js release can actually run
  * for each pipeline task: `automatic-speech-recognition` (whisper, moonshine,
  * wav2vec2, …) and `text-to-speech` (vits — the MMS-TTS family, speecht5,
- * supertonic — plus the audio-only musicgen). An unrecognised directory is
- * skipped by the adapter rather than offered in the Audio panel as a model that
+ * supertonic, plus Kokoro and the audio-only musicgen). An unrecognised directory
+ * is skipped by the adapter rather than offered in the Audio panel as a model that
  * cannot load.
+ *
+ * Kokoro is matched by its *config class*, not its name: the `onnx-community`
+ * repos ship a stripped config — `{"model_type": "style_text_to_speech_2"}` — and
+ * transformers.js names that architecture `StyleTextToSpeech2Model`, so there is
+ * no "kokoro" string anywhere in the file. Matching only the name is why a
+ * correctly downloaded Kokoro model used to be invisible in the panel.
  */
 export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined {
   try {
@@ -154,6 +170,7 @@ export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined 
     if (haystack.includes('whisper') || haystack.includes('moonshine') || haystack.includes('wav2vec')) return 'stt';
     if (
       haystack.includes('kokoro') ||
+      haystack.includes('style_text_to_speech_2') ||
       haystack.includes('vits') ||
       haystack.includes('speecht5') ||
       haystack.includes('supertonic') ||
