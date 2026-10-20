@@ -13,12 +13,16 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { bracketMatching, foldGutter, indentOnInput, indentUnit } from '@codemirror/language';
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
-import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { loadLanguage } from '@/lib/editor/languages';
 import { editorTheme } from '@/lib/editor/theme';
 
 export interface CodeEditorHandle {
   focus: () => void;
+  /** Open CodeMirror's own search panel (`Mod-f` inside the editor does the same). */
+  openSearch: () => void;
+  /** Put the caret on a 1-based line and scroll it into view (Problems, Outline). */
+  goToLine: (line: number) => void;
 }
 
 export interface CodeEditorProps {
@@ -30,22 +34,28 @@ export interface CodeEditorProps {
   path: string;
   /** Follows the app's `.dark` class. */
   isDark: boolean;
+  /** Editor font size in px; the toolbar steps it and the store persists it. */
+  fontSize: number;
   onChange: (value: string) => void;
-  onCursor: (line: number, column: number) => void;
+  onCursor: (line: number, column: number, selectionLength: number) => void;
   onSave: () => void;
 }
 
-type EditorCallbacks = Pick<CodeEditorProps, 'value' | 'path' | 'isDark' | 'onChange' | 'onCursor' | 'onSave'>;
+type EditorCallbacks = Pick<
+  CodeEditorProps,
+  'value' | 'path' | 'isDark' | 'fontSize' | 'onChange' | 'onCursor' | 'onSave'
+>;
 
 // Module-scoped compartments: a single editor instance swaps its state between
 // buffers, so theme/language reconfigure must target the same key every time.
 const themeCompartment = new Compartment();
 const languageCompartment = new Compartment();
 
-function cursorOf(state: EditorState): { line: number; column: number } {
+function cursorOf(state: EditorState): { line: number; column: number; selectionLength: number } {
   const head = state.selection.main.head;
   const line = state.doc.lineAt(head);
-  return { line: line.number, column: head - line.from + 1 };
+  const { from, to } = state.selection.main;
+  return { line: line.number, column: head - line.from + 1, selectionLength: to - from };
 }
 
 /**
@@ -68,6 +78,9 @@ function buildExtensions(getCallbacks: () => EditorCallbacks): Extension[] {
     highlightActiveLine(),
     highlightSelectionMatches(),
     indentUnit.of('  '),
+    // `search()` is what `searchKeymap`'s Mod-f opens; configuring it up front means
+    // the first Ctrl+F does not have to reconfigure the editor to install it.
+    search({ top: true }),
     keymap.of([
       {
         key: 'Mod-s',
@@ -84,14 +97,14 @@ function buildExtensions(getCallbacks: () => EditorCallbacks): Extension[] {
       ...searchKeymap,
       ...completionKeymap,
     ]),
-    themeCompartment.of(editorTheme(getCallbacks().isDark)),
+    themeCompartment.of(editorTheme(getCallbacks().isDark, { fontSize: getCallbacks().fontSize })),
     languageCompartment.of([]),
     EditorView.updateListener.of((update) => {
       const callbacks = getCallbacks();
       if (update.docChanged) callbacks.onChange(update.state.doc.toString());
       if (update.docChanged || update.selectionSet) {
-        const { line, column } = cursorOf(update.state);
-        callbacks.onCursor(line, column);
+        const { line, column, selectionLength } = cursorOf(update.state);
+        callbacks.onCursor(line, column, selectionLength);
       }
     }),
   ];
@@ -107,7 +120,7 @@ function buildExtensions(getCallbacks: () => EditorCallbacks): Extension[] {
  * without clobbering in-flight typing.
  */
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(props, ref) {
-  const { bufferKey, value, isDark } = props;
+  const { bufferKey, value, isDark, fontSize } = props;
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const statesRef = useRef(new Map<string, EditorState>());
@@ -122,7 +135,30 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   const getCallbacks = useCallback((): EditorCallbacks => ({ ...propsRef.current }), []);
 
-  useImperativeHandle(ref, () => ({ focus: () => viewRef.current?.focus() }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => viewRef.current?.focus(),
+      openSearch: () => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.focus();
+        openSearchPanel(view);
+      },
+      goToLine: (line: number) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const doc = view.state.doc;
+        const target = doc.line(Math.min(Math.max(1, Math.round(line)), doc.lines));
+        view.dispatch({
+          selection: { anchor: target.from, head: target.from },
+          effects: EditorView.scrollIntoView(target.from, { y: 'center' }),
+        });
+        view.focus();
+      },
+    }),
+    [],
+  );
 
   const loadLanguageFor = useCallback((view: EditorView, key: string) => {
     const requestId = ++requestRef.current;
@@ -147,8 +183,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     currentKeyRef.current = initialKey;
     lastEmittedRef.current = propsRef.current.value;
     loadLanguageFor(view, initialKey);
-    const { line, column } = cursorOf(state);
-    propsRef.current.onCursor(line, column);
+    const { line, column, selectionLength } = cursorOf(state);
+    propsRef.current.onCursor(line, column, selectionLength);
 
     return () => {
       view.destroy();
@@ -176,8 +212,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     currentKeyRef.current = bufferKey;
     lastEmittedRef.current = next.doc.toString();
     loadLanguageFor(view, bufferKey);
-    const { line, column } = cursorOf(next);
-    propsRef.current.onCursor(line, column);
+    const { line, column, selectionLength } = cursorOf(next);
+    propsRef.current.onCursor(line, column, selectionLength);
     view.focus();
   }, [bufferKey, getCallbacks, loadLanguageFor]);
 
@@ -192,8 +228,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   }, [value, bufferKey]);
 
   useEffect(() => {
-    viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(editorTheme(isDark)) });
-  }, [isDark]);
+    viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(editorTheme(isDark, { fontSize })) });
+  }, [isDark, fontSize]);
 
   return <div className="code-editor" data-testid="code-editor" ref={hostRef} />;
 });

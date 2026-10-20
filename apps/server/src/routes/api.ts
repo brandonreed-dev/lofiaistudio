@@ -69,8 +69,11 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // Accounts & auth routes (status / register / login / logout / me / password)
   router.use('/auth', createAuthRouter());
 
-  // Code editor workspace routes (self-contained module, own root resolution)
-  router.use('/code', createCodeRouter(outputsDir()));
+  // Code editor workspace routes (self-contained module, own root resolution).
+  // The workspace *is* the outputs directory, which the `/files/lofiaistudio`
+  // static mount below serves — that is what lets each entry carry a real
+  // `mediaUrl` for the panel's previews.
+  router.use('/code', createCodeRouter({ root: outputsDir() }));
 
   // Users, organizations and roles — admin-only when auth is enforced.
   const enforceAuth = settingsRepository.get<boolean>('auth.enabled') === true;

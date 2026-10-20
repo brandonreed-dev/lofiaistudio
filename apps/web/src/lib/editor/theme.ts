@@ -120,6 +120,14 @@ const lightHighlight = HighlightStyle.define([
 ]);
 
 /** Full editor theme (chrome + syntax colours) for the given mode. */
-export function editorTheme(isDark: boolean): Extension {
-  return [chrome, isDark ? darkChrome : [], syntaxHighlighting(isDark ? darkHighlight : lightHighlight)];
+export function editorTheme(isDark: boolean, options: { fontSize?: number } = {}): Extension {
+  const fontSize = options.fontSize ?? 13;
+  return [
+    // The chrome theme carries the base font size, so a caller that changes it has to
+    // go through the theme rather than a second, competing `EditorView.theme`.
+    chrome,
+    EditorView.theme({ '&': { fontSize: `${fontSize}px` } }),
+    isDark ? darkChrome : [],
+    syntaxHighlighting(isDark ? darkHighlight : lightHighlight),
+  ];
 }

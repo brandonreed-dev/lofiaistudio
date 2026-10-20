@@ -45,6 +45,8 @@ export const STORAGE_KEYS = {
   },
   code: {
     openPaths: 'localai-code-open-paths',
+    /** The Code panel's view state: expanded folders, right panel, Problems, font size. */
+    view: 'localai-code-view',
   },
   chat: {
     /** Selected provider per modality (e.g. `{ text: 'ollama' }`). */

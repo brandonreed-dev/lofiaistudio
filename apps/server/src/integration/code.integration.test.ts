@@ -20,7 +20,7 @@ describe('Code editor API integration (createCodeRouter)', () => {
 
     app = express();
     app.use(express.json());
-    app.use('/api/code', createCodeRouter(root));
+    app.use('/api/code', createCodeRouter({ root }));
   });
 
   afterAll(() => {

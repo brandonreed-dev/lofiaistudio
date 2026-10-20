@@ -4,31 +4,24 @@ import type { Node, Edge } from '@xyflow/react';
 /**
  * Pure helpers & mappings for the workflows panel.
  * Kept free of JSX / state so the module is trivially testable and reusable.
+ *
+ * The JSON-format rules (`detectFormat`, `isOrchestrationWorkflow`, the ComfyUI skill
+ * naming) now live in `@lofiaistudio/shared`, because the Code panel's "Import to
+ * Workflows" action needs the same answers and a `lib/services` module must not import
+ * a panel. They are re-exported here so existing call sites are unchanged.
  */
 
-export type ExternalFormat = 'comfyui' | 'n8n' | 'generic';
-
-export const EXT_FORMAT_LABEL: Record<ExternalFormat, string> = { comfyui: 'ComfyUI', n8n: 'n8n', generic: 'JSON' };
-
-export const DEFAULT_WORKFLOW_CATEGORY = 'General';
-
-export function detectFormat(data: unknown): ExternalFormat {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'generic';
-  const obj = data as Record<string, unknown>;
-  const keys = Object.keys(obj);
-  if (keys.length > 0 && keys.every((k) => /^\d+$/.test(k))) {
-    const sample = obj[keys[0] ?? ''];
-    if (sample && typeof sample === 'object' && 'class_type' in (sample as object)) return 'comfyui';
-  }
-  if ('nodes' in obj && Array.isArray(obj.nodes) && 'connections' in obj) return 'n8n';
-  return 'generic';
-}
-
-export function isOrchestrationWorkflow(data: unknown): data is Partial<WorkflowType> {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-  const obj = data as Record<string, unknown>;
-  return 'name' in obj && Array.isArray(obj.nodes) && Array.isArray(obj.edges);
-}
+export {
+  DEFAULT_WORKFLOW_CATEGORY,
+  EXT_FORMAT_LABEL,
+  comfySkillId,
+  comfySkillName,
+  detectFormat,
+  extractComfyClassTypes,
+  isOrchestrationWorkflow,
+  workflowCategory,
+} from '@lofiaistudio/shared';
+export type { ExternalFormat } from '@lofiaistudio/shared';
 
 export function generateId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -42,34 +35,6 @@ export function generateToken(): string {
   let result = '';
   for (let i = 0; i < 32; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
   return result;
-}
-
-export function workflowCategory(workflow: Partial<WorkflowType>): string {
-  return workflow.category?.trim() || DEFAULT_WORKFLOW_CATEGORY;
-}
-
-export function comfySkillName(classType: string): string {
-  return `comfyui.${classType}`;
-}
-
-export function comfySkillId(classType: string): string {
-  return `skill-comfyui-${
-    classType
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'node'
-  }`;
-}
-
-export function extractComfyClassTypes(data: Record<string, unknown>): string[] {
-  const types = new Set<string>();
-  for (const value of Object.values(data)) {
-    if (value && typeof value === 'object' && 'class_type' in value) {
-      const classType = String((value as { class_type?: unknown }).class_type ?? '').trim();
-      if (classType) types.add(classType);
-    }
-  }
-  return Array.from(types);
 }
 
 export function createFluxImageWorkflow(): Partial<WorkflowType> {

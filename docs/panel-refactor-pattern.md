@@ -4,7 +4,7 @@ How the panels under `apps/web/src/components/panels/` are structured. This is a
 worked recipe, not a spec — `refactor/06-conventions.md` is the authoritative
 convention list and `refactor/07-refactor-plan.md` tracks the migration.
 
-Applied across the panel set: Audio, Text, Image, Video, Model3D, Inbox, the
+Applied across the panel set: Audio, Text, Image, Video, Model3D, Code, Inbox, the
 entity-list panels (Agents, Skills, Users, Projects, Tasks, Models, Storage,
 Activity, Settings, Workflows) and the app shell (Layout, CommandPalette,
 QuickDrawer).
@@ -813,6 +813,7 @@ panels/model3d/
     useModel3DThumbnail.ts   # `toDataURL()` snapshot → the store
     useModel3DSaveToStorage.ts · useModel3DDownloads.ts · useModel3DHotkeys.ts · useReferenceImage.ts
   parts/
+
     Model3DHeader.tsx        # title + runtime pill + reconnect + SubTabs with counts
     generator/
       Model3DGeneratorTab.tsx    # orchestrator: viewport + strip + details + composer + rail
@@ -1063,6 +1064,94 @@ or because the markup would not be accessible:
   never load; a finished download never refreshed the model lists; and an audio
   download's "Delete file" targeted a single config file instead of the repo directory.
   `docs/models.md` documents the audio rules.
+
+## Worked example: the Code panel
+
+The Code panel was redesigned into the explorer + editor + right-column layout from
+`docs/LoFi AI Studio · Code redesign.html`. The pattern is unchanged:
+
+```
+panels/code/
+  CodePanel.tsx              # thin root: header, three columns, dialogs, hotkeys
+  types.ts                   # CodeRightTab, CodeViewMode, CodeDiagnostic, assistant message
+  codeTreeHelpers.ts         # pure: filterTree · replaceDirChildren · treeStats · isEditable
+  codeEditorHelpers.ts       # pure: jsonProblemAt · repairJsonProblem · diffLines · outlineFor · jsonTree
+  codePromptHelpers.ts       # pure: quick actions · context windowing · reply normalising
+  hooks/
+    useCodeWorkspace.ts      # tree load + restore the previously open buffers
+    useCodeBuffers.ts        # the ONE write surface: save / save all / close / delete
+    useCodeDiagnostics.ts    # derived problems for the active buffer
+    useCodeAssistant.ts      # the local-model conversation, and applying its answer
+    useCodeHotkeys.ts        # Ctrl+P · Ctrl+S · Ctrl+F · Esc
+  parts/
+    CodeHeader.tsx
+    explorer/  CodeExplorer · CodeTree · CodeTreeRow · codeIcons
+    editor/    CodeTabs · CodeToolbar · CodeSurface · CodeDiffView · CodePreview
+               CodeStatusBar · CodeProblemsPanel · CodeQuickOpen
+    aside/     CodeRightPanel · CodeAssistantPanel · CodeOutlinePanel · CodeTreePanel
+```
+
+Five decisions worth remembering:
+
+- **The workspace is one tree, and it is server-capped.** `GET /api/code/tree` returns the
+  whole workspace in one request — the explorer renders the full tree and Quick open can
+  find a file the user never expanded — with a depth/entry cap and a `truncated` flag the
+  panel surfaces. A single folder can still be re-read on its own
+  (`refreshDir` → `replaceDirChildren`), which is what makes a create/delete/rename cheap
+  and leaves every other expanded folder untouched (the splice preserves referential
+  identity for subtrees it did not change).
+- **`mediaUrl` comes from the server, never from a guess.** The workspace *is* the static
+  outputs mount, so every entry can carry a URL — but only when the server can actually
+  serve it. That is what lets the panel show a real image or player, and say "not served by
+  the workspace media mount" instead of rendering a broken one. The file's `category` comes
+  from the same classifier the Storage panel uses, moved to
+  `services/outputMimeTypes.getFileCategory` when Code became its second consumer.
+- **The editor was kept, not rebuilt.** The design's textarea + highlight overlay would have
+  re-implemented a gutter, active-line marking, bracket closing, auto-indent, undo and
+  search — all of which CodeMirror already does, with the search panel already themed in
+  `lib/editor/theme.ts`. Find is that panel; the mock's bespoke find bar is not rebuilt.
+  Font size is a real, persisted theme option.
+- **Nothing pretends to be more capable than it is.** Problems is JSON-only and says so for
+  every other language; the diff refuses a file over its cap instead of showing a coarse
+  approximation; `▶ Run` and its Output tab are absent because executing workspace JS needs
+  a sandbox this build does not have; the assistant is one-shot rather than streamed; and a
+  preview buffer is never fetched, because the route would refuse it.
+- **One write surface, one importer.** `useCodeBuffers` is called once by the root, so the
+  toolbar, the tab strip and the explorer share the save/close/delete paths (including the
+  confirm before closing a modified buffer, which used to discard silently). Import to
+  Workflows calls `lib/services/workflowImport`, which is the *same* function the Workflows
+  panel's own Import button runs — the panel-to-panel handoff is a store request
+  (`workflowsStore.requestImport`), like the Inbox's `requestOpenMessage`.
+
+### Verification pass: the Code redesign
+
+Checked against the mock element by element. It matches, with these deliberate deviations —
+each because the mock asserts something the data does not support, or because the markup
+would not be accessible:
+
+- **No `▶ Run` and no Output tab** (see `docs/code.md`). The design's Output panel had
+  nothing else to show.
+- **Find is CodeMirror's panel**, not the mock's `.fd` bar: it already does find, replace,
+  regex and whole-word, and `Mod-f` inside the editor works today.
+- **The line diff refuses files over 1500 lines** and says so, rather than the mock's
+  unbounded LCS over a textarea.
+- **"Use as reference in Image" is "Open in Image"**, because that is what the existing
+  cross-panel contract does — it registers the image in the Image panel's history and opens
+  it. The mock's label promised something the route does not implement.
+- **Audio has no "Open in …" deep link** (no router-state contract exists for that panel),
+  so it previews inline.
+- **The tree's per-row controls are in the DOM and hidden with `group-hover` /
+  `focus-visible`**, not unmounted on hover: a hover-only control is unreachable by
+  keyboard.
+- **The explorer's counts and the truncation note are real** — the mock's header shows
+  nothing, and a capped listing that stayed silent would look like an empty folder.
+- **"New file" is an inline field**, in the folder you asked from, rather than the mock's
+  centred modal: it can validate the name before the field closes.
+- **The assistant's reply is applied through the store** (`Replace the file` / `Add as
+  header`) rather than the mock's `insertText` at the caret — the editor already reconciles
+  content replaced outside it, and the two modes are the ones that cannot silently mangle a
+  file. The deterministic trailing-comma repair is offered from the Problems panel instead
+  of a model round trip.
 
 ## Hotkey/Escape ownership
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODEL_3D_EXTENSIONS, isModel3DExtension, modelContentTypeFor } from './outputMimeTypes.js';
+import { MODEL_3D_EXTENSIONS, getFileCategory, isModel3DExtension, modelContentTypeFor } from './outputMimeTypes.js';
 
 /**
  * This table is the contract shared by the Storage panel's file filter, the
@@ -49,5 +49,44 @@ describe('3D output MIME types', () => {
     expect(modelContentTypeFor('rig.fbx')).toBeNull();
     expect(modelContentTypeFor('splat.splat')).toBeNull();
     expect(modelContentTypeFor('image.png')).toBeNull();
+  });
+});
+
+/**
+ * `getFileCategory` drives the Storage panel's filter chips and preview branch *and*
+ * the Code panel's decision between an editor and a media preview. It used to live in
+ * `routes/api/storage.ts`; it moved here when the Code panel became its second
+ * consumer, because two copies of "is `.glb` a mesh" is exactly the drift this table
+ * exists to prevent.
+ */
+describe('file categories', () => {
+  it('routes mesh formats to the model3d category', () => {
+    for (const ext of ['.glb', '.gltf', '.obj', '.ply', '.stl', '.fbx', '.usdz', '.splat']) {
+      expect(getFileCategory(ext)).toBe('model3d');
+    }
+  });
+
+  it('classifies 3D assets case-insensitively', () => {
+    expect(getFileCategory('.GLB')).toBe('model3d');
+  });
+
+  it('keeps the pre-existing categories intact', () => {
+    expect(getFileCategory('.png')).toBe('image');
+    expect(getFileCategory('.mp4')).toBe('video');
+    expect(getFileCategory('.wav')).toBe('audio');
+    expect(getFileCategory('.json')).toBe('json');
+    expect(getFileCategory('.md')).toBe('text');
+  });
+
+  it('reads source files as text, so the Code panel can open them in the editor', () => {
+    // The panel branches on this: `other` would make a .ts file unopenable.
+    for (const ext of ['.ts', '.tsx', '.js', '.jsx', '.py', '.css', '.html', '.sh']) {
+      expect(getFileCategory(ext)).toBe('text');
+    }
+  });
+
+  it('falls back to other for unrecognised extensions', () => {
+    expect(getFileCategory('.bin')).toBe('other');
+    expect(getFileCategory('')).toBe('other');
   });
 });

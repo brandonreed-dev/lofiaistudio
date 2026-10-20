@@ -73,6 +73,10 @@ installMsw(
   http.get('/api/skills', () => apiOk([])),
   http.get('/api/agents', () => apiOk([])),
   http.get('/api/workflow-runs', () => apiOk(RUNS)),
+  // The import path writes a workflow; without this handler the request would be an
+  // unhandled error and the "imported" assertion below would pass for the wrong reason.
+  http.post('/api/workflows', async ({ request }) => apiOk({ id: 'wf-imported', ...(await request.json()) })),
+  http.post('/api/skills', async ({ request }) => apiOk({ id: 'skill-imported', ...(await request.json()) })),
 );
 
 function renderPanel() {
@@ -87,6 +91,32 @@ beforeEach(() => {
   localStorage.clear();
   useWorkflowsStore.setState({ tab: 'editor', selectedWorkflowId: null, categoryFilter: 'All categories' });
   useOrchestrationStore.setState({ drawerKind: null, drawerEntityId: null, toasts: [] });
+});
+
+describe('WorkflowsPanel — a workflow handed over by the Code panel', () => {
+  it('imports the pending JSON, selects it and clears the request', async () => {
+    renderPanel();
+
+    useWorkflowsStore.getState().requestImport({
+      name: 'workflow-512.json',
+      text: JSON.stringify({ name: 'From the Code panel', nodes: [], edges: [] }),
+    });
+
+    await waitFor(() => expect(useWorkflowsStore.getState().pendingImport).toBeNull());
+    // The panel lands on the editor, which is where an imported workflow can be seen —
+    // and the toast proves the import ran, rather than being reported as a failure.
+    expect(useWorkflowsStore.getState().tab).toBe('editor');
+    expect(useOrchestrationStore.getState().toasts.at(-1)?.message).toBe('Imported workflow: From the Code panel');
+  });
+
+  it('reports a payload it cannot use instead of failing silently', async () => {
+    renderPanel();
+
+    useWorkflowsStore.getState().requestImport({ name: 'notes.json', text: 'not json at all' });
+
+    await waitFor(() => expect(useWorkflowsStore.getState().pendingImport).toBeNull());
+    expect(useOrchestrationStore.getState().toasts.at(-1)?.message).toContain('Could not parse notes.json');
+  });
 });
 
 describe('WorkflowsPanel', () => {

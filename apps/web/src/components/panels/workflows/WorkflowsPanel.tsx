@@ -1,23 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCollection, useWorkflowRuns, runWorkflow, createEntity, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { useWorkflowsStore } from '@/stores/workflowsStore';
-import type { Workflow as WorkflowType, Skill, WorkflowNode, WorkflowEdge } from '@lofiaistudio/shared';
-import { convertComfyUI, convertN8N } from '@lofiaistudio/shared';
+import { useWorkflowsStore, type PendingWorkflowImport } from '@/stores/workflowsStore';
+import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { Node, Edge } from '@xyflow/react';
 import { triggerDownload } from '@/components/ui/dialog';
-import {
-  detectFormat,
-  isOrchestrationWorkflow,
-  workflowCategory,
-  comfySkillName,
-  comfySkillId,
-  extractComfyClassTypes,
-  createFluxImageWorkflow,
-  flowToWorkflow,
-  EXT_FORMAT_LABEL,
-} from './workflowHelpers';
+import { importOutcomeMessage, importWorkflowJson } from '@/lib/services/workflowImport';
+import { createFluxImageWorkflow, flowToWorkflow, workflowCategory } from './workflowHelpers';
 import { lastRunByWorkflow } from './workflowEditorHelpers';
 import { RunListWithPolling } from './WorkflowRunsView';
 import { TriggersView } from './TriggersView';
@@ -49,17 +39,7 @@ export function WorkflowsPanel() {
 
   const { data: workflows = [] } = useCollection('workflows');
   const { data: workflowRuns = [] } = useWorkflowRuns();
-  const { data: skills = [] } = useCollection('skills');
   const fileRef = useRef<HTMLInputElement>(null);
-  const comfySkillCacheRef = useRef<Map<string, string>>(new Map());
-
-  useEffect(() => {
-    for (const skill of skills) {
-      if (skill.category === 'ComfyUI') {
-        comfySkillCacheRef.current.set(skill.name, skill.id);
-      }
-    }
-  }, [skills]);
 
   const selected = workflows.find((workflow) => workflow.id === selectedWorkflowId) ?? workflows[0] ?? null;
   const latestRuns = useMemo(() => lastRunByWorkflow(workflowRuns), [workflowRuns]);
@@ -113,53 +93,16 @@ export function WorkflowsPanel() {
     [pushToast],
   );
 
-  // Import JSON: orchestration format → store, external format → convert + store
-  const ensureComfySkills = useCallback(
-    async (classTypes: string[]) => {
-      const skillIdsByName = new Map(skills.map((skill) => [skill.name, skill.id]));
-      for (const [name, id] of comfySkillCacheRef.current.entries()) {
-        if (!skillIdsByName.has(name)) skillIdsByName.set(name, id);
-      }
-      const skillIdsByClass = new Map<string, string>();
-
-      for (const classType of classTypes) {
-        const name = comfySkillName(classType);
-        const existingId = skillIdsByName.get(name);
-        if (existingId) {
-          skillIdsByClass.set(classType, existingId);
-          continue;
-        }
-        try {
-          const created = await createEntity('skills', {
-            id: comfySkillId(classType),
-            name,
-            category: 'ComfyUI',
-            description: `Imported ComfyUI node class: ${classType}`,
-            usedBy: 0,
-            runs7d: 0,
-            avgLatency: '-',
-            cost: 'Free',
-            enabled: true,
-            executionType: 'internal',
-            runInputDefaults: {},
-            configSchema: {
-              type: 'object',
-              properties: {
-                input: { type: 'object', description: 'ComfyUI node input values captured during import.' },
-              },
-            },
-          } as Partial<Skill>);
-          skillIdsByClass.set(classType, created.id);
-          skillIdsByName.set(name, created.id);
-          comfySkillCacheRef.current.set(name, created.id);
-        } catch {
-          pushToast(`Failed to create ComfyUI skill: ${name}`);
-        }
-      }
-
-      return skillIdsByClass;
+  // Import JSON: orchestration format → store, external format → convert + store.
+  // The conversion itself lives in `lib/services/workflowImport` so the Code panel's
+  // "Import to Workflows" action runs the identical path.
+  const importText = useCallback(
+    async (text: string, name: string) => {
+      const outcome = await importWorkflowJson(text, name);
+      pushToast(importOutcomeMessage(outcome));
+      if (outcome.kind !== 'failed') setTab('editor');
     },
-    [pushToast, skills],
+    [pushToast, setTab],
   );
 
   const importFiles = useCallback(
@@ -168,74 +111,27 @@ export function WorkflowsPanel() {
       for (const file of Array.from(files)) {
         const text = await file.text().catch(() => null);
         if (!text) continue;
-        let data: unknown;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          pushToast(`Could not parse ${file.name}`);
-          continue;
-        }
-
-        if (isOrchestrationWorkflow(data)) {
-          const { id: _id, createdAt: _c, updatedAt: _u, ...payload } = data as WorkflowType;
-          await createEntity('workflows', { ...payload, category: workflowCategory(payload) }).catch(() =>
-            pushToast(`Failed to import ${file.name}`),
-          );
-          pushToast(`Imported workflow: ${payload.name ?? file.name}`);
-        } else {
-          const format = detectFormat(data);
-          // Try to convert ComfyUI and n8n to native workflow format
-          let converted: { nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null = null;
-          const nativeName = file.name.replace(/\.json$/i, '');
-
-          if (format === 'comfyui') {
-            converted = convertComfyUI(data as Record<string, unknown>, nativeName);
-            if (converted && converted.nodes.length > 0) {
-              const skillIdsByClass = await ensureComfySkills(extractComfyClassTypes(data as Record<string, unknown>));
-              converted = {
-                ...converted,
-                nodes: converted.nodes.map((node) => {
-                  const classType =
-                    typeof node.config.originalClassType === 'string' ? node.config.originalClassType : '';
-                  const skillId = classType ? skillIdsByClass.get(classType) : undefined;
-                  if (node.type !== 'skill' || !skillId) return node;
-                  return {
-                    ...node,
-                    config: {
-                      ...node.config,
-                      skillId,
-                      input: node.config.originalInputs ?? {},
-                    },
-                  };
-                }),
-              };
-            }
-          } else if (format === 'n8n') {
-            converted = convertN8N(data as Record<string, unknown>, nativeName);
-          }
-
-          if (converted && converted.nodes.length > 0) {
-            // Save as native workflow so it can be edited in the graph editor
-            await createEntity('workflows', {
-              name: nativeName,
-              description: `Converted from ${EXT_FORMAT_LABEL[format]}`,
-              project: format === 'comfyui' ? 'ComfyUI' : '',
-              category: format === 'comfyui' ? 'ComfyUI' : 'Imported',
-              enabled: true,
-              nodes: converted.nodes,
-              edges: converted.edges,
-            }).catch(() => pushToast(`Failed to convert ${file.name}`));
-            pushToast(`Converted ${EXT_FORMAT_LABEL[format]} → editable workflow: ${nativeName}`);
-          } else {
-            pushToast(`Failed to convert ${file.name}; read-only JSON imports are discarded`);
-          }
-
-          setTab('editor');
-        }
+        await importText(text, file.name);
       }
     },
-    [ensureComfySkills, pushToast, setTab],
+    [importText],
   );
+
+  /**
+   * Consume a workflow JSON handed over by the Code panel.
+   *
+   * Guarded by a ref rather than by clearing the store first, because `importText` is
+   * async: clearing on entry would let a re-render start a second import of the same
+   * file while the first is still in flight.
+   */
+  const handledImportRef = useRef<PendingWorkflowImport | null>(null);
+  const pendingImport = useWorkflowsStore((state) => state.pendingImport);
+  const consumeImport = useWorkflowsStore((state) => state.consumeImport);
+  useEffect(() => {
+    if (!pendingImport || handledImportRef.current === pendingImport) return;
+    handledImportRef.current = pendingImport;
+    void importText(pendingImport.text, pendingImport.name).finally(consumeImport);
+  }, [pendingImport, importText, consumeImport]);
 
   const installMarketplaceWorkflow = useCallback(
     async (id: string) => {

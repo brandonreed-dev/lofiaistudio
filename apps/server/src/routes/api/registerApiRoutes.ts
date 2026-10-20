@@ -41,7 +41,6 @@ export function registerApiRoutes(
   context: ApiRouterContext,
   options?: {
     loadShared?: () => Promise<any>;
-    codeWorkspaceRoot?: string;
   },
 ): void {
   const { router, adapterRegistry, cloudAdapterRegistry, runWorkflow } = context;

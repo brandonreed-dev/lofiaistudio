@@ -2,11 +2,11 @@ import { Router } from 'express';
 import { join, relative, extname, resolve, basename } from 'path';
 import { readdirSync, statSync, readFileSync, existsSync, unlinkSync, mkdirSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
-import type { ApiResponse } from '@lofiaistudio/shared';
+import type { ApiResponse, FileCategory } from '@lofiaistudio/shared';
 import multer from 'multer';
 import { resolveComfyUIOutputDir } from '../../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../../services/unslothPaths.js';
-import { isModel3DExtension } from '../../services/outputMimeTypes.js';
+import { getFileCategory } from '../../services/outputMimeTypes.js';
 import { createApiRouteHelpers } from './context.js';
 
 export interface StorageFileInfo {
@@ -17,7 +17,7 @@ export interface StorageFileInfo {
   modifiedAt: string;
   type: 'file' | 'directory';
   extension: string;
-  mimeCategory: 'image' | 'video' | 'audio' | 'model3d' | 'json' | 'text' | 'other';
+  mimeCategory: FileCategory;
 }
 
 // Known output directories to scan — Windows paths are tried first for this user's setup
@@ -41,27 +41,6 @@ const SOURCE_LABELS: Record<string, string> = {
   unsloth: 'Unsloth Outputs',
 };
 
-/** Classifies a file extension into the categories the Storage panel filters by. */
-export function getMimeCategory(ext: string): StorageFileInfo['mimeCategory'] {
-  const imageExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'];
-  const videoExts = ['.mp4', '.webm', '.avi', '.mov', '.mkv'];
-  const audioExts = ['.mp3', '.wav', '.ogg', '.flac', '.aac', '.m4a'];
-  const jsonExts = ['.json'];
-  const textExts = ['.txt', '.md', '.csv', '.log', '.yaml', '.yml', '.toml', '.ini'];
-
-  const lower = ext.toLowerCase();
-  if (imageExts.includes(lower)) return 'image';
-  if (videoExts.includes(lower)) return 'video';
-  if (audioExts.includes(lower)) return 'audio';
-  // 3D assets — glb/gltf preview in the panel, the rest offer download.
-  // Extension membership comes from the shared table so the Storage panel,
-  // the static MIME types, and the 3D output archiver never drift apart.
-  if (isModel3DExtension(lower)) return 'model3d';
-  if (jsonExts.includes(lower)) return 'json';
-  if (textExts.includes(lower)) return 'text';
-  return 'other';
-}
-
 function scanDirectory(dirPath: string, basePath: string): StorageFileInfo[] {
   try {
     if (!existsSync(dirPath)) return [];
@@ -81,7 +60,7 @@ function scanDirectory(dirPath: string, basePath: string): StorageFileInfo[] {
           modifiedAt: stat.mtime.toISOString(),
           type: stat.isDirectory() ? 'directory' : 'file',
           extension: ext,
-          mimeCategory: stat.isDirectory() ? 'other' : getMimeCategory(ext),
+          mimeCategory: stat.isDirectory() ? 'other' : getFileCategory(ext),
         });
       } catch {
         // Skip entries we can't stat

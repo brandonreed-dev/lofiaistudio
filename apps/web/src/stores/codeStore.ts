@@ -1,26 +1,51 @@
 import { create } from 'zustand';
+import { defined } from '@lofiaistudio/shared';
+import type { CodeTreeEntry, FileCategory } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
+import { STORAGE_KEYS } from './shared';
+import { findEntry, parentDir, replaceDirChildren } from '@/components/panels/code/codeTreeHelpers';
+import type { CodeAssistantMessage, CodeRightTab } from '@/components/panels/code/types';
 
-export interface CodeFileNode {
-  name: string;
-  path: string;
-  type: 'dir' | 'file';
-  size?: number;
-  modifiedAt?: string;
-}
+/**
+ * The Code panel's domain state.
+ *
+ * The workspace is one nested tree (`GET /api/code/tree`, server-capped) rather than
+ * the single directory the panel used to list, because the explorer renders the whole
+ * workspace and Quick open has to search all of it. A single folder can still be
+ * re-read on its own (`refreshDir`) after a create, delete or rename — that is the
+ * cheap request, and it leaves every other expanded folder untouched.
+ */
 
+/** A workspace entry — the shared route contract, so the two cannot drift. */
+export type CodeFileNode = CodeTreeEntry;
+
+/**
+ * An open tab.
+ *
+ * A buffer is either **textual** (fetched into `content`) or a **preview** (an image,
+ * a clip, a mesh): the preview case has no content to edit, which is why `category`
+ * and `mediaUrl` travel with it — the surface renders from them, and the route would
+ * refuse to serve the bytes as text anyway.
+ */
 export interface CodeBuffer {
   id: string;
   name: string;
   path: string;
+  category: FileCategory;
   content: string;
   savedContent: string;
   modified: boolean;
+  mediaUrl?: string;
+  size?: number;
 }
 
-const OPEN_PATHS_KEY = 'localai-code-open-paths';
+const OPEN_PATHS_KEY = STORAGE_KEYS.code.openPaths;
+
 const basename = (path: string) => path.split('/').pop() || path;
+
+/** A file the panel opens in the editor rather than previewing. */
+const isTextual = (category: FileCategory) => category === 'text' || category === 'json';
 
 export function getOpenBufferPaths(): string[] {
   return readJsonStorage<string[]>(OPEN_PATHS_KEY, []);
@@ -33,18 +58,60 @@ function persistOpenPaths(buffers: CodeBuffer[]) {
   );
 }
 
+/** The slice of the panel's view state that survives a reload. */
+interface PersistedView {
+  expanded: string[];
+  rightPanel: CodeRightTab | null;
+  problemsOpen: boolean;
+  fontSize: number;
+}
+
+export const DEFAULT_FONT_SIZE = 13;
+export const MIN_FONT_SIZE = 11;
+export const MAX_FONT_SIZE = 20;
+
+function readPersistedView(): PersistedView {
+  const stored = readJsonStorage<Partial<PersistedView>>(STORAGE_KEYS.code.view, {});
+  return {
+    expanded: Array.isArray(stored.expanded) ? stored.expanded.filter((p) => typeof p === 'string') : [],
+    rightPanel:
+      stored.rightPanel === 'assistant' || stored.rightPanel === 'outline' || stored.rightPanel === 'tree'
+        ? stored.rightPanel
+        : 'assistant',
+    problemsOpen: stored.problemsOpen === true,
+    fontSize: clampFontSize(stored.fontSize),
+  };
+}
+
+/** Keeps a font size inside the range the toolbar can step through. */
+export function clampFontSize(size: unknown): number {
+  const value = typeof size === 'number' && Number.isFinite(size) ? Math.round(size) : DEFAULT_FONT_SIZE;
+  return Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, value));
+}
+
 export interface CodeStore {
   connected: boolean;
   root: string | null;
-  cwd: string;
-  entries: CodeFileNode[];
+  tree: CodeFileNode[];
+  /** True when the server's walk hit a cap — surfaced, never hidden. */
+  treeTruncated: boolean;
+  /** Directory paths the explorer has open. */
+  expanded: string[];
   buffers: CodeBuffer[];
   activeBufferId: string | null;
-  cursor: { line: number; column: number };
+  cursor: { line: number; column: number; selectionLength: number };
+  rightPanel: CodeRightTab | null;
+  problemsOpen: boolean;
+  fontSize: number;
+  assistantMessages: CodeAssistantMessage[];
   lastError: string | null;
 
-  loadWorkspace: (subdir?: string) => Promise<void>;
-  setWorkspace: (dir: string) => Promise<void>;
+  loadWorkspace: () => Promise<void>;
+  /** Re-read one directory (after a create, delete or rename). */
+  refreshDir: (dir: string) => Promise<void>;
+  toggleDir: (path: string) => void;
+  expandDirs: (paths: string[]) => void;
+
   openFile: (path: string) => Promise<void>;
   newFile: (path: string) => Promise<void>;
   updateBuffer: (id: string, content: string) => void;
@@ -54,39 +121,87 @@ export interface CodeStore {
   deleteFile: (path: string) => Promise<void>;
   renameFile: (oldPath: string, newPath: string) => Promise<void>;
   setActiveBuffer: (id: string | null) => void;
-  setCursor: (cursor: { line: number; column: number }) => void;
+  setCursor: (cursor: { line: number; column: number; selectionLength: number }) => void;
   setLastError: (error: string | null) => void;
+
+  setRightPanel: (tab: CodeRightTab | null) => void;
+  setProblemsOpen: (open: boolean) => void;
+  /** True while the editor area shows the diff against the saved copy. */
+  showDiff: boolean;
+  setShowDiff: (show: boolean) => void;
+  setFontSize: (size: number) => void;
+  pushAssistantMessage: (message: CodeAssistantMessage) => void;
+  clearAssistantMessages: () => void;
+}
+
+const view = readPersistedView();
+
+function persistView(state: CodeStore) {
+  writeJsonStorage(STORAGE_KEYS.code.view, {
+    expanded: state.expanded,
+    rightPanel: state.rightPanel,
+    problemsOpen: state.problemsOpen,
+    fontSize: state.fontSize,
+  } satisfies PersistedView);
 }
 
 export const useCodeStore = create<CodeStore>((set, get) => ({
   connected: false,
   root: null,
-  cwd: '',
-  entries: [],
+  tree: [],
+  treeTruncated: false,
+  expanded: view.expanded,
   buffers: [],
   activeBufferId: null,
-  cursor: { line: 1, column: 1 },
+  cursor: { line: 1, column: 1, selectionLength: 0 },
+  rightPanel: view.rightPanel,
+  problemsOpen: view.problemsOpen,
+  showDiff: false,
+  fontSize: view.fontSize,
+  assistantMessages: [],
   lastError: null,
 
-  loadWorkspace: async (subdir) => {
+  loadWorkspace: async () => {
     try {
-      const { root } = await api<{ root: string }>('/api/code/root');
-      const cwd = subdir ?? '';
-      const entries = await api<CodeFileNode[]>(`/api/code/files?path=${encodeURIComponent(cwd)}`);
-      set({ connected: true, root, cwd, entries, lastError: null });
+      const body = await api<{ root: string; entries: CodeFileNode[]; truncated: boolean }>('/api/code/tree');
+      set({
+        connected: true,
+        root: body.root,
+        tree: body.entries,
+        treeTruncated: body.truncated === true,
+        lastError: null,
+      });
     } catch (err) {
       set({ connected: false, lastError: err instanceof Error ? err.message : 'Failed to connect to workspace' });
     }
   },
 
-  setWorkspace: async (dir) => {
+  refreshDir: async (dir) => {
     try {
-      const entries = await api<CodeFileNode[]>(`/api/code/files?path=${encodeURIComponent(dir)}`);
-      set({ cwd: dir, entries, connected: true, lastError: null });
+      const children = await api<CodeFileNode[]>(`/api/code/files?path=${encodeURIComponent(dir)}`);
+      set((state) => ({ tree: replaceDirChildren(state.tree, dir, children), lastError: null }));
     } catch (err) {
-      set({ lastError: err instanceof Error ? err.message : 'Failed to load folder' });
+      set({ lastError: err instanceof Error ? err.message : 'Failed to refresh folder' });
     }
   },
+
+  toggleDir: (path) =>
+    set((state) => {
+      const expanded = state.expanded.includes(path)
+        ? state.expanded.filter((entry) => entry !== path)
+        : [...state.expanded, path];
+      const next = { ...state, expanded };
+      persistView(next);
+      return { expanded };
+    }),
+
+  expandDirs: (paths) =>
+    set((state) => {
+      const expanded = Array.from(new Set([...state.expanded, ...paths]));
+      const next = { ...state, expanded };
+      persistView(next);
+      return { expanded };
+    }),
 
   openFile: async (path) => {
     const existing = get().buffers.find((b) => b.path === path);
@@ -94,18 +209,50 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
       set({ activeBufferId: existing.id });
       return;
     }
+    const entry = findEntry(get().tree, path);
+    if (entry?.type === 'dir') return;
+
+    // A non-textual file is never fetched: the route refuses to serve its bytes as
+    // text, and the surface renders a preview from the entry's own `mediaUrl`.
+    if (entry && !isTextual(entry.category)) {
+      const buffer: CodeBuffer = {
+        id: crypto.randomUUID(),
+        name: entry.name,
+        path,
+        category: entry.category,
+        content: '',
+        savedContent: '',
+        modified: false,
+        ...defined('mediaUrl', entry.mediaUrl),
+        ...defined('size', entry.size),
+      };
+      const buffers = [...get().buffers, buffer];
+      set({ buffers, activeBufferId: buffer.id });
+      persistOpenPaths(buffers);
+      return;
+    }
+
     try {
-      const data = await api<{ name: string; content: string }>(`/api/code/file?path=${encodeURIComponent(path)}`);
+      const data = await api<{
+        name: string;
+        content: string;
+        category?: FileCategory;
+        mediaUrl?: string;
+        size?: number;
+      }>(`/api/code/file?path=${encodeURIComponent(path)}`);
       const buffer: CodeBuffer = {
         id: crypto.randomUUID(),
         name: data.name || basename(path),
         path,
+        category: data.category ?? entry?.category ?? 'text',
         content: data.content,
         savedContent: data.content,
         modified: false,
+        ...defined('mediaUrl', data.mediaUrl ?? entry?.mediaUrl),
+        ...defined('size', data.size ?? entry?.size),
       };
       const buffers = [...get().buffers, buffer];
-      set({ buffers, activeBufferId: buffer.id });
+      set({ buffers, activeBufferId: buffer.id, lastError: null });
       persistOpenPaths(buffers);
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to open file' });
@@ -118,8 +265,8 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         method: 'POST',
         body: JSON.stringify({ path, content: '' }),
       });
+      await get().refreshDir(parentDir(path));
       await get().openFile(path);
-      await get().setWorkspace(get().cwd);
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to create file' });
     }
@@ -183,7 +330,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         activeBufferId: buffers.some((b) => b.id === prevActive) ? prevActive : (buffers[0]?.id ?? null),
       });
       persistOpenPaths(buffers);
-      await get().setWorkspace(get().cwd);
+      await get().refreshDir(parentDir(path));
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to delete file' });
     }
@@ -200,13 +347,38 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
       );
       set({ buffers });
       persistOpenPaths(buffers);
-      await get().setWorkspace(get().cwd);
+      // Both ends can move the tree, and only the folder that changed is re-read.
+      await get().refreshDir(parentDir(oldPath));
+      if (parentDir(newPath) !== parentDir(oldPath)) await get().refreshDir(parentDir(newPath));
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to rename file' });
     }
   },
 
-  setActiveBuffer: (id) => set({ activeBufferId: id }),
+  setActiveBuffer: (id) => set({ activeBufferId: id, showDiff: false }),
+  setShowDiff: (showDiff) => set({ showDiff }),
   setCursor: (cursor) => set({ cursor }),
   setLastError: (lastError) => set({ lastError }),
+
+  setRightPanel: (rightPanel) =>
+    set((state) => {
+      persistView({ ...state, rightPanel });
+      return { rightPanel };
+    }),
+
+  setProblemsOpen: (problemsOpen) =>
+    set((state) => {
+      persistView({ ...state, problemsOpen });
+      return { problemsOpen };
+    }),
+
+  setFontSize: (size) =>
+    set((state) => {
+      const fontSize = clampFontSize(size);
+      persistView({ ...state, fontSize });
+      return { fontSize };
+    }),
+
+  pushAssistantMessage: (message) => set((state) => ({ assistantMessages: [...state.assistantMessages, message] })),
+  clearAssistantMessages: () => set({ assistantMessages: [] }),
 }));

@@ -25,16 +25,33 @@ interface PersistedView {
   selectedWorkflowId: string | null;
 }
 
+/** A workflow JSON handed over by another panel, waiting to be imported. */
+export interface PendingWorkflowImport {
+  /** The file name the text came from — the importer derives the workflow name from it. */
+  name: string;
+  text: string;
+}
+
 interface WorkflowsState {
   tab: WorkflowTab;
   /** `null` means "whatever the list offers first". */
   selectedWorkflowId: string | null;
   categoryFilter: string;
+  /**
+   * Set by the Code panel's "Import to Workflows" action, consumed by this panel.
+   *
+   * A cross-panel handoff rather than a URL parameter: the payload is a whole file's
+   * text, which does not belong in a query string, and the panel that owns the import
+   * is the one that can act on it (the same shape as the Inbox's `requestOpenMessage`).
+   */
+  pendingImport: PendingWorkflowImport | null;
   setTab: (tab: WorkflowTab) => void;
   setSelectedWorkflowId: (id: string | null) => void;
   setCategoryFilter: (category: string) => void;
   /** Jump to the editor for one workflow (used by the cards and the categories view). */
   openWorkflow: (id: string) => void;
+  requestImport: (pending: PendingWorkflowImport) => void;
+  consumeImport: () => void;
 }
 
 const PERSISTED_DEFAULTS: PersistedView = { tab: 'editor', selectedWorkflowId: null };
@@ -60,6 +77,7 @@ export const useWorkflowsStore = create<WorkflowsState>((set, get) => ({
   tab: persisted.tab,
   selectedWorkflowId: persisted.selectedWorkflowId,
   categoryFilter: 'All categories',
+  pendingImport: null,
 
   setTab: (tab) => {
     set({ tab });
@@ -77,4 +95,8 @@ export const useWorkflowsStore = create<WorkflowsState>((set, get) => ({
     set({ selectedWorkflowId: id, tab: 'editor' });
     persistView(get());
   },
+
+  requestImport: (pendingImport) => set({ pendingImport, tab: 'editor' }),
+
+  consumeImport: () => set({ pendingImport: null }),
 }));
