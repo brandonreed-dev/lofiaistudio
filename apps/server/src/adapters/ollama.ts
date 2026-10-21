@@ -282,7 +282,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: OllamaChatApiMessage[],
     params: TextGenerationParams,
     tools?: unknown[],
-  ): Promise<{ message: OllamaChatApiMessage }> {
+  ): Promise<{ message: OllamaChatApiMessage; usage?: GenerationTokenUsage }> {
     const body: Record<string, unknown> = {
       model: modelId,
       messages: messages.map((m) => {
@@ -318,11 +318,12 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(`Ollama chat ${response.status}: ${errText.slice(0, 400)}`);
     }
 
-    const data = (await response.json()) as { message?: OllamaChatApiMessage };
+    const data = (await response.json()) as OllamaResponse & { message?: OllamaChatApiMessage };
     if (!data.message) {
       throw new Error('Ollama returned no message');
     }
-    return { message: data.message };
+    const usage = usageFromOllama(data);
+    return { message: data.message, ...(usage ? { usage } : {}) };
   }
 
   private async streamChat(

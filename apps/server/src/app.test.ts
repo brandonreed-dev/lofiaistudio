@@ -52,4 +52,18 @@ describe('createApp', () => {
         expect(res.body.success).toBe(true);
       });
   });
+
+  it('serves host resource readings through the API router', async () => {
+    // The route test mounts the router on its own; this one proves the real
+    // composition root mounts `/api/system` and that the OS reads work here.
+    const { app } = createApp();
+
+    const res = await apiRequest(app).get('/api/system/resources').expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.memory.totalBytes).toBeGreaterThan(0);
+    expect(res.body.data.memory.usedBytes).toBeLessThanOrEqual(res.body.data.memory.totalBytes);
+    expect(res.body.data.cpu.cores).toBeGreaterThan(0);
+    expect(typeof res.body.data.sampledAt).toBe('string');
+  });
 });

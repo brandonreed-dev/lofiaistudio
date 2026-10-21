@@ -399,6 +399,20 @@ describe('OllamaAdapter tool-calling round', () => {
     expect(body.messages[2]).toEqual({ role: 'user', content: 'next' });
   });
 
+  it('carries token counts out of a non-streaming round', async () => {
+    installFetch(() =>
+      jsonResponse({ message: { role: 'assistant', content: 'ok' }, prompt_eval_count: 12, eval_count: 4 }),
+    );
+
+    const { usage } = await new OllamaAdapter(ENDPOINT).chatCompleteRound(
+      'm',
+      [{ role: 'user', content: 'go' }],
+      params(),
+    );
+
+    expect(usage).toEqual({ prompt: 12, completion: 4, total: 16 });
+  });
+
   it('includes the response body in the error, since Ollama explains refusals there', async () => {
     installFetch(() => jsonResponse({ error: 'model not found' }, 404));
 

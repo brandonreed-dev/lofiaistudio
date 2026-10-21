@@ -15,6 +15,7 @@ import {
   TRANSPORT_TOKEN_HEADER,
 } from './services/transportSecurity.js';
 import { createLogger } from './services/logger.js';
+import { startUsageRetention } from './services/usage/usageRetention.js';
 
 const log = createLogger('server');
 
@@ -35,6 +36,8 @@ createWebSocketServer(server, adapterRegistry, PORT, getCloudAdapterRegistry());
 const stopScheduler = startTaskScheduler(PORT);
 // Send "Send later" email when its time comes.
 const stopEmailScheduler = startEmailScheduler();
+// Trims the append-only usage log to the retention window (180 days by default).
+const stopUsageRetention = startUsageRetention();
 
 // Start server. Loopback only unless LAN mode was opted into — see
 // services/transportSecurity.ts; this bind address is a boundary, not a preference.
@@ -90,6 +93,7 @@ function shutdown(signal: string) {
   stopAllChannelRelays();
   stopScheduler();
   stopEmailScheduler();
+  stopUsageRetention();
   server.close(() => {
     log.info('Server closed');
     process.exit(0);

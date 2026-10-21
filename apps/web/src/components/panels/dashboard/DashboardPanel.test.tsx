@@ -162,6 +162,14 @@ installMsw(
   http.get('/api/storage/sources', () =>
     apiOk([{ id: 'lofiaistudio', label: 'Outputs', path: '/outputs', exists: true }]),
   ),
+  http.get('/api/system/resources', () =>
+    apiOk({
+      memory: { totalBytes: 16_000_000_000, freeBytes: 6_000_000_000, usedBytes: 10_000_000_000 },
+      cpu: { cores: 8, model: 'Test CPU', usagePercent: 25 },
+      disk: { path: '/outputs', totalBytes: 100_000_000_000, freeBytes: 40_000_000_000, usedBytes: 60_000_000_000 },
+      sampledAt: '2026-03-10T15:00:00.000Z',
+    }),
+  ),
 );
 
 function LocationProbe() {
@@ -205,6 +213,16 @@ describe('DashboardPanel', () => {
     await waitFor(() => expect(screen.getAllByText('Requests').length).toBeGreaterThan(0));
     expect(screen.getByText('2 / 3')).toBeTruthy();
     expect(screen.getAllByText(/Reported by 1 of 2 text runtimes/).length).toBeGreaterThan(0);
+  });
+
+  it('draws machine memory, CPU and disk from the system endpoint', async () => {
+    renderPanel();
+
+    const section = (await screen.findByText('Resources & storage')).closest('section')!;
+    expect(await within(section).findByText('Machine memory (RAM)')).toBeTruthy();
+    expect(within(section).getByText('CPU (8 cores)')).toBeTruthy();
+    expect(within(section).getByText('25.0%')).toBeTruthy();
+    expect(within(section).getByText('/outputs')).toBeTruthy();
   });
 
   it('shows the chart and switches its metric', async () => {

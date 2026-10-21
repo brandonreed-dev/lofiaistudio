@@ -10,6 +10,7 @@ import { createAudioRouter, createAudioLegacyRouter } from './audio.js';
 import { createResponsesRouter } from './responses.js';
 import { createActivityRouter } from './activity.js';
 import { createDashboardRouter } from './dashboard.js';
+import { createSystemRouter } from './system.js';
 import { createInboxRouter } from './inbox.js';
 import { createChannelsRouter } from './channels.js';
 import { createSettingsRouter } from './settings.js';
@@ -76,6 +77,7 @@ export function registerApiRoutes(
   // ── Read-only / observability ────────────────────────────────────────
   router.use('/activity', createActivityRouter());
   router.use('/dashboard', createDashboardRouter({ adapterRegistry }));
+  router.use('/system', createSystemRouter());
   router.use('/workflow-results', createWorkflowHistoryRouters().resultsRouter);
   router.use('/workflow-runs', createWorkflowHistoryRouters().runsRouter);
 

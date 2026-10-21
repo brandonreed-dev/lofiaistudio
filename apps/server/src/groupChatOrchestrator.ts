@@ -493,19 +493,35 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
           { role: 'user' as const, content: 'Continue the conversation.' },
         ];
 
-        const result = await runAgentToolChat({
-          adapter: this.adapter,
-          modelId: agent.model,
-          baseMessages,
-          params: {},
-          skills,
-          workflows,
-          agent: fullAgent,
-          apiBaseUrl: selfOrigin(),
-          onToken: (token: string) => {
-            this.emitToken(agent, messageId, token);
+        let reported: GenerationTokenUsage | undefined;
+        const result = await measureUsage(
+          {
+            modality: 'text',
+            operation: 'chat',
+            source: 'chat',
+            runtime: 'ollama',
+            modelId: agent.model,
+            tokens: () => reported,
           },
-        });
+          () =>
+            runAgentToolChat({
+              adapter: this.adapter,
+              modelId: agent.model,
+              baseMessages,
+              params: {},
+              skills,
+              workflows,
+              agent: fullAgent,
+              apiBaseUrl: selfOrigin(),
+              onToken: (token: string) => {
+                this.emitToken(agent, messageId, token);
+              },
+              // Several model rounds produce this one reply; the runner sums them.
+              onUsage: (usage) => {
+                reported = usage;
+              },
+            }),
+        );
 
         assistantMsg.content = result;
       } else {

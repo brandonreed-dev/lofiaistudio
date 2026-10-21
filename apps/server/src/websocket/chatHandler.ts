@@ -107,6 +107,7 @@ export async function handleChatMessage(
         ...defined('agent', agent),
         apiBaseUrl,
         onToken: sendToken,
+        onUsage,
       });
 
       sendComplete(result);

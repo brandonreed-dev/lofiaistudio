@@ -211,15 +211,17 @@ advertising weights that no longer existed.
 
 ## Not implemented (deliberate)
 
-- **A machine-wide memory figure.** Only per-runtime VRAM exists (`RuntimeStatus`),
-  and only ComfyUI reports it.
+- **A per-model memory fit figure.** Whole-host RAM/CPU/disk are available from
+  `GET /api/system/resources` for the Dashboard, but nothing attributes memory to a
+  specific model; only per-runtime VRAM exists (`RuntimeStatus`), and only ComfyUI
+  reports it.
 - **Load/unload in the list, and bulk unload.** See the load-semantics table.
 - **An "Embedding" modality.** The model layer has no such modality — embeddings
   arrive as `text` models — so the mock's embedding chip/option would need a real
   signal first.
-- **Per-repo size/quantization estimates in the catalog.** They need either a
-  machine-RAM figure or a per-quantization file listing, which is exactly what
-  Browse files already gives you.
+- **Per-repo size/quantization estimates in the catalog.** They need a per-model
+  memory estimate (a per-quantization file listing), which is exactly what Browse
+  files already gives you.
 
 ## Tests
 

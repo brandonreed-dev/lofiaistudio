@@ -129,6 +129,53 @@ describe('runAgentToolChat', () => {
     expect(onToken.mock.calls.map((call) => call[0]).join('')).toBe('Just an answer');
   });
 
+  it('sums the token counts reported across tool rounds', async () => {
+    // A tool reply is several model calls. Reporting only the last round would
+    // undercount exactly the requests that cost the most.
+    mocks.invokeSkill.mockResolvedValue('tool result');
+    const chatCompleteRound = vi
+      .fn()
+      .mockResolvedValueOnce({
+        message: { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+        usage: { prompt: 10, completion: 2, total: 12 },
+      })
+      .mockResolvedValueOnce({
+        message: { role: 'assistant', content: 'done' },
+        usage: { prompt: 20, completion: 8, total: 28 },
+      });
+    const onUsage = vi.fn();
+
+    const { promise } = run({ adapter: { chatCompleteRound }, onUsage });
+
+    await expect(promise).resolves.toBe('done');
+    expect(onUsage).toHaveBeenCalledWith({ prompt: 30, completion: 10, total: 40 });
+  });
+
+  it('keeps an unreported count absent instead of inventing a zero', async () => {
+    const chatCompleteRound = vi
+      .fn()
+      .mockResolvedValueOnce({
+        message: { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+        usage: { completion: 3, total: 3 },
+      })
+      .mockResolvedValueOnce({ message: { role: 'assistant', content: 'done' }, usage: { completion: 4, total: 4 } });
+    const onUsage = vi.fn();
+
+    const { promise } = run({ adapter: { chatCompleteRound }, onUsage });
+
+    await expect(promise).resolves.toBe('done');
+    expect(onUsage).toHaveBeenCalledWith({ completion: 7, total: 7 });
+  });
+
+  it('does not report usage for a runtime that reports none', async () => {
+    const onUsage = vi.fn();
+
+    const { promise } = run({ adapter: adapterReturning({ content: 'no counts' }), onUsage });
+
+    await expect(promise).resolves.toBe('no counts');
+    expect(onUsage).not.toHaveBeenCalled();
+  });
+
   it('treats a missing message as no response', async () => {
     const { promise } = run({ adapter: adapterReturning(null) });
 

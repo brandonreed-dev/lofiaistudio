@@ -1010,16 +1010,18 @@ Four decisions worth remembering:
 - **The stats are counted, not decorated.** Installed/loaded come from the list; *On
   disk* sums only the sizes the runtimes reported and says how many it covers; *Memory
   in use* shows a runtime's own `vramUsage`/`vramTotal` (ComfyUI is the only one that
-  advertises them) and reads *"Not reported"* otherwise. There is no machine-RAM
-  figure anywhere in the app and no per-model attribution, so the mock's segmented
-  `32 GB` bar had no honest source.
+  advertises them) and reads *"Not reported"* otherwise. There is no per-model
+  attribution, and machine RAM exists only as a whole-host figure on the Dashboard
+  (`GET /api/system/resources`), so the mock's segmented `32 GB` bar had no honest
+  source here.
 - **The filter axes are store state, the graph-free parts are hooks.** `modelsStore`
   holds the layout (persisted) and the four filters, because the filter bar, the list
   and the counts all read them — the `tasksStore` reasoning. The load path is a hook
   called once by the root, so the drawer and any future surface share one place where
   a refused load is turned into a message.
-- **The panel does not invent data.** A repo's "fits your RAM" badge is gone (no RAM
-  data, and no per-quantization sizes in the search response); the per-job "N files"
+- **The panel does not invent data.** A repo's "fits your RAM" badge is gone (no
+  per-model memory figure, and no per-quantization sizes in the search response);
+  the per-job "N files"
   disclosure is gone (one job is one file); the row's second line is hidden when a
   runtime's id *is* its name, which is the normal case for Ollama.
 
@@ -1204,10 +1206,10 @@ Five decisions worth remembering:
   only cross-card server state; every other card reads its own domain query
   (`useWorkflowRuns`, `useRuntimes`, `useCollection`), and all derivations live
   in `dashboardHelpers.ts`.
-- **The panel does not invent the mock's missing data.** There is no uptime
-  history, no machine RAM/CPU figure, and `Agent.runCount` is never maintained, so
-  the health card shows current status only, the Resources card shows runtime VRAM
-  and storage sources, and the agents card shows real status/model/skill data.
+- **The panel does not invent data the mock assumed.** There is no uptime
+  history and `Agent.runCount` is never maintained, so the health card shows
+  current status only and the agents card shows real status/model/skill data.
+  Machine RAM/CPU/disk *are* real now, from `GET /api/system/resources`.
 
 ### Verification pass: the Dashboard redesign
 
@@ -1223,9 +1225,9 @@ deviations — each because the data does not support the mock's assertion:
   build, so an “N tasks done” figure would be fictional.
 - **Runtime uptime bars are absent.** Only the current `/api/runtimes` state is
   known; the card says history is not recorded.
-- **The resources ring is absent.** No machine RAM/CPU/disk-category figure exists
-  in the server; the card reports what the runtimes and the storage source list
-  actually expose.
+- **The resources ring is drawn as labelled meters.** The mock's RAM/CPU rings are
+  meters here, fed by `GET /api/system/resources` (host RAM, a 100 ms CPU sample,
+  and `statfs` on the data drive), plus the runtime's own VRAM when it reports one.
 - **The chart has the mock's four tabs**, but the Tokens tab shows a coverage
   empty state when nothing reported counts.
 - **The leaderboard's Tok/s column is `—` for unreported runtimes** and sorts last.

@@ -88,7 +88,7 @@ day. The comparison line and every KPI delta use the previous window.
 | Runtime health | Current `/api/runtimes` status, endpoint, model count and VRAM when reported |
 | Usage heatmap | Requests by local weekday × hour, with the real peak window |
 | Workflow reliability | Success rate, runs and average duration per workflow |
-| Resources & storage | Runtime VRAM, loaded models, existing storage sources, models per modality |
+| Resources & storage | Machine RAM/CPU/data-drive space from `/api/system/resources`; runtime VRAM, loaded models, storage sources, models per modality |
 | Agents | Real status, model and skill count per agent |
 | Today across your studio | Inbox unread, next calendar event, board deadlines, jobs, running workflows |
 | Live activity | Newest activity rows, tone-coloured, 30-second polling |
@@ -113,7 +113,8 @@ day. The comparison line and every KPI delta use the previous window.
 
 A failed attempt is recorded too, with its duration and error, so the error rate
 and the compute figure include work that did not finish. Tool-calling agent
-rounds report tokens only where the adapter exposes them.
+rounds sum the counts Ollama reports across every round, because one reply can
+be several model calls; a runtime that reports nothing leaves the field absent.
 
 ## API
 
@@ -121,10 +122,26 @@ rounds report tokens only where the adapter exposes them.
 | --- | --- |
 | `GET /api/dashboard/summary` | Counts, latest activity and recent runs; `runtimes.loaded` and `runtimes.byModality` were added for this panel |
 | `GET /api/dashboard/metrics?range=7d&tzOffset=-300` | The analytics payload (`DashboardMetrics`) |
+| `GET /api/system/resources` | Host RAM, CPU (cores, model, busy share), and free/used space on the data drive |
 
 The metrics route validates the range (400 for anything else) and returns zeroed
 series for a fresh install, with `usageSince` absent — which is what drives the
 chart's “No usage recorded yet” state instead of a flat zero line.
+
+The system route samples CPU counters 100 ms apart, so its `usagePercent` is the
+busy share of that window, not an average since boot. `disk` is omitted when
+`statfs` cannot answer (the media directory itself is resolved to its nearest
+existing parent), and `cpu.usagePercent` is omitted when the counters did not
+move — the card then leaves those rows out instead of drawing a 0%.
+
+## Retention
+
+`usageEvents` grows with every request and nothing else deletes from it, so it is
+pruned at boot and once a day afterwards: rows older than
+`USAGE_RETENTION_DAYS` (default **180**) are dropped. Six months covers the
+longest Dashboard range (90 days) and its comparison window while keeping the
+local store bounded. The retention path keeps a row whose timestamp cannot be
+parsed, and the prune does not rewrite the collection when nothing is old enough.
 
 ## Not implemented (deliberate)
 
@@ -132,8 +149,6 @@ chart's “No usage recorded yet” state instead of a flat zero line.
   the honest alternative; no character-based estimate is used.
 - **Runtime uptime history.** Only the current `/api/runtimes` state exists, so
   the health card shows that and says history is not recorded.
-- **Machine-wide RAM / CPU / disk categories.** The server exposes none; the
-  Resources card shows runtime VRAM, loaded models and storage sources only.
 - **Agent task and success counts.** `Agent.runCount` is not maintained anywhere.
 - **“Cloud cost avoided”.** Replaced by the real estimated cloud spend from run
   records; local inference is stated as `$0.00`.
@@ -148,16 +163,20 @@ chart's “No usage recorded yet” state instead of a flat zero line.
 | --- | --- |
 | Range windows, labels, previous windows, bucket indices | `packages/shared/src/dashboardRange.test.ts` |
 | Recorder, token mapping, failure recording | `apps/server/src/services/usage/usageRecorder.test.ts` |
+| Tool-round token summation | `apps/server/src/agentTools/runner.test.ts` |
+| Retention split, prune, boot/day timer | `apps/server/src/services/usage/usageRetention.test.ts` |
 | Aggregation (series, totals, previous, models, coverage, heatmap) | `apps/server/src/services/usage/aggregateUsage.test.ts` |
 | Summary fields + metrics route | `apps/server/src/routes/api/dashboard.test.ts` |
+| System readings (CPU/memory/disk) + route | `apps/server/src/services/systemResources.test.ts`, `apps/server/src/routes/api/system.test.ts`, `apps/server/src/app.test.ts` |
 | Adapter token reporting | `apps/server/src/adapters/{ollama,llamaCpp.load,unsloth,cloud/openai,cloud/anthropic}.test.ts` |
 | KPI/chart/run/insight/CSV derivations | `apps/web/src/components/panels/dashboard/dashboardHelpers.test.ts` |
 | Store persistence and filters | `apps/web/src/stores/dashboardStore.test.ts` |
+| System-resource query hook | `apps/web/src/lib/queries/system.test.tsx` |
 | Panel wiring: banner, KPIs, chart, drawer, runs filter, insights, CSV, refresh, axe | `apps/web/src/components/panels/dashboard/DashboardPanel.test.tsx` |
 
 ```sh
 npm test -w @lofiaistudio/shared -- src/dashboardRange.test.ts
-npm test -w @lofiaistudio/server -- src/services/usage src/routes/api/dashboard.test.ts
-npm test -w @lofiaistudio/web -- src/components/panels/dashboard src/stores/dashboardStore.test.ts
+npm test -w @lofiaistudio/server -- src/services/usage src/services/systemResources.test.ts src/routes/api/dashboard.test.ts src/routes/api/system.test.ts src/agentTools/runner.test.ts
+npm test -w @lofiaistudio/web -- src/components/panels/dashboard src/stores/dashboardStore.test.ts src/lib/queries/system.test.tsx
 ```
 

@@ -1,5 +1,6 @@
 import type { Agent, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
 import type { OllamaAdapter, OllamaChatApiMessage } from '../adapters/ollama.js';
+import type { UsageListener } from '../adapters/base.js';
 import { MAX_TOOL_ROUNDS, MGMT_MUTATION_TOOL_IDS, MGMT_SKILL_READ, TOOL_SYSTEM_HINT } from './constants.js';
 import { buildOllamaToolsFromSkills, invokeSkillForAgentChat } from './skillTools.js';
 import { buildOllamaToolsFromWorkflows, invokeWorkflowForAgentChat } from './workflowTools.js';
@@ -9,7 +10,8 @@ import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './ut
 import { skillRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
 const log = createLogger('agent-tools');
-export async function runAgentToolChat(options: {
+
+export interface AgentToolChatOptions {
   adapter: OllamaAdapter;
   modelId: string;
   baseMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
@@ -20,7 +22,45 @@ export async function runAgentToolChat(options: {
   agent?: Agent;
   apiBaseUrl: string;
   onToken: (t: string) => void;
-}): Promise<string> {
+  /** Called once, after the loop, with the token counts summed over every model round. */
+  onUsage?: UsageListener;
+}
+
+/** Token totals across tool rounds. `saw*` keeps "reported as 0" distinct from "not reported". */
+interface TokenTotals {
+  prompt: number;
+  completion: number;
+  sawPrompt: boolean;
+  sawCompletion: boolean;
+}
+
+/**
+ * Runs the tool-calling loop and reports the usage it can see. A single chat
+ * request can be several model calls, so the counts are summed, not last-wins:
+ * the reply's cost is all of the rounds it took to produce it. Runtimes that do
+ * not report counts leave `onUsage` uncalled rather than reporting an inferred 0.
+ */
+export async function runAgentToolChat(options: AgentToolChatOptions): Promise<string> {
+  const totals: TokenTotals = { prompt: 0, completion: 0, sawPrompt: false, sawCompletion: false };
+  try {
+    return await runAgentToolRounds(options, totals);
+  } finally {
+    if ((totals.sawPrompt || totals.sawCompletion) && options.onUsage) {
+      try {
+        options.onUsage({
+          ...(totals.sawPrompt ? { prompt: totals.prompt } : {}),
+          ...(totals.sawCompletion ? { completion: totals.completion } : {}),
+          total: totals.prompt + totals.completion,
+        });
+      } catch (error) {
+        // Telemetry must not turn a delivered reply into a failed chat.
+        log.warn(`Usage listener failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+}
+
+async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTotals): Promise<string> {
   // Build tools from skills and workflows
   const { tools: skillTools, toolNameToSkillId } = buildOllamaToolsFromSkills(options.skills);
   const { tools: workflowTools, toolNameToWorkflowId } = buildOllamaToolsFromWorkflows(options.workflows);
@@ -133,6 +173,16 @@ export async function runAgentToolChat(options: {
         allTools,
       );
       resultMessage = response.message;
+      if (response.usage) {
+        if (response.usage.prompt !== undefined) {
+          totals.prompt += response.usage.prompt;
+          totals.sawPrompt = true;
+        }
+        if (response.usage.completion !== undefined) {
+          totals.completion += response.usage.completion;
+          totals.sawCompletion = true;
+        }
+      }
     } catch (err) {
       // If Ollama tool-calling fails, gracefully return the error text
       const errorText = `I encountered an error while processing tools: ${err instanceof Error ? err.message : String(err)}. Please try again or rephrase your request.`;
