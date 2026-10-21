@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type {
   AudioParams,
   ChatMessage,
+  GenerationTokenUsage,
   ImageGenerationParams,
   Model,
   Model3DGenerationParams,
@@ -36,6 +37,8 @@ import { resolveSttModel, resolveTtsModel } from './routes/api/modelResolver.js'
 
 type RunOptions = {
   onTextDelta?: (delta: string) => void;
+  /** Reported token counts, forwarded for callers that record usage themselves. */
+  onUsage?: (usage: GenerationTokenUsage) => void;
 };
 
 // Local result shapes (structurally identical to the shared package types).
@@ -67,7 +70,12 @@ function cloudProviderFromRequest(request: StudioResponseRequest): CloudProvider
   return undefined;
 }
 
-function responseBase(request: StudioResponseRequest, output: StudioResponseOutputItem[]): StudioResponse {
+function responseBase(
+  request: StudioResponseRequest,
+  output: StudioResponseOutputItem[],
+  usage?: GenerationTokenUsage,
+  runtimeOverride?: RuntimeType,
+): StudioResponse {
   return {
     id: uuidv4(),
     object: 'response',
@@ -81,8 +89,18 @@ function responseBase(request: StudioResponseRequest, output: StudioResponseOutp
       )
       .join(''),
     provider: request.provider ?? 'local',
-    runtime: request.runtime ?? request.providerOptions?.localai?.runtime,
+    runtime: runtimeOverride ?? request.runtime ?? request.providerOptions?.localai?.runtime,
     modality: request.modality ?? request.providerOptions?.localai?.modality,
+    // Absent when the runtime did not report counts — not zero.
+    ...(usage
+      ? {
+          usage: {
+            ...(usage.prompt !== undefined ? { prompt_tokens: usage.prompt } : {}),
+            ...(usage.completion !== undefined ? { completion_tokens: usage.completion } : {}),
+            ...(usage.total !== undefined ? { total_tokens: usage.total } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -201,19 +219,40 @@ export async function runStudioResponse(
       const cloud = cloudAdapterRegistry.get(provider);
       if (cloud && cloud.supportedModalities.includes('text')) {
         const operation = request.providerOptions?.localai?.operation;
+        let usage: GenerationTokenUsage | undefined;
+        const collect = (value: GenerationTokenUsage) => {
+          usage = value;
+          options.onUsage?.(value);
+        };
         const text =
           operation === 'completion' || typeof request.input === 'string'
-            ? await cloud.complete(request.model, promptFromRequest(request), textParams(request), options.onTextDelta)
-            : await cloud.chat(request.model, messagesFromRequest(request), textParams(request), options.onTextDelta);
+            ? await cloud.complete(
+                request.model,
+                promptFromRequest(request),
+                textParams(request),
+                options.onTextDelta,
+                collect,
+              )
+            : await cloud.chat(
+                request.model,
+                messagesFromRequest(request),
+                textParams(request),
+                options.onTextDelta,
+                collect,
+              );
 
-        return responseBase(request, [
-          {
-            type: 'message',
-            id: uuidv4(),
-            role: 'assistant',
-            content: [{ type: 'output_text', text }],
-          },
-        ]);
+        return responseBase(
+          request,
+          [
+            {
+              type: 'message',
+              id: uuidv4(),
+              role: 'assistant',
+              content: [{ type: 'output_text', text }],
+            },
+          ],
+          usage,
+        );
       }
     }
 
@@ -225,19 +264,40 @@ export async function runStudioResponse(
 
     const adapter = match.adapter as TextAdapter;
     const operation = request.providerOptions?.localai?.operation;
+    let usage: GenerationTokenUsage | undefined;
+    const collect = (value: GenerationTokenUsage) => {
+      usage = value;
+      options.onUsage?.(value);
+    };
     const text =
       operation === 'completion' || typeof request.input === 'string'
-        ? await adapter.complete(match.model.id, promptFromRequest(request), textParams(request), options.onTextDelta)
-        : await adapter.chat(match.model.id, messagesFromRequest(request), textParams(request), options.onTextDelta);
+        ? await adapter.complete(
+            match.model.id,
+            promptFromRequest(request),
+            textParams(request),
+            options.onTextDelta,
+            collect,
+          )
+        : await adapter.chat(
+            match.model.id,
+            messagesFromRequest(request),
+            textParams(request),
+            options.onTextDelta,
+            collect,
+          );
 
-    return responseBase(request, [
-      {
-        type: 'message',
-        id: uuidv4(),
-        role: 'assistant',
-        content: [{ type: 'output_text', text }],
-      },
-    ]);
+    return responseBase(
+      request,
+      [
+        {
+          type: 'message',
+          id: uuidv4(),
+          role: 'assistant',
+          content: [{ type: 'output_text', text }],
+        },
+      ],
+      usage,
+    );
   }
 
   if (modality === 'image') {
@@ -268,6 +328,8 @@ export async function runStudioResponse(
         result: image,
         seed: result.seeds[index],
       })),
+      undefined,
+      match.model.runtime,
     );
   }
 
@@ -324,15 +386,20 @@ export async function runStudioResponse(
         )
       : await adapter.textToVideo(match.model.id, prompt, params as VideoGenerationParams, negativePrompt);
 
-    return responseBase(request, [
-      {
-        type: 'output_video',
-        id: uuidv4(),
-        videoFile: result.videoFile,
-        duration: result.duration,
-        frames: result.frames,
-      },
-    ]);
+    return responseBase(
+      request,
+      [
+        {
+          type: 'output_video',
+          id: uuidv4(),
+          videoFile: result.videoFile,
+          duration: result.duration,
+          frames: result.frames,
+        },
+      ],
+      undefined,
+      match.model.runtime,
+    );
   }
 
   if (modality === '3d') {
@@ -357,6 +424,8 @@ export async function runStudioResponse(
         result: modelFile,
         seed: result.seeds[index],
       })),
+      undefined,
+      match.model.runtime,
     );
   }
 

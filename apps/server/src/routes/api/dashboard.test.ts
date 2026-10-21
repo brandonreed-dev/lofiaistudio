@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
-import type { DashboardSummary } from '@lofiaistudio/shared';
+import type { DashboardMetrics, DashboardSummary } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
 
@@ -27,10 +27,21 @@ function ago(hours: number): string {
   return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 }
 
-/** Runtimes as `getStatuses()` returns them, with the two fields the summary reads. */
+/** Runtimes as `getStatuses()` returns them, with the fields the summary reads. */
 const RUNTIMES = [
-  { type: 'ollama', connected: true, models: [{ id: 'a' }, { id: 'b' }] },
-  { type: 'comfyui', connected: false, models: [{ id: 'c' }] },
+  {
+    type: 'ollama',
+    connected: true,
+    models: [
+      { id: 'a', modality: 'text', status: 'loaded' },
+      { id: 'b', modality: 'text', status: 'unloaded' },
+    ],
+  },
+  {
+    type: 'comfyui',
+    connected: false,
+    models: [{ id: 'c', modality: 'image', status: 'unloaded' }],
+  },
   { type: 'llamacpp', connected: true, models: [] },
 ];
 
@@ -98,6 +109,46 @@ beforeAll(async () => {
   repos.workflowRunRepository.add({ id: 'r3', workflowId: 'w2', status: 'completed', startedAt: ago(3) } as never);
   // Just outside the window.
   repos.workflowRunRepository.add({ id: 'r4', workflowId: 'w2', status: 'failed', startedAt: ago(25) } as never);
+
+  // Usage rows: two inside the last 7 days, one old enough to only define "measured since".
+  const now = Date.now();
+  repos.usageEventRepository.add({
+    id: 'u1',
+    createdAt: new Date(now - 1000).toISOString(),
+    modality: 'text',
+    operation: 'chat',
+    source: 'api',
+    runtime: 'ollama',
+    modelId: 'a',
+    status: 'completed',
+    durationMs: 1000,
+    tokens: { prompt: 10, completion: 20, total: 30 },
+  } as never);
+  repos.usageEventRepository.add({
+    id: 'u2',
+    createdAt: new Date(now - 2000).toISOString(),
+    modality: 'image',
+    operation: 'text-to-image',
+    source: 'api',
+    runtime: 'comfyui',
+    modelId: 'c',
+    status: 'completed',
+    durationMs: 2000,
+    units: 2,
+  } as never);
+  const oldUsageAt = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+  repos.usageEventRepository.add({
+    id: 'u3',
+    createdAt: oldUsageAt,
+    modality: 'text',
+    operation: 'chat',
+    source: 'chat',
+    runtime: 'llama-cpp',
+    modelId: 'qwen',
+    status: 'failed',
+    durationMs: 500,
+    error: 'not loaded',
+  } as never);
 
   app = express();
   app.use('/api/dashboard', createDashboardRouter({ adapterRegistry: adapterRegistry as never }));
@@ -169,6 +220,8 @@ describe('GET /api/dashboard/summary', () => {
     expect(runtimes.connected).toBe(2);
     // Two from ollama, one from comfyui, none from llamacpp.
     expect(runtimes.models).toBe(3);
+    expect(runtimes.loaded).toBe(1);
+    expect(runtimes.byModality).toEqual({ text: 2, image: 1, audio: 0, video: 0, '3d': 0 });
   });
 
   it('caps activity at twelve, newest first', async () => {
@@ -197,5 +250,58 @@ describe('GET /api/dashboard/summary', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('GET /api/dashboard/metrics', () => {
+  async function metrics(query = '?range=7d&tzOffset=0'): Promise<DashboardMetrics> {
+    const res = await apiRequest(app).get(`/api/dashboard/metrics${query}`).expect(200);
+    expect(res.body.success).toBe(true);
+    return res.body.data as DashboardMetrics;
+  }
+
+  it('aggregates the current window from the recorded usage rows', async () => {
+    const data = await metrics();
+
+    expect(data.range).toBe('7d');
+    expect(data.window.labels).toHaveLength(7);
+    expect(data.totals).toEqual({ requests: 2, errors: 0, computeMs: 3000, assets: 2, tokens: 20 });
+    expect(data.series.requests.text.reduce((sum, value) => sum + value, 0)).toBe(1);
+    expect(data.series.requests.image.reduce((sum, value) => sum + value, 0)).toBe(1);
+    expect(data.series.assets.image.reduce((sum, value) => sum + value, 0)).toBe(2);
+  });
+
+  it('reports token coverage rather than implying every request measured tokens', async () => {
+    expect((await metrics()).tokenCoverage).toEqual({
+      textRequests: 1,
+      textRequestsWithTokens: 1,
+      textRuntimes: ['ollama'],
+      reportingRuntimes: ['ollama'],
+    });
+  });
+
+  it('builds model rows and a heatmap for the current window only', async () => {
+    const data = await metrics();
+
+    expect(data.models.map((row) => row.modelId).sort()).toEqual(['a', 'c']);
+    expect(data.models.find((row) => row.modelId === 'a')?.tokensPerSecond).toBe(20);
+    expect(data.heatmap.max).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps the oldest usage row as the “measured since” marker', async () => {
+    const data = await metrics();
+    const oldest = await metrics('?range=90d&tzOffset=0');
+
+    expect(data.usageSince).toBeTruthy();
+    expect(oldest.usageSince).toBe(data.usageSince);
+    expect(data.previousTotals.requests).toBe(0);
+  });
+
+  it('defaults to 7d and rejects an unknown range', async () => {
+    expect((await metrics('?tzOffset=0')).range).toBe('7d');
+
+    const res = await apiRequest(app).get('/api/dashboard/metrics?range=forever').expect(400);
+    expect(res.body).toMatchObject({ success: false });
+    expect(String(res.body.error)).toContain('range must be one of');
   });
 });

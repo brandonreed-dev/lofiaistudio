@@ -14,9 +14,10 @@
  * without either being special-cased here.
  */
 
-import type { Agent, Channel } from '@lofiaistudio/shared';
+import type { Agent, Channel, GenerationTokenUsage } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { asChatCapable } from '../../adapters/base.js';
+import { measureUsage } from '../usage/usageRecorder.js';
 
 /** Sampling used for channel replies. */
 const CHANNEL_PARAMS = { temperature: 0.7, maxTokens: 512 } as const;
@@ -84,7 +85,23 @@ export async function runChannelAgent(
     })),
   ];
 
-  const reply = (await adapter.chat(match.model.id, messages, { ...CHANNEL_PARAMS })).trim();
+  let reported: GenerationTokenUsage | undefined;
+  const reply = (
+    await measureUsage(
+      {
+        modality: 'text',
+        operation: 'chat',
+        source: 'channel',
+        modelId: match.model.id,
+        runtime: match.model.runtime,
+        tokens: () => reported,
+      },
+      () =>
+        adapter.chat(match.model.id, messages, { ...CHANNEL_PARAMS }, undefined, (usage) => {
+          reported = usage;
+        }),
+    )
+  ).trim();
   // An empty reply would render as a blank bubble in Telegram, which reads as a
   // broken bot — say something instead.
   return reply || '(the model returned an empty reply)';

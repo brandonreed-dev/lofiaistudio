@@ -4,6 +4,7 @@ import { imageImageToImageRequestSchema, imageTextToImageRequestSchema } from '@
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
+import { measureUsage } from '../../services/usage/usageRecorder.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -50,13 +51,26 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
-        {},
-        cloudAdapterRegistry,
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: 'image',
+          operation: 'text-to-image',
+          source: 'api',
+          modelId,
+          runtime: (value) => value.studioResponse.runtime ?? runtime,
+          units: (value) => value.result.images.length,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.imageToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+            {},
+            cloudAdapterRegistry,
+          );
+          return { studioResponse, result: shared.responseImages(studioResponse) };
+        },
       );
-      const result = (await loadShared()).responseImages(studioResponse);
       addActivity({
         type: 'runtime.image.completed',
         title: 'Image generation completed',
@@ -78,20 +92,33 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).imageToResponseRequest({
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: 'image',
+          operation: 'image-to-image',
+          source: 'api',
           modelId,
-          prompt,
-          negativePrompt,
-          referenceImage,
-          params,
-          runtime,
-        }),
-        {},
-        cloudAdapterRegistry,
+          runtime: (value) => value.studioResponse.runtime ?? runtime,
+          units: (value) => value.result.images.length,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.imageToResponseRequest({
+              modelId,
+              prompt,
+              negativePrompt,
+              referenceImage,
+              params,
+              runtime,
+            }),
+            {},
+            cloudAdapterRegistry,
+          );
+          return { studioResponse, result: shared.responseImages(studioResponse) };
+        },
       );
-      const result = (await loadShared()).responseImages(studioResponse);
       addActivity({
         type: 'runtime.image.completed',
         title: 'Image transformation completed',

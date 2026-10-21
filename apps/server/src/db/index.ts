@@ -108,6 +108,11 @@ export type CollectionName =
   | 'calendarEvents'
   | 'calendarSync'
   | 'activity'
+  /**
+   * Structured generation measurements for the Dashboard (`UsageEvent`). Separate
+   * from `activity`, which is the human-facing feed.
+   */
+  | 'usageEvents'
   | 'projects'
   | 'integrations'
   | 'webhooks'

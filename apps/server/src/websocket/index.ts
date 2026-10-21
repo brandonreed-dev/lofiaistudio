@@ -36,6 +36,8 @@ interface ChatTarget {
   adapter: ChatCapableAdapter;
   /** Human-readable provider name, used in error/activity messages. */
   label: string;
+  /** Provider/runtime id, recorded on the usage event. */
+  provider: string;
   /** Agent tool-calling loops only run against the Ollama adapter. */
   allowTools: boolean;
 }
@@ -70,7 +72,7 @@ async function resolveChatTarget(
       if (!cloud.supportedModalities.includes('text')) {
         return { error: `Provider '${requested}' does not support text generation.` };
       }
-      return { adapter: cloud, label: cloud.name, allowTools: false };
+      return { adapter: cloud, label: cloud.name, provider: cloud.provider, allowTools: false };
     }
     if (isCloudProviderId(requested)) {
       return {
@@ -94,6 +96,7 @@ async function resolveChatTarget(
     return {
       adapter: chatCapable,
       label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
+      provider: match.adapter.type,
       // Tool calling is implemented against the Ollama adapter only.
       allowTools: match.adapter.type === 'ollama',
     };
@@ -116,6 +119,7 @@ async function resolveChatTarget(
   return {
     adapter: chatCapable,
     label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
+    provider: match.adapter.type,
     allowTools: true,
   };
 }
@@ -247,6 +251,7 @@ export function createWebSocketServer(
               : undefined;
             await handleChatMessage(ws, payload, target.adapter, port, ollamaAdapter, {
               signal: controller.signal,
+              provider: target.provider,
             });
           } finally {
             ws.off('close', abortOnClose);

@@ -5,9 +5,10 @@ import type {
   TextModel,
   TextGenerationParams,
   ChatMessage,
+  GenerationTokenUsage,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, TextAdapter } from './base.js';
+import { BaseRuntimeAdapter, TextAdapter, type UsageListener } from './base.js';
 import { readLines } from './sse.js';
 import { createLogger } from '../services/logger.js';
 
@@ -75,6 +76,19 @@ interface OllamaResponse {
   done: boolean;
   total_duration?: number;
   eval_count?: number;
+  prompt_eval_count?: number;
+}
+
+/** Ollama reports counts on the final object of both chat and generate. */
+function usageFromOllama(data: OllamaResponse): GenerationTokenUsage | undefined {
+  const prompt = data.prompt_eval_count;
+  const completion = data.eval_count;
+  if (prompt === undefined && completion === undefined) return undefined;
+  return {
+    ...(prompt !== undefined ? { prompt } : {}),
+    ...(completion !== undefined ? { completion } : {}),
+    ...(prompt !== undefined || completion !== undefined ? { total: (prompt ?? 0) + (completion ?? 0) } : {}),
+  };
 }
 
 export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
@@ -101,12 +115,15 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     response: Response,
     pick: (data: OllamaResponse) => string | undefined,
     onToken: (token: string) => void,
+    onDone?: (data: OllamaResponse) => void,
   ): Promise<string> {
     let fullContent = '';
     for await (const line of readLines(response)) {
       if (!line.trim()) continue;
       try {
-        const piece = pick(JSON.parse(line) as OllamaResponse);
+        const data = JSON.parse(line) as OllamaResponse;
+        if (data.done) onDone?.(data);
+        const piece = pick(data);
         if (piece) {
           fullContent += piece;
           onToken(piece);
@@ -215,6 +232,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string> {
     const request: OllamaChatRequest = {
       model: modelId,
@@ -236,7 +254,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
 
     if (onToken) {
       // Streaming mode
-      return await this.streamChat(request, onToken);
+      return await this.streamChat(request, onToken, onUsage);
     } else {
       // Non-streaming mode
       const response = await fetch(`${this._endpoint}/api/chat`, {
@@ -250,6 +268,8 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       }
 
       const data = (await response.json()) as OllamaResponse;
+      const usage = usageFromOllama(data);
+      if (usage) onUsage?.(usage);
       return data.message?.content || '';
     }
   }
@@ -305,7 +325,11 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     return { message: data.message };
   }
 
-  private async streamChat(request: OllamaChatRequest, onToken: (token: string) => void): Promise<string> {
+  private async streamChat(
+    request: OllamaChatRequest,
+    onToken: (token: string) => void,
+    onUsage?: UsageListener,
+  ): Promise<string> {
     const response = await fetch(`${this._endpoint}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -316,7 +340,15 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
-    return this.consumeJsonLines(response, (data) => data.message?.content, onToken);
+    return this.consumeJsonLines(
+      response,
+      (data) => data.message?.content,
+      onToken,
+      (data) => {
+        const usage = usageFromOllama(data);
+        if (usage) onUsage?.(usage);
+      },
+    );
   }
 
   async complete(
@@ -324,6 +356,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string> {
     const request: OllamaGenerateRequest = {
       model: modelId,
@@ -341,7 +374,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     };
 
     if (onToken) {
-      return await this.streamGenerate(request, onToken);
+      return await this.streamGenerate(request, onToken, onUsage);
     } else {
       const response = await fetch(`${this._endpoint}/api/generate`, {
         method: 'POST',
@@ -354,11 +387,17 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       }
 
       const data = (await response.json()) as OllamaResponse;
+      const usage = usageFromOllama(data);
+      if (usage) onUsage?.(usage);
       return data.response || '';
     }
   }
 
-  private async streamGenerate(request: OllamaGenerateRequest, onToken: (token: string) => void): Promise<string> {
+  private async streamGenerate(
+    request: OllamaGenerateRequest,
+    onToken: (token: string) => void,
+    onUsage?: UsageListener,
+  ): Promise<string> {
     const response = await fetch(`${this._endpoint}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -369,6 +408,14 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
-    return this.consumeJsonLines(response, (data) => data.response, onToken);
+    return this.consumeJsonLines(
+      response,
+      (data) => data.response,
+      onToken,
+      (data) => {
+        const usage = usageFromOllama(data);
+        if (usage) onUsage?.(usage);
+      },
+    );
   }
 }

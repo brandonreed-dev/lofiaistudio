@@ -1158,3 +1158,82 @@ would not be accessible:
 Each component handles Escape for the overlays *it* renders (e.g. the TTS
 template menu). The panel-root hotkey hook only handles overlays it knows about
 (selected detail, shared dialogs). Order: topmost-first, checked per owner.
+
+## Worked example: the Dashboard panel
+
+The Dashboard was redesigned into the analytics layout from
+`docs/LoFi AI Studio · Dashboard redesign.html`, with one addition the mock could
+not ship honestly on its own: **usage instrumentation**. The pattern is unchanged.
+
+```
+panels/dashboard/
+  DashboardPanel.tsx        # thin root: summary + metrics queries, refresh, drawer, hotkeys
+  types.ts                  # metric/run-filter/KPI/insight types
+  dashboardCatalog.ts       # ranges, metric tabs, modality colours, tone colours
+  dashboardHelpers.ts       # pure: KPIs, deltas, runs, reliability, insights, calendar,
+                            #   board deadlines, heatmap peak, sorting, CSV
+  hooks/
+    useDashboardRefresh.ts  # connect runtimes + invalidate the dashboard queries
+    useDashboardHotkeys.ts  # r refresh · 1–4 ranges · Esc close drawer
+  parts/
+    DashboardBanner · DashboardHeader
+    KpiGrid (KpiCard inline) · UsageChartCard · UsageChart · UsageDataTable
+    InsightsCard · ModelLeaderboardCard · ModelUsageDrawer
+    RuntimeHealthCard · UsageHeatmapCard · WorkflowReliabilityCard
+    ResourcesCard · AgentsCard · TodayCard · LiveActivityCard · RecentRunsCard
+    shared/ DashboardCard · DeltaBadge · Sparkline · StatusPill
+```
+
+Five decisions worth remembering:
+
+- **Usage is a collection, not the activity log.** `activity` is the human-facing
+  feed (titles, messages, tones); `usageEvents` is structured measurement. Mixing
+  them would both pollute the feed and make retention a display concern. Every
+  generation path writes one `UsageEvent` via `measureUsage`, which times the
+  call, records a failure as a failure with its duration, and re-throws.
+- **Tokens are reported, never inferred.** Adapters gain an optional `onUsage`
+  listener (Ollama counts, llama.cpp chunk tokens, OpenAI `usage`,
+  Anthropic `message_start`/`message_delta`). A runtime that reports nothing
+  leaves `tokens` absent, and the token cards/labels print coverage instead of a
+  number that reads like a complete total.
+- **One window rule, shared.** `packages/shared/src/dashboardRange.ts` computes
+  the current/previous windows and bucket indices for both the server aggregation
+  and the web chart, so the comparison line and every delta agree about where a
+  day starts. The browser sends its UTC offset.
+- **The root owns two payloads, not a god hook.** `summary` and `metrics` are the
+  only cross-card server state; every other card reads its own domain query
+  (`useWorkflowRuns`, `useRuntimes`, `useCollection`), and all derivations live
+  in `dashboardHelpers.ts`.
+- **The panel does not invent the mock's missing data.** There is no uptime
+  history, no machine RAM/CPU figure, and `Agent.runCount` is never maintained, so
+  the health card shows current status only, the Resources card shows runtime VRAM
+  and storage sources, and the agents card shows real status/model/skill data.
+
+### Verification pass: the Dashboard redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each because the data does not support the mock's assertion:
+
+- **Tokens and throughput carry a coverage caption** (see
+  `docs/dashboard.md`); a runtime that reports nothing shows `—`, not `0`.
+- **“Cloud cost avoided” is “Cloud spend (est.)”.** The mock multiplied tokens by
+  a made-up $5/M; the card now sums the real `WorkflowRun.costEstimate` values and
+  states that local inference is `$0.00`.
+- **“Agent tasks” is “Active agents”.** `Agent.runCount` is always zero in this
+  build, so an “N tasks done” figure would be fictional.
+- **Runtime uptime bars are absent.** Only the current `/api/runtimes` state is
+  known; the card says history is not recorded.
+- **The resources ring is absent.** No machine RAM/CPU/disk-category figure exists
+  in the server; the card reports what the runtimes and the storage source list
+  actually expose.
+- **The chart has the mock's four tabs**, but the Tokens tab shows a coverage
+  empty state when nothing reported counts.
+- **The leaderboard's Tok/s column is `—` for unreported runtimes** and sorts last.
+- **The mock's floating tooltip is a per-bar `<title>` plus a “Data table”
+  disclosure**, which is the accessible equivalent without a second chart.
+- **Quick actions are not carried over.** Creation lives in the layout's
+  quick-create drawer and Cmd/Ctrl+K; the mock has no slot for a row of them, and
+  a duplicate surface would be the third place to keep in sync.
+- **The activity badge says “live” because it polls every 30 seconds** — there is
+  no WebSocket activity frame to listen to.
+

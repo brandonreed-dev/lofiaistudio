@@ -18,6 +18,8 @@ import {
   type JudgeDecisionContext,
 } from './groupChat/judgeDecision.js';
 import { createLogger } from './services/logger.js';
+import { measureUsage } from './services/usage/usageRecorder.js';
+import type { GenerationTokenUsage } from '@lofiaistudio/shared';
 
 const log = createLogger('group-chat');
 
@@ -311,21 +313,36 @@ export class GroupChatOrchestrator {
     this.emitTurnEvent(judge, opts.round, opts.turnIndex, 'started', messageId, undefined, 'judge');
 
     let raw = '';
+    let reported: GenerationTokenUsage | undefined;
     try {
-      raw = await this.adapter.chat(
-        judge.model,
-        [
-          { id: 'judge-system', role: 'system' as const, content: prompt.system, timestamp: new Date() },
-          {
-            id: 'judge-user',
-            role: 'user' as const,
-            content: `${prompt.user}\n\nTask: ${opts.task}`,
-            timestamp: new Date(),
-          },
-        ],
-        {},
-        // No-op token sink: buffering keeps the directive out of the room.
-        () => {},
+      raw = await measureUsage(
+        {
+          modality: 'text',
+          operation: 'chat',
+          source: 'chat',
+          runtime: 'ollama',
+          modelId: judge.model,
+          tokens: () => reported,
+        },
+        () =>
+          this.adapter.chat(
+            judge.model,
+            [
+              { id: 'judge-system', role: 'system' as const, content: prompt.system, timestamp: new Date() },
+              {
+                id: 'judge-user',
+                role: 'user' as const,
+                content: `${prompt.user}\n\nTask: ${opts.task}`,
+                timestamp: new Date(),
+              },
+            ],
+            {},
+            // No-op token sink: buffering keeps the directive out of the room.
+            () => {},
+            (usage) => {
+              reported = usage;
+            },
+          ),
       );
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -493,16 +510,36 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
         assistantMsg.content = result;
       } else {
         // Plain chat (no tools) — use streaming chat
-        const result = await this.adapter.chat(
-          agent.model,
-          [
-            { id: 'system', role: 'system' as const, content: turnPrompt, timestamp: new Date() },
-            { id: 'user-prompt', role: 'user' as const, content: 'Continue the conversation.', timestamp: new Date() },
-          ],
-          {},
-          (token: string) => {
-            this.emitToken(agent, messageId, token);
+        let reported: GenerationTokenUsage | undefined;
+        const result = await measureUsage(
+          {
+            modality: 'text',
+            operation: 'chat',
+            source: 'chat',
+            runtime: 'ollama',
+            modelId: agent.model,
+            tokens: () => reported,
           },
+          () =>
+            this.adapter.chat(
+              agent.model,
+              [
+                { id: 'system', role: 'system' as const, content: turnPrompt, timestamp: new Date() },
+                {
+                  id: 'user-prompt',
+                  role: 'user' as const,
+                  content: 'Continue the conversation.',
+                  timestamp: new Date(),
+                },
+              ],
+              {},
+              (token: string) => {
+                this.emitToken(agent, messageId, token);
+              },
+              (usage) => {
+                reported = usage;
+              },
+            ),
         );
 
         assistantMsg.content = result;

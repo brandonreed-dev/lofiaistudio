@@ -9,6 +9,7 @@ import {
 } from '../../services/repositories/index.js';
 import { createLogger } from '../../services/logger.js';
 import { createApiRouteHelpers } from './context.js';
+import { measureUsage } from '../../services/usage/usageRecorder.js';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { asChatCapable } from '../../adapters/base.js';
 
@@ -300,14 +301,30 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       .join('\n');
 
     try {
+      let reported: { prompt?: number; completion?: number; total?: number } | undefined;
       const summary = (
-        await adapter.chat(
-          match.model.id,
-          [
-            { id: 'summary-system', role: 'system', content: SUMMARY_PROMPT, timestamp: new Date() },
-            { id: 'summary-user', role: 'user', content: conversation, timestamp: new Date() },
-          ],
-          { temperature: 0.3, maxTokens: 256 },
+        await measureUsage(
+          {
+            modality: 'text',
+            operation: 'summarize',
+            source: 'api',
+            modelId: match.model.id,
+            runtime: match.model.runtime,
+            tokens: () => reported,
+          },
+          () =>
+            adapter.chat(
+              match.model.id,
+              [
+                { id: 'summary-system', role: 'system', content: SUMMARY_PROMPT, timestamp: new Date() },
+                { id: 'summary-user', role: 'user', content: conversation, timestamp: new Date() },
+              ],
+              { temperature: 0.3, maxTokens: 256 },
+              undefined,
+              (usage) => {
+                reported = usage;
+              },
+            ),
         )
       ).trim();
 

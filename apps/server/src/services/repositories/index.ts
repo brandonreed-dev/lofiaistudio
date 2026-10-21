@@ -23,6 +23,7 @@ import type {
   Skill,
   Task,
   TaskSchedule,
+  UsageEvent,
   User,
   UserSession,
   Webhook,
@@ -66,6 +67,8 @@ export const projectRepository = collectionRepository<Project>('projects');
 export const integrationRepository = collectionRepository<Integration>('integrations');
 export const webhookRepository = collectionRepository<Webhook>('webhooks');
 export const activityRepository = collectionRepository<ActivityEvent>('activity');
+/** Structured generation measurements — the Dashboard's analytics source. */
+export const usageEventRepository = collectionRepository<UsageEvent>('usageEvents');
 
 // ── Chat ──
 

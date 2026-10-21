@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { model3DImageTo3DRequestSchema, model3DTextTo3DRequestSchema } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { runStudioResponse } from '../../responses.js';
+import { measureUsage } from '../../services/usage/usageRecorder.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -45,11 +46,24 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: '3d',
+          operation: 'text-to-3d',
+          source: 'api',
+          modelId,
+          runtime: (value) => value.studioResponse.runtime ?? runtime,
+          units: (value) => value.result.modelFiles.length,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.model3DToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+          );
+          return { studioResponse, result: shared.responseModel3D(studioResponse) };
+        },
       );
-      const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({
         type: 'runtime.3d.completed',
         title: '3D model generation completed',
@@ -71,18 +85,31 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).model3DToResponseRequest({
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: '3d',
+          operation: 'image-to-3d',
+          source: 'api',
           modelId,
-          prompt,
-          negativePrompt,
-          referenceImage,
-          params,
-          runtime,
-        }),
+          runtime: (value) => value.studioResponse.runtime ?? runtime,
+          units: (value) => value.result.modelFiles.length,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.model3DToResponseRequest({
+              modelId,
+              prompt,
+              negativePrompt,
+              referenceImage,
+              params,
+              runtime,
+            }),
+          );
+          return { studioResponse, result: shared.responseModel3D(studioResponse) };
+        },
       );
-      const result = (await loadShared()).responseModel3D(studioResponse);
       addActivity({
         type: 'runtime.3d.completed',
         title: 'Image-to-3D completed',

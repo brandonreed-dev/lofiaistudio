@@ -245,6 +245,56 @@ describe('OllamaAdapter chat', () => {
     expect(await new OllamaAdapter(ENDPOINT).chat('m', MESSAGES, params(), () => {})).toBe('kept');
   });
 
+  it('reports the token counts from a non-streaming reply', async () => {
+    installFetch(() =>
+      jsonResponse({
+        model: 'm',
+        created_at: '',
+        message: { role: 'assistant', content: 'Hi' },
+        done: true,
+        prompt_eval_count: 12,
+        eval_count: 7,
+      }),
+    );
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+
+    await new OllamaAdapter(ENDPOINT).chat('m', MESSAGES, params(), undefined, (usage) => reported.push(usage));
+
+    expect(reported).toEqual([{ prompt: 12, completion: 7, total: 19 }]);
+  });
+
+  it('reports the counts Ollama sends on the final streaming line', async () => {
+    installFetch(() =>
+      streamResponse([
+        '{"message":{"role":"assistant","content":"Hel"}}\n',
+        '{"message":{"role":"assistant","content":"lo"}}\n',
+        '{"done":true,"prompt_eval_count":20,"eval_count":3}\n',
+      ]),
+    );
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+
+    await new OllamaAdapter(ENDPOINT).chat(
+      'm',
+      MESSAGES,
+      params(),
+      () => {},
+      (usage) => reported.push(usage),
+    );
+
+    expect(reported).toEqual([{ prompt: 20, completion: 3, total: 23 }]);
+  });
+
+  it('reports nothing when Ollama omits the counts', async () => {
+    installFetch(() =>
+      jsonResponse({ model: 'm', created_at: '', message: { role: 'assistant', content: 'Hi' }, done: true }),
+    );
+    const reported: unknown[] = [];
+
+    await new OllamaAdapter(ENDPOINT).chat('m', MESSAGES, params(), undefined, (usage) => reported.push(usage));
+
+    expect(reported).toEqual([]);
+  });
+
   it('surfaces the HTTP failure from a streaming chat', async () => {
     installFetch(() => streamResponse([], 503));
 

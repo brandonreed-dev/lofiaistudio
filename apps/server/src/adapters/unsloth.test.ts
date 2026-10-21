@@ -277,6 +277,48 @@ describe('UnslothAdapter', () => {
     await expect(adapter.complete('qwen-local', 'prompt', {})).resolves.toBe('done');
   });
 
+  it('reports OpenAI-style usage from a non-streaming reply', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({
+          choices: [{ message: { content: 'done' } }],
+          usage: { prompt_tokens: 10, completion_tokens: 6, total_tokens: 16 },
+        }),
+      ),
+    );
+
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+    await new UnslothAdapter().complete('qwen-local', 'prompt', {}, undefined, (usage) => reported.push(usage));
+
+    expect(reported).toEqual([{ prompt: 10, completion: 6, total: 16 }]);
+  });
+
+  it('reads llama.cpp timings from the final streaming frame', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        sseResponse([
+          'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n',
+          'data: {"choices":[{"delta":{}}],"timings":{"prompt_n":12,"predicted_n":5}}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+      ),
+    );
+
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+    const text = await new UnslothAdapter().chat(
+      'qwen-local',
+      [userMessage('hello')],
+      {},
+      () => {},
+      (usage) => reported.push(usage),
+    );
+
+    expect(text).toBe('Hi');
+    expect(reported).toEqual([{ prompt: 12, completion: 5, total: 17 }]);
+  });
+
   it('generates images, archives the gallery PNGs, and returns Studio URLs', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

@@ -92,10 +92,17 @@ export interface StudioResponse {
     };
     finish_reason: string | null;
   }>;
+  /**
+   * Token counts the runtime reported for this response.
+   *
+   * Every field is optional: local runtimes differ in what they expose (llama.cpp
+   * reports completion tokens, Ollama reports both, a gateway may report none).
+   * **Absent means "not reported"**, never zero.
+   */
   usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
   };
   createdAt?: string;
   outputText?: string;

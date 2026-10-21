@@ -174,6 +174,32 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     await adapter.unloadModel();
   });
 
+  it('reports completion tokens counted from the generated chunks', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    const reported: Array<{ completion?: number; total?: number }> = [];
+
+    mocks.mockSession.prompt.mockImplementationOnce(async (_prompt: string, options: Record<string, unknown>) => {
+      const onChunk = options.onResponseChunk as (chunk: unknown) => void;
+      onChunk({ text: 'Hello', tokens: [1, 2] });
+      onChunk({ text: ' there', tokens: [3] });
+      return 'Hello there';
+    });
+
+    const reply = await adapter.chat(
+      FILE,
+      [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+      {},
+      () => {},
+      (usage) => reported.push(usage),
+    );
+
+    expect(reply).toBe('Hello there');
+    // Prompt tokens are not available from the native session, so only the
+    // completion count is reported.
+    expect(reported).toEqual([{ completion: 3, total: 3 }]);
+    await adapter.unloadModel();
+  });
+
   it('never completes with an empty reply — falls back to the reasoning when the budget ran out mid-thought', async () => {
     const adapter = new LlamaCppAdapter(dir);
     const tokens: string[] = [];
@@ -319,7 +345,14 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     controller.abort();
 
     await expect(
-      adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'hi' }], {}, undefined, controller.signal),
+      adapter.chat(
+        FILE,
+        [{ id: 'u1', role: 'user' as const, content: 'hi' }],
+        {},
+        undefined,
+        undefined,
+        controller.signal,
+      ),
     ).resolves.toBe('');
 
     await adapter.unloadModel();

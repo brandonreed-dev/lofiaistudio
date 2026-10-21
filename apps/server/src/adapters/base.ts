@@ -10,7 +10,17 @@ import type {
   Model3DGenerationParams,
   ModelStatus,
   ChatMessage,
+  GenerationTokenUsage,
 } from '@lofiaistudio/shared';
+
+/**
+ * A runtime reporting the token counts it used for one request.
+ *
+ * Optional on every text method: a runtime that cannot report counts simply
+ * never calls it, which the Dashboard renders as "not reported" rather than as
+ * zero. Server-only (an adapter is never serialized to the browser).
+ */
+export type UsageListener = (usage: GenerationTokenUsage) => void;
 
 // Base adapter interface that all runtime adapters must implement
 export interface RuntimeAdapter {
@@ -54,6 +64,8 @@ export interface ChatCapableAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    /** Reported token counts, when the runtime exposes them. */
+    onUsage?: UsageListener,
     /** Aborted when the client disconnects or the request times out. */
     signal?: AbortSignal,
   ): Promise<string>;
@@ -77,6 +89,7 @@ export interface TextAdapter extends RuntimeAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string>;
 
   // Single completion
@@ -85,6 +98,7 @@ export interface TextAdapter extends RuntimeAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string>;
 }
 

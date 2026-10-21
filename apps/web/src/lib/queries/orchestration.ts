@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ActivityEvent, DashboardSummary } from '@lofiaistudio/shared';
+import type { ActivityEvent, DashboardMetrics, DashboardRange, DashboardSummary } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -17,6 +17,7 @@ export const orchestrationKeys = {
   /** `params` is folded into the key, so each filter combination caches separately. */
   activity: (search: string) => ['activity', search] as const,
   summary: ['dashboard-summary'] as const,
+  metrics: (range: DashboardRange, tzOffsetMinutes: number) => ['dashboard-metrics', range, tzOffsetMinutes] as const,
 };
 
 /** Serialise activity filters the way the endpoint expects (empty values dropped). */
@@ -38,10 +39,34 @@ export function useActivity(params: Record<string, string | undefined> = {}) {
   });
 }
 
-/** Dashboard counts, recent runs and recent activity (`GET /api/dashboard/summary`). */
-export function useDashboardSummary() {
+/**
+ * Dashboard counts, recent runs and recent activity (`GET /api/dashboard/summary`).
+ *
+ * `live` polls while the Dashboard is mounted: the activity feed has no
+ * WebSocket frame, so a 30-second refresh is the honest way to keep it current.
+ * Other callers keep the default (no polling).
+ */
+export function useDashboardSummary(options: { live?: boolean } = {}) {
   return useQuery({
     queryKey: orchestrationKeys.summary,
     queryFn: () => api<DashboardSummary>('/api/dashboard/summary'),
+    refetchInterval: options.live ? 30_000 : false,
+  });
+}
+
+/**
+ * Usage analytics for a range (`GET /api/dashboard/metrics`).
+ *
+ * The browser's UTC offset is part of the request so the server buckets by the
+ * user's local days rather than the server process's timezone.
+ */
+export function useDashboardMetrics(range: DashboardRange) {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+
+  return useQuery({
+    queryKey: orchestrationKeys.metrics(range, tzOffsetMinutes),
+    queryFn: () =>
+      api<DashboardMetrics>(`/api/dashboard/metrics?range=${encodeURIComponent(range)}&tzOffset=${tzOffsetMinutes}`),
+    refetchInterval: 30_000,
   });
 }

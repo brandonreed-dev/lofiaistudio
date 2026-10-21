@@ -2,11 +2,36 @@ import type {
   ChatMessage,
   CloudCatalogModel,
   CloudProvider,
+  GenerationTokenUsage,
   Modality,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
 import { readSseData, SSE_DONE } from '../sse.js';
+
+interface OpenAiUsagePayload {
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+}
+
+/** Map an OpenAI-compatible `usage` block, or `undefined` when absent. */
+function usageFromOpenAi(data: OpenAiUsagePayload): GenerationTokenUsage | undefined {
+  const usage = data.usage;
+  if (!usage) return undefined;
+  const prompt = usage.prompt_tokens;
+  const completion = usage.completion_tokens;
+  if (prompt === undefined && completion === undefined && usage.total_tokens === undefined) {
+    return undefined;
+  }
+  return {
+    ...(prompt !== undefined ? { prompt } : {}),
+    ...(completion !== undefined ? { completion } : {}),
+    total: usage.total_tokens ?? (prompt ?? 0) + (completion ?? 0),
+  };
+}
 
 /**
  * Shared implementation for OpenAI-compatible chat providers.
@@ -107,6 +132,11 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
       stream,
     };
     if (params.seed !== undefined) body.seed = params.seed;
+    if (stream) {
+      // Ask for the final usage frame. A gateway that does not support it simply
+      // omits `usage`, which the Dashboard renders as "not reported".
+      body.stream_options = { include_usage: true };
+    }
     return body;
   }
 
@@ -115,9 +145,10 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string> {
     const body = this.chatBody(modelId, messages, params, Boolean(onToken));
-    if (onToken) return this.streamChat(body, onToken);
+    if (onToken) return this.streamChat(body, onToken, onUsage);
 
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
@@ -129,7 +160,11 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
       throw new Error(`${this.label} API error (${response.status}): ${error}`);
     }
 
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const data = (await response.json()) as OpenAiUsagePayload & {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const usage = usageFromOpenAi(data);
+    if (usage) onUsage?.(usage);
     return data.choices?.[0]?.message?.content ?? '';
   }
 
@@ -138,12 +173,23 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string> {
-    return this.chat(modelId, [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }], params, onToken);
+    return this.chat(
+      modelId,
+      [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
+      params,
+      onToken,
+      onUsage,
+    );
   }
 
   /** Stream a chat completion, accumulating the reply as it arrives. */
-  protected async streamChat(body: Record<string, unknown>, onToken: (token: string) => void): Promise<string> {
+  protected async streamChat(
+    body: Record<string, unknown>,
+    onToken: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
+  ): Promise<string> {
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: this.headers(),
@@ -155,10 +201,15 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     }
 
     let fullContent = '';
+    let usage: GenerationTokenUsage | undefined;
     for await (const payload of readSseData(response)) {
       if (payload === SSE_DONE) break;
       try {
-        const parsed = JSON.parse(payload) as { choices?: Array<{ delta?: { content?: string } }> };
+        const parsed = JSON.parse(payload) as OpenAiUsagePayload & {
+          choices?: Array<{ delta?: { content?: string } }>;
+        };
+        const reported = usageFromOpenAi(parsed);
+        if (reported) usage = reported;
         const content = parsed.choices?.[0]?.delta?.content ?? '';
         if (content) {
           fullContent += content;
@@ -169,6 +220,7 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
       }
     }
 
+    if (usage) onUsage?.(usage);
     return fullContent;
   }
 }

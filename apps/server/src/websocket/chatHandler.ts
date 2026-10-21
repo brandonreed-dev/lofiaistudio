@@ -2,10 +2,11 @@ import { WebSocket } from 'ws';
 import { OllamaAdapter } from '../adapters/ollama.js';
 import type { ChatCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
-import type { ChatMessage, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChatMessage, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { agentRepository } from '../services/repositories/index.js';
+import { recordUsage } from '../services/usage/usageRecorder.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('chat');
@@ -32,10 +33,30 @@ export async function handleChatMessage(
   adapter: ChatCapableAdapter,
   port: string | number,
   ollamaAdapter?: OllamaAdapter,
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal; provider?: string },
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
   const params = rawParams ?? {};
+  const startedAt = Date.now();
+  let reported: GenerationTokenUsage | undefined;
+
+  /** One usage row per user request, whichever path served it. */
+  const record = (status: 'completed' | 'failed', error?: string) => {
+    recordUsage({
+      modality: 'text',
+      operation: 'chat',
+      source: 'chat',
+      modelId,
+      ...(options?.provider ? { runtime: options.provider } : {}),
+      status,
+      durationMs: Date.now() - startedAt,
+      ...(reported ? { tokens: reported } : {}),
+      ...(error ? { error } : {}),
+    });
+  };
+  const onUsage = (usage: GenerationTokenUsage) => {
+    reported = usage;
+  };
 
   const messagesWithSystem = systemPrompt
     ? [{ role: 'system' as const, content: systemPrompt, id: 'system', timestamp: new Date() }, ...messages]
@@ -89,22 +110,29 @@ export async function handleChatMessage(
       });
 
       sendComplete(result);
+      record('completed');
     } catch (toolErr) {
       log.warn({ detail: toolErr }, 'Tool-based agent chat failed, falling back to plain chat:');
       try {
-        const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken);
+        const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken, onUsage);
         sendComplete(result);
+        record('completed');
       } catch (error) {
-        sendError(error instanceof Error ? error.message : 'Unknown error');
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        sendError(message);
+        record('failed', message);
       }
     }
     return;
   }
 
   try {
-    const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken, options?.signal);
+    const result = await adapter.chat(modelId, messagesWithSystem, params, sendToken, onUsage, options?.signal);
     sendComplete(result);
+    record('completed');
   } catch (error) {
-    sendError(error instanceof Error ? error.message : 'Unknown error');
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    sendError(message);
+    record('failed', message);
   }
 }

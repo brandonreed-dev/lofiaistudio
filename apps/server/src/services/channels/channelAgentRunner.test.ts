@@ -3,6 +3,12 @@ import type { Agent, Channel } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../../adapters/index.js';
 import { resolveChannelAgent, runChannelAgent, type ChannelTurn } from './channelAgentRunner';
 
+// Usage recording is covered by the recorder's own tests; keep this suite off the store.
+vi.mock('../usage/usageRecorder.js', () => ({
+  measureUsage: async (_meta: unknown, fn: () => Promise<unknown>) => fn(),
+  recordUsage: vi.fn(),
+}));
+
 function channel(overrides: Partial<Channel> = {}): Channel {
   return {
     id: 'c1',
@@ -105,7 +111,7 @@ describe('runChannelAgent', () => {
       CONVERSATION,
     );
 
-    expect(chat).toHaveBeenCalledWith('gemma3', expect.anything(), expect.anything());
+    expect(chat).toHaveBeenCalledWith('gemma3', expect.anything(), expect.anything(), undefined, expect.any(Function));
     expect(registry.findModel).toHaveBeenCalledWith('qwen3:4b');
   });
 

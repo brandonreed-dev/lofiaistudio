@@ -4,6 +4,7 @@ import { videoImageToVideoRequestSchema, videoTextToVideoRequestSchema } from '@
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
+import { measureUsage } from '../../services/usage/usageRecorder.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -52,14 +53,28 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).videoToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
-        {},
-        cloudAdapterRegistry,
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: 'video',
+          operation: 'text-to-video',
+          source: 'api',
+          modelId,
+          runtime: (value) => value.studioResponse.provider ?? value.studioResponse.runtime ?? runtime,
+          units: 1,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.videoToResponseRequest({ modelId, prompt, negativePrompt, params, runtime }),
+            {},
+            cloudAdapterRegistry,
+          );
+          const result = shared.responseVideo(studioResponse);
+          if (!result) throw new Error('Video generation returned no video');
+          return { studioResponse, result };
+        },
       );
-      const result = (await loadShared()).responseVideo(studioResponse);
-      if (!result) return fail(res, 'Video generation returned no video', 500);
 
       addActivity({
         type: 'runtime.video.completed',
@@ -82,21 +97,35 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const studioResponse = await runStudioResponse(
-        adapterRegistry,
-        (await loadShared()).videoToResponseRequest({
+      const { studioResponse, result } = await measureUsage(
+        {
+          modality: 'video',
+          operation: 'image-to-video',
+          source: 'api',
           modelId,
-          prompt,
-          negativePrompt,
-          referenceImage,
-          params,
-          runtime,
-        }),
-        {},
-        cloudAdapterRegistry,
+          runtime: (value) => value.studioResponse.provider ?? value.studioResponse.runtime ?? runtime,
+          units: 1,
+        },
+        async () => {
+          const shared = await loadShared();
+          const studioResponse = await runStudioResponse(
+            adapterRegistry,
+            shared.videoToResponseRequest({
+              modelId,
+              prompt,
+              negativePrompt,
+              referenceImage,
+              params,
+              runtime,
+            }),
+            {},
+            cloudAdapterRegistry,
+          );
+          const result = shared.responseVideo(studioResponse);
+          if (!result) throw new Error('Video generation returned no video');
+          return { studioResponse, result };
+        },
       );
-      const result = (await loadShared()).responseVideo(studioResponse);
-      if (!result) return fail(res, 'Video generation returned no video', 500);
 
       addActivity({
         type: 'runtime.video.completed',

@@ -6,6 +6,7 @@ import type {
   VideoGenerationParams,
   ChatMessage,
   CloudCatalogModel,
+  GenerationTokenUsage,
 } from '@lofiaistudio/shared';
 import { OpenAIAdapter } from './openai.js';
 import { AnthropicAdapter } from './anthropic.js';
@@ -36,6 +37,7 @@ export interface CloudAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string>;
 
   complete(
@@ -43,6 +45,7 @@ export interface CloudAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string>;
 
   // Image generation (for providers that support it)

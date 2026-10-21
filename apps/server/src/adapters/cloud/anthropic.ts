@@ -1,5 +1,6 @@
 import type {
   CloudProvider,
+  GenerationTokenUsage,
   Modality,
   TextGenerationParams,
   ChatMessage,
@@ -72,6 +73,7 @@ export class AnthropicAdapter implements CloudAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string> {
     // Extract system prompt if present
     const systemMessages = messages.filter((m) => m.role === 'system');
@@ -97,7 +99,7 @@ export class AnthropicAdapter implements CloudAdapter {
     }
 
     if (onToken) {
-      return this.streamChat(body, onToken);
+      return this.streamChat(body, onToken, onUsage);
     }
 
     const response = await fetch(`${this.baseUrl}/messages`, {
@@ -115,7 +117,19 @@ export class AnthropicAdapter implements CloudAdapter {
       throw new Error(`Anthropic API error (${response.status}): ${error}`);
     }
 
-    const data = (await response.json()) as { content?: Array<{ text?: string }> };
+    const data = (await response.json()) as {
+      content?: Array<{ text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const input = data.usage?.input_tokens;
+    const output = data.usage?.output_tokens;
+    if (input !== undefined || output !== undefined) {
+      onUsage?.({
+        ...(input !== undefined ? { prompt: input } : {}),
+        ...(output !== undefined ? { completion: output } : {}),
+        total: (input ?? 0) + (output ?? 0),
+      });
+    }
     return data.content?.[0]?.text ?? '';
   }
 
@@ -124,11 +138,22 @@ export class AnthropicAdapter implements CloudAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string> {
-    return this.chat(modelId, [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }], params, onToken);
+    return this.chat(
+      modelId,
+      [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
+      params,
+      onToken,
+      onUsage,
+    );
   }
 
-  private async streamChat(body: Record<string, unknown>, onToken: (token: string) => void): Promise<string> {
+  private async streamChat(
+    body: Record<string, unknown>,
+    onToken: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
+  ): Promise<string> {
     const response = await fetch(`${this.baseUrl}/messages`, {
       method: 'POST',
       headers: {
@@ -150,6 +175,17 @@ export class AnthropicAdapter implements CloudAdapter {
     const decoder = new TextDecoder();
     let buffer = '';
     let fullContent = '';
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+
+    const reportUsage = () => {
+      if (inputTokens === undefined && outputTokens === undefined) return;
+      onUsage?.({
+        ...(inputTokens !== undefined ? { prompt: inputTokens } : {}),
+        ...(outputTokens !== undefined ? { completion: outputTokens } : {}),
+        total: (inputTokens ?? 0) + (outputTokens ?? 0),
+      });
+    };
 
     while (true) {
       const { done, value } = await reader.read();
@@ -162,9 +198,18 @@ export class AnthropicAdapter implements CloudAdapter {
       for (const line of lines) {
         if (line.startsWith('data: ')) {
           const data = line.slice(6).trim();
-          if (data === '[DONE]') return fullContent;
+          if (data === '[DONE]') {
+            reportUsage();
+            return fullContent;
+          }
           try {
             const parsed = JSON.parse(data);
+            if (parsed.type === 'message_start' && parsed.message?.usage?.input_tokens !== undefined) {
+              inputTokens = parsed.message.usage.input_tokens;
+            }
+            if (parsed.usage?.output_tokens !== undefined) {
+              outputTokens = parsed.usage.output_tokens;
+            }
             const content = parsed.delta?.text ?? parsed.content_block?.text ?? '';
             if (content) {
               fullContent += content;
@@ -177,6 +222,7 @@ export class AnthropicAdapter implements CloudAdapter {
       }
     }
 
+    reportUsage();
     return fullContent;
   }
 }

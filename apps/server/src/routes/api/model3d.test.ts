@@ -119,13 +119,11 @@ describe('POST /api/3d/text-to-3d', () => {
     expect(event).toMatchObject({
       tone: 'amber',
       entityType: 'runtime',
-      // This request names no runtime, so `studioResponse.runtime` is unset and the
-      // `?? 'local'` fallback is what names it. A request that does name one is
-      // covered by the next test.
-      entityId: 'local',
+      // This request names no runtime; the resolved runtime still names the event.
+      entityId: 'comfyui',
     });
     // A single file reads as "1 3D model", not "1 3D models".
-    expect(event?.message).toBe('local generated 1 3D model.');
+    expect(event?.message).toBe('comfyui generated 1 3D model.');
   });
 
   it('resolves the model on the runtime the panel asked for', async () => {
@@ -171,7 +169,7 @@ describe('POST /api/3d/text-to-3d', () => {
       .expect(200);
 
     const event = latestEvent('3D model generation completed');
-    expect(event?.message).toBe('local generated 2 3D models.');
+    expect(event?.message).toBe('comfyui generated 2 3D models.');
   });
 
   it('400s a body with no model', async () => {
@@ -220,7 +218,7 @@ describe('POST /api/3d/image-to-3d', () => {
       .expect(200);
 
     const event = latestEvent('Image-to-3D completed');
-    expect(event?.message).toBe('local generated a 3D model from an image with fake-3d.');
+    expect(event?.message).toBe('comfyui generated a 3D model from an image with fake-3d.');
   });
 
   it('400s a body with no reference image', async () => {

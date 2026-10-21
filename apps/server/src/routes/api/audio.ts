@@ -11,6 +11,7 @@ import {
 } from '@lofiaistudio/shared';
 import { resolveSttModel, resolveTtsModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
+import { measureUsage, recordUsage } from '../../services/usage/usageRecorder.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
 
@@ -106,6 +107,25 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
   const { adapterRegistry, cloudAdapterRegistry } = deps;
   const { respond, fail, parseBody, addActivity } = createApiRouteHelpers(router);
 
+  /** A cloud audio call is only recorded once it actually produced a result. */
+  const recordCloudAudio = (
+    operation: 'transcribe' | 'synthesize',
+    runtime: string | undefined,
+    modelId: string | undefined,
+    startedAt: number,
+  ) => {
+    recordUsage({
+      modality: 'audio',
+      operation,
+      source: 'api',
+      ...(runtime ? { runtime } : {}),
+      ...(modelId ? { modelId } : {}),
+      status: 'completed',
+      durationMs: Date.now() - startedAt,
+      units: 1,
+    });
+  };
+
   // Speech-to-text (transcription)
   router.post('/transcribe', async (req: Request, res: Response) => {
     try {
@@ -115,6 +135,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       // Validated as a provider id; the resolver narrows to the local runtimes it
       // can actually serve and returns undefined for anything else.
       const runtime = body.runtime as RuntimeType | undefined;
+      const cloudStartedAt = Date.now();
       const cloudResult = await cloudTranscribe(
         cloudAdapterRegistry,
         runtime,
@@ -123,6 +144,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         params as AudioParams | undefined,
       );
       if (cloudResult) {
+        recordCloudAudio('transcribe', runtime ? String(runtime) : undefined, modelId, cloudStartedAt);
         addActivity({
           type: 'runtime.audio.transcribed',
           title: 'Audio transcribed',
@@ -147,7 +169,17 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.transcribe(match.model.id, audioData, params as AudioParams);
+      const result = await measureUsage(
+        {
+          modality: 'audio',
+          operation: 'transcribe',
+          source: 'api',
+          modelId: match.model.id,
+          runtime: match.model.runtime,
+          units: 1,
+        },
+        () => match.adapter.transcribe(match.model.id, audioData, params as AudioParams),
+      );
       addActivity({
         type: 'runtime.audio.transcribed',
         title: 'Audio transcribed',
@@ -169,6 +201,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
       if (!body) return;
       const { modelId, text, params } = body;
       const runtime = body.runtime as RuntimeType | undefined;
+      const cloudStartedAt = Date.now();
       const cloudResult = await cloudSynthesize(
         cloudAdapterRegistry,
         runtime,
@@ -177,6 +210,7 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         params as AudioParams | undefined,
       );
       if (cloudResult) {
+        recordCloudAudio('synthesize', runtime ? String(runtime) : undefined, modelId, cloudStartedAt);
         addActivity({
           type: 'runtime.audio.synthesized',
           title: 'Speech synthesized',
@@ -201,7 +235,17 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.synthesize(match.model.id, text, params as AudioParams);
+      const result = await measureUsage(
+        {
+          modality: 'audio',
+          operation: 'synthesize',
+          source: 'api',
+          modelId: match.model.id,
+          runtime: match.model.runtime,
+          units: 1,
+        },
+        () => match.adapter.synthesize(match.model.id, text, params as AudioParams),
+      );
       addActivity({
         type: 'runtime.audio.synthesized',
         title: 'Speech synthesized',
@@ -250,8 +294,20 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       }
 
       // Cloud opt-in, same as /api/audio/transcribe (see cloudTranscribe).
+      const cloudStartedAt = Date.now();
       const cloudResult = await cloudTranscribe(cloudAdapterRegistry, undefined, modelId, audioData, { language });
-      if (cloudResult) return respond(res, cloudResult);
+      if (cloudResult) {
+        recordUsage({
+          modality: 'audio',
+          operation: 'transcribe',
+          source: 'api',
+          ...(modelId ? { modelId } : {}),
+          status: 'completed',
+          durationMs: Date.now() - cloudStartedAt,
+          units: 1,
+        });
+        return respond(res, cloudResult);
+      }
 
       // Delegate to the same logic as /api/audio/transcribe
       const match = await resolveSttModel(adapterRegistry, modelId);
@@ -265,10 +321,21 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.transcribe(match.model.id, audioData, {
-        language,
-        translate: false,
-      });
+      const result = await measureUsage(
+        {
+          modality: 'audio',
+          operation: 'transcribe',
+          source: 'api',
+          modelId: match.model.id,
+          runtime: match.model.runtime,
+          units: 1,
+        },
+        () =>
+          match.adapter.transcribe(match.model.id, audioData, {
+            language,
+            translate: false,
+          }),
+      );
       addActivity({
         type: 'runtime.audio.transcribed',
         title: 'Audio transcribed',
@@ -293,10 +360,22 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
       const resolvedModelId = model || modelId;
 
       // Cloud opt-in, same as /api/audio/synthesize (see cloudSynthesize).
+      const cloudStartedAt = Date.now();
       const cloudResult = await cloudSynthesize(cloudAdapterRegistry, undefined, resolvedModelId, text, {
         speed: speed || 1,
       });
-      if (cloudResult) return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
+      if (cloudResult) {
+        recordUsage({
+          modality: 'audio',
+          operation: 'synthesize',
+          source: 'api',
+          ...(resolvedModelId ? { modelId: resolvedModelId } : {}),
+          status: 'completed',
+          durationMs: Date.now() - cloudStartedAt,
+          units: 1,
+        });
+        return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
+      }
 
       // Delegate to the same logic as /api/audio/synthesize
       const match = await resolveTtsModel(adapterRegistry, resolvedModelId);
@@ -310,11 +389,22 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
         return fail(res, `${match.model.runtime} adapter not connected`, 503);
       }
 
-      const result = await match.adapter.synthesize(match.model.id, text, {
-        speed: speed || 1.0,
-        pitch: 1.0,
-        outputFormat: 'wav',
-      });
+      const result = await measureUsage(
+        {
+          modality: 'audio',
+          operation: 'synthesize',
+          source: 'api',
+          modelId: match.model.id,
+          runtime: match.model.runtime,
+          units: 1,
+        },
+        () =>
+          match.adapter.synthesize(match.model.id, text, {
+            speed: speed || 1.0,
+            pitch: 1.0,
+            outputFormat: 'wav',
+          }),
+      );
       addActivity({
         type: 'runtime.audio.synthesized',
         title: 'Speech synthesized',

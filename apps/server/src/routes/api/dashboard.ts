@@ -1,16 +1,35 @@
 import { Router } from 'express';
-import type { DashboardSummary } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import type { DashboardMetrics, DashboardRange, DashboardSummary, Modality } from '@lofiaistudio/shared';
+import { dashboardWindow, defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { createApiRouteHelpers } from './context.js';
+import { aggregateUsage } from '../../services/usage/aggregateUsage.js';
 import {
   activityRepository,
   agentRepository,
   skillRepository,
   taskScheduleRepository,
+  usageEventRepository,
   workflowRepository,
   workflowRunRepository,
 } from '../../services/repositories/index.js';
+
+const RANGES: readonly DashboardRange[] = ['today', '7d', '30d', '90d'];
+
+/** Parse `?range=`; anything unknown is a 400 rather than a silent default. */
+function parseRange(value: unknown): DashboardRange | undefined {
+  if (value === undefined || value === '') return '7d';
+  return typeof value === 'string' && (RANGES as readonly string[]).includes(value)
+    ? (value as DashboardRange)
+    : undefined;
+}
+
+/** Clamp the browser's UTC offset to the real range, falling back to the server's. */
+function parseOffset(value: unknown): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return new Date().getTimezoneOffset();
+  return Math.max(-840, Math.min(840, Math.trunc(parsed)));
+}
 
 /**
  * Dashboard summary route.
@@ -54,6 +73,14 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         .map((task) => task.nextRunAt)
         .filter((value): value is string => Boolean(value))
         .sort()[0];
+      const byModality: Record<Modality, number> = { text: 0, image: 0, audio: 0, video: 0, '3d': 0 };
+      let loaded = 0;
+      for (const runtime of runtimes) {
+        for (const model of runtime.models) {
+          byModality[model.modality] += 1;
+          if (model.status === 'loaded') loaded += 1;
+        }
+      }
       const summary: DashboardSummary = {
         agents: {
           total: agents.length,
@@ -77,11 +104,54 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
           total: runtimes.length,
           connected: runtimes.filter((runtime) => runtime.connected).length,
           models: runtimes.reduce((sum, runtime) => sum + runtime.models.length, 0),
+          loaded,
+          byModality,
         },
         activity: activity.slice(0, 12),
         recentRuns: runs.slice(0, 8),
       };
       respond(res, summary);
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+
+  /**
+   * Usage analytics (`GET /api/dashboard/metrics?range=7d&tzOffset=-300`).
+   *
+   * Reads the structured `usageEvents` collection and aggregates it over the
+   * shared `dashboardWindow()` rule. This is deliberately a separate endpoint
+   * from `/summary`: the summary answers "how much exists right now", while this
+   * answers "what happened over a window", and a range change should not refetch
+   * every collection the summary touches.
+   */
+  router.get('/metrics', (req, res) => {
+    try {
+      const range = parseRange(req.query.range);
+      if (!range) {
+        return fail(res, 'range must be one of today, 7d, 30d, 90d', 400);
+      }
+      const tzOffsetMinutes = parseOffset(req.query.tzOffset);
+      const window = dashboardWindow(range, new Date(), tzOffsetMinutes);
+
+      const all = usageEventRepository.list();
+      const usageSince = all.reduce<string | undefined>(
+        (earliest, event) => (!earliest || event.createdAt < earliest ? event.createdAt : earliest),
+        undefined,
+      );
+      // The aggregator only reads the current and previous windows; filtering here
+      // keeps a long-lived install from walking years of rows on every request.
+      const events = all.filter((event) => event.createdAt >= window.previousFrom && event.createdAt <= window.to);
+      const metrics: DashboardMetrics = {
+        range,
+        ...aggregateUsage({
+          events,
+          window,
+          tzOffsetMinutes,
+          ...(usageSince ? { usageSince } : {}),
+        }),
+      };
+      respond(res, metrics);
     } catch (error) {
       fail(res, error);
     }

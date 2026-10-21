@@ -1,5 +1,6 @@
 import type { Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import type { Node, Edge } from '@xyflow/react';
+import { durationBetween, formatDuration } from '@/lib/format';
 import { nodeTypeLabel } from './nodeCatalog';
 import type { NodeRunStatus } from './types';
 
@@ -23,22 +24,11 @@ export function lastRunByWorkflow(runs: WorkflowRun[]): Map<string, WorkflowRun>
   return latest;
 }
 
+export { formatDuration } from '@/lib/format';
+
 /** Wall-clock duration of a run, or `null` while it is still running. */
 export function runDurationMs(run: WorkflowRun): number | null {
-  if (!run.completedAt) return null;
-  const started = Date.parse(run.startedAt);
-  const completed = Date.parse(run.completedAt);
-  if (Number.isNaN(started) || Number.isNaN(completed)) return null;
-  return Math.max(0, completed - started);
-}
-
-/** Compact duration for logs and run rows (`820ms`, `1.8s`, `2m 4s`). */
-export function formatDuration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
-  return `${minutes}m ${seconds}s`;
+  return durationBetween(run.startedAt, run.completedAt);
 }
 
 /**

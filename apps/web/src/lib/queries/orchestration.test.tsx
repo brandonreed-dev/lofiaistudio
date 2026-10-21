@@ -2,8 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import type { ActivityEvent, DashboardSummary } from '@lofiaistudio/shared';
-import { activitySearch, orchestrationKeys, useActivity, useDashboardSummary } from './orchestration';
+import type { ActivityEvent, DashboardMetrics, DashboardSummary } from '@lofiaistudio/shared';
+import {
+  activitySearch,
+  orchestrationKeys,
+  useActivity,
+  useDashboardMetrics,
+  useDashboardSummary,
+} from './orchestration';
 import { queryDefaults } from '@/lib/queryClient';
 import { apiFail, apiOk, http, installMsw, server } from '@/test/msw';
 import { api } from '@/lib/api';
@@ -130,5 +136,20 @@ describe('orchestration reads over the wire (MSW)', () => {
     const { result } = renderHook(() => useDashboardSummary(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.error?.message).toBe('aggregate unavailable'));
+  });
+});
+
+describe('useDashboardMetrics', () => {
+  it('request the range and the browser’s UTC offset', async () => {
+    const metrics = { range: '30d' } as DashboardMetrics;
+    mockApi.mockResolvedValue(metrics);
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(() => useDashboardMetrics('30d'), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.data).toEqual(metrics));
+    const path = String(mockApi.mock.calls[0]?.[0]);
+    expect(path).toContain('/api/dashboard/metrics?range=30d');
+    expect(path).toContain('tzOffset=');
   });
 });

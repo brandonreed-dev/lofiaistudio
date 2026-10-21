@@ -8,7 +8,7 @@ import type {
   TextGenerationParams,
   TextModel,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, TextAdapter } from './base.js';
+import { BaseRuntimeAdapter, TextAdapter, type UsageListener } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import { createLogger } from '../services/logger.js';
 
@@ -867,6 +867,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
     signal?: AbortSignal,
   ): Promise<string> {
     return this.runExclusive(async () => {
@@ -874,7 +875,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       if (!this._session) {
         throw new Error('llama.cpp session not available — the model may have failed to load');
       }
-      return this.generate(modelId, messages, params, onToken, signal);
+      return this.generate(modelId, messages, params, onToken, onUsage, signal);
     });
   }
 
@@ -884,6 +885,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
     signal?: AbortSignal,
   ): Promise<string> {
     const session = this._session;
@@ -961,6 +963,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     let reasoning = '';
     let commentary = '';
     let reasoningOpen = false;
+    // node-llama-cpp reports the generated tokens on every chunk. Summing them
+    // (main response, reasoning and commentary) gives an exact completion count
+    // for the Dashboard's token/throughput figures; prompt tokens are unavailable
+    // without approximating the chat template, so they are left unreported.
+    let generatedTokens = 0;
     // Assigned below, once the watchdog timer exists; every chunk pushes the
     // idle deadline out so only *silent* generations are killed.
     let resetIdleWatchdog: () => void = () => {};
@@ -974,6 +981,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
 
     generationOptions.onResponseChunk = (chunk: LlamaChatResponseChunk): void => {
       const text = chunk.text ?? '';
+      // The installed type union does not expose `tokens` on every member, but the
+      // runtime chunks carry them; read defensively rather than casting the chunk.
+      const chunkTokens = (chunk as { tokens?: unknown[] }).tokens;
+      generatedTokens += Array.isArray(chunkTokens) ? chunkTokens.length : 0;
       resetIdleWatchdog();
       if (text && !firstOutputAt) firstOutputAt = Date.now() - startedAt;
 
@@ -1130,6 +1141,9 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
       if (timer !== undefined) clearTimeout(timer);
       if (noticeTimer !== undefined) clearTimeout(noticeTimer);
       signal?.removeEventListener('abort', abort);
+      if (generatedTokens > 0) {
+        onUsage?.({ completion: generatedTokens, total: generatedTokens });
+      }
     }
   }
 
@@ -1138,14 +1152,14 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
-    signal?: AbortSignal,
+    onUsage?: UsageListener,
   ): Promise<string> {
     return this.chat(
       modelId,
       [{ id: 'user', role: 'user', content: prompt, timestamp: new Date() }],
       params,
       onToken,
-      signal,
+      onUsage,
     );
   }
 }

@@ -12,6 +12,9 @@ vi.mock('../db/index.js', () => ({
   dbOperations: { getCollection: vi.fn(() => []) },
 }));
 
+// The handler records one usage row per request; the database is not this test's subject.
+vi.mock('../services/usage/usageRecorder.js', () => ({ recordUsage: vi.fn() }));
+
 const mockedRunAgentToolChat = vi.mocked(runAgentToolChat);
 
 function makeWs() {

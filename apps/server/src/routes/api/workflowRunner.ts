@@ -1,5 +1,6 @@
 import type {
   ActivityEvent,
+  GenerationTokenUsage,
   Model,
   RuntimeType,
   Skill,
@@ -19,6 +20,7 @@ import { resolveImageModel, resolveTextModel, resolveTtsModel, resolveVideoModel
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
+import { measureUsage } from '../../services/usage/usageRecorder.js';
 import {
   appSettingsRepository,
   skillRepository,
@@ -152,10 +154,30 @@ export function createWorkflowServices(
             if (cloudAdapter) {
               const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
               try {
-                const text = await cloudAdapter.complete(cloudModel, prompt, {
-                  temperature: Number(node.config.temperature ?? 0.7),
-                  maxTokens: Number(node.config.maxTokens ?? 512),
-                });
+                let reported: GenerationTokenUsage | undefined;
+                const text = await measureUsage(
+                  {
+                    modality: 'text',
+                    operation: 'completion',
+                    source: 'workflow',
+                    modelId: cloudModel,
+                    runtime: cloudProvider,
+                    tokens: () => reported,
+                  },
+                  () =>
+                    cloudAdapter.complete(
+                      cloudModel,
+                      prompt,
+                      {
+                        temperature: Number(node.config.temperature ?? 0.7),
+                        maxTokens: Number(node.config.maxTokens ?? 512),
+                      },
+                      undefined,
+                      (usage) => {
+                        reported = usage;
+                      },
+                    ),
+                );
                 output[node.id] = { text, provider: cloudProvider };
               } catch (error) {
                 output[node.id] = {
@@ -176,10 +198,30 @@ export function createWorkflowServices(
               continue;
             }
             const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-            const text = await match.adapter.complete(match.model.id, prompt, {
-              temperature: Number(node.config.temperature ?? 0.7),
-              maxTokens: Number(node.config.maxTokens ?? 512),
-            });
+            let reported: GenerationTokenUsage | undefined;
+            const text = await measureUsage(
+              {
+                modality: 'text',
+                operation: 'completion',
+                source: 'workflow',
+                modelId: match.model.id,
+                runtime: match.model.runtime,
+                tokens: () => reported,
+              },
+              () =>
+                match.adapter.complete(
+                  match.model.id,
+                  prompt,
+                  {
+                    temperature: Number(node.config.temperature ?? 0.7),
+                    maxTokens: Number(node.config.maxTokens ?? 512),
+                  },
+                  undefined,
+                  (usage) => {
+                    reported = usage;
+                  },
+                ),
+            );
             output[node.id] = { text };
           }
         } else if (node.type === 'model.image') {
@@ -190,13 +232,24 @@ export function createWorkflowServices(
             if (cloudAdapter && cloudAdapter.textToImage) {
               const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
               try {
-                const result = await cloudAdapter.textToImage(cloudModel, prompt, null, {
-                  steps: Number(node.config.steps ?? 20),
-                  cfgScale: Number(node.config.cfgScale ?? 7.5),
-                  width: Number(node.config.width ?? 1024),
-                  height: Number(node.config.height ?? 1024),
-                  batchSize: 1,
-                });
+                const result = await measureUsage(
+                  {
+                    modality: 'image',
+                    operation: 'text-to-image',
+                    source: 'workflow',
+                    modelId: cloudModel,
+                    runtime: cloudProvider,
+                    units: (value) => value.images.length,
+                  },
+                  () =>
+                    cloudAdapter.textToImage!(cloudModel, prompt, null, {
+                      steps: Number(node.config.steps ?? 20),
+                      cfgScale: Number(node.config.cfgScale ?? 7.5),
+                      width: Number(node.config.width ?? 1024),
+                      height: Number(node.config.height ?? 1024),
+                      batchSize: 1,
+                    }),
+                );
                 output[node.id] = { ...result, provider: cloudProvider };
               } catch (error) {
                 output[node.id] = {
@@ -217,13 +270,24 @@ export function createWorkflowServices(
               continue;
             }
             const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-            output[node.id] = await match.adapter.textToImage(match.model.id, prompt, null, {
-              steps: Number(node.config.steps ?? 20),
-              cfgScale: Number(node.config.cfgScale ?? 7.5),
-              width: Number(node.config.width ?? 512),
-              height: Number(node.config.height ?? 512),
-              batchSize: 1,
-            });
+            output[node.id] = await measureUsage(
+              {
+                modality: 'image',
+                operation: 'text-to-image',
+                source: 'workflow',
+                modelId: match.model.id,
+                runtime: match.model.runtime,
+                units: (value) => value.images.length,
+              },
+              () =>
+                match.adapter.textToImage(match.model.id, prompt, null, {
+                  steps: Number(node.config.steps ?? 20),
+                  cfgScale: Number(node.config.cfgScale ?? 7.5),
+                  width: Number(node.config.width ?? 512),
+                  height: Number(node.config.height ?? 512),
+                  batchSize: 1,
+                }),
+            );
           }
         } else if (node.type === 'model.video') {
           const match = await getVideoModel(String(node.config.modelId ?? ''));
@@ -232,18 +296,29 @@ export function createWorkflowServices(
             continue;
           }
           const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
-          output[node.id] = await match.adapter.textToVideo(
-            match.model.id,
-            prompt,
+          output[node.id] = await measureUsage(
             {
-              frames: Number(node.config.frames ?? 16),
-              fps: Number(node.config.fps ?? 20),
-              steps: Number(node.config.steps ?? 15),
-              cfgScale: Number(node.config.cfgScale ?? 5),
-              width: Number(node.config.width ?? 768),
-              height: Number(node.config.height ?? 512),
+              modality: 'video',
+              operation: 'text-to-video',
+              source: 'workflow',
+              modelId: match.model.id,
+              runtime: match.model.runtime,
+              units: 1,
             },
-            typeof node.config.negativePrompt === 'string' ? node.config.negativePrompt : null,
+            () =>
+              match.adapter.textToVideo(
+                match.model.id,
+                prompt,
+                {
+                  frames: Number(node.config.frames ?? 16),
+                  fps: Number(node.config.fps ?? 20),
+                  steps: Number(node.config.steps ?? 15),
+                  cfgScale: Number(node.config.cfgScale ?? 5),
+                  width: Number(node.config.width ?? 768),
+                  height: Number(node.config.height ?? 512),
+                },
+                typeof node.config.negativePrompt === 'string' ? node.config.negativePrompt : null,
+              ),
           );
         } else if (node.type === 'model.audio.tts') {
           // Any connected TTS model, not only the qwen3 wrapper: the transformers
@@ -253,10 +328,24 @@ export function createWorkflowServices(
             output[node.id] = { skipped: true, reason: 'No text-to-speech model available' };
             continue;
           }
-          output[node.id] = await match.adapter.synthesize(
-            match.model.id,
-            String(node.config.text ?? runInput?.text ?? workflow.description),
-            { outputFormat: 'wav', speed: 1 },
+          output[node.id] = await measureUsage(
+            {
+              modality: 'audio',
+              operation: 'synthesize',
+              source: 'workflow',
+              modelId: match.model.id,
+              runtime: match.model.runtime,
+              units: 1,
+            },
+            () =>
+              match.adapter.synthesize(
+                match.model.id,
+                String(node.config.text ?? runInput?.text ?? workflow.description),
+                {
+                  outputFormat: 'wav',
+                  speed: 1,
+                },
+              ),
           );
         } else if (node.type === 'skill') {
           const skillId = String(node.config.skillId ?? '');

@@ -11,6 +11,7 @@ import type {
   TextModel,
   VideoGenerationParams,
   VideoModel,
+  GenerationTokenUsage,
 } from '@lofiaistudio/shared';
 import {
   BaseRuntimeAdapter,
@@ -19,6 +20,7 @@ import {
   type ImageAdapter,
   type TextAdapter,
   type VideoAdapter,
+  type UsageListener,
 } from './base.js';
 import { persistOutputBytes, persistOutputs } from '../services/outputs.js';
 import { createLogger } from '../services/logger.js';
@@ -140,6 +142,29 @@ interface UnslothChatChunk {
     delta?: { content?: string };
     message?: { content?: string };
   }>;
+  /** OpenAI-compatible usage, when the server returns it. */
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+  /** llama.cpp server timings, the shape Unsloth's desktop server emits. */
+  timings?: {
+    prompt_n?: number;
+    predicted_n?: number;
+  };
+}
+
+/** Token counts from either the OpenAI `usage` block or llama.cpp `timings`. */
+function usageFromUnsloth(chunk: UnslothChatChunk): GenerationTokenUsage | undefined {
+  const prompt = chunk.usage?.prompt_tokens ?? chunk.timings?.prompt_n;
+  const completion = chunk.usage?.completion_tokens ?? chunk.timings?.predicted_n;
+  if (prompt === undefined && completion === undefined) return undefined;
+  return {
+    ...(prompt !== undefined ? { prompt } : {}),
+    ...(completion !== undefined ? { completion } : {}),
+    total: chunk.usage?.total_tokens ?? (prompt ?? 0) + (completion ?? 0),
+  };
 }
 
 const DEFAULT_UNSLOTH_ENDPOINT = 'http://localhost:8888';
@@ -495,12 +520,14 @@ export class UnslothAdapter
     messages: ChatMessage[],
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string> {
     return this.chatCompletion(
       modelId,
       messages.map((message) => ({ role: message.role, content: message.content })),
       params,
       onToken,
+      onUsage,
     );
   }
 
@@ -509,8 +536,9 @@ export class UnslothAdapter
     prompt: string,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string> {
-    return this.chatCompletion(modelId, [{ role: 'user', content: prompt }], params, onToken);
+    return this.chatCompletion(modelId, [{ role: 'user', content: prompt }], params, onToken, onUsage);
   }
 
   /**
@@ -523,6 +551,7 @@ export class UnslothAdapter
     messages: Array<{ role: string; content: string }>,
     params: TextGenerationParams,
     onToken?: (token: string) => void,
+    onUsage?: UsageListener,
   ): Promise<string> {
     const body = {
       model: modelId,
@@ -549,19 +578,26 @@ export class UnslothAdapter
 
     if (!onToken) {
       const data = (await response.json()) as UnslothChatChunk;
+      const usage = usageFromUnsloth(data);
+      if (usage) onUsage?.(usage);
       return data.choices?.[0]?.message?.content ?? '';
     }
-    return this.consumeSse(response, onToken);
+    return this.consumeSse(response, onToken, onUsage);
   }
 
   /** Reads the OpenAI-style SSE stream, yielding content deltas as they arrive. */
-  private async consumeSse(response: Response, onToken: (token: string) => void): Promise<string> {
+  private async consumeSse(
+    response: Response,
+    onToken: (token: string) => void,
+    onUsage?: UsageListener,
+  ): Promise<string> {
     const reader = response.body?.getReader();
     if (!reader) throw new Error('Unsloth returned no response body');
 
     const decoder = new TextDecoder();
     let buffer = '';
     let content = '';
+    let usage: GenerationTokenUsage | undefined;
 
     for (;;) {
       const { done, value } = await reader.read();
@@ -575,9 +611,14 @@ export class UnslothAdapter
         const trimmed = line.trim();
         if (!trimmed.startsWith('data:')) continue;
         const payload = trimmed.slice(5).trim();
-        if (payload === '[DONE]') return content;
+        if (payload === '[DONE]') {
+          if (usage) onUsage?.(usage);
+          return content;
+        }
         try {
           const chunk = JSON.parse(payload) as UnslothChatChunk;
+          const reported = usageFromUnsloth(chunk);
+          if (reported) usage = reported;
           const delta = chunk.choices?.[0]?.delta?.content ?? chunk.choices?.[0]?.message?.content;
           if (delta) {
             content += delta;
@@ -589,6 +630,7 @@ export class UnslothAdapter
       }
     }
 
+    if (usage) onUsage?.(usage);
     return content;
   }
 

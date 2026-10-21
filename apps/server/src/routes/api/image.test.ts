@@ -112,6 +112,23 @@ describe('POST /api/image/text-to-image', () => {
     expect(res.body.data).toMatchObject({ images: ['data:image/png;base64,AA'], seeds: [7] });
   });
 
+  it('records a usage event with the runtime, model and produced unit count', async () => {
+    await apiRequest(app(imageAdapter()))
+      .post('/api/image/text-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', params: {} })
+      .expect(200);
+
+    expect(repos.usageEventRepository.list().at(-1)).toMatchObject({
+      modality: 'image',
+      operation: 'text-to-image',
+      source: 'api',
+      runtime: 'comfyui',
+      modelId: 'fake-image',
+      status: 'completed',
+      units: 1,
+    });
+  });
+
   it('records the runtime that produced the images', async () => {
     await apiRequest(app(imageAdapter()))
       .post('/api/image/text-to-image')
@@ -122,9 +139,9 @@ describe('POST /api/image/text-to-image', () => {
       type: 'runtime.image.completed',
       tone: 'pink',
       entityType: 'runtime',
-      // No runtime in the request, so the `?? 'local'` fallback names it.
-      entityId: 'local',
-      message: 'local generated 1 image.',
+      // The resolved runtime is named even when the request did not choose one.
+      entityId: 'comfyui',
+      message: 'comfyui generated 1 image.',
     });
   });
 
@@ -151,7 +168,7 @@ describe('POST /api/image/text-to-image', () => {
       .send({ modelId: 'fake-image', prompt: 'a fox', params: {} })
       .expect(200);
 
-    expect(latestEvent('Image generation completed')?.message).toBe('local generated 3 images.');
+    expect(latestEvent('Image generation completed')?.message).toBe('comfyui generated 3 images.');
   });
 
   it('400s a body with no model', async () => {
@@ -216,7 +233,7 @@ describe('POST /api/image/image-to-image', () => {
     // Unlike text-to-image, this message does not count -- it names what was transformed.
     expect(latestEvent('Image transformation completed')).toMatchObject({
       tone: 'pink',
-      message: 'local transformed an image with fake-image.',
+      message: 'comfyui transformed an image with fake-image.',
     });
   });
 

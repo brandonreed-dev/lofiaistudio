@@ -15,12 +15,14 @@ import type {
   EmailAISummary,
   EmailClassification,
   EmailThreadTurn,
+  GenerationTokenUsage,
   SmartReplyOption,
   WritingStyle,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import { defined, parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
 import { emailTagRepository, inboxMessageRepository } from '../repositories/index.js';
+import { measureUsage } from '../usage/usageRecorder.js';
 
 // -- Model selection --
 
@@ -79,16 +81,45 @@ export class EmailAIService {
   }
 
   /** Resolve a text adapter from the registry, optionally using a preferred modelId. */
-  private async resolveTextAdapter(modelId?: string): Promise<{ adapter: TextAdapter; model: { id: string } } | null> {
+  private async resolveTextAdapter(
+    modelId?: string,
+  ): Promise<{ adapter: TextAdapter; model: { id: string; runtime?: string } } | null> {
     if (!this.adapterRegistry) return null;
     try {
       const match = await this.adapterRegistry.findModel(modelId ?? this.defaultModelId ?? '');
       if (!match || match.model.modality !== 'text') return null;
       if (!match.adapter.isConnected()) return null;
-      return { adapter: match.adapter as TextAdapter, model: { id: match.model.id } };
+      return { adapter: match.adapter as TextAdapter, model: { id: match.model.id, runtime: match.model.runtime } };
     } catch {
       return null;
     }
+  }
+
+  /**
+   * One measured completion, so every Inbox AI feature lands in the Dashboard's
+   * usage metrics with its own operation name.
+   */
+  private async completeWithUsage(
+    resolved: { adapter: TextAdapter; model: { id: string; runtime?: string } },
+    operation: string,
+    prompt: string,
+    params: TextGenerationParams,
+  ): Promise<string> {
+    let reported: GenerationTokenUsage | undefined;
+    return measureUsage(
+      {
+        modality: 'text',
+        operation,
+        source: 'inbox',
+        modelId: resolved.model.id,
+        ...(resolved.model.runtime ? { runtime: resolved.model.runtime } : {}),
+        tokens: () => reported,
+      },
+      () =>
+        resolved.adapter.complete(resolved.model.id, prompt, params, undefined, (usage) => {
+          reported = usage;
+        }),
+    );
   }
 
   /** Generate an AI summary of an email message. */
@@ -119,8 +150,9 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(
-        resolved.model.id,
+      const raw = await this.completeWithUsage(
+        resolved,
+        'summarize',
         prompt,
         mergeParams({ temperature: 0.3, maxTokens: 1024 }, options?.params),
       );
@@ -190,8 +222,9 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(
-        resolved.model.id,
+      const raw = await this.completeWithUsage(
+        resolved,
+        'smart-replies',
         prompt,
         mergeParams({ temperature: 0.7, maxTokens: 512 }, options?.params),
       );
@@ -224,8 +257,9 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(
-        resolved.model.id,
+      const raw = await this.completeWithUsage(
+        resolved,
+        'classify',
         prompt,
         mergeParams({ temperature: 0.2, maxTokens: 512 }, options?.params),
       );
@@ -272,8 +306,9 @@ export class EmailAIService {
     ].join('\n');
 
     try {
-      const raw = await resolved.adapter.complete(
-        resolved.model.id,
+      const raw = await this.completeWithUsage(
+        resolved,
+        'writing-style',
         prompt,
         mergeParams({ temperature: 0.3, maxTokens: 512 }, options?.params),
       );
@@ -326,8 +361,9 @@ export class EmailAIService {
       '. Return ONLY the translated text.\n\n' +
       body.slice(0, 3000);
     try {
-      return await resolved.adapter.complete(
-        resolved.model.id,
+      return await this.completeWithUsage(
+        resolved,
+        'translate',
         prompt,
         mergeParams({ temperature: 0.3, maxTokens: 2048 }, options?.params),
       );

@@ -4,6 +4,7 @@ import { textChatRequestSchema, textCompleteRequestSchema } from '@lofiaistudio/
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
+import { measureUsage, tokensFromStudioUsage } from '../../services/usage/usageRecorder.js';
 import { createApiRouteHelpers } from './context.js';
 
 /**
@@ -35,7 +36,17 @@ export function createTextRouter(deps: TextRouterDeps): Router {
       const { chatToResponseRequest, responseOutputText } = await loadShared();
       const request = chatToResponseRequest({ modelId, messages, params });
       if (provider) request.provider = provider;
-      const studioResponse = await runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry);
+      const studioResponse = await measureUsage(
+        {
+          modality: 'text',
+          operation: 'chat',
+          source: 'api',
+          modelId,
+          runtime: (response) => response.runtime ?? provider,
+          tokens: (response) => tokensFromStudioUsage(response.usage),
+        },
+        () => runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry),
+      );
       const result = responseOutputText(studioResponse);
       addActivity({
         type: 'runtime.text.completed',
@@ -60,7 +71,17 @@ export function createTextRouter(deps: TextRouterDeps): Router {
 
       const request = (await loadShared()).completionToResponseRequest({ modelId, prompt, params });
       if (provider) request.provider = provider;
-      const studioResponse = await runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry);
+      const studioResponse = await measureUsage(
+        {
+          modality: 'text',
+          operation: 'completion',
+          source: 'api',
+          modelId,
+          runtime: (response) => response.runtime ?? provider,
+          tokens: (response) => tokensFromStudioUsage(response.usage),
+        },
+        () => runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry),
+      );
       const result = (await loadShared()).responseOutputText(studioResponse);
       addActivity({
         type: 'runtime.text.completed',

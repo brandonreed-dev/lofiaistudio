@@ -1,5 +1,6 @@
 import type { ActivityEvent } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { downloadBlob } from './downloadFile';
 
 /**
  * Activity filtering/export. Extracted from the orchestration store so the
@@ -39,16 +40,8 @@ function toCsv(activity: ActivityEvent[]): string {
   ].join('\n');
 }
 
-function downloadBlob(content: string, mimeType: string, filename: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+function downloadActivityBlob(content: string, mimeType: string, filename: string): void {
+  downloadBlob(content, mimeType, filename);
 }
 
 export async function exportFilteredActivity(
@@ -57,7 +50,7 @@ export async function exportFilteredActivity(
 ): Promise<void> {
   const activity = await api<ActivityEvent[]>(`/api/activity?${buildQuery(params)}`);
   const content = format === 'json' ? JSON.stringify(activity, null, 2) : toCsv(activity);
-  downloadBlob(
+  downloadActivityBlob(
     content,
     format === 'json' ? 'application/json' : 'text/csv',
     `activity-export-${new Date().toISOString()}.${format}`,
