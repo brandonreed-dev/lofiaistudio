@@ -49,6 +49,10 @@ export const NAV: NavGroup[] = [
     items: [
       { view: 'inbox', icon: Mail },
       { view: 'calendar', icon: CalendarDays },
+      // Tasks sits directly under Calendar and above Chat: the board is a daily
+      // planning surface, so it belongs with the calendar rather than the
+      // Manage group it used to live in.
+      { view: 'tasks', icon: Kanban },
       { view: 'text', icon: MessageSquare },
       { view: 'image', icon: ImageIcon },
       { view: 'audio', icon: Music },
@@ -60,11 +64,10 @@ export const NAV: NavGroup[] = [
   {
     title: 'Manage',
     items: [
-      { view: 'agents', icon: Users, badge: '0' },
-      { view: 'workflows', icon: Workflow, badge: '0' },
-      { view: 'skills', icon: Wrench, badge: '0' },
-      { view: 'tasks', icon: Kanban, badge: '0' },
-      { view: 'jobs', icon: Clock, badge: '0' },
+      { view: 'agents', icon: Users },
+      { view: 'workflows', icon: Workflow },
+      { view: 'skills', icon: Wrench },
+      { view: 'jobs', icon: Clock },
       { view: 'projects', icon: FolderKanban },
       { view: 'servers', icon: Server },
       { view: 'models', icon: Boxes },

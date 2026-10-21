@@ -10,15 +10,14 @@ import { TextModelParams } from '../shared/params/TextModelParams';
 import { useCalendarSources, syncCalendars } from '@/lib/queries/calendar';
 import { LOCAL_CALENDAR_ID, calendarSources } from './calendarCatalog';
 import {
+  calendarViews,
   defaultEventDraft,
-  eventFromTask,
   eventsForDay,
   findFreeSlot,
   formatMinutes,
   hasConflict,
   parseQuickAdd,
   suggestionsFromInbox,
-  toEventView,
   todayKey,
 } from './calendarHelpers';
 import { useCalendarHotkeys } from './hooks/useCalendarHotkeys';
@@ -91,11 +90,7 @@ export function CalendarPanel() {
     [sources],
   );
 
-  const views = useMemo<CalendarEventView[]>(() => {
-    const stored = storedEvents.map(toEventView);
-    const agentEvents = tasks.map(eventFromTask).filter((event): event is CalendarEventView => event !== null);
-    return [...stored, ...agentEvents];
-  }, [storedEvents, tasks]);
+  const views = useMemo<CalendarEventView[]>(() => calendarViews(storedEvents, tasks), [storedEvents, tasks]);
 
   const suggestions = useMemo(
     () => suggestionsFromInbox(messages['all'] ?? [], aiSummaries, aiTags, dismissedSuggestionIds),

@@ -13,6 +13,7 @@ parts are honest about not being synced yet.
 | UI state (view, focused date, visible calendars, selection, modal) | `apps/web/src/stores/calendarStore.ts` |
 | Shared type | `packages/shared/src/types/calendar.ts` |
 | Server CRUD + validator | `apps/server/src/routes/api/calendar.ts` |
+| Sidebar counter | `apps/web/src/components/layout/hooks/useNavBadges.ts` (`agendaItemCountForDay`) |
 | Route | `/calendar` (`routes/routePaths.ts`), nav group **Tools** |
 
 ## Data model
@@ -68,6 +69,18 @@ are marked `connected: false` and start unticked: this build has **no CalDAV or
 Microsoft Graph calendar sync**, so the panel says so instead of claiming "live".
 Creating an event there is not offered — the modal's calendar select lists only
 writable sources, which today is just Local.
+
+## The sidebar counter
+
+The sidebar's **Calendar** badge shows how many agenda items fall on **today** —
+stored events plus the scheduled-run overlay, across every calendar. It uses the
+Agenda view's rule rather than the grid's: the rail's visibility checkboxes filter
+the grids, and the agenda lists every source.
+
+Both the panel and the badge build their list through `calendarViews()`, and the
+count is `agendaItemCountForDay(events, tasks, todayKey())` — one rule, so the
+badge cannot disagree with the rows the Agenda view opens on. See
+`docs/navigation.md`.
 
 ## Calendar sync
 
@@ -189,7 +202,7 @@ merged in, so a partial update is validated against the row it would produce.
 
 | Area | File |
 | --- | --- |
-| Dates, layout, conflicts, free slots, quick-add, agenda, task overlay, suggestions | `apps/web/src/components/panels/calendar/calendarHelpers.test.ts` |
+| Dates, layout, conflicts, free slots, quick-add, agenda, agenda count, task overlay, suggestions | `apps/web/src/components/panels/calendar/calendarHelpers.test.ts` |
 | Sources, colours, honest account status | `apps/web/src/components/panels/calendar/calendarCatalog.test.ts` |
 | Panel wiring: views, detail, delete, modal, quick-add, suggestions, hotkeys | `apps/web/src/components/panels/calendar/CalendarPanel.test.tsx` |
 | CRUD + validator | `apps/server/src/routes/api/calendar.test.ts` |

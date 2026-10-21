@@ -1,9 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { NAV, VIEW_LABELS, breadcrumbGroupFor } from './navigation';
-import { VIEW_LABELS as AppViewLabels, View } from '@/stores';
+import { NAV, breadcrumbGroupFor } from './navigation';
+import { VIEW_LABELS as AppViewLabels } from '@/stores';
 import { APP_ROUTES, pathForView } from '@/routes/routePaths';
 
 describe('Navigation integrity', () => {
+  it('places Tasks in Tools between Calendar and Chat', () => {
+    const tools = NAV.find((group) => group.title === 'Tools')!;
+    const views = tools.items.map((item) => item.view);
+
+    // The board is a daily planning surface, so it sits with the calendar and
+    // directly above Chat rather than in the Manage group it used to live in.
+    expect(views.indexOf('tasks')).toBe(views.indexOf('calendar') + 1);
+    expect(views.indexOf('text')).toBe(views.indexOf('tasks') + 1);
+    expect(NAV.find((group) => group.title === 'Manage')!.items.map((item) => item.view)).not.toContain('tasks');
+  });
+
   it('every NAV view has a label', () => {
     const allViews = NAV.flatMap((g) => g.items.map((i) => i.view));
     const uniqueViews = new Set(allViews);

@@ -16,6 +16,7 @@ import { QuickDrawer } from './QuickDrawer';
 import { CheckMark } from './CheckMark';
 import { AccountMenu } from './AccountMenu';
 import { NAV, breadcrumbGroupFor } from './navigation';
+import { useNavBadges } from './hooks/useNavBadges';
 import { pathForView } from '@/routes/routePaths';
 import { Input } from '@/components/ui/input';
 
@@ -38,18 +39,16 @@ export function Layout() {
     openDrawer,
   } = useOrchestrationStore();
   const { data: agents = [] } = useCollection('agents');
-  const { data: workflows = [] } = useCollection('workflows');
-  const { data: skills = [] } = useCollection('skills');
-  // Schedules (the Jobs panel) and board cards (the Tasks panel) are two different
-  // collections: `taskSchedules` is a cron schedule, `tasks` is a Kanban card.
-  const { data: taskSchedules = [] } = useCollection('taskSchedules');
-  const { data: boardTasks = [] } = useCollection('tasks');
+  // Every sidebar counter (Agents/Workflows/Skills/Tasks/Jobs/Chat/Projects/
+  // Servers/Models) comes from one hook so the shell stays a thin orchestrator.
+  const badges = useNavBadges();
   const [collapsed, setCollapsed] = useState(false);
   const { theme, setTheme } = useAppStore();
 
-  // Hydrate the global stores once when the app shell mounts. The sidebar
-  // badges and the Servers/Projects panels all read from these stores, so they
-  // must be populated up front rather than lazily on each panel's first visit.
+  // Hydrate the runtime cache once when the app shell mounts. The sidebar's
+  // Servers counter, the Models pill and the Projects health popover all read
+  // this query, so it must be populated up front rather than lazily on each
+  // panel's first visit.
   useEffect(() => {
     void connectRuntimes();
   }, [connectRuntimes]);
@@ -92,16 +91,6 @@ export function Layout() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setCommandOpen]);
-
-  const badgeFor = (view: string, fallback?: string) => {
-    if (view === 'agents') return String(agents.length);
-    if (view === 'workflows') return String(workflows.length);
-    if (view === 'skills') return String(skills.length);
-    if (view === 'jobs') return String(taskSchedules.length);
-    // The board badge counts what is still in flight, not the whole backlog.
-    if (view === 'tasks') return String(boardTasks.filter((task) => task.status !== 'done').length);
-    return fallback;
-  };
 
   // Active view is derived from the matched route (see routes/router.tsx handles).
   const matches = useMatches();
@@ -187,7 +176,7 @@ export function Layout() {
               </div>
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const badge = badgeFor(item.view, item.badge);
+                const badge = badges[item.view] ?? item.badge;
                 return (
                   <NavLink
                     key={item.view}

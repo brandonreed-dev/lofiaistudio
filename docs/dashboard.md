@@ -90,7 +90,7 @@ day. The comparison line and every KPI delta use the previous window.
 | Workflow reliability | Success rate, runs and average duration per workflow |
 | Resources & storage | Machine RAM/CPU/data-drive space from `/api/system/resources`; runtime VRAM, loaded models, storage sources, models per modality |
 | Agents | Real status, model and skill count per agent |
-| Today across your studio | Inbox unread, next calendar event, board deadlines, jobs, running workflows |
+| Today across your studio | Inbox unread (the shared 30-second summary query the sidebar's Inbox badge also reads), next calendar event, board deadlines, jobs, running workflows |
 | Live activity | Newest activity rows, tone-coloured, 30-second polling |
 | Recent runs | Filterable table with real durations (elapsed for in-flight runs) |
 

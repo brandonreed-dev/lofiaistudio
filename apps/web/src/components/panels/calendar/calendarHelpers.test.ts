@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { EmailAISummary, EmailClassification, InboxMessage, TaskSchedule } from '@lofiaistudio/shared';
+import type {
+  CalendarEvent,
+  EmailAISummary,
+  EmailClassification,
+  InboxMessage,
+  TaskSchedule,
+} from '@lofiaistudio/shared';
 import {
   addDays,
+  agendaItemCountForDay,
   defaultEventDraft,
   eventFromTask,
   eventsForDay,
@@ -210,6 +217,56 @@ describe('eventsForDay', () => {
     ];
     expect(eventsForDay(events, '2026-10-15', ['local']).map((event) => event.id)).toEqual(['a']);
     expect(eventsForDay(events, '2026-10-15', ['local', 'agents']).map((event) => event.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('agendaItemCountForDay', () => {
+  function event(overrides: Partial<CalendarEvent> & { id: string }): CalendarEvent {
+    return {
+      name: 'Event',
+      date: '2026-10-15',
+      startMinutes: 540,
+      endMinutes: 600,
+      calendarId: 'local',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  function task(overrides: Partial<TaskSchedule>): TaskSchedule {
+    return {
+      id: 't1',
+      name: 'Runtime Health Check',
+      cron: '*/15 * * * *',
+      enabled: true,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('counts stored events plus enabled scheduled runs on the day', () => {
+    const events = [event({ id: 'a' }), event({ id: 'b', date: '2026-10-16' })];
+    const tasks = [
+      task({ id: 't1', nextRunAt: new Date(2026, 9, 15, 10, 0).toISOString() }),
+      // A disabled schedule has no next run, so it must not be counted.
+      task({ id: 't2', enabled: false, nextRunAt: new Date(2026, 9, 15, 11, 0).toISOString() }),
+    ];
+
+    expect(agendaItemCountForDay(events, tasks, '2026-10-15')).toBe(2);
+    expect(agendaItemCountForDay(events, tasks, '2026-10-16')).toBe(1);
+    expect(agendaItemCountForDay(events, tasks, '2026-10-17')).toBe(0);
+  });
+
+  it('counts every calendar — the rail filter does not apply to the agenda', () => {
+    const events = [
+      event({ id: 'a', calendarId: 'local' }),
+      event({ id: 'b', calendarId: 'agents' }),
+      event({ id: 'c', calendarId: 'account-1' }),
+    ];
+
+    expect(agendaItemCountForDay(events, [], '2026-10-15')).toBe(3);
   });
 });
 

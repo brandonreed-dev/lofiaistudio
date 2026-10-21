@@ -167,6 +167,19 @@ export function eventFromTask(task: TaskSchedule): CalendarEventView | null {
   };
 }
 
+/**
+ * Stored events plus the read-only scheduled-run overlay — the list every view
+ * renders.
+ *
+ * The panel and the sidebar's Calendar badge both build it here, so "what is on
+ * the calendar" is one rule rather than two implementations that could drift.
+ */
+export function calendarViews(events: CalendarEvent[], tasks: TaskSchedule[]): CalendarEventView[] {
+  const stored = events.map(toEventView);
+  const agentEvents = tasks.map(eventFromTask).filter((event): event is CalendarEventView => event !== null);
+  return [...stored, ...agentEvents];
+}
+
 /** The events on one day whose calendar is ticked on, earliest first. */
 export function eventsForDay(
   views: CalendarEventView[],
@@ -324,6 +337,19 @@ export function parseQuickAdd(text: string, today: Date): EventDraft {
 }
 
 // ── Agenda ────────────────────────────────────────────────────────────────────
+
+/**
+ * How many agenda items fall on `dateKey`.
+ *
+ * "Agenda items" follows the Agenda view: stored events plus the read-only
+ * scheduled-run overlay, across every calendar — the rail's visibility
+ * checkboxes filter the grids, not the agenda. Counted from the same
+ * `calendarViews` list the panel renders, so the sidebar's Calendar badge and
+ * the panel can never disagree.
+ */
+export function agendaItemCountForDay(events: CalendarEvent[], tasks: TaskSchedule[], dateKey: string): number {
+  return calendarViews(events, tasks).filter((event) => event.date === dateKey).length;
+}
 
 /** Upcoming events (from `fromKey`) grouped by day, in order. */
 export function groupAgenda(views: CalendarEventView[], fromKey: string): AgendaGroup[] {

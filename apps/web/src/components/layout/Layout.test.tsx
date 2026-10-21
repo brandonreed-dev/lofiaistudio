@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Layout } from './Layout';
+import { todayKey } from '@/components/panels/calendar/calendarHelpers';
 import { axeViolations, describeViolations } from '@/test/axe';
 
 // jsdom does not implement `window.matchMedia`, which `Layout` uses for its
@@ -44,8 +45,26 @@ const orchestrState = vi.hoisted(() => ({
 }));
 
 const runtimeState = vi.hoisted(() => ({
-  runtimes: [],
+  runtimes: [] as Array<{ connected: boolean }>,
   connectRuntimes: vi.fn(),
+}));
+
+// The sidebar counters read the same queries their panels do, so the shell test
+// stubs those sources rather than a whole query client.
+const collectionsState = vi.hoisted(() => ({
+  byName: {} as Record<string, unknown[]>,
+}));
+
+const channelState = vi.hoisted(() => ({
+  channels: [] as Array<{ pendingApprovals: number }>,
+}));
+
+const inboxState = vi.hoisted(() => ({
+  summary: null as { totalUnread: number } | null,
+}));
+
+const modelState = vi.hoisted(() => ({
+  models: { text: [], image: [], audio: [], video: [], '3d': [] } as Record<string, unknown[]>,
 }));
 
 const appState = vi.hoisted(() => ({
@@ -67,6 +86,19 @@ vi.mock('@/stores', async () => {
 
 vi.mock('@/lib/queries/runtimes', () => ({
   useConnectRuntimes: () => ({ mutate: runtimeState.connectRuntimes }),
+  useRuntimes: () => ({ data: runtimeState.runtimes }),
+}));
+
+vi.mock('@/lib/queries/channels', () => ({
+  useChannels: () => ({ data: channelState.channels }),
+}));
+
+vi.mock('@/lib/queries/inbox', () => ({
+  useInboxSummary: () => ({ data: inboxState.summary }),
+}));
+
+vi.mock('@/lib/queries/models', () => ({
+  useAllModels: () => modelState.models,
 }));
 
 vi.mock('@/stores/authStore', () => ({
@@ -91,7 +123,7 @@ const collectionsActions = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/queries/collections', () => ({
-  useCollection: () => ({ data: [] }),
+  useCollection: (name: string) => ({ data: collectionsState.byName[name] ?? [] }),
   useWorkflowRuns: () => ({ data: [] }),
   useUsers: () => ({ data: [] }),
   ...collectionsActions,
@@ -130,12 +162,70 @@ function renderLayout() {
 describe('Layout bootstrap', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    collectionsState.byName = {};
+    channelState.channels = [];
+    inboxState.summary = null;
+    modelState.models = { text: [], image: [], audio: [], video: [], '3d': [] };
+    runtimeState.runtimes = [];
   });
 
   it('hydrates runtime connections and orchestration data on mount', () => {
     renderLayout();
 
     expect(runtimeState.connectRuntimes).toHaveBeenCalled();
+  });
+
+  it('renders every sidebar counter from the source its panel reads', () => {
+    const now = new Date();
+    const runToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0).toISOString();
+
+    collectionsState.byName = {
+      calendarEvents: [{ date: todayKey() }],
+      agents: [{}, {}],
+      workflows: [{}],
+      skills: [{}],
+      // The first schedule is a Job only; the second also overlays a run on
+      // today's agenda, which is what the Calendar badge counts.
+      taskSchedules: [{}, { enabled: true, nextRunAt: runToday }],
+      tasks: [{ status: 'todo' }, { status: 'done' }, { status: 'in_progress' }],
+      projects: [{}, {}],
+    };
+    runtimeState.runtimes = [
+      { connected: true },
+      { connected: true },
+      { connected: true },
+      { connected: false },
+      { connected: false },
+      { connected: false },
+      { connected: false },
+    ];
+    channelState.channels = [{ pendingApprovals: 2 }, { pendingApprovals: 1 }];
+    inboxState.summary = { totalUnread: 4 };
+    modelState.models = { text: [{}], image: [{}, {}], audio: [{}], video: [], '3d': [{}] };
+
+    renderLayout();
+
+    const badge = (linkName: RegExp, text: string) => {
+      expect(within(screen.getByRole('link', { name: linkName })).getByText(text)).toBeTruthy();
+    };
+
+    // Unread mail, from the same summary the Inbox rail and Dashboard read.
+    badge(/^Inbox/, '4');
+    // Today's agenda: one stored event plus one scheduled run.
+    badge(/^Calendar/, '2');
+    badge(/^Agents/, '2');
+    badge(/^Workflows/, '1');
+    badge(/^Skills/, '1');
+    // In-flight cards only: todo + in_progress.
+    badge(/^Tasks/, '2');
+    badge(/^Jobs/, '2');
+    // Channel drafts waiting for a human, summed across channels.
+    badge(/^Chat/, '3');
+    badge(/^Projects/, '2');
+    // Running runtimes of the total, offline included.
+    badge(/^Servers/, '3/7');
+    // Every model across the five modalities.
+    badge(/^Models/, '5');
   });
 
   it('has no accessibility violations', async () => {

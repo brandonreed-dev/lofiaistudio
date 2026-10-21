@@ -15,11 +15,15 @@ and which parts of the mock it deliberately does not do.
 | Keyboard (`/` search, `c` new, Esc) | `.../tasks/hooks/useTaskHotkeys.ts` |
 | Shared type + the status/priority unions | `packages/shared/src/types/tasks.ts` |
 | Server CRUD + validator | `apps/server/src/routes/api/tasks.ts` |
-| Route | `/tasks` (`routes/routePaths.ts`), nav group **Manage** |
+| Route | `/tasks` (`routes/routePaths.ts`), nav group **Tools** |
 
 The panel it is *not*: **Jobs** (`/jobs`, `panels/jobs/JobsPanel.tsx`) is the cron
 scheduler, and it reads the `taskSchedules` collection. Both used to be one panel called
 "Tasks & Jobs" over one collection called `tasks`.
+
+In the sidebar, **Tasks** sits in the **Tools** group, directly under Calendar and above
+Chat. Its badge counts cards that are not `done` — in-flight work, not the whole backlog —
+while the **Jobs** badge counts cron schedules. See `docs/navigation.md`.
 
 ## Two domains, two collections
 

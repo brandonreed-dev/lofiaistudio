@@ -23,6 +23,13 @@ tokens, never receives one.
 | Storage, agent turn, approvals | `apps/server/src/services/channels/channelService.ts` |
 | Routes | `apps/server/src/routes/api/channels.ts` → `/api/channels/*` |
 
+The list response also carries `pendingApprovals` — drafts held for approval on
+that channel. The sidebar's **Chat** counter sums it, so a channel waiting on a
+human is visible from anywhere in the app; the Channels tab still shows the
+per-channel count on its row. Inbound message totals are not exposed as a list
+field: the transcript is the record, and the badge answers "does something need
+me?" rather than "how much traffic is there?".
+
 ## Setting up a Telegram bot
 
 1. Talk to **@BotFather** → `/newbot` → pick a name and a username ending in

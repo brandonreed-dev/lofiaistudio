@@ -22,6 +22,8 @@ import type {
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
+import { queryClient } from '@/lib/queryClient';
+import { inboxKeys } from '@/lib/queries/inbox';
 import { useChatStore } from './chatStore';
 import { useModelStore } from './modelStore';
 
@@ -200,6 +202,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
         ]),
       ),
     }));
+    // Opening a message is exactly when the unread count changes, and the account
+    // rail *and* the shell's Inbox badge read the summary — refresh it now rather
+    // than leaving both showing the count from before the click.
+    await get().loadSummary();
   },
 
   toggleStar: async (messageId, starred) => {
@@ -236,6 +242,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     try {
       const summary = await api<InboxSummary>('/api/inbox/summary');
       set({ summary });
+      // One copy of the counts for the whole app: the panel's rail reads the
+      // store, the shell's badge reads this query.
+      queryClient.setQueryData(inboxKeys.summary, summary);
     } catch {
       // ignore
     }
