@@ -5,6 +5,7 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { measureUsage, tokensFromStudioUsage } from '../../services/usage/usageRecorder.js';
+import { withUsageFields } from '../../services/activity/usageActivity.js';
 import { createApiRouteHelpers } from './context.js';
 
 /**
@@ -44,18 +45,26 @@ export function createTextRouter(deps: TextRouterDeps): Router {
           modelId,
           runtime: (response) => response.runtime ?? provider,
           tokens: (response) => tokensFromStudioUsage(response.usage),
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.text.completed',
+                title: failed ? 'Text generation failed' : 'Text generation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} completed a chat request with ${modelId}.`,
+                tone: failed ? 'red' : 'green',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () => runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry),
       );
       const result = responseOutputText(studioResponse);
-      addActivity({
-        type: 'runtime.text.completed',
-        title: 'Text generation completed',
-        message: `${studioResponse.runtime ?? 'local'} completed a chat request with ${modelId}.`,
-        tone: 'green',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, { text: result });
     } catch (error) {
       fail(res, error);
@@ -79,18 +88,26 @@ export function createTextRouter(deps: TextRouterDeps): Router {
           modelId,
           runtime: (response) => response.runtime ?? provider,
           tokens: (response) => tokensFromStudioUsage(response.usage),
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.text.completed',
+                title: failed ? 'Text generation failed' : 'Text generation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} completed a prompt with ${modelId}.`,
+                tone: failed ? 'red' : 'green',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () => runStudioResponse(adapterRegistry, request, {}, cloudAdapterRegistry),
       );
       const result = (await loadShared()).responseOutputText(studioResponse);
-      addActivity({
-        type: 'runtime.text.completed',
-        title: 'Text completion completed',
-        message: `${studioResponse.runtime ?? 'local'} completed a prompt with ${modelId}.`,
-        tone: 'green',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, { text: result });
     } catch (error) {
       fail(res, error);

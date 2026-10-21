@@ -109,6 +109,7 @@ export function createCalendarRouter(): Router {
       title: 'calendarEvent created',
       message: `${event.name} was created.`,
       tone: 'green',
+      status: 'success',
       entityType: 'calendarEvents',
       entityId: event.id,
     });
@@ -136,6 +137,7 @@ export function createCalendarRouter(): Router {
       title: 'calendarEvent updated',
       message: `${updated.name ?? updated.id} was updated.`,
       tone: 'purple',
+      status: 'info',
       entityType: 'calendarEvents',
       entityId: updated.id,
     });
@@ -156,6 +158,7 @@ export function createCalendarRouter(): Router {
       title: 'calendarEvent deleted',
       message: `${req.params.id} was deleted.`,
       tone: 'amber',
+      status: 'warning',
       entityType: 'calendarEvents',
       entityId: req.params.id,
     });

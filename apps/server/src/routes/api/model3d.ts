@@ -4,6 +4,7 @@ import { model3DImageTo3DRequestSchema, model3DTextTo3DRequestSchema } from '@lo
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
+import { withUsageFields } from '../../services/activity/usageActivity.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -46,7 +47,7 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: '3d',
           operation: 'text-to-3d',
@@ -54,6 +55,23 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.runtime ?? runtime,
           units: (value) => value.result.modelFiles.length,
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            const count = usage.units ?? 0;
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.3d.completed',
+                title: failed ? '3D model generation failed' : '3D model generation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} generated ${count} 3D model${count === 1 ? '' : 's'}.`,
+                tone: failed ? 'red' : 'amber',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -64,14 +82,6 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
           return { studioResponse, result: shared.responseModel3D(studioResponse) };
         },
       );
-      addActivity({
-        type: 'runtime.3d.completed',
-        title: '3D model generation completed',
-        message: `${studioResponse.runtime ?? 'local'} generated ${result.modelFiles.length} 3D model${result.modelFiles.length === 1 ? '' : 's'}.`,
-        tone: 'amber',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -85,7 +95,7 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: '3d',
           operation: 'image-to-3d',
@@ -93,6 +103,22 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.runtime ?? runtime,
           units: (value) => value.result.modelFiles.length,
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.3d.completed',
+                title: failed ? 'Image-to-3D failed' : 'Image-to-3D completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} generated a 3D model from an image with ${modelId}.`,
+                tone: failed ? 'red' : 'amber',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -110,14 +136,6 @@ export function createModel3DRouter(deps: Model3DRouterDeps): Router {
           return { studioResponse, result: shared.responseModel3D(studioResponse) };
         },
       );
-      addActivity({
-        type: 'runtime.3d.completed',
-        title: 'Image-to-3D completed',
-        message: `${studioResponse.runtime ?? 'local'} generated a 3D model from an image with ${modelId}.`,
-        tone: 'amber',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);

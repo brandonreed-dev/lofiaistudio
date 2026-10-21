@@ -244,7 +244,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/panelPrimitives.test.ts
 
 ### apps/web/src/components/panels/activity
-- [ ] panels/activity/ActivityPanel.tsx
+- [x] panels/activity/ActivityPanel.tsx
 
 ### apps/web/src/components/panels/agents
 - [ ] panels/agents/AgentsPanel.tsx

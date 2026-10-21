@@ -56,6 +56,8 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
         title: 'Webhook triggered',
         message: `Webhook "${webhook.name}" triggered workflow "${workflow.name}".`,
         tone: 'purple',
+        status: 'success',
+        trigger: 'task',
         entityType: 'webhook',
         entityId: webhook.id,
       });

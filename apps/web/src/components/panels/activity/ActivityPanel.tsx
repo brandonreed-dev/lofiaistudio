@@ -1,341 +1,312 @@
-import { ErrorState, LoadingState, PageHeader } from '@/components/ui/feedback';
-import { useCollection } from '@/lib/queries/collections';
-import { useMemo, useState } from 'react';
-import { Activity } from 'lucide-react';
+import { useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { ActivityEvent } from '@lofiaistudio/shared';
+import { ErrorState, LoadingState } from '@/components/ui/feedback';
+import { createEntity, useCollection } from '@/lib/queries/collections';
 import { useActivity } from '@/lib/queries/orchestration';
-import { exportFilteredActivity as exportActivity } from '@/lib/services/activityExport';
-import { Input, Select } from '@/components/ui/input';
+import { downloadActivity } from '@/lib/services/activityExport';
+import { pathForView } from '@/routes/routePaths';
+import { useOrchestrationStore } from '@/stores';
+import { useActivityStore } from '@/stores/activityStore';
+import { nextTaskKey, tasksByColumn } from '@/components/panels/tasks/taskBoardHelpers';
+import { RANGE_MS } from './activityCatalog';
+import {
+  activityKpis,
+  activityWindow,
+  applyActivityFilters,
+  bucketize,
+  coverageOf,
+  entityTarget,
+  eventsInWindow,
+  facetCounts,
+  groupTopErrors,
+  latencyBuckets,
+  modelCounts,
+  parseActivityQuery,
+  percentile,
+  previousWindowEvents,
+  sortActivity,
+} from './activityHelpers';
+import { useActivityHotkeys } from './hooks/useActivityHotkeys';
+import { ActivityChartCard } from './parts/ActivityChartCard';
+import { ActivityDetailDrawer } from './parts/ActivityDetailDrawer';
+import { ActivityFacets } from './parts/ActivityFacets';
+import { ActivityHeader } from './parts/ActivityHeader';
+import { ActivityKpiGrid } from './parts/ActivityKpiGrid';
+import { ActivityLogCard } from './parts/ActivityLogCard';
+import { ActivityPresets } from './parts/ActivityPresets';
+import { ActivitySideRail } from './parts/ActivitySideRail';
 
+/**
+ * The Activity panel.
+ *
+ * One request per range: the window is anchored when the range changes (or the
+ * user refreshes), `Live tail` polls the same cache key, and every facet is
+ * applied client-side over the loaded rows. That is what keeps the counts, the
+ * chart and the log in agreement — three sources filtered three ways was the
+ * old panel's problem.
+ *
+ * Nothing is estimated: a figure with no measurement renders `—` plus a
+ * coverage caption, and legacy rows with no status are counted as “unknown”
+ * rather than being inferred from their colour.
+ */
 export function ActivityPanel() {
-  const { isLoading, error, refetch } = useActivity();
+  const navigate = useNavigate();
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <PageHeader title="Activity" subtitle="Logging and observability" />
-      {isLoading ? (
-        <LoadingState />
-      ) : error ? (
-        <ErrorState title="Error loading data" message={error.message} onRetry={() => void refetch()} />
-      ) : (
-        <ActivityPanelContent />
-      )}
-    </div>
+  const range = useActivityStore((state) => state.range);
+  const density = useActivityStore((state) => state.density);
+  const live = useActivityStore((state) => state.live);
+  const anchor = useActivityStore((state) => state.anchor);
+  const search = useActivityStore((state) => state.search);
+  const filters = useActivityStore((state) => state.filters);
+  const preset = useActivityStore((state) => state.preset);
+  const sortKey = useActivityStore((state) => state.sortKey);
+  const sortDirection = useActivityStore((state) => state.sortDirection);
+  const visibleCount = useActivityStore((state) => state.visibleCount);
+  const customWindow = useActivityStore((state) => state.window);
+  const selectedEventId = useActivityStore((state) => state.selectedEventId);
+
+  const setRange = useActivityStore((state) => state.setRange);
+  const setDensity = useActivityStore((state) => state.setDensity);
+  const setLive = useActivityStore((state) => state.setLive);
+  const refreshWindow = useActivityStore((state) => state.refresh);
+  const setSearch = useActivityStore((state) => state.setSearch);
+  const toggleFacet = useActivityStore((state) => state.toggleFacet);
+  const setFacet = useActivityStore((state) => state.setFacet);
+  const clearFilters = useActivityStore((state) => state.clearFilters);
+  const applyPreset = useActivityStore((state) => state.applyPreset);
+  const setSort = useActivityStore((state) => state.setSort);
+  const setWindow = useActivityStore((state) => state.setWindow);
+  const showMore = useActivityStore((state) => state.showMore);
+  const selectEvent = useActivityStore((state) => state.selectEvent);
+
+  const params = useMemo(
+    () => ({ from: new Date(anchor - RANGE_MS[range]).toISOString(), limit: '1000' }),
+    [anchor, range],
   );
-}
+  const { data: activity = [], isLoading, error, refetch, dataUpdatedAt } = useActivity(params, { live });
 
-function ActivityPanelContent() {
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-
-  const { data: projects = [] } = useCollection('projects');
-
-  const ACTIVITY_TYPE_LABELS: Record<string, string> = {
-    'resource.sync.completed': 'Resource Sync',
-    'runtime.text.completed': 'Text Generation',
-    'runtime.image.completed': 'Image Generation',
-    'runtime.video.completed': 'Video Generation',
-    'runtime.audio.transcribed': 'Audio Transcription',
-    'runtime.audio.synthesized': 'Speech Synthesis',
-    'workflow.completed': 'Workflow Completed',
-    'workflow.failed': 'Workflow Failed',
-    'agent.created': 'Agent Created',
-    'skill.executed': 'Skill Executed',
-    'webhook.triggered': 'Webhook Triggered',
-    'workflow.version.restored': 'Workflow Version Restored',
-  };
-
-  type TimeRange = '1h' | '6h' | '24h' | '7d' | '30d';
-
-  function getTimeRangeMs(range: TimeRange): number {
-    switch (range) {
-      case '1h':
-        return 60 * 60 * 1000;
-      case '6h':
-        return 6 * 60 * 60 * 1000;
-      case '24h':
-        return 24 * 60 * 60 * 1000;
-      case '7d':
-        return 7 * 24 * 60 * 60 * 1000;
-      case '30d':
-        return 30 * 24 * 60 * 60 * 1000;
-    }
-  }
-
-  const [timeRange, setTimeRange] = useState<TimeRange>('24h');
-
-  const [selectedProject, setSelectedProject] = useState<string>('all');
-  const [selectedEnvironment, setSelectedEnvironment] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // The filters are the query key, so changing one is a new query rather than a reload
-  // of everything the panel happens to share a store with.
-  const activityParams = useMemo(
-    () => ({
-      from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(),
-      projectId: selectedProject === 'all' ? undefined : selectedProject,
-      environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment,
-      q: searchQuery || undefined,
-      types: selectedTypes.length ? selectedTypes.join(',') : undefined,
-      limit: '500',
-    }),
-    [timeRange, selectedProject, selectedEnvironment, searchQuery, selectedTypes],
+  const projectsQuery = useCollection('projects');
+  const boardQuery = useCollection('tasks');
+  const projectNames = useMemo(
+    () => Object.fromEntries((projectsQuery.data ?? []).map((project) => [project.id, project.name])),
+    [projectsQuery.data],
   );
-  const { data: activity = [] } = useActivity(activityParams);
 
-  const filteredActivity = useMemo(() => {
-    if (!selectedTypes.length) return activity;
-    const allowed = new Set(selectedTypes);
-    return activity.filter((event: ActivityEvent) => allowed.has(event.type));
-  }, [activity, selectedTypes]);
+  const nowMs = dataUpdatedAt || anchor;
+  const window = useMemo(() => activityWindow(range, new Date(nowMs), customWindow), [range, nowMs, customWindow]);
+  const parsed = useMemo(() => parseActivityQuery(search), [search]);
+  const filtered = useMemo(
+    () => applyActivityFilters(activity, filters, parsed, preset),
+    [activity, filters, parsed, preset],
+  );
+  const scoped = useMemo(() => eventsInWindow(filtered, window), [filtered, window]);
+  const visible = useMemo(() => sortActivity(scoped, sortKey, sortDirection), [scoped, sortKey, sortDirection]);
+  const previous = useMemo(() => previousWindowEvents(filtered, window), [filtered, window]);
+  const buckets = useMemo(() => bucketize(scoped, window), [scoped, window]);
+  const facets = useMemo(
+    () => facetCounts(eventsInWindow(activity, window), filters, parsed, preset),
+    [activity, window, filters, parsed, preset],
+  );
+  const coverage = useMemo(() => coverageOf(scoped), [scoped]);
+  const kpis = useMemo(() => activityKpis(buckets, scoped, previous), [buckets, scoped, previous]);
+  const errors = useMemo(() => groupTopErrors(scoped), [scoped]);
+  const models = useMemo(() => modelCounts(scoped), [scoped]);
+  const latency = useMemo(() => latencyBuckets(scoped), [scoped]);
+  const durations = useMemo(
+    () => scoped.map((event) => event.durationMs).filter((value): value is number => typeof value === 'number'),
+    [scoped],
+  );
 
-  const COMPANY_COLORS: Record<string, string> = {
-    'resource.sync.completed': '#8884d8',
-    'runtime.text.completed': '#82ca9d',
-    'runtime.image.completed': '#ffc658',
-    'runtime.video.completed': '#fd7e14',
-    'runtime.audio.transcribed': '#6f42c1',
-    'runtime.audio.synthesized': '#e83e8c',
-    'workflow.completed': '#20c997',
-    'workflow.failed': '#dc3545',
-    'agent.created': '#fd7e14',
-    'skill.executed': '#6610f2',
-  };
+  const selected = selectedEventId ? (activity.find((event) => event.id === selectedEventId) ?? null) : null;
+  const selectedIndex = selected ? visible.findIndex((event) => event.id === selected.id) : -1;
+  const selectedProjectName = selected?.projectId ? projectNames[selected.projectId] : undefined;
+  const hasFilters =
+    search.trim().length > 0 ||
+    preset !== 'all' ||
+    customWindow !== null ||
+    Object.values(filters).some((list) => list.length > 0);
 
-  const activityStats = useMemo(() => {
-    const source = filteredActivity;
-    if (!source || source.length === 0) {
-      return { total: 0, successRate: 0, todayCount: 0, avgPerHour: 0, typeDistribution: [], timelineData: [] };
-    }
-    const now = new Date();
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const recentActivity = source.filter((event) => new Date(event.createdAt) >= twentyFourHoursAgo);
-    const typeCounts = source.reduce(
-      (acc, event) => {
-        acc[event.type] = (acc[event.type] || 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>,
+  const step = useCallback(
+    (delta: 1 | -1) => {
+      if (visible.length === 0) return;
+      const index = visible.findIndex((event) => event.id === selectedEventId);
+      const next = index === -1 ? 0 : Math.min(visible.length - 1, Math.max(0, index + delta));
+      selectEvent(visible[next]?.id ?? null);
+    },
+    [selectEvent, selectedEventId, visible],
+  );
+
+  const handleEscape = useCallback(() => {
+    if (selectedEventId) selectEvent(null);
+    else if (customWindow) setWindow(null);
+  }, [customWindow, selectEvent, selectedEventId, setWindow]);
+
+  useActivityHotkeys({
+    onFocusSearch: () => searchRef.current?.focus(),
+    onNext: () => step(1),
+    onPrevious: () => step(-1),
+    onEscape: handleEscape,
+    onToggleLive: () => setLive(!live),
+    onRange: setRange,
+  });
+
+  const handleExport = useCallback(
+    (format: 'csv' | 'json') => {
+      downloadActivity(visible as ActivityEvent[], format);
+      pushToast(`Exported ${visible.length} event${visible.length === 1 ? '' : 's'} as ${format.toUpperCase()}`);
+    },
+    [pushToast, visible],
+  );
+
+  const handleCopy = useCallback(() => {
+    if (!selected) return;
+    const text = JSON.stringify(selected, null, 2);
+    void navigator.clipboard?.writeText(text).then(
+      () => pushToast('Event JSON copied'),
+      () => pushToast('Could not copy to the clipboard'),
     );
-    const successfulActivities = source.filter((event) => event.tone === 'green').length;
-    const successRate = source.length > 0 ? Math.round((successfulActivities / source.length) * 100) : 0;
-    const timelineData = Array.from({ length: 24 }, (_, i) => {
-      const hourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23 - i, 0, 0);
-      const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
-      const count = source.filter((event) => {
-        const et = new Date(event.createdAt);
-        return et >= hourStart && et < hourEnd;
-      }).length;
-      return { hour: `${23 - i}:00`, count };
-    }).reverse();
-    const typeDistribution = Object.entries(typeCounts)
-      .map(([type, count]) => ({
-        name: ACTIVITY_TYPE_LABELS[type] || type,
-        value: count,
-        color: COMPANY_COLORS[type] || '#6c757d',
-      }))
-      .sort((a, b) => b.value - a.value);
-    return {
-      total: source.length,
-      successRate,
-      todayCount: recentActivity.length,
-      avgPerHour: Math.round(recentActivity.length / 24),
-      typeDistribution,
-      timelineData,
-    };
-  }, [filteredActivity]);
+  }, [pushToast, selected]);
+
+  const handleCreateTask = useCallback(() => {
+    if (!selected) return;
+    const tasks = boardQuery.data ?? [];
+    const todo = tasksByColumn(tasks).todo;
+    const order = todo.length > 0 ? todo[todo.length - 1]!.order + 1 : 0;
+    void createEntity('tasks', {
+      name: `Investigate: ${selected.title}`,
+      key: nextTaskKey(tasks),
+      description: `${selected.message}\n\nActivity event ${selected.id} (${selected.type}) at ${selected.createdAt}.`,
+      status: 'todo',
+      priority: 'medium',
+      labels: [],
+      subtasks: [],
+      comments: [],
+      order,
+    }).then(() => pushToast('Task created in Tasks'));
+  }, [boardQuery.data, pushToast, selected]);
+
+  const investigate = useCallback(
+    (message: string) => {
+      setSearch(message.split(/\s+/).slice(0, 3).join(' '));
+      setFacet('statuses', ['error']);
+    },
+    [setFacet, setSearch],
+  );
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-          <Activity size={20} /> Activity Analytics
-        </div>
-        <div className="flex items-center gap-2">
-          <Select value={timeRange} onChange={(e) => setTimeRange(e.target.value as TimeRange)}>
-            <option value="1h">Last Hour</option>
-            <option value="6h">Last 6 Hours</option>
-            <option value="24h">Last 24 Hours</option>
-            <option value="7d">Last 7 Days</option>
-            <option value="30d">Last 30 Days</option>
-          </Select>
-          <Input
-            placeholder="Search activity..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)}>
-            <option value="all">All Projects</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </Select>
-          <Select value={selectedEnvironment} onChange={(e) => setSelectedEnvironment(e.target.value)}>
-            <option value="all">All Environments</option>
-            <option value="environment.dev">Dev</option>
-            <option value="environment.staging">Staging</option>
-            <option value="environment.prod">Production</option>
-          </Select>
-          <button
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-            onClick={() =>
-              exportActivity(
-                {
-                  from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(),
-                  projectId: selectedProject === 'all' ? undefined : selectedProject,
-                  environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment,
-                  q: searchQuery || undefined,
-                  limit: '1000',
-                },
-                'csv',
-              )
-            }
-          >
-            Export CSV
-          </button>
-          <button
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors"
-            onClick={() =>
-              exportActivity(
-                {
-                  from: new Date(Date.now() - getTimeRangeMs(timeRange)).toISOString(),
-                  projectId: selectedProject === 'all' ? undefined : selectedProject,
-                  environment: selectedEnvironment === 'all' ? undefined : selectedEnvironment,
-                  q: searchQuery || undefined,
-                  limit: '1000',
-                },
-                'json',
-              )
-            }
-          >
-            Export JSON
-          </button>
-        </div>
-      </div>
-      <div className="p-5">
-        <div className="mb-6 grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-[700px]:grid-cols-1">
-          {[
-            { label: 'Total Events', value: activityStats.total, color: '#8884d8' },
-            { label: 'Success Rate', value: `${activityStats.successRate}%`, color: '#82ca9d' },
-            { label: 'Today', value: activityStats.todayCount, color: '#ffc658' },
-            {
-              label: 'Estimated Cost (USD)',
-              value: (() => {
-                const totalCost = filteredActivity.reduce((sum, e) => sum + (e.cost?.amount || 0), 0);
-                return totalCost.toFixed(2);
-              })(),
-              color: '#fd7e14',
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="relative overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-4 transition-[border-color,transform] after:absolute after:left-0 after:right-0 after:top-0 after:h-0.5 after:bg-[var(--bar-color,var(--accent))] after:opacity-70 after:content-[''] hover:-translate-y-px hover:border-[var(--border-strong)]"
-              style={{ '--bar-color': stat.color } as React.CSSProperties}
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--icon-bg,rgba(124,92,255,0.12))] text-[var(--icon-color,var(--accent))] [&>svg]:h-4 [&>svg]:w-4">
-                <Activity size={20} />
-              </div>
-              <div>
-                <div className="mt-3 text-[26px] font-bold tracking-[-0.02em] tabular-nums">{stat.value}</div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--text-2)]">{stat.label}</div>
-              </div>
+    <div className="mx-auto max-w-[1500px] px-7 pb-12 pt-6">
+      <ActivityHeader
+        range={range}
+        onRange={setRange}
+        search={search}
+        onSearch={setSearch}
+        searchRef={searchRef}
+        live={live}
+        onLive={setLive}
+        onRefresh={() => {
+          refreshWindow();
+          void refetch();
+        }}
+        onExport={handleExport}
+        projectOptions={facets.projects}
+        environmentOptions={facets.environments}
+        projectNames={projectNames}
+        selectedProjects={filters.projects}
+        selectedEnvironments={filters.environments}
+        onFacet={setFacet}
+        exporting={isLoading}
+      />
+
+      {isLoading && activity.length === 0 ? (
+        <LoadingState />
+      ) : error && activity.length === 0 ? (
+        <ErrorState title="Error loading activity" message={error.message} onRetry={() => void refetch()} />
+      ) : (
+        <>
+          {error && (
+            <div className="mb-3 rounded-lg border border-[var(--amber)]/40 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--amber)]">
+              Refresh failed: {error.message}. Showing the last loaded window.
             </div>
-          ))}
-        </div>
-        {/* <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
-              <div className="h-[300px] rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Activity Timeline (Last 24h)</div></div>
-                <div className="p-2.5">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={activityStats.timelineData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="hour" tick={{ fontSize: 12 }} /><YAxis tick={{ fontSize: 12 }} /><Tooltip /><Legend verticalAlign="top" height={36} /><Line type="monotone" dataKey="count" stroke="#8884d8" activeDot={{ r: 8 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-              <div className="h-[300px] rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-                <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5"><div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">Activity by Type</div></div>
-                <div className="p-2.5">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={activityStats.typeDistribution} cx="50%" cy="50%" labelLine={false} label={({ name, value, percent }) => <div className="text-xs font-semibold">{name}: {percent}% ({value})</div>} dataKey="value" nameKey="name">
-                        {activityStats.typeDistribution.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
-                      </Pie>
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div> */}
-        <div className="mb-3 flex flex-wrap gap-2">
-          {['all', 'text', 'image', 'video', 'audio', 'workflow', 'agent', 'skill'].map((chip) => {
-            const isActive = chip === 'all' ? selectedTypes.length === 0 : selectedTypes.includes(chip);
-            const label = chip === 'all' ? 'All' : chip.charAt(0).toUpperCase() + chip.slice(1);
-            return (
-              <button
-                key={chip}
-                className={`inline-flex cursor-pointer items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${isActive ? 'border-[rgba(59,130,246,0.2)] bg-[rgba(59,130,246,0.12)] text-[var(--blue)]' : 'border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]'}`}
-                onClick={() => {
-                  if (chip === 'all') setSelectedTypes([]);
-                  else
-                    setSelectedTypes((prev) =>
-                      prev.includes(chip) ? prev.filter((t) => t !== chip) : [...prev, chip],
-                    );
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-            <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-              Recent Activity
+          )}
+
+          <ActivityKpiGrid kpis={kpis} />
+          <ActivityPresets preset={preset} onSelect={applyPreset} hasDuration={coverage.withDuration > 0} />
+
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[225px_minmax(0,1fr)_300px]">
+            <ActivityFacets
+              facets={facets}
+              filters={filters}
+              projectNames={projectNames}
+              onToggle={toggleFacet}
+              onClear={clearFilters}
+              hasFilters={hasFilters}
+            />
+
+            <main className="min-w-0">
+              <ActivityChartCard
+                buckets={buckets}
+                window={customWindow}
+                onSelectBucket={(bucket) =>
+                  setWindow({ from: bucket.start.toISOString(), to: bucket.end.toISOString() })
+                }
+                onClearWindow={() => setWindow(null)}
+              />
+              <ActivityLogCard
+                events={visible}
+                shown={visibleCount}
+                density={density}
+                onDensity={setDensity}
+                sortKey={sortKey}
+                sortDirection={sortDirection}
+                onSort={setSort}
+                onShowMore={showMore}
+                selectedId={selectedEventId}
+                onOpen={(event) => selectEvent(event.id)}
+                projectNames={projectNames}
+                truncated={activity.length >= 1000}
+                totalLoaded={activity.length}
+                hasFilters={hasFilters}
+                onClearFilters={clearFilters}
+              />
+            </main>
+
+            <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+              <ActivitySideRail
+                events={scoped.length}
+                coverage={coverage}
+                latency={latency}
+                p50={percentile(durations, 0.5)}
+                p90={percentile(durations, 0.9)}
+                p99={percentile(durations, 0.99)}
+                typeOptions={facets.types}
+                errors={errors}
+                models={models}
+                onInvestigate={investigate}
+              />
             </div>
           </div>
-          <div className="flex max-h-[400px] flex-col overflow-y-auto">
-            {filteredActivity.slice(0, 20).map((event: ActivityEvent) => {
-              const isSuccess = event.tone === 'green';
-              return (
-                <div
-                  key={event.id}
-                  className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)] border-l-4 pl-3"
-                  style={{
-                    borderLeftColor: ACTIVITY_TYPE_LABELS[event.type]
-                      ? COMPANY_COLORS[event.type] || '#6c757d'
-                      : '#6c757d',
-                  }}
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                    <Activity size={16} color={isSuccess ? '#28a745' : '#dc3545'} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      <span
-                        className="mr-2 rounded px-1.5 py-0.5 text-[10px] text-white"
-                        style={{ backgroundColor: COMPANY_COLORS[event.type] || '#6c757d' }}
-                      >
-                        {ACTIVITY_TYPE_LABELS[event.type] || event.type}
-                      </span>
-                      {event.title}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      {event.message}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-xs text-[var(--text-2)]">
-                    {new Date(event.createdAt).toLocaleString()}
-                    {isSuccess && (
-                      <span className="inline-block h-[7px] w-[7px] animate-[orch-pulse_1.6s_ease-in-out_infinite] rounded-full bg-current shadow-[0_0_8px_currentColor] ml-2" />
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+        </>
+      )}
+
+      {selected && (
+        <ActivityDetailDrawer
+          key={selected.id}
+          event={selected}
+          target={entityTarget(selected)}
+          {...(selectedProjectName ? { projectName: selectedProjectName } : {})}
+          hasPrevious={selectedIndex > 0}
+          hasNext={selectedIndex >= 0 && selectedIndex < visible.length - 1}
+          onClose={() => selectEvent(null)}
+          onPrevious={() => step(-1)}
+          onNext={() => step(1)}
+          onCopy={handleCopy}
+          onOpenEntity={(target) => navigate(pathForView(target.view))}
+          onCreateTask={handleCreateTask}
+        />
+      )}
     </div>
   );
 }

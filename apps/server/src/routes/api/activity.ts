@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import type { ActivityEvent } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { activityRepository } from '../../services/repositories/index.js';
 
@@ -8,7 +7,8 @@ import { activityRepository } from '../../services/repositories/index.js';
  *
  * Mounted at `/activity`, so the public path is `GET /api/activity`.
  * Supports optional filtering by `q`, `type`, `projectId`, `workspaceId`,
- * `repoId`, `userId`, `environment`, `from`, `to`, and `limit` query params.
+ * `repoId`, `userId`, `environment`, `status`, `modelId`, `minDurationMs`,
+ * `from`, `to`, and `limit` query params.
  */
 
 export function createActivityRouter(): Router {
@@ -20,6 +20,9 @@ export function createActivityRouter(): Router {
       const {
         q,
         type,
+        status,
+        modelId,
+        minDurationMs,
         projectId,
         workspaceId,
         repoId,
@@ -45,6 +48,20 @@ export function createActivityRouter(): Router {
       if (type) {
         const types = type.split(',').map((value) => value.trim());
         collection = collection.filter((item) => types.includes(item.type));
+      }
+      if (status) {
+        const statuses = status.split(',').map((value) => value.trim());
+        collection = collection.filter((item) => item.status !== undefined && statuses.includes(item.status));
+      }
+      if (modelId) {
+        const needle = modelId.toLowerCase();
+        collection = collection.filter((item) => (item.modelId ?? '').toLowerCase().includes(needle));
+      }
+      if (minDurationMs) {
+        const minimum = Number(minDurationMs);
+        if (Number.isFinite(minimum)) {
+          collection = collection.filter((item) => (item.durationMs ?? 0) >= minimum);
+        }
       }
       if (projectId) collection = collection.filter((item) => item.projectId === projectId);
       if (workspaceId) collection = collection.filter((item) => item.workspaceId === workspaceId);

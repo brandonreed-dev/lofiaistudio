@@ -10,8 +10,8 @@ import { pathForView } from '@/routes/routePaths';
 import { buildKpis } from '../dashboardHelpers';
 import { TONE_COLOR } from '../dashboardCatalog';
 import type { KpiKey, KpiModel } from '../types';
-import { DeltaBadge } from './shared/DeltaBadge';
-import { Sparkline } from './shared/Sparkline';
+import { DeltaBadge } from '@/components/ui/metrics';
+import { Sparkline } from '@/components/ui/metrics';
 
 const ICONS: Record<KpiKey, LucideIcon> = {
   requests: Activity,

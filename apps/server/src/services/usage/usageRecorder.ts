@@ -52,6 +52,17 @@ export interface MeasuredUsage<T> {
   units?: number | ((result: T) => number | undefined);
   /** Reported counts, or a selector over the result. */
   tokens?: GenerationTokenUsage | ((result: T) => GenerationTokenUsage | undefined);
+  /**
+   * Called once with the recorded row — completed **or** failed. On success the
+   * call's result is passed too, so the caller can keep using values that only
+   * exist in the result (a video's frame count, a clip's duration).
+   *
+   * The Activity log uses this so a generation event carries the same
+   * `durationMs`/`status`/`tokens` the Dashboard aggregates, measured once. A
+   * failure reaches this callback too, which is what lets the log record an
+   * error row for a request that returned a 500.
+   */
+  onRecord?: (event: UsageEvent, result?: T) => void;
 }
 
 function resolve<T, V>(value: V | ((result: T) => V) | undefined, result: T): V | undefined {
@@ -69,7 +80,7 @@ function errorMessage(error: unknown): string {
  * Dashboard's error rate needs the attempt.
  */
 export async function measureUsage<T>(meta: MeasuredUsage<T>, fn: () => Promise<T>): Promise<T> {
-  const { units: unitsSpec, tokens: tokensSpec, runtime: runtimeSpec, ...rest } = meta;
+  const { units: unitsSpec, tokens: tokensSpec, runtime: runtimeSpec, onRecord, ...rest } = meta;
   const startedAt = Date.now();
 
   try {
@@ -77,7 +88,7 @@ export async function measureUsage<T>(meta: MeasuredUsage<T>, fn: () => Promise<
     const units = resolve(unitsSpec, result);
     const tokens = resolve(tokensSpec, result);
     const runtime = resolve(runtimeSpec, result);
-    recordUsage({
+    const event = recordUsage({
       ...rest,
       ...(runtime ? { runtime } : {}),
       status: 'completed',
@@ -85,15 +96,17 @@ export async function measureUsage<T>(meta: MeasuredUsage<T>, fn: () => Promise<
       ...(units !== undefined ? { units } : {}),
       ...(tokens ? { tokens } : {}),
     });
+    onRecord?.(event, result);
     return result;
   } catch (error) {
-    recordUsage({
+    const event = recordUsage({
       ...rest,
       ...(typeof runtimeSpec === 'string' ? { runtime: runtimeSpec } : {}),
       status: 'failed',
       durationMs: Date.now() - startedAt,
       error: errorMessage(error),
     });
+    onRecord?.(event);
     throw error;
   }
 }

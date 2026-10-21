@@ -12,6 +12,7 @@ import {
 import { resolveSttModel, resolveTtsModel } from './modelResolver.js';
 import { createApiRouteHelpers } from './context.js';
 import { measureUsage, recordUsage } from '../../services/usage/usageRecorder.js';
+import { withUsageFields } from '../../services/activity/usageActivity.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
 
@@ -148,10 +149,14 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         addActivity({
           type: 'runtime.audio.transcribed',
           title: 'Audio transcribed',
-          message: `${runtime} transcribed the audio.`,
+          message: `${runtime ?? 'cloud'} transcribed the audio.`,
           tone: 'cyan',
+          status: 'success',
+          durationMs: Date.now() - cloudStartedAt,
+          ...defined('modelId', modelId),
+          ...defined('runtime', runtime ? String(runtime) : undefined),
           entityType: 'runtime',
-          entityId: String(runtime),
+          entityId: String(runtime ?? 'cloud'),
         });
         return respond(res, cloudResult);
       }
@@ -177,17 +182,25 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
           modelId: match.model.id,
           runtime: match.model.runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.audio.transcribed',
+                title: failed ? 'Audio transcription failed' : 'Audio transcribed',
+                message: failed
+                  ? `${match.model.id} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} transcribed ${measured?.duration.toFixed(1) ?? '0.0'}s of audio.`,
+                tone: failed ? 'red' : 'cyan',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () => match.adapter.transcribe(match.model.id, audioData, params as AudioParams),
       );
-      addActivity({
-        type: 'runtime.audio.transcribed',
-        title: 'Audio transcribed',
-        message: `${match.model.runtime} transcribed ${result.duration.toFixed(1)}s of audio.`,
-        tone: 'cyan',
-        entityType: 'runtime',
-        entityId: String(match.model.runtime),
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -214,10 +227,14 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
         addActivity({
           type: 'runtime.audio.synthesized',
           title: 'Speech synthesized',
-          message: `${runtime} generated the audio.`,
+          message: `${runtime ?? 'cloud'} generated the audio.`,
           tone: 'cyan',
+          status: 'success',
+          durationMs: Date.now() - cloudStartedAt,
+          ...defined('modelId', modelId),
+          ...defined('runtime', runtime ? String(runtime) : undefined),
           entityType: 'runtime',
-          entityId: String(runtime),
+          entityId: String(runtime ?? 'cloud'),
         });
         return respond(res, { ...cloudResult, audioUrl: cloudResult.audioFile });
       }
@@ -243,17 +260,25 @@ export function createAudioRouter(deps: AudioRouterDeps): Router {
           modelId: match.model.id,
           runtime: match.model.runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.audio.synthesized',
+                title: failed ? 'Speech synthesis failed' : 'Speech synthesized',
+                message: failed
+                  ? `${match.model.id} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} generated ${measured?.duration.toFixed(1) ?? '0.0'}s of audio.`,
+                tone: failed ? 'red' : 'cyan',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () => match.adapter.synthesize(match.model.id, text, params as AudioParams),
       );
-      addActivity({
-        type: 'runtime.audio.synthesized',
-        title: 'Speech synthesized',
-        message: `${match.model.runtime} generated ${result.duration.toFixed(1)}s of audio.`,
-        tone: 'cyan',
-        entityType: 'runtime',
-        entityId: String(match.model.runtime),
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -329,6 +354,22 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
           modelId: match.model.id,
           runtime: match.model.runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.audio.transcribed',
+                title: failed ? 'Audio transcription failed' : 'Audio transcribed',
+                message: failed
+                  ? `${match.model.id} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} transcribed ${measured?.duration.toFixed(1) ?? '0.0'}s of audio.`,
+                tone: failed ? 'red' : 'cyan',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () =>
           match.adapter.transcribe(match.model.id, audioData, {
@@ -336,14 +377,6 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
             translate: false,
           }),
       );
-      addActivity({
-        type: 'runtime.audio.transcribed',
-        title: 'Audio transcribed',
-        message: `${match.model.runtime} transcribed ${result.duration.toFixed(1)}s of audio.`,
-        tone: 'cyan',
-        entityType: 'runtime',
-        entityId: String(match.model.runtime),
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -397,6 +430,22 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
           modelId: match.model.id,
           runtime: match.model.runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.audio.synthesized',
+                title: failed ? 'Speech synthesis failed' : 'Speech synthesized',
+                message: failed
+                  ? `${match.model.id} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} generated ${measured?.duration.toFixed(1) ?? '0.0'}s of audio.`,
+                tone: failed ? 'red' : 'cyan',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         () =>
           match.adapter.synthesize(match.model.id, text, {
@@ -405,14 +454,6 @@ export function createAudioLegacyRouter(deps: AudioRouterDeps): Router {
             outputFormat: 'wav',
           }),
       );
-      addActivity({
-        type: 'runtime.audio.synthesized',
-        title: 'Speech synthesized',
-        message: `${match.model.runtime} generated ${result.duration.toFixed(1)}s of audio.`,
-        tone: 'cyan',
-        entityType: 'runtime',
-        entityId: String(match.model.runtime),
-      });
       respond(res, { ...result, audioUrl: result.audioFile });
     } catch (error) {
       fail(res, error);

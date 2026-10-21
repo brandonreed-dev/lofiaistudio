@@ -126,6 +126,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         title: 'Version restored',
         message: `"${updated.name}" restored to v${version.versionNumber}.`,
         tone: 'purple',
+        status: 'info',
         entityType: 'workflow',
         entityId: updated.id,
       });

@@ -79,6 +79,10 @@ export const STORAGE_KEYS = {
     view: 'localai-tasks-view',
     projectId: 'localai-tasks-project',
   },
+  activity: {
+    /** The Activity panel's range, density and live-tail toggle. */
+    view: 'localai-activity-view',
+  },
   calendar: {
     /** The last calendar view (day | week | month | agenda). */
     view: 'localai-calendar-view',

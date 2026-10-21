@@ -5,6 +5,7 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
+import { withUsageFields } from '../../services/activity/usageActivity.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -51,7 +52,7 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: 'image',
           operation: 'text-to-image',
@@ -59,6 +60,23 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.runtime ?? runtime,
           units: (value) => value.result.images.length,
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            const count = usage.units ?? 0;
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.image.completed',
+                title: failed ? 'Image generation failed' : 'Image generation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} generated ${count} image${count === 1 ? '' : 's'}.`,
+                tone: failed ? 'red' : 'pink',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -71,14 +89,6 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
           return { studioResponse, result: shared.responseImages(studioResponse) };
         },
       );
-      addActivity({
-        type: 'runtime.image.completed',
-        title: 'Image generation completed',
-        message: `${studioResponse.runtime ?? 'local'} generated ${result.images.length} image${result.images.length === 1 ? '' : 's'}.`,
-        tone: 'pink',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -92,7 +102,7 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: 'image',
           operation: 'image-to-image',
@@ -100,6 +110,22 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.runtime ?? runtime,
           units: (value) => value.result.images.length,
+          onRecord: (usage) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.image.completed',
+                title: failed ? 'Image transformation failed' : 'Image transformation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} transformed an image with ${modelId}.`,
+                tone: failed ? 'red' : 'pink',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -119,14 +145,6 @@ export function createImageRouter(deps: ImageRouterDeps): Router {
           return { studioResponse, result: shared.responseImages(studioResponse) };
         },
       );
-      addActivity({
-        type: 'runtime.image.completed',
-        title: 'Image transformation completed',
-        message: `${studioResponse.runtime ?? 'local'} transformed an image with ${modelId}.`,
-        tone: 'pink',
-        entityType: 'runtime',
-        entityId: studioResponse.runtime ?? 'local',
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);

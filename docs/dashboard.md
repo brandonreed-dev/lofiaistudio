@@ -96,6 +96,13 @@ day. The comparison line and every KPI delta use the previous window.
 
 ## Instrumentation
 
+The same measurement also feeds the Activity log: `measureUsage`'s optional
+`onRecord` callback lets the generation route write one `ActivityEvent` from the
+row it just recorded, so the log's `durationMs`, `status`, `tokens`, `modelId` and
+`runtime` are the Dashboard's numbers rather than a second clock. See
+`docs/activity.md`. The activity log itself is **not** aggregated here — it has no
+pruning and no per-model rollups.
+
 | Entry point | `source` | Tokens |
 | --- | --- | --- |
 | `POST /api/text/*` | `api` | via `StudioResponse.usage` |

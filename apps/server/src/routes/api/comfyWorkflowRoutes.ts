@@ -51,6 +51,7 @@ export function registerComfyWorkflowRoutes(
         title: 'ComfyUI workflow imported',
         message: `${imported.name} (${imported.nodeCount} nodes) is available for ${options.purpose}.`,
         tone: options.tone,
+        status: 'info',
         entityType: 'workflow',
         entityId: imported.id,
       });

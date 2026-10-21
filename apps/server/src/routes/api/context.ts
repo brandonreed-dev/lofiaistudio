@@ -59,7 +59,7 @@ export interface ApiRouterContext {
    *   if (!body) return;
    */
   parseBody: <S extends z.ZodType>(res: Response, schema: S, body: unknown) => z.output<S> | undefined;
-  createCrudRoutes: <T extends CrudEntity>(path: string, collection: CrudCollection) => void;
+  createCrudRoutes: (path: string, collection: CrudCollection) => void;
   runWorkflow: (
     workflow: Workflow,
     trigger: WorkflowRun['trigger'],
@@ -122,15 +122,15 @@ export function createApiRouteHelpers(router: Router) {
   const addActivity = (
     event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>,
   ): ActivityEvent => {
+    // Spread the whole event, not a hand-picked subset: the previous allow-list
+    // silently dropped `cost`, `projectId`, `environment` and `attributes`, which
+    // is why the Activity panel's cost figure could never leave $0.00 and its
+    // project/environment filters could never match. `ActivityEvent` is the guard
+    // for what may be stored; `id`/`createdAt` are the only fields we stamp.
     const activity: ActivityEvent = {
+      ...event,
       id: event.id ?? uuidv4(),
       createdAt: event.createdAt ?? now(),
-      type: event.type,
-      title: event.title,
-      message: event.message,
-      tone: event.tone,
-      ...defined('entityType', event.entityType),
-      ...defined('entityId', event.entityId),
     };
     activityRepository.add(activity);
     return activity;
@@ -184,6 +184,7 @@ export function createApiRouteHelpers(router: Router) {
         // is the fallback so a message never reads "undefined was created".
         message: `${entityLabel(entity)} was created.`,
         tone: 'green',
+        status: 'success',
         entityType: collection,
         entityId: entity.id,
       });
@@ -208,6 +209,7 @@ export function createApiRouteHelpers(router: Router) {
         title: `${collection.slice(0, -1)} updated`,
         message: `${entityLabel(updated)} was updated.`,
         tone: 'purple',
+        status: 'info',
         entityType: collection,
         entityId: updated.id,
       });
@@ -222,6 +224,7 @@ export function createApiRouteHelpers(router: Router) {
         title: `${collection.slice(0, -1)} deleted`,
         message: `${req.params.id} was deleted.`,
         tone: 'amber',
+        status: 'warning',
         entityType: collection,
         ...defined('entityId', req.params.id),
       });

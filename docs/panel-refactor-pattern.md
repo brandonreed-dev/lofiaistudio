@@ -1239,3 +1239,78 @@ deviations — each because the data does not support the mock's assertion:
 - **The activity badge says “live” because it polls every 30 seconds** — there is
   no WebSocket activity frame to listen to.
 
+
+
+## Worked example: the Activity panel
+
+The Activity panel was rebuilt from `docs/LoFi AI Studio · Activity redesign.html`
+and, unlike the other redesigns, it needed a server change first: the mock's
+status, duration, token and model columns had no data behind them.
+`docs/activity.md` holds the domain detail; this is the pattern applied.
+
+```
+panels/activity/
+  ActivityPanel.tsx          # thin root: one query, derived view, handlers, drawer
+  types.ts                   # ActivityFilters, ActivityView, ActivityKpi, ActivityWindow, …
+  activityCatalog.ts         # type/status metadata, entity → panel map, presets, ranges
+  activityHelpers.ts         # pure: windows, buckets, filters, facets, KPIs, percentiles,
+                             #       error grouping, sort, formatting
+  hooks/useActivityHotkeys.ts
+  parts/
+    ActivityHeader · ActivityKpiGrid · ActivityPresets · ActivityFacets
+    ActivityChart · ActivityChartCard
+    ActivityLogCard · ActivityLogRow
+    ActivityDetailDrawer · ActivitySideRail
+    shared/ActivityBadges.tsx
+```
+
+Five decisions worth remembering:
+
+- **The panel does not invent a measurement.** The mock's duration, tokens,
+  status and model columns needed real fields, so `ActivityEvent` gained optional
+  ones and `measureUsage` gained `onRecord`. The alternative — joining
+  `usageEvents` by timestamp and model — has no correlation key and would have
+  produced a plausible lie. Legacy rows render `—` and “unknown” instead.
+- **Status is explicit, not derived from tone.** Tone is a colour: amber is a
+  successful 3D run *and* a deletion. `eventOutcome()` returns `status ?? 'unknown'`
+  and a test pins that amber + `status: 'success'` reads as success.
+- **One request, client-side facets.** The window is fetched once per range and
+  every filter runs over those rows, so the facet counts, the chart and the log
+  cannot disagree. This also fixed the old `types` vs `type` bug and removed the
+  second `useActivity` call.
+- **`addActivity` persists the whole event.** It used to copy eight fields,
+  silently dropping `cost`/`projectId`/`environment` and every new field. The
+  spread is guarded by the `ActivityEvent` type and pinned by `context.test.ts`,
+  because a dropped field fails as `—` in the UI rather than as an error.
+- **The row's Event cell is the control.** A semantic `<table>` with a button in
+  the Event cell (Models-panel precedent) instead of a clickable `<tr>`; the
+  chart's pointer zoom is mirrored by a “Zoom” button in its Data table.
+
+### Verification pass: the Activity redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the data does not support the mock's assertion, or
+because the markup would not be accessible:
+
+- **No trace/latency span breakdown.** No spans are recorded; the drawer shows
+  one measured-duration bar and says so.
+- **No prompt & response.** Never persisted.
+- **No Replay.** There is no replay endpoint; the button is absent rather than a
+  toast claiming one.
+- **No drag-to-brush zoom.** Clicking a bar (or the Data table's Zoom button) is
+  the keyboard-reachable equivalent, with a clearable Window chip.
+- **Live tail is polling, and says “polls every 10 s”.** There is no activity
+  push frame.
+- **No “cloud cost avoided”.** The card sums recorded cost and shows `—` when
+  none was recorded; it never multiplies tokens by an invented rate.
+- **Project/environment controls are hidden until a row carries a tag.** The
+  fields are persisted now, but no route sets them yet.
+- **A generation failure is now a log row.** The mock assumes errors exist; before
+  the instrumentation only workflow failures were logged.
+- **The chart's tooltip is a per-segment `<title>` plus a Data table**, the same
+  accessible equivalent the Dashboard uses.
+- **`Unknown` is a status facet value**, not a fallback colour. Rows written before
+  this change must not inflate the success rate.
+
+`docs/refactor/01-file-notes.md` ticks the file; the old “duplicate wrapper +
+commented charts” finding is resolved by the rewrite.

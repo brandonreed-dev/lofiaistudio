@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import type { ActivityEvent, DashboardMetrics, DashboardRange, DashboardSummary } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
@@ -29,13 +29,24 @@ export function activitySearch(params: Record<string, string | undefined>): stri
   return query.toString();
 }
 
-/** The activity log (`GET /api/activity`), optionally filtered. */
-export function useActivity(params: Record<string, string | undefined> = {}) {
+/**
+ * The activity log (`GET /api/activity`), optionally filtered.
+ *
+ * One window is fetched per range and every facet is applied client-side, so a
+ * filter click cannot disagree with the counts beside it and costs no request.
+ * `live` polls because the server has no activity push (the Dashboard's feed
+ * makes the same trade at 30 s; this one is opt-in and faster).
+ */
+export function useActivity(params: Record<string, string | undefined> = {}, options: { live?: boolean } = {}) {
   const search = activitySearch(params);
 
   return useQuery({
     queryKey: orchestrationKeys.activity(search),
     queryFn: () => api<ActivityEvent[]>(`/api/activity${search ? `?${search}` : ''}`),
+    refetchInterval: options.live ? 10_000 : false,
+    // Changing the range keeps the previous rows on screen while the new window
+    // loads, instead of blanking the panel and reflowing five cards.
+    placeholderData: keepPreviousData,
   });
 }
 

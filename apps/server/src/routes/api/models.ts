@@ -114,6 +114,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
         title: 'Model download started',
         message: `${fileName} (${repoId}) is downloading.`,
         tone: 'purple',
+        status: 'info',
         entityType: 'downloads',
         entityId: job.id,
       });
@@ -170,6 +171,7 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
         title: 'Model file deleted',
         message: `${req.params.fileName} was removed from disk.`,
         tone: 'amber',
+        status: 'warning',
         entityType: 'downloads',
       });
       respond(res, true);

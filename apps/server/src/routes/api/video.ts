@@ -5,6 +5,7 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { runStudioResponse } from '../../responses.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
+import { withUsageFields } from '../../services/activity/usageActivity.js';
 import { createApiRouteHelpers } from './context.js';
 import { registerComfyWorkflowRoutes } from './comfyWorkflowRoutes.js';
 
@@ -53,7 +54,7 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: 'video',
           operation: 'text-to-video',
@@ -61,6 +62,22 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.provider ?? value.studioResponse.runtime ?? runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.video.completed',
+                title: failed ? 'Video generation failed' : 'Video generation completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} rendered ${measured?.result.frames ?? 0} frames with ${modelId}.`,
+                tone: failed ? 'red' : 'purple',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -76,14 +93,6 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
         },
       );
 
-      addActivity({
-        type: 'runtime.video.completed',
-        title: 'Video generation completed',
-        message: `${studioResponse.provider ?? studioResponse.runtime ?? 'local'} rendered ${result.frames} frames with ${modelId}.`,
-        tone: 'purple',
-        entityType: 'runtime',
-        entityId: String(studioResponse.provider ?? studioResponse.runtime ?? 'local'),
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);
@@ -97,7 +106,7 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
       if (!body) return;
       const { modelId, prompt, negativePrompt, referenceImage, params, runtime } = body;
 
-      const { studioResponse, result } = await measureUsage(
+      const { result } = await measureUsage(
         {
           modality: 'video',
           operation: 'image-to-video',
@@ -105,6 +114,22 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
           modelId,
           runtime: (value) => value.studioResponse.provider ?? value.studioResponse.runtime ?? runtime,
           units: 1,
+          onRecord: (usage, measured) => {
+            const failed = usage.status === 'failed';
+            addActivity(
+              withUsageFields(usage, {
+                type: 'runtime.video.completed',
+                title: failed ? 'Image-to-video failed' : 'Image-to-video completed',
+                message: failed
+                  ? `${modelId} failed: ${usage.error ?? 'unknown error'}`
+                  : `${usage.runtime ?? 'local'} rendered ${measured?.result.frames ?? 0} frames with ${modelId}.`,
+                tone: failed ? 'red' : 'purple',
+                status: failed ? 'error' : 'success',
+                entityType: 'runtime',
+                entityId: usage.runtime ?? 'local',
+              }),
+            );
+          },
         },
         async () => {
           const shared = await loadShared();
@@ -127,14 +152,6 @@ export function createVideoRouter(deps: VideoRouterDeps): Router {
         },
       );
 
-      addActivity({
-        type: 'runtime.video.completed',
-        title: 'Image-to-video completed',
-        message: `${studioResponse.provider ?? studioResponse.runtime ?? 'local'} rendered ${result.frames} frames with ${modelId}.`,
-        tone: 'purple',
-        entityType: 'runtime',
-        entityId: String(studioResponse.provider ?? studioResponse.runtime ?? 'local'),
-      });
       respond(res, result);
     } catch (error) {
       fail(res, error);

@@ -47,6 +47,9 @@ const SEED: ActivityEvent[] = [
     repoId: 'r1',
     userId: 'u1',
     environment: 'dev',
+    status: 'success',
+    modelId: 'gemma4:e4b',
+    durationMs: 1200,
     createdAt: '2026-01-02T10:00:00.000Z',
   }),
   event({
@@ -58,6 +61,9 @@ const SEED: ActivityEvent[] = [
     projectId: 'p2',
     userId: 'u2',
     environment: 'prod',
+    status: 'error',
+    modelId: 'flux1-schnell',
+    durationMs: 8000,
     createdAt: '2026-01-03T10:00:00.000Z',
   }),
   event({ id: 'e4', type: 'agent.created', title: 'Agent added', createdAt: '2026-01-04T10:00:00.000Z' }),
@@ -129,6 +135,22 @@ describe('GET /api/activity', () => {
     expect(await ids('?userId=u2')).toEqual(['e3']);
     expect(await ids('?environment=prod')).toEqual(['e3']);
   });
+  it('filters by outcome and model, and leaves legacy rows out of a status filter', async () => {
+    // e1/e4/e5 predate instrumentation and carry no status; a status filter must
+    // not read them as "error" or "success".
+    expect(await ids('?status=success')).toEqual(['e2']);
+    expect(await ids('?status=error')).toEqual(['e3']);
+    expect(await ids('?status=success,error')).toEqual(['e3', 'e2']);
+    expect(await ids('?modelId=gemma')).toEqual(['e2']);
+    expect(await ids('?modelId=FLUX')).toEqual(['e3']);
+    expect(await ids('?modelId=nothing')).toEqual([]);
+  });
+
+  it('filters by a minimum duration and ignores a non-numeric one', async () => {
+    expect(await ids('?minDurationMs=5000')).toEqual(['e3']);
+    expect(await ids('?minDurationMs=100')).toEqual(['e3', 'e2']);
+    expect(await ids('?minDurationMs=abc')).toHaveLength(5);
+  });
 
   it('bounds the range inclusively at both ends', async () => {
     const boundary = '2026-01-02T10:00:00.000Z';
@@ -165,7 +187,7 @@ describe('GET /api/activity', () => {
 
   it('ignores an empty filter value rather than matching nothing', async () => {
     // A cleared search box submits `q=`, which must read as "no filter".
-    expect(await ids('?q=&type=&projectId=')).toHaveLength(5);
+    expect(await ids('?q=&type=&projectId=&status=&modelId=&minDurationMs=')).toHaveLength(5);
   });
 
   it('reports a repository failure as a 500 in the standard envelope', async () => {

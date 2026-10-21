@@ -130,6 +130,8 @@ export function createWorkflowServices(
       title: 'Workflow started',
       message: `${workflow.name} started from ${trigger}.`,
       tone: 'cyan',
+      status: 'info',
+      trigger,
       entityType: 'workflow',
       entityId: workflow.id,
     });
@@ -510,6 +512,12 @@ export function createWorkflowServices(
         title: 'Workflow completed',
         message: toasts[toasts.length - 1] ?? `${workflow.name} completed successfully.`,
         tone: 'green',
+        status: 'success',
+        trigger,
+        durationMs: Math.max(
+          0,
+          Date.parse(completed?.completedAt ?? new Date().toISOString()) - Date.parse(run.startedAt),
+        ),
         entityType: 'workflow',
         entityId: workflow.id,
       });
@@ -529,11 +537,19 @@ export function createWorkflowServices(
         completedAt: now(),
         error: error instanceof Error ? error.message : String(error),
       });
+      const failureMessage = error instanceof Error ? error.message : String(error);
       addActivity({
         type: 'workflow.run.failed',
         title: 'Workflow failed',
-        message: `${workflow.name} failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `${workflow.name} failed: ${failureMessage}`,
         tone: 'red',
+        status: 'error',
+        trigger,
+        durationMs: Math.max(
+          0,
+          Date.parse(failed?.completedAt ?? new Date().toISOString()) - Date.parse(run.startedAt),
+        ),
+        error: failureMessage,
         entityType: 'workflow',
         entityId: workflow.id,
       });

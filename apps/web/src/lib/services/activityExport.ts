@@ -1,58 +1,87 @@
 import type { ActivityEvent } from '@lofiaistudio/shared';
-import { api } from '@/lib/api';
 import { downloadBlob } from './downloadFile';
 
 /**
- * Activity filtering/export. Extracted from the orchestration store so the
- * store holds state only, and file/blob handling lives in a service.
+ * Activity export.
+ *
+ * The panel exports the rows it is showing — the same filtered, sorted set the
+ * log renders — rather than issuing a second request with a different filter
+ * set. That was the old bug: the file could contain events the screen hid.
  */
 
 export type ActivityExportFormat = 'csv' | 'json';
 
-function buildQuery(params: Record<string, string | undefined>): string {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value) query.set(key, value);
-  });
-  return query.toString();
+function csvCell(value: unknown): string {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function toCsv(activity: ActivityEvent[]): string {
-  return [
-    'id,type,title,message,tone,projectId,userId,workspaceId,createdAt,costAmount,costCurrency,flagKey,flagVariation',
-    ...activity.map((e) =>
-      [
-        e.id,
-        e.type,
-        (e.title ?? '').replace(/\n/g, ' '),
-        (e.message ?? '').replace(/\n/g, ' '),
-        e.tone,
-        e.projectId ?? '',
-        e.userId ?? '',
-        e.workspaceId ?? '',
-        e.createdAt ?? '',
-        e.cost?.amount ?? '',
-        e.cost?.currency ?? 'USD',
-        e.flagKey ?? '',
-        e.flagVariation ?? '',
-      ].join(','),
-    ),
-  ].join('\n');
+/** CSV of the given rows, with every field the panel can show. */
+export function serializeActivityCsv(events: ActivityEvent[]): string {
+  const header = [
+    'id',
+    'time',
+    'type',
+    'title',
+    'message',
+    'status',
+    'tone',
+    'entity_type',
+    'entity_id',
+    'project_id',
+    'environment',
+    'model_id',
+    'runtime',
+    'duration_ms',
+    'tokens_in',
+    'tokens_out',
+    'tokens_total',
+    'trigger',
+    'error',
+    'cost_amount',
+    'cost_currency',
+  ];
+  const rows = events.map((event) =>
+    [
+      event.id,
+      event.createdAt,
+      event.type,
+      event.title,
+      event.message,
+      event.status ?? '',
+      event.tone,
+      event.entityType ?? '',
+      event.entityId ?? '',
+      event.projectId ?? '',
+      event.environment ?? '',
+      event.modelId ?? '',
+      event.runtime ?? '',
+      event.durationMs ?? '',
+      event.tokens?.prompt ?? '',
+      event.tokens?.completion ?? '',
+      event.tokens?.total ?? '',
+      event.trigger ?? '',
+      event.error ?? '',
+      event.cost?.amount ?? '',
+      event.cost?.currency ?? '',
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+  return [header.join(','), ...rows].join('\n');
 }
 
-function downloadActivityBlob(content: string, mimeType: string, filename: string): void {
-  downloadBlob(content, mimeType, filename);
+export function serializeActivityJson(events: ActivityEvent[]): string {
+  return JSON.stringify(events, null, 2);
 }
 
-export async function exportFilteredActivity(
-  params: Record<string, string | undefined>,
-  format: ActivityExportFormat,
-): Promise<void> {
-  const activity = await api<ActivityEvent[]>(`/api/activity?${buildQuery(params)}`);
-  const content = format === 'json' ? JSON.stringify(activity, null, 2) : toCsv(activity);
-  downloadActivityBlob(
+/** Serialise and download the rows on screen. */
+export function downloadActivity(events: ActivityEvent[], format: ActivityExportFormat): void {
+  const content = format === 'json' ? serializeActivityJson(events) : serializeActivityCsv(events);
+  downloadBlob(
     content,
     format === 'json' ? 'application/json' : 'text/csv',
-    `activity-export-${new Date().toISOString()}.${format}`,
+    // Colons are illegal in Windows filenames, and an ISO timestamp has two.
+    `activity-export-${new Date().toISOString().replace(/[:.]/g, '-')}.${format}`,
   );
 }
