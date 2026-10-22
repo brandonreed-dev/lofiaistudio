@@ -7,12 +7,14 @@ import { aggregateUsage } from '../../services/usage/aggregateUsage.js';
 import {
   activityRepository,
   agentRepository,
+  agentRunRepository,
   skillRepository,
   taskScheduleRepository,
   usageEventRepository,
   workflowRepository,
   workflowRunRepository,
 } from '../../services/repositories/index.js';
+import { aggregateAgentRuns } from '../../services/agents/aggregateAgentRuns.js';
 
 const RANGES: readonly DashboardRange[] = ['today', '7d', '30d', '90d'];
 
@@ -48,7 +50,7 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
 
   router.get('/summary', async (_req, res) => {
     try {
-      const [runtimes, agents, workflows, skills, taskSchedules, activity, runs] = await Promise.all([
+      const [runtimes, agents, workflows, skills, taskSchedules, activity, runs, agentRuns] = await Promise.all([
         adapterRegistry.getStatuses(),
         Promise.resolve(agentRepository.list()),
         Promise.resolve(workflowRepository.list()),
@@ -62,6 +64,12 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         ),
         Promise.resolve(
           workflowRunRepository
+            .list()
+            .slice()
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+        ),
+        Promise.resolve(
+          agentRunRepository
             .list()
             .slice()
             .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
@@ -85,6 +93,9 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         agents: {
           total: agents.length,
           active: agents.filter((agent) => agent.status === 'active' || agent.status === 'busy').length,
+          running: agentRuns.filter((run) => run.status === 'running').length,
+          runs24h: agentRuns.filter((run) => Date.parse(run.startedAt) >= dayAgo).length,
+          recentRuns: agentRuns.slice(0, 5),
         },
         workflows: {
           total: workflows.length,
@@ -142,6 +153,9 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
       // The aggregator only reads the current and previous windows; filtering here
       // keeps a long-lived install from walking years of rows on every request.
       const events = all.filter((event) => event.createdAt >= window.previousFrom && event.createdAt <= window.to);
+      const agentRuns = agentRunRepository
+        .list()
+        .filter((run) => run.startedAt >= window.previousFrom && run.startedAt <= window.to);
       const metrics: DashboardMetrics = {
         range,
         ...aggregateUsage({
@@ -150,6 +164,9 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
           tzOffsetMinutes,
           ...(usageSince ? { usageSince } : {}),
         }),
+        // Agent work is measured separately from generation requests: one run can be
+        // several model rounds, and a run that never reached a model still happened.
+        agents: aggregateAgentRuns({ runs: agentRuns, window, tzOffsetMinutes }),
       };
       respond(res, metrics);
     } catch (error) {

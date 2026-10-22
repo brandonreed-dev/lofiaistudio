@@ -206,11 +206,20 @@ search box; `/` is skipped while a field has focus.
 | `POST /api/audio/*` (measured + legacy) | ✓ | ✓ | ✓ | — | ✓ |
 | `POST /api/3d/*` | ✓ | ✓ | ✓ | — | ✓ |
 | Workflow runs | ✓ | ✓ (completed/failed) | — | — | ✓ |
+| Agent runs (chat, channel, room, schedule, manual) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | CRUD collections | ✓ (success/info/warning) | — | — | — | — |
 | Downloads, imports, webhooks, seed | ✓ | — | — | — | — |
 
 A generation failure now writes an **error** activity row. Before this, a 500 wrote
 nothing, so “Errors” and “Top errors” could only ever show workflow failures.
+
+**Agent work logs too.** `services/agents/agentRunRecorder` writes one row per
+finished run (`agent.run.completed` / `.failed` / `.cancelled`) from the run's own
+measurement — `durationMs`, `tokens`, `modelId`, `runtime` and `error` are the run
+row's numbers, not a second clock. The row carries `entityType: 'agents'` and the
+agent id, so the **Agents** preset (which matched nothing but workflow failures
+before) now matches real agent work, and the drawer's “Open in Agents” works
+through the existing entity map. See `docs/agents.md`.
 
 Cloud-audio branches record `status` and `durationMs` from their own clock; a
 failure *before* `recordUsage` runs is still unlogged. That gap is stated here

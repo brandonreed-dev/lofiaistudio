@@ -57,7 +57,15 @@ export interface UsageAggregateInput {
   usageSince?: string;
 }
 
-export type DashboardMetricsBody = Omit<DashboardMetrics, 'range'>;
+/**
+ * Everything the metrics payload carries except the range and the agent block.
+ *
+ * `agents` is omitted because it is aggregated from a *different* collection
+ * (`agentRuns`, via `aggregateAgentRuns`) — the route composes the two, and keeping
+ * them out of each other's return types is what stops one silently overwriting the
+ * other.
+ */
+export type DashboardMetricsBody = Omit<DashboardMetrics, 'range' | 'agents'>;
 
 interface ModelAccumulator {
   modelId: string;

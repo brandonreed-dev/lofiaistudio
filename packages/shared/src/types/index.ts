@@ -7,6 +7,7 @@ export * from './params.js';
 export * from './jobs.js';
 export * from './chat.js';
 export * from './agents.js';
+export * from './agentRuns.js';
 export * from './workflows.js';
 export * from './skills.js';
 export * from './tasks.js';

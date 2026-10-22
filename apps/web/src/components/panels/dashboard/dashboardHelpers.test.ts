@@ -8,6 +8,7 @@ import type {
   WorkflowRun,
 } from '@lofiaistudio/shared';
 import {
+  agentTaskDetail,
   buildDashboardCsv,
   buildInsights,
   buildKpis,
@@ -98,13 +99,37 @@ const metrics = {
     textRuntimes: ['llama-cpp', 'ollama'],
     reportingRuntimes: ['ollama'],
   },
+  // Recorded agent work: two runs in the window, one of them measured.
+  agents: {
+    runs: 2,
+    completed: 1,
+    failed: 1,
+    cancelled: 0,
+    successRate: 50,
+    avgDurationMs: 1500,
+    measuredDurations: 1,
+    tokens: 40,
+    tokensMeasured: 1,
+    series: [0, 0, 0, 0, 0, 0, 2],
+    previous: {
+      runs: 1,
+      completed: 1,
+      failed: 0,
+      cancelled: 0,
+      successRate: 100,
+      avgDurationMs: 900,
+      measuredDurations: 1,
+      tokens: 20,
+      tokensMeasured: 1,
+    },
+  },
   usageSince: '2026-01-01T00:00:00.000Z',
 } as DashboardMetrics;
 metrics.heatmap.counts[2]![14] = 3;
 metrics.heatmap.max = 3;
 
 const summary = {
-  agents: { total: 3, active: 2 },
+  agents: { total: 3, active: 2, running: 1, runs24h: 2, recentRuns: [] },
   workflows: { total: 5, runs24h: 2, running: 1 },
   jobs: { total: 2, enabled: 2 },
   skills: { total: 4, enabled: 3 },
@@ -236,7 +261,9 @@ describe('KPI cards', () => {
     runs: [run({ id: 'r1' }), run({ id: 'r2', status: 'failed' })],
   });
 
-  it('builds the mock’s eight cards in order', () => {
+  it('builds the cards in order, with the agent-task figure last', () => {
+    // Nine, not the mock's eight: "Agent tasks" was missing while `Agent.runCount`
+    // was unmaintained, and is a real measurement now that runs are recorded.
     expect(kpis.map((kpi) => kpi.key)).toEqual([
       'requests',
       'tokens',
@@ -246,7 +273,24 @@ describe('KPI cards', () => {
       'assets',
       'spend',
       'agents',
+      'agentTasks',
     ]);
+  });
+
+  it('reports the agent-task success rate with its measurement coverage', () => {
+    const card = kpis.find((kpi) => kpi.key === 'agentTasks')!;
+
+    expect(card.value).toBe('2');
+    // One of two runs measured a duration, so the average says so rather than
+    // reading as an average over both.
+    expect(card.detail).toBe('50% ok · 1.5s avg · measured 1 of 2');
+    expect(card.view).toBe('agents');
+  });
+
+  it('says there was no agent work rather than showing a zero average', () => {
+    const idle = { ...metrics.agents, runs: 0, completed: 0, failed: 0, successRate: null, avgDurationMs: null };
+
+    expect(agentTaskDetail(idle)).toBe('no agent work in this period');
   });
 
   it('carries token coverage and measured values', () => {

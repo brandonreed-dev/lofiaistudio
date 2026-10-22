@@ -33,6 +33,18 @@ const runWorkflow = vi.fn(async () => ({
   completedAt: '2026-01-01T00:05:00.000Z',
 }));
 
+/**
+ * A registry with one chat-capable model and no Ollama.
+ *
+ * No Ollama means an agent schedule runs *without* its tools — which is the
+ * honest outcome on this fake, and the reason the response carries `toolsEnabled`.
+ */
+const chat = vi.fn(async () => 'agent reply');
+const adapterRegistry = {
+  findModel: vi.fn(async () => ({ adapter: { chat }, model: { id: 'gemma4:e4b', runtime: 'llama-cpp' } })),
+  get: () => undefined,
+};
+
 beforeAll(async () => {
   // Point the DB at a throwaway config dir *before* importing (the db module
   // resolves its path at import time and must not read the dev machine's data).
@@ -43,7 +55,10 @@ beforeAll(async () => {
 
   app = express();
   app.use(express.json());
-  app.use('/api/taskSchedules', createTaskSchedulesRouter({ runWorkflow: runWorkflow as never }));
+  app.use(
+    '/api/taskSchedules',
+    createTaskSchedulesRouter({ adapterRegistry: adapterRegistry as never, runWorkflow: runWorkflow as never }),
+  );
 
   // Seeded once: `add` appends, so doing this per test would duplicate the rows.
   repos.workflowRepository.add({ id: 'w-run', name: 'Runnable', project: '' } as never);
@@ -125,15 +140,44 @@ describe('POST /api/taskSchedules/:id/run', () => {
     expect(runWorkflow).not.toHaveBeenCalled();
   });
 
-  it('400s a task with no workflow to run', async () => {
-    // A manual task that was never pointed at a workflow has nothing to execute;
-    // saying so is more useful than a 500 from deeper in.
+  it('400s a task with neither a workflow nor an agent to run', async () => {
+    // A manual task that was never pointed at a workflow or an agent has nothing
+    // to execute; saying so is more useful than a 500 from deeper in.
     await createTask({ id: 't-nowf', name: 'No workflow' });
 
     const res = await apiRequest(app).post('/api/taskSchedules/t-nowf/run').send({}).expect(400);
 
-    expect(res.body.error).toContain('has no workflowId');
+    expect(res.body.error).toContain('neither an agentId nor a workflowId');
     expect(runWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('runs the agent when the task names one instead of a workflow', async () => {
+    // `agentId` used to be stored and never consulted, so this path did not exist.
+    repos.agentRepository.add({
+      id: 'agent-1',
+      name: 'JAYNE',
+      model: 'gemma4:e4b',
+      systemPrompt: 'You are JAYNE.',
+      status: 'active',
+      capabilities: {},
+    } as never);
+    await createTask({ id: 't-agent', name: 'Summarize the inbox', agentId: 'agent-1' });
+
+    const res = await apiRequest(app).post('/api/taskSchedules/t-agent/run').send({}).expect(201);
+
+    expect(res.body.data).toMatchObject({ reply: 'agent reply', toolsEnabled: false });
+    expect(res.body.data.run).toMatchObject({
+      agentId: 'agent-1',
+      label: 'Summarize the inbox',
+      trigger: 'schedule',
+      scheduleId: 't-agent',
+      status: 'completed',
+    });
+    expect(runWorkflow).not.toHaveBeenCalled();
+    // The schedule records its own outcome, like the workflow path does.
+    const task = repos.taskScheduleRepository.list().find((entry) => entry.id === 't-agent');
+    expect(task?.lastStatus).toBe('completed');
+    expect(task?.lastRunAt).toBeTruthy();
   });
 
   it('404s when the task points at a workflow that is gone', async () => {

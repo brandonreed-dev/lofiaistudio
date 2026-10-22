@@ -1314,3 +1314,98 @@ because the markup would not be accessible:
 
 `docs/refactor/01-file-notes.md` ticks the file; the old “duplicate wrapper +
 commented charts” finding is resolved by the rewrite.
+
+## Worked example: the Agents panel
+
+The Agents panel was redesigned into the roster layout from
+`docs/LoFi AI Studio · Agents redesign.html`, and — like the Activity panel — it
+needed a **server change first**: every figure in the mock (tasks completed,
+success rate, average time, tokens, a per-agent series, a run history) had no
+source at all. `docs/agents.md` holds the domain detail; this is the pattern
+applied.
+
+```
+panels/agents/
+  AgentsPanel.tsx            # thin root: header, KPIs, working-now, chart, filter bar,
+                             #   grid|list, details drawer, hotkeys
+  types.ts                   # AgentViewMode, AgentStatusFilter, AgentSort, AgentRunStats,
+                             #   AgentAssociations, WorkingAgent, AgentKpi
+  agentCatalog.ts            # status meta, sort options, starter personas, colour pairs
+  agentHelpers.ts            # pure: counts, filters, sort, run stats, associations,
+                             #   scheduled days, KPIs, duplicate/delete payloads
+  hooks/
+    useAgentRunsWindow.ts    # ONE request (both windows) + poll only while a run is open
+    useAgentAssociations.ts  # tasks/schedules/channels/rooms/workflows/projects lookups
+    useAgentActions.ts       # the ONE write surface: run, cancel, duplicate, status,
+                             #   delete, chat, edit, create-from-template
+    useAgentHotkeys.ts       # / search · n new · Esc
+  parts/
+    AgentsHeader · AgentKpiRow · AgentWorkingNow · AgentScheduleChart
+    AgentFilterBar · AgentGrid · AgentCard · AgentCardMenu · AgentList
+    AgentDetailsDrawer
+    shared/ AgentAvatar · AgentStatusBadge (status + run chips)
+```
+
+Five decisions worth remembering:
+
+- **The figures are measured, not counted.** `Agent.runCount` was never
+  maintained, so the panel's numbers come from a recorded `AgentRun` per piece of
+  agent work — written by `measureAgentRun`, the direct analogue of
+  `measureUsage`, with the same three rules (reported counts only, failures
+  recorded too, and an `onRecord` seam so the Activity row is written from the
+  *same* measurement). One window is fetched and every figure derived from it, so
+  the KPI, the per-agent stats, the chart and the run list cannot disagree.
+- **One write surface.** `useAgentActions` is called once at the root and handed
+  down, so the card, its menu and the drawer share one path for run / cancel /
+  duplicate / status / delete — including the error handling, which is the part
+  that drifts when three components each own a copy.
+- **Progress is a real step count, or nothing.** The tool loop's round number is
+  the only honest progress signal this build has, so a run that reports one shows
+  it and a single-shot run shows a live clock instead. No percentage is invented.
+- **"Wired to" is a lookup, not a set of switches.** An agent has no `tools` or
+  `triggers` fields, so the drawer reads what actually references it — assigned
+  cards, schedules, channels, rooms, `agent.ref` graphs — and the skill categories
+  are its real tool set, because the runner builds tools from `agent.skillIds`.
+- **The editor stays the shared drawer.** Configure is `openDrawer('agent')`; the
+  panel's own drawer is read-only plus actions. The mock's 1080×760 modal with a
+  left section nav and a live preview is not carried over — the same call the
+  Projects and Workflows redesigns made.
+
+### Verification pass: the Agents redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each one because the mock asserted something the data did not
+support, or because the markup would not be accessible:
+
+- **"Tasks completed (7d)" is "Agent tasks"**, measured from recorded runs with a
+  real previous-window delta rather than a hard-coded `▲ 12.4%`.
+- **"Success rate · avg time" carries its coverage** (`measured N of M`) and
+  excludes cancellations from the rate — pressing Stop cannot improve a quality
+  figure.
+- **"Tokens used (7d) ≈ $X saved" loses the multiplier.** Local inference records
+  no cost, so the card sums reported completion tokens and says how many runs
+  reported them.
+- **"Working now" has no progress bar.** There is no progress channel; the row
+  shows elapsed time and the tool loop's round count, and says when a run reports
+  no steps.
+- **The 7-day chart is real runs**, with a second view for scheduled runs that
+  will actually fire (enabled, with a computed next run).
+- **Card stats are association counts** (cards · schedules · channels) rather than
+  `64 tasks · 98% success · 2.1 s avg`, and the sparkline is the agent's own daily
+  run series.
+- **The 🧠 memory chip is gone** — an agent has no memory field to report.
+- **The `⋯` menu's four actions are real**, and Delete's confirmation says what
+  actually happens ("still pointing at it, and not changed by this: 1 schedule,
+  2 board cards") instead of the mock's claim that memory, triggers and run
+  history are removed.
+- **The editor is the shared drawer**, so the mock's template picker moved to the
+  empty state — where a template is actually needed — and the panel's own drawer
+  is read-only plus actions.
+- **Sort offers only real fields.** "Most tasks" and "Success rate" were run-count
+  sorts; a run count is a per-window measurement now, not a stored field.
+- **The status tabs do not merge active and busy**, because "busy" is a stored
+  flag a user set rather than a measurement.
+- **`Stop` aborts.** The run holds an `AbortController`, the cancel route aborts
+  it, and the Ollama adapter now attaches the signal to `fetch` — the interface
+  had declared one for a while but nothing consumed it.
+

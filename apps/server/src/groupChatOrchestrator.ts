@@ -2,10 +2,18 @@ import type { WebSocket } from 'ws';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { GroupChatAgentInfo, GroupChatMessage, GroupChatMode, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
+import type { UsageEvent } from '@lofiaistudio/shared';
 import type { OllamaAdapter } from './adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
 import { chunkTextForStream } from './agentTools/utils.js';
 import { selfOrigin } from './services/selfOrigin.js';
+import {
+  failAgentRun,
+  finishAgentRun,
+  startAgentRun,
+  updateAgentRunProgress,
+  type StartedAgentRun,
+} from './services/agents/agentRunRecorder.js';
 import {
   MAX_JUDGE_PARSE_FAILURES,
   buildJudgeDecisionPrompt,
@@ -391,6 +399,13 @@ export class GroupChatOrchestrator {
   }
 
   /** Windowed, speaker-attributed transcript shared by both modes. */
+  /** The room's last user message — what the agent was asked, for the run record. */
+  private lastUserLine(): string {
+    const last = [...this.messages].reverse().find((message) => message.role === 'user');
+    const text = (last?.content ?? '').trim();
+    return text ? text.slice(0, 200) : 'Group room turn';
+  }
+
   private buildHistoryLines(): string[] {
     const recentMessages = this.contextWindowSize > 0 ? this.messages.slice(-this.contextWindowSize) : this.messages;
 
@@ -443,6 +458,21 @@ ${this.buildHistoryLines().join('\n')}
 === Current Turn (Round ${round}) ===
 Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, responding to points made by the user or other participants if appropriate. Do NOT prefix your response with your name. Just speak as ${agent.name}.${opts.instruction ? `\n\nThe orchestrator (Judge) has instructed you to: ${opts.instruction}` : ''}`;
 
+    let run: StartedAgentRun | undefined;
+    /**
+     * Close the turn's run from the same usage measurement that recorded it, so the
+     * two rows report one duration and one token count.
+     */
+    const closeRun = (usage: UsageEvent): void => {
+      if (!run) return;
+      finishAgentRun(run.run.id, {
+        status: usage.status === 'completed' ? 'completed' : 'failed',
+        ...defined('durationMs', usage.durationMs),
+        ...defined('tokens', usage.tokens),
+        ...defined('error', usage.error),
+      });
+    };
+
     try {
       // Determine if this agent has tools (skills/workflows)
       const skills = loadEnabledAgentSkills(agent.id);
@@ -458,6 +488,23 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       const hasToolSkills = skills.length > 0;
       const hasToolWorkflows = workflows.length > 0;
       const hasTools = hasToolSkills || hasToolWorkflows || hasAgentLevelTools;
+
+      /**
+       * One run per agent turn.
+       *
+       * A room turn is agent work like any other, so it is recorded here rather
+       * than only inside the tool path: the panel's figures must count every
+       * surface that used an agent, not just the ones with skills attached.
+       */
+      run = startAgentRun({
+        agentId: agent.id,
+        label: this.lastUserLine(),
+        trigger: 'room',
+        roomId: this.roomId,
+        modelId: agent.model,
+        runtime: 'ollama',
+        toolsEnabled: hasTools,
+      });
 
       if (hasTools) {
         // Build a synthetic Agent record for runAgentToolChat
@@ -502,6 +549,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
             runtime: 'ollama',
             modelId: agent.model,
             tokens: () => reported,
+            onRecord: closeRun,
           },
           () =>
             runAgentToolChat({
@@ -520,6 +568,11 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
               onUsage: (usage) => {
                 reported = usage;
               },
+              // The room's own abort signal, so a Stop ends the turn.
+              ...defined('signal', this.signal ?? run?.signal),
+              onRound: (completed) => {
+                if (run) updateAgentRunProgress(run.run.id, completed);
+              },
             }),
         );
 
@@ -535,6 +588,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
             runtime: 'ollama',
             modelId: agent.model,
             tokens: () => reported,
+            onRecord: closeRun,
           },
           () =>
             this.adapter.chat(
@@ -563,6 +617,9 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
       log.error({ detail: errMsg }, `Agent ${agent.name} turn error:`);
+      // A turn that threw still consumed a run slot; record it as failed rather
+      // than leaving it `running` and inflating the panel's "working now".
+      if (run) failAgentRun(run.run.id, error);
       assistantMsg.content = `[Error: ${errMsg}]`;
     }
 

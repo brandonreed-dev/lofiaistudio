@@ -1,13 +1,41 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agent, Channel } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../../adapters/index.js';
-import { resolveChannelAgent, runChannelAgent, type ChannelTurn } from './channelAgentRunner';
 
-// Usage recording is covered by the recorder's own tests; keep this suite off the store.
+const mocks = vi.hoisted(() => ({
+  start: vi.fn((input: { agentId: string }) => ({
+    run: { id: 'run-1', agentId: input.agentId, status: 'running' },
+    signal: new AbortController().signal,
+  })),
+  finish: vi.fn(),
+}));
+
+/**
+ * Usage recording is covered by the recorder's own tests; keep this suite off the
+ * store. The fake still calls `onRecord`, because that callback is how the channel
+ * path closes its agent run — a fake that dropped it would leave the whole run
+ * lifecycle untested here.
+ */
 vi.mock('../usage/usageRecorder.js', () => ({
-  measureUsage: async (_meta: unknown, fn: () => Promise<unknown>) => fn(),
+  measureUsage: async (meta: { onRecord?: (event: unknown) => void }, fn: () => Promise<unknown>) => {
+    const result = await fn();
+    meta.onRecord?.({ status: 'completed', durationMs: 12, tokens: { completion: 4 } });
+    return result;
+  },
   recordUsage: vi.fn(),
 }));
+
+vi.mock('../agents/agentRunRecorder.js', () => ({
+  startAgentRun: mocks.start,
+  finishAgentRun: mocks.finish,
+}));
+
+import { resolveChannelAgent, runChannelAgent, type ChannelTurn } from './channelAgentRunner';
+
+beforeEach(() => {
+  mocks.start.mockClear();
+  mocks.finish.mockClear();
+});
 
 function channel(overrides: Partial<Channel> = {}): Channel {
   return {
@@ -111,7 +139,15 @@ describe('runChannelAgent', () => {
       CONVERSATION,
     );
 
-    expect(chat).toHaveBeenCalledWith('gemma3', expect.anything(), expect.anything(), undefined, expect.any(Function));
+    expect(chat).toHaveBeenCalledWith(
+      'gemma3',
+      expect.anything(),
+      expect.anything(),
+      undefined,
+      expect.any(Function),
+      // The run's abort signal, so a Stop reaches the adapter's request.
+      expect.any(AbortSignal),
+    );
     expect(registry.findModel).toHaveBeenCalledWith('qwen3:4b');
   });
 
@@ -154,5 +190,37 @@ describe('runChannelAgent', () => {
     await expect(runChannelAgent({ getAgent: () => agent(), registry }, channel(), CONVERSATION)).resolves.toContain(
       'empty reply',
     );
+  });
+
+  it('records one agent run per turn, closed from the same usage measurement', async () => {
+    const { registry } = registryFor();
+
+    await runChannelAgent({ getAgent: () => agent(), registry }, channel(), CONVERSATION);
+
+    expect(mocks.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agentId: 'a1',
+        label: 'hello bot',
+        trigger: 'channel',
+        channelId: 'c1',
+        modelId: 'gemma3',
+      }),
+    );
+    // The run reports the usage row's own numbers rather than a second clock.
+    expect(mocks.finish).toHaveBeenCalledWith('run-1', {
+      status: 'completed',
+      durationMs: 12,
+      tokens: { completion: 4 },
+    });
+  });
+
+  it('records no run when no agent answered', async () => {
+    const { registry } = registryFor();
+
+    await runChannelAgent({ getAgent: () => null, registry, defaultModel: 'qwen3:4b' }, channel(), CONVERSATION);
+
+    // A reply from the default model is a reply, not agent work.
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.finish).not.toHaveBeenCalled();
   });
 });

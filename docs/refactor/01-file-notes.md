@@ -247,7 +247,8 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [x] panels/activity/ActivityPanel.tsx
 
 ### apps/web/src/components/panels/agents
-- [ ] panels/agents/AgentsPanel.tsx
+- [x] panels/agents/AgentsPanel.tsx — redesigned into the roster layout; see
+  `docs/agents.md` and the worked example in `docs/panel-refactor-pattern.md`.
 
 ### apps/web/src/components/panels/auth
 - [ ] panels/auth/AuthPage.tsx
@@ -1236,8 +1237,12 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - **Fix target**: collapse to a single component; drop dead state/commented charts.
 
 ### agents/AgentsPanel.tsx
-- **Quality**: uses **deprecated** `useStarredIds`/`useItemTags` (2) instead of store slices. Large inline card grid + inline tag popover. Ctrl+Enter keyboard shortcut to run the first visible agent (68-76).
-- **Duplication**: tag/star behavior duplicates the shared slices (which the agent store does not compose — agents aren't a modality store).
+- **Resolved** by the redesign: the panel is now `AgentsPanel.tsx` + `types.ts` +
+  `agentCatalog.ts` + `agentHelpers.ts` + `hooks/` + `parts/`, the deprecated
+  `useStarredIds`/`useItemTags` are gone (it uses `useAgentListPrefs`, the store
+  slices), the tag input lives inside the card that owns it, and the Ctrl+Enter
+  shortcut — which silently flipped an agent's status — is replaced by `/`, `n`
+  and `Esc`. The figures it displays are now measured: see `docs/agents.md`.
 
 ### auth/AuthPage.tsx
 - **Quality**: `interface AuthFormProps` is declared **inside** `AuthPage` after its `return` (80-95) — confusing placement (works, but should be module-level). `renderForm` is a module-level function (not a component — returns JSX but is called as a function). Clean auth flow otherwise.
@@ -1573,8 +1578,8 @@ mirroring the source. No new patterns beyond those already noted.
    the rest of the web is extension-less. Normalize in the styling/cleanup pass (`07` Step 13).
 6. **MarkdownRenderer XSS risk** — links are quote-escaped but not scheme-checked
    (`[x](javascript:…)` would render live), unlike `lib/htmlSanitizer.ts`.
-7. **Deprecated hooks still in use** — `useStarredIds`/`useItemTags` used by
-   `AgentsPanel`/`SkillsPanel` (not migrated to the store slices).
+7. **Deprecated hooks** — RESOLVED: `AgentsPanel`/`SkillsPanel` use the
+   `listPrefsStore` slices (`useAgentListPrefs`/`useSkillListPrefs`).
 8. **Dead code** — `ActivityPanel` duplicate wrapper + commented charts; `ProjectsPanel`
    unused destructures/state; `DashboardPanel` hardcoded "Brandon"; `RolesPanel` is a
    non-persisted prototype; `useAppDialog` + inline confirm modals duplicate

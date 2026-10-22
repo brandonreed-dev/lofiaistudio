@@ -169,7 +169,19 @@ describe('GET /api/dashboard/summary', () => {
   it('counts agents, treating both active and busy as active', async () => {
     // A busy agent is still working, so the tile must not read "1 active" while two
     // agents are mid-run.
-    expect((await summary()).agents).toEqual({ total: 4, active: 2 });
+    const { agents } = await summary();
+
+    expect(agents).toMatchObject({ total: 4, active: 2 });
+  });
+
+  it('reports recorded agent runs alongside the stored statuses', async () => {
+    // Statuses say what the agents *are*; the run figures say what they have done,
+    // which is the half that used to have no source at all.
+    const { agents } = await summary();
+
+    expect(agents.runs24h).toBeGreaterThanOrEqual(0);
+    expect(agents.running).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(agents.recentRuns)).toBe(true);
   });
 
   it('counts workflows and splits the last 24 hours from everything else', async () => {

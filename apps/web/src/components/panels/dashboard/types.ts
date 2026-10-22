@@ -9,7 +9,8 @@ export type DashboardRunFilter = 'all' | 'completed' | 'failed' | 'running';
 
 export type KpiTone = 'accent' | 'green' | 'cyan' | 'amber' | 'pink' | 'blue';
 
-export type KpiKey = 'requests' | 'tokens' | 'throughput' | 'compute' | 'runs' | 'assets' | 'spend' | 'agents';
+export type KpiKey =
+  'requests' | 'tokens' | 'throughput' | 'compute' | 'runs' | 'assets' | 'spend' | 'agents' | 'agentTasks';
 
 /** One KPI card, derived from the summary/metrics/runs by `buildKpis`. */
 export interface KpiModel {

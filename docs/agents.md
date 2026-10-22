@@ -1,0 +1,291 @@
+# Agents
+
+How the Agents panel reports what agents actually did, why the figures come from a
+recorded run log rather than from a counter, and which parts of the design are
+deliberately absent.
+
+## Where it lives
+
+| Concern | File |
+| --- | --- |
+| Panel root | `apps/web/src/components/panels/agents/AgentsPanel.tsx` |
+| Panel-local types | `.../agents/types.ts` |
+| Status / sort / template catalogue | `.../agents/agentCatalog.ts` |
+| Pure logic (counts, filters, sort, run stats, associations, KPIs) | `.../agents/agentHelpers.ts` |
+| Runs window (one read, both windows) | `.../agents/hooks/useAgentRunsWindow.ts` |
+| "Wired to" lookups | `.../agents/hooks/useAgentAssociations.ts` |
+| The one write surface | `.../agents/hooks/useAgentActions.ts` |
+| Keyboard (`/` search, `n` new, Esc) | `.../agents/hooks/useAgentHotkeys.ts` |
+| View state (layout + filters) | `apps/web/src/stores/agentsStore.ts` |
+| Run query | `apps/web/src/lib/queries/agentRuns.ts` |
+| Run service (the manual run) | `apps/web/src/lib/services/agentService.ts` |
+| Shared types | `packages/shared/src/types/{agents,agentRuns}.ts` |
+| The recorder | `apps/server/src/services/agents/agentRunRecorder.ts` |
+| Retention + orphan sweep | `apps/server/src/services/agents/agentRunRetention.ts` |
+| One agent task | `apps/server/src/services/agents/agentTaskRunner.ts` |
+| Activity row from a run | `apps/server/src/services/activity/agentRunActivity.ts` |
+| Dashboard aggregation | `apps/server/src/services/agents/aggregateAgentRuns.ts` |
+| Routes | `apps/server/src/routes/api/{agents,agentRuns}.ts` |
+| Route | `/agents` (`routes/routePaths.ts`), nav group **Manage** |
+
+## Two records again, and why
+
+The panel used to have no measurement at all. Every figure in the redesign —
+tasks completed, success rate, average time, tokens, a per-agent series, a run
+history — was read from `Agent.runCount`, which **nothing ever maintained**: the
+seed set it to `0` and only the old panel's own optimistic `PUT` moved it.
+`docs/dashboard.md` said so in as many words.
+
+So the app now keeps a second measurement alongside `ActivityEvent` and
+`UsageEvent`:
+
+| | `UsageEvent` | `AgentRun` |
+| --- | --- | --- |
+| Measures | a **generation request** | an **agent doing work** |
+| Written by | `measureUsage` in a generation route | `services/agents/agentRunRecorder` |
+| One row per | request | run (which may be several model rounds plus tool calls) |
+| Read by | the Dashboard's usage metrics | the Agents panel, the Dashboard's agent block |
+| Retention | `USAGE_RETENTION_DAYS` (180) | `AGENT_RUN_RETENTION_DAYS` (90) |
+
+They are not interchangeable, and the run record is **not** derived from the
+usage record: a channel reply writes one usage row and one run row *from the same
+measurement* (the run's `durationMs`/`tokens` are the usage row's numbers), but a
+run that never reached a model — an agent with no model, a cancelled start — is a
+run with no usage row at all.
+
+`Agent.runCount` is left in place and unused. The run collection is the single
+source of truth, so no counter can drift.
+
+## Data model
+
+```ts
+type AgentRunTrigger = 'chat' | 'channel' | 'room' | 'schedule' | 'manual';
+type AgentRunStatus = 'running' | 'completed' | 'failed' | 'cancelled';
+
+interface AgentRun {
+  id: string;
+  agentId: string;
+  label: string;            // what it was asked — the message, the task name
+  trigger: AgentRunTrigger;
+  status: AgentRunStatus;
+  modelId: string;
+  runtime?: string;
+  toolsEnabled?: boolean;   // agent tool calling is Ollama-only; see below
+  sessionId? / channelId? / roomId? / scheduleId?: string;
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+  rounds?: number;          // model rounds completed — a real step count
+  tokens?: GenerationTokenUsage; // summed over rounds; absent means "not reported"
+  error?: string;           // why it failed, or why it was cancelled
+}
+```
+
+`Agent` gained two optional fields, stamped by the recorder: `lastRunAt` and
+`lastRunStatus`. They are a *convenience index* over the run collection (the
+card's "Active …" line, the "recently active" sort) — not a second source of
+truth, and a failure to stamp them never fails a run.
+
+## Where runs come from
+
+Every surface that already did agent work now records one run. Nothing new was
+invented for the panel:
+
+| Surface | Trigger | What is recorded |
+| --- | --- | --- |
+| Chat with an agent (`websocket/chatHandler`) | `chat` | rounds, summed tokens, session id; a client Stop records `cancelled` |
+| Channel reply (`services/channels/channelAgentRunner`) | `channel` | closed from the **same** `measureUsage` row, so the two agree exactly |
+| Group-chat turn (`groupChatOrchestrator`) | `room` | one run per agent turn, with the room id |
+| `POST /api/agents/:id/run` | `manual` | the panel's ▶ Run |
+| A cron schedule that names an agent | `schedule` | `TaskSchedule.agentId` — see below |
+
+**A schedule now runs its agent.** `TaskSchedule.agentId` was stored, editable in
+the Jobs drawer, and *never consulted*: the scheduler required a `workflowId` and
+ignored the agent field entirely, so "an agent on a schedule" was a setting with
+no effect. The tick's due-filter now accepts a task with **either** a workflow or
+an agent, and `POST /api/taskSchedules/:id/run` runs whichever it names.
+
+**Tools are Ollama-only.** The agent tool loop (`runAgentToolChat`) runs against
+the Ollama adapter; an agent whose model lives on llama.cpp or a cloud provider
+answers *without* its skills and workflows. That is recorded as
+`toolsEnabled: false` and the panel says so, rather than implying the tools ran.
+
+## What each figure means
+
+| Figure | Definition | Coverage rule |
+| --- | --- | --- |
+| Agents online | `status !== 'disabled'` | always |
+| Agent tasks | runs in the window | always |
+| Success rate | `completed ÷ (completed + failed)` | `—` when nothing finished |
+| Average time | mean `durationMs` | caption "measured N of M"; `—` when none |
+| Tokens used | Σ **reported** completion tokens | caption "reported by N of M runs"; `—` when none |
+| Scheduled runs | enabled schedules that name an agent | a count of links, so `0` is real |
+| Card counts | board cards / schedules / channels | real zeros — nothing references the agent |
+
+Three rules the panel keeps:
+
+- **A cancellation is not a failure.** It is excluded from the success rate's
+  denominator so pressing Stop cannot flatter a quality figure — and it stays in
+  the total so it cannot be hidden either.
+- **A figure with no measurement is not zero.** A run that reported no duration
+  does not drag an average toward zero; it is left out and counted in the caption.
+- **A count of links is a real zero.** "0 schedules" means nothing names this
+  agent, which is a fact. The two kinds of zero are different, and the panel
+  renders them differently.
+- **A partial row is a valid row.** Rows are written by several paths and predate
+  some fields: a project created by the quick-create drawer has **no `nodes`**
+  (the Projects panel already reads it as `project.nodes ?? []`), a group room
+  persisted by an older build may have no `agentIds`, an agent imported from JSON
+  may have no `skillIds`, and a row's `status` can be outside the union. Every
+  read of a list or a table entry tolerates an absent value — the panel shows a
+  zero, or the raw value, rather than taking the whole view down. This is not
+  hypothetical: reading `project.nodes.some(…)` crashed the panel with
+  *"Cannot read properties of undefined (reading 'some')"*.
+
+The mock's `≈ $X saved` multiplier is not carried over: local inference records no
+cost, so it could only be invented (`docs/dashboard.md` made the same call).
+
+## The roster
+
+- **Status tabs** are the five stored statuses with live counts — active and busy
+  are *not* merged, because "busy" is a stored flag a user set, not a measurement.
+- **Sort** offers only real fields (name, recently active, status, model). The
+  mock's "most tasks" and "success rate" sorts are absent: a run count is a
+  per-window measurement, not a stored field to sort a roster by.
+- **Search** covers name, role, model, system prompt and tags; **starred** and
+  **project** filter as the mock's did, and the project list is built from the
+  projects the roster actually names.
+- **Cards** show the model, project, voice models and one chip per attached skill
+  category — the tool set the runner will actually expose. The mock's 🧠 *memory*
+  chip is gone: an agent has no memory field, so the chip would have been a claim.
+- **Card menu**: Duplicate (a real copy, starting `idle`), Enable/Disable (a real
+  write), Export JSON (the agent's own record) and Delete — whose confirmation
+  spells out that nothing cascades, instead of the mock's claim that "its memory,
+  triggers and run history will be removed".
+- **The name is the button** that opens the details drawer; the card itself is not
+  a click target, so no control nests inside another (the Models/Tasks rule).
+
+## Working now, and Stop
+
+"Working now" lists rows with `status: 'running'` — written when the work started
+and closed when it ended — so the list is a fact rather than a stored flag.
+
+Progress is the tool loop's **real round count** where the run reports one, and
+absent otherwise: a single-shot run has no steps, so no percentage is invented for
+it. The row shows a live elapsed clock instead, which is the one thing that is
+genuinely observable.
+
+**Stop is a real abort.** The recorder holds an `AbortController` per running run;
+`POST /api/agentRuns/:id/cancel` aborts it, which rejects the adapter's in-flight
+request, and the run is recorded `cancelled`. The abort reaches `fetch` because the
+Ollama adapter's `postInit` now attaches the signal — the `ChatCapableAdapter.chat`
+interface had declared an optional `signal` for a while, but nothing consumed it,
+so a Stop used to cancel a promise nobody was listening to while the runtime kept
+generating.
+
+A run this process is no longer holding is closed at boot as `failed` ("the server
+restarted while this run was in flight"), so a `running` row cannot sit open for
+ever.
+
+## Editor: the shared drawer, not a panel modal
+
+Configure goes through the shared quick-create drawer (`openDrawer('agent')`) —
+the affordance every other panel uses for "New …" — rather than the mock's
+1080×760 modal. The drawer already edits name, role, project, status, avatar,
+model, system prompt, greeting, TTS/STT models, `skillIds` and `workflowIds`.
+
+The panel's own drawer is read-only plus actions: identity, the four measured
+figures, "wired to", the recorded runs, and Chat / Run / Edit / Duplicate /
+Disable / Delete.
+
+**"Wired to" is a lookup, not a set of switches.** An agent has no `tools` or
+`triggers` fields, so the panel reads what actually references it: board cards
+assigned to it (`Task.assigneeId`), cron schedules that name it
+(`TaskSchedule.agentId`), channels it may answer on (`Channel.agentIds`), group
+rooms it is in, and the graphs that reference it (`agent.ref` nodes with
+`config.agentId`, in both workflows and projects). The skill categories are its
+real tool set, because the runner builds tools from `agent.skillIds`.
+
+The starter personas (Blank, Researcher, Coder, Social manager, Support agent,
+Spokesperson) are a pure catalogue in `agentCatalog.ts`, offered in the **empty
+state** rather than in front of every new agent: picking one creates the agent
+through the same create path the drawer uses, then opens it for editing.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| `/` | focus the roster search |
+| `n` | open the create drawer |
+| `Esc` | close the details drawer |
+
+## API
+
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /api/agents`, `GET/PUT/DELETE /api/agents/:id` | generic CRUD, plus a validator |
+| `POST /api/agents/:id/run` | run one agent task now (`{ prompt, trigger?, scheduleId? }`) |
+| `GET /api/agentRuns?agentId=&status=&trigger=&from=&to=&limit=` | the run log, newest first |
+| `POST /api/agentRuns/:id/cancel` | stop a run (404 unknown, 409 already finished) |
+
+The agent validator refuses what the panel could not draw: a `status` outside the
+union, a non-boolean capability (`"false"` reads as *checked* to a human and as
+truthy to a capability check), or `skillIds`/`workflowIds` that are not lists of
+strings.
+
+Runs are written by the recorder, never by a client — the only write a client may
+make is *stopping* one, which is why cancel lives on the runs route.
+
+## Cross-panel
+
+- **Dashboard.** `DashboardSummary.agents` gained `running`, `runs24h` and
+  `recentRuns`; `DashboardMetrics.agents` is the windowed block
+  (`aggregateAgentRuns`), and the **Agent tasks** KPI card exists again — it was
+  replaced by "Active agents" precisely because `runCount` was unmaintained, and
+  it is a real measurement now. The Agents card shows each agent's newest run.
+- **Activity.** The recorder writes one row per finished run
+  (`agent.run.completed` / `.failed` / `.cancelled`) with `entityType: 'agents'`
+  and the run's own `durationMs`/`tokens`/`modelId`/`runtime`. The Activity
+  panel's **Agents** preset used to match nothing but workflow failures; it now
+  matches real agent work, and "Open in Agents" works through the existing entity
+  map.
+
+## Not implemented (deliberate)
+
+- **A per-agent cost figure.** Local inference records no cost; the mock's
+  `≈ $X saved` was a made-up $5/M.
+- **A live percentage for a single-shot run.** Only the tool loop reports steps.
+- **Agent memory.** There is no field to store it in, so the mock's memory chip is
+  absent rather than decorative.
+- **Email and webhook triggers.** Channels are the inbound path; nothing routes
+  mail or a webhook to an agent.
+- **A panel-local editor modal.** See *Editor* above.
+- **Cancelling work the server is not holding.** Cancel targets a run in this
+  process; an orphaned row is closed as failed by the boot sweep instead.
+
+## Tests
+
+| Area | File |
+| --- | --- |
+| Counts, filters, sort, run stats, working rows, formatting | `apps/web/src/components/panels/agents/agentHelpers.test.ts` |
+| Associations, scheduled days, KPIs, duplicate/delete payloads | `.../agents/agentAssociations.test.ts` |
+| Panel wiring: KPIs, roster, filters, drawer, run, stop, layout, axe | `.../agents/AgentsPanel.test.tsx` |
+| Recorder: start/finish/fail/cancel, coverage, progress, orphan sweep | `apps/server/src/services/agents/agentRunRecorder.test.ts` |
+| Retention split, prune, boot/day timer | `apps/server/src/services/agents/agentRunRetention.test.ts` |
+| Route filters, cancel semantics | `apps/server/src/routes/api/agentRuns.test.ts` |
+| Validator, run endpoint, failure recording, activity row | `apps/server/src/routes/api/agents.test.ts` |
+| Run recording for a channel turn | `apps/server/src/services/channels/channelAgentRunner.test.ts` |
+| Run recording for a chat, and cancellation | `apps/server/src/websocket/chatHandler.test.ts` |
+| Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
+| The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
+| The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |
+
+```sh
+npm test -w @lofiaistudio/web -- src/components/panels/agents
+npm test -w @lofiaistudio/server -- src/services/agents src/routes/api/agentRuns.test.ts src/routes/api/agents.test.ts
+```
+
+The panel test drives the wire with MSW (`@/test/msw`); the recorder tests use an
+in-memory repository, like `usageRecorder`'s. Timezone-sensitive expectations are
+built from `windowDayKeys()` rather than from fixed `…Z` instants, because a UTC
+timestamp lands on a different local day depending on where the suite runs.

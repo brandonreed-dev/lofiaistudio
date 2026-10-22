@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Activity, DollarSign, Gauge, Hash, Image as ImageIcon, Timer, Users, Workflow } from 'lucide-react';
+import { Activity, Bot, DollarSign, Gauge, Hash, Image as ImageIcon, Timer, Users, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { DashboardMetrics, DashboardSummary } from '@lofiaistudio/shared';
 import { ErrorState } from '@/components/ui/feedback';
@@ -22,6 +22,7 @@ const ICONS: Record<KpiKey, LucideIcon> = {
   assets: ImageIcon,
   spend: DollarSign,
   agents: Users,
+  agentTasks: Bot,
 };
 
 /**

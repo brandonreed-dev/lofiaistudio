@@ -113,6 +113,14 @@ export type CollectionName =
    * from `activity`, which is the human-facing feed.
    */
   | 'usageEvents'
+  /**
+   * Recorded agent work (`AgentRun`) — the Agents panel's and the Dashboard's
+   * agent-task source. Append-only, pruned by `services/agents/agentRunRetention`.
+   *
+   * Keep this block free of semicolons — `layering.test.ts` extracts the union with
+   * a lazy match and a stray one would cut the list short.
+   */
+  | 'agentRuns'
   | 'projects'
   | 'integrations'
   | 'webhooks'

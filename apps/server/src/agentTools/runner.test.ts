@@ -223,6 +223,60 @@ function toolResultFor(adapter: ChatAdapter): string {
   return toolMessage.content;
 }
 
+describe('run cancellation and progress', () => {
+  it('reports each completed round, 1-based', async () => {
+    mocks.invokeSkill.mockResolvedValue('tool result');
+    const adapter = adapterReturning(
+      { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+      { role: 'assistant', content: 'finished' },
+    );
+    const onRound = vi.fn();
+
+    await run({ adapter, onRound }).promise;
+
+    expect(onRound.mock.calls.map((call) => call[0])).toEqual([1, 2]);
+  });
+
+  it('stops before the next round when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { promise, adapter } = run({ signal: controller.signal });
+
+    await expect(promise).rejects.toThrow('Cancelled.');
+    // No model call at all: a stopped run must not start work.
+    expect(adapter.chatCompleteRound).not.toHaveBeenCalled();
+  });
+
+  it('hands the signal to the adapter so the in-flight call aborts', async () => {
+    const controller = new AbortController();
+    const { promise, adapter } = run({ signal: controller.signal });
+
+    await promise;
+
+    expect(adapter.chatCompleteRound).toHaveBeenCalledWith(
+      'm1',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      controller.signal,
+    );
+  });
+
+  it('surfaces an abort during a round instead of answering with an apology', async () => {
+    // The graceful tool-failure path must not swallow a cancellation: the caller
+    // records the run as cancelled, and a text reply would record it as success.
+    const controller = new AbortController();
+    const adapter = {
+      chatCompleteRound: vi.fn(async () => {
+        controller.abort();
+        throw new Error('The operation was aborted');
+      }),
+    };
+
+    await expect(run({ adapter, signal: controller.signal }).promise).rejects.toThrow('aborted');
+  });
+});
+
 describe('tool dispatch', () => {
   it('runs a skill tool and tells the model what it returned', async () => {
     mocks.invokeSkill.mockResolvedValue({ answer: 42 });

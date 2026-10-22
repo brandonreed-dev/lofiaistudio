@@ -206,8 +206,9 @@ real correctness/security/data issues; the rest are style/consistency.
   (`./GroupChatPanel.js`, `../../../ui/field.js`) — inconsistent with the extension-less
   web convention.
 
-- **LOW — deprecated `useStarredIds`/`useItemTags` still used** by `AgentsPanel` and
-  `SkillsPanel` (not migrated to the store slices).
+- **RESOLVED — `useStarredIds`/`useItemTags`** are no longer used: `AgentsPanel` and
+  `SkillsPanel` both read the store slices (`useAgentListPrefs` / `useSkillListPrefs`)
+  from `stores/listPrefsStore.ts`.
 
 - **LOW — dead code**: `ActivityPanel` duplicate wrapper + commented charts;
   `ProjectsPanel` unused store destructures + dead `selectedProject`; `DashboardPanel`

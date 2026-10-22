@@ -3,6 +3,7 @@
 // ============================================
 
 import type { ActivityEvent } from './activity.js';
+import type { AgentRun } from './agentRuns.js';
 import type { Modality } from './modality.js';
 import type { WorkflowRun } from './workflows.js';
 
@@ -10,6 +11,12 @@ export interface DashboardSummary {
   agents: {
     total: number;
     active: number;
+    /** Runs in flight right now (`agentRuns.status === 'running'`). */
+    running: number;
+    /** Runs started in the last 24 hours. */
+    runs24h: number;
+    /** The newest runs, for the Agents card. */
+    recentRuns: AgentRun[];
   };
   workflows: {
     total: number;
@@ -126,6 +133,39 @@ export interface DashboardMetrics {
   /** Requests by local weekday (Sunday-first) and hour. */
   heatmap: { counts: number[][]; max: number };
   tokenCoverage: TokenCoverage;
+  /** Recorded agent work in the window, from the `agentRuns` collection. */
+  agents: AgentRunMetrics;
   /** Earliest usage row ever recorded; absent when nothing has been measured. */
   usageSince?: string;
+}
+
+/**
+ * Recorded agent work over one window.
+ *
+ * Separate from `DashboardTotals` on purpose: those count *generation requests*,
+ * while these count *agents doing work* — one run can be several model rounds plus
+ * tool calls, and a run that never reached a model (a missing model, an aborted
+ * start) is still a run that happened.
+ */
+export interface AgentRunTotals {
+  runs: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  /** completed ÷ (completed + failed); `null` when nothing finished either way. */
+  successRate: number | null;
+  /** Mean duration over the runs that measured one; `null` when none did. */
+  avgDurationMs: number | null;
+  /** How many runs reported a duration — the rest are unknown, not zero. */
+  measuredDurations: number;
+  /** Completion tokens from the runs that reported them. */
+  tokens: number;
+  /** How many runs reported token counts. */
+  tokensMeasured: number;
+}
+
+export interface AgentRunMetrics extends AgentRunTotals {
+  /** Runs per chart bucket, current window only. */
+  series: number[];
+  previous: AgentRunTotals;
 }

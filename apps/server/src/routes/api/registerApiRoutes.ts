@@ -15,6 +15,7 @@ import { createInboxRouter } from './inbox.js';
 import { createChannelsRouter } from './channels.js';
 import { createSettingsRouter } from './settings.js';
 import { createAgentsRouter } from './agents.js';
+import { createAgentRunsRouter } from './agentRuns.js';
 import { createSkillsRouter } from './skills.js';
 import { createTaskSchedulesRouter } from './taskSchedules.js';
 import { createTasksRouter } from './tasks.js';
@@ -63,10 +64,13 @@ export function registerApiRoutes(
   router.use('/audio', createAudioRouter({ adapterRegistry, cloudAdapterRegistry }));
 
   // ── Orchestration (agents, workflows, skills, tasks, etc.) ──────────
-  router.use('/agents', createAgentsRouter());
+  router.use('/agents', createAgentsRouter({ adapterRegistry }));
+  // Recorded agent work: read the log, stop an in-flight run. Written by the
+  // recorder, never by a client — see services/agents/agentRunRecorder.ts.
+  router.use('/agentRuns', createAgentRunsRouter());
   router.use('/workflows', createWorkflowsRouter({ runWorkflow }));
   router.use('/skills', createSkillsRouter());
-  router.use('/taskSchedules', createTaskSchedulesRouter({ runWorkflow }));
+  router.use('/taskSchedules', createTaskSchedulesRouter({ adapterRegistry, runWorkflow }));
   // The Kanban board's cards. A different domain from the schedules above.
   router.use('/tasks', createTasksRouter());
   router.use('/calendarEvents', createCalendarRouter());

@@ -15,9 +15,11 @@
  */
 
 import type { Agent, Channel, GenerationTokenUsage } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { asChatCapable } from '../../adapters/base.js';
 import { measureUsage } from '../usage/usageRecorder.js';
+import { finishAgentRun, startAgentRun } from '../agents/agentRunRecorder.js';
 
 /** Sampling used for channel replies. */
 const CHANNEL_PARAMS = { temperature: 0.7, maxTokens: 512 } as const;
@@ -46,6 +48,18 @@ export function resolveChannelAgent(channel: Channel, getAgent: (id: string) => 
     if (agent) return agent;
   }
   return null;
+}
+
+/**
+ * The inbound text, for the run record.
+ *
+ * The last user turn is the message being answered, so it is what the agent was
+ * asked — stored as written rather than summarised.
+ */
+function channelTurnLabel(conversation: ChannelTurn[]): string {
+  const last = [...conversation].reverse().find((turn) => turn.role === 'user');
+  const text = (last?.content ?? '').trim();
+  return text ? text.slice(0, 200) : 'Channel message';
 }
 
 /**
@@ -86,6 +100,23 @@ export async function runChannelAgent(
   ];
 
   let reported: GenerationTokenUsage | undefined;
+  /**
+   * The run record for this turn, when an agent is speaking.
+   *
+   * A channel whose agents were all deleted answers with the default model and no
+   * persona — that is a reply, not agent work, so it writes a usage row and no run.
+   */
+  const run = agent
+    ? startAgentRun({
+        agentId: agent.id,
+        label: channelTurnLabel(conversation),
+        trigger: 'channel',
+        channelId: channel.id,
+        modelId: match.model.id,
+        runtime: match.model.runtime,
+      })
+    : undefined;
+
   const reply = (
     await measureUsage(
       {
@@ -95,11 +126,29 @@ export async function runChannelAgent(
         modelId: match.model.id,
         runtime: match.model.runtime,
         tokens: () => reported,
+        // The run row is closed from this same measurement, so both rows report one
+        // duration and one token count rather than two clocks a few ms apart.
+        onRecord: (usage) => {
+          if (!run) return;
+          finishAgentRun(run.run.id, {
+            status: usage.status === 'completed' ? 'completed' : run.signal.aborted ? 'cancelled' : 'failed',
+            ...defined('durationMs', usage.durationMs),
+            ...defined('tokens', usage.tokens),
+            ...defined('error', usage.error),
+          });
+        },
       },
       () =>
-        adapter.chat(match.model.id, messages, { ...CHANNEL_PARAMS }, undefined, (usage) => {
-          reported = usage;
-        }),
+        adapter.chat(
+          match.model.id,
+          messages,
+          { ...CHANNEL_PARAMS },
+          undefined,
+          (usage) => {
+            reported = usage;
+          },
+          run?.signal,
+        ),
     )
   ).trim();
   // An empty reply would render as a blank bubble in Telegram, which reads as a

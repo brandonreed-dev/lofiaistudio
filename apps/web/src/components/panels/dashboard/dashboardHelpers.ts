@@ -1,4 +1,5 @@
 import type {
+  AgentRunMetrics,
   CalendarEvent,
   DashboardMetrics,
   DashboardSummary,
@@ -281,12 +282,41 @@ export function buildKpis({ summary, metrics, runs }: KpiInput): KpiModel[] {
       key: 'agents',
       label: 'Active agents',
       value: `${summary.agents.active} / ${summary.agents.total}`,
-      detail: 'active now',
+      detail: summary.agents.running > 0 ? `${summary.agents.running} running now` : 'active now',
       delta: null,
       tone: 'pink',
       view: 'agents',
     },
+    {
+      // The mock's "Agent tasks" card, which this panel used to leave out because
+      // `Agent.runCount` was never maintained. It is a real measurement now: one row
+      // per recorded run, with the coverage of its own duration and token figures.
+      key: 'agentTasks',
+      label: 'Agent tasks',
+      value: formatCompact(metrics.agents.runs),
+      detail: agentTaskDetail(metrics.agents),
+      delta: percentDelta(metrics.agents.runs, metrics.agents.previous.runs),
+      ...(metrics.agents.runs > 0 ? { series: metrics.agents.series } : {}),
+      tone: 'cyan',
+      view: 'agents',
+    },
   ];
+}
+
+/**
+ * The agent-task card's caption.
+ *
+ * Says how much of the figure is measured, the way the token card does: a run that
+ * never reported a duration (or a token count) is unknown, not zero, so an average
+ * over three of nine runs must not read as an average over nine.
+ */
+export function agentTaskDetail(agents: AgentRunMetrics): string {
+  if (agents.runs === 0) return 'no agent work in this period';
+  const rate = agents.successRate === null ? '—' : `${agents.successRate.toFixed(0)}% ok`;
+  const avg = agents.avgDurationMs === null ? '— avg' : `${(agents.avgDurationMs / 1000).toFixed(1)}s avg`;
+  const measured =
+    agents.measuredDurations === agents.runs ? '' : ` · measured ${agents.measuredDurations} of ${agents.runs}`;
+  return `${rate} · ${avg}${measured}`;
 }
 
 // ── Insights ────────────────────────────────────────────────────────────────

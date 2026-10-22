@@ -233,6 +233,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     params: TextGenerationParams,
     onToken?: (token: string) => void,
     onUsage?: UsageListener,
+    signal?: AbortSignal,
   ): Promise<string> {
     const request: OllamaChatRequest = {
       model: modelId,
@@ -254,14 +255,10 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
 
     if (onToken) {
       // Streaming mode
-      return await this.streamChat(request, onToken, onUsage);
+      return await this.streamChat(request, onToken, onUsage, signal);
     } else {
       // Non-streaming mode
-      const response = await fetch(`${this._endpoint}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...request, stream: false }),
-      });
+      const response = await fetch(`${this._endpoint}/api/chat`, this.postInit({ ...request, stream: false }, signal));
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -275,6 +272,26 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
   }
 
   /**
+   * A POST body, carrying the abort signal only when the caller supplied one.
+   *
+   * `ChatCapableAdapter.chat` has declared an optional `signal` since the chat
+   * socket learned to abort on close, but nothing consumed it — so a Stop press
+   * cancelled a `Promise` nobody was listening to while the runtime kept
+   * generating. Threading it into `fetch` is what makes the abort real: an
+   * aborted request rejects, which the agent-run recorder then records as
+   * `cancelled` rather than leaving a run `running` for ever.
+   */
+  private postInit(body: unknown, signal?: AbortSignal): RequestInit {
+    const init: RequestInit = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    };
+    if (signal) init.signal = signal;
+    return init;
+  }
+
+  /**
    * Non-streaming /api/chat round. Pass `tools` for function calling; `messages` may include assistant tool_calls and tool results.
    */
   async chatCompleteRound(
@@ -282,6 +299,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     messages: OllamaChatApiMessage[],
     params: TextGenerationParams,
     tools?: unknown[],
+    signal?: AbortSignal,
   ): Promise<{ message: OllamaChatApiMessage; usage?: GenerationTokenUsage }> {
     const body: Record<string, unknown> = {
       model: modelId,
@@ -307,11 +325,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       body.tools = tools;
     }
 
-    const response = await fetch(`${this._endpoint}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    const response = await fetch(`${this._endpoint}/api/chat`, this.postInit(body, signal));
 
     if (!response.ok) {
       const errText = await response.text();
@@ -330,12 +344,9 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     request: OllamaChatRequest,
     onToken: (token: string) => void,
     onUsage?: UsageListener,
+    signal?: AbortSignal,
   ): Promise<string> {
-    const response = await fetch(`${this._endpoint}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    });
+    const response = await fetch(`${this._endpoint}/api/chat`, this.postInit(request, signal));
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);

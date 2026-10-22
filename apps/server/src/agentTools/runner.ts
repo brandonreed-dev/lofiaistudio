@@ -24,6 +24,23 @@ export interface AgentToolChatOptions {
   onToken: (t: string) => void;
   /** Called once, after the loop, with the token counts summed over every model round. */
   onUsage?: UsageListener;
+  /**
+   * Aborted when the caller stops the run.
+   *
+   * Checked before each round and handed to the adapter, so a Stop stops the model
+   * call in flight *and* prevents the next one — the difference between a
+   * cancelled run and a run that keeps spending CPU after being cancelled.
+   */
+  signal?: AbortSignal;
+  /**
+   * Called after each completed round, with the 1-based round number.
+   *
+   * This is the only honest progress signal this build has: a tool-loop reply is
+   * several model calls, and "round 3" is a fact where a percentage would be a
+   * guess. The agent-run recorder writes it to the run row so the panel can show
+   * it while the run is still going.
+   */
+  onRound?: (round: number) => void;
 }
 
 /** Token totals across tool rounds. `saw*` keeps "reported as 0" distinct from "not reported". */
@@ -164,6 +181,10 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   }
   let round = 0;
   while (round < MAX_TOOL_ROUNDS) {
+    // A Stop between rounds must end the loop rather than start another model
+    // call, and it must surface as an error: returning a text reply here would
+    // record a cancelled run as a successful one.
+    if (options.signal?.aborted) throw new Error('Cancelled.');
     let resultMessage: OllamaChatApiMessage | undefined;
     try {
       const response = await options.adapter.chatCompleteRound(
@@ -171,6 +192,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         ollamaMessages,
         options.params,
         allTools,
+        options.signal,
       );
       resultMessage = response.message;
       if (response.usage) {
@@ -184,6 +206,9 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         }
       }
     } catch (err) {
+      // A cancellation is not a tool failure: it must reach the caller so the run
+      // is recorded as cancelled rather than answered with an apology.
+      if (options.signal?.aborted) throw err;
       // If Ollama tool-calling fails, gracefully return the error text
       const errorText = `I encountered an error while processing tools: ${err instanceof Error ? err.message : String(err)}. Please try again or rephrase your request.`;
       for (const chunk of chunkTextForStream(errorText)) {
@@ -191,6 +216,9 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
       }
       return errorText;
     }
+    // Every round is one model call, including the one that finally answers, so
+    // this is a real step count rather than a count of tool calls.
+    options.onRound?.(round + 1);
     if (!resultMessage) {
       const errorText = 'The model did not return a response. Please try again.';
       for (const chunk of chunkTextForStream(errorText)) {

@@ -1,6 +1,7 @@
 import type {
   ActivityEvent,
   Agent,
+  AgentRun,
   AppSettings,
   CalendarEvent,
   CalendarSyncState,
@@ -69,6 +70,12 @@ export const webhookRepository = collectionRepository<Webhook>('webhooks');
 export const activityRepository = collectionRepository<ActivityEvent>('activity');
 /** Structured generation measurements — the Dashboard's analytics source. */
 export const usageEventRepository = collectionRepository<UsageEvent>('usageEvents');
+/**
+ * Recorded agent work (`AgentRun`) — the Agents panel's figures and the
+ * Dashboard's agent-task card. Written only by `services/agents/agentRunRecorder`,
+ * never by a client.
+ */
+export const agentRunRepository = collectionRepository<AgentRun>('agentRuns');
 
 // ── Chat ──
 

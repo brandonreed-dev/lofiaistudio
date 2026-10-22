@@ -78,6 +78,11 @@ export const ACTIVITY_TYPE_META: Record<string, TypeMeta> = {
   'runtime.ready': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
   'chat.created': { label: 'Chat', color: 'var(--accent)', view: 'text' },
   'chat.updated': { label: 'Chat', color: 'var(--accent)', view: 'text' },
+  // Recorded agent work, written by the run recorder — one row per run, whichever
+  // surface ran it. `entityType: 'agents'` is what makes "Open in Agents" work.
+  'agent.run.completed': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
+  'agent.run.failed': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
+  'agent.run.cancelled': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
 };
 
 /** Event types that count as generative media for the preset. */

@@ -16,6 +16,7 @@ import {
 } from './services/transportSecurity.js';
 import { createLogger } from './services/logger.js';
 import { startUsageRetention } from './services/usage/usageRetention.js';
+import { startAgentRunRetention } from './services/agents/agentRunRetention.js';
 
 const log = createLogger('server');
 
@@ -38,6 +39,9 @@ const stopScheduler = startTaskScheduler(PORT);
 const stopEmailScheduler = startEmailScheduler();
 // Trims the append-only usage log to the retention window (180 days by default).
 const stopUsageRetention = startUsageRetention();
+// Trims the append-only agent-run log (90 days by default) and closes any run the
+// previous process left `running`.
+const stopAgentRunRetention = startAgentRunRetention();
 
 // Start server. Loopback only unless LAN mode was opted into — see
 // services/transportSecurity.ts; this bind address is a boundary, not a preference.
@@ -94,6 +98,7 @@ function shutdown(signal: string) {
   stopScheduler();
   stopEmailScheduler();
   stopUsageRetention();
+  stopAgentRunRetention();
   server.close(() => {
     log.info('Server closed');
     process.exit(0);

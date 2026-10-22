@@ -373,6 +373,24 @@ describe('OllamaAdapter tool-calling round', () => {
     expect(withoutTools).not.toHaveProperty('tools');
   });
 
+  it('carries the abort signal to fetch when a caller supplies one', async () => {
+    const fetchMock = installFetch(() => jsonResponse({ message: { role: 'assistant', content: 'ok' } }));
+    const controller = new AbortController();
+
+    await new OllamaAdapter(ENDPOINT).chatCompleteRound(
+      'm',
+      [{ role: 'user', content: 'go' }],
+      params(),
+      undefined,
+      controller.signal,
+    );
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+
+    // No signal means no `signal` key, rather than an undefined one.
+    await new OllamaAdapter(ENDPOINT).chatCompleteRound('m', [{ role: 'user', content: 'go' }], params());
+    expect(fetchMock.mock.calls[1]?.[1]).not.toHaveProperty('signal');
+  });
+
   it('preserves the tool-call turn fields on the way out', async () => {
     // Assistant turns carrying tool_calls and tool results carrying tool_name have to
     // survive the rebuild, or the model loses the conversation's structure.

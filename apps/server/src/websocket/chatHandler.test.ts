@@ -1,6 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleChatMessage } from './chatHandler.js';
 import { runAgentToolChat } from '../agentChatTools.js';
+
+const mocks = vi.hoisted(() => ({
+  /** Agents the mocked store holds; empty means the message has no agent behind it. */
+  agents: [] as Array<Record<string, unknown>>,
+  start: vi.fn(() => ({ run: { id: 'run-1' }, signal: new AbortController().signal })),
+  finish: vi.fn(),
+  progress: vi.fn(),
+}));
 
 vi.mock('../agentChatTools.js', () => ({
   loadEnabledAgentSkills: vi.fn(() => []),
@@ -9,11 +17,23 @@ vi.mock('../agentChatTools.js', () => ({
 }));
 
 vi.mock('../db/index.js', () => ({
-  dbOperations: { getCollection: vi.fn(() => []) },
+  dbOperations: {
+    getCollection: vi.fn((name: string) => (name === 'agents' ? mocks.agents : [])),
+    addToCollection: vi.fn(),
+    updateInCollection: vi.fn(),
+  },
 }));
 
 // The handler records one usage row per request; the database is not this test's subject.
 vi.mock('../services/usage/usageRecorder.js', () => ({ recordUsage: vi.fn() }));
+
+// Nor are the run rows themselves — `agentRunRecorder.test.ts` owns those rules.
+// What is tested here is *when* the handler opens and closes one.
+vi.mock('../services/agents/agentRunRecorder.js', () => ({
+  startAgentRun: mocks.start,
+  finishAgentRun: mocks.finish,
+  updateAgentRunProgress: mocks.progress,
+}));
 
 const mockedRunAgentToolChat = vi.mocked(runAgentToolChat);
 
@@ -39,6 +59,17 @@ const basePayload = {
   messages: [{ role: 'user' as const, content: 'hi' }],
   requestId: 'req-1',
 };
+
+beforeEach(async () => {
+  mocks.agents = [];
+  mocks.start.mockClear();
+  mocks.finish.mockClear();
+  mocks.progress.mockClear();
+  // Restore the agents-aware default: a test that overrode `getCollection` would
+  // otherwise leak its implementation into every test after it.
+  const { dbOperations } = await import('../db/index.js');
+  vi.mocked(dbOperations.getCollection).mockImplementation((name: string) => (name === 'agents' ? mocks.agents : []));
+});
 
 describe('handleChatMessage (plain chat path)', () => {
   it('prepends the system prompt and streams tokens + complete tagged with requestId', async () => {
@@ -116,5 +147,53 @@ describe('handleChatMessage (tool-capable agents)', () => {
     } as never);
 
     expect(adapter.chat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('handleChatMessage (agent runs)', () => {
+  it('opens one run for an agent message and closes it as completed', async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+    mocks.agents = [{ id: 'agent-1', name: 'A', capabilities: {} }];
+
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1', sessionId: 's1' }, adapter as never, 3001);
+
+    expect(mocks.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agentId: 'agent-1',
+        label: 'hi',
+        trigger: 'chat',
+        sessionId: 's1',
+        modelId: 'gemma3',
+      }),
+    );
+    expect(mocks.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'completed' }));
+  });
+
+  it('records no run when the message names no agent', async () => {
+    const { ws } = makeWs();
+
+    await handleChatMessage(ws, basePayload, makeAdapter() as never, 3001);
+
+    // A plain model chat is a usage row, not agent work.
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.finish).not.toHaveBeenCalled();
+  });
+
+  it('records a run the client stopped as cancelled, not failed', async () => {
+    const { ws } = makeWs();
+    const controller = new AbortController();
+    mocks.agents = [{ id: 'agent-1', name: 'A', capabilities: {} }];
+    // The socket-close abort reaches the adapter, which rejects.
+    mocks.start.mockImplementationOnce(() => {
+      controller.abort();
+      return { run: { id: 'run-1' }, signal: controller.signal };
+    });
+    const adapter = makeAdapter();
+    adapter.chat.mockRejectedValueOnce(new Error('The operation was aborted'));
+
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, adapter as never, 3001);
+
+    expect(mocks.finish).toHaveBeenCalledWith('run-1', expect.objectContaining({ status: 'cancelled' }));
   });
 });

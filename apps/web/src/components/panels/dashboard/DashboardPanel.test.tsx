@@ -80,11 +80,34 @@ const METRICS: DashboardMetrics = {
     reportingRuntimes: ['ollama'],
   },
   usageSince: '2026-01-01T00:00:00.000Z',
+  agents: {
+    runs: 2,
+    completed: 1,
+    failed: 1,
+    cancelled: 0,
+    successRate: 50,
+    avgDurationMs: 1500,
+    measuredDurations: 1,
+    tokens: 40,
+    tokensMeasured: 1,
+    series: [0, 0, 0, 0, 0, 0, 2],
+    previous: {
+      runs: 1,
+      completed: 1,
+      failed: 0,
+      cancelled: 0,
+      successRate: 100,
+      avgDurationMs: 900,
+      measuredDurations: 1,
+      tokens: 20,
+      tokensMeasured: 1,
+    },
+  },
 };
 METRICS.heatmap.counts[2]![14] = 3;
 
 const SUMMARY: DashboardSummary = {
-  agents: { total: 3, active: 2 },
+  agents: { total: 3, active: 2, running: 1, runs24h: 2, recentRuns: [] },
   workflows: { total: 5, runs24h: 2, running: 1 },
   jobs: { total: 2, enabled: 2, nextRunAt: '2026-03-10T16:00:00.000Z' },
   skills: { total: 4, enabled: 3 },

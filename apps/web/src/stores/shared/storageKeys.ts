@@ -34,6 +34,8 @@ export const STORAGE_KEYS = {
     /** Legacy keys from the retired `useStarredIds('agents')` / `useItemTags('agents')`. */
     starredIds: 'localai-agents-starredIds',
     tags: 'localai-agents-tags',
+    /** The Agents panel's layout (grid or list). */
+    view: 'localai-agents-view',
   },
   skills: {
     /** Legacy keys from the retired `useStarredIds('skills')` / `useItemTags('skills')`. */

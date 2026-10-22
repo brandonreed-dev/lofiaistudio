@@ -9,8 +9,12 @@ const log = createLogger('scheduler');
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
     const tasks = taskScheduleRepository.list();
+    // A due task is one that can actually fire: a workflow to run, or an agent to
+    // run. `agentId` used to be ignored here, so an "agent on a schedule" never
+    // ran — the run route handles both shapes now.
     const due = tasks.filter(
-      (task) => task.enabled && task.workflowId && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now(),
+      (task) =>
+        task.enabled && (task.workflowId || task.agentId) && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now(),
     );
 
     for (const task of due) {

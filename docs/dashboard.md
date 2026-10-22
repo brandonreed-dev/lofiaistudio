@@ -41,6 +41,7 @@ estimates a missing count and never renders it as zero.
 | Workflow runs | Runs whose `startedAt` falls in the window |
 | Workflow success % | Completed ÷ (completed + failed) |
 | Active agents | `Agent.status` is `active` or `busy` |
+| Agent tasks | Recorded agent runs (`agentRuns`) whose `startedAt` falls in the window; success rate divides by completed + failed only, so a cancellation neither flatters nor hides (`docs/agents.md`) |
 
 ### Token coverage is part of the number
 
@@ -89,7 +90,7 @@ day. The comparison line and every KPI delta use the previous window.
 | Usage heatmap | Requests by local weekday × hour, with the real peak window |
 | Workflow reliability | Success rate, runs and average duration per workflow |
 | Resources & storage | Machine RAM/CPU/data-drive space from `/api/system/resources`; runtime VRAM, loaded models, storage sources, models per modality |
-| Agents | Real status, model and skill count per agent |
+| Agents | Real status, model and skill count per agent, plus its newest recorded run (`agentRuns`); the header reads “N running now” when a run is in flight |
 | Today across your studio | Inbox unread (the shared 30-second summary query the sidebar's Inbox badge also reads), next calendar event, board deadlines, jobs, running workflows |
 | Live activity | Newest activity rows, tone-coloured, 30-second polling |
 | Recent runs | Filterable table with real durations (elapsed for in-flight runs) |
@@ -127,8 +128,8 @@ be several model calls; a runtime that reports nothing leaves the field absent.
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/dashboard/summary` | Counts, latest activity and recent runs; `runtimes.loaded` and `runtimes.byModality` were added for this panel |
-| `GET /api/dashboard/metrics?range=7d&tzOffset=-300` | The analytics payload (`DashboardMetrics`) |
+| `GET /api/dashboard/summary` | Counts, latest activity and recent runs; `runtimes.loaded` and `runtimes.byModality` were added for this panel, and `agents.running`/`runs24h`/`recentRuns` for the Agents card |
+| `GET /api/dashboard/metrics?range=7d&tzOffset=-300` | The analytics payload (`DashboardMetrics`), including the `agents` block from `aggregateAgentRuns` |
 | `GET /api/system/resources` | Host RAM, CPU (cores, model, busy share), and free/used space on the data drive |
 
 The metrics route validates the range (400 for anything else) and returns zeroed
@@ -156,7 +157,10 @@ parsed, and the prune does not rewrite the collection when nothing is old enough
   the honest alternative; no character-based estimate is used.
 - **Runtime uptime history.** Only the current `/api/runtimes` state exists, so
   the health card shows that and says history is not recorded.
-- **Agent task and success counts.** `Agent.runCount` is not maintained anywhere.
+- **Agent task and success counts from `Agent.runCount`.** That field is still
+  not maintained — but agent work is now *measured*, in the `agentRuns`
+  collection (see `docs/agents.md`), which is where the **Agent tasks** card and
+  the Agents card's run figures come from.
 - **“Cloud cost avoided”.** Replaced by the real estimated cloud spend from run
   records; local inference is stated as `$0.00`.
 - **WebSocket activity frames.** The activity feed polls every 30 seconds; there
