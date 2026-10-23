@@ -31,7 +31,7 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-[18px] font-bold tracking-[-0.015em]">Chat</h1>
+        <h1 className="text-[22px] font-bold tracking-[-0.015em]">Chat</h1>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {onChatTab && (
             <button

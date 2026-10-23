@@ -232,7 +232,7 @@ export function SettingsPanel() {
   const codeStyle = 'rounded-[3px] bg-[var(--bg-3)] px-1';
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <PageHeader title="Settings" subtitle="Configure runtimes, defaults, and preferences" />
       <div className="flex flex-col gap-5">
         {/* ─── RUNTIME ENDPOINTS ─────────────────────── */}

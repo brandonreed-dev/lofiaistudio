@@ -104,7 +104,7 @@ export function ActivityLogCard({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto min-h-[320px]">
         <table className="w-full table-auto border-collapse">
           <caption className="sr-only">Activity events, newest first by default</caption>
           <thead className="border-b border-[var(--border-c)] text-[var(--text-2)]">

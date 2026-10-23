@@ -130,10 +130,10 @@ export function TasksPanel() {
   );
 
   return (
-    <div className="flex h-full flex-col pt-6">
+    <div className="flex h-full flex-col  px-7 pb-12 pt-6">
       {dialog.dialog}
 
-      <div className="px-5">
+      <div>
         <TaskBoardHeader
           projects={projects}
           connectedIntegrations={connectedIntegrations}
@@ -148,11 +148,11 @@ export function TasksPanel() {
       </div>
 
       {isLoading ? (
-        <div className="px-5">
+        <div>
           <LoadingState />
         </div>
       ) : isError ? (
-        <div className="px-5">
+        <div>
           <ErrorState title="Could not load the board" message="The tasks collection did not respond." />
         </div>
       ) : view === 'board' ? (

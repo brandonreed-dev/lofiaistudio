@@ -143,7 +143,7 @@ export function JobsPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       {dialog.dialog}
 
       <JobsHeader counts={counts} />

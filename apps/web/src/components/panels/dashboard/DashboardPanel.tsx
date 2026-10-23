@@ -48,8 +48,8 @@ export function DashboardPanel() {
   const updatedAt = Math.max(summaryQuery.dataUpdatedAt, metricsQuery.dataUpdatedAt);
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <DashboardBanner summary={summary} />
+    <div className="mx-auto px-7 pb-12 pt-6">
+      {/* <DashboardBanner summary={summary} /> */}
 
       <DashboardHeader
         summary={summary}
@@ -58,6 +58,12 @@ export function DashboardPanel() {
         refreshing={refreshing || summaryQuery.isFetching || metricsQuery.isFetching}
         onRefresh={refresh}
       />
+
+      <div className="mb-[18px] grid gap-3.5 xl:grid-cols-12">
+        <ResourcesCard className="xl:col-span-4" summary={summary} />
+        <TodayCard className="xl:col-span-4" summary={summary} />
+        <LiveActivityCard className="xl:col-span-4" summary={summary} />
+      </div>
 
       <KpiGrid
         summary={summary}
@@ -79,6 +85,7 @@ export function DashboardPanel() {
           error={metricsQuery.isError}
           onRetry={() => void metricsQuery.refetch()}
         />
+
         <InsightsCard className="xl:col-span-4" summary={summary} metrics={metrics} />
 
         <ModelLeaderboardCard className="xl:col-span-7" metrics={metrics} />
@@ -86,11 +93,7 @@ export function DashboardPanel() {
 
         <UsageHeatmapCard className="xl:col-span-4" metrics={metrics} />
         <WorkflowReliabilityCard className="xl:col-span-4" metrics={metrics} />
-        <ResourcesCard className="xl:col-span-4" summary={summary} />
-
         <AgentsCard className="xl:col-span-4" summary={summary} />
-        <TodayCard className="xl:col-span-4" summary={summary} />
-        <LiveActivityCard className="xl:col-span-4" summary={summary} />
 
         <RecentRunsCard className="xl:col-span-12" />
       </div>

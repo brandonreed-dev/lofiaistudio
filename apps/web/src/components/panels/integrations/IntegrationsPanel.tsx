@@ -139,7 +139,7 @@ export function IntegrationsPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pt-6 pb-12">
+    <div className="mx-auto px-7 pt-6 pb-12">
       <IntegrationsHeader
         rows={directory.rows}
         pinging={pinging}

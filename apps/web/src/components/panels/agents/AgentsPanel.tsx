@@ -98,7 +98,7 @@ export function AgentsPanel() {
   const filtered = status !== 'all' || Boolean(search) || Boolean(project) || starredOnly;
 
   return (
-    <div className="relative mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="relative mx-auto px-7 pb-12 pt-6">
       <AgentsHeader onNewAgent={() => openDrawer('agent')} />
 
       {isError ? (

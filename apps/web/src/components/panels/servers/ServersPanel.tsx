@@ -8,7 +8,7 @@ export function ServersPanel() {
   const { data: runtimes = [], error } = useRuntimes();
   const { mutate: connectRuntimes } = useConnectRuntimes();
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <PageHeader title="Servers" subtitle="Runtime connections and status" />
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">

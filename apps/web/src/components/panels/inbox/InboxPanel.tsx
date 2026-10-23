@@ -261,9 +261,9 @@ export function InboxPanel() {
   });
 
   return (
-    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-4 pb-6 pt-4 sm:px-7">
+    <div className="mx-auto flex h-full flex-col px-7 pb-12 pt-6">
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
-        <h1 className="text-[18px] font-bold tracking-[-0.015em]">Inbox</h1>
+        <h1 className="text-[22px] font-bold tracking-[-0.015em]">Inbox</h1>
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-[7px] sm:max-w-[520px]">
           <Search size={14} className="shrink-0 text-[var(--text-3)]" />
           <input

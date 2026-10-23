@@ -56,7 +56,7 @@ export function AudioPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <AudioHeader
         tab={tab}
         onTab={setTab}

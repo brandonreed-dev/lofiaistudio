@@ -149,7 +149,7 @@ export function WorkflowsPanel() {
   );
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <WorkflowHeader
         canExport={Boolean(selected)}
         onExport={() => selected && exportWorkflow(selected)}

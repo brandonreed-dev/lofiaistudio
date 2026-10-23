@@ -33,7 +33,7 @@ export function TaskBoardView({
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-1 items-start gap-3 overflow-auto px-5 pb-5">
+    <div className="flex flex-1 items-start gap-3 overflow-auto pb-5">
       {TASK_COLUMNS.map((column) => (
         <TaskColumn
           key={column.id}

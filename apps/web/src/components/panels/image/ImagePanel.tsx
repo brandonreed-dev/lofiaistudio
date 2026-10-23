@@ -25,8 +25,7 @@ export function ImagePanel() {
   const { generate } = useImageGeneration();
 
   const [tab, setTab] = useState<ImagePanelTab>('generator');
-  // The mock keeps the rail visible; the header's Parameters button toggles it.
-  const [showParams, setShowParams] = useState(true);
+  const [showParams, setShowParams] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
   const loadConfigIntoGenerator = useImageStore((s) => s.loadConfigIntoGenerator);
@@ -93,7 +92,7 @@ export function ImagePanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <ImageHeader
         tab={tab}
         onTab={setTab}

@@ -92,7 +92,7 @@ export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent, onOpenParams 
         <ChevronRight size={16} />
       </button>
 
-      <h1 className="min-w-[170px] text-[19px] font-bold tracking-[-0.015em]" aria-live="polite">
+      <h1 className="min-w-[170px] text-[22px] font-bold tracking-[-0.015em]" aria-live="polite">
         {title}
       </h1>
 

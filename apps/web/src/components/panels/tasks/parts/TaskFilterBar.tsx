@@ -33,7 +33,7 @@ export function TaskFilterBar({
     'h-8 cursor-pointer rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2 text-[12.5px] text-[var(--text-0)]';
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2.5">
+    <div className="flex flex-wrap items-center gap-2 pb-2.5">
       <label className="sr-only" htmlFor="tasks-search">
         Search tasks
       </label>

@@ -73,7 +73,7 @@ function ProjectEditorView({
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-140px)] min-h-[560px] max-w-[1600px] flex-col px-7 pb-6 pt-6">
+    <div className="mx-auto flex h-[calc(100vh-140px)] min-h-[560px] flex-col px-7 pb-6 pt-6">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
         <ProjectEditorToolbar
           project={project}

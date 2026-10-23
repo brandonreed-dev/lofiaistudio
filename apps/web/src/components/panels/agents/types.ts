@@ -1,7 +1,7 @@
 import type { AgentStatus, AgentRunStatus, AgentRunTrigger } from '@lofiaistudio/shared';
 
 /** How the roster is laid out. Persisted; the filters below are not. */
-export type AgentViewMode = 'grid' | 'list';
+export type AgentViewMode = 'list' | 'grid';
 
 /** Status tab: `all`, or one stored status (no merging of active and busy). */
 export type AgentStatusFilter = 'all' | AgentStatus;

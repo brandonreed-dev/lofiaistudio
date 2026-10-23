@@ -68,14 +68,32 @@ export function ActivityHeader({
                 </option>
               ))}
             </Select>
-            <Button variant="outline" size="sm" onClick={onRefresh} title="Refresh the window">
+            <Button
+              className="font-semibold"
+              variant="outline"
+              size="sm"
+              onClick={onRefresh}
+              title="Refresh the window"
+            >
               <RotateCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
               Refresh
             </Button>
-            <Button variant="outline" size="sm" onClick={() => onExport('csv')} disabled={exporting}>
+            <Button
+              className="font-semibold"
+              variant="outline"
+              size="sm"
+              onClick={() => onExport('csv')}
+              disabled={exporting}
+            >
               Export CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={() => onExport('json')} disabled={exporting}>
+            <Button
+              className="font-semibold"
+              variant="outline"
+              size="sm"
+              onClick={() => onExport('json')}
+              disabled={exporting}
+            >
               Export JSON
             </Button>
           </>

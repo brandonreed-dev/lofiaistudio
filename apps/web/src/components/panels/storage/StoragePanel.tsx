@@ -260,7 +260,7 @@ export function StoragePanel() {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto6 px-7 pb-12 pt-6">
       {/* Header */}
       <div className="mb-[22px] flex items-start justify-between gap-4">
         <div>

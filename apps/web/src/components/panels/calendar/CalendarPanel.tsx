@@ -253,7 +253,7 @@ export function CalendarPanel() {
   });
 
   return (
-    <div className="mx-auto flex h-full max-w-[1600px] flex-col px-4 pb-4 pt-4 sm:px-7">
+    <div className="mx-auto flex h-full flex-col px-7 pb-12 pt-6">
       <CalendarHeader
         inputRef={quickAddRef}
         onQuickAdd={handleQuickAdd}

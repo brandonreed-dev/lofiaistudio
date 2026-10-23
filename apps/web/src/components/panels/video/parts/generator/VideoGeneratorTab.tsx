@@ -34,8 +34,8 @@ export function VideoGeneratorTab({
 
   return (
     <div className={`grid items-start gap-3.5 ${showParams ? 'grid-cols-[minmax(0,1fr)_318px]' : ''}`}>
-      <div className="flex min-w-0 flex-col gap-3.5">
-        <div className="flex min-h-[38vh] flex-col">
+      <div className="flex min-w-0 flex-col gap-3.5 ">
+        <div className="flex min-h-[38vh] flex-col p-5 rounded-2xl border border-[var(--border-c)] bg-[var(--bg-2)]">
           <VideoResultsGrid actions={actions} onPickExample={setPrompt} />
         </div>
         <VideoPromptComposer onGenerate={onGenerate} promptRef={promptRef} />

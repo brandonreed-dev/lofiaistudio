@@ -30,8 +30,7 @@ export function Model3DPanel() {
   const { generate } = useModel3DGeneration();
 
   const [tab, setTab] = useState<Model3DPanelTab>('generator');
-  // The mock keeps the rail visible; the header's Parameters button toggles it.
-  const [showParams, setShowParams] = useState(true);
+  const [showParams, setShowParams] = useState(false);
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
@@ -107,7 +106,7 @@ export function Model3DPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="mx-auto px-7 pb-12 pt-6">
       <Model3DHeader
         tab={tab}
         onTab={setTab}

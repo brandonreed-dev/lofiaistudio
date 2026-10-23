@@ -122,7 +122,7 @@ export function ModelsPanel() {
   });
 
   return (
-    <div className="relative mx-auto max-w-[1600px] px-7 pb-12 pt-6">
+    <div className="relative mx-auto px-7 pb-12 pt-6">
       <ModelsHeader tab={tab} onTab={setTab} allModels={allModels} />
 
       {tab === 'installed' && (

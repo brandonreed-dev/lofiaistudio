@@ -71,7 +71,7 @@ export function CodePanel() {
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-150px)] max-w-[1600px] flex-col px-7 pb-6 pt-6">
+    <div className="mx-auto flex h-[calc(100vh-150px)] flex-col px-7 pb-6 pt-6">
       <CodeHeader onQuickOpen={() => setQuickOpen(true)} />
 
       {!connected && lastError ? (
