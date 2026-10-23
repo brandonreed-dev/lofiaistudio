@@ -214,3 +214,13 @@ real correctness/security/data issues; the rest are style/consistency.
   `ProjectsPanel` unused store destructures + dead `selectedProject`; `DashboardPanel`
   hardcoded `"Brandon"`; `RolesPanel` is a non-persisted prototype; `useAppDialog` +
   inline confirm modals duplicate `@radix-ui/react-dialog`.
+
+- **RESOLVED — editing an agent silently erased its project access.** The shared
+  drawer's `buildDrawerPayload` returned only four of the six `AgentCapabilities` flags
+  (`skillRead`/`Create`/`Update`/`Delete`), and an update merges `{ ...existing, ...patch }`
+  — so the patch's `capabilities` object *replaced* the stored one and `projectRead` /
+  `projectWrite` were dropped on every save. The runner reads those flags
+  (`agentTools/projectTools.ts`), so this was real lost function. Found while writing the
+  editor's payload builder; all six are written now, and the Permissions section offers
+  all six. Covered by `agentEditorHelpers.test.ts` ("writes every capability the runner
+  honours") and `AgentLightbox.test.tsx` (granting project write, then `Ctrl+S`).

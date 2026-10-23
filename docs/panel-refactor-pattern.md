@@ -7,7 +7,8 @@ convention list and `refactor/07-refactor-plan.md` tracks the migration.
 Applied across the panel set: Audio, Text, Image, Video, Model3D, Code, Inbox, the
 entity-list panels (Agents, Skills, Users, Projects, Tasks, Models, Storage,
 Activity, Settings, Workflows) and the app shell (Layout, CommandPalette,
-QuickDrawer).
+QuickDrawer — which still owns the drawer for five kinds and now delegates `agent`
+to the panel's lightbox).
 
 ## The problem this solves
 
@@ -289,8 +290,9 @@ deviations — each one because the mock asserts something the data does not sup
 - **Card counts are real** — the mock's `13 nodes · 2 envs · 0 members` were
   literals; here they come from `projectCardStats`.
 - **Create goes through the shared drawer**, not the mock's inline modal, the same
-  affordance every other panel uses for "New …". The mock's "Start from: Reference
-  project" is not carried over yet: it needs either a template endpoint or a
+  affordance every other panel uses for "New …" (the Agents panel is the one
+  exception — its editor is its primary surface, see below). The mock's "Start from:
+  Reference project" is not carried over yet: it needs either a template endpoint or a
   client-side copy of the reference project's graph, and it would touch the shared
   `QuickDrawer`.
 - **Bulk Delete is kept** (behind `useAppDialog`'s confirm) alongside the mock's
@@ -1327,22 +1329,30 @@ applied.
 ```
 panels/agents/
   AgentsPanel.tsx            # thin root: header, KPIs, working-now, chart, filter bar,
-                             #   grid|list, details drawer, hotkeys
+                             #   grid|list, hotkeys (no editor state — the store has it)
   types.ts                   # AgentViewMode, AgentStatusFilter, AgentSort, AgentRunStats,
                              #   AgentAssociations, WorkingAgent, AgentKpi
   agentCatalog.ts            # status meta, sort options, starter personas, colour pairs
   agentHelpers.ts            # pure: counts, filters, sort, run stats, associations,
                              #   scheduled days, KPIs, duplicate/delete payloads
+  agentEditorHelpers.ts      # pure: draft ↔ agent, payload, dirty compare, templates,
+                             #   section list + scroll-spy rule
   hooks/
     useAgentRunsWindow.ts    # ONE request (both windows) + poll only while a run is open
     useAgentAssociations.ts  # tasks/schedules/channels/rooms/workflows/projects lookups
     useAgentActions.ts       # the ONE write surface: run, cancel, duplicate, status,
-                             #   delete, chat, edit, create-from-template
+                             #   delete, chat, edit
+    useAgentEditorDraft.ts   # the editor's draft: patch, dirty, save, reset
+    useAgentEditorModels.ts  # text/TTS/STT options, with the defaults always offered
+    useAgentPromptImprove.ts # "✦ Improve with local model" (completeText)
     useAgentHotkeys.ts       # / search · n new · Esc
   parts/
     AgentsHeader · AgentKpiRow · AgentWorkingNow · AgentScheduleChart
     AgentFilterBar · AgentGrid · AgentCard · AgentCardMenu · AgentList
-    AgentDetailsDrawer
+    lightbox/                # the editor: AgentLightbox (shell + tabs) ·
+                             #   AgentOverviewTab · AgentRunsTab · AgentConfigureTab ·
+                             #   AgentEditorNav · AgentEditorSections · AgentEditorPreview ·
+                             #   AgentSkillPicker · AgentTemplatePicker
     shared/ AgentAvatar · AgentStatusBadge (status + run chips)
 ```
 
@@ -1366,10 +1376,20 @@ Five decisions worth remembering:
   `triggers` fields, so the drawer reads what actually references it — assigned
   cards, schedules, channels, rooms, `agent.ref` graphs — and the skill categories
   are its real tool set, because the runner builds tools from `agent.skillIds`.
-- **The editor stays the shared drawer.** Configure is `openDrawer('agent')`; the
-  panel's own drawer is read-only plus actions. The mock's 1080×760 modal with a
-  left section nav and a live preview is not carried over — the same call the
-  Projects and Workflows redesigns made.
+- **The editor is this panel's own lightbox**, and it is the one exception to "create
+  goes through the shared drawer". Configure is `openDrawer('agent', id, 'configure')`
+  — the store still routes it, and `QuickDrawer` delegates the `'agent'` kind — but the
+  surface is the mock's 1080×760 modal with three tabs (Overview / Configure / Runs), a
+  section nav and a live preview. A quick-create drawer is the right shape for a form
+  you fill in and save; this panel's editor *is* its primary surface, and the mock's
+  tabs are all real now that runs are recorded. The other five kinds keep the drawer,
+  and the delegation means no call site had to learn which shell it gets.
+- **The draft is the only writable state.** A `FormData`-driven form cannot power a live
+  preview, an unsaved marker, `Ctrl+S` or a discard guard, so the editor keeps the form
+  in `useAgentEditorDraft` and converts it with pure functions
+  (`agentEditorHelpers.ts`) — which is also what makes the *payload* testable, and how
+  the two capabilities the drawer used to drop (`projectRead`/`projectWrite`, erased on
+  every save by the `{ ...existing, ...patch }` merge) were found and fixed.
 
 ### Verification pass: the Agents redesign
 
@@ -1398,9 +1418,17 @@ support, or because the markup would not be accessible:
   actually happens ("still pointing at it, and not changed by this: 1 schedule,
   2 board cards") instead of the mock's claim that memory, triggers and run
   history are removed.
-- **The editor is the shared drawer**, so the mock's template picker moved to the
-  empty state — where a template is actually needed — and the panel's own drawer
-  is read-only plus actions.
+- **The editor is the mock's modal**, tabs and all: Overview (real figures,
+  sparkline, recent runs, actions), Configure (the six sections, nav, live preview,
+  footer) and Runs (the real run rows). The panel's old read-only drawer is gone —
+  its content is those first two tabs — and the starter personas live in the modal's
+  picker rather than in the empty state, so there is one picker instead of two.
+- **Permissions offers six toggles, not four.** The drawer's payload builder dropped
+  `projectRead`/`projectWrite`, and because an update merges the patch that erased
+  them on every save; the editor writes all six and the section shows all six.
+- **Triggers and Studio tools are read-only**, and say so. There are no stored
+  trigger or tool fields; the section reports the wiring and the tool set the runner
+  derives from the selected skills' categories, and names email/webhook as absent.
 - **Sort offers only real fields.** "Most tasks" and "Success rate" were run-count
   sorts; a run count is a per-window measurement now, not a stored field.
 - **The status tabs do not merge active and busy**, because "busy" is a stored

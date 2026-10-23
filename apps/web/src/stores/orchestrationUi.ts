@@ -14,6 +14,19 @@
  */
 export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'job' | 'project' | 'integration' | 'quick-create' | null;
 
+/**
+ * Which surface of a drawer is showing.
+ *
+ * Only the Agents panel uses this today: its editor is a tabbed lightbox
+ * (Overview / Configure / Runs), so the opener has to say which tab to land on —
+ * a card click means "look at this agent", the Edit button means "change it".
+ * Other kinds ignore it, and `openDrawer` picks a sensible default.
+ */
+export type DrawerTab = 'overview' | 'configure' | 'runs';
+
+/** The tab a drawer opens on when the caller does not say. */
+export const DEFAULT_DRAWER_TAB: DrawerTab = 'overview';
+
 export interface Toast {
   id: string;
   message: string;
@@ -21,13 +34,20 @@ export interface Toast {
 export interface OrchestrationUiSlice {
   drawerKind: DrawerKind;
   drawerEntityId: string | null;
+  drawerTab: DrawerTab;
   commandOpen: boolean;
   agentChatOpen: boolean;
   selectedAgentChatId: string | null;
   toasts: Toast[];
 
-  openDrawer: (kind: DrawerKind, entityId?: string | null) => void;
+  /**
+   * Open a drawer. `entityId` selects the row to edit (omit it to create one),
+   * and `tab` picks the surface — defaulting to the row's first tab, or the
+   * editor when there is no row yet.
+   */
+  openDrawer: (kind: DrawerKind, entityId?: string | null, tab?: DrawerTab) => void;
   closeDrawer: () => void;
+  setDrawerTab: (tab: DrawerTab) => void;
   setCommandOpen: (open: boolean) => void;
   setAgentChatOpen: (open: boolean) => void;
   setSelectedAgentChatId: (id: string | null) => void;
@@ -46,13 +66,22 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
   return (set: SetState<TStore>): OrchestrationUiSlice => ({
     drawerKind: null,
     drawerEntityId: null,
+    drawerTab: DEFAULT_DRAWER_TAB,
     commandOpen: false,
     agentChatOpen: false,
     selectedAgentChatId: null,
     toasts: [],
 
-    openDrawer: (kind, entityId = null) => set({ drawerKind: kind, drawerEntityId: entityId } as Partial<TStore>),
-    closeDrawer: () => set({ drawerKind: null, drawerEntityId: null } as Partial<TStore>),
+    openDrawer: (kind, entityId = null, tab) =>
+      set({
+        drawerKind: kind,
+        drawerEntityId: entityId,
+        // No row yet means the create form, which is the editor rather than a tab.
+        drawerTab: tab ?? (entityId ? DEFAULT_DRAWER_TAB : 'configure'),
+      } as Partial<TStore>),
+    closeDrawer: () =>
+      set({ drawerKind: null, drawerEntityId: null, drawerTab: DEFAULT_DRAWER_TAB } as Partial<TStore>),
+    setDrawerTab: (drawerTab) => set({ drawerTab } as Partial<TStore>),
     setCommandOpen: (commandOpen) => set({ commandOpen } as Partial<TStore>),
     setAgentChatOpen: (agentChatOpen) => set({ agentChatOpen } as Partial<TStore>),
     setSelectedAgentChatId: (selectedAgentChatId) => set({ selectedAgentChatId } as Partial<TStore>),

@@ -543,6 +543,27 @@ export function duplicateAgentPayload(agent: Agent): Partial<Agent> {
  * never true — nothing cascades. The confirm spells out what stays behind instead, so
  * nobody deletes an agent expecting its schedules to go with it.
  */
+/**
+ * The associations of an agent nothing references.
+ *
+ * Used when the map has no entry yet — the associations hook reads several collections
+ * that may still be loading — so a card (or the editor's footer) renders zeros rather than
+ * crashing. Zeros are the honest reading there too: no lookup has found a reference yet.
+ */
+export const EMPTY_ASSOCIATIONS: AgentAssociations = {
+  cards: 0,
+  cardsDone: 0,
+  schedules: 0,
+  schedulesEnabled: 0,
+  channels: 0,
+  rooms: 0,
+  workflows: 0,
+  projects: 0,
+  skillCategories: [],
+  skills: 0,
+  attachedWorkflows: 0,
+};
+
 export function deleteImpact(agent: Agent, associations: AgentAssociations): string {
   const references: string[] = [];
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;

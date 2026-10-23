@@ -24,6 +24,7 @@ installMemoryStorage();
 const h = vi.hoisted(() => ({
   pushToast: vi.fn(),
   openDrawer: vi.fn(),
+  closeDrawer: vi.fn(),
   setAgentChatOpen: vi.fn(),
   setSelectedAgentChatId: vi.fn(),
   prompt: vi.fn(async () => 'Summarise the inbox'),
@@ -35,6 +36,10 @@ vi.mock('@/stores/orchestrationStore', () => {
   const store = {
     pushToast: h.pushToast,
     openDrawer: h.openDrawer,
+    // The panel reads these two only to close the editor on Escape; the lightbox itself
+    // is not mounted here (the store is stubbed), so a null kind is the honest default.
+    drawerKind: null as string | null,
+    closeDrawer: h.closeDrawer,
     setAgentChatOpen: h.setAgentChatOpen,
     setSelectedAgentChatId: h.setSelectedAgentChatId,
   };
@@ -247,14 +252,38 @@ describe('AgentsPanel', () => {
     expect(screen.getAllByRole('button', { name: 'Scout' }).length).toBeGreaterThan(0);
   });
 
-  it('opens the details drawer with the agent’s recorded runs', async () => {
+  it('opens the editor on Overview when a card is clicked', async () => {
     await renderReady();
 
     fireEvent.click(nameButton('JAYNE'));
 
-    const drawer = await screen.findByLabelText('JAYNE details');
-    expect(drawer.textContent).toContain('Draft the launch note');
-    expect(drawer.textContent).toContain('Runs (7d)');
+    // The panel asks the store to open one agent, on one tab; the lightbox itself (and
+    // the figures it shows) is `AgentLightbox.test.tsx`'s business.
+    expect(h.openDrawer).toHaveBeenCalledWith('agent', 'a1', 'overview');
+  });
+
+  it('opens the editor on Configure from the card’s Edit button', async () => {
+    await renderReady();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+
+    expect(h.openDrawer).toHaveBeenCalledWith('agent', 'a1', 'configure');
+  });
+
+  it('opens a new agent from the header and the add tile', async () => {
+    await renderReady();
+
+    // Both are named "Add new agent" (the header button and the grid's dashed tile), and
+    // both must open the same thing: the editor, on the picker.
+    const addButtons = screen.getAllByRole('button', { name: 'Add new agent' });
+    expect(addButtons.length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(addButtons[0]!);
+    expect(h.openDrawer).toHaveBeenCalledWith('agent');
+
+    h.openDrawer.mockClear();
+    fireEvent.click(addButtons[addButtons.length - 1]!);
+    expect(h.openDrawer).toHaveBeenCalledWith('agent');
   });
 
   it('asks what the agent should do, then records the run', async () => {

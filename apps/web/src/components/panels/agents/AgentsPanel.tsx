@@ -1,16 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
-import type { AgentRun } from '@lofiaistudio/shared';
+import { useMemo, useRef } from 'react';
 import { ErrorState, LoadingState } from '@/components/ui/feedback';
 import { useCollection } from '@/lib/queries/collections';
 import { useAgentListPrefs } from '@/stores/listPrefsStore';
 import { useAgentsStore } from '@/stores/agentsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { agentKpis, filterAgents, runsForAgent, sortAgents, statsForAgents, workingAgents } from './agentHelpers';
+import { agentKpis, EMPTY_ASSOCIATIONS, filterAgents, sortAgents, statsForAgents, workingAgents } from './agentHelpers';
 import { useAgentActions } from './hooks/useAgentActions';
 import { useAgentAssociations } from './hooks/useAgentAssociations';
 import { useAgentHotkeys } from './hooks/useAgentHotkeys';
 import { useAgentRunsWindow } from './hooks/useAgentRunsWindow';
-import { AgentDetailsDrawer } from './parts/AgentDetailsDrawer';
 import { AgentFilterBar } from './parts/AgentFilterBar';
 import { AgentGrid, type RosterItemProps } from './parts/AgentGrid';
 import { AgentKpiRow } from './parts/AgentKpiRow';
@@ -18,7 +16,6 @@ import { AgentList } from './parts/AgentList';
 import { AgentScheduleChart } from './parts/AgentScheduleChart';
 import { AgentsHeader } from './parts/AgentsHeader';
 import { AgentWorkingNow } from './parts/AgentWorkingNow';
-import type { AgentAssociations } from './types';
 
 /**
  * The Agents panel.
@@ -31,6 +28,11 @@ import type { AgentAssociations } from './types';
  * stored facts, the work figures are recorded runs, and anything nobody measured (a
  * duration for a run that reported none, tokens from a runtime that reports none) shows
  * `—` with a caption rather than a zero.
+ *
+ * **The panel owns no editor state.** One agent is open at a time, in the tabbed lightbox
+ * the shared drawer delegates to, and *which* agent and *which* tab live in the
+ * orchestration slice — so a card click, the Edit button, the header button, the hotkey
+ * and the command palette all open the same thing by asking the store for it.
  */
 export function AgentsPanel() {
   const { data: agents = [], isLoading, isError } = useCollection('agents');
@@ -42,6 +44,8 @@ export function AgentsPanel() {
   const associations = useAgentAssociations(agents);
   const actions = useAgentActions();
   const openDrawer = useOrchestrationStore((state) => state.openDrawer);
+  const drawerKind = useOrchestrationStore((state) => state.drawerKind);
+  const closeDrawer = useOrchestrationStore((state) => state.closeDrawer);
   const { toggleStar, isStarred, getTags } = useAgentListPrefs();
 
   const status = useAgentsStore((state) => state.status);
@@ -52,7 +56,6 @@ export function AgentsPanel() {
   const view = useAgentsStore((state) => state.view);
   const clearFilters = useAgentsStore((state) => state.clearFilters);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(
@@ -68,16 +71,14 @@ export function AgentsPanel() {
     [agents, currentRuns, previousRuns, schedules, working.length],
   );
 
-  const selected = useMemo(() => agents.find((agent) => agent.id === selectedId) ?? null, [agents, selectedId]);
-  const selectedRuns = useMemo<AgentRun[]>(
-    () => (selected ? runsForAgent(allRuns, selected.id) : []),
-    [allRuns, selected],
-  );
-
   useAgentHotkeys({
     onFocusSearch: () => searchRef.current?.focus(),
     onNewAgent: () => openDrawer('agent'),
-    onEscape: () => setSelectedId(null),
+    // Radix handles Escape for the lightbox itself; this is the panel's half, so a
+    // keystroke that reaches the page still closes the editor and nothing else.
+    onEscape: () => {
+      if (drawerKind === 'agent') closeDrawer();
+    },
   });
 
   const items = useMemo<RosterItemProps[]>(
@@ -88,10 +89,10 @@ export function AgentsPanel() {
         associations: associations.get(agent.id) ?? EMPTY_ASSOCIATIONS,
         isStarred: isStarred(agent.id),
         onToggleStar: () => toggleStar(agent.id),
-        onOpen: () => setSelectedId(agent.id),
+        onOpen: () => openDrawer('agent', agent.id, 'overview'),
         actions,
       })),
-    [actions, associations, isStarred, stats, toggleStar, visible],
+    [actions, associations, isStarred, openDrawer, stats, toggleStar, visible],
   );
 
   const filtered = status !== 'all' || Boolean(search) || Boolean(project) || starredOnly;
@@ -143,38 +144,6 @@ export function AgentsPanel() {
           )}
         </>
       )}
-
-      {selected && (
-        <AgentDetailsDrawer
-          agent={selected}
-          stats={stats.get(selected.id)}
-          associations={associations.get(selected.id) ?? EMPTY_ASSOCIATIONS}
-          runs={selectedRuns}
-          actions={actions}
-          onClose={() => setSelectedId(null)}
-        />
-      )}
     </div>
   );
 }
-
-/**
- * The associations of an agent nothing references.
- *
- * Used when the map has no entry yet — the associations hook reads several collections
- * that may still be loading — so a card renders zeros rather than crashing. Zeros are
- * the honest reading there too: no lookup has found a reference yet.
- */
-const EMPTY_ASSOCIATIONS: AgentAssociations = {
-  cards: 0,
-  cardsDone: 0,
-  schedules: 0,
-  schedulesEnabled: 0,
-  channels: 0,
-  rooms: 0,
-  workflows: 0,
-  projects: 0,
-  skillCategories: [],
-  skills: 0,
-  attachedWorkflows: 0,
-};

@@ -1,6 +1,5 @@
 import { useCollection } from '@/lib/queries/collections';
 import { createEntity, updateEntity } from '@/lib/queries/collections';
-import { useAllModels } from '@/lib/queries/models';
 import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
@@ -12,15 +11,22 @@ import type {
   TaskSchedule,
   Workflow as WorkflowEntity,
 } from '@lofiaistudio/shared';
-import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
 import { Input, Select, Textarea } from '@/components/ui/input';
+import { AgentLightbox } from '@/components/panels/agents/parts/lightbox/AgentLightbox';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
+/**
+ * What the drawer's own payload builder can be asked for.
+ *
+ * `'agent'` is excluded because the Agents panel owns its editor: this drawer delegates
+ * that kind to `AgentLightbox`, so the builder cannot receive it. See `docs/agents.md`.
+ */
+type DrawerPayloadKind = Exclude<DrawerKind, null | 'quick-create' | 'agent'>;
+
 export function QuickDrawer() {
   const store = useOrchestrationStore();
-  const models = useAllModels();
-  const { drawerKind, drawerEntityId, closeDrawer } = store;
+  const { drawerKind, drawerEntityId, drawerTab, setDrawerTab, closeDrawer } = store;
   const { data: agents = [] } = useCollection('agents');
   const { data: workflows = [] } = useCollection('workflows');
   const { data: skills = [] } = useCollection('skills');
@@ -55,43 +61,32 @@ export function QuickDrawer() {
       : undefined;
   const agent = currentKind === 'agent' ? (entity as Agent | undefined) : undefined;
   const skillEntity = currentKind === 'skill' ? (entity as Skill | undefined) : undefined;
-  const textModelOptions = Array.from(
-    new Map(
-      [
-        { id: JAYNE_AGENT_MODEL, name: JAYNE_AGENT_MODEL, runtime: 'ollama', status: 'available' },
-        ...models.text.map((model) => ({
-          id: model.id,
-          name: model.name || model.id,
-          runtime: model.runtime,
-          status: model.status,
-        })),
-      ].map((model) => [model.id, model]),
-    ).values(),
-  );
-  const audioModelOptions = Array.from(
-    new Map(
-      [
-        { id: 'Qwen3-TTS', name: 'Qwen3-TTS', runtime: 'qwen3-tts', status: 'available', type: 'tts' },
-        { id: 'Qwen3-ASR', name: 'Qwen3-ASR', runtime: 'qwen3-asr', status: 'available', type: 'stt' },
-        ...models.audio.map((model) => ({
-          id: model.id,
-          name: model.name || model.id,
-          runtime: model.runtime,
-          status: model.status,
-          type: 'type' in model ? model.type : 'audio',
-        })),
-      ].map((model) => [model.id, model]),
-    ).values(),
-  );
-  const ttsModelOptions = audioModelOptions.filter((model) => model.type === 'tts' || model.runtime === 'qwen3-tts');
-  const sttModelOptions = audioModelOptions.filter((model) => model.type === 'stt' || model.runtime === 'qwen3-asr');
+
+  /**
+   * The agent kind is the Agents panel's editor, not a quick-create form: it is a tabbed
+   * lightbox with a live preview, a dirty guard and `Ctrl+S`, which is more surface than
+   * a side drawer should carry. Delegating here keeps every existing entry point working —
+   * `openDrawer('agent')`, `openDrawer('agent', id, 'configure')` and the quick-create
+   * type select — without any of them knowing which shell they get.
+   */
+  if (currentKind === 'agent') {
+    return (
+      <AgentLightbox
+        key={drawerEntityId ?? 'new'}
+        agent={agent}
+        tab={drawerTab}
+        onTabChange={setDrawerTab}
+        onClose={closeDrawer}
+      />
+    );
+  }
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const name = String(form.get('name') || 'Untitled');
     const description = String(form.get('description') || '');
-    const kind = currentKind as Exclude<DrawerKind, null | 'quick-create'>;
+    const kind = currentKind as DrawerPayloadKind;
     const collection = collections[kind];
     let payload: unknown;
     try {
@@ -249,192 +244,6 @@ export function QuickDrawer() {
                   </label>
                 </>
               )}
-              {currentKind === 'agent' && (
-                <>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Model</span>
-                    <Select name="model" defaultValue={agent?.model ?? JAYNE_AGENT_MODEL}>
-                      {textModelOptions.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.name} ({model.runtime} - {model.status})
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>System prompt</span>
-                    <Textarea
-                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
-                      name="systemPrompt"
-                      rows={6}
-                      defaultValue={
-                        agent?.systemPrompt ??
-                        (agent?.id === JAYNE_AGENT_ID ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT)
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Project</span>
-                    <Input name="project" defaultValue={agent?.project ?? 'Internal'} />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Status</span>
-                    <Select name="status" defaultValue={agent?.status ?? 'active'}>
-                      <option value="active">Active</option>
-                      <option value="idle">Idle</option>
-                      <option value="busy">Busy</option>
-                      <option value="disabled">Disabled</option>
-                    </Select>
-                  </label>
-                  {/* Agent persona features: TTS, STT, avatar image, greeting */}
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Text to speech model</span>
-                    <Select name="ttsModel" defaultValue={agent?.ttsModel ?? agent?.voiceModel ?? 'Qwen3-TTS'}>
-                      {ttsModelOptions.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.name} ({model.runtime} - {model.status})
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Speech to text model</span>
-                    <Select name="sttModel" defaultValue={agent?.sttModel ?? 'Qwen3-ASR'}>
-                      {sttModelOptions.map((model) => (
-                        <option key={model.id} value={model.id}>
-                          {model.name} ({model.runtime} - {model.status})
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Avatar image URL</span>
-                    <Input
-                      name="avatarImageUrl"
-                      defaultValue={agent?.avatarImageUrl ?? ''}
-                      placeholder="Optional image URL or local asset path"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Greeting</span>
-                    <Textarea
-                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
-                      name="greeting"
-                      rows={3}
-                      defaultValue={agent?.greeting ?? 'Ready when you are.'}
-                    />
-                  </label>
-                  <div className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Skills</span>
-                    <div className="flex flex-col gap-1.5">
-                      {skills.length > 0 ? (
-                        skills.map((skill) => (
-                          <label
-                            className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]"
-                            key={skill.id}
-                          >
-                            <input
-                              type="checkbox"
-                              name="skillIds"
-                              value={skill.id}
-                              defaultChecked={agent?.skillIds.includes(skill.id) ?? false}
-                            />
-                            <span>
-                              <strong>{skill.name}</strong>
-                              <small>{skill.category}</small>
-                            </span>
-                          </label>
-                        ))
-                      ) : (
-                        <div className="rounded-md border border-dashed border-[var(--border-c)] p-3.5 text-center text-[var(--text-3)]">
-                          No skills installed.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Workflows</span>
-                    <div className="flex flex-col gap-1.5">
-                      {workflows.length > 0 ? (
-                        workflows.map((wf) => (
-                          <label
-                            className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]"
-                            key={wf.id}
-                          >
-                            <input
-                              type="checkbox"
-                              name="workflowIds"
-                              value={wf.id}
-                              defaultChecked={agent?.workflowIds?.includes(wf.id) ?? false}
-                            />
-                            <span>
-                              <strong>{wf.name}</strong>
-                              <small>{wf.project}</small>
-                            </span>
-                          </label>
-                        ))
-                      ) : (
-                        <div className="rounded-md border border-dashed border-[var(--border-c)] p-3.5 text-center text-[var(--text-3)]">
-                          No workflows created.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {/* Agent capabilities: skill management tools */}
-                  <div className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Skill Management Capabilities</span>
-                    <div className="mb-2 text-xs text-[var(--text-2)]">
-                      Grant this agent the ability to manage skills during chat interactions.
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]">
-                        <input
-                          type="checkbox"
-                          name="capability.skillRead"
-                          defaultChecked={agent?.capabilities?.skillRead ?? false}
-                        />
-                        <span>
-                          <strong>Read / list skills</strong>
-                          <small>Inspect installed skills and their definitions</small>
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]">
-                        <input
-                          type="checkbox"
-                          name="capability.skillCreate"
-                          defaultChecked={agent?.capabilities?.skillCreate ?? false}
-                        />
-                        <span>
-                          <strong>Create new skills</strong>
-                          <small>Define and install new skills via chat</small>
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]">
-                        <input
-                          type="checkbox"
-                          name="capability.skillUpdate"
-                          defaultChecked={agent?.capabilities?.skillUpdate ?? false}
-                        />
-                        <span>
-                          <strong>Update existing skills</strong>
-                          <small>Modify skill properties via chat</small>
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span>strong]:truncate [&>span>strong]:text-[12.5px] [&>span>small]:shrink-0 [&>span>small]:text-[11px] [&>span>small]:text-[var(--text-2)]">
-                        <input
-                          type="checkbox"
-                          name="capability.skillDelete"
-                          defaultChecked={agent?.capabilities?.skillDelete ?? false}
-                        />
-                        <span>
-                          <strong>Delete skills</strong>
-                          <small>Remove installed skills (requires agent to ask for confirmation)</small>
-                        </span>
-                      </label>
-                    </div>
-                  </div>
-                </>
-              )}
               {currentKind === 'job' && (
                 <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
                   <span>Cron</span>
@@ -554,43 +363,12 @@ export function QuickDrawer() {
 }
 
 function buildDrawerPayload(
-  kind: Exclude<DrawerKind, null | 'quick-create'>,
+  kind: DrawerPayloadKind,
   name: string,
   description: string,
   form: FormData,
   entity?: DrawerEditableEntity,
 ) {
-  if (kind === 'agent') {
-    const existing = entity as Agent | undefined;
-    const ttsModel = String(form.get('ttsModel') || existing?.ttsModel || existing?.voiceModel || 'Qwen3-TTS');
-    return {
-      name,
-      role: description || (existing?.id === JAYNE_AGENT_ID ? 'LoFi AI Studio spokesperson' : 'Local AI worker'),
-      model: String(form.get('model') || JAYNE_AGENT_MODEL),
-      systemPrompt: String(
-        form.get('systemPrompt') || (existing?.id === JAYNE_AGENT_ID ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT),
-      ),
-      status: String(form.get('status') || 'active'),
-      project: String(form.get('project') || 'Internal'),
-      avatar: existing?.avatar ?? name[0]?.toUpperCase() ?? 'A',
-      avatarImageUrl: String(form.get('avatarImageUrl') || ''),
-      colorA: existing?.colorA ?? '#00d4ff',
-      colorB: existing?.colorB ?? '#7c5cff',
-      capabilities: {
-        skillRead: form.get('capability.skillRead') === 'on',
-        skillCreate: form.get('capability.skillCreate') === 'on',
-        skillUpdate: form.get('capability.skillUpdate') === 'on',
-        skillDelete: form.get('capability.skillDelete') === 'on',
-      },
-      skillIds: form.getAll('skillIds').map(String),
-      workflowIds: form.getAll('workflowIds').map(String),
-      ttsModel,
-      sttModel: String(form.get('sttModel') || existing?.sttModel || 'Qwen3-ASR'),
-      voiceModel: ttsModel,
-      greeting: String(form.get('greeting') || existing?.greeting || 'Ready when you are.'),
-      ...(existing ? {} : { runCount: 0 }),
-    };
-  }
   if (kind === 'workflow') {
     return {
       name,

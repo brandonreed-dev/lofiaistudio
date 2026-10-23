@@ -12,9 +12,13 @@ deliberately absent.
 | Panel-local types | `.../agents/types.ts` |
 | Status / sort / template catalogue | `.../agents/agentCatalog.ts` |
 | Pure logic (counts, filters, sort, run stats, associations, KPIs) | `.../agents/agentHelpers.ts` |
+| Editor draft ↔ payload, dirty compare, templates, scroll-spy | `.../agents/agentEditorHelpers.ts` |
 | Runs window (one read, both windows) | `.../agents/hooks/useAgentRunsWindow.ts` |
 | "Wired to" lookups | `.../agents/hooks/useAgentAssociations.ts` |
 | The one write surface | `.../agents/hooks/useAgentActions.ts` |
+| The editor's draft state (save, dirty, discard) | `.../agents/hooks/useAgentEditorDraft.ts` |
+| Editor model options + "Improve with local model" | `.../agents/hooks/useAgentEditor{Models,PromptImprove}.ts` |
+| The editor lightbox (Overview · Configure · Runs) | `.../agents/parts/lightbox/AgentLightbox.tsx` |
 | Keyboard (`/` search, `n` new, Esc) | `.../agents/hooks/useAgentHotkeys.ts` |
 | View state (layout + filters) | `apps/web/src/stores/agentsStore.ts` |
 | Run query | `apps/web/src/lib/queries/agentRuns.ts` |
@@ -162,8 +166,9 @@ cost, so it could only be invented (`docs/dashboard.md` made the same call).
   write), Export JSON (the agent's own record) and Delete — whose confirmation
   spells out that nothing cascades, instead of the mock's claim that "its memory,
   triggers and run history will be removed".
-- **The name is the button** that opens the details drawer; the card itself is not
-  a click target, so no control nests inside another (the Models/Tasks rule).
+- **The name is the button** that opens the editor on Overview; the card itself is
+  not a click target, so no control nests inside another (the Models/Tasks rule).
+  The card's **Edit** button opens the same lightbox on Configure.
 
 ## Working now, and Stop
 
@@ -187,37 +192,77 @@ A run this process is no longer holding is closed at boot as `failed` ("the serv
 restarted while this run was in flight"), so a `running` row cannot sit open for
 ever.
 
-## Editor: the shared drawer, not a panel modal
+## Editor: the panel's own lightbox
 
-Configure goes through the shared quick-create drawer (`openDrawer('agent')`) —
-the affordance every other panel uses for "New …" — rather than the mock's
-1080×760 modal. The drawer already edits name, role, project, status, avatar,
-model, system prompt, greeting, TTS/STT models, `skillIds` and `workflowIds`.
+Configure is the mock's **1080×760 lightbox**, owned by this panel — the one
+redesign that deliberately does *not* go through the shared quick-create drawer.
+The drawer still serves the other five kinds (`openDrawer('workflow'|'skill'|
+'job'|'project'|'integration')`), and `QuickDrawer` delegates the `'agent'` kind to
+`parts/lightbox/AgentLightbox.tsx`, so every existing entry point keeps working
+without knowing which shell it gets.
 
-The panel's own drawer is read-only plus actions: identity, the four measured
-figures, "wired to", the recorded runs, and Chat / Run / Edit / Duplicate /
-Disable / Delete.
+Three tabs, because the mock's three tabs are all real now that runs are recorded:
 
-**"Wired to" is a lookup, not a set of switches.** An agent has no `tools` or
-`triggers` fields, so the panel reads what actually references it: board cards
-assigned to it (`Task.assigneeId`), cron schedules that name it
-(`TaskSchedule.agentId`), channels it may answer on (`Channel.agentIds`), group
-rooms it is in, and the graphs that reference it (`agent.ref` nodes with
-`config.agentId`, in both workflows and projects). The skill categories are its
-real tool set, because the runner builds tools from `agent.skillIds`.
+| Tab | Content |
+| --- | --- |
+| **Overview** | The four measured figures, the 7-day sparkline, the five most recent runs, and Chat / Run a task / Configure |
+| **Configure** | The mock's six sections — Identity · Brain · Voice · Skills & workflows · Permissions · Triggers — with a section nav, a live preview of the draft, and the footer's Duplicate / Delete / Unsaved / Cancel / Save |
+| **Runs** | Every run in the window as a table (status, trigger, duration, when), with Stop on a running one |
 
-The starter personas (Blank, Researcher, Coder, Social manager, Support agent,
-Spokesperson) are a pure catalogue in `agentCatalog.ts`, offered in the **empty
-state** rather than in front of every new agent: picking one creates the agent
-through the same create path the drawer uses, then opens it for editing.
+**The draft is the only writable state.** The shared drawer submitted a `FormData`
+and read it back in a payload builder; the editor keeps the form in
+`useAgentEditorDraft` instead, because the live preview, the `● Unsaved changes`
+marker, `Ctrl+S` and the discard guard all need it in hand. The conversions are pure
+functions in `agentEditorHelpers.ts`, so the payload is unit-tested rather than
+implied by the markup.
+
+**Two fields the drawer got wrong are fixed here:**
+
+- **`projectRead` / `projectWrite` survive a save.** The drawer's payload builder
+  returned four of the six `AgentCapabilities` flags, and an update merges
+  `{ ...existing, ...patch }` — so the patch's `capabilities` object *replaced* the
+  stored one and silently erased an agent's project access the moment anyone edited
+  it. The runner reads those flags (`agentTools/projectTools.ts`), so this was a real
+  loss of function, not a cosmetic one. All six are now written, and the Permissions
+  section offers all six.
+- **`skillIds` is read defensively.** The old form called `agent?.skillIds.includes(…)`,
+  the same unguarded-array shape that crashed the roster; the picker reads `?? []`.
+
+**What stays read-only, and says so.** An agent has no stored trigger or tool
+fields, so **Triggers** reports the real wiring (board cards, schedules, channels,
+group rooms, `agent.ref` references) rather than drawing switches that would write
+nothing, and **Studio tools** shows the categories of the skills the draft selects —
+which is exactly what the runner turns into tools. Email and webhook triggers are
+named as not implemented. **Brain** has no "persistent memory" toggle for the same
+reason: there is no memory field. **Voice** has no preview button, because a sample
+would need an installed TTS runtime.
+
+**"✦ Improve with local model" is real.** It rewrites the system prompt through
+`completeText` against the shared text model (`modelStore.selectedModel.text` +
+`chatStore.parameters`), the same request the Image panel's Enhance uses, and the
+button is disabled with a reason when no text model is selected.
+
+**The starter personas live in the lightbox's picker.** Picking one fills the draft
+and drops into Configure — a template is a starting point, not a committed record —
+so a new agent is no longer created before you have seen it. The roster's empty state
+points at the same picker rather than keeping a second copy of the six cards.
+
+**One tab, one agent.** Which agent and which tab are open live in the orchestration
+slice (`drawerKind` / `drawerEntityId` / `drawerTab`), so a card click
+(`openDrawer('agent', id, 'overview')`), the Edit button
+(`openDrawer('agent', id, 'configure')`), the header's *Add new agent*
+(`openDrawer('agent')` → the picker) and the command palette all open the same
+surface. The panel itself holds no editor state.
 
 ## Keyboard
 
 | Key | Action |
 | --- | --- |
 | `/` | focus the roster search |
-| `n` | open the create drawer |
-| `Esc` | close the details drawer |
+| `n` | open the create lightbox (on the template picker) |
+| `Ctrl/Cmd+S` | save the open editor (works while typing in the form) |
+| `Esc` | close the editor — asking before it discards unsaved edits |
+
 
 ## API
 
@@ -258,8 +303,8 @@ make is *stopping* one, which is why cancel lives on the runs route.
 - **Agent memory.** There is no field to store it in, so the mock's memory chip is
   absent rather than decorative.
 - **Email and webhook triggers.** Channels are the inbound path; nothing routes
-  mail or a webhook to an agent.
-- **A panel-local editor modal.** See *Editor* above.
+  mail or a webhook to an agent, so the Triggers section names them rather than
+  offering a switch.
 - **Cancelling work the server is not holding.** Cancel targets a run in this
   process; an orphaned row is closed as failed by the boot sweep instead.
 
@@ -269,7 +314,9 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | --- | --- |
 | Counts, filters, sort, run stats, working rows, formatting | `apps/web/src/components/panels/agents/agentHelpers.test.ts` |
 | Associations, scheduled days, KPIs, duplicate/delete payloads | `.../agents/agentAssociations.test.ts` |
-| Panel wiring: KPIs, roster, filters, drawer, run, stop, layout, axe | `.../agents/AgentsPanel.test.tsx` |
+| Panel wiring: KPIs, roster, filters, opening the editor, run, stop, layout, axe | `.../agents/AgentsPanel.test.tsx` |
+| The editor: draft, payload, dirty compare, templates, scroll-spy | `.../agents/agentEditorHelpers.test.ts` |
+| The lightbox: three tabs, live preview, `Ctrl+S`, discard guard, create, axe | `.../agents/parts/lightbox/AgentLightbox.test.tsx` |
 | Recorder: start/finish/fail/cancel, coverage, progress, orphan sweep | `apps/server/src/services/agents/agentRunRecorder.test.ts` |
 | Retention split, prune, boot/day timer | `apps/server/src/services/agents/agentRunRetention.test.ts` |
 | Route filters, cancel semantics | `apps/server/src/routes/api/agentRuns.test.ts` |

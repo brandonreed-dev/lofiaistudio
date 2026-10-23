@@ -7,7 +7,6 @@ import { useCancelAgentRun } from '@/lib/queries/agentRuns';
 import { runAgentTask } from '@/lib/services/agentService';
 import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { colorPairFor, type AgentTemplate } from '../agentCatalog';
 import { duplicateAgentPayload } from '../agentHelpers';
 
 /**
@@ -25,12 +24,15 @@ export interface AgentActions {
   duplicate: (agent: Agent) => Promise<void>;
   setStatus: (agent: Agent, status: AgentStatus) => Promise<void>;
   remove: (agent: Agent, impact: string) => Promise<void>;
-  /** Open the agent chat (the Chat panel's agent mode) for this agent. */
+  /** Chat with the agent (the Chat panel's agent mode). */
   chat: (agent: Agent) => void;
-  /** Edit in the shared quick-create drawer. */
+  /**
+   * Open the agent editor: `agent` to change an existing one, nothing to create one.
+   *
+   * Lands on **Configure**, because that is what "Edit" means — the card's own click opens
+   * the same lightbox on Overview.
+   */
   edit: (agent?: Agent) => void;
-  /** Create an agent from a starter persona and open it for editing. */
-  createFromTemplate: (template: AgentTemplate, index: number) => Promise<void>;
   /** True while an action is in flight, so buttons can be disabled. */
   busy: boolean;
 }
@@ -138,46 +140,10 @@ export function useAgentActions(): AgentActions {
 
   const edit = useCallback(
     (agent?: Agent) => {
-      openDrawer('agent', agent?.id ?? null);
+      openDrawer('agent', agent?.id ?? null, 'configure');
     },
     [openDrawer],
   );
 
-  const createFromTemplate = useCallback(
-    async (template: AgentTemplate, index: number) => {
-      const [colorA, colorB] = colorPairFor(index);
-      try {
-        const created = await createEntity('agents', {
-          name: template.name === 'Blank' ? 'New agent' : template.name,
-          role: template.role,
-          model: '',
-          systemPrompt: template.systemPrompt,
-          status: 'idle',
-          project: 'Internal',
-          avatar: (template.name[0] ?? 'A').toUpperCase(),
-          colorA,
-          colorB,
-          skillIds: [],
-          workflowIds: [],
-          runCount: 0,
-          capabilities: {
-            skillRead: false,
-            skillCreate: false,
-            skillUpdate: false,
-            skillDelete: false,
-            projectRead: false,
-            projectWrite: false,
-          },
-          greeting: 'Hello! How can I help?',
-        });
-        // Open it straight away: a template is a starting point, not a finished agent.
-        openDrawer('agent', created.id);
-      } catch (error) {
-        pushToast(error instanceof Error ? error.message : 'Could not create the agent');
-      }
-    },
-    [openDrawer, pushToast],
-  );
-
-  return { run, cancel, duplicate, setStatus, remove, chat, edit, createFromTemplate, busy };
+  return { run, cancel, duplicate, setStatus, remove, chat, edit, busy };
 }

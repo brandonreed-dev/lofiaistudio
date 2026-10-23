@@ -11,8 +11,25 @@ Object.assign(navigator, {
 });
 
 const closeDrawer = vi.fn();
+const setDrawerTab = vi.fn();
 const mockOrchestration = vi.fn();
 const mockModelStore = vi.fn();
+
+/**
+ * The agent editor is a whole panel surface (its own queries, its own dialogs), so this
+ * file asserts the *delegation contract* — that the drawer hands the agent kind over with
+ * the right agent and tab — and leaves the lightbox's own behaviour to
+ * `AgentLightbox.test.tsx`. Everything else here is about the side drawer, which still
+ * serves the other five kinds.
+ */
+const lightbox = vi.hoisted(() => ({ render: vi.fn() }));
+
+vi.mock('@/components/panels/agents/parts/lightbox/AgentLightbox', () => ({
+  AgentLightbox: (props: Record<string, unknown>) => {
+    lightbox.render(props);
+    return <div data-testid="agent-lightbox" />;
+  },
+}));
 
 const collectionsActions = vi.hoisted(() => ({
   createEntity: vi.fn(async (c: string, p: unknown) => ({ id: 'e1', ...(p as object) })),
@@ -43,11 +60,15 @@ vi.mock('@/stores', () => ({
   useModelStore: (selector?: (state: unknown) => unknown) => mockModelStore(selector),
 }));
 
-function orchestrationState(drawerKind: string | null) {
+function orchestrationState(drawerKind: string | null, drawerEntityId: string | null = null) {
   return {
     drawerKind,
-    drawerEntityId: null,
+    drawerEntityId,
+    drawerTab: 'configure',
+    setDrawerTab,
     closeDrawer,
+    pushToast: vi.fn(),
+    openDrawer: vi.fn(),
     createEntity: vi.fn(),
     updateEntity: vi.fn(),
     loadCollection: vi.fn(),
@@ -64,23 +85,52 @@ function modelState() {
   return {};
 }
 
+function useKind(drawerKind: string | null, drawerEntityId: string | null = null) {
+  mockOrchestration.mockImplementation((selector?: (s: unknown) => unknown) => {
+    const state = orchestrationState(drawerKind, drawerEntityId);
+    return selector ? selector(state) : state;
+  });
+}
+
 describe('QuickDrawer', () => {
   beforeEach(() => {
     closeDrawer.mockClear();
-    mockOrchestration.mockImplementation((selector?: (s: unknown) => unknown) => {
-      const state = orchestrationState('quick-create');
-      return selector ? selector(state) : state;
-    });
+    setDrawerTab.mockClear();
+    lightbox.render.mockClear();
+    useKind('workflow');
     mockModelStore.mockImplementation((selector?: (s: unknown) => unknown) => {
       const state = modelState();
       return selector ? selector(state) : state;
     });
   });
 
-  it('renders the quick-create drawer when drawerKind is quick-create', () => {
+  it('renders its own form for a kind it still owns', () => {
     render(<QuickDrawer />);
 
-    expect(screen.getByText('Quick Create')).toBeDefined();
+    expect(screen.getByText('Workflow')).toBeDefined();
+    expect(screen.getByText('Project')).toBeDefined();
+  });
+
+  it('delegates the agent kind to the panel lightbox', () => {
+    useKind('agent');
+    render(<QuickDrawer />);
+
+    expect(screen.getByTestId('agent-lightbox')).toBeDefined();
+    const props = lightbox.render.mock.calls[0]![0] as { tab: string; agent: unknown; onClose: () => void };
+    expect(props.tab).toBe('configure');
+    expect(props.agent).toBeUndefined();
+    // The lightbox closes the drawer through the store, so the drawer hands it that call.
+    props.onClose();
+    expect(closeDrawer).toHaveBeenCalled();
+  });
+
+  it('passes the tab the store asked for, so Edit and a card click differ', () => {
+    useKind('agent', 'a1');
+    render(<QuickDrawer />);
+
+    const props = lightbox.render.mock.calls[0]![0] as { tab: string; onTabChange: unknown };
+    expect(props.tab).toBe('configure');
+    expect(props.onTabChange).toBe(setDrawerTab);
   });
 
   it('calls closeDrawer when the overlay is clicked', async () => {
@@ -109,10 +159,7 @@ describe('QuickDrawer', () => {
   });
 
   it('renders nothing when the drawer is closed', () => {
-    mockOrchestration.mockImplementation((selector?: (s: unknown) => unknown) => {
-      const state = orchestrationState(null);
-      return selector ? selector(state) : state;
-    });
+    useKind(null);
     const { container } = render(<QuickDrawer />);
 
     expect(container.innerHTML).toBe('');

@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { createOrchestrationUiSlice, type DrawerKind, type OrchestrationUiSlice, type Toast } from './orchestrationUi';
+import {
+  createOrchestrationUiSlice,
+  type DrawerKind,
+  type DrawerTab,
+  type OrchestrationUiSlice,
+  type Toast,
+} from './orchestrationUi';
 
 /**
  * UI-only orchestration state: drawers, command palette, agent chat and toasts.
@@ -10,7 +16,7 @@ import { createOrchestrationUiSlice, type DrawerKind, type OrchestrationUiSlice,
  */
 
 // Re-exported for backward compatibility with existing `@/stores/orchestrationStore` imports.
-export type { DrawerKind, Toast };
+export type { DrawerKind, DrawerTab, Toast };
 
 type OrchestrationState = OrchestrationUiSlice;
 

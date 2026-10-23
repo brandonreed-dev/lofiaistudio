@@ -230,12 +230,12 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] layout/CheckMark.tsx
 - [ ] layout/CommandPalette.tsx
 - [ ] layout/Layout.tsx
-- [ ] layout/QuickDrawer.tsx
+- [x] layout/QuickDrawer.tsx — the `agent` kind is delegated to the Agents panel's lightbox; the drawer owns the other five
 - [ ] layout/ResourceRow.tsx
 - [ ] layout/constants.ts
 - [ ] layout/navigation.ts
 - [ ] layout/Layout.test.tsx
-- [ ] layout/QuickDrawer.test.tsx
+- [x] layout/QuickDrawer.test.tsx — asserts the delegation contract, and the side drawer for a non-agent kind
 - [ ] layout/navigation.test.ts
 
 ### apps/web/src/components/panels (shared primitives)
@@ -1238,11 +1238,15 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 
 ### agents/AgentsPanel.tsx
 - **Resolved** by the redesign: the panel is now `AgentsPanel.tsx` + `types.ts` +
-  `agentCatalog.ts` + `agentHelpers.ts` + `hooks/` + `parts/`, the deprecated
-  `useStarredIds`/`useItemTags` are gone (it uses `useAgentListPrefs`, the store
-  slices), the tag input lives inside the card that owns it, and the Ctrl+Enter
-  shortcut — which silently flipped an agent's status — is replaced by `/`, `n`
-  and `Esc`. The figures it displays are now measured: see `docs/agents.md`.
+  `agentCatalog.ts` + `agentHelpers.ts` + `agentEditorHelpers.ts` + `hooks/` + `parts/`,
+  the deprecated `useStarredIds`/`useItemTags` are gone (it uses `useAgentListPrefs`, the
+  store slices), the tag input lives inside the card that owns it, and the Ctrl+Enter
+  shortcut — which silently flipped an agent's status — is replaced by `/`, `n` and
+  `Esc`. The figures it displays are now measured: see `docs/agents.md`.
+- **Resolved again** by the editor redesign: the read-only `AgentDetailsDrawer` is gone,
+  its content is the lightbox's Overview and Runs tabs (`parts/lightbox/`), and the root
+  holds no editor state at all — which agent and which tab are open live in the
+  orchestration slice (`drawerKind` / `drawerEntityId` / `drawerTab`).
 
 ### auth/AuthPage.tsx
 - **Quality**: `interface AuthFormProps` is declared **inside** `AuthPage` after its `return` (80-95) — confusing placement (works, but should be module-level). `renderForm` is a module-level function (not a component — returns JSX but is called as a function). Clean auth flow otherwise.
