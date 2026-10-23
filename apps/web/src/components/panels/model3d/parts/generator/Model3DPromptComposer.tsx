@@ -37,11 +37,7 @@ export function Model3DPromptComposer({ onGenerate, promptRef }: Model3DPromptCo
   const [showNegative, setShowNegative] = useState(false);
 
   return (
-    <div
-      className="mx-auto w-full max-w-[900px]"
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={handleReferenceImageDrop}
-    >
+    <div className="mx-auto w-full" onDragOver={(event) => event.preventDefault()} onDrop={handleReferenceImageDrop}>
       <div className="rounded-2xl border border-[var(--border-c)] bg-[var(--bg-1)] p-2.5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[var(--accent)]">
         <Textarea
           ref={promptRef}

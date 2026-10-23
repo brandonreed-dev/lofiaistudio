@@ -46,7 +46,7 @@ export function TextParamsPanel() {
   const ttsModels = audioModels.filter((m) => m.type === 'tts');
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit max-h-[calc(100vh-200px)] overflow-y-auto">
+    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit overflow-y-auto">
       <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
       </div>

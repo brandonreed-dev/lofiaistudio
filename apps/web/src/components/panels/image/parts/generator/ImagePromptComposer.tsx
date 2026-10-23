@@ -55,7 +55,7 @@ export function ImagePromptComposer({ onGenerate, promptRef }: ImagePromptCompos
 
   return (
     <div
-      className="mx-auto w-full max-w-[900px] rounded-2xl border border-[var(--border-c)] bg-[var(--bg-1)] p-2.5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[var(--accent)]"
+      className="mx-auto w-full rounded-2xl border border-[var(--border-c)] bg-[var(--bg-1)] p-2.5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-colors focus-within:border-[var(--accent)]"
       onDragOver={(event) => event.preventDefault()}
       onDrop={handleReferenceImageDrop}
     >
@@ -153,19 +153,6 @@ export function ImagePromptComposer({ onGenerate, promptRef }: ImagePromptCompos
           <Sparkles size={12} />
           {enhancing ? 'Thinking…' : 'Enhance'}
         </button>
-
-        <span className="flex-1" />
-
-        <button
-          type="button"
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={!prompt.trim() || isGenerating || !selectedModelId}
-          onClick={onGenerate}
-        >
-          <Sparkles size={14} />
-          {isGenerating ? 'Generating…' : 'Generate'}
-          <span className="text-[11px] opacity-70">Ctrl+↵</span>
-        </button>
       </div>
 
       <div className="mt-1.5 flex flex-wrap gap-1.5 px-0.5">
@@ -180,6 +167,19 @@ export function ImagePromptComposer({ onGenerate, promptRef }: ImagePromptCompos
             + {style}
           </button>
         ))}
+
+        <span className="flex-1" />
+
+        <button
+          type="button"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!prompt.trim() || isGenerating || !selectedModelId}
+          onClick={onGenerate}
+        >
+          <Sparkles size={14} />
+          {isGenerating ? 'Generating…' : 'Generate'}
+          <span className="text-[11px] opacity-70">Ctrl+↵</span>
+        </button>
       </div>
     </div>
   );

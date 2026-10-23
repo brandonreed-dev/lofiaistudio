@@ -58,9 +58,7 @@ export function IntegrationListRow({
       <div className="shrink-0">
         <IntegrationRowStatus row={row} />
       </div>
-      <div className="hidden min-w-0 flex-[1.5] truncate font-mono text-xs text-[var(--text-2)] xl:block">
-        {row.detail}
-      </div>
+      <div className="hidden min-w-0 truncate font-mono text-xs text-[var(--text-2)] xl:block">{row.detail}</div>
       <div className="shrink-0">
         {row.capabilities.toggle && row.toggle ? (
           <Switch
