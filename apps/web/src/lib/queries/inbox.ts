@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { InboxSummary } from '@lofiaistudio/shared';
+import type { EmailAccountConfig, InboxSummary } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -14,6 +14,16 @@ import { api } from '@/lib/api';
  */
 export const inboxKeys = {
   summary: ['inbox-summary'] as const,
+  /**
+   * The connected email accounts (`GET /api/inbox/accounts`).
+   *
+   * Read by the Integrations panel's "Inbox & Email" rows and by the Calendar
+   * panel's rail. `inboxStore` keeps its own copy for the Inbox panel, so the
+   * two writes that change the list (`saveEmailAccount`, `deleteEmailAccount`)
+   * invalidate this key — otherwise a mailbox added in Inbox would not appear in
+   * Integrations until a reload.
+   */
+  accounts: ['inbox-accounts'] as const,
 };
 
 export function useInboxSummary() {
@@ -23,5 +33,19 @@ export function useInboxSummary() {
     // The shell's badge is always mounted, so this is what notices new mail
     // (the server syncs on its own schedule even when the Inbox is closed).
     refetchInterval: 30_000,
+  });
+}
+
+/**
+ * Every connected email account.
+ *
+ * The row carries connection detail (IMAP/SMTP hosts, sync interval) as well as
+ * credentials. The Integrations panel renders only the non-secret fields — see
+ * `integrationHelpers.ts` — and never echoes a password back to the server.
+ */
+export function useEmailAccounts() {
+  return useQuery({
+    queryKey: inboxKeys.accounts,
+    queryFn: () => api<EmailAccountConfig[]>('/api/inbox/accounts'),
   });
 }

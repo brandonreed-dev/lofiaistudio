@@ -190,8 +190,11 @@ real correctness/security/data issues; the rest are style/consistency.
   `shared/ModelSelector.tsx`, and `integrations/CloudProvidersPanel.tsx` touch Tailwind.
   Step 11 (Tailwind) is effectively a full-UI restyle. *(scope)*
 
-- **MEDIUM — raw `fetch()` in a component.** `integrations/CloudProvidersPanel.tsx`
-  (24/46/71/89) bypasses `api()`/a service — violates the documented I/O convention.
+- **MEDIUM — raw `fetch()` in a component.** ~~`integrations/CloudProvidersPanel.tsx`
+  (24/46/71/89) bypasses `api()`/a service — violates the documented I/O convention.~~
+  **Resolved.** The panel (now `integrations/IntegrationsPanel.tsx`) reads through
+  query hooks and writes through `api()` / the channel service; the finding was already
+  stale when the rewrite landed. See `docs/integrations.md`.
 
 - **LOW — `formatBytes`/relative-time/blob-download duplicated** — byte formatter ×4,
   relative-time ×2 (`lib/format.formatTime` vs `ui/feedback.relativeTime`), blob-download

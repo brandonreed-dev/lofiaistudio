@@ -436,7 +436,8 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/inbox/inboxHelpers.test.ts
 
 ### apps/web/src/components/panels/integrations
-- [ ] panels/integrations/CloudProvidersPanel.tsx
+- [x] panels/integrations/IntegrationsPanel.tsx — rewritten as a directory over six
+  sources; folder split per the pattern; tests added. See `docs/integrations.md`.
 
 ### apps/web/src/components/panels/license
 - [ ] panels/license/LicensePanel.tsx
@@ -1258,9 +1259,18 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 ### dashboard/DashboardPanel.tsx
 - **Quality**: **hardcoded `"Brandon"`** in the greeting (75) — user-specific hardcode to remove. Otherwise clean; uses `relativeTime`, `StatCard`/`QuickBtn`/`HealthRow` local helpers.
 
-### integrations/CloudProvidersPanel.tsx
-- **Quality**: uses **raw `fetch()`** (24, 46, 71, 89) instead of `api()`/a service — violates the "no fetch in components" convention. Key show/hide + masked keys. Should be a `cloudProviderService.ts`.
-- **Preserve**: masked-key display.
+### integrations/IntegrationsPanel.tsx (was CloudProvidersPanel.tsx)
+- **Quality**: rewritten. It was a cloud-API-key list wearing the Integrations name:
+  it read one endpoint, hid the five other sources the app already had, and had no
+  tests. It is now a folder (`types` / `integrationCatalog` / `integrationHelpers` /
+  `integrationEditorHelpers` / `hooks/` / `parts/`) following the panel pattern, and the
+  three pure modules are unit-tested. `api()` was already in use by then, so the old
+  "raw `fetch()`" finding no longer applied; the stale entries below are corrected.
+- **Preserve**: masked-key display — kept, and extended: no credential value is
+  rendered anywhere, and "Copy config JSON" strips them.
+- **Found on the way**: the panel was also embedded whole inside the Settings card
+  (a whole page inside another panel's card); Settings now renders
+  `parts/CloudProvidersSection.tsx`.
 
 ### license/LicensePanel.tsx
 - **Quality**: static content, inline SVGs. Fine.
@@ -1568,8 +1578,9 @@ mirroring the source. No new patterns beyond those already noted.
    `shared/ExecutionModeToggle.tsx`, `shared/ModelSelector.tsx`, and
    `CloudProvidersPanel` touch Tailwind. This is a much larger Tailwind migration than
    the earlier spot-check implied.
-2. **Raw `fetch()` in components** — `integrations/CloudProvidersPanel.tsx` (24/46/71/89)
-   violates the service convention.
+2. **Raw `fetch()` in components** — resolved for
+   `integrations/CloudProvidersPanel.tsx` (now `IntegrationsPanel`, using `api()` and
+   query hooks; the finding was already stale when the rewrite landed).
 3. **`formatBytes`/relative-time/blob-download duplication** — byte formatter ×4
    (`ui/feedback`, `ModelsPanel`, `StoragePanel`, `ui/feedback`'s `formatBytes`),
    relative-time ×2 (`lib/format.formatTime` vs `ui/feedback.relativeTime`), blob

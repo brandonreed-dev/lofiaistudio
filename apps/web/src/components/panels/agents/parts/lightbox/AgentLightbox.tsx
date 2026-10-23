@@ -234,7 +234,7 @@ export function AgentLightbox({
   );
 }
 
-const TAB_LABELS: Record<DrawerTab, string> = {
+const TAB_LABELS: Partial<Record<DrawerTab, string>> = {
   overview: 'Overview',
   configure: 'Configure',
   runs: 'Runs',

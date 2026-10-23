@@ -13,6 +13,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { AgentLightbox } from '@/components/panels/agents/parts/lightbox/AgentLightbox';
+import { IntegrationLightbox } from '@/components/panels/integrations/parts/lightbox/IntegrationLightbox';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
@@ -22,7 +23,7 @@ type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Proj
  * `'agent'` is excluded because the Agents panel owns its editor: this drawer delegates
  * that kind to `AgentLightbox`, so the builder cannot receive it. See `docs/agents.md`.
  */
-type DrawerPayloadKind = Exclude<DrawerKind, null | 'quick-create' | 'agent'>;
+type DrawerPayloadKind = Exclude<DrawerKind, null | 'quick-create' | 'agent' | 'integration'>;
 
 export function QuickDrawer() {
   const store = useOrchestrationStore();
@@ -74,6 +75,26 @@ export function QuickDrawer() {
       <AgentLightbox
         key={drawerEntityId ?? 'new'}
         agent={agent}
+        tab={drawerTab}
+        onTabChange={setDrawerTab}
+        onClose={closeDrawer}
+      />
+    );
+  }
+
+  /**
+   * The integration kind is the Integrations panel's editor for the same reason: it
+   * is a tabbed lightbox over six sources, and its `drawerEntityId` is an
+   * *integration row id* (`'cloud:openai'`, `'channel:abc'`) rather than a collection
+   * id. Delegating keeps every existing entry point working — the Tasks board's
+   * "Connect", the command palette and the quick-create type select — without any of
+   * them knowing which shell they get. See `docs/integrations.md`.
+   */
+  if (currentKind === 'integration') {
+    return (
+      <IntegrationLightbox
+        key={drawerEntityId ?? 'picker'}
+        rowId={drawerEntityId}
         tab={drawerTab}
         onTabChange={setDrawerTab}
         onClose={closeDrawer}
@@ -268,77 +289,8 @@ export function QuickDrawer() {
                   </label>
                 </>
               )}
-              {currentKind === 'integration' && (
-                <>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Category</span>
-                    <Select
-                      name="category"
-                      defaultValue={(entity as { category?: string } | null)?.category ?? 'analytics'}
-                    >
-                      <option value="analytics">Analytics</option>
-                      <option value="feature-flags">Feature Flags</option>
-                      <option value="monitoring">Monitoring</option>
-                      <option value="storage">Storage</option>
-                      <option value="other">Other</option>
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Status</span>
-                    <Select
-                      name="status"
-                      defaultValue={(entity as { status?: string } | null)?.status ?? 'needs_config'}
-                    >
-                      <option value="connected">Connected</option>
-                      <option value="disconnected">Disconnected</option>
-                      <option value="needs_config">Needs Configuration</option>
-                    </Select>
-                  </label>
-                  {(() => {
-                    const integrationEntity = entity as {
-                      environment?: string;
-                      clientSideID?: string;
-                      config?: Record<string, unknown>;
-                    } | null;
-                    const isLaunchDarkly =
-                      (entity as { name?: string } | null)?.name?.toLowerCase().includes('launchdarkly') ?? false;
-                    return (
-                      <>
-                        <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                          <span>Environment</span>
-                          <Input
-                            name="environment"
-                            placeholder="e.g., production, staging, development"
-                            defaultValue={integrationEntity?.environment ?? ''}
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                          <span>Client-Side ID</span>
-                          <Input
-                            name="clientSideID"
-                            placeholder="LaunchDarkly client-side ID"
-                            defaultValue={integrationEntity?.clientSideID ?? ''}
-                          />
-                        </label>
-                        {isLaunchDarkly && (
-                          <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                            <span>Config (JSON)</span>
-                            <Textarea
-                              className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
-                              name="config"
-                              rows={4}
-                              defaultValue={
-                                integrationEntity?.config ? JSON.stringify(integrationEntity.config, null, 2) : ''
-                              }
-                              placeholder='{"customField": "value"}'
-                            />
-                          </label>
-                        )}
-                      </>
-                    );
-                  })()}
-                </>
-              )}
+              {/* The `integration` kind is delegated to `IntegrationLightbox` above, so
+                  this form never receives it. */}
               <div className="mt-auto flex items-center justify-between gap-2.5 border-t border-[var(--border-c)] px-4 py-3.5">
                 <button
                   type="button"
@@ -432,28 +384,6 @@ function buildDrawerPayload(
       nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     };
   if (kind === 'project') return { name, description, status: 'active' };
-  if (kind === 'integration') {
-    const parseOptionalObject = (raw: string): Record<string, unknown> | undefined => {
-      const t = raw.trim();
-      if (!t) return undefined;
-      return JSON.parse(t) as Record<string, unknown>;
-    };
-    let config: Record<string, unknown> | undefined;
-    try {
-      config = parseOptionalObject(String(form.get('config') ?? ''));
-    } catch {
-      throw new SyntaxError('Invalid JSON in config field');
-    }
-    return {
-      name,
-      category: String(form.get('category') ?? 'analytics'),
-      description,
-      status: String(form.get('status') ?? 'needs_config') as 'connected' | 'disconnected' | 'needs_config',
-      environment: String(form.get('environment') ?? '').trim() || undefined,
-      clientSideID: String(form.get('clientSideID') ?? '').trim() || undefined,
-      config,
-    };
-  }
   return { name, category: 'Custom', status: 'needs_config' };
 }
 

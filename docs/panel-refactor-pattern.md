@@ -6,9 +6,9 @@ convention list and `refactor/07-refactor-plan.md` tracks the migration.
 
 Applied across the panel set: Audio, Text, Image, Video, Model3D, Code, Inbox, the
 entity-list panels (Agents, Skills, Users, Projects, Tasks, Models, Storage,
-Activity, Settings, Workflows) and the app shell (Layout, CommandPalette,
-QuickDrawer — which still owns the drawer for five kinds and now delegates `agent`
-to the panel's lightbox).
+Activity, Settings, Workflows, Integrations) and the app shell (Layout, CommandPalette,
+QuickDrawer — which still owns the drawer for four kinds and delegates `agent` and
+`integration` to the panels' own editors).
 
 ## The problem this solves
 
@@ -1436,4 +1436,113 @@ support, or because the markup would not be accessible:
 - **`Stop` aborts.** The run holds an `AbortController`, the cancel route aborts
   it, and the Ollama adapter now attaches the signal to `fetch` — the interface
   had declared one for a while but nothing consumed it.
+
+
+## Worked example: the Integrations panel
+
+The Integrations panel was redesigned into the directory layout from
+`docs/lofi_ai_studio_integrations_redesign.html`. It is the first redesign that is
+**not** about one collection: the mock draws twenty-eight "integrations", and the app
+already had them — spread across six sources. `docs/integrations.md` holds the domain
+detail; this is the pattern applied.
+
+```
+panels/integrations/
+  IntegrationsPanel.tsx        # thin root: header, figures, pills, filter bar, grid|list
+  types.ts                     # IntegrationKind/Status/Row/Capabilities/Draft, view mode
+  integrationCatalog.ts        # pure: kind → label/colour/icon + the CAPABILITY table
+  integrationHelpers.ts        # pure: six reads → rows, status, stats, filter, sort
+  integrationEditorHelpers.ts  # pure: draft ↔ record, patch, dirty, problem, copy payload
+  hooks/
+    useIntegrationSources.ts   # the six reads, merged (one place)
+    useIntegrationActions.ts   # row actions only: validate/reconnect/sync/test/toggle/remove
+    useIntegrationDraft.ts     # the editor's ONE writable state
+    useIntegrationsHotkeys.ts  # / search · Esc
+  parts/
+    IntegrationsHeader · IntegrationKpiRow · IntegrationCategoryPills · IntegrationFilterBar
+    IntegrationGrid · IntegrationCard · IntegrationList · IntegrationListRow · IntegrationMenu
+    CloudProvidersSection.tsx  # what the Settings page embeds
+    shared/IntegrationBadges.tsx
+    lightbox/                  # the editor: IntegrationLightbox · IntegrationSourcePicker ·
+                               #   IntegrationCredentialsTab · IntegrationSyncTab · IntegrationPreviewRail
+```
+
+Five decisions worth remembering:
+
+- **The panel is a directory, not a list.** Six sources with six state shapes become one
+  `IntegrationRow[]` (`buildIntegrationDirectory`), and every figure and filter derives
+  from those rows — so the pills' counts, the "needs attention" card and the list cannot
+  disagree. The raw record behind each row is kept beside it (`records[rowId]`), so the
+  editor builds a draft without re-fetching anything.
+- **`KIND_CAPABILITIES` is the honesty rule.** One table says what each kind can do
+  (primary action, editable?, which tabs, switch?, remove?), and the rows *narrow* it:
+  a cloud provider with no key drops its Validate (`withoutPrimary`), a built-in
+  calendar drops Sync. The card, the ⋯ menu and the editor all read that one table, so
+  a control that cannot act is never rendered.
+- **One write surface per kind of write.** `useIntegrationActions` owns the *row*
+  actions (validate, reconnect, sync, test, discover, toggle, remove) and
+  `useIntegrationDraft` owns the *form* write — the split is deliberate, because the
+  draft needs the dirty marker, the problem message and `Ctrl+S` in hand while the row
+  actions need only a toast. Both are called once at the root (and once by the
+  lightbox, which is self-contained for `QuickDrawer`).
+- **The editor is the mock's lightbox, store-routed.** `openDrawer('integration',
+  rowId, tab)`, with `QuickDrawer` delegating the kind exactly as it delegates
+  `'agent'` — the second kind to do so. `drawerEntityId` is a *row* id
+  (`'cloud:openai'`), which is why the drawer's delegation test pins that shape.
+  `DrawerTab` gained `'credentials' | 'sync'` for it.
+- **The panel does not invent data.** No request counts, no vault score, no health
+  percentage, no per-row ping latency, no "38 ms", no tracker list that does not exist,
+  and no switch where no stored flag does. Each is listed in `docs/integrations.md`
+  with the reason.
+
+
+### Verification pass: the Integrations redesign
+
+Checked against the mock element by element. It matches, with these deliberate
+deviations — each because the mock asserts something the data does not support, or
+because the markup would not be accessible:
+
+- **No theme button.** The shell already owns theming (`Layout`, `useAppStore().theme`).
+- **"Monthly requests 142.5k" is dropped.** Nothing measures per-integration traffic;
+  `usageEvents` measures *generation* requests and belongs to the Dashboard. The card
+  is replaced by **Cloud keys stored** (`N / 9`), which is real.
+- **"System health & sync: 100% healthy" is a count, not a percentage**, with the
+  failing kinds named in the caption.
+- **"Vault security: AES-256" becomes a caption on the key count.** The encryption is
+  real (AES-256-GCM via `KeyProvider`); a "security score" is not a measurement.
+- **No switch on cloud providers, runtimes, accounts or calendars** — none of them has
+  a stored on/off flag. Only channels (`enabled`) and third-party rows (`status`) do.
+- **No per-row ping latency.** Validate returns a boolean, so the row shows
+  `Valid`/`Rejected` plus the **measured** round trip of the action just run.
+- **"Tasks & Issues" is "Third-party Integrations"**, listing the real `integrations`
+  collection. There is no importer, so Linear/Jira/Notion appear only if a row exists,
+  and "Connect & import" is absent.
+- **Only Telegram can read "Live"** (`IMPLEMENTED_CHANNEL_PLATFORMS`); a platform with
+  no relay is not rendered as connected.
+- **The second tab exists only where real sync fields do** (account, channel,
+  third-party). An empty tab is a promise the panel cannot keep.
+- **Runtime and calendar rows open the same lightbox as an inspector**, with the footer
+  saying so and Save disabled — rather than a form that would write nothing.
+- **The ⋯ menu is `@radix-ui/react-dropdown-menu`**, not the mock's absolutely
+  positioned `div` with a document-level click handler.
+- **The tab strip is `role="tab"` buttons and the pills are a filter group** — the same
+  split the Models and Video headers use.
+- **The mock's per-provider emoji avatars are Lucide icons** with a per-provider brand
+  swatch (`CLOUD_PROVIDER_COLOURS`), which is this panel's own table rather than a
+  shared one: `CLOUD_PROVIDERS` is server-read identity, and colour is a display
+  concern.
+
+### Bugs found on the way
+
+Both were found by the new tests rather than in use, and both are pinned now:
+
+- **An invalid config crashed the editor.** `integrationPatch` parsed the JSON config
+  and threw, and `integrationDirty` calls it *during render* — so typing `{ not json }`
+  into a third-party config took the whole lightbox down instead of showing the problem
+  message. The patch builder is now total (`tryParseConfig`), and `integrationProblem`
+  is the only thing that reports invalid JSON.
+- **`useAppDialog` was never rendered**, so the "Discard changes?" confirmation could
+  never appear and the promise it awaited never resolved. The lightbox renders
+  `{dialog.dialog}` like every other owner. (`AgentLightbox` has the same latent gap —
+  its own discard guard is unreachable — which is worth its own fix.)
 

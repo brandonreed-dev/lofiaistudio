@@ -1,0 +1,210 @@
+import { useCallback, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { deleteEntity, refreshCollections, updateEntity } from '@/lib/queries/collections';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { api, ApiError } from '@/lib/api';
+import { syncCalendar } from '@/lib/queries/calendar';
+import { channelKeys } from '@/lib/queries/channels';
+import { inboxKeys } from '@/lib/queries/inbox';
+import { runtimeKeys } from '@/lib/queries/runtimes';
+import { deleteChannel, discoverChannel, testChannel, updateChannel } from '@/lib/services/channelsService';
+import { cloudProviderKeys } from './useIntegrationSources';
+import type { CloudValidation } from '../integrationHelpers';
+import type { IntegrationActionResult, IntegrationRow } from '../types';
+
+/**
+ * The row-level actions, in one place.
+ *
+ * Cards, list rows and the ⋯ menu all call this, so the endpoint, the toast and the
+ * failure message for "validate a key" exist once. The lightbox's *form* writes live
+ * in `useIntegrationDraft` — this hook deliberately knows nothing about drafts.
+ *
+ * Every action here is one the source can actually perform:
+ *
+ * | action | endpoint |
+ * | --- | --- |
+ * | validate | `POST /api/cloud-providers/:id/validate` |
+ * | reconnect | `POST /api/runtimes/connect` (re-probes; it does not launch anything) |
+ * | sync (account) | `POST /api/inbox/accounts/:id/sync` |
+ * | sync (calendar) | `POST /api/calendarEvents/sync/:accountId` |
+ * | test / discover | `POST /api/channels/:id/{test,discover}` |
+ * | toggle | `PUT /api/channels/:id` · `PUT /api/integrations/:id` |
+ * | remove | `DELETE /api/channels/:id` · `/api/integrations/:id` · `/api/cloud-providers/:id` |
+ */
+export function useIntegrationActions() {
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+  const queryClient = useQueryClient();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  /** The last validation result per cloud row — what turns "Key stored" into "valid"/"rejected". */
+  const [validations, setValidations] = useState<Record<string, CloudValidation>>({});
+  const [results, setResults] = useState<Record<string, IntegrationActionResult>>({});
+
+  const record = useCallback((rowId: string, result: IntegrationActionResult) => {
+    setResults((previous) => ({ ...previous, [rowId]: result }));
+  }, []);
+
+  const report = useCallback(
+    (row: IntegrationRow, result: IntegrationActionResult) => {
+      record(row.id, result);
+      pushToast(result.message);
+    },
+    [pushToast, record],
+  );
+
+  const fail = useCallback(
+    (row: IntegrationRow, error: unknown, verb: string) => {
+      const message = error instanceof ApiError ? error.message : `${verb} failed`;
+      report(row, { ok: false, message: `${row.name}: ${message}` });
+    },
+    [report],
+  );
+
+  /** Run an action, timing it in the browser — the only latency figure this panel can honestly show. */
+  const timed = useCallback(async <T>(work: () => Promise<T>): Promise<{ value: T; latencyMs: number }> => {
+    const started = Date.now();
+    const value = await work();
+    return { value, latencyMs: Date.now() - started };
+  }, []);
+
+  const validate = useCallback(
+    async (row: IntegrationRow) => {
+      setBusyId(row.id);
+      try {
+        const { value, latencyMs } = await timed(() =>
+          api<{ valid: boolean }>(`/api/cloud-providers/${row.sourceId}/validate`, { method: 'POST' }),
+        );
+        setValidations((previous) => ({ ...previous, [row.id]: { valid: value.valid, latencyMs } }));
+        report(row, {
+          ok: value.valid,
+          latencyMs,
+          message: value.valid
+            ? `${row.name} accepted the key (${latencyMs} ms)`
+            : `${row.name} refused the key — check it`,
+        });
+        void queryClient.invalidateQueries({ queryKey: cloudProviderKeys.all });
+      } catch (error) {
+        setValidations((previous) => ({ ...previous, [row.id]: { valid: false } }));
+        fail(row, error, 'Validation');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report, timed],
+  );
+
+  const reconnect = useCallback(
+    async (row: IntegrationRow) => {
+      setBusyId(row.id);
+      try {
+        const { latencyMs } = await timed(() => api<unknown[]>('/api/runtimes/connect', { method: 'POST' }));
+        void queryClient.invalidateQueries({ queryKey: runtimeKeys.all });
+        report(row, { ok: true, latencyMs, message: `Re-probed the runtimes (${latencyMs} ms)` });
+      } catch (error) {
+        fail(row, error, 'Reconnect');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report, timed],
+  );
+
+  const sync = useCallback(
+    async (row: IntegrationRow) => {
+      setBusyId(row.id);
+      try {
+        const { latencyMs } = await timed(async () => {
+          if (row.kind === 'calendar') return syncCalendar(row.sourceId);
+          return api(`/api/inbox/accounts/${row.sourceId}/sync`, { method: 'POST' });
+        });
+        if (row.kind === 'account') void queryClient.invalidateQueries({ queryKey: inboxKeys.accounts });
+        report(row, { ok: true, latencyMs, message: `Synced ${row.name} (${latencyMs} ms)` });
+      } catch (error) {
+        fail(row, error, 'Sync');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report, timed],
+  );
+
+  const test = useCallback(
+    async (row: IntegrationRow, options: { discover?: boolean } = {}) => {
+      setBusyId(row.id);
+      try {
+        const { value, latencyMs } = await timed(() =>
+          options.discover ? discoverChannel(row.sourceId) : testChannel(row.sourceId),
+        );
+        void queryClient.invalidateQueries({ queryKey: channelKeys.list });
+        report(row, {
+          ok: value.success,
+          latencyMs,
+          message: value.success
+            ? `${row.name}: ${value.identity ?? 'the relay answered'} (${latencyMs} ms)`
+            : `${row.name}: ${value.error ?? 'the relay did not answer'}`,
+        });
+      } catch (error) {
+        fail(row, error, options.discover ? 'Discover' : 'Test');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report, timed],
+  );
+
+  /** The switch, where a stored flag exists: channel `enabled`, integration `status`. */
+  const toggle = useCallback(
+    async (row: IntegrationRow, checked: boolean) => {
+      setBusyId(row.id);
+      try {
+        if (row.kind === 'channel') {
+          await updateChannel(row.sourceId, { enabled: checked });
+          void queryClient.invalidateQueries({ queryKey: channelKeys.list });
+        } else if (row.kind === 'third-party') {
+          await updateEntity('integrations', row.sourceId, { status: checked ? 'connected' : 'disconnected' });
+        } else {
+          return;
+        }
+        report(row, { ok: true, message: `${row.name} ${checked ? 'enabled' : 'disabled'}` });
+      } catch (error) {
+        fail(row, error, 'Update');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report],
+  );
+
+  /** Removal, offered only for the three kinds whose lifecycle this panel owns. */
+  const remove = useCallback(
+    async (row: IntegrationRow) => {
+      setBusyId(row.id);
+      try {
+        if (row.kind === 'cloud') {
+          await api(`/api/cloud-providers/${row.sourceId}`, { method: 'DELETE' });
+          void queryClient.invalidateQueries({ queryKey: cloudProviderKeys.all });
+        } else if (row.kind === 'channel') {
+          await deleteChannel(row.sourceId);
+          void queryClient.invalidateQueries({ queryKey: channelKeys.list });
+        } else if (row.kind === 'third-party') {
+          await deleteEntity('integrations', row.sourceId);
+        } else {
+          return;
+        }
+        setResults((previous) => {
+          const next = { ...previous };
+          delete next[row.id];
+          return next;
+        });
+        refreshCollections();
+        pushToast(row.kind === 'cloud' ? `Removed the ${row.name} key` : `Removed ${row.name}`);
+      } catch (error) {
+        fail(row, error, 'Removal');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, pushToast, queryClient],
+  );
+
+  return { validate, reconnect, sync, test, toggle, remove, validations, results, busyId };
+}

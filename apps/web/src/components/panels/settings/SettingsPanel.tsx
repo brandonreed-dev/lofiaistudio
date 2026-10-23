@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { HardDrive, KeyRound, Server } from 'lucide-react';
 import { useSettingsStore, useAppStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { CloudProvidersPanel } from '@/components/panels/integrations/CloudProvidersPanel';
+import { CloudProvidersSection } from '@/components/panels/integrations/parts/CloudProvidersSection';
 import { Input, Select } from '@/components/ui/input';
 
 export function SettingsPanel() {
@@ -654,7 +654,7 @@ export function SettingsPanel() {
             </div>
           </div>
           <div className="p-4">
-            <CloudProvidersPanel />
+            <CloudProvidersSection />
           </div>
         </div>
 

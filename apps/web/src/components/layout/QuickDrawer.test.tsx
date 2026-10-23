@@ -31,6 +31,19 @@ vi.mock('@/components/panels/agents/parts/lightbox/AgentLightbox', () => ({
   },
 }));
 
+/**
+ * The integration editor is delegated the same way, so this file pins the delegation
+ * contract and leaves its own behaviour to `IntegrationLightbox.test.tsx`.
+ */
+const integrationEditor = vi.hoisted(() => ({ render: vi.fn() }));
+
+vi.mock('@/components/panels/integrations/parts/lightbox/IntegrationLightbox', () => ({
+  IntegrationLightbox: (props: Record<string, unknown>) => {
+    integrationEditor.render(props);
+    return <div data-testid="integration-lightbox" />;
+  },
+}));
+
 const collectionsActions = vi.hoisted(() => ({
   createEntity: vi.fn(async (c: string, p: unknown) => ({ id: 'e1', ...(p as object) })),
   updateEntity: vi.fn(async (c: string, id: string, p: unknown) => ({ id, ...(p as object) })),
@@ -97,6 +110,7 @@ describe('QuickDrawer', () => {
     closeDrawer.mockClear();
     setDrawerTab.mockClear();
     lightbox.render.mockClear();
+    integrationEditor.render.mockClear();
     useKind('workflow');
     mockModelStore.mockImplementation((selector?: (s: unknown) => unknown) => {
       const state = modelState();
@@ -131,6 +145,33 @@ describe('QuickDrawer', () => {
     const props = lightbox.render.mock.calls[0]![0] as { tab: string; onTabChange: unknown };
     expect(props.tab).toBe('configure');
     expect(props.onTabChange).toBe(setDrawerTab);
+  });
+
+  it('delegates the integration kind to the panel editor, with the row id', () => {
+    useKind('integration', 'cloud:openai');
+    render(<QuickDrawer />);
+
+    expect(screen.getByTestId('integration-lightbox')).toBeDefined();
+    const props = integrationEditor.render.mock.calls[0]![0] as {
+      rowId: string | null;
+      tab: string;
+      onTabChange: unknown;
+      onClose: () => void;
+    };
+    // The id is an integration *row* id (`'<kind>:<sourceId>'`), not a collection id —
+    // the rows are derived from six sources.
+    expect(props.rowId).toBe('cloud:openai');
+    expect(props.onTabChange).toBe(setDrawerTab);
+    props.onClose();
+    expect(closeDrawer).toHaveBeenCalled();
+  });
+
+  it('passes a null row id when asked for a new integration, which opens the picker', () => {
+    useKind('integration');
+    render(<QuickDrawer />);
+
+    const props = integrationEditor.render.mock.calls[0]![0] as { rowId: string | null };
+    expect(props.rowId).toBeNull();
   });
 
   it('calls closeDrawer when the overlay is clicked', async () => {

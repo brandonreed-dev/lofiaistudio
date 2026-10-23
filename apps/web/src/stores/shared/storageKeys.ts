@@ -72,6 +72,10 @@ export const STORAGE_KEYS = {
     /** The Models panel's layout for the Installed tab (list or grid). */
     view: 'localai-models-view',
   },
+  integrations: {
+    /** The Integrations panel's layout (grid or list). */
+    view: 'localai-integrations-view',
+  },
   dashboard: {
     /** The Dashboard's range, chart metric and comparison toggle. */
     view: 'localai-dashboard-view',

@@ -283,11 +283,14 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       }),
     });
     await get().loadEmailAccounts();
+    // The Integrations panel reads the same list through its own query.
+    void queryClient.invalidateQueries({ queryKey: inboxKeys.accounts });
   },
 
   deleteEmailAccount: async (accountId) => {
     await api(`/api/inbox/accounts/${accountId}`, { method: 'DELETE' });
     await get().loadEmailAccounts();
+    void queryClient.invalidateQueries({ queryKey: inboxKeys.accounts });
   },
 
   testEmailConnection: async (config) => {

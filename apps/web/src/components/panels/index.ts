@@ -22,4 +22,4 @@ export { VideoPanel } from './video/VideoPanel';
 export { WorkflowsPanel } from './workflows/WorkflowsPanel';
 export { LicensePanel } from './license/LicensePanel';
 export { Model3DPanel } from './model3d/Model3DPanel';
-export { CloudProvidersPanel } from './integrations/CloudProvidersPanel';
+export { IntegrationsPanel } from './integrations/IntegrationsPanel';

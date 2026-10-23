@@ -1,0 +1,240 @@
+# Integrations
+
+How the Integrations panel reports every external connection the Studio holds, why
+it is a *directory over six sources* rather than a list of one collection, and which
+parts of the mock it deliberately does not do.
+
+## Where it lives
+
+| Concern | File |
+| --- | --- |
+| Panel root | `apps/web/src/components/panels/integrations/IntegrationsPanel.tsx` |
+| Panel-local types | `.../integrations/types.ts` |
+| Kind catalogue (labels, colours, the capability table) | `.../integrations/integrationCatalog.ts` |
+| Pure logic (rows from six reads, status, stats, filter, sort) | `.../integrations/integrationHelpers.ts` |
+| Pure logic (draft ↔ record, patch, dirty, problem) | `.../integrations/integrationEditorHelpers.ts` |
+| The six reads | `.../integrations/hooks/useIntegrationSources.ts` |
+| Row actions (validate / reconnect / sync / test / toggle / remove) | `.../integrations/hooks/useIntegrationActions.ts` |
+| The editor's draft | `.../integrations/hooks/useIntegrationDraft.ts` |
+| Keyboard (`/` search, `Esc`) | `.../integrations/hooks/useIntegrationsHotkeys.ts` |
+| Header · figures · pills · filter bar · grid · list · menu | `.../integrations/parts/**` |
+| The editor (the mock's lightbox) | `.../integrations/parts/lightbox/IntegrationLightbox.tsx` |
+| What the Settings page embeds | `.../integrations/parts/CloudProvidersSection.tsx` |
+| View state (layout, category, filters) | `apps/web/src/stores/integrationsStore.ts` |
+| Cloud provider queries | `.../integrations/hooks/useIntegrationSources.ts` (`useCloudProviders`) |
+| Route | `/integrations` (`routes/routePaths.ts`), nav group **Manage** |
+
+The panel used to be `CloudProvidersPanel.tsx`: a cloud-API-key list wearing the
+Integrations name, with no tests and no folder. The redesign is what makes the title
+true — five other sources the app already had were invisible in it.
+
+## The six sources
+
+| Category | Source | Read | Real state |
+| --- | --- | --- | --- |
+| Cloud AI Providers | `CLOUD_PROVIDERS` (9) merged with stored keys | `GET /api/cloud-providers` | a key is stored? + `POST /:id/validate` |
+| Local Engines & Models | the registered runtime adapters | `GET /api/runtimes` | `RuntimeStatus.connected`, `endpoint` |
+| Inbox & Email | mailbox accounts | `GET /api/inbox/accounts` | `status`, `lastError`, `lastSyncAt` |
+| Calendars | the two built-ins + one per account | `GET /api/calendarEvents/sources` | `CalendarSyncState.connected`, `needsCalendarAuth` |
+| Chat & Relays | channels | `GET /api/channels` | `Channel.enabled`, `relay.phase`, `lastError` |
+| Third-party Integrations | the `integrations` collection | `GET /api/integrations` | `status`, `category`, `environment` |
+
+Each read is the query its own panel already uses, so opening Integrations adds no
+endpoint and React Query dedupes whatever is cached. A source that fails contributes
+nothing rather than blanking the page.
+
+**A cloud provider with no stored key is still a row.** That is the point of a
+directory: you can see what is available before adding a key.
+
+## What each row's state means
+
+`status` is derived per kind from the source's own field — never inferred:
+
+| Kind | `connected` | `attention` | `unconfigured` | `disabled` |
+| --- | --- | --- | --- | --- |
+| cloud | a key is stored (or validated) | the provider refused the key | no stored row | — |
+| runtime | `connected` | offline | — | — |
+| account | `status: 'connected'` | `needs_auth`, with the server's `lastError` | — | `disconnected` |
+| calendar | built-in, or the account's sync state says so | `needsCalendarAuth` | no calendar path yet | — |
+| channel | relay `polling` / `connecting` | `retrying` / `stopped`, with `lastError` | — | `enabled: false` |
+| third-party | `status: 'connected'` | `needs_config` | — | `disconnected` |
+
+`unconfigured` is deliberately **not** `disabled`: a provider with no key has never
+been set up, while a channel the user turned off was. Collapsing them would make the
+"needs attention" figure lie.
+
+The chip shows the source's own vocabulary (`Live`, `Key stored`, `Needs sign-in`,
+`Reconnecting`) while the *tone* comes from the derived status, so the chip and the
+status filter can never disagree.
+
+## What each kind can do
+
+`KIND_CAPABILITIES` is the panel's central honesty rule — the same shape as the
+Models panel's load semantics. A control that cannot act is not rendered, so a
+`role="switch"` never announces an operable control that does nothing.
+
+| Kind | Primary action | Configure | Switch | Remove |
+| --- | --- | --- | --- | --- |
+| cloud | Validate — `POST /api/cloud-providers/:id/validate` (only with a key) | the editor's credentials tab | **none** | the stored key — `DELETE /api/cloud-providers/:id` |
+| runtime | Reconnect — `POST /api/runtimes/connect` | read-only inspector | none | none |
+| account | Sync now — `POST /api/inbox/accounts/:id/sync` | the editor (IMAP/SMTP form) | none | none |
+| calendar | Sync now — `POST /api/calendarEvents/sync/:accountId` (account calendars only) | read-only inspector | none | none |
+| channel | Test — `POST /api/channels/:id/test` (+ Discover) | the editor | **yes** — `Channel.enabled` | `DELETE /api/channels/:id` |
+| third-party | — (nothing to ping, and no importer) | the editor | **yes** — `status` | `DELETE /api/integrations/:id` |
+
+Two kinds have a stored on/off flag and therefore a switch; four do not. Removal is
+offered only where this panel owns the row's lifecycle — mail accounts and calendars
+are removed where they were created.
+
+**"Ping all connections"** re-probes the runtimes (one call for all of them) and
+validates every stored cloud key. It deliberately does not touch mailboxes,
+calendars or relays: each has its own per-row action, and a bulk mailbox sync is not
+what a button labelled "ping" should do. The button is disabled, with a reason in its
+tooltip, when there is nothing of either kind.
+
+## What each figure means
+
+| Figure | Definition | Coverage rule |
+| --- | --- | --- |
+| Connected | rows whose derived status is `connected`, out of every row | always; a bar shows the share |
+| Needs attention | rows whose derived status is `attention` | the caption names the kinds ("1 local runtime · 1 chat relay") |
+| Cloud keys stored | cloud rows with a stored key, out of the nine in the catalogue | always |
+| Relays live | channels with an enabled, live relay, out of the channels that exist | `0 / 0` reads "No chat channels configured" |
+
+The mock's other two cards are **not** carried over. "Monthly requests 142.5k" has no
+source — nothing measures per-integration traffic, and the Dashboard's `usageEvents`
+measures *generation* requests, not integration calls. "Vault security: AES-256" was
+a score for something unmeasurable; the encryption statement is now a caption on the
+key count, where it is a fact rather than a metric.
+
+
+## The editor
+
+One panel-owned lightbox for **every** kind, opened through the store:
+`openDrawer('integration', rowId, tab)`. `QuickDrawer` delegates the `'integration'`
+kind to it exactly as it delegates `'agent'` to `AgentLightbox`, so the Tasks board's
+"Connect", the command palette, the quick-create type select and this panel's own
+buttons all land on the same surface.
+
+`drawerEntityId` is an **integration row id** — `'cloud:openai'`, `'channel:abc'`,
+`'calendar:acct-1'` — rather than a collection id, because these rows are derived from
+six sources. A `null` id opens the source picker.
+
+### Which tabs a kind really has
+
+| Kind | Credentials & Endpoints | Sync Settings & Relay Rules |
+| --- | --- | --- |
+| cloud | API key (write-only), base URL; modalities read-only | **absent** — no such fields |
+| account | the IMAP/SMTP form, both passwords write-only | **present** — `syncEnabled`, `syncIntervalMinutes` |
+| channel | bot token (write-only); chat id read-only | **present** — `enabled`, `behavior`, attached agents |
+| third-party | name, category, environment, client-side ID, config JSON | **present** — `status` |
+| runtime | endpoint, version, models, VRAM — read-only | absent |
+| calendar | provider, calendar name, last sync — read-only | absent |
+
+A tab that would be empty is not rendered. The two inspector kinds open the same
+shell, show their real facts, and say so in the footer: *"Read-only: this source has
+no field to edit here."* with Save disabled — rather than a form that would write
+nothing.
+
+### The payload rules
+
+`integrationEditorHelpers.ts` exists because a payload built inside JSX is a payload
+nobody can test, and three of these hazards are real:
+
+1. **A blank secret is never sent.** `PUT /api/inbox/accounts/:id` merges
+   `{ ...existing, ...updates }`, so `{ imapPassword: undefined }` *erases* the stored
+   password. The same shape applies to a cloud key and a channel token, so every secret
+   field is omitted unless the user typed one.
+2. **An empty key field is not a key.** The draft starts with `apiKey: ''` rather than
+   the stored mask, so saving a base URL cannot wipe the key.
+3. **A secret never leaves the client.** "Copy config JSON" strips them
+   (`integrationCopyPayload`), and the preview rail renders no credential value at all.
+
+`integrationPatch` is **total**: it never throws. It runs during render (through
+`integrationDirty`), so a half-typed JSON blob must not take the editor down —
+`integrationProblem` is what reports it. That bug was found by the editor's own test
+suite rather than in use.
+
+A save re-seeds the draft only when the record's *content* changes **and** the user has
+not typed, so a refetch cannot silently revert an edit — and the catalogue's keyless
+placeholder is replaced the moment the stored config arrives. The editor's body is
+gated on the six reads settling for the same reason: a form that is about to be
+replaced should not accept input.
+
+
+## Cross-panel
+
+- **Settings** embeds `CloudProvidersSection` — the cloud rows, in the same grid — so
+  the Settings page keeps its API-key card without nesting a whole panel inside another
+  panel's card. Configure still goes through the same drawer: one editor, not two.
+- **Tasks** reads the same `integrations` collection for its tracker dialog, which is
+  why a third-party row's switch writes `status` rather than a new field.
+- **Servers / Models** own the runtime list; this panel reads it and offers Reconnect,
+  which is `POST /api/runtimes/connect` — a re-probe, not a process launch.
+- **Chat → Channels** owns the Telegram token dialog and the agent picker, so the
+  relay's editor links there for what it does not own instead of duplicating it.
+- **Inbox** owns the mailbox sign-in (including the OAuth device-code flow), so the
+  picker's "Mailbox" and "Calendar" cards navigate there rather than offering a form
+  that could not complete a sign-in.
+
+## API
+
+No new routes. The panel is a reader and a caller of what already exists:
+
+| Route | Used for |
+| --- | --- |
+| `GET /api/cloud-providers`, `PUT/DELETE /api/cloud-providers/:id` | the cloud rows, their key and base URL |
+| `POST /api/cloud-providers/:id/validate` | Validate, and Ping all |
+| `GET /api/runtimes`, `POST /api/runtimes/connect` | the runtime rows, Reconnect |
+| `GET /api/inbox/accounts`, `PUT /api/inbox/accounts/:id`, `POST /api/inbox/accounts/:id/sync` | the mailbox rows, their editor and Sync now |
+| `GET /api/calendarEvents/sources`, `POST /api/calendarEvents/sync/:accountId` | the calendar rows, Sync now |
+| `GET /api/channels`, `PUT/DELETE /api/channels/:id`, `POST /api/channels/:id/{test,discover}` | the relay rows |
+| `GET/PUT/POST/DELETE /api/integrations[/:id]` | the third-party rows (the generic CRUD surface) |
+
+## Not implemented (deliberate)
+
+- **A per-integration request count.** Nothing measures it. The Dashboard's
+  `usageEvents` measures generation requests, not integration traffic.
+- **A "vault security" score.** Key storage is AES-256-GCM (`KeyProvider`), which is a
+  fact about the implementation, not a metric; it is a caption.
+- **A health percentage.** The figure is a count of rows in a failing state, with the
+  kinds named — a percentage of a mixed denominator would say nothing.
+- **A switch for cloud providers, runtimes, accounts or calendars.** No stored on/off
+  flag exists for any of them, so the row shows its real state and its real action.
+  (Adding `CloudProviderConfig.enabled` and filtering it out of `createCloudAdapters`
+  would make the cloud switch real; that is a server change with its own review.)
+- **Per-row ping latency.** `validateConnection()` returns a boolean. The panel shows
+  the **measured** round trip of the action just run, and never a stored "38 ms".
+- **A tracker list with Linear/Jira/Notion "connected".** There is no importer
+  (`docs/tasks-board.md`), so those platforms appear only if a real `integrations` row
+  exists, and the mock's "Connect & import" is absent.
+- **Relays for Slack, Discord, WhatsApp or Matrix.** `IMPLEMENTED_CHANNEL_PLATFORMS`
+  is `['telegram']`; a channel that does not exist is not rendered.
+- **A theme toggle.** The shell owns theming (`Layout`), so the mock's 🌓 button is not
+  duplicated here.
+- **Adding a mailbox, a calendar or a relay from the picker.** Each needs a sign-in or
+  a token dialog that lives in its own panel; the picker routes there instead.
+
+## Tests
+
+| Area | File |
+| --- | --- |
+| Rows from the six reads, status derivation per kind, the capability table, stats, attention caption, filter, sort | `.../integrations/integrationHelpers.test.ts` |
+| Kind metadata, the capability table pinned, colours, category counts, option tables | `.../integrations/integrationCatalog.test.ts` |
+| Draft ↔ record, the patch rules (secrets!), problems, dirty, copy payload | `.../integrations/integrationEditorHelpers.test.ts` |
+| Panel wiring: every source renders, pills, search, status, layout, validate, the one real switch, ping all, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
+| The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
+| The drawer's delegation contract for the `'integration'` kind | `apps/web/src/components/layout/QuickDrawer.test.tsx` |
+
+```sh
+npm test -w @lofiaistudio/web -- src/components/panels/integrations
+npm test -w @lofiaistudio/web -- src/components/layout/QuickDrawer.test.tsx
+npm test -w @lofiaistudio/web -- src/components/panels/settings
+```
+
+The panel tests drive the wire with MSW (`@/test/msw`), so the six reads are the real
+contract: a panel that stopped asking for one of them would fail there rather than
+render an empty category. `IntegrationsPanel.test.tsx` waits on a `ready()` helper
+rather than on a card existing, because the catalogue's cloud rows render *before*
+their stored configs arrive — asserting at that moment would race the query.
+

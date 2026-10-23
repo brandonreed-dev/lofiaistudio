@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Integrations &amp; Connections</title>
+<!-- Tailwind CSS for atomic utilities -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          acc: '#6d4aff',
+          accb: '#efeaff',
+          ok: '#12a36b',
+          okb: '#dcf5ea',
+          warn: '#d9822b',
+          warnb: '#fdeedd',
+          err: '#e5484d',
+          errb: '#fde2e3',
+        }
+      }
+    }
+  }
+</script>
+<style>
+:root {
+  --bg: #f7f7fa;
+  --panel: #ffffff;
+  --line: #e6e8f0;
+  --tx: #1b1d2a;
+  --mut: #767b94;
+  --acc: #6d4aff;
+  --accb: #efeaff;
+  --ok: #12a36b;
+  --okb: #dcf5ea;
+  --warn: #d9822b;
+  --warnb: #fdeedd;
+  --err: #e5484d;
+  --errb: #fde2e3;
+  --hov: #f2f3f8;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top,0px);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #101117;
+    --panel: #191b24;
+    --line: #272a38;
+    --tx: #ececf8;
+    --mut: #8b90ab;
+    --accb: #2a2250;
+    --okb: #12382b;
+    --warnb: #3d2a14;
+    --errb: #40191c;
+    --hov: #202330;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #101117;
+  --panel: #191b24;
+  --line: #272a38;
+  --tx: #ececf8;
+  --mut: #8b90ab;
+  --accb: #2a2250;
+  --okb: #12382b;
+  --warnb: #3d2a14;
+  --errb: #40191c;
+  --hov: #202330;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-y: auto;
+}
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.sp { flex: 1; }
+.t { color: var(--mut); font-size: 12px; }
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 6px 13px;
+  font-weight: 500;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+.btn:hover { background: var(--hov); }
+.btn.on { background: var(--accb); color: var(--acc); border-color: var(--acc); }
+.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pri:hover { background: var(--acc); filter: brightness(1.1); }
+.dg { color: var(--err); }
+
+.gh { border: 0; background: none; padding: 4px 8px; border-radius: 7px; color: var(--mut); font-size: 13px; }
+.gh:hover { background: var(--hov); color: var(--tx); }
+
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
+.hd { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hd h1 { font-size: 24px; font-weight: 700; margin: 0; }
+
+.in { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+.in:focus { outline: 0; border-color: var(--acc); }
+
+.seg { display: flex; background: var(--hov); padding: 3px; border-radius: 10px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--mut); font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.seg button.on { background: var(--panel); color: var(--tx); box-shadow: 0 1px 3px #0002; }
+
+/* KPI Top Bar */
+.top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.kp { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px; padding: 14px 16px; }
+.kp .l { font-size: 12px; color: var(--mut); font-weight: 500; }
+.kp .v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.dl { font-size: 12px; font-weight: 700; }
+.up { color: var(--ok); }
+
+.pb { height: 6px; background: var(--hov); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.pb i { display: block; height: 100%; background: var(--acc); transition: width .8s linear; }
+
+/* Category Navigation Pills */
+.pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.pill { font-size: 13px; font-weight: 500; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); color: var(--mut); background: var(--panel); cursor: pointer; transition: 0.12s; display: flex; align-items: center; gap: 6px; }
+.pill:hover { border-color: var(--acc); color: var(--tx); }
+.pill.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+.pill i { font-style: normal; font-size: 11px; opacity: 0.8; background: #0002; padding: 1px 6px; border-radius: 99px; }
+
+/* Filter Bar */
+.fb { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+
+/* Integration Card Styling */
+.g { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.ac { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: .12s; position: relative; }
+.ac:hover { border-color: var(--acc); box-shadow: 0 6px 22px #0002; }
+
+.avatar { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; flex-shrink: 0; }
+
+.bd { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--hov); color: var(--mut); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.bd.ok { background: var(--okb); color: var(--ok); }
+.bd.wr { background: var(--warnb); color: var(--warn); }
+.bd.er { background: var(--errb); color: var(--err); }
+.bd.ac2 { background: var(--accb); color: var(--acc); }
+
+/* Switch Toggle */
+.sw { width: 36px; height: 20px; background: var(--line); border-radius: 99px; position: relative; cursor: pointer; transition: 0.2s; display: inline-block; }
+.sw i { width: 16px; height: 16px; background: #fff; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: 0.2s; box-shadow: 0 1px 3px #0003; }
+.sw.on { background: var(--ok); }
+.sw.on i { transform: translateX(16px); }
+
+/* List View Table */
+.lr { display: grid; grid-template-columns: 48px minmax(0, 1.8fr) 120px 140px minmax(0, 1.5fr) 60px 140px auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); transition: background 0.1s; }
+.lr:hover { background: var(--hov); }
+.lr:last-child { border-bottom: 0; }
+
+/* Context Menu */
+.mn { position: absolute; right: 12px; top: 46px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0004; padding: 5px; z-index: 20; min-width: 175px; }
+.mn button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--tx); }
+.mn button:hover { background: var(--hov); }
+
+/* Modal Drawer System */
+.mod { position: fixed; inset: 0; background: #0009; display: none; place-items: center; z-index: 50; padding: 20px; backdrop-filter: blur(4px); }
+.mod.on { display: grid; }
+.lb { width: min(880px, 94vw); max-height: min(780px, 90vh); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px #0006; }
+.lh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.lt { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.lt button { border: 0; background: none; padding: 10px 16px; color: var(--mut); border-bottom: 2px solid transparent; font-weight: 500; font-size: 13.5px; }
+.lt button.on { color: var(--tx); border-color: var(--acc); font-weight: 600; }
+
+.lbd { flex: 1; min-height: 0; display: flex; overflow-y: auto; }
+.cf { flex: 1; padding: 22px 26px; scroll-behavior: smooth; }
+.pv { width: 290px; flex: none; border-left: 1px solid var(--line); padding: 20px; background: var(--bg); display: flex; flex-direction: column; gap: 14px; }
+.lf { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); background: var(--panel); }
+
+.fs { margin-bottom: 20px; }
+.fs h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.fs > .t { margin-bottom: 12px; display: block; }
+
+.f { margin-bottom: 14px; }
+.f label { display: flex; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+.f label span { margin-left: auto; font-weight: 500; color: var(--mut); }
+.f input[type=text], .f input[type=password], .f select, .f textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 8px 12px; font-size: 13px; }
+.f textarea { min-height: 90px; resize: vertical; font-family: monospace; font-size: 12px; }
+.f input:focus, .f textarea:focus, .f select:focus { outline: 0; border-color: var(--acc); }
+
+.r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 10px 20px; border-radius: 99px; opacity: 0; transition: .2s; pointer-events: none; z-index: 60; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px #0004; }
+.toast.show { opacity: 1; }
+
+@media (max-width: 1024px) {
+  .top { grid-template-columns: 1fr 1fr; }
+  .pv { display: none; }
+  .lr { grid-template-columns: 40px 1fr auto; }
+  .lr > :nth-child(n+3):not(:last-child) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <div class="hd">
+    <div>
+      <h1>Integrations &amp; Connections</h1>
+      <div class="t">Manage external accounts, local runtime bridges, cloud API keys, and messaging relays.</div>
+    </div>
+    <span class="sp"></span>
+    <button class="btn" id="btn-theme" title="Toggle Theme">🌓 Theme</button>
+    <button class="btn" id="btn-test-all">⚡ Ping All Connections</button>
+    <button class="btn pri" id="btn-add">＋ Connect Integration</button>
+  </div>
+
+  <!-- KPI Top Stats -->
+  <div class="top" id="kp"></div>
+
+  <!-- Category Pills Navigation -->
+  <div class="pills" id="category-pills"></div>
+
+  <!-- Filter & Controls Toolbar -->
+  <div class="fb">
+    <input class="in" id="search-q" placeholder="Filter integrations, keys, relays…" style="width: 240px;">
+    <select class="in" id="status-filter">
+      <option value="all">Status: All</option>
+      <option value="connected">Connected / Active</option>
+      <option value="error">Needs Attention / Error</option>
+      <option value="disabled">Disabled</option>
+    </select>
+    <span class="sp"></span>
+    <select class="in" id="sort-select">
+      <option value="name-asc">Sort: Name (A-Z)</option>
+      <option value="status">Sort: Connection Status</option>
+      <option value="category">Sort: Category</option>
+    </select>
+    <div class="seg" id="view-toggle">
+      <button class="on" data-vw="grid" title="Grid View">▦ Grid</button>
+      <button data-vw="list" title="List View">☰ List</button>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <div id="content-area"></div>
+</div>
+
+<!-- Modal Drawer -->
+<div class="mod" id="mod"></div>
+
+<!-- Toast Message -->
+<div class="toast" id="toast"></div>
+
+<script>
+// --- State & Mock Data ---
+var currentCategory = 'all'; 
+var currentStatus = 'all';
+var currentView = 'grid'; 
+var searchQuery = '';
+var sortOption = 'name-asc';
+var activeMenu = null;
+var activeModalItem = null;
+var modalTab = 'credentials'; 
+
+// Extended Integrations Master List matching requested scope
+var INTEGRATIONS = [
+  // Cloud AI Providers
+  { id: 'openai', name: 'OpenAI', category: 'cloud', icon: '⚡', color: '#10a37f', status: 'connected', enabled: true, desc: 'GPT-4o, o1, Text, Image, Audio & Embeddings', models: '18 Models Active', keyMask: 'sk-proj-••••••••9A42', endpoint: 'https://api.openai.com/v1', lastPing: '38 ms' },
+  { id: 'anthropic', name: 'Anthropic', category: 'cloud', icon: '🧠', color: '#d97757', status: 'connected', enabled: true, desc: 'Claude 3.5 Sonnet, Haiku, Opus models', models: '6 Models Active', keyMask: 'sk-ant-••••••••82F1', endpoint: 'https://api.anthropic.com', lastPing: '42 ms' },
+  { id: 'deepseek', name: 'DeepSeek', category: 'cloud', icon: '🐋', color: '#0066ff', status: 'connected', enabled: true, desc: 'DeepSeek V3 & R1 reasoning models', models: '4 Models Active', keyMask: 'sk-ds-••••••••71B0', endpoint: 'https://api.deepseek.com/v1', lastPing: '120 ms' },
+  { id: 'stability', name: 'Stability AI', category: 'cloud', icon: '🎨', color: '#a855f7', status: 'connected', enabled: true, desc: 'Stable Diffusion 3.5, Ultra, Image-to-Video', models: '8 Models Active', keyMask: 'sk-st-••••••••33D2', endpoint: 'https://api.stability.ai', lastPing: '65 ms' },
+  { id: 'elevenlabs', name: 'ElevenLabs', category: 'cloud', icon: '🎙️', color: '#f59e0b', status: 'connected', enabled: true, desc: 'Realistic Voice Synthesis, Multilingual v2', models: 'Voice Cloning API', keyMask: 'sk-el-••••••••109E', endpoint: 'https://api.elevenlabs.io', lastPing: '51 ms' },
+  { id: 'replicate', name: 'Replicate', category: 'cloud', icon: '🌀', color: '#111827', status: 'connected', enabled: true, desc: 'Open-source model hosting for FLUX & Llama', models: 'Cloud Worker Bridge', keyMask: 'r8_••••••••99A1', endpoint: 'https://api.replicate.com', lastPing: '88 ms' },
+  { id: 'fal', name: 'Fal.ai', category: 'cloud', icon: '🦅', color: '#ec4899', status: 'connected', enabled: true, desc: 'Fast generative media inference pipelines', models: 'FLUX.1 Schnell & Dev', keyMask: 'fal_••••••••4102', endpoint: 'https://fal.run', lastPing: '29 ms' },
+  { id: 'together', name: 'Together.ai', category: 'cloud', icon: '🤝', color: '#2563eb', status: 'connected', enabled: true, desc: 'Fast open-source LLM inference cluster', models: 'Llama 3.3 70B, Qwen', keyMask: 'tog_••••••••8819', endpoint: 'https://api.together.xyz', lastPing: '45 ms' },
+  { id: 'openrouter', name: 'OpenRouter', category: 'cloud', icon: '🔀', color: '#6366f1', status: 'connected', enabled: true, desc: 'Unified LLM gateway & fallback router', models: '180+ Unified Models', keyMask: 'sk-or-••••••••55C0', endpoint: 'https://openrouter.ai/api', lastPing: '34 ms' },
+
+  // Inbox & Email
+  { id: 'gmail', name: 'Google Gmail API', category: 'inbox', icon: '✉️', color: '#ea4335', status: 'connected', enabled: true, desc: 'OAuth2 Inbox monitoring & automated email draft agent', email: 'brandon.reed.ai@gmail.com', lastSync: '2 mins ago', unread: 4 },
+  { id: 'outlook', name: 'Microsoft Outlook', category: 'inbox', icon: '📬', color: '#0078d4', status: 'connected', enabled: true, desc: 'Exchange & Office 365 mail synchronization', email: 'reed@studio.lofi', lastSync: '10 mins ago', unread: 0 },
+  { id: 'imap_smtp', name: 'Custom IMAP / SMTP', category: 'inbox', icon: '🌐', color: '#0ea5e9', status: 'error', enabled: true, desc: 'Self-hosted email server connection', server: 'mail.lofi-studio.internal:993', errorMsg: 'IMAP Authentication failed' },
+
+  // Calendar & Scheduling
+  { id: 'gcal', name: 'Google Calendar', category: 'calendar', icon: '📅', color: '#4285f4', status: 'connected', enabled: true, desc: 'Event synchronization & automated scheduling agent', calendarCount: '3 Calendars Synced', lastSync: '1 min ago' },
+  { id: 'outlook_cal', name: 'Outlook Calendar', category: 'calendar', icon: '🗓️', color: '#107c41', status: 'connected', enabled: true, desc: 'Corporate schedule alignment & conflict resolver', calendarCount: 'Work Schedule', lastSync: '15 mins ago' },
+  { id: 'caldav', name: 'CalDAV / Fastmail', category: 'calendar', icon: '🔄', color: '#8b5cf6', status: 'connected', enabled: true, desc: 'Standard CalDAV web server integration', server: 'https://caldav.fastmail.com', lastSync: '1 hour ago' },
+  { id: 'local_cal', name: 'Local Studio Calendar', category: 'calendar', icon: '💾', color: '#64748b', status: 'connected', enabled: true, desc: 'Offline SQLite event storage on host disk', events: '142 Local Events', location: '~/.lofi/storage/calendar.db' },
+
+  // Tasks & Issue Tracking
+  { id: 'linear', name: 'Linear', category: 'tasks', icon: '📐', color: '#5e6ad2', status: 'connected', enabled: true, desc: 'Sprint task ingestion, bug routing & status updates', team: 'LoFi Core Team', keyMask: 'lin_api_••••••••21' },
+  { id: 'jira', name: 'Atlassian Jira', category: 'tasks', icon: '💎', color: '#0052cc', status: 'connected', enabled: true, desc: 'Enterprise ticket syncing & workflow automation', project: 'STUDIO (Kanban)', host: 'lofi-studio.atlassian.net' },
+  { id: 'notion', name: 'Notion Databases', category: 'tasks', icon: '📝', color: '#111111', status: 'connected', enabled: true, desc: 'Knowledge base & task board database sync', dbCount: '4 Connected Databases' },
+  { id: 'trello', name: 'Trello', category: 'tasks', icon: '📋', color: '#0079bf', status: 'disabled', enabled: false, desc: 'Card creation and board movement webhooks', board: 'AI Roadmap' },
+  { id: 'github_issues', name: 'GitHub Issues', category: 'tasks', icon: '🐙', color: '#24292e', status: 'connected', enabled: true, desc: 'Repository issue triage and automated PR agent', repo: 'lofi-ai/studio-core' },
+
+  // Chat & Communication Relays
+  { id: 'telegram', name: 'Telegram Bot Relay', category: 'chat', icon: '✈️', color: '#229ed9', status: 'connected', enabled: true, desc: 'Bidirectional chat agent relay & mobile alerts', botName: '@LoFiStudioBot', chatsActive: 3 },
+  { id: 'slack', name: 'Slack Workplace App', category: 'chat', icon: '💬', color: '#4a154b', status: 'connected', enabled: true, desc: 'Channel bot, slash commands & workflow trigger relay', workspace: 'LoFi AI Workspace', channels: '#ai-agent-outputs' },
+  { id: 'discord', name: 'Discord Webhook / Bot', category: 'chat', icon: '👾', color: '#5865f2', status: 'connected', enabled: true, desc: 'Community chat agent & automated image posting', guild: 'LoFi Creators Server' },
+  { id: 'whatsapp', name: 'WhatsApp Business', category: 'chat', icon: '🟢', color: '#25d366', status: 'disabled', enabled: false, desc: 'Meta Business API messaging gateway', phone: '+1 (555) 019-2831' },
+  { id: 'matrix', name: 'Matrix / Element', category: 'chat', icon: '🟢', color: '#0dbd8b', status: 'connected', enabled: true, desc: 'Decentralized encrypted chat protocol bridge', homeserver: 'https://matrix.org', room: '#lofi-studio:matrix.org' },
+
+  // Local Models & Engines
+  { id: 'comfyui', name: 'ComfyUI Local Server', category: 'local', icon: '🖼️', color: '#ea580c', status: 'connected', enabled: true, desc: 'Local node-based Stable Diffusion & FLUX engine', url: 'http://127.0.0.1:8188', gpu: 'NVIDIA RTX 4090 (24GB)', lastPing: '4 ms' },
+  { id: 'ollama', name: 'Ollama Engine', category: 'local', icon: '🦙', color: '#1f2937', status: 'connected', enabled: true, desc: 'Local GGUF model runner (Llama 3.2, Qwen2.5, DeepSeek)', url: 'http://127.0.0.1:11434', activeModels: 'Llama-3.2-3B, Qwen2.5-7B', lastPing: '2 ms' },
+  { id: 'unsloth', name: 'Unsloth Trainer', category: 'local', icon: '🦥', color: '#84cc16', status: 'connected', enabled: true, desc: 'Fast local LLM fine-tuning & LoRA training server', url: 'http://127.0.0.1:8000', statusInfo: 'Idle · Ready for Training', lastPing: '6 ms' }
+];
+
+// Helper Functions
+function $(id) { return document.getElementById(id); }
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(function() { t.classList.remove("show"); }, 2400);
+}
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// KPI Header Stats
+function renderKPIs() {
+  var activeCount = INTEGRATIONS.filter(function(i) { return i.enabled && i.status === 'connected'; }).length;
+  var totalCount = INTEGRATIONS.length;
+  var errorCount = INTEGRATIONS.filter(function(i) { return i.status === 'error'; }).length;
+
+  var cards = [
+    { c: "#6d4aff", title: "Active Connections", val: activeCount + " / " + totalCount, sub: '<span class="t">Connected & Active</span>', pb: Math.round((activeCount/totalCount)*100) },
+    { c: "#12a36b", title: "System Health & Sync", val: errorCount === 0 ? "100% Healthy" : errorCount + " Need Attention", sub: errorCount === 0 ? '<span class="dl up">● All relays operational</span>' : '<span class="dl" style="color:var(--err)">● Action required</span>', pb: errorCount === 0 ? 100 : 85 },
+    { c: "#0ea5e9", title: "Monthly Requests", val: "142.5k", sub: '<span class="t">API Calls & Webhooks</span>', pb: 68 },
+    { c: "#e08a1e", title: "Vault Security", val: "AES-256", sub: '<span class="t">Local Keychain Encrypted</span>', pb: 100 }
+  ];
+
+  $("kp").innerHTML = cards.map(function(k) {
+    return '<div class="kp" style="--c:' + k.c + '">' +
+      '<div class="l">' + k.title + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">' +
+        '<div class="v">' + k.val + '</div>' + k.sub +
+      '</div>' +
+      '<div class="pb"><i style="width:' + k.pb + '%;background:' + k.c + '"></i></div>' +
+    '</div>';
+  }).join("");
+}
+
+// Category Navigation Pills
+function renderCategoryPills() {
+  var cats = [
+    { id: 'all', label: 'All Integrations', icon: '🌐' },
+    { id: 'cloud', label: 'Cloud AI Providers', icon: '☁️' },
+    { id: 'inbox', label: 'Inbox & Email', icon: '✉️' },
+    { id: 'calendar', label: 'Calendar', icon: '📅' },
+    { id: 'tasks', label: 'Tasks & Issues', icon: '📋' },
+    { id: 'chat', label: 'Chat & Relays', icon: '💬' },
+    { id: 'local', label: 'Local Engines & Models', icon: '💻' }
+  ];
+
+  $("category-pills").innerHTML = cats.map(function(c) {
+    var count = c.id === 'all' ? INTEGRATIONS.length : INTEGRATIONS.filter(function(i) { return i.category === c.id; }).length;
+    return '<button class="pill ' + (currentCategory === c.id ? 'on' : '') + '" data-cat="' + c.id + '">' +
+      '<span>' + c.icon + '</span> ' + c.label + ' <i>' + count + '</i>' +
+    '</button>';
+  }).join("");
+}
+
+// Filtering & Sorting
+function getFilteredItems() {
+  var list = INTEGRATIONS.slice();
+
+  if (currentCategory !== 'all') {
+    list = list.filter(function(i) { return i.category === currentCategory; });
+  }
+
+  if (currentStatus === 'connected') {
+    list = list.filter(function(i) { return i.enabled && i.status === 'connected'; });
+  } else if (currentStatus === 'error') {
+    list = list.filter(function(i) { return i.status === 'error'; });
+  } else if (currentStatus === 'disabled') {
+    list = list.filter(function(i) { return !i.enabled; });
+  }
+
+  if (searchQuery) {
+    var q = searchQuery.toLowerCase();
+    list = list.filter(function(i) {
+      return i.name.toLowerCase().indexOf(q) > -1 || i.desc.toLowerCase().indexOf(q) > -1;
+    });
+  }
+
+  return list.sort(function(a, b) {
+    if (sortOption === 'name-asc') return a.name.localeCompare(b.name);
+    if (sortOption === 'status') return (b.enabled ? 1 : 0) - (a.enabled ? 1 : 0);
+    if (sortOption === 'category') return a.category.localeCompare(b.category);
+    return 0;
+  });
+}
+
+// Main View Renderer
+function renderContent() {
+  renderKPIs();
+  renderCategoryPills();
+
+  var items = getFilteredItems();
+  var area = $("content-area");
+
+  if (!items.length) {
+    area.innerHTML = '<div style="text-align:center;padding:60px 20px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:16px;">' +
+      '<div style="font-size:38px;margin-bottom:8px">🔌</div>' +
+      '<b>No integrations found matching filter</b>' +
+      '<div class="t" style="margin-top:4px">Try adjusting your category or search query.</div>' +
+    '</div>';
+    return;
+  }
+
+  if (currentView === 'grid') {
+    area.innerHTML = '<div class="g">' + items.map(renderGridCard).join('') + '</div>';
+  } else {
+    area.innerHTML = '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden">' +
+      items.map(renderListRow).join('') +
+    '</div>';
+  }
+}
+
+// Render Grid Card
+function renderGridCard(item) {
+  var statusBadge = '';
+  if (!item.enabled) {
+    statusBadge = '<span class="bd">Disabled</span>';
+  } else if (item.status === 'connected') {
+    statusBadge = '<span class="bd ok">● Connected</span>';
+  } else if (item.status === 'error') {
+    statusBadge = '<span class="bd er">⚠ Needs Attention</span>';
+  }
+
+  var subDetail = item.models || item.email || item.calendarCount || item.team || item.botName || item.url || item.keyMask || 'Configured';
+
+  return '<div class="ac" data-id="' + item.id + '">' +
+    '<div style="display:flex;align-items:center;gap:12px">' +
+      '<div class="avatar" style="background:' + item.color + '">' + item.icon + '</div>' +
+      '<div style="min-width:0;flex:1">' +
+        '<b style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(item.name) + '</b>' +
+        '<div class="t" style="text-transform:capitalize">' + esc(item.category) + ' Integration</div>' +
+      '</div>' +
+      '<button class="gh" data-menu="' + item.id + '">⋯</button>' +
+    '</div>' +
+
+    '<div class="t" style="min-height:36px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' +
+      esc(item.desc) +
+    '</div>' +
+
+    '<div style="display:flex;align-items:center;justify-content:space-between;background:var(--hov);padding:8px 12px;border-radius:10px;font-size:12px">' +
+      '<span style="font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px">' + esc(subDetail) + '</span>' +
+      statusBadge +
+    '</div>' +
+
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:4px">' +
+      '<div class="sw ' + (item.enabled ? 'on' : '') + '" data-toggle-sw="' + item.id + '" title="Enable/Disable">' +
+        '<i></i>' +
+      '</div>' +
+      '<button class="btn" style="flex:1;justify-content:center" data-ping="' + item.id + '">⚡ Test</button>' +
+      '<button class="btn pri" style="flex:1;justify-content:center" data-configure="' + item.id + '">Configure</button>' +
+    '</div>' +
+  '</div>';
+}
+
+// Render List Row
+function renderListRow(item) {
+  var statusBadge = !item.enabled ? '<span class="bd">Disabled</span>' : (item.status === 'connected' ? '<span class="bd ok">● Connected</span>' : '<span class="bd er">⚠ Error</span>');
+
+  return '<div class="lr" data-id="' + item.id + '">' +
+    '<div class="avatar" style="width:34px;height:34px;font-size:15px;background:' + item.color + '">' + item.icon + '</div>' +
+    '<div>' +
+      '<b style="font-size:13.5px;display:block">' + esc(item.name) + '</b>' +
+      '<div class="t">' + esc(item.desc) + '</div>' +
+    '</div>' +
+    '<div><span class="bd ac2" style="text-transform:uppercase">' + item.category + '</span></div>' +
+    '<div>' + statusBadge + '</div>' +
+    '<div class="t font-mono" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(item.url || item.keyMask || item.email || item.server || 'Local Vault') + '</div>' +
+    '<div><div class="sw ' + (item.enabled ? 'on' : '') + '" data-toggle-sw="' + item.id + '"><i></i></div></div>' +
+    '<div style="font-size:12px;color:var(--mut)">Ping: ' + (item.lastPing || '30 ms') + '</div>' +
+    '<div style="display:flex;gap:6px">' +
+      '<button class="btn" data-ping="' + item.id + '">⚡ Test</button>' +
+      '<button class="btn" data-configure="' + item.id + '">Configure</button>' +
+    '</div>' +
+  '</div>';
+}
+
+// Context Menu Setup
+function showContextMenu(itemId, targetEl) {
+  closeContextMenu();
+  activeMenu = itemId;
+  var item = INTEGRATIONS.filter(function(i) { return i.id === itemId; })[0];
+  if (!item) return;
+
+  var menu = document.createElement("div");
+  menu.className = "mn";
+  menu.id = "active-context-menu";
+  menu.innerHTML = '<button data-mact="test">⚡ Ping Connection</button>' +
+    '<button data-mact="config">⚙️ Configure Settings</button>' +
+    '<button data-mact="copy">📋 Copy Endpoint/Key</button>' +
+    '<button data-mact="toggle">' + (item.enabled ? '⏸️ Disable' : '▶️ Enable') + '</button>' +
+    '<button data-mact="del" style="color:var(--err)">🗑️ Remove Integration</button>';
+
+  targetEl.appendChild(menu);
+}
+
+function closeContextMenu() {
+  var m = $("active-context-menu");
+  if (m) m.remove();
+  activeMenu = null;
+}
+
+// Modal System (Configure / Add New)
+function openModal(itemId) {
+  var item = INTEGRATIONS.filter(function(i) { return i.id === itemId; })[0];
+  if (!item) return;
+  activeModalItem = item;
+  modalTab = 'credentials';
+  renderModal();
+}
+
+function openAddModal() {
+  activeModalItem = {
+    id: 'new_' + Date.now(),
+    name: 'New Custom API Service',
+    category: 'cloud',
+    icon: '🔌',
+    color: '#6d4aff',
+    status: 'connected',
+    enabled: true,
+    desc: 'Custom API endpoint or relay configuration',
+    keyMask: '',
+    endpoint: 'https://api.custom.com/v1'
+  };
+  modalTab = 'credentials';
+  renderModal();
+}
+
+function renderModal() {
+  var item = activeModalItem;
+  if (!item) return;
+
+  var mod = $("mod");
+
+  var bodyFields = '';
+  if (item.category === 'cloud') {
+    bodyFields = '<div class="f"><label>API Key Secret <span>Vault Encrypted</span></label>' +
+      '<input type="password" value="' + esc(item.keyMask || 'sk-proj-9128319238123') + '" placeholder="Paste API Key here…"></div>' +
+      '<div class="f"><label>Base Endpoint URL</label>' +
+      '<input type="text" value="' + esc(item.endpoint || 'https://api.openai.com/v1') + '"></div>';
+  } else if (item.category === 'inbox') {
+    bodyFields = '<div class="r2">' +
+      '<div class="f"><label>Email Address</label><input type="text" value="' + esc(item.email || 'user@domain.com') + '"></div>' +
+      '<div class="f"><label>Protocol</label><select><option>OAuth2 (Recommended)</option><option>IMAP / SMTP</option></select></div>' +
+    '</div>' +
+    '<div class="f"><label>IMAP Host Server</label><input type="text" value="' + esc(item.server || 'imap.gmail.com:993') + '"></div>';
+  } else if (item.category === 'local') {
+    bodyFields = '<div class="f"><label>Local Server Endpoint URL</label>' +
+      '<input type="text" value="' + esc(item.url || 'http://127.0.0.1:8188') + '"></div>' +
+      '<div class="f"><label>GPU Hardware Target</label><input type="text" value="NVIDIA RTX 4090 / CUDA 12.4" readonly></div>';
+  } else if (item.category === 'chat') {
+    bodyFields = '<div class="f"><label>Bot Token / Webhook Secret</label>' +
+      '<input type="password" value="bot123456789:ABCdefGhIJKlmNoPQRstuVWxYZ"></div>' +
+      '<div class="f"><label>Target Channel / Chat ID</label><input type="text" value="#general-ai-relay"></div>';
+  } else {
+    bodyFields = '<div class="f"><label>Access Token / API Secret</label>' +
+      '<input type="password" value="sec_token_991823719823"></div>';
+  }
+
+  var sidePreview = '<div class="pv">' +
+    '<div class="t" style="font-weight:700;letter-spacing:.06em;text-transform:uppercase">Integration Info</div>' +
+    '<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px">' +
+      '<b style="font-size:13px;display:block;margin-bottom:4px">' + esc(item.name) + '</b>' +
+      '<div class="t">Category: ' + item.category.toUpperCase() + '</div>' +
+      '<div class="t">Encryption: AES-256 Vault</div>' +
+      '<div class="t">Status: ' + (item.enabled ? 'Active' : 'Disabled') + '</div>' +
+    '</div>' +
+    '<button class="btn dg" id="btn-modal-del" style="margin-top:auto">🗑️ Remove Integration</button>' +
+  '</div>';
+
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh">' +
+      '<div class="avatar" style="width:36px;height:36px;font-size:16px;background:' + item.color + '">' + item.icon + '</div>' +
+      '<div style="flex:1"><b style="font-size:16px">' + esc(item.name) + '</b><div class="t">' + esc(item.desc) + '</div></div>' +
+      '<button class="gh" id="btn-close-mod">✕</button>' +
+    '</div>' +
+    '<div class="lt">' +
+      '<button class="' + (modalTab === 'credentials' ? 'on' : '') + '" data-mtab="credentials">Credentials &amp; Endpoints</button>' +
+      '<button class="' + (modalTab === 'sync' ? 'on' : '') + '" data-mtab="sync">Sync Settings &amp; Relay Rules</button>' +
+    '</div>' +
+    '<div class="lbd">' +
+      '<div class="cf">' +
+        (modalTab === 'credentials' ?
+          '<div class="fs"><h4>Connection Configuration</h4><span class="t">Manage authentication keys and API host addresses.</span>' +
+            '<div class="f"><label>Display Label</label><input type="text" value="' + esc(item.name) + '"></div>' +
+            bodyFields +
+            '<button class="btn" style="margin-top:8px" id="btn-test-modal">⚡ Test Connection Health</button>' +
+          '</div>' :
+          '<div class="fs"><h4>Sync &amp; Webhook Frequency</h4><span class="t">Configure automated agent polling intervals.</span>' +
+            '<div class="f"><label>Polling Interval</label><select><option>Real-time (Webhooks)</option><option>Every 5 minutes</option><option>Every 15 minutes</option><option>Manual Trigger Only</option></select></div>' +
+            '<div class="f"><label>Auto-forward Events to AI Agents</label><select><option>Enabled (Route to Default Studio Agent)</option><option>Disabled</option></select></div>' +
+          '</div>'
+        ) +
+      '</div>' +
+      sidePreview +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-copy-config">📋 Copy Config JSON</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn" id="btn-cancel-mod">Cancel</button>' +
+      '<button class="btn pri" id="btn-save-mod">Save &amp; Connect</button>' +
+    '</div>' +
+  '</div>';
+
+  mod.classList.add("on");
+}
+
+function closeModal() {
+  $("mod").classList.remove("on");
+  activeModalItem = null;
+}
+
+// Global Interactions
+document.addEventListener("click", function(e) {
+  var x;
+
+  if (!e.target.closest("#active-context-menu") && !e.target.closest("[data-menu]") && activeMenu) {
+    closeContextMenu();
+  }
+
+  // Theme Switch
+  if (e.target.id === "btn-theme") {
+    var root = document.documentElement;
+    var isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+    toast("Switched to " + (isDark ? "Light" : "Dark") + " mode");
+    return;
+  }
+
+  // Ping All
+  if (e.target.id === "btn-test-all") {
+    toast("Pinging all 24 connected services...");
+    setTimeout(function() { toast("All active connections responding (avg 34ms)"); }, 1200);
+    return;
+  }
+
+  // Add Integration Modal
+  if (e.target.id === "btn-add") {
+    openAddModal();
+    return;
+  }
+
+  // Category Pill Filter
+  if (x = e.target.closest("[data-cat]")) {
+    currentCategory = x.dataset.cat;
+    renderContent();
+    return;
+  }
+
+  // View Switcher
+  if (x = e.target.closest("[data-vw]")) {
+    currentView = x.dataset.vw;
+    [].forEach.call($("view-toggle").children, function(b) {
+      b.classList.toggle("on", b === x);
+    });
+    renderContent();
+    return;
+  }
+
+  // Toggle Switch
+  if (x = e.target.closest("[data-toggle-sw]")) {
+    e.stopPropagation();
+    var id = x.dataset.toggleSw;
+    var item = INTEGRATIONS.filter(function(i) { return i.id === id; })[0];
+    if (item) {
+      item.enabled = !item.enabled;
+      renderContent();
+      toast(item.name + " " + (item.enabled ? "Enabled" : "Disabled"));
+    }
+    return;
+  }
+
+  // Single Ping Test
+  if (x = e.target.closest("[data-ping]")) {
+    var item = INTEGRATIONS.filter(function(i) { return i.id === x.dataset.ping; })[0];
+    if (item) {
+      toast("Testing ping connection to " + item.name + "...");
+      setTimeout(function() {
+        toast("Connected to " + item.name + " (" + (item.lastPing || "28 ms") + ")");
+      }, 500);
+    }
+    return;
+  }
+
+  // Configure Modal Trigger
+  if (x = e.target.closest("[data-configure]")) {
+    openModal(x.dataset.configure);
+    return;
+  }
+
+  // Context Menu Trigger
+  if (x = e.target.closest("[data-menu]")) {
+    e.stopPropagation();
+    var fid = x.dataset.menu;
+    if (activeMenu === fid) closeContextMenu();
+    else showContextMenu(fid, x.closest(".ac, .lr"));
+    return;
+  }
+
+  // Context Menu Actions
+  if (x = e.target.closest("[data-mact]")) {
+    var act = x.dataset.mact;
+    var targetId = activeMenu;
+    closeContextMenu();
+    var targetItem = INTEGRATIONS.filter(function(i) { return i.id === targetId; })[0];
+
+    if (act === "test") { toast("Pinged " + targetItem.name + " successfully (32 ms)"); }
+    else if (act === "config") { openModal(targetId); }
+    else if (act === "copy") { toast("Copied configuration string to clipboard"); }
+    else if (act === "toggle") {
+      if (targetItem) {
+        targetItem.enabled = !targetItem.enabled;
+        renderContent();
+        toast(targetItem.name + " updated");
+      }
+    } else if (act === "del") {
+      INTEGRATIONS = INTEGRATIONS.filter(function(i) { return i.id !== targetId; });
+      renderContent();
+      toast("Integration removed");
+    }
+    return;
+  }
+
+  // Modal Inner Navigation
+  if (x = e.target.closest("[data-mtab]")) {
+    modalTab = x.dataset.mtab;
+    renderModal();
+    return;
+  }
+
+  // Modal Buttons
+  if (e.target.id === "btn-close-mod" || e.target.id === "btn-cancel-mod") {
+    closeModal();
+    return;
+  }
+  if (e.target.id === "btn-test-modal") {
+    toast("Live connection test passed (34 ms latency)");
+    return;
+  }
+  if (e.target.id === "btn-save-mod") {
+    if (activeModalItem && !INTEGRATIONS.some(function(i){ return i.id === activeModalItem.id; })) {
+      INTEGRATIONS.unshift(activeModalItem);
+    }
+    toast("Saved connection parameters to local encrypted vault");
+    closeModal();
+    renderContent();
+    return;
+  }
+  if (e.target.id === "btn-copy-config") {
+    toast("Copied integration config JSON!");
+    return;
+  }
+  if (e.target.id === "btn-modal-del") {
+    if (activeModalItem) {
+      INTEGRATIONS = INTEGRATIONS.filter(function(i) { return i.id !== activeModalItem.id; });
+      closeModal();
+      renderContent();
+      toast("Integration removed from system");
+    }
+    return;
+  }
+});
+
+// Search & Filter Events
+$("search-q").addEventListener("input", function(e) {
+  searchQuery = e.target.value;
+  renderContent();
+});
+
+$("status-filter").addEventListener("change", function(e) {
+  currentStatus = e.target.value;
+  renderContent();
+});
+
+$("sort-select").addEventListener("change", function(e) {
+  sortOption = e.target.value;
+  renderContent();
+});
+
+// Initial Render
+renderContent();
+</script>
+</body>
+</html>

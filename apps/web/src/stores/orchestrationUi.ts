@@ -17,12 +17,14 @@ export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'job' | 'project' | 'i
 /**
  * Which surface of a drawer is showing.
  *
- * Only the Agents panel uses this today: its editor is a tabbed lightbox
+ * Two panels use this: the Agents editor is a tabbed lightbox
  * (Overview / Configure / Runs), so the opener has to say which tab to land on —
- * a card click means "look at this agent", the Edit button means "change it".
+ * a card click means "look at this agent", the Edit button means "change it" —
+ * and the Integrations editor is a tabbed lightbox too (Credentials / Sync), so
+ * a row's "Configure" button and its "Test" button can land on different tabs.
  * Other kinds ignore it, and `openDrawer` picks a sensible default.
  */
-export type DrawerTab = 'overview' | 'configure' | 'runs';
+export type DrawerTab = 'overview' | 'configure' | 'runs' | 'credentials' | 'sync';
 
 /** The tab a drawer opens on when the caller does not say. */
 export const DEFAULT_DRAWER_TAB: DrawerTab = 'overview';

@@ -52,8 +52,8 @@ const ModelsPanel = lazy(() =>
 const ActivityPanel = lazy(() =>
   import('@/components/panels/activity/ActivityPanel').then((m) => ({ default: m.ActivityPanel })),
 );
-const CloudProvidersPanel = lazy(() =>
-  import('@/components/panels/integrations/CloudProvidersPanel').then((m) => ({ default: m.CloudProvidersPanel })),
+const IntegrationsPanel = lazy(() =>
+  import('@/components/panels/integrations/IntegrationsPanel').then((m) => ({ default: m.IntegrationsPanel })),
 );
 const LicensePanel = lazy(() =>
   import('@/components/panels/license/LicensePanel').then((m) => ({ default: m.LicensePanel })),
@@ -95,7 +95,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   servers: ServersPanel,
   models: ModelsPanel,
   activity: ActivityPanel,
-  integrations: CloudProvidersPanel,
+  integrations: IntegrationsPanel,
   license: LicensePanel,
   settings: SettingsPanel,
   reports: ComingSoonPanel,
