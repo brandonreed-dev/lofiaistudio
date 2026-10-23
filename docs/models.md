@@ -55,7 +55,7 @@ action the drawer offers:
 | --- | --- | --- | --- |
 | `memory` | `llama-cpp`, `transformers`, `unsloth` **image/video** | loads the weights (Unsloth POSTs a load to its own server) | **Load into memory** / **Unload from memory** |
 | `pull` | `ollama` | `POST /api/pull` — a **download** into Ollama's store | **Pull model** (unloaded) / **Unload from memory** (loaded — that endpoint is real) |
-| `bookkeeping` | `comfyui`, `qwen3-asr`, `qwen3-tts`, `unsloth` **text/audio** | flips a flag in the adapter's cached list, or returns `true` without doing anything | nothing, plus a caption saying why |
+| `bookkeeping` | `comfyui`, `qwen3-asr`, `qwen3-tts`, `unsloth` **text/audio**, `openai-compatible` | flips a flag in the adapter's cached list, or returns `true` without doing anything | nothing, plus a caption saying why |
 
 Consequences, all deliberate:
 

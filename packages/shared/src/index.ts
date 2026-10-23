@@ -2,6 +2,7 @@
 import type { CloudProvider, Model3DFormat, RuntimeType } from './types/index.js';
 
 export * from './types/index.js';
+export * from './runtimeServices.js';
 export * from './dashboardRange.js';
 export * from './cron.js';
 export * from './jobTriggers.js';
@@ -124,6 +125,7 @@ export const RUNTIME_LABELS: Record<RuntimeType, string> = {
   unsloth: 'Unsloth',
   'qwen3-asr': 'Qwen3 ASR',
   'qwen3-tts': 'Qwen3 TTS',
+  'openai-compatible': 'OpenAI-compatible server',
 };
 
 export const DEFAULT_RUNTIME_ENDPOINTS = {

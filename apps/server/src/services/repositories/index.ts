@@ -20,6 +20,7 @@ import type {
   OrganizationMember,
   Project,
   RoleDefinition,
+  RuntimeEvent,
   ScheduledEmail,
   Skill,
   Task,
@@ -76,6 +77,13 @@ export const usageEventRepository = collectionRepository<UsageEvent>('usageEvent
  * never by a client.
  */
 export const agentRunRepository = collectionRepository<AgentRun>('agentRuns');
+/**
+ * Recorded runtime lifecycle transitions (`RuntimeEvent`) — the Servers panel's Events
+ * list, its incidents figure and its uptime strip. Written by
+ * `services/runtimes/runtimeEventRecorder`, never by a client; pruned by
+ * `services/runtimes/runtimeEventRetention`.
+ */
+export const runtimeEventRepository = collectionRepository<RuntimeEvent>('runtimeEvents');
 
 // ── Chat ──
 

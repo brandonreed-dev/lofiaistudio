@@ -7,6 +7,9 @@ import { createRuntimeWatchdog } from './services/jobs/runtimeWatchdog.js';
 import { createCalendarWatchdog } from './services/jobs/calendarWatchdog.js';
 import { emitJobEvent } from './services/jobs/jobEvents.js';
 import { calendarEventRepository } from './services/repositories/index.js';
+import { appSettingsRepository } from './services/repositories/index.js';
+import { resolveRuntimeEndpoints } from './services/runtimes/endpoints.js';
+import { recordRuntimeTransition } from './services/runtimes/runtimeEventRecorder.js';
 import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
@@ -67,15 +70,18 @@ export function createApp() {
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // Create adapter registry. Only endpoints the operator explicitly configured
-  // are forwarded; `undefined` leaves each adapter's own default in place.
-  const { runtimeEndpoints } = config;
+  // Create adapter registry. Endpoints resolve **environment → stored settings → each
+  // adapter's own default**, the rule `services/runtimes/endpoints.ts` owns. Before that
+  // module existed only the environment was consulted, so an endpoint edited in Settings
+  // wrote a field no reader consumed.
+  const endpoints = resolveRuntimeEndpoints(config.runtimeEndpoints, appSettingsRepository.get()?.runtimes);
   const adapterRegistry = createAdapterRegistry({
-    ...(runtimeEndpoints.ollama ? { ollamaEndpoint: runtimeEndpoints.ollama } : {}),
-    ...(runtimeEndpoints.comfyui ? { comfyuiEndpoint: runtimeEndpoints.comfyui } : {}),
-    ...(runtimeEndpoints.unsloth ? { unslothEndpoint: runtimeEndpoints.unsloth } : {}),
-    ...(runtimeEndpoints.unslothApiKey ? { unslothApiKey: runtimeEndpoints.unslothApiKey } : {}),
-    ...(runtimeEndpoints.qwen3Audio ? { qwen3AudioEndpoint: runtimeEndpoints.qwen3Audio } : {}),
+    ...(endpoints.ollama ? { ollamaEndpoint: endpoints.ollama } : {}),
+    ...(endpoints.comfyui ? { comfyuiEndpoint: endpoints.comfyui } : {}),
+    ...(endpoints.unsloth ? { unslothEndpoint: endpoints.unsloth } : {}),
+    ...(endpoints.unslothApiKey ? { unslothApiKey: endpoints.unslothApiKey } : {}),
+    ...(endpoints.qwen3Audio ? { qwen3AudioEndpoint: endpoints.qwen3Audio } : {}),
+    ...(endpoints.openaiCompatible ? { openaiCompatibleEndpoint: endpoints.openaiCompatible } : {}),
     // Managed weights live in the configurable models root (default
     // `~/.lofiaistudio/models`); the built-in engines capture it at startup, so
     // a change takes effect on the next server start.
@@ -107,6 +113,11 @@ export function createApp() {
   createRuntimeWatchdog({
     getStatuses: () => adapterRegistry.getStatuses(),
     emit: emitJobEvent,
+    // The same edge, recorded: a runtime's history is what the Servers panel's Events list
+    // and incidents figure read, and it has to exist whether or not any job listens.
+    onTransition: (transition) => {
+      recordRuntimeTransition(transition);
+    },
   }).start();
 
   /**

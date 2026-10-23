@@ -1754,3 +1754,121 @@ rows, the unsaved bar and the three modals — with these deliberate deviations:
 - **The panel had no tests at all**, while `docs/integrations.md` already told people to run
   `npm test -w @lofiaistudio/web -- src/components/panels/settings`. It now has two files: the
   pure rules, and the panel driven over MSW — including the write, asserted by body.
+
+## Worked example: the Servers panel
+
+The Servers panel was rebuilt to `docs/LoFi AI Studio · Servers redesign.html` — the last panel in
+the redesign series, and the only one that needed **server-side work first**: real Start/Stop/Restart
+and per-runtime logs, recorded lifecycle transitions, and a way to point Studio at a server it has no
+dedicated adapter for. `docs/servers.md` holds the domain detail; this is the pattern applied.
+
+```
+packages/shared/src/
+  runtimeServices.ts           # the SERVICE table: which adapters share one process, one port, one command
+  types/runtimeEvents.ts       # RuntimeEvent — the recorded transition
+apps/server/src/
+  adapters/openaiChat.ts       # the OpenAI wire protocol, extracted so the local runtime and the cloud
+                               #   providers share ONE streaming loop
+  adapters/openaiCompatible.ts # the generic local runtime (LM Studio, llama.cpp --server, vLLM)
+  services/runtimes/
+    endpoints.ts               # env → stored record → default (the fix for a field nothing read)
+    processSupervisor.ts       # launch, readiness, teardown, crash handling, the log ring buffer
+    runtimeEventRecorder.ts    # transitions → a runtimeEvents row + an Activity row
+    runtimeEventRetention.ts   # 30 days, pruned at boot and daily
+  routes/api/runtimes.ts       # status · connect · supervisor · probe · start/stop/restart · logs · events · discover
+apps/web/src/
+  stores/serversStore.ts       # the view only: tab, filters, the open lightbox
+  lib/queries/runtimes.ts      # status, supervisor snapshot, events, the process actions, probe, discover
+  components/panels/servers/   # the panel (see `docs/servers.md` for the file tree)
+```
+
+Five decisions worth remembering:
+
+- **The panel keys on the *service*, not the adapter.** `qwen3-asr` and `qwen3-tts` are one process on
+  one port, so a table keyed by `RuntimeType` would have drawn two cards, two Start buttons and two
+  port conflicts for one thing. `RUNTIME_SERVICES` (shared, so the supervisor and the panel cannot
+  disagree) makes `SERVICE_FOR_RUNTIME` total over `RuntimeType` — pinned by a test, which is how
+  adding a runtime in this pass made the compiler and that test name every place that had to grow.
+  The same table is what makes the conflict detector correct: it looks for two **services** on one
+  address, so the pair that legitimately shares port 8001 is not reported as a conflict.
+- **Capabilities are the honesty rule, and they are derived, not declared.** `serviceCapabilities(service,
+  supervisionEnabled)` reads the service table and the supervisor's own flag, so a built-in has no
+  Start, a service with no endpoint key has no Test, and *everything* process-related disappears when
+  `LOFIAISTUDIO_SUPERVISOR` is off. `startBlockedReason` then answers *why* the one remaining button
+  is disabled — supervision off, or no command stored — instead of leaving an inert control.
+- **Two write surfaces, split by kind of write.** `useServerActions` owns the row actions (start,
+  stop, restart, test, reconnect) and `useServerDraft` owns the *form* (the endpoint, the process
+  config, the write-only key). The split is the Integrations panel's, for the same reason: the draft
+  needs the dirty marker, the problem message and the patch rules in hand, while a row action needs
+  only a toast and a busy flag. Both are called once, at the root.
+- **The patch rule is the data-safety rule.** `serverPatchFromDraft` sends only what changed, and
+  `runtimes` travels **whole** — because `PUT /api/settings` replaces that object rather than merging
+  into it, a patch naming one endpoint would delete the other four. A blank key is never sent (so
+  saving an endpoint cannot wipe a stored secret), and an emptied endpoint *deletes* the key, which is
+  how a service is un-pointed. The panel test asserts the body, not the toast.
+- **Nothing claims a history it does not have.** Transitions are recorded (so *Events* and *incidents*
+  are measurements), but nothing samples state on a timer — so the mock's 30-day uptime strip is a
+  transition log instead, and each row names the observer that recorded it.
+
+### Verification pass: the Servers redesign
+
+Checked against the mock element by element. The header, the KPI row, the hardware row, the three
+tabs, the card grid with per-card actions, the four-tab lightbox and the conflict banner all match,
+with these deliberate deviations (each also in `docs/servers.md`):
+
+- **Six KPI cards, all measured, each with its coverage caption.** "Memory in use / 32 GB" is the
+  *host* figure `GET /api/system/resources` reports, not a per-service attribution nothing measures;
+  "Models loaded" carries `n of m · reported by x of y services`; every figure with no measurement is
+  `—` with the reason, never a zero.
+- **The hardware row has no GPU card.** Only ComfyUI reports VRAM, so the fourth card is the VRAM a
+  runtime reports *about itself* and names which one did.
+- **"Start all" became "Reconnect runtimes".** `POST /api/runtimes/connect` re-probes; it launches
+  nothing, and a button that said "start" would be a claim the endpoint cannot keep.
+- **The Runtimes tab is the mock's *Runtime connections* plus its *Process control*.** They are one
+  card per service because they are one subject — splitting a process's state from its controls would
+  put Stop on a different card from the state that justifies it.
+- **Dependencies is derived.** The mock's modality→runtime map is hard-coded; here each modality shows
+  the provider the app is *pointed at* (`modelStore.selectedProvider`), whether that provider is
+  local, and whether its service is online — so the impact list is real rather than a guess.
+- **Activity is the transition log**, not a 30-day uptime strip.
+- **The lightbox's Models tab is read-only** with *Open in Models*, because `loadSemantics` gives each
+  runtime a different meaning for "load" and the Models panel already owns that action.
+- **Configure draws no request timeout** (no adapter reads one) and no process fields for a built-in.
+- **No header theme button**, and `SubTab` for the tab strip — the shell owns theming and `SubTab` is
+  the repo standard the Models, Video, Audio, Code and Integrations headers already use.
+
+### Bugs found on the way (the Servers pass)
+
+- **The stored runtime endpoints were read by nothing.** `app.ts` built the adapter registry from
+  `config.runtimeEndpoints` (environment variables) alone, so editing an endpoint in Settings — or in
+  this panel's Configure tab — wrote a dead field. `services/runtimes/endpoints.ts` now resolves
+  **environment → stored record → shared default**, `app.ts` uses it, and the runtimes route re-points
+  the adapters before every status read. `docs/settings.md` was corrected.
+- **A user-pressed Restart recorded a `started` transition.** The supervisor's own test caught it: the
+  event type is now keyed off `launchReason`, so a restart is a restart in the log, in the Activity
+  feed and in the panel.
+- **The watchdog recorded one outage twice.** `qwen3-asr` and `qwen3-tts` are one service, so a probe
+  change arrives from both adapters. `recordRuntimeTransition` drops the duplicate when the newest
+  connectivity row for that service already says the same thing — otherwise one outage would appear
+  twice and inflate the incidents figure.
+- **The supervisor's `autoStart: "false"` was truthy.** `if (config.autoStart)` read the string as *on*;
+  the settings validator now refuses a non-boolean, the same class of bug `docs/agents.md` documents
+  for agent capabilities.
+- **The panel's heading order skipped a level.** The axe scan on the *panel* passed while the one on
+  the *open lightbox* failed: the panel's `h1` was followed by the lightbox's `h3` section headings.
+  The dialog title is now an `h2` — a real fix (screen readers navigate by level) that only the second
+  scan could have found.
+- **The view store leaked the open lightbox between tests.** `useServersStore` is module-level, so a
+  test that opened Configure left it open for the next one — and an axe scan that silently includes a
+  previous test's dialog is worse than no scan. `beforeEach` now resets the view, and the second axe
+  test opens the lightbox *deliberately*.
+- **The shared catalogue test caught a modelling point, not a bug.** It asserted that every external
+  service has a launch-command hint; the generic OpenAI-compatible service has none, correctly —
+  Studio cannot know how you start vLLM, and a guessed command is worse than an empty field. The
+  assertion was split into "where Studio knows one" and "where it cannot", with the reason written
+  down.
+- **The Activity panel's type table needed the six new types.** Its test pins the types the server
+  emits, so adding `runtime.started` … `runtime.offline` failed the pin until the table (and the
+  test's list) grew — which is what that test is for.
+
+

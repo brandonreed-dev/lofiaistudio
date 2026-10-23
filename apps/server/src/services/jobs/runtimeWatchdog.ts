@@ -1,4 +1,4 @@
-import type { JobEventType, RuntimeStatus } from '@lofiaistudio/shared';
+import type { JobEventType, RuntimeStatus, RuntimeType } from '@lofiaistudio/shared';
 import { createLogger } from '../logger.js';
 import type { EmitJobEvent } from './jobEvents.js';
 
@@ -24,6 +24,24 @@ export interface RuntimeWatchdogDeps {
   getStatuses: () => Promise<RuntimeStatus[]>;
   emit: EmitJobEvent;
   intervalMs?: number;
+  /**
+   * Called on the same edge as `emit`, so a connectivity change can be *recorded* as well
+   * as dispatched.
+   *
+   * A second listener rather than folding the recorder into `emit`: the dispatcher answers
+   * "should a job run?", the recorder answers "what is this runtime's history?", and the
+   * Servers panel needs the second even on an install with no jobs at all. It must never
+   * throw — a failed record cannot be allowed to skip the emit.
+   */
+  onTransition?: (transition: RuntimeTransition) => void;
+}
+
+/** One connectivity change: which adapter, and the level it moved to. */
+export interface RuntimeTransition {
+  runtime: RuntimeType;
+  connected: boolean;
+  endpoint: string;
+  modelCount: number;
 }
 
 export interface RuntimeWatchdog {
@@ -58,6 +76,18 @@ export function createRuntimeWatchdog(deps: RuntimeWatchdogDeps): RuntimeWatchdo
           modelCount: status.models.length,
         },
       });
+      // The same edge, recorded. Deliberately after the emit and wrapped: a recorder that
+      // fails must not stop the event a job is waiting for.
+      try {
+        deps.onTransition?.({
+          runtime: status.type,
+          connected: status.connected,
+          endpoint: status.endpoint,
+          modelCount: status.models.length,
+        });
+      } catch (error) {
+        log.warn(`Runtime transition listener failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
     return emitted;

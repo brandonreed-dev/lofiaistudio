@@ -121,6 +121,12 @@ export type CollectionName =
    * a lazy match and a stray one would cut the list short.
    */
   | 'agentRuns'
+  /**
+   * Recorded runtime lifecycle transitions (`RuntimeEvent`) — the Servers panel's Events
+   * list, its incidents figure and its uptime strip. Append-only, pruned by
+   * `services/runtimes/runtimeEventRetention`.
+   */
+  | 'runtimeEvents'
   | 'projects'
   | 'integrations'
   | 'webhooks'

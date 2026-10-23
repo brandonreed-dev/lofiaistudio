@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RuntimeStatus } from '@lofiaistudio/shared';
+import type {
+  RuntimeDiscoveryRow,
+  RuntimeEvent,
+  RuntimeProbeResult,
+  RuntimeServiceId,
+  RuntimeStatus,
+  SupervisorSnapshot,
+} from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -13,6 +20,10 @@ import { api } from '@/lib/api';
 
 export const runtimeKeys = {
   all: ['runtimes'] as const,
+  /** Process state per service, and whether supervision is on at all. */
+  supervisor: ['runtimes', 'supervisor'] as const,
+  /** Recorded lifecycle transitions, optionally for one service. */
+  events: (service?: string) => ['runtimes', 'events', service ?? 'all'] as const,
 };
 
 /** The runtime status list. */
@@ -35,5 +46,62 @@ export function useConnectRuntimes() {
   return useMutation({
     mutationFn: () => api<RuntimeStatus[]>('/api/runtimes/connect', { method: 'POST' }),
     onSuccess: (runtimes) => queryClient.setQueryData(runtimeKeys.all, runtimes),
+  });
+}
+
+/**
+ * Process state per **service** — a different question from `useRuntimes`'s health probe.
+ *
+ * `enabled: false` means `LOFIAISTUDIO_SUPERVISOR` is off, and the panel must then hide
+ * Start/Stop rather than offer controls the server would refuse with a 503.
+ */
+export function useRuntimeSupervisor() {
+  return useQuery({
+    queryKey: runtimeKeys.supervisor,
+    queryFn: () => api<SupervisorSnapshot>('/api/runtimes/supervisor'),
+  });
+}
+
+/** The recorded lifecycle transitions, newest first. */
+export function useRuntimeEvents(service?: string) {
+  return useQuery({
+    queryKey: runtimeKeys.events(service),
+    queryFn: () =>
+      api<RuntimeEvent[]>(`/api/runtimes/events${service ? `?service=${encodeURIComponent(service)}` : ''}`),
+  });
+}
+
+/**
+ * Start, stop or restart one service.
+ *
+ * The response is the service's new state, and the invalidations refresh what the panel
+ * shows next to it: the process state, the adapter health (a service that just started may
+ * now answer), and the recorded transitions (a start writes one).
+ */
+export function useRuntimeProcessAction(action: 'start' | 'stop' | 'restart') {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (service: RuntimeServiceId) => api(`/api/runtimes/${service}/${action}`, { method: 'POST' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: runtimeKeys.supervisor });
+      void queryClient.invalidateQueries({ queryKey: runtimeKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['runtimes', 'events'] });
+    },
+  });
+}
+
+/** Ask one URL whether anything is listening — server-side, so CORS cannot hide an answer. */
+export function useProbeRuntime() {
+  return useMutation({
+    mutationFn: (url: string) =>
+      api<RuntimeProbeResult>('/api/runtimes/probe', { method: 'POST', body: JSON.stringify({ url }) }),
+  });
+}
+
+/** Probe every known local address, for the Auto-discover dialog. */
+export function useDiscoverRuntimes() {
+  return useMutation({
+    mutationFn: () => api<RuntimeDiscoveryRow[]>('/api/runtimes/discover', { method: 'POST' }),
   });
 }

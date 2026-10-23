@@ -7,31 +7,7 @@ import type {
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
-import { readSseData, SSE_DONE } from '../sse.js';
-
-interface OpenAiUsagePayload {
-  usage?: {
-    prompt_tokens?: number;
-    completion_tokens?: number;
-    total_tokens?: number;
-  };
-}
-
-/** Map an OpenAI-compatible `usage` block, or `undefined` when absent. */
-function usageFromOpenAi(data: OpenAiUsagePayload): GenerationTokenUsage | undefined {
-  const usage = data.usage;
-  if (!usage) return undefined;
-  const prompt = usage.prompt_tokens;
-  const completion = usage.completion_tokens;
-  if (prompt === undefined && completion === undefined && usage.total_tokens === undefined) {
-    return undefined;
-  }
-  return {
-    ...(prompt !== undefined ? { prompt } : {}),
-    ...(completion !== undefined ? { completion } : {}),
-    total: usage.total_tokens ?? (prompt ?? 0) + (completion ?? 0),
-  };
-}
+import { fetchOpenAiModels, openAiChat, openAiChatBody, type OpenAiTarget } from '../openaiChat.js';
 
 /**
  * Shared implementation for OpenAI-compatible chat providers.
@@ -42,9 +18,11 @@ function usageFromOpenAi(data: OpenAiUsagePayload): GenerationTokenUsage | undef
  * and the copies had drifted — one trimmed SSE payloads before parsing, another did
  * not; one treated `[DONE]` as a return, another as a break.
  *
- * Subclasses supply the identity and override only what genuinely differs: the catalog
- * filter (OpenAI's list is full of embeddings and audio models), extra request headers
- * (OpenRouter's attribution), or extra modalities (OpenAI's images and audio).
+ * The wire protocol itself now lives in `../openaiChat.js`, because the local
+ * `openai-compatible` runtime adapter speaks exactly the same protocol and a fourth copy of
+ * the streaming loop was the alternative. This class keeps the parts that are genuinely
+ * per-provider: identity, the catalog filter (OpenAI's list is full of embeddings and audio
+ * models), extra request headers (OpenRouter's attribution), and extra modalities.
  */
 export abstract class OpenAICompatibleAdapter implements CloudAdapter {
   abstract readonly provider: CloudProvider;
@@ -73,6 +51,15 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     };
   }
 
+  /** The shared transport, pointed at this provider with this provider's headers. */
+  protected target(): OpenAiTarget {
+    return {
+      baseUrl: this.baseUrl,
+      label: this.label,
+      headers: (json = true) => this.headers(json),
+    };
+  }
+
   async validateConnection(): Promise<boolean> {
     try {
       const response = await fetch(`${this.baseUrl}/models`, { headers: this.headers(false) });
@@ -93,24 +80,16 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
   }
 
   async listModels(): Promise<CloudCatalogModel[]> {
-    const response = await fetch(`${this.baseUrl}/models`, { headers: this.headers(false) });
-    if (!response.ok) {
-      throw new Error(`${this.label} API error (${response.status})`);
-    }
+    const entries = await fetchOpenAiModels(this.target());
 
-    const data = (await response.json()) as {
-      data?: Array<{ id?: string; name?: string; context_length?: number }>;
-    };
-
-    return (data.data ?? [])
-      .filter((entry): entry is { id: string; name?: string; context_length?: number } => typeof entry.id === 'string')
+    return entries
       .filter((entry) => this.catalogFilter(entry.id))
       .map((entry) => ({
         id: entry.id,
         name: this.catalogName(entry),
         provider: this.provider,
         modality: 'text' as const,
-        ...(entry.context_length !== undefined ? { contextLength: entry.context_length } : {}),
+        ...(entry.contextLength !== undefined ? { contextLength: entry.contextLength } : {}),
       }))
       .sort((a, b) => a.id.localeCompare(b.id));
   }
@@ -122,22 +101,7 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     params: TextGenerationParams,
     stream: boolean,
   ): Record<string, unknown> {
-    const body: Record<string, unknown> = {
-      model: modelId,
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      temperature: params.temperature ?? 0.7,
-      top_p: params.topP ?? 0.9,
-      max_tokens: params.maxTokens ?? 2048,
-      stop: params.stop,
-      stream,
-    };
-    if (params.seed !== undefined) body.seed = params.seed;
-    if (stream) {
-      // Ask for the final usage frame. A gateway that does not support it simply
-      // omits `usage`, which the Dashboard renders as "not reported".
-      body.stream_options = { include_usage: true };
-    }
-    return body;
+    return openAiChatBody(modelId, messages, params, stream);
   }
 
   async chat(
@@ -147,25 +111,10 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     onToken?: (token: string) => void,
     onUsage?: (usage: GenerationTokenUsage) => void,
   ): Promise<string> {
+    // The body is built here rather than inside the transport, so a subclass that overrides
+    // `chatBody` keeps its say in the payload.
     const body = this.chatBody(modelId, messages, params, Boolean(onToken));
-    if (onToken) return this.streamChat(body, onToken, onUsage);
-
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`${this.label} API error (${response.status}): ${error}`);
-    }
-
-    const data = (await response.json()) as OpenAiUsagePayload & {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const usage = usageFromOpenAi(data);
-    if (usage) onUsage?.(usage);
-    return data.choices?.[0]?.message?.content ?? '';
+    return openAiChat(this.target(), body, onToken, onUsage);
   }
 
   async complete(
@@ -182,45 +131,5 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
       onToken,
       onUsage,
     );
-  }
-
-  /** Stream a chat completion, accumulating the reply as it arrives. */
-  protected async streamChat(
-    body: Record<string, unknown>,
-    onToken: (token: string) => void,
-    onUsage?: (usage: GenerationTokenUsage) => void,
-  ): Promise<string> {
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`${this.label} API error (${response.status}): ${error}`);
-    }
-
-    let fullContent = '';
-    let usage: GenerationTokenUsage | undefined;
-    for await (const payload of readSseData(response)) {
-      if (payload === SSE_DONE) break;
-      try {
-        const parsed = JSON.parse(payload) as OpenAiUsagePayload & {
-          choices?: Array<{ delta?: { content?: string } }>;
-        };
-        const reported = usageFromOpenAi(parsed);
-        if (reported) usage = reported;
-        const content = parsed.choices?.[0]?.delta?.content ?? '';
-        if (content) {
-          fullContent += content;
-          onToken(content);
-        }
-      } catch {
-        // Providers interleave keep-alive and comment events; skip what is not JSON.
-      }
-    }
-
-    if (usage) onUsage?.(usage);
-    return fullContent;
   }
 }

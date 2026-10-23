@@ -15,6 +15,7 @@ export { Qwen3ASRAdapter } from './qwen3-asr.js';
 export { Qwen3TTSAdapter } from './qwen3-tts.js';
 export { LlamaCppAdapter } from './llamaCpp.js';
 export { TransformersAudioAdapter } from './transformers.js';
+export { OpenAICompatibleAdapter } from './openaiCompatible.js';
 
 import type { Model, RuntimeType, RuntimeStatus } from '@lofiaistudio/shared';
 import { OllamaAdapter } from './ollama.js';
@@ -24,6 +25,7 @@ import { Qwen3ASRAdapter } from './qwen3-asr.js';
 import { Qwen3TTSAdapter } from './qwen3-tts.js';
 import { LlamaCppAdapter } from './llamaCpp.js';
 import { TransformersAudioAdapter } from './transformers.js';
+import { OpenAICompatibleAdapter } from './openaiCompatible.js';
 import type { RuntimeAdapter } from './base.js';
 import { createLogger } from '../services/logger.js';
 
@@ -145,6 +147,12 @@ export function createAdapterRegistry(config: {
   /** `sk-unsloth-…` key from the Unsloth app (optional on keyless installs). */
   unslothApiKey?: string;
   qwen3AudioEndpoint?: string;
+  /**
+   * A generic OpenAI-compatible server (LM Studio, `llama.cpp --server`, vLLM). Absent
+   * means "not configured", which is why the adapter refuses to connect rather than
+   * probing a guessed address.
+   */
+  openaiCompatibleEndpoint?: string;
   /** Directory containing LoFi-managed GGUF models for the built-in engine. */
   llamaCppModelsDir?: string;
   /** Directory containing LoFi-managed ONNX audio repos for the built-in engine. */
@@ -177,6 +185,11 @@ export function createAdapterRegistry(config: {
   // (text/image/video/audio), so it should only win when explicitly selected
   // as the provider — existing local-first ordering stays untouched.
   registry.register(new UnslothAdapter(config.unslothEndpoint, config.unslothApiKey));
+
+  // The generic OpenAI-compatible server, registered last for the same reason as Unsloth:
+  // it only ever wins when explicitly selected as the provider, because its endpoint is
+  // whatever the user pointed it at.
+  registry.register(new OpenAICompatibleAdapter(config.openaiCompatibleEndpoint));
 
   return registry;
 }

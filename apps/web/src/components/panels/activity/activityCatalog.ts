@@ -76,6 +76,15 @@ export const ACTIVITY_TYPE_META: Record<string, TypeMeta> = {
   'models.download.deleted': { label: 'Download', color: 'var(--blue)', view: 'models' },
   'system.seeded': { label: 'System', color: 'var(--text-2)' },
   'runtime.ready': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  // Recorded runtime lifecycle transitions, written by
+  // `services/runtimes/runtimeEventRecorder` — one row per process or connectivity change.
+  // `entityType: 'runtimes'` is what makes "Open in Servers" work.
+  'runtime.started': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  'runtime.stopped': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  'runtime.crashed': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  'runtime.restarted': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  'runtime.online': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
+  'runtime.offline': { label: 'Runtime', color: 'var(--text-2)', view: 'servers' },
   'chat.created': { label: 'Chat', color: 'var(--accent)', view: 'text' },
   'chat.updated': { label: 'Chat', color: 'var(--accent)', view: 'text' },
   // Recorded agent work, written by the run recorder — one row per run, whichever

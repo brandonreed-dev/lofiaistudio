@@ -463,8 +463,35 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/roles/RolesPanel.tsx
 
 ### apps/web/src/components/panels/servers
-- [ ] panels/servers/ServersPanel.tsx
-- [ ] panels/servers/ServersPanel.test.tsx
+- [x] panels/servers/ServersPanel.tsx
+- [x] panels/servers/ServersPanel.test.tsx
+- [x] panels/servers/types.ts
+- [x] panels/servers/runtimeCatalog.ts
+- [x] panels/servers/runtimeCatalog.test.ts
+- [x] panels/servers/serversHelpers.ts
+- [x] panels/servers/serversHelpers.test.ts
+- [x] panels/servers/serverEditorHelpers.ts
+- [x] panels/servers/serverEditorHelpers.test.ts
+- [x] panels/servers/hooks/useServerSources.ts
+- [x] panels/servers/hooks/useServerActions.ts
+- [x] panels/servers/hooks/useServerDraft.ts
+- [x] panels/servers/hooks/useRuntimeLogs.ts
+- [x] panels/servers/hooks/useServersHotkeys.ts
+- [x] panels/servers/parts/ServersHeader.tsx
+- [x] panels/servers/parts/ServerKpiRow.tsx
+- [x] panels/servers/parts/ServerHardwareRow.tsx
+- [x] panels/servers/parts/ServerTabs.tsx
+- [x] panels/servers/parts/DiscoveryDialog.tsx
+- [x] panels/servers/parts/runtimes/ServerFilterBar.tsx
+- [x] panels/servers/parts/runtimes/ServerGrid.tsx
+- [x] panels/servers/parts/runtimes/ServerCard.tsx
+- [x] panels/servers/parts/dependencies/ServerDependencyView.tsx
+- [x] panels/servers/parts/activity/ServerActivityView.tsx
+- [x] panels/servers/parts/lightbox/ServerLightbox.tsx
+- [x] panels/servers/parts/lightbox/ServerLogsTab.tsx
+- [x] panels/servers/parts/lightbox/ServerConfigureTab.tsx
+- [x] panels/servers/parts/shared/ServerBadges.tsx
+- [x] panels/servers/parts/shared/buttons.ts
 
 ### apps/web/src/components/panels/settings
 - [x] panels/settings/SettingsPanel.tsx
@@ -1332,6 +1359,15 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 
 ### servers/ServersPanel.tsx
 - **Quality**: clean, minimal. Uses `RUNTIME_LABELS`. Good.
+- **Resolved (redesign)**: rewritten as a panel folder (`types.ts`, `runtimeCatalog.ts`,
+  `serversHelpers.ts`, `serverEditorHelpers.ts`, five hooks, fourteen parts, a view store and
+  five test files), and the panel's data moved out of the store it used to share: runtimes,
+  process state, transitions and the log tail are server state and live in the query cache
+  (`lib/queries/runtimes.ts`). The domain detail is `docs/servers.md`; the pattern applied is
+  *Worked example: the Servers panel* in `docs/panel-refactor-pattern.md`. Two findings worth
+  carrying forward: the stored runtime endpoints were **read by nothing** (`app.ts` built the
+  registry from environment variables alone), and the panel had to key on the **service**
+  rather than the adapter, because `qwen3-asr`/`qwen3-tts` are one process on one port.
 
 ### storage/StoragePanel.tsx
 - **Quality**: large; local `formatFileSize` (35) is yet another byte formatter (4th copy) + `formatDate`/`getFileIcon*`. **Cross-folder import**: `Model3DViewer` from `../model3d/Model3DViewer` (33). Deep-links to image/video/3d panels.

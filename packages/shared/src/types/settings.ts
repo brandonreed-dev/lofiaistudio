@@ -3,6 +3,31 @@
 // ============================================
 
 import type { CloudProviderConfig } from './modality.js';
+import type { RuntimeServiceId } from '../runtimeServices.js';
+
+/**
+ * Per-service process supervision.
+ *
+ * Nothing is ever spawned without a `command`: Studio cannot know how you installed a
+ * runtime, so a missing command is a refusal (`no-command`), not a guess. `command` is
+ * stored verbatim and shown verbatim before the first launch — see
+ * `docs/servers.md`.
+ */
+export interface RuntimeProcessConfig {
+  /** The launch command, run through a shell (it may contain arguments). */
+  command?: string;
+  /** Working directory. Must be an existing absolute path; a relative one is refused. */
+  cwd?: string;
+  /** Start this service when the Studio server boots. */
+  autoStart?: boolean;
+  /** Relaunch after an unexpected exit, with backoff and a crash-loop guard. */
+  restartOnCrash?: boolean;
+  /**
+   * How often the readiness probe runs while `starting`, in seconds. Also the cadence
+   * the runtime watchdog uses for this service.
+   */
+  healthIntervalSec?: number;
+}
 
 /**
  * The Studio's own settings record.
@@ -23,7 +48,25 @@ export interface AppSettings {
     /** `sk-unsloth-…` key created in the Unsloth app (optional on keyless installs). */
     unslothApiKey?: string;
     qwen3Audio?: string;
+    /**
+     * An OpenAI-compatible server Studio has no dedicated adapter for (LM Studio,
+     * `llama.cpp --server`, vLLM, …). **No default**: absent means "not configured", which
+     * is why the adapter refuses to connect rather than probing a guessed address.
+     *
+     * One at a time — the adapter registry is keyed by runtime type, so pointing this at a
+     * second server replaces the first.
+     */
+    openaiCompatible?: string;
   };
+  /**
+   * Process supervision, keyed by **service** (`runtimeServices.ts`), not by adapter:
+   * `qwen3-asr` and `qwen3-tts` share one process.
+   *
+   * Only services Studio may launch are ever stored here — a `built-in` runtime runs
+   * inside this process and has no command. The whole block is optional, so an install
+   * that never opens Configure carries nothing.
+   */
+  runtimeProcesses?: Partial<Record<RuntimeServiceId, RuntimeProcessConfig>>;
   outputDir: string;
   /**
    * Root for managed model weights (`models/text`, `models/audio`, …).

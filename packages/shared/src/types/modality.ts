@@ -52,7 +52,21 @@ export interface CloudProviderConfig {
  * `a1111`, `svd` and `animatediff` used to be listed here with no implementation,
  * so selecting one could only ever fail. Add the id back alongside its adapter.
  */
-export type RuntimeType = 'ollama' | 'llama-cpp' | 'transformers' | 'comfyui' | 'unsloth' | 'qwen3-asr' | 'qwen3-tts';
+export type RuntimeType =
+  | 'ollama'
+  | 'llama-cpp'
+  | 'transformers'
+  | 'comfyui'
+  | 'unsloth'
+  | 'qwen3-asr'
+  | 'qwen3-tts'
+  /**
+   * Any server speaking the OpenAI HTTP surface (`/v1/models`, `/v1/chat/completions`) —
+   * LM Studio, `llama.cpp --server`, vLLM. Added for the Servers panel's "Add server":
+   * Studio has no dedicated adapter for those, but they are all one protocol, so one
+   * adapter with a configurable endpoint covers them.
+   */
+  | 'openai-compatible';
 
 // ============================================
 // Provider Types (unified local runtimes + cloud APIs)

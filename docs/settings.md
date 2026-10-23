@@ -31,7 +31,8 @@ it came from:
 | Figure | Where it comes from | Writable here? |
 | --- | --- | --- |
 | `theme` | the settings record | **yes** |
-| `runtimes.{ollama,comfyui,unsloth,unslothApiKey,qwen3Audio}` | the settings record | **yes** |
+| `runtimes.{ollama,comfyui,unsloth,unslothApiKey,qwen3Audio,openaiCompatible}` | the settings record | **yes** |
+| `runtimeProcesses.<service>.{command,cwd,autoStart,restartOnCrash,healthIntervalSec}` | the settings record | **not on this page** — the Servers panel's Configure tab writes it (`docs/servers.md`). `PUT /api/settings` accepts and validates it, but this page's patch and import own three fields, so an imported config does not carry it. |
 | `modelsDir` | the settings record | **yes** (an empty value means "the default") |
 | `outputDir`, `dataDir`, `databaseDir`, `storePath`, `encryptionKeyPath`, the resolved `modelsDir` | `GET /api/settings/storage-paths` | no — the store cannot describe the directory it lives in, so the server reports it from its environment |
 | Runtime health, versions, model counts | `GET /api/runtimes` | no |
@@ -93,6 +94,17 @@ sends:
 
 Values are trimmed and compared trimmed, so a stray trailing space is not a change, and a save
 with nothing to send does not happen at all (the Save button is disabled).
+
+**The endpoints are read, and this is where they are set.** `runtimes.*` resolves through
+`services/runtimes/endpoints.ts` as **environment → this record → the shared default**, and the
+runtimes route re-points the adapters before every status read, so an edit here takes effect on
+the next refresh rather than after a restart. Before that module existed the adapters were built
+from environment variables alone, which made these five fields a stored intention — the failure
+this page's own `defaultParams` note describes. `docs/servers.md` has the detail, including the
+per-service process supervision the Servers panel configures through the same record.
+
+`openaiCompatible` is the one endpoint with **no default**: absent means "not configured", which is
+why the generic runtime makes no network call until it is pointed somewhere (`docs/servers.md`).
 
 The page keeps a **draft**: the theme previews immediately through the shell while the stored
 value waits for Save, `Ctrl/Cmd+S` saves, `Discard` reverts (including the theme), and a

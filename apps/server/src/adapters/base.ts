@@ -226,6 +226,18 @@ export abstract class BaseRuntimeAdapter implements RuntimeAdapter {
     return this._endpoint;
   }
 
+  /**
+   * Point this adapter at a different endpoint.
+   *
+   * Used by `services/runtimes/endpoints.ts`, so a runtime endpoint edited in Settings
+   * takes effect on the next refresh instead of needing a server restart — before that
+   * module existed the stored endpoints were read by nothing at all. A no-op when the URL
+   * is unchanged, so the caller can apply the whole set every time.
+   */
+  setEndpoint(endpoint: string): void {
+    this._endpoint = endpoint;
+  }
+
   isConnected(): boolean {
     return this._connected;
   }

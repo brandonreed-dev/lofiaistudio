@@ -50,6 +50,10 @@ export const STORAGE_KEYS = {
     /** The Code panel's view state: expanded folders, right panel, Problems, font size. */
     view: 'localai-code-view',
   },
+  servers: {
+    /** The Servers panel's view state: tab, filters, selected service. */
+    view: 'localai-servers-view',
+  },
   chat: {
     /** Selected provider per modality (e.g. `{ text: 'ollama' }`). */
     selectedProvider: 'localai-chat-provider',

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { isAbsolute } from 'path';
 import type { AppSettings } from '@lofiaistudio/shared';
+import { RUNTIME_PROCESS_LIMITS, SUPERVISABLE_SERVICE_IDS } from '@lofiaistudio/shared';
 import {
   dataDir,
   databaseDir,
@@ -33,11 +34,16 @@ import { fail, respond } from './context.js';
  */
 
 /** The keys this route accepts. Anything else is refused rather than stored. */
-const SETTINGS_KEYS = ['theme', 'runtimes', 'modelsDir', 'outputDir'] as const;
+const SETTINGS_KEYS = ['theme', 'runtimes', 'modelsDir', 'outputDir', 'runtimeProcesses'] as const;
 
-const RUNTIME_KEYS = ['ollama', 'comfyui', 'unsloth', 'unslothApiKey', 'qwen3Audio'] as const;
+const RUNTIME_KEYS = ['ollama', 'comfyui', 'unsloth', 'unslothApiKey', 'qwen3Audio', 'openaiCompatible'] as const;
+
+const PROCESS_KEYS = ['command', 'cwd', 'autoStart', 'restartOnCrash', 'healthIntervalSec'] as const;
 
 const THEMES: readonly AppSettings['theme'][] = ['light', 'dark', 'system'];
+
+/** The services a process config may name — the supervisable half of `RUNTIME_SERVICES`. */
+const SUPERVISABLE_IDS: readonly string[] = [...SUPERVISABLE_SERVICE_IDS];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -79,6 +85,47 @@ function validateSettingsPatch(body: Record<string, unknown>): string | undefine
 
   if ('modelsDir' in body && typeof body.modelsDir !== 'string') return 'modelsDir must be a string';
   if ('outputDir' in body && typeof body.outputDir !== 'string') return 'outputDir must be a string';
+
+  if ('runtimeProcesses' in body) {
+    const processes = body.runtimeProcesses;
+    if (!isRecord(processes)) return 'runtimeProcesses must be an object';
+    for (const [service, config] of Object.entries(processes)) {
+      if (!SUPERVISABLE_IDS.includes(service)) {
+        return `runtimeProcesses has no service "${service}" (allowed: ${SUPERVISABLE_IDS.join(', ')})`;
+      }
+      if (!isRecord(config)) return `runtimeProcesses.${service} must be an object`;
+      for (const [key, value] of Object.entries(config)) {
+        if (!(PROCESS_KEYS as readonly string[]).includes(key)) {
+          return `runtimeProcesses.${service} has no field "${key}" (allowed: ${PROCESS_KEYS.join(', ')})`;
+        }
+        if (key === 'command' || key === 'cwd') {
+          if (typeof value !== 'string') return `runtimeProcesses.${service}.${key} must be a string`;
+          const max = key === 'command' ? RUNTIME_PROCESS_LIMITS.maxCommandLength : RUNTIME_PROCESS_LIMITS.maxCwdLength;
+          if (value.length > max) return `runtimeProcesses.${service}.${key} is longer than ${max} characters`;
+          // An empty cwd means "inherit the server's working directory"; a *relative* one
+          // would resolve against a directory the user cannot reason about, which is the
+          // same rule `modelsDir` follows.
+          if (key === 'cwd' && value.trim() !== '' && !isAbsolute(value)) {
+            return `runtimeProcesses.${service}.cwd must be an absolute path (or empty)`;
+          }
+        }
+        if (key === 'autoStart' || key === 'restartOnCrash') {
+          // A truthy string ("false") would read as *on* to a check like `if (config.autoStart)`,
+          // the failure `docs/agents.md` documents for agent capabilities.
+          if (typeof value !== 'boolean') return `runtimeProcesses.${service}.${key} must be a boolean`;
+        }
+        if (key === 'healthIntervalSec') {
+          if (typeof value !== 'number' || !Number.isInteger(value)) {
+            return `runtimeProcesses.${service}.healthIntervalSec must be an integer`;
+          }
+          const { minHealthIntervalSec, maxHealthIntervalSec } = RUNTIME_PROCESS_LIMITS;
+          if (value < minHealthIntervalSec || value > maxHealthIntervalSec) {
+            return `runtimeProcesses.${service}.healthIntervalSec must be between ${minHealthIntervalSec} and ${maxHealthIntervalSec}`;
+          }
+        }
+      }
+    }
+  }
 
   return undefined;
 }

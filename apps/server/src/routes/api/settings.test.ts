@@ -153,3 +153,127 @@ describe('PUT /api/settings', () => {
     expect(res.body.error).toMatch(/modelsDir must be a string/);
   });
 });
+
+/**
+ * `runtimeProcesses` — the per-service supervision config.
+ *
+ * Every branch here is a value the Servers panel's Configure tab could not render, or a
+ * value the supervisor would have to guess at. The `autoStart: "false"` case is the one
+ * worth naming: a truthy string reads as *on* to `if (config.autoStart)`, which is the
+ * failure `docs/agents.md` documents for agent capabilities.
+ */
+describe('PUT /api/settings — runtimeProcesses', () => {
+  it('stores a command, a working directory and the two flags', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({
+        runtimeProcesses: {
+          ollama: {
+            command: 'ollama serve',
+            cwd: '/opt/ollama',
+            autoStart: true,
+            restartOnCrash: true,
+            healthIntervalSec: 15,
+          },
+        },
+      })
+      .expect(200);
+
+    expect(res.body.data.runtimeProcesses.ollama).toEqual({
+      command: 'ollama serve',
+      cwd: '/opt/ollama',
+      autoStart: true,
+      restartOnCrash: true,
+      healthIntervalSec: 15,
+    });
+    expect((await getSettings()).runtimeProcesses?.ollama?.command).toBe('ollama serve');
+  });
+
+  it('refuses a service the supervisor could never launch', async () => {
+    // A built-in runs inside the server process; a config for it would be a setting with
+    // no effect.
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { 'llama-cpp': { command: 'nope' } } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/runtimeProcesses has no service "llama-cpp"/);
+  });
+
+  it('refuses an unknown field rather than storing it', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { ollama: { command: 'ollama serve', detached: true } } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/runtimeProcesses\.ollama has no field "detached"/);
+  });
+
+  it('refuses a non-boolean flag, which would read as "on"', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { ollama: { autoStart: 'false' } } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/autoStart must be a boolean/);
+  });
+
+  it('refuses a relative working directory', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { comfyui: { cwd: 'ComfyUI' } } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/cwd must be an absolute path/);
+  });
+
+  it('accepts an empty working directory, which means "inherit"', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { comfyui: { command: 'python main.py', cwd: '' } } })
+      .expect(200);
+
+    expect(res.body.data.runtimeProcesses.comfyui.cwd).toBe('');
+  });
+
+  it('refuses a health interval outside the shared bounds', async () => {
+    const tooSmall = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { ollama: { healthIntervalSec: 1 } } })
+      .expect(400);
+    expect(tooSmall.body.error).toMatch(/healthIntervalSec must be between 5 and 600/);
+
+    const notAnInteger = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { ollama: { healthIntervalSec: 2.5 } } })
+      .expect(400);
+    expect(notAnInteger.body.error).toMatch(/must be an integer/);
+  });
+
+  it('refuses a command longer than the shared limit', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { ollama: { command: 'x'.repeat(501) } } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/is longer than 500 characters/);
+  });
+
+  it('refuses a non-object block', async () => {
+    const res = await apiRequest(app).put('/api/settings').send({ runtimeProcesses: 'ollama' }).expect(400);
+
+    expect(res.body.error).toMatch(/runtimeProcesses must be an object/);
+  });
+
+  it('merges the block without touching the endpoints', async () => {
+    await apiRequest(app)
+      .put('/api/settings')
+      .send({ runtimeProcesses: { unsloth: { command: 'unsloth studio', autoStart: false } } })
+      .expect(200);
+
+    const settings = await getSettings();
+    expect(settings.runtimeProcesses?.unsloth?.command).toBe('unsloth studio');
+    // The endpoints were seeded, not replaced by this patch.
+    expect(settings.runtimes.ollama).toBeTruthy();
+  });
+});

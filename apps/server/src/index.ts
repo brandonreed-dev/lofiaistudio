@@ -17,6 +17,8 @@ import {
 import { createLogger } from './services/logger.js';
 import { startUsageRetention } from './services/usage/usageRetention.js';
 import { startAgentRunRetention } from './services/agents/agentRunRetention.js';
+import { startRuntimeEventRetention } from './services/runtimes/runtimeEventRetention.js';
+import { startSupervisedRuntimes, stopSupervisedRuntimes } from './services/runtimes/index.js';
 
 const log = createLogger('server');
 
@@ -42,6 +44,9 @@ const stopUsageRetention = startUsageRetention();
 // Trims the append-only agent-run log (90 days by default) and closes any run the
 // previous process left `running`.
 const stopAgentRunRetention = startAgentRunRetention();
+// Trims the recorded runtime transitions (30 days by default) — the Servers panel's Events
+// list and uptime strip.
+const stopRuntimeEventRetention = startRuntimeEventRetention();
 
 // Start server. Loopback only unless LAN mode was opted into — see
 // services/transportSecurity.ts; this bind address is a boundary, not a preference.
@@ -85,6 +90,12 @@ server.listen(PORT, HOST, () => {
       );
     });
   });
+
+  // Supervised runtimes: only the services a user configured a launch command *and*
+  // auto-start for, and only when `LOFIAISTUDIO_SUPERVISOR` is on. Fire-and-forget — a
+  // slow runtime must not delay the API — while `startAutoStart` awaits each one
+  // internally, so a service that fails to come up is logged with its reason.
+  void startSupervisedRuntimes();
 });
 
 // Graceful shutdown: drop the sync timers and the IMAP sockets they hold,
@@ -99,9 +110,15 @@ function shutdown(signal: string) {
   stopEmailScheduler();
   stopUsageRetention();
   stopAgentRunRetention();
-  server.close(() => {
-    log.info('Server closed');
-    process.exit(0);
+  stopRuntimeEventRetention();
+  // Kill anything the supervisor launched, *before* the HTTP server closes: a surviving
+  // child keeps its port and the event loop, which is the same reason the sockets above
+  // are torn down here. Bounded — each stop has a grace period and then a tree kill.
+  void stopSupervisedRuntimes().finally(() => {
+    server.close(() => {
+      log.info('Server closed');
+      process.exit(0);
+    });
   });
 }
 

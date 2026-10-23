@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RuntimeStatus } from '@lofiaistudio/shared';
-import { createRuntimeWatchdog, RUNTIME_WATCHDOG_INTERVAL_MS } from './runtimeWatchdog.js';
+import { createRuntimeWatchdog, RUNTIME_WATCHDOG_INTERVAL_MS, type RuntimeTransition } from './runtimeWatchdog.js';
 
 /**
  * The runtime watchdog.
@@ -20,11 +20,15 @@ function status(type: string, connected: boolean): RuntimeStatus {
 }
 
 /** A watchdog whose `getStatuses` walks down a script, one entry per pass. */
-function watchdog(passes: RuntimeStatus[][]) {
+function watchdog(passes: RuntimeStatus[][], onTransition?: (transition: RuntimeTransition) => void) {
   let pass = 0;
   const getStatuses = vi.fn(async () => passes[Math.min(pass++, passes.length - 1)]!);
   const emit = vi.fn(async () => []);
-  return { emit, getStatuses, instance: createRuntimeWatchdog({ getStatuses, emit }) };
+  return {
+    emit,
+    getStatuses,
+    instance: createRuntimeWatchdog({ getStatuses, emit, ...(onTransition ? { onTransition } : {}) }),
+  };
 }
 
 describe('createRuntimeWatchdog', () => {
@@ -105,5 +109,41 @@ describe('createRuntimeWatchdog', () => {
 
   it('has an interval long enough to be a watchdog rather than a load', () => {
     expect(RUNTIME_WATCHDOG_INTERVAL_MS).toBe(30_000);
+  });
+});
+
+/**
+ * `onTransition` — the same edge as `emit`, recorded.
+ *
+ * The dispatcher answers "should a job run?"; this answers "what is this runtime's
+ * history?", and the Servers panel needs the second whether or not any job listens. It is a
+ * second listener rather than a fold into `emit` for that reason, and it must never be able
+ * to stop the event a job is waiting for.
+ */
+describe('createRuntimeWatchdog onTransition', () => {
+  it('reports the same edge, with the level it moved to', async () => {
+    const seen: RuntimeTransition[] = [];
+    const { instance } = watchdog(
+      [[status('ollama', true)], [status('ollama', false)], [status('ollama', false)]],
+      (transition) => seen.push(transition),
+    );
+
+    await instance.check();
+    await instance.check();
+    await instance.check();
+
+    expect(seen).toEqual([{ runtime: 'ollama', connected: false, endpoint: 'http://127.0.0.1/ollama', modelCount: 0 }]);
+  });
+
+  it('contains a listener that throws, so the emit still happens', async () => {
+    const { instance, emit } = watchdog([[status('ollama', true)], [status('ollama', false)]], () => {
+      throw new Error('recorder is broken');
+    });
+
+    await instance.check();
+    expect(await instance.check()).toEqual(['runtime.offline']);
+    // The job event is the one a dispatcher is waiting on; the recorder's failure is not
+    // allowed to skip it.
+    expect(emit).toHaveBeenCalledTimes(1);
   });
 });

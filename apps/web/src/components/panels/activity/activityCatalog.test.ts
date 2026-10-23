@@ -20,6 +20,13 @@ describe('typeMeta', () => {
       'models.download.deleted',
       'system.seeded',
       'runtime.ready',
+      // Recorded runtime lifecycle transitions (`runtimeEventRecorder`).
+      'runtime.started',
+      'runtime.stopped',
+      'runtime.crashed',
+      'runtime.restarted',
+      'runtime.online',
+      'runtime.offline',
     ];
     for (const type of emitted) {
       expect(ACTIVITY_TYPE_META[type], type).toBeDefined();
