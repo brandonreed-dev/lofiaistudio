@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Settings &amp; Preferences</title>
+<!-- Tailwind CSS for atomic utilities -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          acc: '#6d4aff',
+          accb: '#efeaff',
+          ok: '#12a36b',
+          okb: '#dcf5ea',
+          warn: '#d9822b',
+          warnb: '#fdeedd',
+          err: '#e5484d',
+          errb: '#fde2e3',
+        }
+      }
+    }
+  }
+</script>
+<style>
+:root {
+  --bg: #f7f7fa;
+  --panel: #ffffff;
+  --line: #e6e8f0;
+  --tx: #1b1d2a;
+  --mut: #767b94;
+  --acc: #6d4aff;
+  --accb: #efeaff;
+  --ok: #12a36b;
+  --okb: #dcf5ea;
+  --warn: #d9822b;
+  --warnb: #fdeedd;
+  --err: #e5484d;
+  --errb: #fde2e3;
+  --hov: #f2f3f8;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top,0px);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #101117;
+    --panel: #191b24;
+    --line: #272a38;
+    --tx: #ececf8;
+    --mut: #8b90ab;
+    --accb: #2a2250;
+    --okb: #12382b;
+    --warnb: #3d2a14;
+    --errb: #40191c;
+    --hov: #202330;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #101117;
+  --panel: #191b24;
+  --line: #272a38;
+  --tx: #ececf8;
+  --mut: #8b90ab;
+  --accb: #2a2250;
+  --okb: #12382b;
+  --warnb: #3d2a14;
+  --errb: #40191c;
+  --hov: #202330;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-y: auto;
+}
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.sp { flex: 1; }
+.t { color: var(--mut); font-size: 12px; }
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 6px 13px;
+  font-weight: 500;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+.btn:hover { background: var(--hov); }
+.btn.on { background: var(--accb); color: var(--acc); border-color: var(--acc); }
+.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pri:hover { background: var(--acc); filter: brightness(1.1); }
+.dg { color: var(--err); border-color: var(--err); }
+.dg:hover { background: var(--errb); }
+
+.gh { border: 0; background: none; padding: 4px 8px; border-radius: 7px; color: var(--mut); font-size: 13px; }
+.gh:hover { background: var(--hov); color: var(--tx); }
+
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
+.hd { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hd h1 { font-size: 24px; font-weight: 700; margin: 0; }
+
+.in { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+.in:focus { outline: 0; border-color: var(--acc); }
+
+/* KPI Top Bar */
+.top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.kp { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px; padding: 14px 16px; }
+.kp .l { font-size: 12px; color: var(--mut); font-weight: 500; }
+.kp .v { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.dl { font-size: 12px; font-weight: 700; }
+.up { color: var(--ok); }
+
+.pb { height: 6px; background: var(--hov); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.pb i { display: block; height: 100%; background: var(--acc); transition: width .4s ease; }
+
+/* Layout Grid */
+.settings-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; align-items: start; }
+
+/* Sidebar Navigation */
+.sb-nav { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 8px; position: sticky; top: 20px; }
+.sb-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--mut); transition: 0.12s; width: 100%; text-align: left; border: 0; background: none; }
+.sb-item:hover { background: var(--hov); color: var(--tx); }
+.sb-item.on { background: var(--accb); color: var(--acc); font-weight: 600; }
+.sb-item .icon { font-size: 16px; }
+.sb-item .badge { margin-left: auto; font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--hov); color: var(--mut); font-weight: 600; }
+.sb-item.on .badge { background: var(--acc); color: #fff; }
+
+/* Settings Card Panel */
+.sec-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 20px; }
+.sec-card:last-child { margin-bottom: 0; }
+.sec-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.sec-hd h3 { font-size: 17px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+
+.f-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.f-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.f-label { display: flex; flex-direction: column; gap: 2px; max-width: 65%; }
+.f-label b { font-size: 13.5px; font-weight: 600; }
+.f-label span { font-size: 12px; color: var(--mut); }
+
+.f-ctrl { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* Switch Toggle */
+.sw { width: 38px; height: 22px; background: var(--line); border-radius: 99px; position: relative; cursor: pointer; transition: 0.2s; display: inline-block; }
+.sw i { width: 18px; height: 18px; background: #fff; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: 0.2s; box-shadow: 0 1px 3px #0003; }
+.sw.on { background: var(--ok); }
+.sw.on i { transform: translateX(16px); }
+
+/* Range Slider */
+.slider-wrap { display: flex; align-items: center; gap: 12px; width: 220px; }
+.slider-wrap input[type=range] { flex: 1; accent-color: var(--acc); }
+.slider-wrap span { font-size: 12px; font-weight: 700; width: 48px; text-align: right; }
+
+/* Modals */
+.mod { position: fixed; inset: 0; background: #0009; display: none; place-items: center; z-index: 50; padding: 20px; backdrop-filter: blur(4px); }
+.mod.on { display: grid; }
+.lb { width: min(680px, 94vw); max-height: min(780px, 90vh); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px #0006; }
+.lh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.lbd { flex: 1; padding: 20px 24px; overflow-y: auto; }
+.lf { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); background: var(--panel); }
+
+/* Status Badges */
+.bd { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--hov); color: var(--mut); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.bd.ok { background: var(--okb); color: var(--ok); }
+.bd.wr { background: var(--warnb); color: var(--warn); }
+.bd.er { background: var(--errb); color: var(--err); }
+.bd.ac2 { background: var(--accb); color: var(--acc); }
+
+/* Unsaved Changes Floating Bar */
+.dirty-bar { position: fixed; bottom: 24px; right: 24px; background: var(--panel); border: 1px solid var(--acc); box-shadow: 0 12px 36px #0004; border-radius: 14px; padding: 12px 20px; display: flex; align-items: center; gap: 16px; z-index: 40; transform: translateY(100px); opacity: 0; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.dirty-bar.show { transform: translateY(0); opacity: 1; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 10px 20px; border-radius: 99px; opacity: 0; transition: .2s; pointer-events: none; z-index: 60; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px #0004; }
+.toast.show { opacity: 1; }
+
+@media (max-width: 1024px) {
+  .top { grid-template-columns: repeat(2, 1fr); }
+  .settings-grid { grid-template-columns: 1fr; }
+  .sb-nav { position: static; display: flex; overflow-x: auto; padding: 6px; }
+  .sb-item { flex: 0 0 auto; width: auto; white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .top { grid-template-columns: 1fr; }
+  .f-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .f-label { max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <div class="hd">
+    <div>
+      <div style="font-size:12px;color:var(--mut);font-weight:600;margin-bottom:2px">Admin / Configuration</div>
+      <h1>Studio Settings &amp; Preferences</h1>
+      <div class="t">Configure local hardware allocation, storage policies, security vaults, and system behaviors.</div>
+    </div>
+    <span class="sp"></span>
+    <button class="btn" id="btn-theme" title="Toggle Theme">🌓 Theme</button>
+    <button class="btn" id="btn-diagnostics">⚡ Diagnostic Run</button>
+    <button class="btn" id="btn-export">📥 Export Config</button>
+    <button class="btn pri" id="btn-save-top">💾 Save Settings</button>
+  </div>
+
+  <!-- KPI Top Stats -->
+  <div class="top" id="kp-container"></div>
+
+  <!-- Filter & Search Toolbar -->
+  <div style="display:flex;gap:12px;align-items:center;margin-bottom:18px;">
+    <input class="in" id="settings-search" placeholder="🔍 Search settings (e.g. VRAM, GPU, Privacy, Storage, Port)..." style="width: 100%; max-width: 420px;">
+    <span class="sp"></span>
+    <button class="btn dg" id="btn-reset-all">⚠️ Reset to Defaults</button>
+  </div>
+
+  <!-- Settings Grid Layout -->
+  <div class="settings-grid">
+    <!-- Category Sidebar -->
+    <div class="sb-nav" id="sidebar-nav"></div>
+
+    <!-- Main Settings Panel Container -->
+    <div id="settings-content"></div>
+  </div>
+</div>
+
+<!-- Floating Unsaved Changes Bar -->
+<div class="dirty-bar" id="dirty-bar">
+  <div style="display:flex;align-items:center;gap:8px">
+    <span style="font-size:18px">⚠️</span>
+    <div>
+      <b style="font-size:13.5px">Unsaved Changes</b>
+      <div class="t">You have modified setting parameters.</div>
+    </div>
+  </div>
+  <button class="btn" id="btn-discard">Discard</button>
+  <button class="btn pri" id="btn-save-dirty">Save Changes</button>
+</div>
+
+<!-- Modal Dialog system -->
+<div class="mod" id="mod"></div>
+
+<!-- Toast Message -->
+<div class="toast" id="toast"></div>
+
+<script>
+// Default Settings Master State
+var SETTINGS_DATA = {
+  general: {
+    studioName: "LoFi Creative AI Studio",
+    environment: "Production Local Host",
+    defaultLanding: "agents",
+    desktopNotifications: true,
+    soundEffects: true,
+    systemTrayMinimize: true,
+    autoStartOnBoot: false
+  },
+  hardware: {
+    gpuAllocation: 85,
+    vramCapGb: 20,
+    ollamaPath: "http://127.0.0.1:11434",
+    comfyPath: "http://127.0.0.1:8188",
+    maxConcurrentWorkflows: 4,
+    cpuThreads: 12,
+    fallbackCloudProvider: "openai"
+  },
+  storage: {
+    outputDirectory: "~/Documents/LoFiStudio/Outputs",
+    autoCleanupDays: 30,
+    vectorDbThresholdMb: 2048,
+    sqliteDbWalMode: true,
+    backupIntervalHours: 24,
+    cacheLimitGb: 50
+  },
+  security: {
+    localOnlyMode: true,
+    enforceOffline: false,
+    telemetryOptOut: true,
+    encryptionStandard: "AES-256-GCM",
+    pinLockEnabled: false,
+    authTimeoutMins: 15
+  },
+  agents: {
+    defaultPermissions: "sandboxed",
+    skillIsolationLevel: "high",
+    executionTimeoutSecs: 300,
+    maxRetryAttempts: 3,
+    autoApproveSafeActions: true
+  },
+  voice: {
+    defaultTtsEngine: "ElevenLabs / Kokoro-82M",
+    audioSampleRate: "48000 Hz",
+    micDevice: "Default System Microphone (Rode NT-USB)",
+    speakerDevice: "Default System Output (MacBook Speakers)",
+    realtimeLatencyBufferMs: 120
+  },
+  developer: {
+    debugLogLevel: "info",
+    gatewayPort: 8080,
+    webSocketsEndpoint: "ws://127.0.0.1:8080/ws",
+    hotReloadEnabled: true,
+    customEnvVars: "LOFI_DEBUG=1\nCUDA_VISIBLE_DEVICES=0"
+  }
+};
+
+// Copy for unsaved state comparison
+var state = JSON.parse(JSON.stringify(SETTINGS_DATA));
+var isDirty = false;
+var currentCategory = 'general';
+var searchQuery = '';
+
+var CATEGORIES = [
+  { id: 'general', name: 'General & Profile', icon: '⚙️', badge: 'Main' },
+  { id: 'hardware', name: 'Local Runtime & GPU', icon: '💻', badge: 'RTX 4090' },
+  { id: 'storage', name: 'Storage & Retention', icon: '💾', badge: '14.2 GB' },
+  { id: 'security', name: 'Privacy & Security', icon: '🛡️', badge: 'Local First' },
+  { id: 'agents', name: 'Agents & Workflows', icon: '🤖', badge: 'Sandboxed' },
+  { id: 'voice', name: 'Voice & Audio Engine', icon: '🎙️', badge: '48 kHz' },
+  { id: 'developer', name: 'Advanced & Dev Tools', icon: '🛠️', badge: 'Port 8080' }
+];
+
+function $(id) { return document.getElementById(id); }
+
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(function() { t.classList.remove("show"); }, 2400);
+}
+
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function markDirty() {
+  isDirty = true;
+  $("dirty-bar").classList.add("show");
+}
+
+function clearDirty() {
+  isDirty = false;
+  $("dirty-bar").classList.remove("show");
+}
+
+// KPI Top Bar
+function renderKPIs() {
+  var cards = [
+    { c: "#6d4aff", title: "Hardware & VRAM", val: state.hardware.gpuAllocation + "% Allocated", sub: '<span class="dl up">● RTX 4090 (20/24 GB)</span>', pb: state.hardware.gpuAllocation },
+    { c: "#12a36b", title: "Security Vault Level", val: state.security.localOnlyMode ? "Local-Only Secured" : "Cloud Hybrid", sub: '<span class="dl up">● ' + state.security.encryptionStandard + '</span>', pb: 100 },
+    { c: "#0ea5e9", title: "Disk Storage Used", val: "14.2 GB", sub: '<span class="t">Max Cap: ' + state.storage.cacheLimitGb + ' GB</span>', pb: Math.round((14.2 / state.storage.cacheLimitGb) * 100) },
+    { c: "#e08a1e", title: "Active Runtimes", val: "3 Services", sub: '<span class="t">Ollama, ComfyUI, WS Gateway</span>', pb: 85 }
+  ];
+
+  $("kp-container").innerHTML = cards.map(function(k) {
+    return '<div class="kp" style="--c:' + k.c + '">' +
+      '<div class="l">' + k.title + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">' +
+        '<div class="v">' + k.val + '</div>' + k.sub +
+      '</div>' +
+      '<div class="pb"><i style="width:' + k.pb + '%;background:' + k.c + '"></i></div>' +
+    '</div>';
+  }).join("");
+}
+
+// Render Sidebar Navigation
+function renderSidebar() {
+  $("sidebar-nav").innerHTML = CATEGORIES.map(function(c) {
+    var activeClass = currentCategory === c.id ? 'on' : '';
+    return '<button class="sb-item ' + activeClass + '" data-cat="' + c.id + '">' +
+      '<span class="icon">' + c.icon + '</span>' +
+      '<span>' + c.name + '</span>' +
+      '<span class="badge">' + c.badge + '</span>' +
+    '</button>';
+  }).join("");
+}
+
+// Render Main Settings Section Panel
+function renderContent() {
+  renderKPIs();
+  renderSidebar();
+
+  var container = $("settings-content");
+  var q = searchQuery.toLowerCase().trim();
+
+  var html = '';
+
+  CATEGORIES.forEach(function(c) {
+    if (searchQuery && c.id !== currentCategory) {
+      // If searching, display matching categories
+    } else if (!searchQuery && c.id !== currentCategory) {
+      return;
+    }
+
+    var cardHtml = renderCategoryCard(c.id, q);
+    if (cardHtml) html += cardHtml;
+  });
+
+  if (!html) {
+    container.innerHTML = '<div style="text-align:center;padding:60px 20px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:16px;">' +
+      '<div style="font-size:38px;margin-bottom:8px">🔍</div>' +
+      '<b>No settings matching "' + esc(searchQuery) + '"</b>' +
+      '<div class="t" style="margin-top:4px">Try searching for GPU, VRAM, Privacy, Port, or Storage.</div>' +
+    '</div>';
+  } else {
+    container.innerHTML = html;
+  }
+}
+
+// Render Specific Category Card Content
+function renderCategoryCard(catId, query) {
+  var rows = [];
+
+  if (catId === 'general') {
+    rows.push(renderRow("Studio Name", "Display title for this workspace instance.", '<input class="in" style="width:240px" type="text" value="' + esc(state.general.studioName) + '" data-set="general.studioName">'));
+    rows.push(renderRow("Environment Label", "Deployment environment tag.", '<select class="in" data-set="general.environment"><option ' + (state.general.environment.indexOf('Production')>-1?'selected':'') + '>Production Local Host</option><option ' + (state.general.environment.indexOf('Development')>-1?'selected':'') + '>Development / Sandbox</option></select>'));
+    rows.push(renderRow("Default Startup Screen", "Page displayed when Studio boots.", '<select class="in" data-set="general.defaultLanding"><option value="agents" ' + (state.general.defaultLanding==='agents'?'selected':'') + '>Agents Workspace</option><option value="integrations" ' + (state.general.defaultLanding==='integrations'?'selected':'') + '>Integrations Hub</option><option value="settings" ' + (state.general.defaultLanding==='settings'?'selected':'') + '>Settings Panel</option></select>'));
+    rows.push(renderRow("Desktop System Notifications", "Push alerts for long-running workflows and agent outputs.", '<div class="sw ' + (state.general.desktopNotifications ? 'on' : '') + '" data-toggle="general.desktopNotifications"><i></i></div>'));
+    rows.push(renderRow("Studio Sound Effects", "Play subtle audio cues on task completions.", '<div class="sw ' + (state.general.soundEffects ? 'on' : '') + '" data-toggle="general.soundEffects"><i></i></div>'));
+    rows.push(renderRow("Minimize to System Tray", "Keep background agent workers running in tray on close.", '<div class="sw ' + (state.general.systemTrayMinimize ? 'on' : '') + '" data-toggle="general.systemTrayMinimize"><i></i></div>'));
+  }
+
+  else if (catId === 'hardware') {
+    rows.push(renderRow("GPU VRAM Allocation Limit", "Cap maximum VRAM reserved for local GGUF models.", '<div class="slider-wrap"><input type="range" min="10" max="100" value="' + state.hardware.gpuAllocation + '" data-slider="hardware.gpuAllocation"><span>' + state.hardware.gpuAllocation + '%</span></div>'));
+    rows.push(renderRow("VRAM Soft Threshold (GB)", "Hard ceiling threshold before offloading to RAM.", '<input class="in" style="width:100px" type="number" value="' + state.hardware.vramCapGb + '" data-set="hardware.vramCapGb"> GB'));
+    rows.push(renderRow("Ollama Engine Endpoint", "Local host port for Ollama LLM provider.", '<input class="in" style="width:240px" type="text" value="' + esc(state.hardware.ollamaPath) + '" data-set="hardware.ollamaPath">'));
+    rows.push(renderRow("ComfyUI Server Address", "Websockets server for local image/video node workflows.", '<input class="in" style="width:240px" type="text" value="' + esc(state.hardware.comfyPath) + '" data-set="hardware.comfyPath">'));
+    rows.push(renderRow("Max Concurrent Workflows", "Parallel task execution limits.", '<input class="in" style="width:100px" type="number" min="1" max="16" value="' + state.hardware.maxConcurrentWorkflows + '" data-set="hardware.maxConcurrentWorkflows">'));
+    rows.push(renderRow("CPU Worker Threads", "CPU thread count for local fallback inference.", '<input class="in" style="width:100px" type="number" min="1" max="64" value="' + state.hardware.cpuThreads + '" data-set="hardware.cpuThreads"> Threads'));
+  }
+
+  else if (catId === 'storage') {
+    rows.push(renderRow("Default Output Directory", "Location for generated images, code exports & audio files.", '<input class="in" style="width:280px" type="text" value="' + esc(state.storage.outputDirectory) + '" data-set="storage.outputDirectory">'));
+    rows.push(renderRow("Auto-Cleanup Old Artifacts", "Automatically remove temporary cached render files after days.", '<div class="slider-wrap"><input type="range" min="7" max="180" value="' + state.storage.autoCleanupDays + '" data-slider="storage.autoCleanupDays"><span>' + state.storage.autoCleanupDays + ' Days</span></div>'));
+    rows.push(renderRow("Vector DB Index Threshold", "SQLite / LanceDB embedded memory size cap.", '<input class="in" style="width:120px" type="number" value="' + state.storage.vectorDbThresholdMb + '" data-set="storage.vectorDbThresholdMb"> MB'));
+    rows.push(renderRow("SQLite WAL Journaling Mode", "High-performance Write-Ahead Logging for local databases.", '<div class="sw ' + (state.storage.sqliteDbWalMode ? 'on' : '') + '" data-toggle="storage.sqliteDbWalMode"><i></i></div>'));
+    rows.push(renderRow("Automatic Database Backups", "Schedule background JSON state backups.", '<select class="in" data-set="storage.backupIntervalHours"><option value="12">Every 12 Hours</option><option value="24" selected>Every 24 Hours</option><option value="168">Weekly</option></select>'));
+  }
+
+  else if (catId === 'security') {
+    rows.push(renderRow("Local-Only Sandbox Mode", "Strictly restrict data egress to local network & localhost.", '<div class="sw ' + (state.security.localOnlyMode ? 'on' : '') + '" data-toggle="security.localOnlyMode"><i></i></div>'));
+    rows.push(renderRow("Enforce Offline Operation", "Block external API keys and cloud LLM providers.", '<div class="sw ' + (state.security.enforceOffline ? 'on' : '') + '" data-toggle="security.enforceOffline"><i></i></div>'));
+    rows.push(renderRow("Opt Out of Telemetry", "Disable anonymous crash dumps and performance metrics.", '<div class="sw ' + (state.security.telemetryOptOut ? 'on' : '') + '" data-toggle="security.telemetryOptOut"><i></i></div>'));
+    rows.push(renderRow("Keychain Encryption Standard", "Algorithm used for local API key vault encryption.", '<select class="in" data-set="security.encryptionStandard"><option value="AES-256-GCM" selected>AES-256-GCM (Hardware Accelerated)</option><option value="ChaCha20-Poly1305">ChaCha20-Poly1305</option></select>'));
+  }
+
+  else if (catId === 'agents') {
+    rows.push(renderRow("Default Agent Sandbox Level", "Execution permission boundaries for tool invocation.", '<select class="in" data-set="agents.defaultPermissions"><option value="sandboxed" selected>Strict Sandbox (Confirm all actions)</option><option value="permissive">Permissive (Auto-run safe read tools)</option></select>'));
+    rows.push(renderRow("Skill Isolation Level", "Process isolation for Python / Bash skill scripts.", '<select class="in" data-set="agents.skillIsolationLevel"><option value="high" selected>High (Docker / MicroVM)</option><option value="medium">Medium (Subprocess Sandbox)</option></select>'));
+    rows.push(renderRow("Execution Timeout (Seconds)", "Kill runaway agent loops after specified duration.", '<input class="in" style="width:100px" type="number" value="' + state.agents.executionTimeoutSecs + '" data-set="agents.executionTimeoutSecs"> sec'));
+    rows.push(renderRow("Auto-Approve Safe Tool Calls", "Bypass prompt confirmation for read-only filesystem searches.", '<div class="sw ' + (state.agents.autoApproveSafeActions ? 'on' : '') + '" data-toggle="agents.autoApproveSafeActions"><i></i></div>'));
+  }
+
+  else if (catId === 'voice') {
+    rows.push(renderRow("Default TTS Voice Engine", "Synthesizer model used for agent voice responses.", '<select class="in" data-set="voice.defaultTtsEngine"><option selected>ElevenLabs / Kokoro-82M</option><option>Piper TTS (Offline Fast)</option><option>OpenAI Whisper / TTS-1</option></select>'));
+    rows.push(renderRow("Audio Output Sample Rate", "Studio audio buffer sampling frequency.", '<select class="in" data-set="voice.audioSampleRate"><option selected>48000 Hz (Studio Quality)</option><option>44100 Hz (Standard)</option><option>24000 Hz (Low Latency)</option></select>'));
+    rows.push(renderRow("Real-Time Latency Buffer", "Jitter buffer allowance for real-time duplex speech.", '<div class="slider-wrap"><input type="range" min="40" max="300" value="' + state.voice.realtimeLatencyBufferMs + '" data-slider="voice.realtimeLatencyBufferMs"><span>' + state.voice.realtimeLatencyBufferMs + ' ms</span></div>'));
+  }
+
+  else if (catId === 'developer') {
+    rows.push(renderRow("Debug Log Level", "Console logging verbosity.", '<select class="in" data-set="developer.debugLogLevel"><option value="info" selected>Info (Standard)</option><option value="debug">Debug (Verbose)</option><option value="trace">Trace (Full Stack Trace)</option></select>'));
+    rows.push(renderRow("API Gateway Port", "HTTP port for local REST interface.", '<input class="in" style="width:100px" type="number" value="' + state.developer.gatewayPort + '" data-set="developer.gatewayPort">'));
+    rows.push(renderRow("Hot Reload Workflows", "Automatically reload agent skill files on disk change.", '<div class="sw ' + (state.developer.hotReloadEnabled ? 'on' : '') + '" data-toggle="developer.hotReloadEnabled"><i></i></div>'));
+    rows.push(renderRow("Custom Environment Variables", "Key-value pairs injected into local execution processes.", '<textarea class="in font-mono" style="width:100%;height:80px;font-size:12px;margin-top:6px" data-set="developer.customEnvVars">' + esc(state.developer.customEnvVars) + '</textarea>', true));
+  }
+
+  // Filter rows by query if searching
+  if (query) {
+    rows = rows.filter(function(r) {
+      return r.toLowerCase().indexOf(query) > -1;
+    });
+    if (!rows.length) return '';
+  }
+
+  var catObj = CATEGORIES.filter(function(c){ return c.id === catId; })[0];
+
+  return '<div class="sec-card">' +
+    '<div class="sec-hd">' +
+      '<h3><span>' + catObj.icon + '</span> ' + catObj.name + '</h3>' +
+      '<span class="bd ac2">' + catObj.badge + '</span>' +
+    '</div>' +
+    '<div>' + rows.join('') + '</div>' +
+  '</div>';
+}
+
+// Render Form Row Helper
+function renderRow(title, desc, controlHtml, isStacked) {
+  if (isStacked) {
+    return '<div class="f-row" style="flex-direction:column;align-items:stretch;gap:6px">' +
+      '<div class="f-label" style="max-width:100%"><b>' + esc(title) + '</b><span>' + esc(desc) + '</span></div>' +
+      '<div style="margin-top:4px">' + controlHtml + '</div>' +
+    '</div>';
+  }
+  return '<div class="f-row">' +
+    '<div class="f-label"><b>' + esc(title) + '</b><span>' + esc(desc) + '</span></div>' +
+    '<div class="f-ctrl">' + controlHtml + '</div>' +
+  '</div>';
+}
+
+// Modal System Implementations
+function openDiagnosticModal() {
+  var mod = $("mod");
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh"><b style="font-size:16px">⚡ Hardware &amp; System Diagnostic Check</b><span class="sp"></span><button class="gh" id="btn-close-mod">✕</button></div>' +
+    '<div class="lbd">' +
+      '<div style="display:flex;flex-direction:column;gap:12px" id="diag-list">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--hov);border-radius:10px"><span>NVIDIA CUDA Driver 12.4</span><span class="bd ok">● PASS (RTX 4090)</span></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--hov);border-radius:10px"><span>Ollama Local Service (Port 11434)</span><span class="bd ok">● RESPONDING (2ms)</span></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--hov);border-radius:10px"><span>ComfyUI Node Engine (Port 8188)</span><span class="bd ok">● RESPONDING (4ms)</span></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--hov);border-radius:10px"><span>SQLite Local Vault Integrity</span><span class="bd ok">● HEALTHY (0 Errors)</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="lf">' +
+      '<span class="t">System Diagnostic Complete (100% Operational)</span>' +
+      '<span class="sp"></span>' +
+      '<button class="btn pri" id="btn-close-mod">Done</button>' +
+    '</div>' +
+  '</div>';
+  mod.classList.add("on");
+}
+
+function openExportModal() {
+  var mod = $("mod");
+  var jsonStr = JSON.stringify(state, null, 2);
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh"><b style="font-size:16px">📥 Export / Import Configuration JSON</b><span class="sp"></span><button class="gh" id="btn-close-mod">✕</button></div>' +
+    '<div class="lbd">' +
+      '<div class="t" style="margin-bottom:8px">Below is your encrypted Studio state config JSON:</div>' +
+      '<textarea id="json-export-area" class="in font-mono" style="width:100%;height:320px;font-size:12px">' + esc(jsonStr) + '</textarea>' +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-copy-json">📋 Copy JSON</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn" id="btn-close-mod">Cancel</button>' +
+      '<button class="btn pri" id="btn-apply-json">Import &amp; Apply</button>' +
+    '</div>' +
+  '</div>';
+  mod.classList.add("on");
+}
+
+function openResetModal() {
+  var mod = $("mod");
+  mod.innerHTML = '<div class="lb" style="max-width:480px">' +
+    '<div class="lh"><b style="font-size:16px;color:var(--err)">⚠️ Reset All Settings</b><span class="sp"></span><button class="gh" id="btn-close-mod">✕</button></div>' +
+    '<div class="lbd">' +
+      '<p>Are you sure you want to restore all settings to default values? Custom endpoints, paths, and security preferences will be reset.</p>' +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-close-mod">Cancel</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn dg" id="btn-confirm-reset">Yes, Reset Settings</button>' +
+    '</div>' +
+  '</div>';
+  mod.classList.add("on");
+}
+
+function closeModal() {
+  $("mod").classList.remove("on");
+}
+
+// Helper to set nested property in state
+function setNestedState(path, val) {
+  var parts = path.split('.');
+  state[parts[0]][parts[1]] = val;
+  markDirty();
+}
+
+// Global Event Listeners
+document.addEventListener("click", function(e) {
+  var x;
+
+  // Theme Toggle
+  if (e.target.id === "btn-theme") {
+    var root = document.documentElement;
+    var isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+    toast("Switched to " + (isDark ? "Light" : "Dark") + " mode");
+    return;
+  }
+
+  // Sidebar Category Selection
+  if (x = e.target.closest("[data-cat]")) {
+    currentCategory = x.dataset.cat;
+    searchQuery = '';
+    $("settings-search").value = '';
+    renderContent();
+    return;
+  }
+
+  // Toggle Switches
+  if (x = e.target.closest("[data-toggle]")) {
+    var path = x.dataset.toggle;
+    var parts = path.split('.');
+    var currentVal = state[parts[0]][parts[1]];
+    setNestedState(path, !currentVal);
+    renderContent();
+    return;
+  }
+
+  // Diagnostic Button
+  if (e.target.id === "btn-diagnostics") {
+    openDiagnosticModal();
+    return;
+  }
+
+  // Export Button
+  if (e.target.id === "btn-export") {
+    openExportModal();
+    return;
+  }
+
+  // Reset Button
+  if (e.target.id === "btn-reset-all") {
+    openResetModal();
+    return;
+  }
+
+  // Confirm Reset
+  if (e.target.id === "btn-confirm-reset") {
+    state = JSON.parse(JSON.stringify(SETTINGS_DATA));
+    clearDirty();
+    closeModal();
+    renderContent();
+    toast("Settings restored to factory defaults");
+    return;
+  }
+
+  // Modal Action Buttons
+  if (e.target.id === "btn-close-mod") {
+    closeModal();
+    return;
+  }
+  if (e.target.id === "btn-copy-json") {
+    toast("Config JSON copied to clipboard");
+    return;
+  }
+  if (e.target.id === "btn-apply-json") {
+    try {
+      var imported = JSON.parse($("json-export-area").value);
+      state = imported;
+      clearDirty();
+      closeModal();
+      renderContent();
+      toast("Configuration imported & applied successfully!");
+    } catch(err) {
+      toast("Invalid JSON format");
+    }
+    return;
+  }
+
+  // Save Settings
+  if (e.target.id === "btn-save-top" || e.target.id === "btn-save-dirty") {
+    clearDirty();
+    toast("Settings saved successfully to vault");
+    return;
+  }
+
+  // Discard Changes
+  if (e.target.id === "btn-discard") {
+    state = JSON.parse(JSON.stringify(SETTINGS_DATA));
+    clearDirty();
+    renderContent();
+    toast("Changes discarded");
+    return;
+  }
+});
+
+// Input & Slider Change Listeners
+document.addEventListener("input", function(e) {
+  if (e.target.dataset.slider) {
+    var path = e.target.dataset.slider;
+    var val = parseInt(e.target.value, 10);
+    setNestedState(path, val);
+    e.target.nextElementSibling.textContent = val + (path.indexOf('gpu') > -1 ? '%' : (path.indexOf('Days') > -1 ? ' Days' : ' ms'));
+  }
+
+  if (e.target.dataset.set) {
+    var path = e.target.dataset.set;
+    var val = e.target.type === 'number' ? parseFloat(e.target.value) : e.target.value;
+    setNestedState(path, val);
+  }
+});
+
+// Search Input Listener
+$("settings-search").addEventListener("input", function(e) {
+  searchQuery = e.target.value;
+  renderContent();
+});
+
+// Initial Page Render
+renderContent();
+</script>
+</body>
+</html>

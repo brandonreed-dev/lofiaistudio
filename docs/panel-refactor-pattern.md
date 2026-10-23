@@ -1644,3 +1644,113 @@ Checked against the mock element by element. It matches, with these deliberate d
   trigger real.
 - **An agent job's run was recorded as `'schedule'` even from *Run now*.** The extracted
   `runSchedule` passes the job's own trigger, so a manual run records a manual run.
+
+## Worked example: the Settings panel
+
+The Settings page was rebuilt to the layout in
+`docs/lofi_ai_studio_settings_redesign.html` — a sidebar of sections beside one column of
+section cards, a search box, a diagnostics dialog, export/import, and the floating
+unsaved-changes bar. `docs/settings.md` holds the domain detail; this is the pattern applied,
+and it is the first pass whose most useful finding was a field the app **stored and never
+read**.
+
+```
+panels/settings/
+  SettingsPanel.tsx          # thin root: header, KPI row, toolbar, sidebar + one section, dialogs
+  types.ts                   # SettingsCategoryId, SettingsDraft, SettingsSectionProps, KPI/diagnostic shapes
+  settingsCatalog.ts         # the category / row / endpoint / storage / about tables
+  settingsHelpers.ts         # pure: draft↔record, patch, dirty, reset, import, search, KPIs, diagnostics
+  hooks/
+    useSettingsDraft.ts      # the ONE writable state: draft, patch, dirty, save, discard, reset, import
+    useEndpointProbe.ts      # the per-endpoint Test (raw fetch, unchanged)
+    useSettingsDiagnostics.ts# rows over three reads the page already makes
+    useSettingsHotkeys.ts    # / search · Ctrl/Cmd+S · Esc
+  parts/
+    SettingsHeader · SettingsKpiRow · SettingsToolbar · SettingsSidebar
+    SettingsSectionCard · SettingsRow (label-left/control-right)
+    sections/ AppearanceSection · RuntimeEndpointsSection · StorageLocationsSection
+              CloudSection · AboutSection
+    dialogs/  SettingsDiagnosticsDialog · SettingsExportDialog
+    shared/   SettingsBadges
+```
+
+Five decisions worth remembering:
+
+- **One draft, one write.** The mock's per-section Save buttons became a single draft with the
+  floating bar, `Ctrl/Cmd+S` and a discard. That is what makes the patch rule possible:
+  `settingsPatchFromDraft` sends only the fields this page owns (`theme`, `modelsDir`,
+  `runtimes`) and only the ones that changed, because `PUT /api/settings` **merges**. A
+  full-body write would have reverted `outputDir` and the cloud rows on every save — the same
+  class of bug `docs/integrations.md` documents for blank secrets. `runtimes` travels whole,
+  because the server replaces that object rather than merging into it.
+- **The page shows what it can prove.** Four figures, each with a coverage rule: connected
+  runtimes (offline counted in the denominator), host memory, data drive, and models on disk
+  (only the sizes the runtimes reported). A read that has not arrived is `—` with a caption,
+  never a zero.
+- **Reported is not stored.** The resolved storage roots come from
+  `GET /api/settings/storage-paths` and are read-only — the store cannot describe the directory
+  it lives in — while `modelsDir` is the one path the page owns, with an empty value meaning
+  "the default".
+- **The search reads the tables the sections render.** `SETTINGS_ROWS` is derived from the same
+  endpoint/storage/about arrays the sections map over, so a row cannot exist without being
+  findable; a term is matched against the row's **section name** as well as its label,
+  description and keywords, which is what makes "storage path" work.
+- **Import is a draft action, not a second write path.** `sanitizeImportedSettings` accepts both
+  this page's export and a full `GET /api/settings` record (the three owned fields sit at the
+  same paths in each), ignores the keys it does not own, and returns a **draft** — so an import
+  is reversible with Discard and travels the same save path as a typed edit.
+
+### Verification pass: the Settings redesign
+
+Checked against the mock element by element. It matches — the header's three actions, the KPI
+row, the search, the sidebar with badges, the section cards with label/description/control
+rows, the unsaved bar and the three modals — with these deliberate deviations:
+
+- **Six of the mock's seven sections are absent.** General & Profile, the GPU knobs, Storage &
+  Retention, Privacy & Security, Agents & Workflows, Voice and Advanced all describe fields that
+  do not exist. Rendering them would have produced switches that write nothing, which is the
+  failure `docs/agents.md` documents for `TaskSchedule.agentId`. `docs/settings.md` lists each
+  one with its reason.
+- **"Security vault level: 100%" is not a card.** The AES-256-GCM scheme is a fact about the
+  implementation, not a measurable figure, so it is a caption in About — the same call the
+  Integrations pass made for its "vault security score".
+- **No version number.** Nothing exposes one (`/health` answers `{ status, timestamp }` and
+  there is no build-time define), so About shows the licence, the store path, the encryption
+  fact and the repository instead.
+- **The badges are real figures** — the current theme, `connected/total` runtimes, whether the
+  models directory has moved, and how many cloud keys are stored — rather than the mock's
+  hardware literals.
+- **No header theme button.** The shell owns theming (`Layout`), so the theme lives in the
+  Appearance row and is not duplicated in the header.
+- **The section nav is plain buttons with `aria-current`**, matching `SubTab`, rather than a
+  roving-tabindex `tablist` that would be the only one in the repo.
+- **`Reset to defaults` does not touch `outputDir`.** The server resolves it; writing a literal
+  would pin a stale path. The dialog says so.
+- **A blank endpoint is a warning in Diagnostics, not a failure.** An install with no Unsloth is
+  a normal install.
+
+### Bugs found on the way (the Settings pass)
+
+- **`defaultParams` was stored and read by nothing.** The old page wrote four modalities' worth
+  of defaults; every generator panel seeds its own parameters from the shared
+  `DEFAULT_*_PARAMS`. It was removed from the record, the seed and the page rather than kept as
+  a setting with no effect.
+- **The seed disagreed with the type about its own key.** It wrote `defaultParams.chat` while the
+  shared type and the page used `defaultParams.text`, so a fresh install had no text defaults
+  and the page silently fell back to hardcoded literals that merely mirrored the shared
+  constants. Removing the field removed the mismatch with it.
+- **`PUT /api/settings` had no validator.** Any body was merged: a theme outside the union, a
+  non-string endpoint, or — via the new import path — an arbitrary key that would sit in the
+  record for ever. The route now refuses what the page could not render, including any top-level
+  key it does not own. It deliberately does **not** enforce a URL shape on an endpoint:
+  `new URL('localhost:11434')` throws, and the page writes `runtimes` wholesale, so that rule
+  would have blocked saving a value already in someone's store.
+- **The About card hardcoded a stale store path** (`~/.lofiaistudio/lofiaistudio.json`) as its
+  fallback; it now reads `storagePaths.storePath`.
+- **`modelSizeBytes` was moved to `packages/shared`** (`modelMetadata.ts`) so the "Models on
+  disk" figure is the same number the Models panel shows, rather than a second copy of the
+  llama.cpp/Ollama metadata rule. `modelPanelHelpers` re-exports it, so that panel's call sites
+  and tests are unchanged — the `workflowFormat` precedent.
+- **The panel had no tests at all**, while `docs/integrations.md` already told people to run
+  `npm test -w @lofiaistudio/web -- src/components/panels/settings`. It now has two files: the
+  pure rules, and the panel driven over MSW — including the write, asserted by body.

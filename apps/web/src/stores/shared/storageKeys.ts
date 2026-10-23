@@ -89,6 +89,10 @@ export const STORAGE_KEYS = {
     /** The tab the Jobs panel last showed. */
     view: 'localai-jobs-view',
   },
+  settings: {
+    /** The settings section the panel last showed. */
+    view: 'localai-settings-view',
+  },
   activity: {
     /** The Activity panel's range, density and live-tail toggle. */
     view: 'localai-activity-view',

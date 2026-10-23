@@ -31,7 +31,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] types/params.ts
 - [ ] types/projects.ts
 - [ ] types/runtimes.ts
-- [ ] types/settings.ts
+- [x] types/settings.ts
 - [ ] types/skills.ts
 - [ ] types/tasks.ts
 - [ ] types/users.ts
@@ -109,7 +109,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] api/providers.ts
 - [ ] api/responses.ts
 - [ ] api/runtimes.ts
-- [ ] api/settings.ts
+- [x] api/settings.ts
 - [ ] api/skills.ts
 - [ ] api/storage.ts
 - [ ] api/tasks.ts
@@ -467,7 +467,14 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/servers/ServersPanel.test.tsx
 
 ### apps/web/src/components/panels/settings
-- [ ] panels/settings/SettingsPanel.tsx
+- [x] panels/settings/SettingsPanel.tsx
+- [x] panels/settings/settingsHelpers.ts
+- [x] panels/settings/settingsCatalog.ts
+- [x] panels/settings/types.ts
+- [x] panels/settings/hooks/**
+- [x] panels/settings/parts/**
+- [x] panels/settings/SettingsPanel.test.tsx
+- [x] panels/settings/settingsHelpers.test.ts
 
 ### apps/web/src/components/panels/shared
 - [ ] panels/shared/GraphEditor.tsx
@@ -576,7 +583,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] stores/orchestrationStore.ts
 - [ ] stores/orchestrationUi.ts
 - [ ] stores/runtimeStore.ts
-- [ ] stores/settingsStore.ts
+- [x] stores/settingsStore.ts
 - [ ] stores/storageStore.ts
 - [ ] stores/videoStore.ts
 - [ ] stores/authStore.test.ts
@@ -1229,6 +1236,11 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 
 ### api/settings.ts
 - **Quality**: Raw `ApiResponse` (not helpers); `getSetting<AppSettings>('app')!` non-null assert (21, 36) — could throw if unset. Inconsistent with helper style.
+- **Resolved (redesign)**: uses `respond`/`fail` from `./context.js`, and `PUT` now validates the
+  patch — the theme union, `runtimes` as an object of strings, string `modelsDir`/`outputDir`,
+  a body that is an object, and no top-level key the route does not own — so an imported config
+  JSON can no longer inject fields into the record. Covered by
+  `apps/server/src/routes/api/settings.test.ts`.
 
 ### api/cloudProviders.ts (already noted) — raw ApiResponse, no helpers.
 ## components/panels (flat panels)
@@ -1281,6 +1293,15 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 ### settings/SettingsPanel.tsx
 - **Quality**: imports `../integrations/CloudProvidersPanel.js` (with `.js` extension — inconsistent). Hardcodes default params that mirror shared `DEFAULT_*_PARAMS`. About section hardcodes `~/.lofiaistudio/lofiaistudio.json` (405) — will be stale after SQLite.
 - **Duplication**: runtime endpoints/defaults duplicated from `DEFAULT_RUNTIME_ENDPOINTS`/`DEFAULT_*_PARAMS`.
+- **Resolved (redesign)**: rewritten as a panel folder (`types.ts`, `settingsCatalog.ts`,
+  `settingsHelpers.ts`, `hooks/`, `parts/`) following `docs/panel-refactor-pattern.md`; see
+  `docs/settings.md` for the domain and the mock-to-reality mapping. The hardcoded defaults are
+  gone — the form falls back to the shared `DEFAULT_RUNTIME_ENDPOINTS`, and
+  `defaultParams` was **removed from `AppSettings`** because nothing read it (each generator
+  panel seeds its own parameters). The stale store path now reads
+  `storagePaths.storePath`, the About section no longer invents a version, the per-section Save
+  buttons became one draft with a single merged patch, and `PUT /api/settings` gained the
+  validator it never had.
 
 ### skills/SkillsPanel.tsx
 - **Quality**: deprecated `useStarredIds`/`useItemTags`; uses `useAppDialog` + `triggerDownload`. Large inline detail/execute panel. Import/export via file input.
@@ -1670,6 +1691,9 @@ mirroring the source. No new patterns beyond those already noted.
 
 ### types/settings.ts
 - **Quality**: Clean.
+- **Changed (redesign)**: `defaultParams` removed — the Settings page wrote it and nothing read
+  it (each generator panel seeds its own parameters from the shared `DEFAULT_*_PARAMS`), and its
+  seeded key (`chat`) disagreed with the type (`text`) anyway. See `docs/settings.md`.
 
 ### types/users.ts
 - **Quality**: `passwordHash` (16) documented "internal only, never serialized" yet lives in public `User` type — leak risk if any serializer forgets to strip it. `role` re-defines role union.

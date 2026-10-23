@@ -39,20 +39,44 @@ export function useFieldId(explicitId?: string): string | undefined {
  * The generated id is stable across renders (`useId`) and is shared with the
  * control through {@link FieldIdContext}. Pass `htmlFor` only when the control
  * needs a specific id of its own.
+ *
+ * `layout="row"` puts the label block and the control on one line — the settings-page
+ * shape, where each setting is a row with its explanation beside the control. In that
+ * layout the `hint` renders under the **label** rather than under the control, because
+ * that is where a row's explanation belongs; the association (and therefore the
+ * accessible name) is unchanged, since the label still points at the control's id.
  */
 export function Field({
   label,
   hint,
   htmlFor,
+  layout = 'stack',
   children,
 }: {
   label: string;
   hint?: string;
   htmlFor?: string;
+  layout?: 'stack' | 'row';
   children: ReactNode;
 }) {
   const generatedId = useId();
   const id = htmlFor ?? generatedId;
+
+  if (layout === 'row') {
+    return (
+      <div className="flex items-start justify-between gap-5">
+        <div className="flex max-w-[65%] flex-col gap-0.5">
+          <label className="text-[13.5px] font-semibold text-[var(--text-0)]" htmlFor={id}>
+            {label}
+          </label>
+          {hint && <span className="text-xs text-[var(--text-3)]">{hint}</span>}
+        </div>
+        <FieldIdContext.Provider value={id}>
+          <div className="flex shrink-0 items-center gap-2.5">{children}</div>
+        </FieldIdContext.Provider>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-1.5">

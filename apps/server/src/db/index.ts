@@ -555,40 +555,6 @@ export function initializeDatabase(): void {
     outputDir: outputsDir(),
     theme: 'system',
     cloudProviders: [],
-    defaultParams: {
-      chat: {
-        temperature: 0.7,
-        topP: 0.9,
-        topK: 40,
-        repeatPenalty: 1.1,
-        maxTokens: 2048,
-      },
-      image: {
-        steps: 20,
-        cfgScale: 7.5,
-        sampler: 'euler',
-        scheduler: 'normal',
-        width: 512,
-        height: 512,
-        batchSize: 1,
-      },
-      audio: {
-        language: 'auto',
-        speed: 1.0,
-        pitch: 1.0,
-        outputFormat: 'wav',
-      },
-      video: {
-        steps: 15,
-        cfgScale: 5,
-        sampler: 'uni_pc',
-        scheduler: 'simple',
-        width: 768,
-        height: 512,
-        frames: 16,
-        fps: 20,
-      },
-    },
   };
 
   // Initialize settings if not present

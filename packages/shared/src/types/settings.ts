@@ -3,8 +3,17 @@
 // ============================================
 
 import type { CloudProviderConfig } from './modality.js';
-import type { TextGenerationParams, ImageGenerationParams, AudioParams, VideoGenerationParams } from './params.js';
 
+/**
+ * The Studio's own settings record.
+ *
+ * Every field here is **read by something**: `runtimes` by the adapter registry,
+ * `modelsDir` by `services/modelsDir`, `theme` by the web shell. A field nothing
+ * reads is not a setting, it is a stored intention — which is why the old
+ * `defaultParams` block is gone (see `docs/settings.md`): it was written by the
+ * Settings panel and read by nothing, because each generator panel seeds its own
+ * parameters from the shared `DEFAULT_*_PARAMS` constants.
+ */
 export interface AppSettings {
   runtimes: {
     ollama?: string;
@@ -26,12 +35,6 @@ export interface AppSettings {
   modelsDir?: string;
   theme: 'light' | 'dark' | 'system';
   cloudProviders: CloudProviderConfig[];
-  defaultParams: {
-    text?: TextGenerationParams;
-    image?: ImageGenerationParams;
-    audio?: AudioParams;
-    video?: VideoGenerationParams;
-  };
 }
 
 /**

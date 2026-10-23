@@ -1,5 +1,6 @@
 import {
   RUNTIME_LABELS,
+  modelSizeBytes,
   type Model,
   type ModelDownloadJob,
   type ModelStatus,
@@ -70,18 +71,12 @@ function metadataOf(model: Model): Record<string, unknown> {
 /**
  * The model's size on disk, when the runtime reported one.
  *
- * llama.cpp reads the file (`metadata.fileSize`); Ollama reports the blob size
- * (`metadata.size`). transformers.js and ComfyUI report neither, so those rows
- * show "—" rather than a guess.
+ * **Moved to `@lofiaistudio/shared`** (`modelMetadata.ts`) when the Settings panel's "Models
+ * on disk" figure needed the same number: a panel importing another panel's internals is how
+ * two copies of a rule start to drift. Re-exported here so this panel's call sites and tests
+ * are unchanged.
  */
-export function modelSizeBytes(model: Model): number | undefined {
-  const metadata = metadataOf(model);
-  const fileSize = metadata.fileSize;
-  if (typeof fileSize === 'number' && fileSize > 0) return fileSize;
-  const size = metadata.size;
-  if (typeof size === 'number' && size > 0) return size;
-  return undefined;
-}
+export { modelSizeBytes };
 
 /** The quantization label, from llama.cpp's filename parse or Ollama's details. */
 export function modelQuantization(model: Model): string | undefined {
