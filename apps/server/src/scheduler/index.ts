@@ -1,5 +1,5 @@
-import type { TaskSchedule } from '@lofiaistudio/shared';
 import { computeNextRunAt } from './cronParser.js';
+import { dueSchedules } from './dueSchedules.js';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { taskScheduleRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
@@ -8,14 +8,12 @@ const log = createLogger('scheduler');
 
 export function startTaskScheduler(port: string | number) {
   const runDueTasks = async () => {
-    const tasks = taskScheduleRepository.list();
-    // A due task is one that can actually fire: a workflow to run, or an agent to
-    // run. `agentId` used to be ignored here, so an "agent on a schedule" never
-    // ran — the run route handles both shapes now.
-    const due = tasks.filter(
-      (task) =>
-        task.enabled && (task.workflowId || task.agentId) && task.nextRunAt && Date.parse(task.nextRunAt) <= Date.now(),
-    );
+    // Which jobs are due is a rule, not a detail of this timer, so it lives in
+    // `dueSchedules` where it can be unit-tested: a job must be enabled, carry a cron
+    // expression, name a workflow or an agent, be a *cron* trigger — a manual job waits
+    // for Run now and an event job waits for the dispatcher — and have reached its stored
+    // next run.
+    const due = dueSchedules(taskScheduleRepository.list());
 
     for (const task of due) {
       let nextRunAt: string;

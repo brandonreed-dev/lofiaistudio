@@ -128,6 +128,67 @@ describe('task cron validation', () => {
   });
 });
 
+describe('task trigger validation', () => {
+  it('stores each of the three triggers', async () => {
+    expect(
+      await createTask({ id: 'tr-sched', name: 'Scheduled', trigger: 'schedule', cron: '5 4 * * *' }),
+    ).toMatchObject({ trigger: 'schedule' });
+    // A manual job has no schedule at all, which is why `cron` is optional.
+    expect(await createTask({ id: 'tr-manual', name: 'Manual', trigger: 'manual' })).toMatchObject({
+      trigger: 'manual',
+    });
+    expect(
+      await createTask({ id: 'tr-event', name: 'Event', trigger: 'event', event: 'webhook.received' }),
+    ).toMatchObject({ trigger: 'event', event: 'webhook.received' });
+  });
+
+  it('refuses a trigger outside the union', async () => {
+    // A row whose trigger matches no tab vanishes from the panel entirely.
+    const res = await apiRequest(app).post('/api/taskSchedules').send({ name: 'Odd', trigger: 'cron' }).expect(400);
+
+    expect(res.body.error).toContain('trigger must be one of');
+  });
+
+  it('refuses an event-triggered job that names no event', async () => {
+    // It could never fire, which is the setting-with-no-effect this field exists to avoid.
+    const res = await apiRequest(app)
+      .post('/api/taskSchedules')
+      .send({ name: 'Nameless', trigger: 'event' })
+      .expect(400);
+
+    expect(res.body.error).toBe('an event-triggered job must name an event');
+  });
+
+  it('refuses an event the dispatcher does not know', async () => {
+    const res = await apiRequest(app)
+      .post('/api/taskSchedules')
+      .send({ name: 'Bogus', trigger: 'event', event: 'workflow.run.exploded' })
+      .expect(400);
+
+    expect(res.body.error).toContain('unknown job event');
+  });
+
+  it('allows flipping the trigger with a partial write', async () => {
+    // A PUT merges and cannot delete a field, so the event an event-triggered job was
+    // created with stays behind. Enforcing the pairing the other way round would make
+    // this edit impossible; the leftover is inert because the panel reads `event` only
+    // when the trigger is `'event'`.
+    await createTask({ id: 'tr-flip', name: 'Flip', trigger: 'event', event: 'runtime.offline' });
+
+    const res = await apiRequest(app).put('/api/taskSchedules/tr-flip').send({ trigger: 'manual' }).expect(200);
+
+    expect(res.body.data).toMatchObject({ trigger: 'manual' });
+  });
+
+  it('allows a legacy row with no trigger at all', async () => {
+    // Every row written before the field existed is a cron schedule, and must keep
+    // saving without one.
+    expect(await createTask({ id: 'tr-legacy', name: 'Legacy', cron: '0 6 * * *' })).toMatchObject({
+      id: 'tr-legacy',
+    });
+  });
+});
+
 describe('POST /api/taskSchedules/:id/run', () => {
   beforeEach(() => {
     runWorkflow.mockClear();

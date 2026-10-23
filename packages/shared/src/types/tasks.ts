@@ -3,13 +3,32 @@
 // ============================================
 
 import type { JobStatus } from './jobs.js';
+import type { JobEventType } from '../jobEvents.js';
+import type { TaskScheduleTrigger } from '../jobTriggers.js';
 
 export interface TaskSchedule {
   id: string;
   name: string;
   workflowId?: string;
   agentId?: string;
-  cron: string;
+  /**
+   * The cron expression, for a scheduled job.
+   *
+   * **Optional**, because a manual or event-triggered job has no schedule — and because
+   * the server has always accepted a cron-less row (`taskSchedules.test.ts`,
+   * "allows a task with no cron at all"). The type said `string` while the validator
+   * allowed `undefined`, which is the kind of mismatch that makes a reader guard the
+   * wrong way.
+   */
+  cron?: string;
+  /**
+   * How this job is started. Absent means `'schedule'`, so every row written before this
+   * field existed keeps its meaning without a migration (the same choice
+   * `ActivityEvent`'s later fields made).
+   */
+  trigger?: TaskScheduleTrigger;
+  /** The event this job listens for; only meaningful when `trigger === 'event'`. */
+  event?: JobEventType;
   enabled: boolean;
   nextRunAt?: string;
   lastRunAt?: string;

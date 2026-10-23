@@ -14,16 +14,19 @@ import type {
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { AgentLightbox } from '@/components/panels/agents/parts/lightbox/AgentLightbox';
 import { IntegrationLightbox } from '@/components/panels/integrations/parts/lightbox/IntegrationLightbox';
+import { JobLightbox } from '@/components/panels/jobs/parts/lightbox/JobLightbox';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
 /**
  * What the drawer's own payload builder can be asked for.
  *
- * `'agent'` is excluded because the Agents panel owns its editor: this drawer delegates
- * that kind to `AgentLightbox`, so the builder cannot receive it. See `docs/agents.md`.
+ * `'agent'`, `'integration'` and `'job'` are excluded because their panels own their editors:
+ * this drawer delegates those kinds to `AgentLightbox`, `IntegrationLightbox` and `JobLightbox`,
+ * so the builder cannot receive them. See `docs/agents.md`, `docs/integrations.md` and
+ * `docs/jobs.md`.
  */
-type DrawerPayloadKind = Exclude<DrawerKind, null | 'quick-create' | 'agent' | 'integration'>;
+type DrawerPayloadKind = Exclude<DrawerKind, null | 'quick-create' | 'agent' | 'integration' | 'job'>;
 
 export function QuickDrawer() {
   const store = useOrchestrationStore();
@@ -97,6 +100,25 @@ export function QuickDrawer() {
         rowId={drawerEntityId}
         tab={drawerTab}
         onTabChange={setDrawerTab}
+        onClose={closeDrawer}
+      />
+    );
+  }
+
+  /**
+   * The job kind is the Jobs panel's editor, and it had to move here for a correctness reason
+   * as well as a layout one: the form this drawer used to render for a job wrote only
+   * `{ name, cron, enabled, nextRunAt }`. With no `workflowId` or `agentId`, the scheduler's
+   * due-filter could never fire it — a created job was inert, and its `nextRunAt` was a flat
+   * "+30 minutes" guess the first tick overwrote.
+   */
+  if (currentKind === 'job') {
+    return (
+      <JobLightbox
+        key={drawerEntityId ?? 'new'}
+        schedule={(entity as TaskSchedule | undefined) ?? null}
+        workflows={workflows}
+        agents={agents}
         onClose={closeDrawer}
       />
     );
@@ -265,12 +287,8 @@ export function QuickDrawer() {
                   </label>
                 </>
               )}
-              {currentKind === 'job' && (
-                <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                  <span>Cron</span>
-                  <Input name="cron" defaultValue={(entity as { cron?: string } | null)?.cron ?? '*/30 * * * *'} />
-                </label>
-              )}
+              {/* The `integration` and `job` kinds are delegated to their panels' editors above,
+                  so this form never receives them. */}
               {currentKind === 'workflow' && (
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
@@ -376,13 +394,6 @@ function buildDrawerPayload(
       configSchema,
     };
   }
-  if (kind === 'job')
-    return {
-      name,
-      cron: String(form.get('cron') || '*/30 * * * *'),
-      enabled: true,
-      nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-    };
   if (kind === 'project') return { name, description, status: 'active' };
   return { name, category: 'Custom', status: 'needs_config' };
 }

@@ -3,6 +3,7 @@ import type {
   Agent,
   CalendarEvent,
   Integration,
+  JobStatus,
   Project,
   Skill,
   Task,
@@ -138,13 +139,55 @@ export async function runWorkflow(id: string): Promise<WorkflowRun> {
   return run;
 }
 
-/** Run a scheduled job (a cron task), then refresh. */
-export async function runJob(id: string): Promise<WorkflowRun> {
-  const run = await api<WorkflowRun>(`/api/taskSchedules/${id}/run`, {
+/** What running a scheduled job did, whichever kind it is. */
+export interface JobRunOutcome {
+  /** A job names a workflow or an agent, and the route answers differently for each. */
+  kind: 'workflow' | 'agent';
+  status: JobStatus;
+  /** The workflow's name, or the agent run's label — whatever the endpoint reported. */
+  label: string;
+}
+
+/**
+ * Run a scheduled job now, then refresh.
+ *
+ * The endpoint answers with **two different shapes**: a `WorkflowRun` for a workflow job, and
+ * an `AgentTaskResult` (`{ run: AgentRun, reply, toolsEnabled }`) for an agent-backed one.
+ * This used to assume the first, so running an agent job toasted "undefined undefined" — and
+ * because an agent run is recorded in a different collection, the list it appears in was never
+ * refreshed either.
+ */
+export async function runJob(id: string): Promise<JobRunOutcome> {
+  const response = await api<Record<string, unknown>>(`/api/taskSchedules/${id}/run`, {
     method: 'POST',
     body: JSON.stringify({}),
   });
   refreshCollections();
-  pushToast(`${run.workflowName} ${run.status}`);
-  return run;
+  // Agent runs live under their own query key, so the collection invalidation misses them.
+  void queryClient.invalidateQueries({ queryKey: ['agentRuns'] });
+
+  const outcome = jobRunOutcome(id, response);
+  pushToast(`${outcome.label} ${outcome.status}`);
+  return outcome;
+}
+
+/**
+ * Read the run endpoint's answer, whichever shape came back.
+ *
+ * The agent shape is detected by the nested `run` object, which a `WorkflowRun` never has.
+ */
+function jobRunOutcome(id: string, response: Record<string, unknown>): JobRunOutcome {
+  const agentRun = response.run as { status?: unknown; label?: unknown } | undefined;
+  if (agentRun && typeof agentRun.status === 'string') {
+    return {
+      kind: 'agent',
+      status: agentRun.status as JobStatus,
+      label: typeof agentRun.label === 'string' ? agentRun.label : id,
+    };
+  }
+  return {
+    kind: 'workflow',
+    status: typeof response.status === 'string' ? (response.status as JobStatus) : 'pending',
+    label: typeof response.workflowName === 'string' ? response.workflowName : id,
+  };
 }

@@ -85,6 +85,10 @@ export const STORAGE_KEYS = {
     view: 'localai-tasks-view',
     projectId: 'localai-tasks-project',
   },
+  jobs: {
+    /** The tab the Jobs panel last showed. */
+    view: 'localai-jobs-view',
+  },
   activity: {
     /** The Activity panel's range, density and live-tail toggle. */
     view: 'localai-activity-view',

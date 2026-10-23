@@ -1,274 +1,194 @@
-import { EmptyState, PageHeader, relativeTime } from '@/components/ui/feedback';
-import { useCollection, useWorkflowRuns, runJob } from '@/lib/queries/collections';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { TaskSchedule } from '@lofiaistudio/shared';
+import { ErrorState, LoadingState } from '@/components/ui/feedback';
+import { useAppDialog } from '@/components/ui/dialog';
+import { useAgentRuns } from '@/lib/queries/agentRuns';
+import { useCollection, useWorkflowRuns } from '@/lib/queries/collections';
+import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import type { WorkflowRun } from '@lofiaistudio/shared';
-import { Clock, MoreHorizontal, Play, Plus } from 'lucide-react';
-import { Select } from '@/components/ui/input';
-
-type Tab = 'scheduled' | 'event' | 'manual' | 'history';
-type StatusFilter = 'all' | WorkflowRun['status'];
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const STATUSES: StatusFilter[] = ['all', 'pending', 'running', 'completed', 'failed', 'cancelled'];
-
-/**
- * Builds a 7 (day) x 24 (hour) intensity grid for the current week (Mon–Sun),
- * derived from real workflow-run data instead of random placeholder values.
- */
-function buildHeatmap(runs: WorkflowRun[]): string[][] {
-  const grid: number[][] = DAYS.map(() => Array(24).fill(0));
-  const now = new Date();
-  const isoDay = now.getDay() === 0 ? 7 : now.getDay(); // Mon=1 … Sun=7
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (isoDay - 1), 0, 0, 0);
-  const mondayMs = monday.getTime();
-
-  for (const run of runs) {
-    const t = Date.parse(run.startedAt);
-    if (Number.isNaN(t) || t < mondayMs || t > now.getTime()) continue;
-    const d = new Date(t);
-    const dayIndex = d.getDay() === 0 ? 6 : d.getDay() - 1; // Mon=0 … Sun=6
-    const row = grid[dayIndex];
-    const hour = d.getHours();
-    if (row) row[hour] = (row[hour] ?? 0) + 1;
-  }
-
-  const max = Math.max(1, ...grid.flat());
-  return grid.map((row) =>
-    row.map((count) => {
-      if (count === 0) return '';
-      const ratio = count / max;
-      return ratio > 0.66 ? 'l3' : ratio > 0.33 ? 'l2' : 'l1';
-    }),
-  );
-}
+import { useJobActions } from './hooks/useJobActions';
+import { useJobClock } from './hooks/useJobClock';
+import { useJobHotkeys } from './hooks/useJobHotkeys';
+import {
+  jobKpis,
+  jobReliability,
+  jobTabCounts,
+  jobsForTab,
+  mergeJobRuns,
+  runHeatmap,
+  upcomingLanes,
+} from './jobHelpers';
+import type { JobsTab } from './types';
+import type { JobMenuAction } from './parts/JobCardMenu';
+import { JobRunDrawer } from './parts/JobRunDrawer';
+import { JobsHeader } from './parts/JobsHeader';
+import { JobsHistoryTab } from './parts/JobsHistoryTab';
+import { JobsKpiRow } from './parts/JobsKpiRow';
+import { JobsReliability } from './parts/JobsReliability';
+import { JobsRunHeatmap } from './parts/JobsRunHeatmap';
+import { JobsScheduleList } from './parts/JobsScheduleList';
+import { JobsUpcomingTimeline } from './parts/JobsUpcomingTimeline';
 
 /**
- * The Jobs panel: cron schedules and the runs they produce.
+ * The Jobs panel: the cron schedules, event triggers and on-demand runs the Studio holds, and the
+ * runs they produce.
  *
- * It was called "Tasks & Jobs" and lived at `/tasks`; the rename to **Jobs** (and
- * `/jobs`) freed `tasks` for the Kanban board — see `docs/tasks-board.md`. The
- * collection is `taskSchedules` (migration 0001), which is why nothing here reads a
- * `tasks` collection any more.
+ * Deliberately thin (see `docs/panel-refactor-pattern.md`): the header, the KPI row, the lists,
+ * the rail and the drawers read the store and their own props. What stays here is what genuinely
+ * crosses them — the derived figures, the open run, and the one write surface.
+ *
+ * It reads **two** run collections, because a schedule can name a workflow or an agent and the
+ * two record their runs in different places. Merging them is what makes an agent-backed job's
+ * activity visible at all, which it was not while the panel read only `workflowRuns`.
+ *
+ * It is *not* the Tasks panel: a card there has a status and a priority, a job here is a
+ * schedule. See `docs/jobs.md`.
  */
+
+/** What an empty job tab says, per trigger. */
+const EMPTY: Record<Exclude<JobsTab, 'history'>, { title: string; subtitle: string }> = {
+  schedule: {
+    title: 'No scheduled jobs yet.',
+    subtitle: 'A scheduled job wakes a workflow or an agent on a cron expression — press N, or use New job.',
+  },
+  event: {
+    title: 'No event-driven jobs.',
+    subtitle: 'Nothing in the Studio emits a job event yet, so the Event trigger is not offered in the editor.',
+  },
+  manual: {
+    title: 'No on-demand jobs.',
+    subtitle: 'An on-demand job never fires on its own — it waits for Run.',
+  },
+};
+
 export function JobsPanel() {
-  const { openDrawer } = useOrchestrationStore();
-  const { data: taskSchedules = [] } = useCollection('taskSchedules');
+  const dialog = useAppDialog();
+  const actions = useJobActions();
+  const now = useJobClock();
+
+  const { data: schedules = [], isLoading, isError } = useCollection('taskSchedules');
   const { data: workflows = [] } = useCollection('workflows');
   const { data: agents = [] } = useCollection('agents');
   const { data: workflowRuns = [] } = useWorkflowRuns();
-  const [tab, setTab] = useState<Tab>('scheduled');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [workflowFilter, setWorkflowFilter] = useState<string>('all');
+  // Only schedule-triggered agent runs are job runs: `agentRuns` also holds chat, channel and
+  // room work that no job produced.
+  const { data: agentRuns = [] } = useAgentRuns({ trigger: 'schedule', limit: 500 });
 
-  const scheduledTasks = useMemo(() => taskSchedules.filter((t) => !!t.cron && t.enabled), [taskSchedules]);
-  const heatmap = useMemo(() => buildHeatmap(workflowRuns), [workflowRuns]);
+  const tab = useJobsStore((state) => state.tab);
+  const setTab = useJobsStore((state) => state.setTab);
+  const selectedRunId = useJobsStore((state) => state.selectedRunId);
+  const selectRun = useJobsStore((state) => state.selectRun);
+  const drawerKind = useOrchestrationStore((state) => state.drawerKind);
+  const openDrawer = useOrchestrationStore((state) => state.openDrawer);
 
-  const workflowOptions = useMemo(() => Array.from(new Set(workflowRuns.map((run) => run.workflowId))), [workflowRuns]);
-  const filteredRuns = useMemo(
-    () =>
-      workflowRuns.filter(
-        (run) =>
-          (statusFilter === 'all' || run.status === statusFilter) &&
-          (workflowFilter === 'all' || run.workflowId === workflowFilter),
-      ),
-    [workflowRuns, statusFilter, workflowFilter],
+  const searchRef = useRef<HTMLInputElement>(null);
+  const wantsSearchFocus = useRef(false);
+
+  const runs = useMemo(
+    () => mergeJobRuns(workflowRuns, agentRuns, schedules, agents),
+    [workflowRuns, agentRuns, schedules, agents],
   );
+  const kpis = useMemo(() => jobKpis(schedules, runs, now), [schedules, runs, now]);
+  const counts = useMemo(() => jobTabCounts(schedules, runs.length), [schedules, runs.length]);
+  const lanes = useMemo(() => upcomingLanes(schedules, now), [schedules, now]);
+  const heatmap = useMemo(() => runHeatmap(runs, now), [runs, now]);
+  const reliability = useMemo(() => jobReliability(schedules, runs), [schedules, runs]);
+  const selectedRun = useMemo(() => runs.find((run) => run.id === selectedRunId) ?? null, [runs, selectedRunId]);
+  const jobs = useMemo(() => jobsForTab(schedules, tab), [schedules, tab]);
+
+  const openEditor = useCallback(
+    (schedule: TaskSchedule | null) => openDrawer('job', schedule ? schedule.id : null),
+    [openDrawer],
+  );
+
+  const onCardAction = useCallback(
+    async (action: JobMenuAction, schedule: TaskSchedule) => {
+      if (action === 'run') return void actions.run(schedule);
+      if (action === 'edit') return openEditor(schedule);
+      if (action === 'duplicate') return void actions.duplicate(schedule);
+      if (action === 'copy-cron') return void actions.copyCron(schedule);
+      if (action === 'toggle') return void actions.toggle(schedule);
+
+      const confirmed = await dialog.confirm({
+        title: `Delete “${schedule.name}”?`,
+        message: 'The job stops running. Its run history stays in History.',
+        confirmLabel: 'Delete',
+        danger: true,
+      });
+      if (confirmed) await actions.remove(schedule);
+    },
+    [actions, dialog, openEditor],
+  );
+
+  // The search box only exists on the History tab, so `/` switches tab first and focuses on the
+  // render that follows — a focus call in the same tick would find no element.
+  useEffect(() => {
+    if (tab === 'history' && wantsSearchFocus.current) {
+      wantsSearchFocus.current = false;
+      searchRef.current?.focus();
+    }
+  }, [tab]);
+
+  useJobHotkeys({
+    onFocusSearch: () => {
+      wantsSearchFocus.current = true;
+      setTab('history');
+    },
+    onNewJob: () => openEditor(null),
+    // Topmost first: while the editor is open it owns Escape — that overlay is not the panel's.
+    onEscape: () => {
+      if (drawerKind === 'job') return;
+      if (selectedRunId) selectRun(null);
+    },
+  });
 
   return (
     <div className="mx-auto max-w-[1600px] px-7 pb-12 pt-6">
-      <PageHeader
-        title="Jobs"
-        subtitle="When agents wake up and what they do. Cron, event triggers, and on-demand runs."
-        actions={
-          <button
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            onClick={() => openDrawer('job')}
-          >
-            <Plus />
-            New job
-          </button>
-        }
-      />
+      {dialog.dialog}
 
-      <div className="mb-5 flex gap-0.5 border-b border-[var(--border-c)]">
-        <button
-          className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)]${tab === 'scheduled' ? ' border-[var(--accent)] text-[var(--text-0)]' : ' border-transparent text-[var(--text-2)]'}`}
-          onClick={() => setTab('scheduled')}
-        >
-          Scheduled{' '}
-          <span className="rounded-lg bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
-            {taskSchedules.length}
-          </span>
-        </button>
-        <button
-          className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)]${tab === 'event' ? ' border-[var(--accent)] text-[var(--text-0)]' : ' border-transparent text-[var(--text-2)]'}`}
-          onClick={() => setTab('event')}
-        >
-          Event-driven
-        </button>
-        <button
-          className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)]${tab === 'manual' ? ' border-[var(--accent)] text-[var(--text-0)]' : ' border-transparent text-[var(--text-2)]'}`}
-          onClick={() => setTab('manual')}
-        >
-          Manual
-        </button>
-        <button
-          className={`-mb-px flex cursor-pointer items-center gap-[7px] whitespace-nowrap border-0 border-b-2 bg-transparent px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:text-[var(--text-0)]${tab === 'history' ? ' border-[var(--accent)] text-[var(--text-0)]' : ' border-transparent text-[var(--text-2)]'}`}
-          onClick={() => setTab('history')}
-        >
-          History
-        </button>
-      </div>
+      <JobsHeader counts={counts} />
+      <JobsKpiRow kpis={kpis} />
 
-      {tab === 'history' ? (
+      {isLoading ? (
+        <LoadingState />
+      ) : isError ? (
+        <ErrorState title="Could not load jobs" message="The taskSchedules collection did not respond." />
+      ) : tab === 'history' ? (
+        <JobsHistoryTab runs={runs} jobs={schedules} now={now} searchRef={searchRef} onOpenRun={selectRun} />
+      ) : (
         <>
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors mb-3 px-2.5 py-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {STATUSES.map((status) => (
-                <button
-                  key={status}
-                  className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold capitalize text-[var(--text-0)] transition-colors ${statusFilter === status ? 'border-[var(--border-c)] bg-[var(--bg-3)]' : 'border-transparent bg-transparent hover:bg-[var(--bg-3)]'}`}
-                  onClick={() => setStatusFilter(status)}
-                >
-                  {status}
-                </button>
-              ))}
-              <Select
-                className="ml-auto text-xs"
-                value={workflowFilter}
-                onChange={(e) => setWorkflowFilter(e.target.value)}
-                title="Filter by workflow"
-              >
-                <option value="all">All workflows</option>
-                {workflowOptions.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-            <div className="flex flex-col">
-              {filteredRuns.map((run) => (
-                <div
-                  className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]"
-                  key={run.id}
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-3)] text-[var(--text-1)] [&>svg]:h-4 [&>svg]:w-4">
-                    <Clock size={14} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                      {run.workflowName}{' '}
-                      <span
-                        className={`inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold ${run.status === 'failed' ? 'border-[rgba(239,68,68,0.2)] bg-[rgba(239,68,68,0.12)] text-[var(--red)]' : run.status === 'completed' ? 'border-[rgba(16,185,129,0.2)] bg-[rgba(16,185,129,0.12)] text-[var(--green)]' : 'border-[rgba(245,158,11,0.2)] bg-[rgba(245,158,11,0.12)] text-[var(--amber)]'}`}
-                      >
-                        {run.status}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                      Triggered by {run.trigger}
-                      {run.error ? ` · ${run.error}` : ''}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-xs text-[var(--text-2)]">
-                    {new Date(run.startedAt).toLocaleString()}
-                  </div>
-                </div>
-              ))}
-              {filteredRuns.length === 0 && (
-                <EmptyState title="No matching runs." subtitle="Adjust the filters or run a workflow to see history." />
-              )}
+          {tab === 'schedule' ? <JobsUpcomingTimeline lanes={lanes} now={now} /> : null}
+
+          <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <JobsScheduleList
+              jobs={jobs}
+              workflows={workflows}
+              agents={agents}
+              runs={runs}
+              now={now}
+              onAction={(action, schedule) => void onCardAction(action, schedule)}
+              emptyTitle={EMPTY[tab].title}
+              emptySubtitle={EMPTY[tab].subtitle}
+            />
+
+            <div className="flex flex-col gap-3.5">
+              {tab === 'schedule' ? <JobsRunHeatmap heatmap={heatmap} /> : null}
+              <JobsReliability rows={reliability} />
             </div>
           </div>
         </>
-      ) : (
-        <div className="mb-3.5 grid gap-3.5 xl:grid-cols-[2fr_1fr]">
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                Upcoming runs / next 24h
-              </div>
-            </div>
-            <div className="flex flex-col">
-              {scheduledTasks.map((task) => {
-                const workflow = workflows.find((entry) => entry.id === task.workflowId);
-                const agent = agents.find((entry) => entry.id === task.agentId);
-                return (
-                  <div
-                    className="flex items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 transition-colors last:border-b-0 hover:bg-[var(--bg-2)]"
-                    key={task.id}
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgba(124,92,255,0.15)] text-[var(--accent)] [&>svg]:h-4 [&>svg]:w-4">
-                      <Clock size={14} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 text-[13.5px] font-semibold">
-                        {task.name}{' '}
-                        <span className="inline-flex items-center gap-[5px] rounded-xl border px-2 py-0.5 text-[11px] font-semibold border-[var(--border-c)] bg-[var(--bg-3)] text-[var(--text-1)]">
-                          {agent?.name ?? 'system'}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
-                        <code className="rounded-[3px] bg-[var(--bg-3)] px-1.5 py-px font-mono text-[11px] text-[var(--text-1)]">
-                          {task.cron}
-                        </code>{' '}
-                        / workflow: {workflow?.name ?? 'none'} / last: {task.lastStatus ?? 'none'}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-xs text-[var(--text-2)]">
-                      {task.nextRunAt ? relativeTime(task.nextRunAt) : 'not scheduled'}
-                    </div>
-                    <button
-                      className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                      title="Run now"
-                      onClick={() => runJob(task.id)}
-                    >
-                      <Play size={14} />
-                    </button>
-                    <button
-                      className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                      onClick={() => openDrawer('job', task.id)}
-                    >
-                      <MoreHorizontal size={14} />
-                    </button>
-                  </div>
-                );
-              })}
-              {scheduledTasks.length === 0 && (
-                <EmptyState title="No scheduled tasks." subtitle="Create a task to schedule work." />
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
-            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-semibold [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:text-[var(--text-2)]">
-                Run heatmap / this week
-              </div>
-            </div>
-            <div className="p-4">
-              <div className="flex flex-col gap-1.5">
-                {DAYS.map((day, i) => (
-                  <div key={day} className="flex items-center gap-2">
-                    <span className="w-[26px] text-[11px] text-[var(--text-2)]">{day}</span>
-                    <div className="grid flex-1 grid-cols-[repeat(24,1fr)] gap-0.5">
-                      {(heatmap[i] ?? []).map((cls, h) => (
-                        <div
-                          key={h}
-                          className={`h-3.5 rounded-[2px] ${cls === 'l1' ? 'bg-[rgba(124,92,255,0.3)]' : cls === 'l2' ? 'bg-[rgba(124,92,255,0.55)]' : cls === 'l3' ? 'bg-[rgba(124,92,255,0.85)]' : 'bg-[var(--bg-3)]'}`}
-                          title={`${day} ${h}:00`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
       )}
+
+      {selectedRun ? (
+        <JobRunDrawer
+          run={selectedRun}
+          onClose={() => selectRun(null)}
+          onRetry={(jobId) => {
+            const schedule = schedules.find((entry) => entry.id === jobId);
+            if (schedule) void actions.run(schedule);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
