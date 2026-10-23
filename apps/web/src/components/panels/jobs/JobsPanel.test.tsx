@@ -12,6 +12,7 @@ import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { JobsPanel } from './JobsPanel';
+import { JOB_TRIGGER_LABELS } from './jobCatalog';
 
 installMemoryStorage();
 
@@ -270,6 +271,28 @@ describe('JobsPanel', () => {
     // due-filter could never fire the job it had just created.
     expect(creates[0]).toMatchObject({ name: 'Nightly', workflowId: 'w1', agentId: '', trigger: 'schedule' });
     expect(creates[0]?.cron).toBe('0 9 * * *');
+  });
+
+  it('offers the Event trigger, and only the events a source emits', async () => {
+    renderPanel();
+    await ready();
+
+    fireEvent.click(screen.getByRole('button', { name: /New job/ }));
+    await screen.findByLabelText('Job name');
+
+    // A trigger is offered only while something emits it. `IMPLEMENTED_JOB_EVENTS` is the subset of
+    // the catalogue with a source behind it, so this flips the moment a watcher ships — and the
+    // picker cannot offer a trigger that can never fire.
+    fireEvent.click(screen.getByRole('button', { name: JOB_TRIGGER_LABELS.event }));
+
+    const picker = await screen.findByLabelText('Event');
+    const options = Array.from(picker.querySelectorAll('option')).map((option) => option.textContent);
+
+    expect(options).toContain('A workflow run fails');
+    expect(options).toContain('A generation produces an output');
+    // `email.needs_reply` has no source, and the only thing that could be one is a model call per
+    // email — a decision rather than a watcher. See docs/jobs.md.
+    expect(options).not.toContain('A new email needs a reply');
   });
 
   it('has no accessibility violations', async () => {

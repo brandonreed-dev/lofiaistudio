@@ -52,6 +52,7 @@ const {
   finishAgentRun,
   isRunActive,
   measureAgentRun,
+  onAgentRunFinished,
   startAgentRun,
   sweepOrphanedRuns,
   updateAgentRunProgress,
@@ -342,5 +343,56 @@ describe('sweepOrphanedRuns', () => {
     expect(sweepOrphanedRuns()).toBe(0);
     expect(mocks.runs.map((run) => run.status)).toEqual(['running', 'running']);
     cancelAgentRun(live.run.id);
+  });
+});
+
+describe('onAgentRunFinished', () => {
+  it('reports a closed run to every listener', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    onAgentRunFinished(first);
+    onAgentRunFinished(second);
+
+    const { run } = startAgentRun({ agentId: 'a1', label: 'x', trigger: 'chat', modelId: 'm' });
+    finishAgentRun(run.id, { status: 'failed', error: 'boom' });
+
+    // The seam a source hangs off: the run row is the record of truth, and this is how the Jobs
+    // panel's `agent.run.failed` learns about it without the recorder knowing what a job event is.
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ id: run.id, status: 'failed', error: 'boom' }));
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops reporting once unsubscribed', () => {
+    const listener = vi.fn();
+    onAgentRunFinished(listener)();
+
+    const { run } = startAgentRun({ agentId: 'a1', label: 'x', trigger: 'chat', modelId: 'm' });
+    finishAgentRun(run.id, { status: 'completed' });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the run when a listener throws', () => {
+    onAgentRunFinished(() => {
+      throw new Error('listener exploded');
+    });
+
+    const { run } = startAgentRun({ agentId: 'a1', label: 'x', trigger: 'chat', modelId: 'm' });
+    const finished = finishAgentRun(run.id, { status: 'completed' });
+
+    // A listener is a convenience, not part of closing a run out.
+    expect(finished?.status).toBe('completed');
+    expect(mocks.activity).toHaveLength(1);
+  });
+
+  it('reports a cancelled run too, which is not a failure', () => {
+    const listener = vi.fn();
+    onAgentRunFinished(listener);
+
+    const { run } = startAgentRun({ agentId: 'a1', label: 'x', trigger: 'chat', modelId: 'm' });
+    cancelAgentRun(run.id);
+
+    // The source decides what to make of it — the Jobs panel emits only for `failed`.
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ id: run.id, status: 'cancelled' }));
   });
 });

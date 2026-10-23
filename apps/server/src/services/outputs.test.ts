@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
-import { persistOutputBytes, persistOutputs, STUDIO_OUTPUT_URL_PREFIX, type OutputKind } from './outputs.js';
+import {
+  onOutputCreated,
+  persistOutputBytes,
+  persistOutputs,
+  STUDIO_OUTPUT_URL_PREFIX,
+  type OutputKind,
+} from './outputs.js';
 
 /**
  * The archiver writes into `LOFIAISTUDIO_CONFIG_DIR/outputs/<kind>/...`, so each test
@@ -179,5 +185,90 @@ describe('persistOutputBytes', () => {
 
     expect(url).toBe(`${STUDIO_OUTPUT_URL_PREFIX}/audio/20260102-030405/audio.wav`);
     expect([...readFileSync(join(root, 'outputs', 'audio', '20260102-030405', 'audio.wav'))]).toEqual([7]);
+  });
+});
+
+/**
+ * The seam the Jobs panel's `output.created` hangs off.
+ *
+ * The properties that matter: one announcement per *generation* rather than per file (a batch of
+ * four images is one thing happening, and four events would fan a listening job out four times), and
+ * nothing announced when nothing was written — an asset that failed to download created no output.
+ */
+describe('onOutputCreated', () => {
+  const unsubscribes: Array<() => void> = [];
+
+  afterEach(() => {
+    for (const off of unsubscribes.splice(0)) off();
+  });
+
+  /** Registers a listener for one test, and unsubscribes it afterwards. */
+  function listen() {
+    const listener = vi.fn();
+    unsubscribes.push(onOutputCreated(listener));
+    return listener;
+  }
+
+  const failingResponse = () => vi.fn(async () => new Response('nope', { status: 500 }));
+
+  it('announces a generation once, with every file it wrote', async () => {
+    const listener = listen();
+
+    const persisted = await persistOutputs('images', [assetUrl('a.png'), assetUrl('b.png')], {
+      fetchImpl: okResponse() as never,
+      now: new Date(2026, 0, 2, 3, 4, 5),
+    });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    const announced = listener.mock.calls[0]![0] as { kind: string; files: string[] };
+    expect(announced.kind).toBe('images');
+    expect(announced.files).toEqual(persisted);
+    expect(announced.files).toHaveLength(2);
+  });
+
+  it('announces nothing when an asset could not be archived', async () => {
+    const listener = listen();
+
+    const persisted = await persistOutputs('images', [assetUrl('a.png')], { fetchImpl: failingResponse() as never });
+
+    // Best-effort archival keeps the original URL, but nothing was created — so there is no output.
+    expect(persisted).toEqual([assetUrl('a.png')]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('announces nothing when there was nothing to do', async () => {
+    const listener = listen();
+
+    expect(await persistOutputs('images', [], { fetchImpl: okResponse() as never })).toEqual([]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('announces the bytes path too, which is how the local runtimes write', () => {
+    const listener = listen();
+
+    const url = persistOutputBytes('audio', new Uint8Array([7]), { filename: 'speech' });
+
+    expect(listener).toHaveBeenCalledWith({ kind: 'audio', files: [url] });
+  });
+
+  it('does not fail a generation that already succeeded because a listener threw', () => {
+    unsubscribes.push(
+      onOutputCreated(() => {
+        throw new Error('listener exploded');
+      }),
+    );
+
+    // The file is on disk by the time a listener runs; a listener is a convenience, not part of the
+    // archive.
+    expect(() => persistOutputBytes('audio', new Uint8Array([1]))).not.toThrow();
+  });
+
+  it('stops announcing once unsubscribed', async () => {
+    const listener = vi.fn();
+    onOutputCreated(listener)();
+
+    await persistOutputs('images', [assetUrl('a.png')], { fetchImpl: okResponse() as never });
+
+    expect(listener).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,9 @@ import { Router } from 'express';
 import type { Task } from '@lofiaistudio/shared';
 import { TASK_PRIORITIES, TASK_STATUSES } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
+import { agentRepository } from '../../services/repositories/index.js';
+import { emitJobEvent } from '../../services/jobs/jobEvents.js';
+import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
 
 /**
  * Kanban board cards.
@@ -88,7 +91,38 @@ export function createTasksRouter(): Router {
   const router = Router();
   const { createCrudRoutes } = createApiRouteHelpers(router);
 
-  createCrudRoutes<Task>('/', 'tasks', validateTask);
+  createCrudRoutes<Task>('/', 'tasks', validateTask, (change) => {
+    /**
+     * "A Board task is assigned to an agent."
+     *
+     * A *transition*, not a state. A card re-saved with the same assignee must not fire it again —
+     * dragging a card to another column is an update like any other — so the hook compares the
+     * stored row with the one it replaced, which is the only reason `onAfterWrite` carries
+     * `previous`.
+     */
+    if (change.action === 'deleted') return;
+    const assignedTo = change.entity.assigneeId;
+    if (!assignedTo || assignedTo === change.previous?.assigneeId) return;
+
+    // An assignee is a person or an agent, and only the agent case is this event: a job that runs
+    // "when a card is assigned to me" is a job an agent can act on.
+    const agent = agentRepository.list().find((entry) => entry.id === assignedTo);
+    if (!agent) return;
+
+    void emitJobEvent({
+      type: 'task.assigned',
+      payload: {
+        taskId: change.entity.id,
+        taskName: change.entity.name,
+        assigneeId: assignedTo,
+        agentName: agent.name,
+        status: change.entity.status,
+        priority: change.entity.priority,
+        ...(change.previous?.assigneeId ? { previousAssigneeId: change.previous.assigneeId } : {}),
+      },
+      origin: currentEventOrigin(),
+    });
+  });
 
   return router;
 }

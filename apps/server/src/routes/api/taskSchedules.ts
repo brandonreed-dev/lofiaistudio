@@ -4,8 +4,8 @@ import { isJobEventType, isTaskScheduleTrigger, scheduleTrigger, TASK_SCHEDULE_T
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { createApiRouteHelpers } from './context.js';
 import { parseCron } from '../../scheduler/cronParser.js';
-import { agentRepository, taskScheduleRepository, workflowRepository } from '../../services/repositories/index.js';
-import { runAgentTask } from '../../services/agents/agentTaskRunner.js';
+import { taskScheduleRepository } from '../../services/repositories/index.js';
+import { runSchedule, ScheduleRunError } from '../../services/jobs/runSchedule.js';
 
 /**
  * Scheduled-task (job) CRUD + one-off execution.
@@ -28,7 +28,7 @@ export interface TaskSchedulesRouterDeps {
 
 export function createTaskSchedulesRouter(deps: TaskSchedulesRouterDeps): Router {
   const router = Router();
-  const { respond, fail, now, createCrudRoutes } = createApiRouteHelpers(router);
+  const { respond, fail, createCrudRoutes } = createApiRouteHelpers(router);
   const { adapterRegistry, runWorkflow } = deps;
 
   /**
@@ -77,47 +77,23 @@ export function createTaskSchedulesRouter(deps: TaskSchedulesRouterDeps): Router
     }
   });
 
-  // Run a task's underlying workflow now
+  /**
+   * Run a task now.
+   *
+   * The work itself is `runSchedule`, which the cron tick and the job-event dispatcher also call —
+   * this route is the HTTP surface for it, not a second implementation. It used to hold the only
+   * copy, which meant the tick reached it by POSTing to the server's own address.
+   */
   router.post('/:id/run', async (req, res) => {
     try {
       const task = taskScheduleRepository.list().find((entry) => entry.id === req.params.id);
       if (!task) return fail(res, `Task not found: ${req.params.id}`, 404);
 
-      /**
-       * A schedule runs its agent when it names one.
-       *
-       * `TaskSchedule.agentId` used to be stored and never consulted — the field
-       * was editable in the drawer and the scheduler ignored it — so an "agent on a
-       * schedule" was a setting with no effect. Running the agent here (and in the
-       * cron tick) is what makes the Agents panel's "On a schedule" trigger real.
-       */
-      const agent = task.agentId ? agentRepository.list().find((entry) => entry.id === task.agentId) : undefined;
-      if (agent) {
-        const result = await runAgentTask(
-          { adapterRegistry },
-          { agent, prompt: task.name, trigger: 'schedule', scheduleId: task.id },
-        );
-        taskScheduleRepository.update(task.id, {
-          lastRunAt: result.run.completedAt ?? result.run.startedAt,
-          lastStatus: result.run.status === 'completed' ? 'completed' : 'failed',
-          updatedAt: now(),
-        });
-        return respond(res, result, 201);
-      }
-
-      if (!task.workflowId) {
-        return fail(res, `Task ${task.id} has neither an agentId nor a workflowId`, 400);
-      }
-      const workflow = workflowRepository.list().find((entry) => entry.id === task.workflowId);
-      if (!workflow) return fail(res, `Workflow not found for task: ${task.workflowId}`, 404);
-      const run = await runWorkflow(workflow, 'task', { taskId: task.id, ...(req.body?.input ?? {}) });
-      taskScheduleRepository.update(task.id, {
-        lastRunAt: run.completedAt ?? run.startedAt,
-        lastStatus: run.status,
-        updatedAt: now(),
-      });
-      respond(res, run, 201);
+      const result = await runSchedule({ adapterRegistry, runWorkflow }, task, req.body?.input);
+      respond(res, result, 201);
     } catch (error) {
+      // A job that cannot be run says so with its own status; anything else is a 500.
+      if (error instanceof ScheduleRunError) return fail(res, error.message, error.status);
       fail(res, error);
     }
   });

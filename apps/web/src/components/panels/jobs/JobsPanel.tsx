@@ -53,7 +53,7 @@ const EMPTY: Record<Exclude<JobsTab, 'history'>, { title: string; subtitle: stri
   },
   event: {
     title: 'No event-driven jobs.',
-    subtitle: 'Nothing in the Studio emits a job event yet, so the Event trigger is not offered in the editor.',
+    subtitle: 'An event-driven job waits for something to happen — a failed run, a runtime going offline, a webhook.',
   },
   manual: {
     title: 'No on-demand jobs.',

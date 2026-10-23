@@ -5,6 +5,8 @@ import { createApiRouteHelpers } from './context.js';
 import { webhookRepository, workflowRepository } from '../../services/repositories/index.js';
 import { createLogger } from '../../services/logger.js';
 import { webhookRateLimit } from '../../services/rateLimit.js';
+import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
+import type { EmitJobEvent } from '../../services/jobs/jobEvents.js';
 
 const log = createLogger('webhooks');
 
@@ -21,12 +23,23 @@ export interface WebhooksRouterDeps {
     trigger: WorkflowRun['trigger'],
     input?: Record<string, unknown>,
   ) => Promise<WorkflowRun>;
+  /** Hand a job event over. Absent for a caller that does not wire job events. */
+  emit?: EmitJobEvent;
 }
 
 export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
   const router = Router();
   const { respond, fail, now, addActivity, createCrudRoutes } = createApiRouteHelpers(router);
   const { runWorkflow } = deps;
+
+  /** Same containment as the workflow runner's: a source must not fail because of a job event. */
+  const emitEvent: EmitJobEvent = async (event) => {
+    try {
+      return (await deps.emit?.(event)) ?? [];
+    } catch {
+      return [];
+    }
+  };
 
   createCrudRoutes<Webhook>('/', 'webhooks');
 
@@ -60,6 +73,22 @@ export function createWebhooksRouter(deps: WebhooksRouterDeps): Router {
         trigger: 'task',
         entityType: 'webhook',
         entityId: webhook.id,
+      });
+
+      // A job listening for "a webhook is received" runs from here.
+      //
+      // The token is deliberately not in the payload: it is the caller's credential, and a payload is
+      // stored as the run's `input` and rendered in the panel.
+      void emitEvent({
+        type: 'webhook.received',
+        payload: {
+          webhookId: webhook.id,
+          webhookName: webhook.name,
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          body: req.body,
+        },
+        origin: currentEventOrigin(),
       });
 
       respond(res, { accepted: true, workflowName: workflow.name });

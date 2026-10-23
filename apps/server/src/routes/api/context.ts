@@ -26,6 +26,9 @@ import type { TtsAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { ResolvedModel } from './modelResolver.js';
 import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { activityRepository, collectionRepository } from '../../services/repositories/index.js';
+import { createLogger } from '../../services/logger.js';
+
+const log = createLogger('api');
 
 export type CrudEntity =
   | Agent
@@ -146,11 +149,48 @@ export function createApiRouteHelpers(router: Router) {
    */
   type CrudValidator<T> = (body: Record<string, unknown>, existing?: T) => string | undefined;
 
+  /**
+   * What a write hook is told: which write happened, the record as stored, and the record as it was.
+   *
+   * `previous` is absent on a create and present on an update, which is what lets a hook react to a
+   * *change* rather than to a state — "a task was assigned" is a transition, and a hook that cannot
+   * see the before-value would fire again on every re-save.
+   */
+  type CrudWrite<T> = {
+    action: 'created' | 'updated' | 'deleted';
+    entity: T;
+    previous?: T;
+  };
+
+  type CrudWriteHook<T> = (change: CrudWrite<T>) => void;
+
   const createCrudRoutes = <T extends CrudEntity>(
     path: string,
     collection: CrudCollection,
     validate?: CrudValidator<T>,
+    /**
+     * React to a write, after it is stored.
+     *
+     * The one seam that can see *before and after*, which is what a transition needs and what an
+     * `addActivity`-style call cannot provide. The Board's `task.assigned` is the first user.
+     */
+    onAfterWrite?: CrudWriteHook<T>,
   ) => {
+    /**
+     * Tell the write hook, if there is one.
+     *
+     * Guarded, because a hook is a *reaction* to a write: the row is stored by the time it runs, so a
+     * hook that throws must not turn a successful save into a 500.
+     */
+    const notifyWrite = (change: CrudWrite<T>) => {
+      if (!onAfterWrite) return;
+      try {
+        onAfterWrite(change);
+      } catch (error) {
+        log.warn(`A ${collection} write hook threw: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+
     // Normalize the `:id` suffix so root-mounted routers (path '/') don't
     // produce a double slash (`//:id`), which Express never matches.
     const idPath = path.endsWith('/') ? `${path}:id` : `${path}/:id`;
@@ -188,6 +228,7 @@ export function createApiRouteHelpers(router: Router) {
         entityType: collection,
         entityId: entity.id,
       });
+      notifyWrite({ action: 'created', entity });
       respond(res, entity, 201);
     });
 
@@ -213,10 +254,19 @@ export function createApiRouteHelpers(router: Router) {
         entityType: collection,
         entityId: updated.id,
       });
+      // `previous` is the row as it was, which is the only way a hook can tell a change from a state.
+      notifyWrite({
+        action: 'updated',
+        entity: updated,
+        ...(existing ? { previous: existing } : {}),
+      });
       respond(res, updated);
     });
 
     router.delete(idPath, (req: Request, res: Response) => {
+      // Read before removing, because `remove` answers with a boolean and a delete hook is far more
+      // useful with the row it removed than with `true`.
+      const removed = repository.list().find((entry) => entry.id === req.params.id);
       const deleted = repository.remove(req.params.id!);
       if (!deleted) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({
@@ -227,6 +277,10 @@ export function createApiRouteHelpers(router: Router) {
         status: 'warning',
         entityType: collection,
         ...defined('entityId', req.params.id),
+      });
+      notifyWrite({
+        action: 'deleted',
+        entity: removed ?? ({ id: req.params.id } as T),
       });
       respond(res, true);
     });

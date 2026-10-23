@@ -1,4 +1,5 @@
 import type { ApiRouterContext } from './context.js';
+import { emitJobEvent } from '../../services/jobs/jobEvents.js';
 import { createRuntimesRouter } from './runtimes.js';
 import { createModelsRouter } from './models.js';
 import { createProvidersRouter } from './providers.js';
@@ -76,7 +77,7 @@ export function registerApiRoutes(
   router.use('/calendarEvents', createCalendarRouter());
   router.use('/projects', createProjectsRouter());
   router.use('/integrations', createIntegrationsRouter());
-  router.use('/webhooks', createWebhooksRouter({ runWorkflow }));
+  router.use('/webhooks', createWebhooksRouter({ runWorkflow, emit: emitJobEvent }));
 
   // ── Read-only / observability ────────────────────────────────────────
   router.use('/activity', createActivityRouter());

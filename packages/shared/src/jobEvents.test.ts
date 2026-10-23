@@ -25,11 +25,27 @@ describe('JOB_EVENTS', () => {
     expect(JOB_EVENT_TYPES).toEqual(JOB_EVENTS.map((event) => event.id));
   });
 
-  it('offers only what a source emits — and nothing emits one yet', () => {
+  it('offers only what a source emits', () => {
     expect(IMPLEMENTED_JOB_EVENTS).toEqual(JOB_EVENTS.filter((event) => event.implemented));
-    // The dispatcher and its sources flip these flags in the same change that wires them,
-    // so an empty picker is the honest state until then.
-    expect(IMPLEMENTED_JOB_EVENTS).toEqual([]);
+    // Flipping a flag is a claim that something emits the event, so each one lands in the same change
+    // as its source — a flag without a source ships a trigger that can never fire.
+    expect(IMPLEMENTED_JOB_EVENTS.map((event) => event.id)).toEqual([
+      'workflow.run.failed',
+      'workflow.run.completed',
+      'agent.run.failed',
+      'runtime.offline',
+      'runtime.online',
+      'webhook.received',
+      'output.created',
+      'task.assigned',
+      'calendar.event.starting',
+    ]);
+  });
+
+  it('leaves the one event with no source behind it unoffered', () => {
+    // `email.needs_reply` needs a decision, not a watcher: nothing tags an incoming message today,
+    // and the only thing that could is a model call per email. See docs/jobs.md.
+    expect(JOB_EVENTS.filter((event) => !event.implemented).map((event) => event.id)).toEqual(['email.needs_reply']);
   });
 });
 

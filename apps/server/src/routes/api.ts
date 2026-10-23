@@ -4,6 +4,8 @@ import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
 import { registerApiRoutes } from './api/registerApiRoutes.js';
 import { createWorkflowServices } from './api/workflowRunner.js';
+import { createJobEventDispatcher } from '../services/jobs/jobEventDispatcher.js';
+import { emitJobEvent, installJobEvents } from '../services/jobs/jobEvents.js';
 import { createStorageRouter } from './api/storage.js';
 import { createChatRouter, createFolderRouter } from './api/chat.js';
 import { createCloudProvidersRouter } from './api/cloudProviders.js';
@@ -54,9 +56,20 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
     {
       now: helpers.now,
       addActivity: helpers.addActivity,
+      emit: emitJobEvent,
     },
     cloudAdapterRegistry,
   );
+
+  /**
+   * Install the job-event dispatcher.
+   *
+   * It runs jobs through the *same* `runWorkflow` every other surface uses, so a job started by an
+   * event writes its run row, its activity row and its usage exactly like a manual one. `emitJobEvent`
+   * is late-bound — it reads the installed dispatcher when called, not when this line runs — which is
+   * what lets the workflow runner emit from inside a run the dispatcher itself started.
+   */
+  installJobEvents(createJobEventDispatcher({ adapterRegistry, runWorkflow: workflowServices.runWorkflow }));
 
   registerApiRoutes({
     router,

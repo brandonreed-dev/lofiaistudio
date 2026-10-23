@@ -21,6 +21,8 @@ import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
+import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
+import type { EmitJobEvent } from '../../services/jobs/jobEvents.js';
 import {
   appSettingsRepository,
   skillRepository,
@@ -34,6 +36,11 @@ type WorkflowRunnerHelpers = {
   addActivity: (
     event: Omit<ActivityEvent, 'id' | 'createdAt'> & Partial<Pick<ActivityEvent, 'id' | 'createdAt'>>,
   ) => ActivityEvent;
+  /**
+   * Hand a job event over. Absent for a caller that does not wire job events (a unit test), in which
+   * case the emits below are no-ops.
+   */
+  emit?: EmitJobEvent;
 };
 
 export function createWorkflowServices(
@@ -42,6 +49,21 @@ export function createWorkflowServices(
   cloudAdapterRegistry: CloudAdapterRegistry,
 ) {
   const { now, addActivity } = helpers;
+
+  /**
+   * The emit seam for this runner.
+   *
+   * Wrapped rather than called directly, because both call sites sit where a throw is expensive: the
+   * completion emit is inside the `try`, so an exception there would mark a **completed** run as
+   * failed. `emitJobEvent` already never rejects; this also contains a throwing test double.
+   */
+  const emitEvent: EmitJobEvent = async (event) => {
+    try {
+      return (await helpers.emit?.(event)) ?? [];
+    } catch {
+      return [];
+    }
+  };
 
   function buildContextMap(
     nodeId: string,
@@ -521,6 +543,13 @@ export function createWorkflowServices(
         entityType: 'workflow',
         entityId: workflow.id,
       });
+      // A job listening for "a workflow run finishes" runs from here. `void`, because starting a job
+      // is not part of this run's outcome — the row is already written, and the emit cannot throw.
+      void emitEvent({
+        type: 'workflow.run.completed',
+        payload: { runId: run.id, workflowId: workflow.id, workflowName: workflow.name, trigger },
+        origin: currentEventOrigin(),
+      });
       return (
         completed ?? {
           ...run,
@@ -552,6 +581,20 @@ export function createWorkflowServices(
         error: failureMessage,
         entityType: 'workflow',
         entityId: workflow.id,
+      });
+      // The event this whole subsystem exists for: "when a workflow run fails, run this". The run row
+      // is already `failed` above, so a dispatched job reads the real outcome rather than a `running`
+      // one. `currentEventOrigin()` is what lets the ledger refuse to fire the job that caused it.
+      void emitEvent({
+        type: 'workflow.run.failed',
+        payload: {
+          runId: run.id,
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          trigger,
+          error: failureMessage,
+        },
+        origin: currentEventOrigin(),
       });
       return failed ?? { ...run, status: 'failed', completedAt: now(), error: String(error) };
     }

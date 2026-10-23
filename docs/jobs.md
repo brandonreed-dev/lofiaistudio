@@ -87,6 +87,111 @@ was to advance a timer and watch `fetch`.
 A `nextRunAt` that cannot be parsed fails **closed**: `NaN <= now` is false, so a malformed
 timestamp does not fire every tick.
 
+## The event trigger: the dispatcher and its guards
+
+`trigger: 'event'` is wired. `services/jobs/jobEventDispatcher.ts` fires every enabled job whose
+`event` matches, and the run it starts is an ordinary run — the same `runSchedule`, the same `task`
+trigger, the same rows — with the event's `payload` merged into its `input`, so a downstream node
+reads what happened rather than being told to guess.
+
+A source hands an event over with `emitJobEvent({ type, payload })`, which is **late-bound** (it reads
+the installed dispatcher when called) and **never rejects**. Both matter: an emit site sits inside a
+workflow run's `try`, inside an HTTP handler, inside a run recorder's listener, and none of them
+should fail — or mark a completed run failed — because the Jobs panel could not start a job.
+
+| Event | Emitted by | Payload |
+| --- | --- | --- |
+| `workflow.run.failed` | `workflowRunner`, after the run row is `failed` | `runId`, `workflowId`, `workflowName`, `trigger`, `error` |
+| `workflow.run.completed` | the same place, after the run row is `completed` | `runId`, `workflowId`, `workflowName`, `trigger` |
+| `agent.run.failed` | `agentRunRecorder`'s `onAgentRunFinished` listener | `runId`, `agentId`, `agentName`, `label`, `error`, `scheduleId?` |
+| `runtime.offline` / `runtime.online` | `runtimeWatchdog`, on a **change** of `connected` | `runtime`, `endpoint`, `modelCount` |
+| `webhook.received` | `POST /api/webhooks/trigger/:token` | `webhookId`, `webhookName`, `workflowId`, `workflowName`, `body` |
+| `output.created` | `outputs.ts`, once per generation | `kind`, `files`, `count` |
+| `task.assigned` | `createCrudRoutes`' write hook, from the Board's routes | `taskId`, `taskName`, `assigneeId`, `agentName`, `status`, `priority`, `previousAssigneeId?` |
+| `calendar.event.starting` | `calendarWatchdog`, ten minutes before the start | `eventId`, `name`, `date`, `startMinutes`, `endMinutes`, `calendarId`, `minutesUntilStart` |
+
+The webhook payload deliberately omits the **token**: it is the caller's credential, and a payload is
+stored as the run's `input` and rendered in the panel.
+
+Three of those sources needed a seam rather than an `emit` argument, and each seam is the *choke
+point* for what it reports:
+
+- **`onOutputCreated`** in `services/outputs.ts`. Every generation — ComfyUI, Unsloth, and anything
+  added later — funnels through `persistOutputs`/`persistOutputBytes` to become a Studio URL, so one
+  hook covers all nine adapter call sites. It fires once per **generation**, not per file: a batch of
+  four images is one thing happening, and four events would fan a listening job out four times. An
+  asset whose download failed created no output, so it is not announced.
+- **`onAgentRunFinished`** in `services/agents/agentRunRecorder.ts`, the same shape for the same
+  reason.
+- **`onAfterWrite`** on `createCrudRoutes` (see below), which is the only one of the three that has to
+  see *before* as well as *after*.
+
+`installJobEvents` wires the first two — they are modules of functions with no deps object to inject
+into, and `outputs.ts` is deliberately general enough that a job concern should not appear in its
+signature. Everything else takes an `emit` in a deps object it already had.
+
+### The guards, and why they are not optional
+
+`workflow.run.failed` is **caused by the work a job does**. A job that runs a workflow when a
+workflow fails fires itself the moment its own workflow fails. Wiring it without
+`services/jobs/eventLedger.ts` is a fork bomb, which is why the ledger landed before any source.
+
+Three guards, covering three shapes:
+
+| Guard | Stops | Rule |
+| --- | --- | --- |
+| origin tag | the precise case | a job is never fired by an event **its own run caused** |
+| depth cap | A→B→A→B | a cause chain longer than 3 links is refused |
+| cooldown | a *breadth* storm | one job waits 30 s between dispatched runs |
+
+The origin travels in an `AsyncLocalStorage`, because the thing that causes an event is a **run** — an
+async call chain with no other thread to hang context on. The dispatcher wraps each run in
+`withEventOrigin`, the emit sites read `currentEventOrigin()`, and that is how the dispatcher learns
+which job is responsible. A run started by the tick, by *Run now* or by an HTTP call has no origin: it
+is the root of its own chain.
+
+The cooldown is the guard the depth cap cannot replace. Depth bounds a *chain*; one event matching
+fifty jobs, each emitting an event matching fifty more, is a storm, and only a per-job rate limit
+contains it. A burst inside the window is **dropped, not queued** — a queue would need its own bound,
+and a job that reacts to failures firing three times in a second is not more useful than firing once.
+Manual runs never consult the ledger: pressing *Run* is a person, not a storm.
+
+The watchdog is **edge-triggered** for the same reason. `GET /api/runtimes` reports a runtime's health
+as a *level* — "Ollama is offline" is true every time it is asked — so a job wired straight to a poll
+would run every thirty seconds for the whole of an outage. The watchdog remembers the last answer per
+runtime and emits only on a change, and it treats the first sighting as a **baseline**: starting the
+server with a runtime down is not "the runtime went offline".
+
+The **calendar** watchdog is edge-triggered for the same reason, with one extra rule: its announced key
+is `id@date@startMinutes`, so **moving an event announces it again** — a rescheduled appointment is a
+new appointment, and a "leave now" job should hear about it — while merely renaming one does not. An
+event that started while the server was down is not announced late: "starts in ten minutes" would be a
+lie, and the job would run for a meeting already over. The boundary at the exact start is inclusive, so
+an event landing precisely on the tick is not skipped silently.
+
+### `onAfterWrite`: the only seam that sees before *and* after
+
+`createCrudRoutes` gained a fourth parameter: a hook told `{ action, entity, previous }` after a write is
+stored. `task.assigned` is its first user, and it is the reason the hook exists — *assigned* is a
+**transition**, not a state. Re-saving a card, or dragging it to another column, is an `updated` write
+like any other, and an emit that could not see `previous` would fire a job every time someone moved a
+card.
+
+Two rules the hook keeps:
+
+- **A hook cannot fail a write.** The row is stored by the time it runs, so a throwing hook is logged and
+  swallowed rather than turning a successful save into a 500.
+- **A hook is told the row, not `true`.** `remove` answers with a boolean, so the delete handler reads the
+  row *before* removing it — a delete hook handed `entity: true` would be useless.
+
+`task.assigned` fires when the assignee **changes to an id that resolves as an agent**. Assigning to a
+person is not this event: the point of it is a job an agent can act on. Creating a card that is already
+assigned to an agent *is* an assignment, and fires.
+
+`apps/server/src/services/jobs/jobEventWiring.test.ts` proves the whole chain against real modules: a
+run fails, the runner emits, the dispatcher starts a job, the job's own failing target is refused, and
+the run count settles at two instead of climbing.
+
 ## Two run collections, merged
 
 A schedule names a workflow **or** an agent, and the two record their runs in different places:
@@ -237,11 +342,14 @@ list its run appeared in.
 
 ## Not implemented (deliberate)
 
-- **Event triggers, until a source emits one.** `IMPLEMENTED_JOB_EVENTS` is empty, so the editor
-  does not offer the Event trigger and the rule holds: a control that cannot act is not rendered.
-  The catalogue (`packages/shared/src/jobEvents.ts`) names all ten events with an `implemented` flag
-  that is true only while something emits it, and the scheduler already refuses to fire a non-cron
-  trigger — so the field cannot become a setting with no effect.
+- **`email.needs_reply` has no source, and needs a decision rather than a watcher.** Nothing tags an
+  incoming message today: the classification is `EmailAIService.classifyMessage`, which is a **model
+  call per email**, and it is run on demand from the Inbox panel. A watcher that classified every
+  synced message would spend the user's compute in the background without being asked, which is a
+  product decision and not one to smuggle into an event flag. The rule the panel displays
+  (`smartViewForMessage` in `apps/web/src/components/panels/inbox/inboxHelpers.ts` — high urgency, or an
+  `action` tag) should move to `packages/shared` *first*, so the picker, the panel and the eventual
+  source cannot disagree; the flag flips in the same change as the source, as every other one did.
 - **Skill targets.** `TaskSchedule` has no `skillId`, and the run route runs a workflow or an agent.
   The kind picker offers two, not the mock's three.
 - **Tags, project, retries, timeout, notify, catch-up and overlap.** No such fields. Each would be a
@@ -264,6 +372,16 @@ list its run appeared in.
 | The event catalogue, and that a flag is only true with a source | `packages/shared/src/jobEvents.test.ts` |
 | The tick's due rule: trigger, cron, target, fail-closed timestamp | `apps/server/src/scheduler/dueSchedules.test.ts` |
 | The route validator (cron, trigger, event) and the run endpoint | `apps/server/src/routes/api/taskSchedules.test.ts` |
+| The three guards, and that the origin survives an `await` | `apps/server/src/services/jobs/eventLedger.test.ts` |
+| Matching, the cooldown, the self-trigger refusal, the run's origin context | `apps/server/src/services/jobs/jobEventDispatcher.test.ts` |
+| Edge-triggering: a baseline, one emit per change, none while steady | `apps/server/src/services/jobs/runtimeWatchdog.test.ts` |
+| The calendar's window, its inclusive boundary and its reschedule key | `apps/server/src/services/jobs/calendarWatchdog.test.ts` |
+| The whole chain against real modules — including the loop that must not happen | `apps/server/src/services/jobs/jobEventWiring.test.ts` |
+| The run recorder's listener seam, and that a throwing listener is contained | `apps/server/src/services/agents/agentRunRecorder.test.ts` |
+| `output.created`: one announcement per generation, none for a failed archive | `apps/server/src/services/outputs.test.ts` |
+| `onAfterWrite`: create/update/delete, `previous`, and a throwing hook | `apps/server/src/routes/api/context.test.ts` |
+| `task.assigned`: the transition rule, agents only, nothing on delete | `apps/server/src/routes/api/tasks.test.ts` |
+| `webhook.received`, and that the token stays out of the payload | `apps/server/src/routes/api/webhooks.test.ts` |
 | Kinds, run merging, filters, KPIs, heatmap, reliability, timeline, tabs | `.../jobs/jobHelpers.test.ts` |
 | Status/kind/tab tables, rate tone, window constants | `.../jobs/jobCatalog.test.ts` |
 | Draft ↔ record, cron composition and round-trip, dirty, problems | `.../jobs/jobEditorHelpers.test.ts` |
@@ -273,6 +391,7 @@ list its run appeared in.
 ```sh
 npm test -w @lofiaistudio/shared -- src/cron.test.ts src/jobTriggers.test.ts src/jobEvents.test.ts
 npm test -w @lofiaistudio/server -- src/scheduler src/routes/api/taskSchedules.test.ts
+npm test -w @lofiaistudio/server -- src/services/jobs
 npm test -w @lofiaistudio/web -- src/components/panels/jobs
 npm test -w @lofiaistudio/web -- src/components/layout/QuickDrawer.test.tsx
 ```

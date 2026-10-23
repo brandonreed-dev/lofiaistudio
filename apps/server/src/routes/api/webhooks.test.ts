@@ -28,6 +28,8 @@ let root: string;
 
 /** Resolves by default; a test can make it reject to exercise the fire-and-forget path. */
 const runWorkflow = vi.fn(async () => ({ id: 'run-1', status: 'completed' }));
+/** The job-event seam: the trigger endpoint emits `webhook.received`. */
+const emit = vi.fn(async () => [] as string[]);
 
 beforeAll(async () => {
   // Point the DB at a throwaway config dir *before* importing (the db module
@@ -39,7 +41,7 @@ beforeAll(async () => {
 
   app = express();
   app.use(express.json());
-  app.use('/api/webhooks', createWebhooksRouter({ runWorkflow: runWorkflow as never }));
+  app.use('/api/webhooks', createWebhooksRouter({ runWorkflow: runWorkflow as never, emit }));
 });
 
 afterAll(async () => {
@@ -67,6 +69,35 @@ describe('POST /api/webhooks/trigger/:token', () => {
   beforeEach(() => {
     runWorkflow.mockClear();
     runWorkflow.mockResolvedValue({ id: 'run-1', status: 'completed' } as never);
+    emit.mockClear();
+  });
+
+  it('emits a job event naming the webhook and the workflow', async () => {
+    seedWebhook({ id: 'evt', token: 'tok-evt', name: 'Deploy hook' });
+
+    await apiRequest(app).post('/api/webhooks/trigger/tok-evt').send({ topic: 'release' }).expect(200);
+
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'webhook.received',
+        payload: expect.objectContaining({
+          webhookId: 'evt',
+          webhookName: 'Deploy hook',
+          workflowId: 'w1',
+          body: { topic: 'release' },
+        }),
+      }),
+    );
+  });
+
+  it('keeps the webhook token out of the event payload', async () => {
+    seedWebhook({ id: 'secret', token: 'super-secret-token' });
+
+    await apiRequest(app).post('/api/webhooks/trigger/super-secret-token').send({}).expect(200);
+
+    // A payload is stored as the run's `input` and rendered in the panel; the token is the caller's
+    // credential, and a webhook that leaked it into a job's history would be a poor trade.
+    expect(JSON.stringify(emit.mock.calls)).not.toContain('super-secret-token');
   });
 
   it('404s a token that matches no webhook', async () => {

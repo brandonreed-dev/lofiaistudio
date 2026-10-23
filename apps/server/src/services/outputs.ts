@@ -8,6 +8,41 @@ import { createLogger } from './logger.js';
 const log = createLogger('outputs');
 
 /**
+ * Called once per generation, with every file that generation wrote.
+ *
+ * The seam a *source* hangs off, so this module keeps knowing nothing about job events: the Jobs
+ * panel's `output.created` is one listener. It is also why the emit is here rather than at the nine
+ * adapter call sites — this file is the single place a generation's bytes become a Studio URL, so
+ * one hook covers ComfyUI, Unsloth and anything added later.
+ *
+ * Per *generation*, not per file: a batch of four images is one thing happening, and four events
+ * would fan a listening job out four times.
+ */
+export type OutputCreatedListener = (output: { kind: OutputKind; files: string[] }) => void;
+
+const outputListeners = new Set<OutputCreatedListener>();
+
+/** Subscribe to completed generations. The returned function unsubscribes. */
+export function onOutputCreated(listener: OutputCreatedListener): () => void {
+  outputListeners.add(listener);
+  return () => {
+    outputListeners.delete(listener);
+  };
+}
+
+/** Tell the listeners. One that throws must not fail a generation that already succeeded. */
+function announceOutputs(kind: OutputKind, files: string[]): void {
+  if (files.length === 0) return;
+  for (const listener of outputListeners) {
+    try {
+      listener({ kind, files });
+    } catch (error) {
+      log.warn(`An output listener threw for ${kind}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+/**
  * The one archiver for everything a generation produces.
  *
  * External runtimes hand back bytes or temp URLs that are not durable — ComfyUI serves
@@ -154,6 +189,8 @@ export async function persistOutputs(
   let created = false;
 
   const persisted: string[] = [];
+  /** Only the files actually written — an asset that failed to download created nothing. */
+  const archived: string[] = [];
   for (const [index, url] of urls.entries()) {
     try {
       const response = await fetchImpl(url);
@@ -167,12 +204,16 @@ export async function persistOutputs(
         created = true;
       }
       writeFileSync(join(targetDir, filename), buffer);
-      persisted.push(outputUrl(kind, folder, filename));
+      const studioUrl = outputUrl(kind, folder, filename);
+      persisted.push(studioUrl);
+      archived.push(studioUrl);
     } catch (error) {
       log.warn({ err: error }, `Failed to archive ${kind} output ${url}:`);
       persisted.push(url);
     }
   }
+
+  announceOutputs(kind, archived);
   return persisted;
 }
 
@@ -210,5 +251,7 @@ export function persistOutputBytes(
   mkdirSync(targetDir, { recursive: true });
   writeFileSync(join(targetDir, name), bytes);
 
-  return outputUrl(kind, folder, name);
+  const url = outputUrl(kind, folder, name);
+  announceOutputs(kind, [url]);
+  return url;
 }

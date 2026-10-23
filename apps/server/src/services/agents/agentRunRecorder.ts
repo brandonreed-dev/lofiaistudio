@@ -169,6 +169,7 @@ export function finishAgentRun(
   controllers.delete(id);
   stampAgent(existing.agentId, completedAt, outcome.status);
   recordActivity(updated ?? existing);
+  notifyRunFinished(updated ?? existing);
   return updated;
 }
 
@@ -203,6 +204,40 @@ function recordActivity(run: AgentRun): void {
     });
   } catch (error) {
     log.warn(`Could not log agent run ${run.id}: ${errorMessage(error)}`);
+  }
+}
+
+/**
+ * Called with every run this process closes — completed, failed or cancelled.
+ *
+ * The seam a *source* hangs off, so this module keeps knowing nothing about job events: the Jobs
+ * panel's `agent.run.failed` is one listener, and a second feature can be another. It is the same
+ * discipline as `recordActivity` below — the run row is the record of truth, and everything
+ * downstream of it is a subscriber.
+ */
+export type AgentRunListener = (run: AgentRun) => void;
+
+const runListeners = new Set<AgentRunListener>();
+
+/** Subscribe to finished runs. The returned function unsubscribes. */
+export function onAgentRunFinished(listener: AgentRunListener): () => void {
+  runListeners.add(listener);
+  return () => {
+    runListeners.delete(listener);
+  };
+}
+
+/**
+ * Tell the listeners. One that throws must not fail the run it is reporting on, so each is called
+ * inside its own guard — a listener is a convenience, not part of closing a run out.
+ */
+function notifyRunFinished(run: AgentRun): void {
+  for (const listener of runListeners) {
+    try {
+      listener(run);
+    } catch (error) {
+      log.warn(`An agent run listener threw for ${run.id}: ${errorMessage(error)}`);
+    }
   }
 }
 

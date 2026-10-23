@@ -1546,3 +1546,101 @@ Both were found by the new tests rather than in use, and both are pinned now:
   `{dialog.dialog}` like every other owner. (`AgentLightbox` has the same latent gap —
   its own discard guard is unreachable — which is worth its own fix.)
 
+
+## Worked example: the Jobs panel
+
+`docs/jobs.md` is the reference for what the panel *does*; this is the account of the redesign
+itself — the two passes, and what the pattern cost and caught.
+
+It is the first panel that needed **two**. The first restructured the panel to the mock and was
+shippable alone; the second built the subsystem the mock's Event trigger needed before that trigger
+could be offered at all. The split was not tidiness. The mock shows an event-driven job as a
+first-class kind, and shipping the kind without a dispatcher behind it would have produced exactly
+the "setting with no effect" failure `docs/agents.md` documents for `TaskSchedule.agentId`.
+
+### What the first pass found
+
+Five bugs, four of them in code the panel already had:
+
+- **A drawer-created job could never fire.** The editor wrote a job with no `workflowId` and no
+  `agentId` — it stored the *name* of the target — so `POST /:id/run` answered 400 and the tick
+  skipped the row. The one field that decides whether a job can run at all was the one the form did
+  not send.
+- **`runJob` toasted "undefined undefined"** for an agent job and never invalidated `agentRuns`. The
+  endpoint answers with two shapes and the client assumed the first.
+- **Three of four tabs rendered the same view**, so `Event-driven` and `On demand` were decoration.
+- **The list and its badge disagreed**: the badge counted `taskSchedules`, the list filtered by
+  something else.
+- **The heatmap read only `workflowRuns`**, so an agent-backed job contributed nothing to it.
+
+The fix for the first is this pattern's "one rule, three readers": `scheduleTrigger()` in
+`packages/shared` normalises an absent *or* unrecognised trigger to `'schedule'`, and the tick, the
+validator and the panel's tabs all read it. A row that matches no tab cannot vanish from the panel
+because two readers disagreed.
+
+### What the second pass had to build first
+
+`workflow.run.failed` is caused by the work a job does. A job that runs a workflow when a workflow
+fails fires itself the moment its own workflow fails — so the loop guard is not hardening added after
+the feature, it is the precondition for it. `eventLedger` landed first, with its three guards and its
+own tests, and only then did any source emit.
+
+The origin travels in an `AsyncLocalStorage` because a **run** is the unit that causes an event, and a
+run is an async call chain with no other thread to hang context on. That is the one place this pattern
+needed a mechanism rather than a convention, and it is tested for the properties that matter: the
+origin is still visible after an `await`, and two concurrent runs do not see each other's.
+
+### The seams, and where each one belongs
+
+Four sources needed a hook, and *where* the hook went was the whole design decision:
+
+| Seam | Why there |
+| --- | --- |
+| `emit` in a deps object | The caller already had one: the workflow runner's helpers, the webhook router. |
+| `onOutputCreated` in `services/outputs.ts` | The choke point. Every generation funnels through two functions to become a Studio URL, so one hook covers nine adapter call sites — and the archiver stays unaware that a Jobs panel exists. |
+| `onAgentRunFinished` in `agentRunRecorder` | A module of functions with no deps object to inject into. The seam reports *the row was closed*; the listener decides what that means. |
+| `onAfterWrite` on `createCrudRoutes` | The only one that must see **before and after**, because the event it carries is a transition. |
+
+The rule this implies: **hang a hook on the choke point, not on the call sites.** Nine adapters call
+`persistOutputs`; none of them changed, and a tenth added tomorrow will not either. The same reasoning
+put `runSchedule` in one place, so the tick, the route and the dispatcher cannot drift apart.
+
+And a hook must never be able to fail the thing it reports on. `onAfterWrite` runs after the row is
+stored, `onOutputCreated` after the file is on disk, `onAgentRunFinished` after the run row is closed —
+in each case the work has already succeeded, so a throwing listener is logged and swallowed rather than
+turning a successful write into a 500. All three have a test that throws from the listener and asserts
+the operation still succeeded.
+
+
+
+### Verification pass: the Jobs redesign
+
+Checked against the mock element by element. It matches, with these deliberate deviations:
+
+- **"Saved ≈ $X" is gone.** Local inference records no cost, so the figure had no source
+  (`docs/dashboard.md` makes the same call).
+- **The mock's `.seg` pill strip is the shared `SubTab`**, and the hand-rolled `⋯` popover is a Radix
+  dropdown — the same substitutions the Board and Activity passes made.
+- **Reliability is per job, not per workflow**, and the window is stated on the card: a rate without a
+  window is a number nobody can act on.
+- **The upcoming timeline is computed from the expression**, not read from the stored `nextRunAt`.
+  The stored value is a convenience the tick rewrites, and a row whose convenience is stale still
+  shows the right next run.
+- **The editor offers two kinds, not the mock's three.** `TaskSchedule` has no `skillId`, and the run
+  route runs a workflow or an agent.
+- **The Event trigger is rendered only when `IMPLEMENTED_JOB_EVENTS` is non-empty**, so the picker can
+  never offer a trigger with no source — while a job that *already* carries one stays editable if its
+  flag is later withdrawn, because a trigger the draft carries is not silently rewritten.
+- **No retry, timeout, notify, catch-up or overlap controls.** `TaskSchedule` has none of those
+  fields, and each would be a switch that writes nothing.
+
+### Bugs found on the way (the Jobs pass)
+
+- **`runJob` sent the wrong body and read the wrong field.** It assumed a `WorkflowRun` for every job,
+  so an agent job's reply toasted as "undefined undefined" and `agentRuns` was never invalidated —
+  the run it had just produced did not appear in the list it was listed in.
+- **`agentId` was stored and never consulted.** A job naming an agent was a setting with no effect
+  until `runSchedule` began running the agent, which is what makes the Agents panel's "On a schedule"
+  trigger real.
+- **An agent job's run was recorded as `'schedule'` even from *Run now*.** The extracted
+  `runSchedule` passes the job's own trigger, so a manual run records a manual run.

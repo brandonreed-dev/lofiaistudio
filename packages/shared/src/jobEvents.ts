@@ -45,15 +45,15 @@ export interface JobEventDef {
  * "when this finishes, do that" is the same emit site as "when this fails".
  */
 export const JOB_EVENTS: readonly JobEventDef[] = [
-  { id: 'workflow.run.failed', label: 'A workflow run fails', implemented: false },
-  { id: 'workflow.run.completed', label: 'A workflow run finishes', implemented: false },
-  { id: 'agent.run.failed', label: 'An agent run fails', implemented: false },
-  { id: 'runtime.offline', label: 'A runtime goes offline', implemented: false },
-  { id: 'runtime.online', label: 'A runtime comes back online', implemented: false },
-  { id: 'webhook.received', label: 'A webhook is received', implemented: false },
-  { id: 'output.created', label: 'A generation produces an output', implemented: false },
-  { id: 'task.assigned', label: 'A Board task is assigned to an agent', implemented: false },
-  { id: 'calendar.event.starting', label: 'A calendar event starts in 10 minutes', implemented: false },
+  { id: 'workflow.run.failed', label: 'A workflow run fails', implemented: true },
+  { id: 'workflow.run.completed', label: 'A workflow run finishes', implemented: true },
+  { id: 'agent.run.failed', label: 'An agent run fails', implemented: true },
+  { id: 'runtime.offline', label: 'A runtime goes offline', implemented: true },
+  { id: 'runtime.online', label: 'A runtime comes back online', implemented: true },
+  { id: 'webhook.received', label: 'A webhook is received', implemented: true },
+  { id: 'output.created', label: 'A generation produces an output', implemented: true },
+  { id: 'task.assigned', label: 'A Board task is assigned to an agent', implemented: true },
+  { id: 'calendar.event.starting', label: 'A calendar event starts in 10 minutes', implemented: true },
   { id: 'email.needs_reply', label: 'A new email needs a reply', implemented: false },
 ];
 

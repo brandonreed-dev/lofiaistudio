@@ -3,6 +3,10 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createApiRouter } from './routes/api.js';
 import { createAdapterRegistry } from './adapters/index.js';
+import { createRuntimeWatchdog } from './services/jobs/runtimeWatchdog.js';
+import { createCalendarWatchdog } from './services/jobs/calendarWatchdog.js';
+import { emitJobEvent } from './services/jobs/jobEvents.js';
+import { calendarEventRepository } from './services/repositories/index.js';
 import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
@@ -90,6 +94,30 @@ export function createApp() {
 
   // API routes
   app.use('/api', createApiRouter(adapterRegistry));
+
+  /**
+   * The runtime watchdog: emits `runtime.offline` / `runtime.online` when a runtime's status
+   * *changes*, which is what a job listening for it needs. Started after the API router, because the
+   * dispatcher it emits into is installed there.
+   *
+   * Its interval is unref'd, so it is never the reason the process stays alive, and the first tick is
+   * a baseline rather than a transition — a server started with a runtime down does not report that
+   * the runtime "went offline".
+   */
+  createRuntimeWatchdog({
+    getStatuses: () => adapterRegistry.getStatuses(),
+    emit: emitJobEvent,
+  }).start();
+
+  /**
+   * The calendar watchdog: emits `calendar.event.starting` **once**, ten minutes before an event
+   * begins. Started beside the runtime watchdog for the same reason — it is a source, and a source
+   * needs the dispatcher the API router installs.
+   */
+  createCalendarWatchdog({
+    listEvents: () => calendarEventRepository.list(),
+    emit: emitJobEvent,
+  }).start();
 
   // Health check
   app.get('/health', (req, res) => {

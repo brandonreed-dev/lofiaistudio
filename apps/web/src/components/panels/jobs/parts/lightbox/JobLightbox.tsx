@@ -27,8 +27,11 @@ import { JobScheduleBuilder } from './JobScheduleBuilder';
  * **Two things it deliberately does not offer**, because nothing would read them:
  *  - A retry / timeout / catch-up section. `TaskSchedule` has no such fields, and a switch that
  *    writes nothing is the "setting with no effect" `docs/agents.md` documents for `agentId`.
- *  - The Event trigger while no source emits one. `IMPLEMENTED_JOB_EVENTS` is empty until the
- *    dispatcher and its sources ship, and a trigger that can never fire is not rendered.
+ *  - The Event trigger while no source emits one. `IMPLEMENTED_JOB_EVENTS` is the subset of
+ *    `JOB_EVENTS` that a source actually emits, so the picker cannot offer a trigger that can never
+ *    fire — and a flag is flipped in the same change as its source. Six events have one today; the
+ *    four watchers still to come (`output.created`, `task.assigned`, `calendar.event.starting`,
+ *    `email.needs_reply`) are not offered until they do.
  */
 export function JobLightbox({
   schedule,

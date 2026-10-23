@@ -2,11 +2,22 @@ import express from 'express';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
 import type { Task } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
+
+/**
+ * The job-event seam, spied rather than installed.
+ *
+ * `emitJobEvent` is a no-op with no dispatcher, so the *rules* — which writes count as an assignment
+ * — are what this file pins. That an event actually reaches a job is proven end to end in
+ * `services/jobs/jobEventWiring.test.ts`.
+ */
+const emitJobEvent = vi.hoisted(() => vi.fn(async () => [] as string[]));
+
+vi.mock('../../services/jobs/jobEvents.js', () => ({ emitJobEvent }));
 
 /**
  * Tests for the Kanban board's card routes.
@@ -134,6 +145,7 @@ describe('PUT /api/tasks/:id', () => {
     // …but a patch that would leave an unrenderable status is refused, and the stored
     // row keeps the value it had.
     await apiRequest(app).put(`/api/tasks/${task.id}`).send({ status: 'blocked' }).expect(400);
+
     const after = repos.taskRepository.list().find((row) => row.id === task.id);
     expect(after?.status).toBe('review');
   });
@@ -149,5 +161,95 @@ describe('DELETE /api/tasks/:id', () => {
 
     await apiRequest(app).delete(`/api/tasks/${task.id}`).expect(200);
     await apiRequest(app).delete(`/api/tasks/${task.id}`).expect(404);
+  });
+});
+
+describe('the task.assigned job event', () => {
+  beforeAll(() => {
+    // The event is "assigned to an **agent**", so the assignee has to resolve as one.
+    repos.agentRepository.add({ id: 'agent-1', name: 'JAYNE' } as never);
+  });
+
+  beforeEach(() => {
+    emitJobEvent.mockClear();
+  });
+
+  it('emits when a card is assigned to an agent', async () => {
+    const task = await createTask({ name: 'Render the hero shot', status: 'todo', priority: 'high', order: 0 });
+
+    await apiRequest(app).put(`/api/tasks/${task.id}`).send({ assigneeId: 'agent-1' }).expect(200);
+
+    expect(emitJobEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'task.assigned',
+        payload: expect.objectContaining({
+          taskId: task.id,
+          taskName: 'Render the hero shot',
+          assigneeId: 'agent-1',
+          agentName: 'JAYNE',
+          priority: 'high',
+        }),
+      }),
+    );
+  });
+
+  it('does not emit when the assignee is unchanged', async () => {
+    const task = await createTask({
+      name: 'Re-saved',
+      status: 'todo',
+      priority: 'low',
+      order: 0,
+      assigneeId: 'agent-1',
+    });
+    // Creating a card that is already assigned *is* an assignment, so the count starts at one; what
+    // must not happen is a second one.
+    const afterCreate = emitJobEvent.mock.calls.length;
+    expect(afterCreate).toBe(1);
+
+    // Dragging a card to another column is an update like any other, and it is not an assignment —
+    // which is the whole reason the hook is told what the row was before the write.
+    await apiRequest(app).put(`/api/tasks/${task.id}`).send({ status: 'review' }).expect(200);
+
+    expect(emitJobEvent).toHaveBeenCalledTimes(afterCreate);
+  });
+
+  it('does not emit when the assignee is a person', async () => {
+    const task = await createTask({ name: 'For a human', status: 'todo', priority: 'low', order: 0 });
+
+    await apiRequest(app).put(`/api/tasks/${task.id}`).send({ assigneeId: 'user-1' }).expect(200);
+
+    expect(emitJobEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not emit on delete, however the card was assigned', async () => {
+    const task = await createTask({
+      name: 'Doomed',
+      status: 'todo',
+      priority: 'low',
+      order: 0,
+      assigneeId: 'agent-1',
+    });
+    const afterCreate = emitJobEvent.mock.calls.length;
+
+    await apiRequest(app).delete(`/api/tasks/${task.id}`).expect(200);
+
+    // Deleting a card is not assigning it, whatever it was assigned to when it went.
+    expect(emitJobEvent).toHaveBeenCalledTimes(afterCreate);
+  });
+
+  it('names the previous assignee when one is replaced', async () => {
+    const task = await createTask({
+      name: 'Reassigned',
+      status: 'todo',
+      priority: 'low',
+      order: 0,
+      assigneeId: 'user-1',
+    });
+
+    await apiRequest(app).put(`/api/tasks/${task.id}`).send({ assigneeId: 'agent-1' }).expect(200);
+
+    expect(emitJobEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ previousAssigneeId: 'user-1' }) }),
+    );
   });
 });
