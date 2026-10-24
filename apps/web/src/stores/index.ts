@@ -7,6 +7,8 @@ export { VIEW_LABELS } from '@/routes/viewTypes';
 
 export { useModelStore, repoFilesKey } from './modelStore';
 export { useModelsStore } from './modelsStore';
+export { useStorageStore } from './storageStore';
+export type { FileFilter, StorageSort, StorageViewMode } from './storageStore';
 
 export { useChatStore } from './chatStore';
 

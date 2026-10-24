@@ -1872,3 +1872,110 @@ with these deliberate deviations (each also in `docs/servers.md`):
   test's list) grew — which is what that test is for.
 
 
+
+## Worked example: the Storage panel
+
+The Storage panel was redesigned from
+`docs/lofi_ai_studio_storage_vectors_redesign.html` into the directory-first layout, and it is
+the first redesign whose mock's *second half* had no data at all. `docs/storage.md` holds the
+domain detail; this is the pattern applied, and the two bugs it turned up on the way.
+
+```
+panels/storage/
+  StoragePanel.tsx            # thin root: header, figures, tabs, crumbs, filter bar,
+                              #   listing + detail rail, bulk bar, hotkeys, dialog.dialog
+  types.ts                    # StoragePanelTab, StorageKpi, FolderStats,
+                              #   StorageEntryCapabilities, StorageEntryHandlers
+  storageCatalog.ts           # pure tables: category pills, sort options,
+                              #   source→service, handoff targets, KPI tones
+  storageHelpers.ts           # pure: filter, sort, stats, breadcrumbs, media URL,
+                              #   capabilities, labels and coverage captions
+  hooks/
+    useStorageDirectory.ts    # the listing read + navigation
+    useStorageFileView.ts     # the listing as drawn (filtered, sorted, selections resolved)
+    useStorageActions.ts      # ONE write surface: delete, upload, download, copy, handoffs
+    useStorageKpis.ts         # sources + totals + runtimes + disk → the four figures
+    useStorageHotkeys.ts      # `/` search · Esc
+  parts/
+    StorageHeader · StorageKpiRow · StorageSourceTabs · StorageBreadcrumbs
+    StorageFilterBar · StorageBulkBar
+    browser/  StorageGrid · StorageList · StorageMenu
+    detail/   StorageDetailRail
+    shared/   StorageBadges
+```
+
+Five decisions worth remembering:
+
+- **The listing is a query, and `(source, path)` is its key.** The panel used to keep `files`,
+  `isLoadingFiles` and `filesError` in its store and call `loadDirectory()` again after every
+  delete. A keyed read makes switching source or folder a new key, going back instant, and a
+  write a matter of invalidating a prefix — which is what removed three fields and the manual
+  reload. The store keeps the *view* state, and the *source list* (see below).
+- **The source list deliberately stayed in the store.** Four other panels'
+  Save-to-Storage hooks read `sources`, `activeSourceId`, `isLoadingSources` and call
+  `loadSources()`; that is a cross-panel contract, and the honest move was to keep it and
+  document the cost (two requests for the same list) rather than restructure four panels inside
+  a Storage redesign.
+- **One derivation draws the listing.** `useStorageFileView` returns the filtered, sorted rows
+  *and* the two selections resolved against them, so the pills' counts, the rows, the toolbar
+  and the empty state cannot disagree — and a deleted file cannot leave the rail showing a
+  copy that no longer exists.
+- **The server decides the media URL.** Each entry carries `mediaUrl` only when the server can
+  actually serve it (the mount is registered under the same `exists` check), so the panel
+  never points an `<img>` at a guess — the `CodeFileEntry` contract, for the same reason. The
+  panel's own `getFileUrl` helper, which built the URL client-side, is gone.
+- **`useStorageActions` returns the dialog element.** `useAppDialog`'s state is
+  component-local, so the component that awaits `confirm()` must also render the dialog — the
+  exact gap the Integrations pass found, and the reason the actions object carries it rather
+  than the root calling `useAppDialog` separately.
+
+### Verification pass: the Storage redesign
+
+Checked against the mock element by element. It matches — the header, the four figures, the
+source tabs, the breadcrumbs, the pills, the grid/list toggle, the ⋯ menu, the detail
+inspector and the upload affordance — with these deliberate deviations:
+
+- **No vector half.** The mock's fourth source tab, its per-file "Vector Indexing" tab, its
+  "Vectorized" badge, its "Generate Embeddings Now" and its four vendor databases are absent,
+  because no adapter can produce an embedding and there is no vector store. A tab that writes
+  nothing is the failure `docs/agents.md` documents for `TaskSchedule.agentId`.
+  `docs/storage.md` lists what the subsystem would need, in the order it should land.
+- **"Code & Tensors" is two pills.** `text` is source code the panel can show you; `other` is
+  a binary blob (`.safetensors`, `.bin`) it can only hand you. The mock's single pill conflated
+  them, and `other` had no pill at all before this pass.
+- **The per-tab counts are real totals** (`GET /api/storage/stats`), not the mock's count of a
+  fixture array the client never had. A source whose directory is missing reads `0` and says
+  "not written yet".
+- **"Storage usage 48.2 GB / 250 GB" is the host drive**, labelled as the whole drive rather
+  than as this source's footprint, and `—` when the platform cannot answer.
+- **"Connected runtimes 3" is a real derivation** — connected ÷ total over the services that
+  write these sources — with the offline one named, and `—` before the list arrives.
+- **The bulk toolbar is kept** (the mock has none), and so are the three cross-panel handoffs
+  and the 3D/JSON/text previews.
+- **The detail inspector is a rail, not the mock's lightbox**, and its sections are stacked
+  rather than tabbed: at ~340 px, tabs would hide the metadata behind a click for no gain. The
+  mock's third tab does not exist, so there is no tab to render.
+- **No theme button** — the shell owns theming.
+- **No folder creation**, although `POST /mkdir/:sourceId` exists: the mock asks for no
+  affordance.
+
+### Bugs found on the way (the Storage pass)
+
+Both are about a directory being resolved twice, and both would have shipped silently:
+
+- **The panel browsed one root while the mount served another.** `routes/api/storage.ts`
+  resolved Studio's outputs from `LOFIAISTUDIO_CONFIG_DIR` alone, ignoring
+  `LOFIAISTUDIO_DATA_DIR`, while the static mount (and the Code workspace) use
+  `paths.outputsDir()`. With only the data dir set, the listing and every preview disagreed
+  about which files existed.
+- **An archived asset was written to one root and served from the other.**
+  `services/outputs.ts`'s `studioOutputsDir()` had the same bug, and it is the function
+  `persistOutputs`/`persistOutputBytes` write through — so every generated image, video, audio
+  clip and mesh was saved under `~/.lofiaistudio/outputs` and published as a URL on
+  `$LOFIAISTUDIO_DATA_DIR/outputs`, i.e. a 404 for every generation. It now delegates to
+  `paths.outputsDir()`, which `paths.ts` documents as the single source of truth.
+- **The hidden-directory filter was about to become a second copy.** The Storage panel's
+  totals walk needed the same "no dotfiles, no `node_modules`, no symlinks" rule the Code
+  panel's tree walk already had, so it moved to `services/directoryWalk.ts` and `code.ts`
+  imports it — one table, so a folder counted by one panel cannot be invisible in the other.
+

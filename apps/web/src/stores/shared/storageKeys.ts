@@ -76,6 +76,10 @@ export const STORAGE_KEYS = {
     /** The Models panel's layout for the Installed tab (list or grid). */
     view: 'localai-models-view',
   },
+  storage: {
+    /** The Storage panel's layout (grid or list). Filters are deliberately not persisted. */
+    view: 'localai-storage-view',
+  },
   integrations: {
     /** The Integrations panel's layout (grid or list). */
     view: 'localai-integrations-view',

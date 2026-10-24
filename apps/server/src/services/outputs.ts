@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { basename, extname, join } from 'path';
-import { homedir } from 'os';
 import { MODEL_3D_EXTENSIONS } from './outputMimeTypes.js';
 import { VIDEO_ASSET_EXTENSIONS } from './comfyOutputs.js';
 import { createLogger } from './logger.js';
+import { outputsDir } from './paths.js';
 
 const log = createLogger('outputs');
 
@@ -99,10 +99,20 @@ const OUTPUT_KINDS: Record<OutputKind, OutputKindSpec> = {
   },
 };
 
-/** Studio outputs root, honouring the config-dir override used elsewhere. */
+/**
+ * Studio outputs root.
+ *
+ * Delegates to `paths.outputsDir()` — the same resolver the static
+ * `/api/files/lofiaistudio` mount and the Code workspace use — because these two
+ * *must* agree: the URL this module returns for an archived asset is served from
+ * that mount, so a different root means every generated asset 404s.
+ *
+ * This used to resolve `LOFIAISTUDIO_CONFIG_DIR` on its own, which ignored
+ * `LOFIAISTUDIO_DATA_DIR`. With only the data dir set, outputs were written to
+ * `~/.lofiaistudio/outputs` while the mount served `$LOFIAISTUDIO_DATA_DIR/outputs`.
+ */
 export function studioOutputsDir(): string {
-  const configDir = process.env.LOFIAISTUDIO_CONFIG_DIR ?? join(homedir(), '.lofiaistudio');
-  return join(configDir, 'outputs');
+  return outputsDir();
 }
 
 /** `20260919-143012` — sortable and human readable in the Storage panel. */

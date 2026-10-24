@@ -54,3 +54,87 @@ export interface CodeTreeResponse {
   entries: CodeTreeEntry[];
   truncated: boolean;
 }
+
+// ============================================
+// Storage (the Storage panel's browsing contract)
+// ============================================
+
+/**
+ * One directory the Storage panel can browse.
+ *
+ * `exists` is the honest half: a source whose directory is missing is still
+ * listed (so the panel can say which runtime has not written anything yet)
+ * rather than silently disappearing. The static `/api/files/:sourceId` mount is
+ * registered under exactly the same condition, which is what makes a file's
+ * preview URL safe to build from this.
+ */
+export interface StorageSource {
+  id: string;
+  label: string;
+  /** Absolute path on disk. */
+  path: string;
+  exists: boolean;
+}
+
+/**
+ * One entry in a storage directory.
+ *
+ * `path` is absolute (the delete/read routes take it) and `relativePath` is
+ * `/`-separated and relative to the source root — which is what the media URL
+ * and the cross-panel handoffs are built from, so a client never has to reason
+ * about the host's path separator.
+ */
+export interface StorageFileInfo {
+  name: string;
+  /** Absolute path on disk. */
+  path: string;
+  /** Path relative to the source root, `/`-separated. */
+  relativePath: string;
+  size: number;
+  modifiedAt: string;
+  type: 'file' | 'directory';
+  extension: string;
+  mimeCategory: FileCategory;
+  /**
+   * The URL the file is served at, present **only when the server can actually
+   * serve it** — i.e. when the source directory exists, because the static
+   * `/api/files/:sourceId` mount is registered under exactly that condition.
+   *
+   * The server decides this rather than the client guessing, so a panel can render
+   * an image or a player instead of pointing one at a URL that would 404 (the same
+   * contract `CodeFileEntry` carries, for the same reason).
+   */
+  mediaUrl?: string;
+}
+
+/**
+ * Body of `GET /api/storage/list/:sourceId`.
+ *
+ * `error` is present (with an empty `files`) when the source root does not
+ * exist — a listing that returned nothing without saying why would look like an
+ * empty folder.
+ */
+export interface StorageDirectoryResponse {
+  source: string;
+  path: string;
+  files: StorageFileInfo[];
+  error?: string;
+}
+
+/**
+ * Per-source totals, from `GET /api/storage/stats`.
+ *
+ * The walk is bounded, and `truncated` says so: a directory that has collected
+ * tens of thousands of renders must not turn one request into a stall, and a
+ * total that silently stopped counting is worse than one that admits it did.
+ */
+export interface StorageSourceStats {
+  id: string;
+  label: string;
+  path: string;
+  exists: boolean;
+  files: number;
+  directories: number;
+  bytes: number;
+  truncated: boolean;
+}

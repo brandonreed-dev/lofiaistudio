@@ -15,6 +15,7 @@ import { defined } from '@lofiaistudio/shared';
 import type { CodeFileEntry, CodeTreeEntry, CodeTreeResponse } from '@lofiaistudio/shared';
 import { getFileCategory } from '../../services/outputMimeTypes.js';
 import { STUDIO_OUTPUT_URL_PREFIX } from '../../services/outputs.js';
+import { SKIPPED_DIR_NAMES } from '../../services/directoryWalk.js';
 import { fail, respond } from './context.js';
 
 /**
@@ -32,7 +33,6 @@ import { fail, respond } from './context.js';
  */
 
 const MAX_CODE_FILE_BYTES = 512 * 1024;
-const CODE_HIDDEN_DIRS = new Set(['node_modules', '.git', '.next', '.cache', 'dist', 'out', 'build']);
 
 /**
  * Caps on `GET /tree`.
@@ -123,14 +123,15 @@ export function createCodeRouter({
 
   /**
    * The entries a listing may show: no dotfiles, no build/vendor directories, and
-   * no symlinks. Symlinks are excluded because the walk recurses — following one
-   * could leave the workspace or loop for ever, and a workspace of generated
-   * outputs has no legitimate use for them.
+   * no symlinks.
+   *
+   * The rule itself lives in `services/directoryWalk.ts` so the Storage panel's
+   * per-source totals cannot count a folder this listing hides.
    */
   const visibleEntries = (dir: string): Dirent[] => {
     try {
       return readdirSync(dir, { withFileTypes: true }).filter(
-        (entry) => !entry.name.startsWith('.') && !CODE_HIDDEN_DIRS.has(entry.name) && !entry.isSymbolicLink(),
+        (entry) => !entry.name.startsWith('.') && !SKIPPED_DIR_NAMES.has(entry.name) && !entry.isSymbolicLink(),
       );
     } catch {
       // A directory that vanished (or is unreadable) contributes nothing.

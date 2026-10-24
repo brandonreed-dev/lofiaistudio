@@ -61,6 +61,42 @@ async function lofiaiSource() {
   );
 }
 
+describe('GET /api/storage/stats', () => {
+  it('counts files, directories and bytes per source', async () => {
+    seed('stats/one.txt', 'aaaa');
+    seed('stats/two.txt', 'bb');
+    seed('stats/nested/three.txt', 'c');
+
+    const res = await apiRequest(app).get('/api/storage/stats').expect(200);
+
+    const entry = (res.body.data as Array<{ id: string }>).find((source) => source.id === 'lofiaistudio') as {
+      files: number;
+      directories: number;
+      bytes: number;
+      truncated: boolean;
+      label: string;
+      exists: boolean;
+    };
+    expect(entry.exists).toBe(true);
+    expect(entry.label).toBe('LoFi AI Studio Outputs');
+    // `stats` itself plus `nested` are the two directories this suite created.
+    expect(entry.directories).toBeGreaterThanOrEqual(2);
+    expect(entry.files).toBeGreaterThanOrEqual(3);
+    expect(entry.bytes).toBeGreaterThanOrEqual(7);
+    expect(entry.truncated).toBe(false);
+  });
+
+  it('reports a missing source as zero rather than omitting it', async () => {
+    const res = await apiRequest(app).get('/api/storage/stats').expect(200);
+
+    const entries = res.body.data as Array<{ id: string; exists: boolean; files: number; directories: number }>;
+    expect(entries.map((entry) => entry.id)).toEqual(['lofiaistudio', 'comfyui', 'unsloth']);
+    for (const entry of entries.filter((source) => !source.exists)) {
+      expect(entry).toMatchObject({ files: 0, directories: 0 });
+    }
+  });
+});
+
 describe('GET /api/storage/sources', () => {
   it('lists the three known sources with labels and existence', async () => {
     const res = await apiRequest(app).get('/api/storage/sources').expect(200);
@@ -95,6 +131,24 @@ describe('GET /api/storage/list/:sourceId', () => {
 
     const names = (res.body.data.files as Array<{ name: string }>).map((file) => file.name);
     expect(names).toEqual(['aaa-dir', 'zzz-dir', 'a.txt', 'b.txt']);
+  });
+
+  it('gives each file the URL the static mount serves it at, and folders none', async () => {
+    seed('urls/picture.png');
+    seed('urls/space in name.txt');
+    seed('urls/a-dir/keep');
+
+    const res = await apiRequest(app).get('/api/storage/list/lofiaistudio?path=urls').expect(200);
+
+    const files = res.body.data.files as Array<{ name: string; mediaUrl?: string }>;
+    expect(files.find((file) => file.name === 'picture.png')?.mediaUrl).toBe(
+      '/api/files/lofiaistudio/urls/picture.png',
+    );
+    // A space is encoded per segment, so the URL resolves to the same file.
+    expect(files.find((file) => file.name === 'space in name.txt')?.mediaUrl).toBe(
+      '/api/files/lofiaistudio/urls/space%20in%20name.txt',
+    );
+    expect(files.find((file) => file.name === 'a-dir')?.mediaUrl).toBeUndefined();
   });
 
   it('classifies each entry and marks directories as other', async () => {

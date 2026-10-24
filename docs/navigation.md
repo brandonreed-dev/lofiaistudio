@@ -96,6 +96,10 @@ Two sources **poll**:
 - **Per-account unread.** The Inbox rail shows each account's count; the badge is
   the studio-wide total (`InboxSummary.totalUnread`), which is what the Dashboard
   card also reports.
+- **Storage.** There is no badge, because there is no "needs attention" count to
+  give: the panel's own source tabs carry each source's file total
+  (`GET /api/storage/stats`), which is where "how much is in there?" is actually
+  asked. See `docs/storage.md`.
 
 ## Tests
 

@@ -111,7 +111,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] api/runtimes.ts
 - [x] api/settings.ts
 - [ ] api/skills.ts
-- [ ] api/storage.ts
+- [x] api/storage.ts
 - [ ] api/tasks.ts
 - [ ] api/text.ts
 - [ ] api/users.ts
@@ -122,7 +122,7 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] api/workflows.ts
 - [ ] api/audio.test.ts
 - [ ] api/providers.test.ts
-- [ ] api/storage.test.ts
+- [x] api/storage.test.ts
 
 ### apps/server/src/scheduler
 - [ ] scheduler/cronParser.ts

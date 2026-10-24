@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Storage & Vectors</title>
+<!-- Tailwind CSS for atomic utilities & modern styling -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          acc: '#6d4aff',
+          accb: '#efeaff',
+          ok: '#12a36b',
+          okb: '#dcf5ea',
+          warn: '#d9822b',
+          warnb: '#fdeedd',
+          err: '#e5484d',
+          errb: '#fde2e3',
+        }
+      }
+    }
+  }
+</script>
+<style>
+:root {
+  --bg: #f7f7fa;
+  --panel: #ffffff;
+  --line: #e6e8f0;
+  --tx: #1b1d2a;
+  --mut: #767b94;
+  --acc: #6d4aff;
+  --accb: #efeaff;
+  --ok: #12a36b;
+  --okb: #dcf5ea;
+  --warn: #d9822b;
+  --warnb: #fdeedd;
+  --err: #e5484d;
+  --errb: #fde2e3;
+  --hov: #f2f3f8;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top,0px);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #101117;
+    --panel: #191b24;
+    --line: #272a38;
+    --tx: #ececf8;
+    --mut: #8b90ab;
+    --accb: #2a2250;
+    --okb: #12382b;
+    --warnb: #3d2a14;
+    --errb: #40191c;
+    --hov: #202330;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #101117;
+  --panel: #191b24;
+  --line: #272a38;
+  --tx: #ececf8;
+  --mut: #8b90ab;
+  --accb: #2a2250;
+  --okb: #12382b;
+  --warnb: #3d2a14;
+  --errb: #40191c;
+  --hov: #202330;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-y: auto;
+}
+
+/* Common UI Controls matching Agents Redesign */
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.sp { flex: 1; }
+.t { color: var(--mut); font-size: 12px; }
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 5px 12px;
+  font-weight: 500;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+.btn:hover { background: var(--hov); }
+.btn.on { background: var(--accb); color: var(--acc); border-color: var(--acc); }
+.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pri:hover { background: var(--acc); filter: brightness(1.1); }
+.dg { color: var(--err); }
+
+.gh { border: 0; background: none; padding: 3px 8px; border-radius: 7px; color: var(--mut); font-size: 13px; }
+.gh:hover { background: var(--hov); color: var(--tx); }
+
+.wrap { max-width: 1400px; margin: 0 auto; padding: 18px 24px 60px; }
+.hd { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.hd h1 { font-size: 23px; font-weight: 700; margin: 0; }
+
+.in { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 6px 11px; font-size: 13px; }
+.in:focus { outline: 0; border-color: var(--acc); }
+
+.seg { display: flex; background: var(--hov); padding: 3px; border-radius: 10px; }
+.seg button { border: 0; background: none; padding: 5px 14px; border-radius: 8px; color: var(--mut); font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.seg button.on { background: var(--panel); color: var(--tx); box-shadow: 0 1px 3px #0002; }
+.seg i { font-style: normal; font-size: 11px; background: var(--hov); border-radius: 99px; padding: 0 6px; margin-left: 4px; }
+
+/* Top KPI Cards */
+.top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.kp { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px; padding: 12px 14px; }
+.kp .l { font-size: 12px; color: var(--mut); font-weight: 500; }
+.kp .v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.dl { font-size: 12px; font-weight: 700; }
+.up { color: var(--ok); }
+.dn { color: var(--err); }
+
+.pb { height: 6px; background: var(--hov); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.pb i { display: block; height: 100%; background: var(--acc); transition: width .8s linear; }
+
+/* Filter Bar */
+.fb { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--mut); background: var(--panel); cursor: pointer; transition: 0.12s; }
+.pill:hover { border-color: var(--acc); color: var(--tx); }
+.pill.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+
+/* Grid View */
+.g { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.ac { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: .12s; position: relative; }
+.ac:hover { border-color: var(--acc); box-shadow: 0 6px 22px #0002; }
+
+.thumb-holder { height: 130px; border-radius: 10px; background: var(--hov); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; border: 1px solid var(--line); }
+.thumb-holder img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-holder .type-icon { font-size: 38px; opacity: 0.8; }
+
+.bd { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--hov); color: var(--mut); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.bd.ok { background: var(--okb); color: var(--ok); }
+.bd.wr { background: var(--warnb); color: var(--warn); }
+.bd.er { background: var(--errb); color: var(--err); }
+.bd.ac2 { background: var(--accb); color: var(--acc); }
+
+/* List View Table */
+.lr { display: grid; grid-template-columns: 36px minmax(0, 2.2fr) 100px 110px 140px 110px auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background 0.1s; }
+.lr:hover { background: var(--hov); }
+.lr:last-child { border-bottom: 0; }
+
+/* Context Menu */
+.mn { position: absolute; right: 10px; top: 42px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0004; padding: 4px; z-index: 20; min-width: 170px; }
+.mn button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--tx); }
+.mn button:hover { background: var(--hov); }
+
+/* Modal Drawer System */
+.mod { position: fixed; inset: 0; background: #0009; display: none; place-items: center; z-index: 40; padding: 20px; backdrop-filter: blur(4px); }
+.mod.on { display: grid; }
+.lb { width: min(1120px, 96vw); height: min(780px, 92vh); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px #0006; }
+.lh { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.lt { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.lt button { border: 0; background: none; padding: 10px 16px; color: var(--mut); border-bottom: 2px solid transparent; font-weight: 500; font-size: 13.5px; }
+.lt button.on { color: var(--tx); border-color: var(--acc); font-weight: 600; }
+
+.lbd { flex: 1; min-height: 0; display: flex; }
+.cf { flex: 1; overflow-y: auto; padding: 20px 24px; scroll-behavior: smooth; }
+.pv { width: 340px; flex: none; border-left: 1px solid var(--line); padding: 18px; overflow-y: auto; background: var(--bg); display: flex; flex-direction: column; gap: 14px; }
+.lf { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+
+.fs { margin-bottom: 24px; }
+.fs h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.fs > .t { margin-bottom: 12px; display: block; }
+
+.f { margin-bottom: 12px; }
+.f label { display: flex; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+.f label span { margin-left: auto; font-weight: 500; color: var(--mut); }
+.f input[type=text], .f select, .f textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 7px 10px; font-size: 13px; }
+.f textarea { min-height: 110px; resize: vertical; font-family: monospace; font-size: 12px; }
+.f input:focus, .f textarea:focus, .f select:focus { outline: 0; border-color: var(--acc); }
+
+.r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.ck { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; background: var(--bg); }
+.ck:hover { border-color: var(--acc); }
+.ck input { accent-color: var(--acc); margin: 0; }
+.ck b { font-size: 13px; font-weight: 600; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 9px 18px; border-radius: 99px; opacity: 0; transition: .2s; pointer-events: none; z-index: 60; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px #0004; }
+.toast.show { opacity: 1; }
+
+.bread { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: var(--panel); border: 1px solid var(--line); padding: 6px 14px; border-radius: 10px; margin-bottom: 14px; overflow-x: auto; }
+.bread a { color: var(--mut); text-decoration: none; }
+.bread a:hover { color: var(--acc); }
+.bread span.sep { color: var(--mut); opacity: 0.5; }
+
+/* Vector Database Specific Styling */
+.v-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.v-card h3 { font-size: 15px; font-weight: 700; margin: 0; display: flex; align-items: center; justify-content: space-between; }
+
+@media (max-width: 1024px) {
+  .top { grid-template-columns: 1fr 1fr; }
+  .pv { display: none; }
+  .lr { grid-template-columns: 36px 1fr auto; }
+  .lr > :nth-child(n+3):not(:last-child) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <div class="hd">
+    <div>
+      <h1>Storage &amp; Vectors</h1>
+      <div class="t">Browse generated outputs, workflow results, media files, and local vector embeddings.</div>
+    </div>
+    <span class="sp"></span>
+    <button class="btn" id="btn-theme" title="Toggle Theme">🌓 Theme</button>
+    <button class="btn" id="btn-refresh">🔄 Refresh Sync</button>
+    <button class="btn pri" id="btn-upload">＋ Upload Files</button>
+  </div>
+
+  <!-- KPI Top Bar -->
+  <div class="top" id="kp"></div>
+
+  <!-- Source Tabs -->
+  <div class="mb-4">
+    <div class="seg" id="source-tabs"></div>
+  </div>
+
+  <!-- Breadcrumbs for Folder Browsing -->
+  <div class="bread" id="breadcrumbs"></div>
+
+  <!-- Filter & Controls Toolbar -->
+  <div class="fb">
+    <div class="pills" id="category-pills"></div>
+    <span class="sp"></span>
+    <input class="in" id="search-q" placeholder="Filter files or vectors…" style="width: 220px;">
+    <select class="in" id="sort-select">
+      <option value="date-desc">Sort: Modified (Newest)</option>
+      <option value="date-asc">Sort: Modified (Oldest)</option>
+      <option value="name-asc">Sort: Name (A-Z)</option>
+      <option value="size-desc">Sort: File Size (Largest)</option>
+    </select>
+    <div class="seg" id="view-toggle">
+      <button class="on" data-vw="grid" title="Grid View">▦ Grid</button>
+      <button data-vw="list" title="List View">☰ List</button>
+    </div>
+  </div>
+
+  <!-- Main Content Container (Grid / List / Vector View) -->
+  <div id="content-area"></div>
+</div>
+
+<!-- Modal Drawer -->
+<div class="mod" id="mod"></div>
+
+<!-- Toast Message -->
+<div class="toast" id="toast"></div>
+
+<script>
+// --- State & Mock Data ---
+var currentSource = 'lofi'; // 'lofi', 'comfy', 'unsloth', 'vectors'
+var currentCategory = 'all'; // 'all', 'image', 'video', 'audio', '3d', 'json', 'code', 'dir'
+var currentView = 'grid'; // 'grid', 'list'
+var currentFolder = ''; // Path inside output source
+var searchQuery = '';
+var sortOption = 'date-desc';
+var activeMenu = null;
+var activeModalItem = null;
+var modalTab = 'overview'; // 'overview', 'metadata', 'vector'
+
+// Mock Data set reflecting user's screenshot & studio workflows
+var FILES = [
+  // Directories
+  { id: 101, name: "3d", type: "dir", source: "lofi", path: "", size: 482000000, updated: "2026-09-18T17:30:14Z", itemsCount: 14, tags: ["Folder", "3D Assets"] },
+  { id: 102, name: "audio", type: "dir", source: "lofi", path: "", size: 124000000, updated: "2026-10-19T02:21:20Z", itemsCount: 28, tags: ["Folder", "TTS / Speech"] },
+  { id: 103, name: "images", type: "dir", source: "lofi", path: "", size: 1850000000, updated: "2026-10-09T01:17:04Z", itemsCount: 312, tags: ["Folder", "Flux Outputs"] },
+  { id: 104, name: "videos", type: "dir", source: "lofi", path: "", size: 3420000000, updated: "2026-09-21T04:52:20Z", itemsCount: 45, tags: ["Folder", "Wan2.1 Shorts"] },
+
+  // LoFi Outputs Files
+  { id: 1, name: "dailyshortsoutput_DATE.json", type: "json", source: "lofi", path: "", size: 267, updated: "2026-10-16T20:28:35Z", tags: ["JSON", "Pipeline"], indexed: true, dimensions: null, agent: "Social Manager" },
+  { id: 2, name: "dailyshortsoutput.json", type: "json", source: "lofi", path: "", size: 8704, updated: "2026-10-08T12:03:50Z", tags: ["JSON", "Config"], indexed: true, dimensions: null, agent: "Daily Shorts Bot" },
+  { id: 3, name: "workflow-512x512_Flux_Image_Creation_API_-2026-05-21T10_26_53.875Z.json", type: "json", source: "lofi", path: "", size: 1126, updated: "2026-05-21T03:28:53Z", tags: ["JSON", "ComfyAPI"], indexed: false, agent: "JAYNE" },
+  { id: 4, name: "workflow-Get_Subreddit_Top_Posts-2026-06-26T01_43_36.632Z.json", type: "json", source: "lofi", path: "", size: 190566, updated: "2026-06-25T18:43:36Z", tags: ["JSON", "Scraper"], indexed: true, agent: "Qwen" },
+  { id: 5, name: "workflow-Get_Subreddit_Top_Posts-2026-06-30T11_12_03.621Z.json", type: "json", source: "lofi", path: "", size: 190566, updated: "2026-06-30T04:12:03Z", tags: ["JSON"], indexed: false, agent: "Qwen" },
+  { id: 6, name: "workflow-Get_Subreddit_Top_Posts-2026-06-30T11_12_04.485Z.json", type: "json", source: "lofi", path: "", size: 190566, updated: "2026-06-30T04:12:04Z", tags: ["JSON"], indexed: false, agent: "Qwen" },
+
+  // Specific Subfolder Contents (Inside 'images', '3d', 'audio')
+  { id: 7, name: "cyberpunk_city_hero.png", type: "image", source: "lofi", path: "images", size: 4820000, updated: "2026-10-21T14:10:00Z", tags: ["PNG", "1024x1024"], thumb: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=500&auto=format&fit=crop&q=60", indexed: true, prompt: "Cyberpunk neon city street synthwave atmospheric photorealistic" },
+  { id: 8, name: "lofi_girl_relaxing.webp", type: "image", source: "lofi", path: "images", size: 1210000, updated: "2026-10-20T11:45:00Z", tags: ["WEBP", "768x512"], thumb: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=500&auto=format&fit=crop&q=60", indexed: true, prompt: "Anime girl studying in cozy bedroom with aesthetic background" },
+  { id: 9, name: "hunyuan3d_robot_mesh.glb", type: "3d", source: "lofi", path: "3d", size: 18400000, updated: "2026-09-18T16:20:00Z", tags: ["GLB", "Mesh"], indexed: false },
+  { id: 10, name: "qwen_tts_narration_sample.mp3", type: "audio", source: "lofi", path: "audio", size: 3400000, updated: "2026-10-18T09:12:00Z", tags: ["MP3", "TTS Voice"], indexed: true, duration: "01:14" },
+
+  // ComfyUI Outputs
+  { id: 201, name: "ComfyUI_00124_Flux_Schnell.png", type: "image", source: "comfy", path: "", size: 5400000, updated: "2026-10-22T08:14:10Z", tags: ["ComfyUI", "Flux"], thumb: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=60", indexed: true },
+  { id: 202, name: "wan2_1_generated_animation.mp4", type: "video", source: "comfy", path: "", size: 45000000, updated: "2026-10-21T22:04:00Z", tags: ["MP4", "Wan2.1"], indexed: false },
+  { id: 203, name: "flux_schnell_latent_cache.safetensors", type: "code", source: "comfy", path: "", size: 210000000, updated: "2026-10-15T19:00:00Z", tags: ["Tensor", "Cache"], indexed: false },
+
+  // Unsloth Outputs
+  { id: 301, name: "qwen3.8-4b-distill-lora.safetensors", type: "code", source: "unsloth", path: "", size: 180000000, updated: "2026-10-14T11:20:00Z", tags: ["LoRA", "Unsloth"], indexed: true },
+  { id: 302, name: "training_metrics_loss_chart.json", type: "json", source: "unsloth", path: "", size: 42000, updated: "2026-10-14T11:18:00Z", tags: ["Metrics"], indexed: true }
+];
+
+// Vector DB Collections Data
+var VECTOR_DBS = [
+  { id: "v1", name: "studio_documentation_db", provider: "LanceDB (Embedded)", vectors: 412000, dimensions: 1024, metric: "Cosine", size: "1.4 GB", status: "Active", model: "bge-large-en-v1.5", updated: "2026-10-22T14:30:00Z" },
+  { id: "v2", name: "agents_memory_chroma", provider: "ChromaDB Local", vectors: 85200, dimensions: 768, metric: "L2 (Euclidean)", size: "340 MB", status: "Active", model: "nomic-embed-text-v1.5", updated: "2026-10-22T16:00:00Z" },
+  { id: "v3", name: "workflow_outputs_embeddings", provider: "Qdrant Local", vectors: 680000, dimensions: 512, metric: "Inner Product", size: "2.1 GB", status: "Active", model: "clip-ViT-B-32-multilingual", updated: "2026-10-20T09:12:00Z" },
+  { id: "v4", name: "reddit_top_posts_semantic_index", provider: "LanceDB (Embedded)", vectors: 124000, dimensions: 768, metric: "Cosine", size: "480 MB", status: "Idle", model: "nomic-embed-text-v1.5", updated: "2026-06-30T12:00:00Z" }
+];
+
+// Helper Utilities
+function $(id) { return document.getElementById(id); }
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(function() { t.classList.remove("show"); }, 2200);
+}
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function formatBytes(bytes) {
+  if (bytes === 0) return '0 B';
+  var k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+function formatDate(isoStr) {
+  if(!isoStr) return '—';
+  var d = new Date(isoStr);
+  return d.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' }) + ' ' +
+         d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+// Icon helper by file type
+function getTypeIcon(type) {
+  switch(type) {
+    case 'dir': return '📁';
+    case 'image': return '🖼️';
+    case 'video': return '🎬';
+    case 'audio': return '🎧';
+    case '3d': return '📦';
+    case 'json': return '⚡';
+    case 'code': return '📜';
+    default: return '📄';
+  }
+}
+
+// KPI Header Bar Rendering
+function renderKPIs() {
+  var totalUsed = FILES.reduce(function(acc, f) { return acc + f.size; }, 0) + 48200000000; // Mock total ~48.2 GB
+  var totalFiles = FILES.length + 1440;
+  var totalVectors = VECTOR_DBS.reduce(function(acc, v) { return acc + v.vectors; }, 0);
+  
+  var cards = [
+    { c: "#6d4aff", title: "Storage Usage", val: "48.2 GB", sub: '<span class="t">of 250 GB local disk</span>', pb: 20 },
+    { c: "#12a36b", title: "Vector Databases", val: (totalVectors / 1e6).toFixed(1) + "M", sub: '<span class="dl up">● 4 active DBs</span>', pb: 65 },
+    { c: "#0ea5e9", title: "Total Output Files", val: totalFiles.toLocaleString(), sub: '<span class="t">Images, Video, Audio, JSON</span>', pb: 45 },
+    { c: "#e08a1e", title: "Connected Runtimes", val: "3 Active", sub: '<span class="dl up">LoFi · ComfyUI · Unsloth</span>', pb: 100 }
+  ];
+
+  $("kp").innerHTML = cards.map(function(k) {
+    return '<div class="kp" style="--c:' + k.c + '">' +
+      '<div class="l">' + k.title + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">' +
+        '<div class="v">' + k.val + '</div>' + k.sub +
+      '</div>' +
+      '<div class="pb"><i style="width:' + k.pb + '%;background:' + k.c + '"></i></div>' +
+    '</div>';
+  }).join("");
+}
+
+// Source Runtime Tabs Rendering
+function renderSourceTabs() {
+  var sources = [
+    { id: 'lofi', label: 'LoFi AI Studio Outputs', icon: '💻' },
+    { id: 'comfy', label: 'ComfyUI Outputs', icon: '🎨' },
+    { id: 'unsloth', label: 'Unsloth Outputs', icon: '🦥' },
+    { id: 'vectors', label: 'Vector Indices & DBs', icon: '🧬' }
+  ];
+
+  $("source-tabs").innerHTML = sources.map(function(s) {
+    var count = s.id === 'vectors' ? VECTOR_DBS.length : FILES.filter(function(f) { return f.source === s.id && f.path === currentFolder; }).length;
+    return '<button data-src="' + s.id + '" class="' + (currentSource === s.id ? 'on' : '') + '">' +
+      '<span>' + s.icon + '</span> ' + s.label + ' <i>' + count + '</i>' +
+    '</button>';
+  }).join("");
+}
+
+// Breadcrumbs Rendering
+function renderBreadcrumbs() {
+  if (currentSource === 'vectors') {
+    $("breadcrumbs").style.display = 'none';
+    return;
+  }
+  $("breadcrumbs").style.display = 'flex';
+  var sourceName = currentSource === 'lofi' ? 'LoFi AI Studio Outputs' : (currentSource === 'comfy' ? 'ComfyUI Outputs' : 'Unsloth Outputs');
+  
+  var html = '<a href="#" data-folder="">🏠 ' + sourceName + '</a>';
+  if (currentFolder) {
+    var parts = currentFolder.split('/');
+    var accPath = '';
+    parts.forEach(function(p) {
+      accPath += (accPath ? '/' : '') + p;
+      html += ' <span class="sep">/</span> <a href="#" data-folder="' + accPath + '">' + esc(p) + '</a>';
+    });
+  }
+  $("breadcrumbs").innerHTML = html;
+}
+
+// Category Pills Rendering
+function renderCategoryPills() {
+  if (currentSource === 'vectors') {
+    $("category-pills").innerHTML = '';
+    return;
+  }
+  var categories = [
+    { id: 'all', label: 'All' },
+    { id: 'image', label: 'Images' },
+    { id: 'video', label: 'Video' },
+    { id: 'audio', label: 'Audio' },
+    { id: '3d', label: '3D' },
+    { id: 'json', label: 'JSON / Workflows' },
+    { id: 'code', label: 'Code & Tensors' }
+  ];
+
+  $("category-pills").innerHTML = categories.map(function(c) {
+    return '<button class="pill ' + (currentCategory === c.id ? 'on' : '') + '" data-cat="' + c.id + '">' + c.label + '</button>';
+  }).join("");
+}
+
+// Filter and Sort Items
+function getFilteredItems() {
+  if (currentSource === 'vectors') return VECTOR_DBS;
+
+  var list = FILES.filter(function(f) {
+    return f.source === currentSource && f.path === currentFolder;
+  });
+
+  if (currentCategory !== 'all') {
+    list = list.filter(function(f) { return f.type === currentCategory || f.type === 'dir'; });
+  }
+
+  if (searchQuery) {
+    var q = searchQuery.toLowerCase();
+    list = list.filter(function(f) {
+      return f.name.toLowerCase().indexOf(q) > -1 || (f.tags && f.tags.join(' ').toLowerCase().indexOf(q) > -1);
+    });
+  }
+
+  return list.sort(function(a, b) {
+    if (a.type === 'dir' && b.type !== 'dir') return -1;
+    if (a.type !== 'dir' && b.type === 'dir') return 1;
+
+    if (sortOption === 'date-desc') return new Date(b.updated) - new Date(a.updated);
+    if (sortOption === 'date-asc') return new Date(a.updated) - new Date(b.updated);
+    if (sortOption === 'name-asc') return a.name.localeCompare(b.name);
+    if (sortOption === 'size-desc') return b.size - a.size;
+    return 0;
+  });
+}
+
+// Main View Renderer
+function renderContent() {
+  renderKPIs();
+  renderSourceTabs();
+  renderBreadcrumbs();
+  renderCategoryPills();
+
+  var area = $("content-area");
+
+  if (currentSource === 'vectors') {
+    renderVectorView(area);
+    return;
+  }
+
+  var items = getFilteredItems();
+
+  if (!items.length) {
+    area.innerHTML = '<div class="cd" style="text-align:center;padding:60px 20px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:16px;">' +
+      '<div style="font-size:36px;margin-bottom:8px">📂</div>' +
+      '<b>No files or folders found</b>' +
+      '<div class="t" style="margin-top:4px">Try selecting another filter or search term.</div>' +
+    '</div>';
+    return;
+  }
+
+  if (currentView === 'grid') {
+    area.innerHTML = '<div class="g">' + items.map(renderGridCard).join('') + '</div>';
+  } else {
+    area.innerHTML = '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden">' +
+      items.map(renderListRow).join('') +
+    '</div>';
+  }
+}
+
+// Render Single File Grid Card
+function renderGridCard(f) {
+  var isDir = f.type === 'dir';
+  var previewHtml = '';
+
+  if (isDir) {
+    previewHtml = '<div class="thumb-holder"><span class="type-icon">📁</span></div>';
+  } else if (f.thumb) {
+    previewHtml = '<div class="thumb-holder"><img src="' + f.thumb + '" alt="preview" loading="lazy"></div>';
+  } else {
+    previewHtml = '<div class="thumb-holder"><span class="type-icon">' + getTypeIcon(f.type) + '</span></div>';
+  }
+
+  var badgeStr = isDir ? '<span class="bd">DIR</span>' : '<span class="bd ac2">' + f.type.toUpperCase() + '</span>';
+  if (f.indexed) badgeStr += ' <span class="bd ok">🧠 Vectorized</span>';
+
+  return '<div class="ac" data-id="' + f.id + '">' +
+    '<div style="display:flex;align-items:center;gap:8px">' +
+      badgeStr +
+      '<span class="sp"></span>' +
+      '<button class="gh" data-menu="' + f.id + '">⋯</button>' +
+    '</div>' +
+    previewHtml +
+    '<div>' +
+      '<b style="font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + esc(f.name) + '">' + esc(f.name) + '</b>' +
+      '<div class="t" style="margin-top:2px;display:flex;justify-content:space-between">' +
+        '<span>' + (isDir ? (f.itemsCount + ' items') : formatBytes(f.size)) + '</span>' +
+        '<span>' + formatDate(f.updated) + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div style="display:flex;gap:6px;margin-top:auto">' +
+      (isDir ?
+        '<button class="btn pri" style="width:100%" data-open-folder="' + (f.path ? f.path + '/' : '') + f.name + '">Open Folder →</button>' :
+        '<button class="btn" style="flex:1" data-inspect="' + f.id + '">🔍 Inspect</button>' +
+        '<button class="btn" data-dl="' + f.id + '" title="Download">📥</button>'
+      ) +
+    '</div>' +
+  '</div>';
+}
+
+// Render Single File List Row
+function renderListRow(f) {
+  var isDir = f.type === 'dir';
+  return '<div class="lr" data-id="' + f.id + '">' +
+    '<span style="font-size:20px">' + getTypeIcon(f.type) + '</span>' +
+    '<div style="min-width:0">' +
+      '<b style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block">' + esc(f.name) + '</b>' +
+      '<div class="t">' + (f.tags ? f.tags.join(' · ') : 'Output File') + '</div>' +
+    '</div>' +
+    '<div><span class="bd ' + (isDir ? '' : 'ac2') + '">' + f.type.toUpperCase() + '</span></div>' +
+    '<span><b>' + (isDir ? (f.itemsCount + ' items') : formatBytes(f.size)) + '</b></span>' +
+    '<span class="t">' + formatDate(f.updated) + '</span>' +
+    '<div>' + (f.indexed ? '<span class="bd ok">🧠 Indexed</span>' : '<span class="bd">Unindexed</span>') + '</div>' +
+    '<div>' +
+      (isDir ?
+        '<button class="btn" data-open-folder="' + (f.path ? f.path + '/' : '') + f.name + '">Open →</button>' :
+        '<button class="btn" data-inspect="' + f.id + '">Inspect</button> <button class="btn" data-dl="' + f.id + '">📥</button>'
+      ) +
+    '</div>' +
+  '</div>';
+}
+
+// Render Dedicated Vector Databases View
+function renderVectorView(container) {
+  var html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+    VECTOR_DBS.map(function(v) {
+      return '<div class="v-card">' +
+        '<h3>' +
+          '<span>🧬 ' + esc(v.name) + '</span>' +
+          '<span class="bd ok">● ' + v.status + '</span>' +
+        '</h3>' +
+        '<div class="t">Provider: <b>' + v.provider + '</b> | Embedding Model: <b>' + v.model + '</b></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--hov);padding:10px;border-radius:10px;margin:4px 0">' +
+          '<div><span class="t">Total Vectors</span><br><b style="font-size:16px">' + v.vectors.toLocaleString() + '</b></div>' +
+          '<div><span class="t">Dimensions</span><br><b style="font-size:16px">' + v.dimensions + 'd</b></div>' +
+          '<div><span class="t">Distance Metric</span><br><b style="font-size:16px">' + v.metric + '</b></div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between text-xs text-muted mt-1">' +
+          '<span>Disk Footprint: <b>' + v.size + '</b></span>' +
+          '<span>Updated: ' + formatDate(v.updated) + '</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px">' +
+          '<button class="btn pri" style="flex:1" data-query-vec="' + v.id + '">🔍 Test Query Playground</button>' +
+          '<button class="btn" data-reindex="' + v.id + '">🔄 Re-index</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') +
+  '</div>';
+
+  container.innerHTML = html;
+}
+
+// --- Modal System (Inspect / Vectorize / Details) ---
+function openModal(fileId) {
+  var item = FILES.filter(function(f) { return f.id == fileId; })[0];
+  if (!item) return;
+  activeModalItem = item;
+  modalTab = 'overview';
+  renderModal();
+}
+
+function renderModal() {
+  var item = activeModalItem;
+  if (!item) return;
+
+  var mod = $("mod");
+  
+  var overviewContent = '';
+  if (item.type === 'image' && item.thumb) {
+    overviewContent = '<div style="text-align:center;background:#0002;padding:20px;border-radius:12px;border:1px solid var(--line);margin-bottom:14px">' +
+      '<img src="' + item.thumb + '" style="max-height:300px;margin:0 auto;border-radius:8px;box-shadow:0 8px 24px #0004">' +
+    '</div>';
+  } else if (item.type === 'json') {
+    overviewContent = '<div class="f"><label>JSON Payload View</label><textarea readonly style="height:220px">' +
+      JSON.stringify({
+        filename: item.name,
+        sourceRuntime: item.source,
+        workflowAgent: item.agent || "Studio Workflow Pipeline",
+        executionTimestamp: item.updated,
+        nodesExecuted: 14,
+        status: "SUCCESS"
+      }, null, 2) +
+    '</textarea></div>';
+  } else {
+    overviewContent = '<div style="padding:40px;text-align:center;background:var(--hov);border-radius:12px;border:1px solid var(--line);margin-bottom:14px">' +
+      '<div style="font-size:48px">' + getTypeIcon(item.type) + '</div>' +
+      '<b>' + esc(item.name) + '</b>' +
+      '<div class="t" style="margin-top:4px">' + formatBytes(item.size) + ' · Ready for processing</div>' +
+    '</div>';
+  }
+
+  var bodyHtml = '';
+  if (modalTab === 'overview') {
+    bodyHtml = '<div class="fs"><h4>Preview &amp; Quick Actions</h4><span class="t">Visual inspection and quick operational controls.</span>' +
+      overviewContent +
+      '<div class="f"><label>Associated Prompt / Workflow Context</label>' +
+      '<input type="text" value="' + esc(item.prompt || "Generated via Studio Workflow Automation") + '" readonly></div>' +
+    '</div>';
+  } else if (modalTab === 'metadata') {
+    bodyHtml = '<div class="fs"><h4>File Lineage &amp; Storage Details</h4><span class="t">Technical breakdown of file attributes and path history.</span>' +
+      '<div class="r2">' +
+        '<div class="f"><label>File Name</label><input type="text" value="' + esc(item.name) + '" data-f="name"></div>' +
+        '<div class="f"><label>Source Runtime</label><input type="text" value="' + esc(item.source) + '" readonly></div>' +
+      '</div>' +
+      '<div class="r2">' +
+        '<div class="f"><label>File Size</label><input type="text" value="' + formatBytes(item.size) + '" readonly></div>' +
+        '<div class="f"><label>Date Modified</label><input type="text" value="' + formatDate(item.updated) + '" readonly></div>' +
+      '</div>' +
+      '<div class="f"><label>Relative Path</label><input type="text" value="/outputs/' + (item.path ? item.path + '/' : '') + esc(item.name) + '" readonly></div>' +
+    '</div>';
+  } else if (modalTab === 'vector') {
+    bodyHtml = '<div class="fs"><h4>Vector Embedding &amp; RAG Indexing</h4><span class="t">Configure semantic indexing settings for AI agent retrieval.</span>' +
+      '<div class="ck"><div><b>Enable Semantic Vector Indexing</b><div class="t">Makes file content searchable by local LLM agents</div></div><input type="checkbox" ' + (item.indexed ? 'checked' : '') + ' id="chk-vec"></div>' +
+      '<div class="f" style="margin-top:12px"><label>Target Vector Database Collection</label>' +
+        '<select><option>studio_documentation_db (LanceDB)</option><option>workflow_outputs_embeddings (Qdrant)</option></select>' +
+      '</div>' +
+      '<div class="f"><label>Embedding Model</label>' +
+        '<select><option>nomic-embed-text-v1.5 (768d)</option><option>bge-large-en-v1.5 (1024d)</option></select>' +
+      '</div>' +
+      '<button class="btn pri" style="margin-top:8px" id="btn-run-embed">⚡ Generate Embeddings Now</button>' +
+    '</div>';
+  }
+
+  var sidePreview = '<div class="pv">' +
+    '<div class="t" style="font-weight:700;letter-spacing:.06em;text-transform:uppercase">Storage Metadata</div>' +
+    '<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px">' +
+      '<b style="font-size:13px;display:block;margin-bottom:4px">' + esc(item.name) + '</b>' +
+      '<div class="t">Type: ' + item.type.toUpperCase() + '</div>' +
+      '<div class="t">Size: ' + formatBytes(item.size) + '</div>' +
+      '<div class="t">Indexed: ' + (item.indexed ? 'Yes (LanceDB)' : 'No') + '</div>' +
+    '</div>' +
+    '<div class="f"><label>Tags</label><input type="text" value="' + (item.tags ? item.tags.join(', ') : '') + '"></div>' +
+    '<button class="btn dg" id="btn-modal-del" style="margin-top:auto">🗑️ Delete File</button>' +
+  '</div>';
+
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh">' +
+      '<span style="font-size:24px">' + getTypeIcon(item.type) + '</span>' +
+      '<div style="flex:1"><b style="font-size:16px">' + esc(item.name) + '</b><div class="t">' + formatBytes(item.size) + ' · ' + item.source.toUpperCase() + '</div></div>' +
+      '<button class="gh" id="btn-close-mod">✕</button>' +
+    '</div>' +
+    '<div class="lt">' +
+      '<button class="' + (modalTab === 'overview' ? 'on' : '') + '" data-mtab="overview">Overview &amp; Preview</button>' +
+      '<button class="' + (modalTab === 'metadata' ? 'on' : '') + '" data-mtab="metadata">Metadata &amp; Path</button>' +
+      '<button class="' + (modalTab === 'vector' ? 'on' : '') + '" data-mtab="vector">Vector Indexing</button>' +
+    '</div>' +
+    '<div class="lbd">' +
+      '<div class="cf">' + bodyHtml + '</div>' +
+      sidePreview +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-copy-path">📋 Copy Local Path</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn" id="btn-cancel-mod">Close</button>' +
+      '<button class="btn pri" id="btn-save-mod">Save Changes</button>' +
+    '</div>' +
+  '</div>';
+
+  mod.classList.add("on");
+}
+
+function closeModal() {
+  $("mod").classList.remove("on");
+  activeModalItem = null;
+}
+
+// --- Context Menu Handler ---
+function showContextMenu(fileId, targetEl) {
+  closeContextMenu();
+  activeMenu = fileId;
+  var item = FILES.filter(function(f) { return f.id == fileId; })[0];
+  if (!item) return;
+
+  var menu = document.createElement("div");
+  menu.className = "mn";
+  menu.id = "active-context-menu";
+  menu.innerHTML = '<button data-mact="inspect">🔍 Inspect File</button>' +
+    '<button data-mact="copy">📋 Copy Path</button>' +
+    '<button data-mact="vector">' + (item.indexed ? '🧠 Re-index Vectors' : '🧠 Vectorize File') + '</button>' +
+    '<button data-mact="del" style="color:var(--err)">🗑️ Delete</button>';
+
+  targetEl.appendChild(menu);
+}
+
+function closeContextMenu() {
+  var m = $("active-context-menu");
+  if (m) m.remove();
+  activeMenu = null;
+}
+
+// --- Event Listeners & Interaction Wiring ---
+document.addEventListener("click", function(e) {
+  var x;
+
+  // Context Menu Toggle
+  if (!e.target.closest("#active-context-menu") && !e.target.closest("[data-menu]") && activeMenu) {
+    closeContextMenu();
+  }
+
+  // Theme Toggle
+  if (e.target.id === "btn-theme") {
+    var root = document.documentElement;
+    var isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+    toast("Switched to " + (isDark ? "Light" : "Dark") + " mode");
+    return;
+  }
+
+  // Refresh Sync Button
+  if (e.target.id === "btn-refresh") {
+    toast("Synchronized with local storage runtimes");
+    renderContent();
+    return;
+  }
+
+  // Upload Button
+  if (e.target.id === "btn-upload") {
+    toast("Select files from disk to upload to current directory");
+    return;
+  }
+
+  // Source Tab Switch
+  if (x = e.target.closest("[data-src]")) {
+    currentSource = x.dataset.src;
+    currentFolder = '';
+    renderContent();
+    return;
+  }
+
+  // Category Pill Switch
+  if (x = e.target.closest("[data-cat]")) {
+    currentCategory = x.dataset.cat;
+    renderContent();
+    return;
+  }
+
+  // View Switcher (Grid/List)
+  if (x = e.target.closest("[data-vw]")) {
+    currentView = x.dataset.vw;
+    [].forEach.call($("view-toggle").children, function(b) {
+      b.classList.toggle("on", b === x);
+    });
+    renderContent();
+    return;
+  }
+
+  // Folder Breadcrumb Click
+  if (x = e.target.closest("[data-folder]")) {
+    e.preventDefault();
+    currentFolder = x.dataset.folder;
+    renderContent();
+    return;
+  }
+
+  // Open Folder Button
+  if (x = e.target.closest("[data-open-folder]")) {
+    currentFolder = x.dataset.openFolder;
+    renderContent();
+    return;
+  }
+
+  // Inspect Modal Open
+  if (x = e.target.closest("[data-inspect]")) {
+    openModal(x.dataset.inspect);
+    return;
+  }
+
+  // Download Trigger
+  if (x = e.target.closest("[data-dl]")) {
+    toast("Downloading file from local output folder...");
+    return;
+  }
+
+  // Context Menu Open
+  if (x = e.target.closest("[data-menu]")) {
+    e.stopPropagation();
+    var fid = +x.dataset.menu;
+    if (activeMenu === fid) closeContextMenu();
+    else showContextMenu(fid, x.closest(".ac, .lr"));
+    return;
+  }
+
+  // Context Menu Actions
+  if (x = e.target.closest("[data-mact]")) {
+    var act = x.dataset.mact;
+    var targetId = activeMenu;
+    closeContextMenu();
+    if (act === "inspect") openModal(targetId);
+    else if (act === "copy") { toast("Path copied to clipboard!"); }
+    else if (act === "vector") { openModal(targetId); modalTab = 'vector'; renderModal(); }
+    else if (act === "del") {
+      FILES = FILES.filter(function(f) { return f.id != targetId; });
+      renderContent();
+      toast("File deleted from local storage");
+    }
+    return;
+  }
+
+  // Modal Drawer Inner Tabs
+  if (x = e.target.closest("[data-mtab]")) {
+    modalTab = x.dataset.mtab;
+    renderModal();
+    return;
+  }
+
+  // Modal Controls
+  if (e.target.id === "btn-close-mod" || e.target.id === "btn-cancel-mod") {
+    closeModal();
+    return;
+  }
+  if (e.target.id === "btn-save-mod") {
+    toast("Saved storage configurations");
+    closeModal();
+    renderContent();
+    return;
+  }
+  if (e.target.id === "btn-copy-path") {
+    toast("Copied file system path!");
+    return;
+  }
+  if (e.target.id === "btn-run-embed") {
+    if (activeModalItem) activeModalItem.indexed = true;
+    toast("Generating embeddings & updating vector index...");
+    setTimeout(function() {
+      renderModal();
+      renderContent();
+    }, 600);
+    return;
+  }
+  if (e.target.id === "btn-modal-del") {
+    if (activeModalItem) {
+      FILES = FILES.filter(function(f) { return f.id != activeModalItem.id; });
+      closeModal();
+      renderContent();
+      toast("File deleted");
+    }
+    return;
+  }
+
+  // Vector DB Actions
+  if (x = e.target.closest("[data-query-vec]")) {
+    toast("Opening Vector Query Playground for " + x.dataset.queryVec);
+    return;
+  }
+  if (x = e.target.closest("[data-reindex]")) {
+    toast("Re-indexing vectors in background runtime...");
+    return;
+  }
+});
+
+// Search and Sort Event Handling
+$("search-q").addEventListener("input", function(e) {
+  searchQuery = e.target.value;
+  renderContent();
+});
+
+$("sort-select").addEventListener("change", function(e) {
+  sortOption = e.target.value;
+  renderContent();
+});
+
+// Initialize App
+renderContent();
+</script>
+</body>
+</html>
