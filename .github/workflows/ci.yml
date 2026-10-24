@@ -36,7 +36,12 @@ jobs:
       - name: Build packages
         run: npm run build
 
-      - name: Run tests
-        run: npm test
+      # Coverage, not just the suite: the per-file thresholds in the three vitest
+      # configs are ratchets at the measured baseline, and until this step existed
+      # nothing enforced them — `npm test` runs the tests without collecting
+      # coverage, so a regression below a floor only surfaced when somebody
+      # happened to run `npm run test:coverage` locally.
+      - name: Run tests with coverage thresholds
+        run: npm run test:coverage
         env:
           CI: true

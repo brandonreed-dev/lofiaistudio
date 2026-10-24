@@ -184,6 +184,47 @@ describe('GET /api/dashboard/summary', () => {
     expect(Array.isArray(agents.recentRuns)).toBe(true);
   });
 
+  it('counts recorded runs by status and window, newest first', async () => {
+    // `replace` rather than `add`: the repository accumulates across a file, and these
+    // assertions are exact.
+    repos.agentRunRepository.replace([
+      {
+        id: 'run-old',
+        agentId: 'a1',
+        label: 'old',
+        trigger: 'chat',
+        status: 'completed',
+        modelId: 'm',
+        startedAt: ago(30),
+      },
+      {
+        id: 'run-live',
+        agentId: 'a1',
+        label: 'live',
+        trigger: 'chat',
+        status: 'running',
+        modelId: 'm',
+        startedAt: ago(1),
+      },
+      {
+        id: 'run-new',
+        agentId: 'a2',
+        label: 'new',
+        trigger: 'manual',
+        status: 'completed',
+        modelId: 'm',
+        startedAt: ago(2),
+      },
+    ] as never);
+
+    const { agents } = await summary();
+
+    expect(agents.running).toBe(1);
+    // `run-old` is 30 hours back, so it is counted in the list but not in the day.
+    expect(agents.runs24h).toBe(2);
+    expect(agents.recentRuns.map((run) => run.id)).toEqual(['run-live', 'run-new', 'run-old']);
+  });
+
   it('counts workflows and splits the last 24 hours from everything else', async () => {
     const { workflows } = await summary();
 
@@ -315,5 +356,80 @@ describe('GET /api/dashboard/metrics', () => {
     const res = await apiRequest(app).get('/api/dashboard/metrics?range=forever').expect(400);
     expect(res.body).toMatchObject({ success: false });
     expect(String(res.body.error)).toContain('range must be one of');
+  });
+
+  it('falls back to the server timezone when the offset is not a number', async () => {
+    // A browser that sends garbage must not shift every bucket by NaN.
+    const data = await metrics('?range=7d&tzOffset=abc');
+
+    expect(data.window.labels).toHaveLength(7);
+  });
+
+  it('aggregates only the agent runs inside the window', async () => {
+    repos.agentRunRepository.replace([
+      {
+        id: 'agent-in-window',
+        agentId: 'a1',
+        label: 'x',
+        trigger: 'chat',
+        status: 'completed',
+        modelId: 'm',
+        startedAt: ago(1),
+      },
+      {
+        id: 'agent-too-old',
+        agentId: 'a1',
+        label: 'y',
+        trigger: 'chat',
+        status: 'completed',
+        modelId: 'm',
+        startedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ] as never);
+
+    expect((await metrics()).agents.runs).toBe(1);
+  });
+
+  it('reports a repository failure in the standard envelope', async () => {
+    const spy = vi.spyOn(repos.usageEventRepository, 'list').mockImplementationOnce(() => {
+      throw new Error('store unavailable');
+    });
+
+    const res = await apiRequest(app).get('/api/dashboard/metrics?range=7d&tzOffset=0').expect(500);
+
+    expect(res.body.error).toBe('store unavailable');
+    spy.mockRestore();
+  });
+
+  it('does not move the measured-since marker for a newer row', async () => {
+    // Rows are not stored in time order, so the reduce has to compare rather than take the
+    // first row it sees: a fresh row appended after an old one must not become the marker.
+    const before = (await metrics()).usageSince;
+    repos.usageEventRepository.add({
+      id: 'u-newest',
+      createdAt: new Date().toISOString(),
+      modality: 'text',
+      operation: 'chat',
+      source: 'api',
+      runtime: 'ollama',
+      modelId: 'a',
+      status: 'completed',
+    } as never);
+
+    expect((await metrics()).usageSince).toBe(before);
+  });
+
+  it('omits the measured-since marker when nothing has been recorded', async () => {
+    // A fresh install has no usage rows, and the chart's empty state keys off the absence.
+    const rows = repos.usageEventRepository.list();
+    repos.usageEventRepository.replace([]);
+    try {
+      const data = await metrics();
+
+      expect(data.usageSince).toBeUndefined();
+      expect(data.totals.requests).toBe(0);
+    } finally {
+      repos.usageEventRepository.replace(rows);
+    }
   });
 });

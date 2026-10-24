@@ -262,8 +262,12 @@ describe('KPI cards', () => {
   });
 
   it('builds the cards in order, with the agent-task figure last', () => {
-    // Nine, not the mock's eight: "Agent tasks" was missing while `Agent.runCount`
-    // was unmaintained, and is a real measurement now that runs are recorded.
+    // Eight, not the mock's nine. Two changes since the mock was drawn:
+    //
+    //   - "Cloud spend (est.)" was retired from the row (the UX pass), because a
+    //     local-first studio records no cost and the card read `$0.00`;
+    //   - "Agent tasks" was missing while `Agent.runCount` was unmaintained. It is
+    //     a real measurement now that runs are recorded, and it sorts last.
     expect(kpis.map((kpi) => kpi.key)).toEqual([
       'requests',
       'tokens',
@@ -271,7 +275,6 @@ describe('KPI cards', () => {
       'compute',
       'runs',
       'assets',
-      'spend',
       'agents',
       'agentTasks',
     ]);

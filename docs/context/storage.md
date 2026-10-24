@@ -230,6 +230,7 @@ actually installed.
 | Panel wiring: listing, figures, filter, search, sort, navigation, detail rail, handoff state, delete body, upload, bulk delete, missing source, axe | `.../storage/StoragePanel.test.tsx` |
 | View state, the source contract, layout persistence | `apps/web/src/stores/storageStore.test.ts` |
 | The walk: counts, skips, symlinks, both caps, a missing directory | `apps/server/src/services/directoryWalk.test.ts` |
+| The source table: per-call root resolution, the label fallback, `mediaUrl` encoding, the traversal guard (including its one remaining hole, pinned) | `apps/server/src/services/storageSources.test.ts` |
 | Routes: sources, stats, listing + `mediaUrl`, read, delete, upload, mkdir, traversal guards | `apps/server/src/routes/api/storage.test.ts` |
 | The archived URL and the mount root agreeing | `apps/server/src/services/outputs.test.ts` |
 | The vector half | `docs/vectors.md` § Tests |

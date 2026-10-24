@@ -27,10 +27,14 @@ export default defineConfig({
       thresholds: {
         'src/converters.ts': { statements: 97, branches: 85, functions: 100, lines: 100 },
         'src/schemas/**': { statements: 100, branches: 75, functions: 100, lines: 100 },
-        statements: 79,
-        branches: 60,
-        functions: 73,
-        lines: 82,
+        // The measured figure. It was pinned at 79/60/73/82 before `converters.ts`,
+        // `skillHttp.ts`, `defined.ts` and `seed.ts` were covered; the real number is
+        // 84.67 / 68.7 / 81.64 / 87.63, with `types/**` (type-only) still in the
+        // denominator by the rule `refactor/08` records.
+        statements: 84,
+        branches: 68,
+        functions: 81,
+        lines: 87,
       },
     },
   },

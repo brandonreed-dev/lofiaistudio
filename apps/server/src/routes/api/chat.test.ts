@@ -308,6 +308,22 @@ describe('messages', () => {
     expect(res.body.error).toBe('Message not found');
   });
 
+  it('404s when the message vanished between the lookup and the write', async () => {
+    // The lookup found the row, but the write reported nothing — the route refuses rather
+    // than answering with a record it did not store.
+    seedSession('sess-1');
+    seedMessage('m1', { sessionId: 'sess-1' });
+    const spy = vi.spyOn(repos.chatMessageRepository, 'update').mockReturnValueOnce(undefined);
+
+    const res = await apiRequest(appWith(chatAdapter()))
+      .put('/api/chat/sessions/sess-1/messages/m1')
+      .send({ content: 'x' })
+      .expect(404);
+
+    expect(res.body.error).toBe('Message not found');
+    spy.mockRestore();
+  });
+
   it('deletes a message and decrements the session count', async () => {
     seedSession('sess-1', { messageCount: 2 });
     seedMessage('m1', { sessionId: 'sess-1' });
@@ -479,6 +495,112 @@ describe('POST /api/chat/sessions/:id/summarize', () => {
     const res = await apiRequest(appWith(adapter)).post('/api/chat/sessions/sess-1/summarize').send({}).expect(500);
 
     expect(res.body.error).toBe('Failed to generate summary');
+  });
+
+  it('records the tokens the runtime reported for the summary', async () => {
+    // The summarize call is measured like any other generation, and the token counts come
+    // from the adapter's own listener rather than from a second read of the reply.
+    seedSession('sess-1');
+    seedMessage('m1', { sessionId: 'sess-1' });
+    const adapter = chatAdapter('the summary');
+    adapter.chat.mockImplementation(async (...args: unknown[]) => {
+      const onUsage = args[4] as ((usage: { prompt: number; completion: number; total: number }) => void) | undefined;
+      onUsage?.({ prompt: 9, completion: 4, total: 13 });
+      return 'the summary';
+    });
+
+    await apiRequest(appWith(adapter)).post('/api/chat/sessions/sess-1/summarize').send({}).expect(200);
+
+    expect(repos.usageEventRepository.list().at(-1)?.tokens).toEqual({ prompt: 9, completion: 4, total: 13 });
+  });
+});
+
+describe('requests with no body at all', () => {
+  // Every write route reads `req.body || {}`, so a client that sends nothing must get the
+  // documented defaults rather than a crash on `undefined.id`. supertest omits both the body
+  // and the Content-Type, which is what leaves `req.body` undefined.
+  it('creates a session with the defaults', async () => {
+    const res = await apiRequest(appWith(chatAdapter())).post('/api/chat/sessions').expect(201);
+
+    expect(res.body.data).toMatchObject({ name: 'New Chat', modelId: '', systemPrompt: '' });
+  });
+
+  it('updates a session to the same values it already had', async () => {
+    seedSession('sess-1');
+
+    const res = await apiRequest(appWith(chatAdapter())).put('/api/chat/sessions/sess-1').expect(200);
+
+    expect(res.body.data).toMatchObject({ id: 'sess-1', name: 'Session sess-1' });
+  });
+
+  it('adds a message with the defaults', async () => {
+    seedSession('sess-1');
+
+    const res = await apiRequest(appWith(chatAdapter())).post('/api/chat/sessions/sess-1/messages').expect(201);
+
+    expect(res.body.data).toMatchObject({ role: 'user', content: '', sessionId: 'sess-1' });
+  });
+
+  it('keeps a caller-supplied message timestamp', async () => {
+    seedSession('sess-1');
+
+    const res = await apiRequest(appWith(chatAdapter()))
+      .post('/api/chat/sessions/sess-1/messages')
+      .send({ content: 'backdated', timestamp: '2025-01-02T03:04:05.000Z' })
+      .expect(201);
+
+    // A supplied timestamp is honoured rather than replaced by "now", which is what lets a
+    // transcript be imported without rewriting every message's time.
+    expect(new Date(res.body.data.timestamp).toISOString()).toBe('2025-01-02T03:04:05.000Z');
+  });
+
+  it('updates a message to the same values it already had', async () => {
+    seedSession('sess-1');
+    seedMessage('m1', { sessionId: 'sess-1' });
+
+    const res = await apiRequest(appWith(chatAdapter())).put('/api/chat/sessions/sess-1/messages/m1').expect(200);
+
+    expect(res.body.data).toMatchObject({ id: 'm1', content: 'Hello' });
+  });
+
+  it('creates a folder with the defaults', async () => {
+    const res = await apiRequest(appWith(chatAdapter())).post('/api/chat/folders').expect(201);
+
+    expect(res.body.data).toMatchObject({ name: 'Untitled Folder', sessionIds: [] });
+  });
+
+  it('updates a folder to the same values it already had', async () => {
+    const created = await apiRequest(appWith(chatAdapter()))
+      .post('/api/chat/folders')
+      .send({ name: 'Folder' })
+      .expect(201);
+
+    const res = await apiRequest(appWith(chatAdapter())).put(`/api/chat/folders/${created.body.data.id}`).expect(200);
+
+    expect(res.body.data).toMatchObject({ name: 'Folder' });
+  });
+});
+
+describe('message deletion and summary labels', () => {
+  it('deletes a message whose session is already gone', async () => {
+    // A message can outlive its session (an out-of-order write is kept rather than dropped),
+    // so the count update is guarded rather than assumed.
+    seedMessage('orphan', { sessionId: 'gone' });
+
+    await apiRequest(appWith(chatAdapter())).delete('/api/chat/sessions/gone/messages/orphan').expect(200);
+
+    expect(repos.chatMessageRepository.list()).toHaveLength(0);
+  });
+
+  it('labels an assistant message with no agent name as "Assistant"', async () => {
+    seedSession('sess-1');
+    seedMessage('m1', { sessionId: 'sess-1', role: 'assistant', content: 'Plain reply' });
+    const adapter = chatAdapter('the summary');
+
+    await apiRequest(appWith(adapter)).post('/api/chat/sessions/sess-1/summarize').send({}).expect(200);
+
+    const [, messages] = adapter.chat.mock.calls[0] as [string, Array<{ content: string }>];
+    expect(messages[1]?.content).toBe('Assistant: Plain reply');
   });
 });
 

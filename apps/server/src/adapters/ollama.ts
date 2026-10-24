@@ -98,10 +98,12 @@ function usageFromOllama(data: OllamaResponse): GenerationTokenUsage | undefined
   const prompt = data.prompt_eval_count;
   const completion = data.eval_count;
   if (prompt === undefined && completion === undefined) return undefined;
+  // `total` is unconditional here: the guard above means at least one counter is
+  // present, so a conditional spread would carry an unreachable false branch.
   return {
     ...(prompt !== undefined ? { prompt } : {}),
     ...(completion !== undefined ? { completion } : {}),
-    ...(prompt !== undefined || completion !== undefined ? { total: (prompt ?? 0) + (completion ?? 0) } : {}),
+    total: (prompt ?? 0) + (completion ?? 0),
   };
 }
 

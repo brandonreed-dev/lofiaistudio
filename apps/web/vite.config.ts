@@ -73,11 +73,14 @@ export default defineConfig({
         'src/stores/groupChatStore.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/lib/services/chatService.ts': { statements: 100, branches: 93, functions: 100, lines: 100 },
         'src/lib/services/groupChatService.ts': { statements: 100, branches: 87, functions: 100, lines: 100 },
-        // Everything else: a baseline, so it can only go up from here.
-        statements: 35,
-        branches: 31,
-        functions: 32,
-        lines: 36,
+        // Everything else: the measured app-wide figure. It was pinned at 35/31/32/36 when
+        // the suite covered far less — the comment above records 34.62%, which is what the
+        // net read before the panel, store and service suites landed. The real number is
+        // 72.72 / 64.14 / 70.26 / 72.6, so the floor now sits where the work actually is.
+        statements: 72,
+        branches: 64,
+        functions: 70,
+        lines: 72,
       },
     },
   },

@@ -272,6 +272,9 @@ covered by the route tests.
 | Route filters (including status/model/minDuration) | `apps/server/src/routes/api/activity.test.ts` |
 | `addActivity` persists the whole record | `apps/server/src/routes/api/context.test.ts` |
 | `onRecord` success/failure semantics | `apps/server/src/services/usage/usageRecorder.test.ts` |
+| The usage → activity merge: the copied telemetry, an absent field staying absent, the measured value winning over the caller's | `apps/server/src/services/activity/usageActivity.test.ts` |
+| The agent-run mapper: the outcome table, the trigger vocabulary, the blank-label fallback | `apps/server/src/services/activity/agentRunActivity.test.ts` |
+| The skill-run mapper: the outcome table, the origin sentence, the trigger vocabulary | `apps/server/src/services/activity/skillRunActivity.test.ts` |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/panels/activity

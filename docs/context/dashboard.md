@@ -11,7 +11,7 @@ parts of the mock are deliberately absent.
 | View state (range, metric, compare, filters, drawer) | `apps/web/src/stores/dashboardStore.ts` |
 | Pure derivations (KPIs, runs, reliability, insights, CSV) | `.../dashboard/dashboardHelpers.ts` |
 | Palette / metric / range catalogs | `.../dashboard/dashboardCatalog.ts` |
-| Sections (banner, header, KPI grid, chart, leaderboard, health, heatmap, reliability, resources, agents, today, activity, runs, drawer) | `.../dashboard/parts/**` |
+| Sections (header, resources/today/activity row, KPI grid, chart, leaderboard, health, heatmap, reliability, agents, runs, drawer) | `.../dashboard/parts/**` |
 | Refresh + hotkeys | `.../dashboard/hooks/{useDashboardRefresh,useDashboardHotkeys}.ts` |
 | Summary + metrics queries | `apps/web/src/lib/queries/orchestration.ts` |
 | Inbox counts / storage sources | `.../lib/queries/{inbox,storage}.ts` |
@@ -37,11 +37,16 @@ estimates a missing count and never renders it as zero.
 | Assets | Σ produced units (images, audio clips, video clips, 3D files); text responses are not assets |
 | Tokens | Σ **reported** completion tokens |
 | Throughput | Σ reported completion tokens ÷ Σ the same events' generation seconds |
-| Cloud spend (est.) | Σ `WorkflowRun.costEstimate` in the window; local inference is `$0.00` |
 | Workflow runs | Runs whose `startedAt` falls in the window |
 | Workflow success % | Completed ÷ (completed + failed) |
 | Active agents | `Agent.status` is `active` or `busy` |
 | Agent tasks | Recorded agent runs (`agentRuns`) whose `startedAt` falls in the window; success rate divides by completed + failed only, so a cancellation neither flatters nor hides (`docs/agents.md`) |
+
+**Cloud spend is not in the row.** The card summed `WorkflowRun.costEstimate`,
+which is `$0.00` on a local-first install — a figure with no information in it — so
+it was retired. The sums are still derivable from the run records, so the card can
+return the day a cloud node is priced; `dashboardHelpers.test.ts` pins the eight
+cards that are there.
 
 ### Token coverage is part of the number
 
@@ -79,9 +84,9 @@ day. The comparison line and every KPI delta use the previous window.
 
 | Section | What it shows |
 | --- | --- |
-| Banner | `executionMode` + real connected/total runtimes; action opens Servers |
+| Top row | Resources & storage · Today across your studio · Live activity — the three cards the UX pass moved above the KPI grid. **The local-first banner is not mounted**: this row replaced it, so the execution-mode claim is no longer rendered here (`parts/DashboardBanner.tsx` is kept for the layout it draws) |
 | Header | Greeting, real counts, “vs previous period” switch, range pills, Refresh, Export CSV |
-| KPI grid | Requests · Tokens · Throughput · Generation time · Workflow runs · Assets · Cloud spend · Active agents. Series-backed cards switch the chart metric; count cards navigate |
+| KPI grid | Requests · Tokens · Throughput · Generation time · Workflow runs · Assets · Active agents · Agent tasks. Series-backed cards switch the chart metric; count cards navigate |
 | Usage chart | Requests / Tokens / Compute / Assets stacked by modality, legend toggles, dashed previous line, accessible data table |
 | Analyst insights | Deterministic signals (offline runtimes, failing workflow, overdue cards, failed requests, nothing loaded) with an optional on-device explanation |
 | Model leaderboard | Requests, Tok/s, average latency, error rate and share per model; the name opens the drawer |
@@ -161,8 +166,10 @@ parsed, and the prune does not rewrite the collection when nothing is old enough
   not maintained — but agent work is now *measured*, in the `agentRuns`
   collection (see `docs/agents.md`), which is where the **Agent tasks** card and
   the Agents card's run figures come from.
-- **“Cloud cost avoided”.** Replaced by the real estimated cloud spend from run
-  records; local inference is stated as `$0.00`.
+- **“Cloud cost avoided”, and the cloud-spend card that replaced it.** The mock
+  multiplied tokens by a made-up $5/M. The card that replaced it summed the real
+  `WorkflowRun.costEstimate` and read `$0.00` on a local-first install, so it was
+  retired from the row as well; the sums remain derivable from the run records.
 - **WebSocket activity frames.** The activity feed polls every 30 seconds; there
   is no server push for it.
 - **Historical usage before this build.** `usageSince` and the chart's empty

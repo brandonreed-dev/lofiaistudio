@@ -217,14 +217,15 @@ describe('Model3DPanel', () => {
     expect(useModel3DStore.getState().models[0].usedReference).toBe(true);
   });
 
-  it('hides the parameters rail from the header button', async () => {
+  it('opens the parameters rail from the header button', async () => {
     renderPanel();
     await screen.findByText('What should we build?');
-    expect(screen.getByRole('button', { name: /Save as template/ })).toBeTruthy();
+    // Collapsed by default since the UX pass — the header button is the way in.
+    expect(screen.queryByRole('button', { name: /Save as template/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Parameters' }));
 
-    expect(screen.queryByRole('button', { name: /Save as template/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Save as template/ })).toBeTruthy();
   });
 
   it('opens a model in the generator viewport from a history tile', async () => {

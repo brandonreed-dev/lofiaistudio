@@ -212,6 +212,57 @@ describe('POST /api/image/text-to-image', () => {
 
     expect(res.body).toMatchObject({ success: false, error: 'ComfyUI did not return an image file' });
   });
+
+  it('logs a failure with the model, the error and the error tone', async () => {
+    // A generation that fails writes an **error** activity row: without it the Activity
+    // panel's "Errors" facet could only ever show workflow failures.
+    const adapter = imageAdapter();
+    adapter.textToImage = async () => {
+      throw new Error('ComfyUI did not return an image file');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/image/text-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image generation failed')).toMatchObject({
+      type: 'runtime.image.completed',
+      tone: 'red',
+      status: 'error',
+      message: 'fake-image failed: ComfyUI did not return an image file',
+    });
+  });
+
+  it('says the error was unknown when the failure carried no message', async () => {
+    const adapter = imageAdapter();
+    adapter.textToImage = async () => {
+      throw new Error('');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/image/text-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image generation failed')?.message).toBe('fake-image failed: unknown error');
+  });
+
+  it('falls back to the request runtime when the model does not name one', async () => {
+    // `runStudioResponse` stamps the response with the *model's* runtime, so an adapter
+    // that does not stamp its models leaves it absent — and then the route's
+    // `studioResponse.runtime ?? runtime` fallback is what names the run.
+    const adapter = imageAdapter();
+    adapter.getModels = async () => [{ id: 'fake-image', name: 'fake-image', modality: 'image', status: 'loaded' }];
+
+    await apiRequest(app(adapter))
+      .post('/api/image/text-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', params: {} })
+      .expect(200);
+
+    // No runtime anywhere, so the activity row falls back to `local`.
+    expect(latestEvent('Image generation completed')).toMatchObject({ entityId: 'local' });
+  });
 });
 
 describe('POST /api/image/image-to-image', () => {
@@ -268,6 +319,53 @@ describe('POST /api/image/image-to-image', () => {
       .expect(500);
 
     expect(res.body).toMatchObject({ success: false, error: 'ComfyUI did not return an image file' });
+  });
+
+  it('logs a failed transformation with the error tone', async () => {
+    const adapter = imageAdapter();
+    adapter.imageToImage = async () => {
+      throw new Error('reference image rejected');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/image/image-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image transformation failed')).toMatchObject({
+      tone: 'red',
+      status: 'error',
+      message: 'fake-image failed: reference image rejected',
+    });
+  });
+
+  it('falls back to `local` when the model does not name a runtime', async () => {
+    const adapter = imageAdapter();
+    adapter.getModels = async () => [{ id: 'fake-image', name: 'fake-image', modality: 'image', status: 'loaded' }];
+
+    await apiRequest(app(adapter))
+      .post('/api/image/image-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(200);
+
+    expect(latestEvent('Image transformation completed')).toMatchObject({
+      entityId: 'local',
+      message: 'local transformed an image with fake-image.',
+    });
+  });
+
+  it('says the error was unknown when a transformation failed with no message', async () => {
+    const adapter = imageAdapter();
+    adapter.imageToImage = async () => {
+      throw new Error('');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/image/image-to-image')
+      .send({ modelId: 'fake-image', prompt: 'a fox', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image transformation failed')?.message).toBe('fake-image failed: unknown error');
   });
 });
 

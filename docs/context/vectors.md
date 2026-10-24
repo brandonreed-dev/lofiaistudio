@@ -159,6 +159,12 @@ confirmation says so.
 
 - `services/vectors/vectorIndex.test.ts` — the pure half: chunking, hashing, the three metrics
   and their directions, top-k ordering, the Float32 round trip, dimension agreement.
+- `services/vectors/vectorIndexer.test.ts` — the run's rules, against the real store and a real
+  temp source tree: the incremental skip, the hash-only refresh, a changed file's replace, a file
+  with no text left, the three caps, both dimension refusals, the walk's bounds and skips, the
+  error row a failed run leaves, ranking with the scan cost, and which runtimes can embed. Also
+  where two findings are pinned: `options.relativePath` is inert (the walk target and the
+  equality filter are the same value), and three walk branches are unreachable on Windows.
 - `routes/api/vectors.test.ts` — the whole pipeline end to end against the real SQLite store,
   with a deterministic stub embedder: index → search → real scores, skip-unchanged,
   touched-not-re-embedded, shrink replaces rather than accumulates, stale detection, cascade

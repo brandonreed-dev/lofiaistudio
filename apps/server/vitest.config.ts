@@ -4,6 +4,12 @@ export default defineConfig({
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     environment: 'node',
+    // Every suite that touches the store opens its own SQLite database (an isolated
+    // `LOFIAISTUDIO_CONFIG_DIR` per file), and the biggest module graphs — `inbox.test.ts`
+    // pulls in the whole email tree — need longer than the 10 s default to import and open
+    // theirs when 148 files are running in parallel workers. Measured: it passes alone in
+    // ~2 s and timed out at the default only under the full suite's load.
+    hookTimeout: 30_000,
     // Rate limiting is off for the suite: hundreds of requests arrive from one
     // address, and tripping a limiter would make unrelated tests fail. It is an
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
@@ -22,6 +28,13 @@ export default defineConfig({
       exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/integration/**'],
       thresholds: {
         'src/adapters/comfyui.ts': { statements: 94, branches: 86, functions: 100, lines: 95 },
+        // The base class, the registry, the embeddings protocol and the OpenAI provider were
+        // covered by nothing directly (20%, 29%, 0%, 13.5%) — every adapter extends or goes
+        // through them, so their contract is now pinned on its own.
+        'src/adapters/base.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/index.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/openaiEmbed.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/cloud/openai.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/adapters/ollama.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/agentTools/managementTools.ts': { statements: 100, branches: 91, functions: 100, lines: 100 },
         'src/agentTools/projectTools.ts': { statements: 99, branches: 81, functions: 100, lines: 100 },
@@ -32,13 +45,27 @@ export default defineConfig({
         'src/costEstimates.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/activity.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
         // The four remaining statements are `model.type` re-checks the resolvers already
-        // make, so they are unreachable rather than untested.
-        'src/routes/api/audio.ts': { statements: 94, branches: 93, functions: 100, lines: 96 },
+        // make, so they are unreachable rather than untested — `resolveSttModel`/
+        // `resolveTtsModel` filter on the type, which is why a wrong-type id answers 404
+        // from the resolver rather than 400 from the guard (`audio.test.ts` pins that).
+        //
+        // Lines and branches sit below the other routes for a second reason: the **legacy**
+        // `/stt` and `/tts` endpoints call `cloudTranscribe`/`cloudSynthesize` with
+        // `runtime: undefined`, and those helpers only consult a provider when one is named
+        // — so the cloud opt-in those endpoints appear to carry can never fire. That is
+        // recorded as a finding in `audio.test.ts` ("cannot reach the cloud path from the
+        // legacy endpoints") rather than "fixed" here, because teaching the legacy request
+        // schemas a provider is a behaviour change with its own review.
+        'src/routes/api/audio.ts': { statements: 94, branches: 79, functions: 100, lines: 93 },
         'src/routes/api/authMiddleware.ts': { statements: 100, branches: 90, functions: 100, lines: 100 },
         'src/routes/api/cloudProviders.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // 208-209 is a guard for `update` returning nothing after the lookup found the
         // row -- a race that cannot be staged through the API.
-        'src/routes/api/chat.ts': { statements: 98, branches: 93, functions: 100, lines: 98 },
+        //
+        // Branches are 95 rather than 93: the six `req.body || {}` fallbacks are unreachable
+        // under `express.json` (body-parser leaves `req.body` as `{}` when it skips parsing),
+        // and the bodyless-request tests in `chat.test.ts` pin that they are not needed.
+        'src/routes/api/chat.ts': { statements: 100, branches: 95, functions: 100, lines: 100 },
         'src/routes/api/comfyWorkflowRoutes.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/dashboard.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/routes/api/image.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
@@ -60,7 +87,12 @@ export default defineConfig({
         'src/routes/api/tasks.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // The calendar-event validator: every branch is a rejection path the panel
         // depends on, so it is held at full coverage.
-        'src/routes/api/calendar.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        //
+        // Branches are 98 rather than 100 because one is unreachable: the delete
+        // handler's `if (existing)` guard runs after a lookup of the same id in the
+        // same tick, so `remove` cannot succeed for a row that was not found. The
+        // guard is kept (and named here) rather than removed on an argument.
+        'src/routes/api/calendar.ts': { statements: 100, branches: 98, functions: 100, lines: 100 },
         'src/routes/api/webhooks.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // Statements below 100 on purpose: two defensive guards are unreachable (a node
         // id that came from the same node set, and a falsy selector the call site already
@@ -71,10 +103,89 @@ export default defineConfig({
         // because a regression here is a regression in all of them.
         'src/routes/api/context.ts': { statements: 94, branches: 82, functions: 100, lines: 100 },
         'src/services/modelDownloadManager.ts': { statements: 82, branches: 72, functions: 85, lines: 82 },
-        statements: 71,
-        branches: 61,
-        functions: 72,
-        lines: 73,
+        // The Inbox AI: 14.8% before its suite, now pinned at the two lines that remain —
+        // `cacheMessageAIResult`'s `if (!existing) return` (unreachable: the index came from
+        // the same array) and one `|| ''` side in `translateMessage`.
+        'src/services/email/EmailAIService.ts': { statements: 99, branches: 96, functions: 100, lines: 100 },
+        'src/services/email/EmailSendService.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The gap `refactor/01-file-notes.md` recorded: only `resolveSkillFetchUrl` was ever
+        // covered, and `executeHttpSkillRequest` (merge → template → method/headers → body)
+        // had no test at all.
+        'src/httpSkillExecutor.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The calendar-provider seam was at 0% (49 statements, no test). The remaining branch
+        // sides are the `...(value ? { key } : {})` spreads on the write-back refs.
+        'src/services/calendar/calendarProviders.ts': { statements: 100, branches: 86, functions: 100, lines: 100 },
+        // The ticks, the group-chat delegate and the two whole-collection reads: each was
+        // covered by nothing (0%, 0%, 7.7%, 33%, 57%) before its own suite.
+        'src/scheduler/index.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/scheduler/emailScheduler.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/websocket/groupChatHandler.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/routes/api/userSessions.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/routes/api/organizationMembers.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // Two wiring modules whose remaining lines need an outside effect a test must not
+        // cause: `runtimes/index.ts` 72-77 (`endpointFor`, `emitEvent` — reachable only from a
+        // real process launch) and `channels/index.ts` 32/38 (`saveChannel`, `handleInbound` —
+        // reachable only from a live Telegram round trip). Everything their routes call is
+        // covered.
+        'src/services/runtimes/index.ts': { statements: 75, branches: 100, functions: 71, lines: 75 },
+        'src/services/channels/index.ts': { statements: 88, branches: 90, functions: 81, lines: 90 },
+        // The Studio dispatch surface: every generation route funnels through `responses.ts`,
+        // and it sat at 55% — the content/input helpers, the video and audio paths and both
+        // audio wrappers had no test. `routes/api/responses.ts` was at 55% with no test file.
+        //
+        // Branches are 98 rather than 100 because three arms are unreachable: `inputItems`'s
+        // string arm (only `messagesFromRequest` calls it, and only for an array input),
+        // `responseBase`'s `part.text ?? ''` (the server builds every output part itself) and
+        // the `??` defaults in `runStudioAudioSpeech`'s return (every `runAudio` path emits an
+        // `audio_speech` item). All three are named in `responses.test.ts`.
+        'src/responses.ts': { statements: 100, branches: 98, functions: 100, lines: 100 },
+        'src/routes/api/responses.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The four OpenAI-compatible cloud providers and their shared base, now all at 100%.
+        // `anthropic.ts` was at 74% and its suite still assigned `globalThis.fetch` with
+        // duck-typed `{ ok: true }` doubles, which cannot reach an error arm at all.
+        'src/adapters/cloud/anthropic.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/cloud/deepseek.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/cloud/openrouter.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/adapters/cloud/openaiCompatible.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The vector indexer's rules: the incremental skip, the hash-only refresh, the caps,
+        // the dimension agreement, the error rows a failed run leaves behind, and the walk's own
+        // bounds. It was at 73/62. Three branches stay uncovered by construction — the
+        // `if (truncated)` guard at the top of the walk, `!entry.isFile()` (Windows cannot put a
+        // socket or a FIFO in a directory listing) and the `embeddings[index] ?? []` default that
+        // `agreedDimensions` has already made unreachable. All three are named in its suite.
+        'src/services/vectors/vectorIndexer.ts': { statements: 98, branches: 96, functions: 100, lines: 100 },
+        // The traversal guard shared by Storage, Code and the indexer (95/75 with no direct
+        // test). Its contract is pinned, including the one hole that remains: the containment
+        // check compares string prefixes with no separator, so a sibling named `<root>-x` is
+        // accepted. Recorded as a finding in the suite rather than "fixed", because narrowing
+        // the guard changes what the listing routes accept.
+        'src/services/storageSources.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The three mappers behind the "one measurement, two records" guarantee, each with its
+        // own suite now: the fields copied from the usage/run row, the outcome tables, the
+        // trigger vocabulary, and that an absent field stays absent rather than becoming zero.
+        'src/services/activity/usageActivity.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/services/activity/agentRunActivity.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/services/activity/skillRunActivity.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // Covered through the routes rather than by a suite of its own; the floor records that
+        // every domain repository in `services/repositories/index.ts` goes through it.
+        'src/services/repositories/collection.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The measured app-wide figure. It was pinned at 71/61/72/73 when far less of the
+        // tree was covered, then at 86/76/87/87, 88/77/89/89 and 90/79/90/91; the Phase-2
+        // sweeps (the adapter contract and registry, the two scheduler ticks, the embeddings
+        // protocol, the OpenAI provider, the group-chat delegate, the two whole-collection
+        // reads, the wiring modules, the Inbox AI and SMTP send services, the HTTP skill
+        // executor, the calendar-provider seam, the Studio dispatch surface and its route, the
+        // four cloud providers, the vector indexer, the storage-source table and the three
+        // activity mappers) took it to 91.4 / 82.06 / 91.6 / 92.83.
+        //
+        // `src/test-utils/**` stays in the denominator, which is what `docs/context/testing.md`
+        // records as deliberate (entrypoints, barrels, type-only modules and test
+        // infrastructure are measured rather than excluded). Excluding it measures 91.49 /
+        // 82.17 / 92.14 / 92.91 — see the open question in `refactor/09`.
+        statements: 91,
+        branches: 81,
+        functions: 91,
+        lines: 92,
       },
     },
   },

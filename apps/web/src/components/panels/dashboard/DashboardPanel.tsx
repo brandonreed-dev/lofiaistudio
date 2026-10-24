@@ -1,6 +1,5 @@
 import { useDashboardMetrics, useDashboardSummary } from '@/lib/queries/orchestration';
 import { useDashboardStore } from '@/stores/dashboardStore';
-import { DashboardBanner } from './parts/DashboardBanner';
 import { DashboardHeader } from './parts/DashboardHeader';
 import { KpiGrid } from './parts/KpiGrid';
 import { UsageChartCard } from './parts/UsageChartCard';
@@ -49,8 +48,13 @@ export function DashboardPanel() {
 
   return (
     <div className="mx-auto px-7 pb-12 pt-6">
-      {/* <DashboardBanner summary={summary} /> */}
-
+      {/*
+        The local-first banner is deliberately not mounted. The UX pass replaced it
+        with the Resources / Today / Live activity row below, which answers the same
+        "what is running" question without repeating the execution-mode claim; the
+        component is kept in `parts/DashboardBanner.tsx` for the layout it draws, and
+        the KPI row it used to introduce is pinned by `dashboardHelpers.test.ts`.
+      */}
       <DashboardHeader
         summary={summary}
         metrics={metrics}

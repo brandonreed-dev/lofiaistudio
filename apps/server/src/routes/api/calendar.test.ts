@@ -2,7 +2,7 @@ import express from 'express';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
 import type { CalendarEvent } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
@@ -18,6 +18,7 @@ import { apiRequest } from '../../test-utils/transportAuth.js';
  */
 let createCalendarRouter: typeof import('./calendar.js').createCalendarRouter;
 let repos: typeof import('../../services/repositories/index.js');
+let syncService: typeof import('../../services/calendar/calendarSyncService.js');
 let app: Express;
 let root: string;
 
@@ -28,6 +29,7 @@ beforeAll(async () => {
   process.env.LOFIAISTUDIO_CONFIG_DIR = root;
   ({ createCalendarRouter } = await import('./calendar.js'));
   repos = await import('../../services/repositories/index.js');
+  syncService = await import('../../services/calendar/calendarSyncService.js');
 
   app = express();
   app.use(express.json());
@@ -166,5 +168,81 @@ describe('calendar event validation', () => {
 
     const res = await apiRequest(app).put(`/api/calendarEvents/${event.id}`).send({ name: 'New title' }).expect(200);
     expect(res.body.data).toMatchObject({ name: 'New title', startMinutes: 540 });
+  });
+});
+
+describe('calendar sync routes', () => {
+  it('lists one state per account, and none when no account is connected', async () => {
+    const res = await apiRequest(app).get('/api/calendarEvents/sources').expect(200);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.data).toEqual([]);
+  });
+
+  it('syncs every account and answers with the states it wrote', async () => {
+    const res = await apiRequest(app).post('/api/calendarEvents/sync').expect(200);
+
+    // No accounts are configured in this suite, so a pass visits nothing and reports
+    // nothing — which is the honest answer rather than a fabricated summary.
+    expect(res.body.data).toEqual([]);
+  });
+
+  it('404s a sync for an account that is not configured', async () => {
+    const res = await apiRequest(app).post('/api/calendarEvents/sync/missing-account').expect(404);
+
+    expect(res.body.error).toContain('Email account not found');
+  });
+
+  it('reports a whole-pass failure instead of answering with a half result', async () => {
+    // `syncAll` swallows a *per-account* failure, so the route's catch is for a failure
+    // that takes the pass itself down (a repository read, a provider that throws before
+    // the loop). Spied rather than faked: the service has its own suite.
+    const spy = vi
+      .spyOn(syncService.calendarSyncService, 'syncAll')
+      .mockRejectedValueOnce(new Error('provider unreachable'));
+
+    const res = await apiRequest(app).post('/api/calendarEvents/sync').expect(500);
+
+    expect(res.body.error).toBe('provider unreachable');
+    spy.mockRestore();
+  });
+
+  it('400s a create body the schema refuses before the validator runs', async () => {
+    // `name` is required and must be a string for `calendarEvents`; the schema guard is
+    // what stops a non-string reaching `validateEvent`.
+    const res = await apiRequest(app).post('/api/calendarEvents').send({ name: 42 }).expect(400);
+
+    expect(res.body.success).toBe(false);
+    expect(res.body.error).toContain('Invalid request body');
+  });
+
+  it('400s an update body the schema refuses before the validator runs', async () => {
+    const event = await createEvent(eventBody({ id: 'schema-guard', name: 'Guarded' }));
+
+    const res = await apiRequest(app).put(`/api/calendarEvents/${event.id}`).send({ name: 42 }).expect(400);
+
+    expect(res.body.error).toContain('Invalid request body');
+  });
+
+  it('falls back to the id in the activity message when a stored row has no name', async () => {
+    // A partial row is a valid row (`docs/agents.md`): a row written by an older build or
+    // an import can carry no `name`, and the message must not read "undefined was updated".
+    // Seeded directly, because the create schema requires a name.
+    repos.calendarEventRepository.add({
+      id: 'nameless',
+      date: '2026-10-15',
+      startMinutes: 540,
+      endMinutes: 570,
+      calendarId: 'local',
+      createdAt: '2026-10-15T00:00:00.000Z',
+      updatedAt: '2026-10-15T00:00:00.000Z',
+    } as CalendarEvent);
+
+    await apiRequest(app).put('/api/calendarEvents/nameless').send({ notes: 'rescheduled' }).expect(200);
+
+    const activity = repos.activityRepository
+      .list()
+      .filter((entry) => entry.entityId === 'nameless' && entry.type === 'calendarEvents.updated');
+    expect(activity.at(-1)?.message).toBe('nameless was updated.');
   });
 });

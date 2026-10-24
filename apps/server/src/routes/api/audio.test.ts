@@ -572,3 +572,69 @@ describe('audio route failure paths', () => {
     expect(tts.body.error).toContain('adapter not connected');
   });
 });
+
+describe('the legacy endpoints, cloud parity and type guards', () => {
+  /** A cloud provider that implements the audio contract, reachable from the legacy router. */
+  function legacyCloudApp() {
+    const registry = new CloudAdapterRegistry();
+    registry.register({
+      provider: 'openai',
+      name: 'OpenAI',
+      supportedModalities: ['audio'],
+      validateConnection: async () => true,
+      chat: async () => '',
+      complete: async () => '',
+      transcribe: async () => ({ text: 'cloud transcript' }),
+      synthesize: async () => ({ audioData: 'data:audio/wav;base64,UklG' }),
+    } as never);
+
+    const instance = express();
+    instance.use(express.json({ limit: '5mb' }));
+    instance.use(
+      '/api',
+      createAudioLegacyRouter({
+        adapterRegistry: sttRegistry([...adapters, sttAdapter]) as never,
+        cloudAdapterRegistry: registry as never,
+      }),
+    );
+    return instance;
+  }
+
+  it('cannot reach the cloud path from the legacy endpoints', async () => {
+    // **Finding, pinned rather than "fixed" here.** The legacy routes call
+    // `cloudTranscribe`/`cloudSynthesize` with `runtime: undefined`, and those helpers only
+    // consult a provider when one is *named* (`runtime ? registry.get(runtime) : undefined`).
+    // So the cloud opt-in the legacy endpoints appear to carry can never fire: a registered
+    // provider is never reached and the request falls through to local resolution.
+    //
+    // Teaching the legacy body a provider is a behaviour change (the legacy request schemas
+    // would have to accept `runtime`), so it is recorded rather than smuggled in.
+    await apiRequest(legacyCloudApp())
+      .post('/api/stt')
+      .send({ modelId: 'whisper-1', audioData: 'data:audio/wav;base64,UklG' })
+      .expect(404);
+
+    await apiRequest(legacyCloudApp()).post('/api/tts').send({ modelId: 'tts-1', text: 'hi' }).expect(404);
+  });
+
+  it('reports a TTS model as not found on the transcribe endpoints', async () => {
+    // `resolveSttModel` filters by type, so a TTS id never reaches the route's own
+    // `type !== 'stt'` guard: the answer is the not-found diagnostic, not a 400. The guard
+    // stays as belt-and-braces, and this pins which of the two actually fires.
+    const res = await apiRequest(sttApp())
+      .post('/api/audio/transcribe')
+      .send({ modelId: 'qwen3-tts', audioData: 'data:audio/wav;base64,UklG' })
+      .expect(404);
+
+    expect(res.body.error).toContain('qwen3-tts');
+  });
+
+  it('reports an STT model as not found on the synthesize endpoints', async () => {
+    const res = await apiRequest(sttApp())
+      .post('/api/audio/synthesize')
+      .send({ modelId: 'qwen3-asr', text: 'hi' })
+      .expect(404);
+
+    expect(res.body.error).toContain('qwen3-asr');
+  });
+});

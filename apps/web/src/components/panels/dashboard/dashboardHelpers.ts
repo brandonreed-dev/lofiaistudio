@@ -196,12 +196,17 @@ export interface KpiInput {
 }
 
 /**
- * The mock's eight cards, using only measured figures.
+ * The KPI row: eight cards, using only measured figures.
  *
- * Tokens and throughput carry their coverage caption; Cloud spend is the
- * estimated cost recorded on runs that used a cloud node (local inference is
- * genuinely $0.00); Active agents is the real status count, because
- * `Agent.runCount` is not maintained anywhere.
+ * Tokens and throughput carry their coverage caption; Active agents is the real
+ * status count, because `Agent.runCount` is not maintained anywhere; Agent tasks
+ * is the recorded-run measurement.
+ *
+ * **Cloud spend is not one of them.** It was retired from the row by the UX pass:
+ * a local-first studio records no cost on a run, so the card read `$0.00` on every
+ * install that had not used a cloud node — a figure with no information in it. The
+ * sums are still derivable from the runs (`costEstimate.estimatedCost`), so the
+ * card can come back with a test the day a cloud node is priced.
  */
 export function buildKpis({ summary, metrics, runs }: KpiInput): KpiModel[] {
   const currentRuns = runsInWindow(runs, metrics.window.from, metrics.window.to);
@@ -210,8 +215,6 @@ export function buildKpis({ summary, metrics, runs }: KpiInput): KpiModel[] {
   const measuredTokens = metrics.totals.tokens > 0;
   const coverage = tokenCoverageLabel(metrics);
   const throughputValue = throughput(metrics);
-  const spend = currentRuns.reduce((sum, run) => sum + (run.costEstimate?.estimatedCost ?? 0), 0);
-  const previousSpend = previousRuns.reduce((sum, run) => sum + (run.costEstimate?.estimatedCost ?? 0), 0);
 
   return [
     {
@@ -269,15 +272,8 @@ export function buildKpis({ summary, metrics, runs }: KpiInput): KpiModel[] {
       tone: 'blue',
       metric: 'assets',
     },
-    // {
-    //   key: 'spend',
-    //   label: 'Cloud spend (est.)',
-    //   value: `$${spend.toFixed(2)}`,
-    //   detail: 'local inference $0.00',
-    //   delta: percentDelta(spend, previousSpend),
-    //   tone: 'accent',
-    //   view: 'integrations',
-    // },
+    // Cloud spend sat here. See the note on `buildKpis`: the card is retired until
+    // a cloud node is priced, and `KpiKey` no longer carries the key.
     {
       key: 'agents',
       label: 'Active agents',

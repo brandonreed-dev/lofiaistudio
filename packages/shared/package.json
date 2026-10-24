@@ -19,6 +19,7 @@
     "check:responses": "npm run build && node check-response-converters.mjs",
     "test": "node ../../scripts/vitest.mjs run",
     "test:watch": "node ../../scripts/vitest.mjs",
+    "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

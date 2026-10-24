@@ -197,6 +197,53 @@ describe('POST /api/3d/text-to-3d', () => {
 
     expect(res.body.success).toBe(false);
   });
+
+  it('logs a failure with the model, the error and the error tone', async () => {
+    const adapter = model3DAdapter();
+    adapter.textTo3D = async () => {
+      throw new Error('ComfyUI did not return a 3D model file');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/text-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', params: {} })
+      .expect(500);
+
+    expect(latestEvent('3D model generation failed')).toMatchObject({
+      type: 'runtime.3d.completed',
+      tone: 'red',
+      status: 'error',
+      message: 'fake-3d failed: ComfyUI did not return a 3D model file',
+    });
+  });
+
+  it('says the error was unknown when the failure carried no message', async () => {
+    const adapter = model3DAdapter();
+    adapter.textTo3D = async () => {
+      throw new Error('');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/text-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', params: {} })
+      .expect(500);
+
+    expect(latestEvent('3D model generation failed')?.message).toBe('fake-3d failed: unknown error');
+  });
+
+  it('falls back to `local` when the model does not name a runtime', async () => {
+    // The route does not forward a `runtime`, so the response carries only what the model
+    // was stamped with — an unstamped model leaves it absent and the fallback fires.
+    const adapter = model3DAdapter();
+    adapter.getModels = async () => [{ id: 'fake-3d', name: 'fake-3d', modality: '3d', status: 'loaded' }];
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/text-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', params: {} })
+      .expect(200);
+
+    expect(latestEvent('3D model generation completed')).toMatchObject({ entityId: 'local' });
+  });
 });
 
 describe('POST /api/3d/image-to-3d', () => {
@@ -242,6 +289,53 @@ describe('POST /api/3d/image-to-3d', () => {
       .expect(500);
 
     expect(res.body).toMatchObject({ success: false, error: 'ComfyUI did not return a 3D model file' });
+  });
+
+  it('logs a failed image-to-3D run with the error tone', async () => {
+    const adapter = model3DAdapter();
+    adapter.imageTo3D = async () => {
+      throw new Error('reference image rejected');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/image-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image-to-3D failed')).toMatchObject({
+      tone: 'red',
+      status: 'error',
+      message: 'fake-3d failed: reference image rejected',
+    });
+  });
+
+  it('says the error was unknown when an image-to-3D failure carried no message', async () => {
+    const adapter = model3DAdapter();
+    adapter.imageTo3D = async () => {
+      throw new Error('');
+    };
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/image-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(500);
+
+    expect(latestEvent('Image-to-3D failed')?.message).toBe('fake-3d failed: unknown error');
+  });
+
+  it('falls back to `local` when the model does not name a runtime', async () => {
+    const adapter = model3DAdapter();
+    adapter.getModels = async () => [{ id: 'fake-3d', name: 'fake-3d', modality: '3d', status: 'loaded' }];
+
+    await apiRequest(app(adapter))
+      .post('/api/3d/image-to-3d')
+      .send({ modelId: 'fake-3d', prompt: 'a chair', referenceImage: 'data:image/png;base64,AA', params: {} })
+      .expect(200);
+
+    expect(latestEvent('Image-to-3D completed')).toMatchObject({
+      entityId: 'local',
+      message: 'local generated a 3D model from an image with fake-3d.',
+    });
   });
 });
 

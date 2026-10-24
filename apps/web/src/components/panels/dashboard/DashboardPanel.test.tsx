@@ -229,12 +229,17 @@ beforeEach(() => {
 });
 
 describe('DashboardPanel', () => {
-  it('renders the banner, greeting and measured KPI figures', async () => {
+  it('renders the greeting and the measured KPI figures', async () => {
     renderPanel();
 
-    expect(await screen.findByText(/Local-first mode active/)).toBeTruthy();
+    // The local-first banner is deliberately **not** mounted: the UX pass replaced
+    // it with the Resources / Today / Live activity row at the top of the panel, so
+    // the execution-mode claim is not rendered here any more.
+    //
+    // The "Active agents" card is the readiness gate: it renders only once the
+    // summary has arrived, which is the wait the banner assertion used to provide.
+    expect(await screen.findByText('2 / 3')).toBeTruthy();
     await waitFor(() => expect(screen.getAllByText('Requests').length).toBeGreaterThan(0));
-    expect(screen.getByText('2 / 3')).toBeTruthy();
     expect(screen.getAllByText(/Reported by 1 of 2 text runtimes/).length).toBeGreaterThan(0);
   });
 

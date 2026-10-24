@@ -358,6 +358,68 @@ describe('skill versions', () => {
   it('404s publishing for a skill that does not exist', async () => {
     await apiRequest(app).post('/api/skills/absent/versions').send({}).expect(404);
   });
+
+  it('404s a restore for a skill that does not exist', async () => {
+    const res = await apiRequest(app).post('/api/skills/absent/versions/v1/restore').send({}).expect(404);
+
+    expect(res.body.error).toBe('Skill not found: absent');
+  });
+
+  it('404s a restore whose write matched no row', async () => {
+    // The lookup found both the skill and the version, but the write reported nothing.
+    // The route refuses rather than answering with a record it did not store.
+    const id = await makeSkill({ name: 'race' });
+    const published = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+    const spy = vi.spyOn(repos.skillRepository, 'update').mockReturnValueOnce(undefined);
+
+    const res = await apiRequest(app)
+      .post(`/api/skills/${id}/versions/${published.body.data.id}/restore`)
+      .send({})
+      .expect(404);
+
+    expect(res.body.error).toBe(`Skill not found: ${id}`);
+    spy.mockRestore();
+  });
+
+  it('reports a publish failure instead of a silent success', async () => {
+    const id = await makeSkill({ name: 'publish-fails' });
+    const spy = vi.spyOn(repos.skillVersionRepository, 'add').mockImplementationOnce(() => {
+      throw new Error('store is read-only');
+    });
+
+    const res = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(500);
+
+    expect(res.body.error).toBe('store is read-only');
+    spy.mockRestore();
+  });
+
+  it('reports a version-list failure', async () => {
+    const id = await makeSkill({ name: 'list-fails' });
+    const spy = vi.spyOn(repos.skillVersionRepository, 'list').mockImplementationOnce(() => {
+      throw new Error('store unavailable');
+    });
+
+    const res = await apiRequest(app).get(`/api/skills/${id}/versions`).expect(500);
+
+    expect(res.body.error).toBe('store unavailable');
+    spy.mockRestore();
+  });
+
+  it('reports a restore failure', async () => {
+    const id = await makeSkill({ name: 'restore-fails' });
+    const published = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+    const spy = vi.spyOn(repos.skillRepository, 'update').mockImplementationOnce(() => {
+      throw new Error('write refused');
+    });
+
+    const res = await apiRequest(app)
+      .post(`/api/skills/${id}/versions/${published.body.data.id}/restore`)
+      .send({})
+      .expect(500);
+
+    expect(res.body.error).toBe('write refused');
+    spy.mockRestore();
+  });
 });
 
 describe('skill CRUD', () => {
@@ -412,6 +474,51 @@ describe('skill CRUD', () => {
       .expect(400);
 
     expect(res.body.error).toBe('configSchema must be an object');
+  });
+
+  it('refuses a method outside the union', async () => {
+    const res = await apiRequest(app).post('/api/skills').send({ name: 'bad-method', method: 'PATCH' }).expect(400);
+
+    expect(res.body.error).toBe('method must be one of: GET, POST');
+  });
+
+  it('refuses a non-string category', async () => {
+    const res = await apiRequest(app).post('/api/skills').send({ name: 'bad-category', category: 5 }).expect(400);
+
+    expect(res.body.error).toBe('category must be a string');
+  });
+
+  it('refuses a non-string endpoint', async () => {
+    const res = await apiRequest(app).post('/api/skills').send({ name: 'bad-endpoint', endpoint: 5 }).expect(400);
+
+    expect(res.body.error).toBe('endpoint must be a string');
+  });
+
+  it('refuses a non-string workflowId', async () => {
+    const res = await apiRequest(app).post('/api/skills').send({ name: 'bad-workflow', workflowId: 5 }).expect(400);
+
+    expect(res.body.error).toBe('workflowId must be a string');
+  });
+
+  it('refuses an array where an object is required', async () => {
+    // `isRecord` rejects an array as well as a scalar: an array passes `typeof === 'object'`,
+    // and a JSON array is not a parameter schema.
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'array-schema', runInputDefaults: ['nope'] })
+      .expect(400);
+
+    expect(res.body.error).toBe('runInputDefaults must be an object');
+  });
+
+  it('refuses a whitespace-only workflowId', async () => {
+    // The check is `.trim()`, so a workflow skill cannot be pointed at a blank id.
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'blank-workflow', executionType: 'workflow', workflowId: '   ' })
+      .expect(400);
+
+    expect(res.body.error).toBe('a workflow skill needs a workflowId');
   });
 
   it('judges a partial update against the row it would produce', async () => {

@@ -1,0 +1,119 @@
+# Testing
+
+The conventions every suite in this repo follows, why they are what they are, and
+where the gates live. Written after the coverage ratchet was first made real (see
+`refactor/09-test-coverage-plan.md`).
+
+## Where the gates are
+
+| Workspace | Config | Command |
+| --- | --- | --- |
+| all three | `scripts/test-all.mjs` (spawns vitest per workspace) | `npm test` / `npm run test:coverage` |
+| `apps/server` | `apps/server/vitest.config.ts` (node) | `npm test -w @lofiaistudio/server` |
+| `apps/web` | `apps/web/vite.config.ts` (jsdom, `src/test/setup.ts`) | `npm test -w @lofiaistudio/web` |
+| `packages/shared` | `packages/shared/vitest.config.ts` (node) | `npm test -w @lofiaistudio/shared` |
+
+Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
+test:coverage`). The thresholds in the three configs are **floors at the measured
+baseline**, not aspirations: a regression below one fails the run. Raise a floor in
+the same change that earns it.
+
+## Picking a style
+
+| The thing under test | Style | Example |
+| --- | --- | --- |
+| Pure logic (filters, derivations, parsers) | plain unit test, no DOM, no mocks | `panels/activity/activityHelpers.test.ts` |
+| A React panel or part | Testing Library + **MSW** for the wire | `panels/users/UsersPanel.test.tsx` |
+| A hook that owns behaviour (a "one write surface") | `renderHook` + MSW, asserting the **request body** | `panels/settings` hooks |
+| A store | `installMemoryStorage()` + `setState` reset | `stores/serversStore.test.ts` |
+| A server route | supertest against a router on an isolated config dir | `routes/api/inbox.test.ts` |
+| A server service with a seam | the module's own injectable seam (client, transport, clock) | `services/email/imapWatcher.test.ts` |
+| An adapter that speaks HTTP | `vi.stubGlobal('fetch', …)` + a real `ReadableStream` body | `adapters/ollama.test.ts` |
+
+## Faking the wire
+
+**On the web, MSW is the only way** (`src/test/msw.ts`). Three styles used to
+coexist — real `Response` objects handed to a stubbed `fetch`, hand-rolled
+duck-typed `{ ok, status, json }` objects that were not `Response`s at all, and
+assertions on `fetch.mock.calls` to infer what a server would have seen. Handlers
+state the contract instead (method, path, request) and the client runs its real
+code path. `installMsw()` fails the test on an unhandled request rather than
+letting it reach the network.
+
+**On the server, `vi.stubGlobal('fetch', …)` is the norm**, because there is no
+service worker to run MSW in and the adapters are the boundary being pinned. Use a
+real `ReadableStream` for a streaming body, so the parser is exercised rather than
+mocked around.
+
+No duck-typed response doubles anywhere. If a test needs a `Response`, it builds
+one.
+
+## Mock fidelity — the trap this codebase keeps hitting
+
+A stub that is more permissive than the real thing hides what it stands in for.
+Every one of these was a real find, and each is now written down in the suite that
+hit it:
+
+- A repository stub that returned rows **by reference** made a `delete` look like it
+  worked; returning copies (as the real store does) turned it into a failure.
+- A `measureSkillRun` stub that ignored the `httpStatus` picker left the picker
+  uncovered *and* left the recorded status unasserted (`agentTools/skillTools.test.ts`).
+- A fetch double that **ignored its abort signal** left a cancelled download stuck in
+  `downloading`, so the cancellation path never ran (`modelDownloadManager.test.ts`).
+- A 3D history stub that reported meshes under `models` (the *classifier's* name) rather
+  than `meshes` (the wire name) made every run poll to timeout.
+- Asserting a model's status via `getModels()` proves nothing: that call re-fetches and
+  rebuilds the list, resetting every status.
+
+## Things that persist across tests
+
+Repositories and mock objects accumulate within a file. So:
+
+- a lookup by key returns the **first** match ever recorded — assert the *most recent*
+  match (`latestEvent(title)` is the shared shape for activity rows), or
+- set the fixture explicitly with `replace([...])` when the assertion is exact.
+
+`beforeEach` resets every stub. A test that stubs a *rejection* against a
+synchronous call is not testing the catch — `mockRejectedValue` hands a sync caller
+a rejected promise, which is truthy.
+
+## Accessibility
+
+Two tools, and they do not overlap (`src/test/axe.ts`):
+
+- `eslint-plugin-jsx-a11y` is static and catches clickable `div`s and missing
+  handlers; it reports **nothing** for `<button><Icon /></button>`.
+- `axe-core` catches the icon-only button (`button-name`) and the orphaned label; it
+  reports nothing for a clickable `div`.
+
+Every suite that renders a component runs an axe assertion. **Scope it to
+`document.body` for anything that portals** (every Radix dialog): a container-scoped
+scan reports *clean*, which is worse than no assertion. jsdom applies no CSS, so
+`hidden`/`sr-only` hide nothing — give the element a name anyway.
+
+## Time and the clock
+
+Pin the clock when an assertion reads it (`vi.useFakeTimers({ toFake: ['Date'] })` +
+`vi.setSystemTime`), and build timezone-sensitive expectations from local day keys
+rather than fixed `…Z` instants — a UTC timestamp lands on a different local day
+depending on where the suite runs.
+
+## The server's coverage caveat
+
+`apps/server/vitest.config.ts` **excludes `src/integration/**` from coverage**. Those
+suites still run and still fail the build, but they do not count toward the numbers —
+so a module exercised only by an integration test reads as uncovered. Route-level
+supertest suites exist alongside them for exactly that reason.
+
+## Deliberately uncovered
+
+Kept in the denominator rather than excluded, per `refactor/08`:
+
+- `apps/server/src/index.ts` — the process entrypoint; it binds a port on import.
+- Barrel files (`agentChatTools.ts`, `services/email/index.ts`, `packages/shared/src/index.ts`).
+- `packages/shared/src/types/**` — type-only.
+- `src/test/**` and `test-utils/**` — test infrastructure.
+
+
+**Rule:** when a stub disagrees with the module it replaces, fix the stub — never
+weaken the assertion.

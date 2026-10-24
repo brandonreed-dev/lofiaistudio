@@ -306,6 +306,20 @@ describe('message flags', () => {
     });
   });
 
+  it('clears the flag when a message is un-starred', async () => {
+    // The other half of the same rule: removing the flag is `remove`, not an `add` with a
+    // false value, and the mailbox has to be told the same thing.
+    seedMessage('m1', { starred: true, flagged: true });
+    emailMocks.sync.getEmailAccount.mockReturnValue({ id: 'acc-1' });
+
+    const res = await apiRequest(app).post('/api/inbox/messages/m1/star').send({ starred: false }).expect(200);
+
+    expect(res.body.data).toMatchObject({ starred: false, flagged: false });
+    expect(emailMocks.imap.applyMessageFlags).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      remove: ['\\Flagged'],
+    });
+  });
+
   it('404s a star for a message that is not there', async () => {
     const res = await apiRequest(app).post('/api/inbox/messages/absent/star').send({ starred: true }).expect(404);
 
@@ -342,6 +356,19 @@ describe('POST /api/inbox/messages/:id/move', () => {
 
     expect(res.body.data).toMatchObject({ folder: 'archive', providerFolder: 'Archive/2026' });
     expect(res.body.data.mailbox).toMatchObject({ applied: true, destinationPath: 'Archive/2026' });
+  });
+
+  it('keeps the message where it was when the mailbox refuses the move', async () => {
+    // Best-effort: a refused push must not cost the user their click, and the stored
+    // folder must not claim a move that did not happen.
+    seedMessage('m1', { providerFolder: 'INBOX', folder: 'inbox' });
+    emailMocks.sync.getEmailAccount.mockReturnValue({ id: 'acc-1' });
+    emailMocks.imap.moveMessageToFolder.mockResolvedValue({ applied: false, warning: 'mailbox offline' });
+
+    const res = await apiRequest(app).post('/api/inbox/messages/m1/move').send({ folder: 'archive' }).expect(200);
+
+    expect(res.body.data).toMatchObject({ folder: 'archive', providerFolder: 'INBOX' });
+    expect(res.body.data.mailbox).toMatchObject({ applied: false, warning: 'mailbox offline' });
   });
 
   it('keeps the previous provider folder when the move did not apply', async () => {
@@ -583,6 +610,45 @@ describe('email accounts', () => {
     expect(res.body.data).toMatchObject({ authMethod: 'password' });
   });
 
+  it('fills in every default for a body that names only an address', async () => {
+    // The modal sends only what the user typed; the payload normaliser is what gives the
+    // row a usable IMAP/SMTP shape (and `imapUsername` falls back to the address).
+    const res = await apiRequest(app).post('/api/inbox/accounts').send({ email: 'only@test' }).expect(201);
+
+    expect(res.body.data).toMatchObject({
+      label: 'Email Account',
+      imapHost: '',
+      imapPort: 993,
+      imapSecurity: 'ssl',
+      imapUsername: 'only@test',
+      smtpHost: '',
+      smtpPort: 587,
+      smtpSecurity: 'starttls',
+      smtpUsername: 'only@test',
+    });
+  });
+
+  it('attaches a calendar sign-in and releases that session too', async () => {
+    // AAD issues one token per resource, so the calendar has its own device-code session;
+    // both are spent once their tokens live on the account.
+    const res = await apiRequest(app)
+      .post('/api/inbox/accounts')
+      .send({
+        email: 'me@outlook.com',
+        provider: 'outlook',
+        authMethod: 'oauth2',
+        oauthAccessToken: 'tok',
+        oauthScopes: ['IMAP.AccessAsUser.All'],
+        oauthSessionId: 'sess-mail',
+        calendarOAuthSessionId: 'sess-cal',
+      })
+      .expect(201);
+
+    expect(res.body.data).toMatchObject({ authMethod: 'oauth2' });
+    expect(emailMocks.oauth.applyCalendarSession).toHaveBeenCalledWith('sess-cal', expect.anything());
+    expect(emailMocks.oauth.releaseSession).toHaveBeenCalledWith('sess-cal');
+  });
+
   it('keeps oauth2 for a provider that has an OAuth path, and fills in the provider', async () => {
     const res = await apiRequest(app)
       .post('/api/inbox/accounts')
@@ -650,6 +716,21 @@ describe('account lifecycle', () => {
     expect(emailMocks.restartAccountSync).toHaveBeenCalled();
     // No session was named, so none is released.
     expect(emailMocks.oauth.releaseSession).not.toHaveBeenCalled();
+  });
+
+  it('attaches a calendar sign-in on update and releases that session too', async () => {
+    // The calendar consent can be granted after the mailbox is already connected, so the
+    // update path has to apply *and* spend that session exactly as the create path does.
+    emailMocks.sync.getEmailAccount.mockReturnValue({ id: 'acc-1', provider: 'outlook', authMethod: 'oauth2' });
+
+    const res = await apiRequest(app)
+      .put('/api/inbox/accounts/acc-1')
+      .send({ calendarOAuthSessionId: 'sess-cal-2' })
+      .expect(200);
+
+    expect(res.body.data).toMatchObject({ id: 'acc-1' });
+    expect(emailMocks.oauth.applyCalendarSession).toHaveBeenCalledWith('sess-cal-2', expect.anything());
+    expect(emailMocks.oauth.releaseSession).toHaveBeenCalledWith('sess-cal-2');
   });
 
   it('404s a delete for an account that is not there', async () => {
@@ -750,6 +831,31 @@ describe('OAuth device-code sign-in', () => {
 
     expect(res.body.data).toEqual({ success: true });
     expect(emailMocks.oauth.releaseSession).toHaveBeenCalledWith('sess-1');
+  });
+
+  it('asks for the calendar scopes when the sign-in is for a calendar', async () => {
+    // The mail token cannot call Graph, so the purpose has to reach the service.
+    emailMocks.oauth.startDeviceCode.mockResolvedValue({ userCode: 'ABCD' });
+
+    await apiRequest(app)
+      .post('/api/inbox/oauth/microsoft/device/start')
+      .send({ clientId: 'cid', tenant: 'consumers', purpose: 'calendar' })
+      .expect(200);
+
+    expect(emailMocks.oauth.startDeviceCode).toHaveBeenCalledWith(
+      expect.objectContaining({ tenant: 'consumers', purpose: 'calendar' }),
+    );
+  });
+
+  it('reports a poll failure in the standard envelope', async () => {
+    emailMocks.oauth.pollDeviceCode.mockRejectedValue(new Error('oauth endpoint down'));
+
+    const res = await apiRequest(app)
+      .post('/api/inbox/oauth/microsoft/device/poll')
+      .send({ sessionId: 'sess-1' })
+      .expect(500);
+
+    expect(res.body.error).toBe('oauth endpoint down');
   });
 
   it('404s a token refresh for an account that is not there', async () => {

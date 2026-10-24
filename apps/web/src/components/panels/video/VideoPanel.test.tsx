@@ -206,14 +206,15 @@ describe('VideoPanel', () => {
     expect(useVideoStore.getState().videos[0].usedReference).toBe(true);
   });
 
-  it('hides the parameters rail from the header button', async () => {
+  it('opens the parameters rail from the header button', async () => {
     renderPanel();
     await screen.findByText('What should move?');
-    expect(screen.getByText('Sampling')).toBeTruthy();
+    // Collapsed by default since the UX pass — the header button is the way in.
+    expect(screen.queryByText('Sampling')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Parameters' }));
 
-    expect(screen.queryByText('Sampling')).toBeNull();
+    expect(screen.getByText('Sampling')).toBeTruthy();
   });
 
   it('opens the lightbox from a tile and deletes with confirmation', async () => {

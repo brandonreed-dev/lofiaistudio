@@ -52,6 +52,7 @@ const emptyRegistry = () => ({ get: () => undefined, getAll: () => [], findModel
 function makeServices(
   registry: unknown = makeFakeAdapterRegistry(makeFakeTextAdapter()),
   cloudRegistry: InstanceType<typeof CloudAdapterRegistry> = new CloudAdapterRegistry(),
+  emit?: (event: never) => unknown,
 ) {
   const activities: Row[] = [];
   const now = () => new Date().toISOString();
@@ -65,6 +66,7 @@ function makeServices(
         dbOperations.addToCollection('activity', activity);
         return activity as never;
       },
+      ...(emit ? { emit: emit as never } : {}),
     },
     cloudRegistry,
   );
@@ -252,6 +254,30 @@ describe('workflowRunner', () => {
       // node config or input, the workflow description is used.
       expect(outputOf(run).t1).toEqual({ text: 'completed: Test workflow' });
     });
+
+    it('records the tokens a local text node reported', async () => {
+      // The runner measures each text node, and the counts come from the adapter's own
+      // listener rather than from a second read of the reply.
+      const adapter = makeFakeTextAdapter();
+      adapter.complete = async (
+        id: string,
+        prompt: string,
+        _params?: unknown,
+        _onToken?: unknown,
+        onUsage?: (usage: unknown) => void,
+      ) => {
+        onUsage?.({ prompt: 5, completion: 7, total: 12 });
+        return `completed: ${prompt}`;
+      };
+      const { services } = makeServices(makeFakeAdapterRegistry(adapter));
+      const workflow = makeWorkflow('wf-text-usage', [{ id: 't1', type: 'model.text', label: 'llm', config: {} }]);
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      expect(dbOperations.getCollection('usageEvents').at(-1)).toMatchObject({
+        tokens: { prompt: 5, completion: 7, total: 12 },
+      });
+    });
   });
 
   describe('model resolution delegation', () => {
@@ -355,6 +381,36 @@ describe('workflowRunner', () => {
       const run = await services.runWorkflow(workflow as never, 'manual');
 
       expect(outputOf(run).t1).toEqual({ text: 'cloud: hi', provider: 'openai' });
+    });
+
+    it('records the tokens a cloud text node reported', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (
+          _model: string,
+          prompt: string,
+          _params?: unknown,
+          _onToken?: unknown,
+          onUsage?: (usage: unknown) => void,
+        ) => {
+          onUsage?.({ prompt: 3, completion: 4, total: 7 });
+          return `cloud: ${prompt}`;
+        },
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-cloud-usage', [
+        {
+          id: 't1',
+          type: 'model.text',
+          label: 'llm',
+          config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'hi' },
+        },
+      ]);
+
+      await services.runWorkflow(workflow as never, 'manual');
+
+      expect(dbOperations.getCollection('usageEvents').at(-1)).toMatchObject({
+        tokens: { prompt: 3, completion: 4, total: 7 },
+      });
     });
 
     it('skips a cloud text node whose provider is not configured', async () => {
@@ -802,6 +858,21 @@ describe('workflowRunner', () => {
 
       expect(run.status).toBe('completed');
       expect(Object.keys(outputOf(run))).toEqual(['a']);
+    });
+  });
+
+  describe('job-event emission', () => {
+    it('completes a run even when the job-event listener throws', async () => {
+      // `emitJobEvent` already never rejects; this also contains a throwing listener, so a
+      // job that could not be started never turns a finished run into a failed one.
+      const { services } = makeServices(undefined, undefined, () => {
+        throw new Error('dispatcher down');
+      });
+      const workflow = makeWorkflow('wf-emit-throws', [{ id: 't1', type: 'model.text', label: 'llm', config: {} }]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(run.status).toBe('completed');
     });
   });
 });

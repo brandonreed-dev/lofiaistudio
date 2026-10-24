@@ -70,8 +70,17 @@ beforeEach(() => {
   mocks.executeHttpSkillRequest.mockReset();
   mocks.recordSkillRun.mockReset();
   mocks.measureSkillRun.mockReset();
-  // Pass-through: the real wrapper records, this stub just runs the work.
-  mocks.measureSkillRun.mockImplementation(async (_meta: unknown, fn: () => Promise<unknown>) => fn());
+  // Faithful pass-through. The real wrapper resolves the `httpStatus` picker against
+  // the result before recording it, so this stub does too — a stub that skipped the
+  // picker left it uncovered *and* left the recorded status unasserted, which is the
+  // mock-fidelity trap `refactor/08` records.
+  mocks.measureSkillRun.mockImplementation(async (meta: { httpStatus?: unknown }, fn: () => Promise<unknown>) => {
+    const result = await fn();
+    const spec = meta.httpStatus;
+    const status = typeof spec === 'function' ? (spec as (out: unknown) => number | undefined)(result) : spec;
+    mocks.recordSkillRun({ ...meta, httpStatus: status });
+    return result;
+  });
 });
 
 afterEach(() => {
@@ -168,6 +177,9 @@ describe('invokeSkillForAgentChat', () => {
     );
 
     expect(result).toEqual({ httpStatus: 200, result: { ok: true } });
+    // The run log's `httpStatus` is read from this picker rather than from a second
+    // read of the response, and the Skills panel's run table renders it.
+    expect(mocks.recordSkillRun).toHaveBeenCalledWith(expect.objectContaining({ httpStatus: 200 }));
   });
 
   it('says an internal skill has nothing to run rather than pretending it ran', async () => {
@@ -251,5 +263,21 @@ describe('invokeSkillForAgentChat', () => {
     await expect(
       invokeSkillForAgentChat(skill({ executionType: 'workflow', workflowId: 'w' }), {}, 'http://api'),
     ).rejects.toThrow('Workflow run failed (503)');
+  });
+
+  it('records a non-Error failure by its string form, not as [object Object]', async () => {
+    // A rejected fetch can carry anything; the run log has to stay readable.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject('socket hang up')),
+    );
+
+    await expect(
+      invokeSkillForAgentChat(skill({ executionType: 'workflow', workflowId: 'w' }), {}, 'http://api'),
+    ).rejects.toBe('socket hang up');
+
+    expect(mocks.recordSkillRun).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'failed', error: 'socket hang up' }),
+    );
   });
 });

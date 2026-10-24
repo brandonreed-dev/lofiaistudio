@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse, installMsw, server } from '@/test/msw';
 import {
   countGltfGeometry,
   fetchModel3dGeometryStats,
@@ -125,37 +126,28 @@ describe('model3dGeometryStats', () => {
 });
 
 describe('fetchModel3dGeometryStats', () => {
+  // MSW, not a stubbed `globalThis.fetch`: the wire contract is the thing being pinned
+  // (`docs/context/testing.md`). The mesh URL is a static file, so the handler answers
+  // bytes rather than the `/api` envelope.
+  installMsw(http.get('/api/files/x/mesh.glb', () => new HttpResponse(glb(INDEXED), { status: 200 })));
+
   it('reads stats from a fetched mesh', async () => {
-    const fetchMock = async () => new Response(glb(INDEXED), { status: 200 });
-    const original = globalThis.fetch;
-    globalThis.fetch = fetchMock as typeof fetch;
-    try {
-      expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toEqual({
-        vertices: 24,
-        triangles: 12,
-      });
-    } finally {
-      globalThis.fetch = original;
-    }
+    expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toEqual({
+      vertices: 24,
+      triangles: 12,
+    });
   });
 
   it('swallows a failed read so the chips simply do not appear', async () => {
-    const original = globalThis.fetch;
-    globalThis.fetch = (async () => {
-      throw new Error('offline');
-    }) as typeof fetch;
-    try {
-      expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toBeNull();
-    } finally {
-      globalThis.fetch = original;
-    }
+    server.use(http.get('/api/files/x/mesh.glb', () => new HttpResponse('nope', { status: 404 })));
 
-    globalThis.fetch = (async () => new Response('nope', { status: 404 })) as typeof fetch;
-    try {
-      expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toBeNull();
-    } finally {
-      globalThis.fetch = original;
-    }
+    expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toBeNull();
+  });
+
+  it('swallows a transport failure too', async () => {
+    server.use(http.get('/api/files/x/mesh.glb', () => HttpResponse.error()));
+
+    expect(await fetchModel3dGeometryStats('/api/files/x/mesh.glb', 'glb')).toBeNull();
   });
 });
 

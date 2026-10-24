@@ -184,14 +184,18 @@ describe('ImagePanel', () => {
     expect(posts[0].body).toMatchObject({ modelId: 'sdxl-turbo', prompt: 'a red fox', runtime: 'unsloth' });
   });
 
-  it('hides the parameters rail from the header button', async () => {
+  it('opens the parameters rail from the header button', async () => {
     renderPanel();
     await screen.findByText('What should we create?');
-    expect(screen.getByText('Sampling')).toBeTruthy();
+    // The rail is collapsed by default (the UX pass made it opt-in), so the header's
+    // Parameters button is the only way in — and its `aria-pressed` is the state.
+    expect(screen.queryByText('Sampling')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Parameters' }).getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(screen.getByRole('button', { name: 'Parameters' }));
 
-    expect(screen.queryByText('Sampling')).toBeNull();
+    expect(screen.getByText('Sampling')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Parameters' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('opens the lightbox from a tile and deletes with confirmation', async () => {

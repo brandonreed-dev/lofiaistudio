@@ -480,3 +480,136 @@ describe('OllamaAdapter load and unload', () => {
     expect(await adapter.unloadModel('qwen2.5:7b')).toBe(false);
   });
 });
+
+describe('OllamaAdapter embeddings', () => {
+  it('returns one vector per input, in request order', async () => {
+    const fetchMock = installFetch(() =>
+      jsonResponse({
+        model: 'nomic-embed-text',
+        embeddings: [
+          [1, 2],
+          [3, 4],
+        ],
+      }),
+    );
+
+    const vectors = await new OllamaAdapter(ENDPOINT).embedTexts('nomic-embed-text', ['a', 'b']);
+
+    // Positional pairing is the contract the vector indexer relies on: vector[i]
+    // belongs to texts[i].
+    expect(vectors).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`${ENDPOINT}/api/embed`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      model: 'nomic-embed-text',
+      input: ['a', 'b'],
+    });
+  });
+
+  it('makes no request for an empty input list', async () => {
+    const fetchMock = installFetch(() => jsonResponse({ embeddings: [] }));
+
+    expect(await new OllamaAdapter(ENDPOINT).embedTexts('m', [])).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('surfaces the HTTP failure', async () => {
+    installFetch(() => jsonResponse({}, 404, 'Not Found'));
+
+    await expect(new OllamaAdapter(ENDPOINT).embedTexts('m', ['a'])).rejects.toThrow('HTTP 404: Not Found');
+  });
+
+  it("surfaces Ollama's own refusal message", async () => {
+    installFetch(() => jsonResponse({ error: 'model "m" not found, try pulling it first' }));
+
+    await expect(new OllamaAdapter(ENDPOINT).embedTexts('m', ['a'])).rejects.toThrow('not found');
+  });
+
+  it('refuses a reply whose length disagrees with the request', async () => {
+    // A short answer would attach embeddings to the wrong chunks, so it is an error
+    // rather than a partial result the indexer would mis-pair silently.
+    installFetch(() => jsonResponse({ embeddings: [[1, 2]] }));
+
+    await expect(new OllamaAdapter(ENDPOINT).embedTexts('m', ['a', 'b'])).rejects.toThrow(
+      'Ollama returned 1 embeddings for 2 inputs',
+    );
+  });
+
+  it('treats a reply with no embeddings array as a length mismatch', async () => {
+    installFetch(() => jsonResponse({ model: 'm' }));
+
+    await expect(new OllamaAdapter(ENDPOINT).embedTexts('m', ['a'])).rejects.toThrow('0 embeddings for 1 inputs');
+  });
+
+  it('carries the abort signal to fetch', async () => {
+    const fetchMock = installFetch(() => jsonResponse({ embeddings: [[1]] }));
+    const controller = new AbortController();
+
+    await new OllamaAdapter(ENDPOINT).embedTexts('m', ['a'], controller.signal);
+
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+  });
+});
+
+describe('OllamaAdapter completion usage', () => {
+  it('reports the token counts from a non-streaming completion', async () => {
+    installFetch(() =>
+      jsonResponse({
+        model: 'm',
+        created_at: '',
+        response: 'Once upon',
+        done: true,
+        prompt_eval_count: 7,
+        eval_count: 11,
+      }),
+    );
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+
+    await new OllamaAdapter(ENDPOINT).complete('m', 'prompt', params(), undefined, (usage) => reported.push(usage));
+
+    expect(reported).toEqual([{ prompt: 7, completion: 11, total: 18 }]);
+  });
+
+  it('reports the counts Ollama sends on the final streaming line', async () => {
+    installFetch(() =>
+      streamResponse([
+        '{"response":"Once"}\n',
+        '{"response":" upon","done":true,"prompt_eval_count":3,"eval_count":5}\n',
+      ]),
+    );
+    const reported: Array<{ prompt?: number; completion?: number; total?: number }> = [];
+
+    await new OllamaAdapter(ENDPOINT).complete(
+      'm',
+      'prompt',
+      params(),
+      () => {},
+      (usage) => reported.push(usage),
+    );
+
+    expect(reported).toEqual([{ prompt: 3, completion: 5, total: 8 }]);
+  });
+
+  it('reports a one-sided count without inventing the other half', async () => {
+    // Ollama can answer with only one of the two counters (a cached prompt reports
+    // no `prompt_eval_count`). The absent half must stay absent rather than being
+    // filled in with a zero that reads like a measurement.
+    installFetch(() => jsonResponse({ response: 'x', done: true, eval_count: 5 }));
+    const completionOnly: Array<Record<string, number>> = [];
+
+    await new OllamaAdapter(ENDPOINT).complete('m', 'prompt', params(), undefined, (usage) =>
+      completionOnly.push(usage),
+    );
+
+    expect(completionOnly).toEqual([{ completion: 5, total: 5 }]);
+
+    installFetch(() => jsonResponse({ response: 'x', done: true, prompt_eval_count: 4 }));
+    const promptOnly: Array<Record<string, number>> = [];
+
+    await new OllamaAdapter(ENDPOINT).complete('m', 'prompt', params(), undefined, (usage) => promptOnly.push(usage));
+
+    expect(promptOnly).toEqual([{ prompt: 4, total: 4 }]);
+  });
+});

@@ -58,9 +58,11 @@ export async function embedViaOpenAi(options: OpenAiEmbedOptions): Promise<numbe
     );
   }
 
-  // `index` when present, else the array's own order.
+  // `index` when present, else the array's own order. The comparator casts rather than
+  // falling back to `0`: the check beside it guarantees every entry carries a number, so a
+  // `?? 0` there would be an unreachable branch.
   const ordered = data.every((entry) => typeof entry.index === 'number')
-    ? [...data].sort((left, right) => (left.index ?? 0) - (right.index ?? 0))
+    ? [...data].sort((left, right) => (left.index as number) - (right.index as number))
     : data;
 
   return ordered.map((entry) => {

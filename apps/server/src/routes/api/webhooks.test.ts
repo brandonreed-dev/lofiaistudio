@@ -100,6 +100,26 @@ describe('POST /api/webhooks/trigger/:token', () => {
     expect(JSON.stringify(emit.mock.calls)).not.toContain('super-secret-token');
   });
 
+  it('contains a throwing job-event listener', async () => {
+    // Same containment as the workflow runner's: a webhook call must not fail because the
+    // job dispatcher did. The emit is awaited inside a try/catch, so this answers 200.
+    seedWebhook({ id: 'contained', token: 'tok-contained' });
+    emit.mockRejectedValueOnce(new Error('dispatcher down'));
+
+    await apiRequest(app).post('/api/webhooks/trigger/tok-contained').send({}).expect(200);
+  });
+
+  it('still fires when no job-event listener is wired at all', async () => {
+    // `emit` is optional on the deps object — a caller that does not wire job events must
+    // still be able to trigger a webhook.
+    const bare = express();
+    bare.use(express.json());
+    bare.use('/api/webhooks', createWebhooksRouter({ runWorkflow: runWorkflow as never }));
+    seedWebhook({ id: 'no-emit', token: 'tok-no-emit' });
+
+    await apiRequest(bare).post('/api/webhooks/trigger/tok-no-emit').send({}).expect(200);
+  });
+
   it('404s a token that matches no webhook', async () => {
     const res = await apiRequest(app).post('/api/webhooks/trigger/absent').send({}).expect(404);
 

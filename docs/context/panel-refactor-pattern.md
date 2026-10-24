@@ -1180,7 +1180,7 @@ panels/dashboard/
     useDashboardRefresh.ts  # connect runtimes + invalidate the dashboard queries
     useDashboardHotkeys.ts  # r refresh · 1–4 ranges · Esc close drawer
   parts/
-    DashboardBanner · DashboardHeader
+    DashboardHeader            # the banner is NOT mounted — see the note below
     KpiGrid (KpiCard inline) · UsageChartCard · UsageChart · UsageDataTable
     InsightsCard · ModelLeaderboardCard · ModelUsageDrawer
     RuntimeHealthCard · UsageHeatmapCard · WorkflowReliabilityCard
@@ -1220,11 +1220,19 @@ deviations — each because the data does not support the mock's assertion:
 
 - **Tokens and throughput carry a coverage caption** (see
   `docs/dashboard.md`); a runtime that reports nothing shows `—`, not `0`.
-- **“Cloud cost avoided” is “Cloud spend (est.)”.** The mock multiplied tokens by
-  a made-up $5/M; the card now sums the real `WorkflowRun.costEstimate` values and
-  states that local inference is `$0.00`.
-- **“Agent tasks” is “Active agents”.** `Agent.runCount` is always zero in this
-  build, so an “N tasks done” figure would be fictional.
+- **“Cloud cost avoided” is gone, and so is the “Cloud spend (est.)” card that
+  replaced it.** The mock multiplied tokens by a made-up $5/M; the replacement
+  summed the real `WorkflowRun.costEstimate` values and read `$0.00` on a
+  local-first install, so the UX pass retired it from the row. The sums remain
+  derivable from the run records.
+- **The local-first banner is not mounted.** The UX pass put the
+  Resources / Today / Live activity row at the top of the panel instead, so the
+  execution-mode claim is not rendered on this page; `parts/DashboardBanner.tsx` is
+  kept for the layout it draws.
+- **“Agent tasks” is a real card now.** The mock's figure was left out while
+  `Agent.runCount` was unmaintained — but agent work is *measured* in `agentRuns`
+  (`docs/agents.md`), so both **Active agents** and **Agent tasks** are rendered,
+  the latter last.
 - **Runtime uptime bars are absent.** Only the current `/api/runtimes` state is
   known; the card says history is not recorded.
 - **The resources ring is drawn as labelled meters.** The mock's RAM/CPU rings are
