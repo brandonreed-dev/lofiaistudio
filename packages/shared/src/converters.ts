@@ -213,7 +213,7 @@ function autoLayout(
 
 export function convertComfyUI(
   data: Record<string, unknown>,
-  name: string,
+  _name: string,
 ): { nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null {
   // Validate format
   const keys = Object.keys(data);
@@ -259,7 +259,7 @@ export function convertComfyUI(
     const fromUid = nodeIdMap.get(ckey);
     if (!fromUid) continue;
 
-    for (const [inputName, inputVal] of Object.entries(cnode.inputs)) {
+    for (const inputVal of Object.values(cnode.inputs)) {
       // ComfyUI edges are arrays like ["4", 0] meaning node "4", output index 0
       if (Array.isArray(inputVal) && inputVal.length >= 2 && typeof inputVal[0] === 'string') {
         const targetCkey = inputVal[0];
@@ -299,7 +299,7 @@ export function convertComfyUI(
 
 export function convertN8N(
   data: Record<string, unknown>,
-  name: string,
+  _name: string,
 ): { nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null {
   if (!data.nodes || !Array.isArray(data.nodes)) return null;
 

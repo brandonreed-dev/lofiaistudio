@@ -351,6 +351,8 @@ the lightbox adds its own Escape listener so it closes from a Configure input.
 | Retention: the boundary row, the unparseable clock, the environment override, the boot + daily prune | `apps/server/src/services/runtimes/runtimeEventRetention.test.ts` |
 | The watchdog's transition listener: one call per edge, and a throwing listener cannot skip the job event | `apps/server/src/services/jobs/runtimeWatchdog.test.ts` |
 | The generic runtime: no request while unconfigured, models never `loaded`, chat + streaming, the refusal | `apps/server/src/adapters/openaiCompatible.test.ts` |
+| The Unsloth Desktop adapter: the four-modality list, chat + streaming, usage from `usage` or `timings`, image generation, STT/TTS | `apps/server/src/adapters/unsloth.test.ts` |
+| …and its management surface: load/unload through the app's own routes, the catalog vs status fallbacks, the whole video job (start → poll → archive), the audio payload normaliser, the error helper | `apps/server/src/adapters/unsloth.management.test.ts` |
 | The panel's derivations: the join, the status rule, weighted latency, filters, conflicts, dependencies, incidents, every KPI | `apps/web/src/components/panels/servers/serversHelpers.test.ts` |
 | The Configure rules: the whole-object patch, the blank key, the emptied endpoint, the clamp, the validator parity | `apps/web/src/components/panels/servers/serverEditorHelpers.test.ts` |
 | The capability table and the vocabulary | `apps/web/src/components/panels/servers/runtimeCatalog.test.ts` |

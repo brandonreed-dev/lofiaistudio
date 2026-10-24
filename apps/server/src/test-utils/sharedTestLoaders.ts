@@ -17,7 +17,7 @@ export function makeFakeTextAdapter() {
 
 export function makeFakeAdapterRegistry(adapter: any) {
   return {
-    get: (t: string) => adapter,
+    get: (_t: string) => adapter,
     getAll: () => [adapter],
     findModel: async (modelId: string) => ({
       adapter,
@@ -44,7 +44,7 @@ export const testLoadShared = async () => ({
     providerOptions: { localai: { ...params } },
   }),
   responseOutputText: (studioResponse: any) => studioResponse.outputText ?? '',
-  imageToResponseRequest: ({ modelId, prompt, negativePrompt, referenceImage, params }: any) => ({
+  imageToResponseRequest: ({ modelId, prompt, negativePrompt: _negativePrompt, referenceImage, params }: any) => ({
     model: modelId,
     input: prompt,
     providerOptions: { localai: { image: params, referenceImage } },

@@ -7,9 +7,7 @@ import type {
   Model,
   Model3DGenerationParams,
   RuntimeType,
-  StudioAudioSpeech,
   StudioAudioSpeechRequest,
-  StudioAudioTranscription,
   StudioAudioTranscriptionRequest,
   StudioResponse,
   StudioResponseContent,
@@ -21,14 +19,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
-import type {
-  SttAdapter,
-  TtsAdapter,
-  ImageAdapter,
-  TextAdapter,
-  VideoAdapter,
-  Model3DAdapter,
-} from './adapters/base.js';
+import type { ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
 import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
 import type { CloudProvider } from '@lofiaistudio/shared';
 import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
@@ -44,11 +35,6 @@ type RunOptions = {
 // Local result shapes (structurally identical to the shared package types).
 // Declared locally to keep responses.ts self-contained and avoid cross-package
 // resolution surprises in the server build.
-type AudioTranscriptionResult = {
-  type: 'audio_transcription';
-  text: string;
-  duration?: number;
-};
 
 function now(): string {
   return new Date().toISOString();

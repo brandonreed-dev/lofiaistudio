@@ -2,7 +2,7 @@ import express from 'express';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { CloudAdapterRegistry } from '../../adapters/cloud/index.js';

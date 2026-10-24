@@ -66,6 +66,25 @@ a11yRules['jsx-a11y/label-has-associated-control'] = [
 a11yRules['jsx-a11y/no-autofocus'] = 'off';
 a11yRules['jsx-a11y/media-has-caption'] = 'off';
 
+/*
+ * `control-has-associated-label` is the one rule whose *options* needed a
+ * correction. The plugin's own rule default ignores `td`/`th`; the recommended
+ * preset's option object omits them, so a table cell whose content is an
+ * expression (`<td>{skill.name}</td>`) was reported as an unlabelled control.
+ * A cell is not a control, and the two tables here already carry real
+ * `<th scope="col">` headers — so the plugin's default is restored rather than
+ * two cells being given redundant `aria-label`s that would override the values
+ * they contain.
+ */
+a11yRules['jsx-a11y/control-has-associated-label'] = [
+  'warn',
+  {
+    ignoreElements: ['audio', 'canvas', 'embed', 'input', 'textarea', 'tr', 'td', 'th', 'video'],
+    ignoreRoles: ['grid', 'listbox', 'menu', 'menubar', 'radiogroup', 'row', 'tablist', 'toolbar', 'tree', 'treegrid'],
+    depth: 3,
+  },
+];
+
 /**
  * ESLint flat config (ESLint 9 + typescript-eslint 8).
  *

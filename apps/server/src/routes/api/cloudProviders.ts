@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import type { CloudProviderConfig, CloudModelCatalogResponse, Modality } from '@lofiaistudio/shared';
+import type { CloudProviderConfig, Modality } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
 import { getCloudAdapterRegistry, refreshCloudAdapterRegistry } from '../../services/cloudProviderRegistry.js';

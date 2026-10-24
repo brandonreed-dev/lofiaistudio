@@ -155,7 +155,7 @@ export function QuickDrawer() {
     const collection = collections[kind];
     let payload: unknown;
     try {
-      payload = buildDrawerPayload(kind, name, description, form, entity);
+      payload = buildDrawerPayload(kind, name, description, form);
     } catch (e) {
       if (e instanceof SyntaxError) {
         store.pushToast('Invalid JSON in skill fields');
@@ -279,13 +279,7 @@ export function QuickDrawer() {
   );
 }
 
-function buildDrawerPayload(
-  kind: DrawerPayloadKind,
-  name: string,
-  description: string,
-  form: FormData,
-  entity?: DrawerEditableEntity,
-) {
+function buildDrawerPayload(kind: DrawerPayloadKind, name: string, description: string, form: FormData) {
   if (kind === 'workflow') {
     return {
       name,

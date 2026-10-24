@@ -168,4 +168,123 @@ describe('OpenAICompatibleAdapter', () => {
       /No OpenAI-compatible server is configured/,
     );
   });
+
+  it('reports its one modality', () => {
+    // The adapter is text-only: the OpenAI surface also carries embeddings, but those are a
+    // separate capability (`embedTexts`), not a modality the Models panel lists.
+    expect(new OpenAICompatibleAdapter('http://localhost:1234').getSupportedModalities()).toEqual(['text']);
+  });
+
+  it('connects by listing models, and reports a server that will not answer', async () => {
+    const reachable = new OpenAICompatibleAdapter('http://localhost:1234');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(MODELS)),
+    );
+    await expect(reachable.connect()).resolves.toBe(true);
+    expect(reachable.isConnected()).toBe(true);
+
+    const refused = new OpenAICompatibleAdapter('http://localhost:1234');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'nope' }, 500)),
+    );
+    await expect(refused.connect()).resolves.toBe(false);
+    expect(refused.isConnected()).toBe(false);
+  });
+
+  it('refuses to connect while no endpoint is stored', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const adapter = new OpenAICompatibleAdapter();
+
+    // No address to be offline at: nothing is probed.
+    await expect(adapter.connect()).resolves.toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('forgets the connection on disconnect', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(MODELS)),
+    );
+    const adapter = new OpenAICompatibleAdapter('http://localhost:1234');
+    await adapter.connect();
+
+    await adapter.disconnect();
+
+    expect(adapter.isConnected()).toBe(false);
+  });
+
+  it('maps a completion onto a single user message', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
+      expect(body.messages).toEqual([{ role: 'user', content: 'write a haiku' }]);
+      return jsonResponse({ choices: [{ message: { content: 'done' } }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      new OpenAICompatibleAdapter('http://localhost:1234').complete('llama-3.2-3b', 'write a haiku', {}),
+    ).resolves.toBe('done');
+  });
+
+  it('embeds through the shared OpenAI embeddings endpoint', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('http://localhost:1234/v1/embeddings');
+      const body = JSON.parse(String(init?.body)) as { model: string; input: string[] };
+      expect(body).toMatchObject({ model: 'nomic-embed', input: ['one', 'two'] });
+      return jsonResponse({
+        data: [
+          { index: 0, embedding: [1, 0] },
+          { index: 1, embedding: [0, 1] },
+        ],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const vectors = await new OpenAICompatibleAdapter('http://localhost:1234').embedTexts('nomic-embed', [
+      'one',
+      'two',
+    ]);
+
+    expect(vectors).toEqual([
+      [1, 0],
+      [0, 1],
+    ]);
+  });
+
+  it('forwards an abort signal when the caller passes one', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return jsonResponse({ data: [{ index: 0, embedding: [1] }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const controller = new AbortController();
+    await expect(
+      new OpenAICompatibleAdapter('http://localhost:1234').embedTexts('nomic-embed', ['one'], controller.signal),
+    ).resolves.toEqual([[1]]);
+  });
+
+  it('refuses to embed with nothing configured', async () => {
+    // Same gate as every other call here: the vector index must not probe an empty address.
+    await expect(new OpenAICompatibleAdapter().embedTexts('nomic-embed', ['one'])).rejects.toThrow(
+      'This OpenAI-compatible runtime has no endpoint configured.',
+    );
+  });
+
+  it('survives a connection failure that is not an Error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw 'socket closed';
+      }),
+    );
+    const adapter = new OpenAICompatibleAdapter('http://localhost:1234');
+
+    // A transport can reject with a bare value; that must still be a `false`, not a crash.
+    await expect(adapter.connect()).resolves.toBe(false);
+    expect(adapter.isConnected()).toBe(false);
+  });
 });

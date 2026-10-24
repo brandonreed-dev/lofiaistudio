@@ -1,5 +1,4 @@
 import { join } from 'path';
-import type { AppSettings } from '@lofiaistudio/shared';
 import { defaultModelsRoot } from './paths.js';
 import { appSettingsRepository } from './repositories/index.js';
 

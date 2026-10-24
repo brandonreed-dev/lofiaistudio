@@ -11,11 +11,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type ImageAdapter, type VideoAdapter, type Model3DAdapter } from './base.js';
-import {
-  applyWorkflowOverrides,
-  comfyWorkflowLibrary,
-  type ComfyApiWorkflow,
-} from '../services/comfyWorkflowLibrary.js';
+import { applyWorkflowOverrides, comfyWorkflowLibrary } from '../services/comfyWorkflowLibrary.js';
 import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
 import { persistOutputs } from '../services/outputs.js';
 import { classifyComfyOutputs } from '../services/comfyOutputs.js';

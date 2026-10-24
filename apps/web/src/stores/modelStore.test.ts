@@ -1,24 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useModelStore } from './modelStore';
 import { api } from '@/lib/api';
-import type { Model } from '@lofiaistudio/shared';
 
 vi.mock('@/lib/api', () => ({ api: vi.fn() }));
 
 const mockApi = vi.mocked(api, true);
-
-function textModel(overrides: Partial<Model> = {}): Model {
-  return {
-    id: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
-    name: 'Qwen2.5-0.5B-Instruct-Q4_K_M',
-    modality: 'text',
-    status: 'unloaded',
-    runtime: 'llama-cpp',
-    supportsStreaming: true,
-    source: 'huggingface',
-    ...overrides,
-  };
-}
 
 describe('modelStore (models used by chat and other panels)', () => {
   beforeEach(() => {

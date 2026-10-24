@@ -2,7 +2,6 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
 import type { IncomingMessage } from 'http';
 import type { AdapterRegistry } from '../adapters/index.js';
-import type { RuntimeAdapter } from '../adapters/base.js';
 import { asChatCapable, type ChatCapableAdapter } from '../adapters/base.js';
 import type { CloudAdapterRegistry } from '../adapters/cloud/index.js';
 import { OllamaAdapter } from '../adapters/ollama.js';

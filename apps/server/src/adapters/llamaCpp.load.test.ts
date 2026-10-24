@@ -392,8 +392,6 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     );
     mocks.mockSession.prompt.mockImplementationOnce(async () => 'second reply');
 
-    const order: string[] = [];
-
     const p1 = adapter.chat(FILE, [{ id: 'u1', role: 'user' as const, content: 'first' }], {});
     const p2 = adapter.chat(FILE, [{ id: 'u2', role: 'user' as const, content: 'second' }], {});
 

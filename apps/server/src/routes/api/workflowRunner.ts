@@ -1,7 +1,6 @@
 import type {
   ActivityEvent,
   GenerationTokenUsage,
-  Model,
   RuntimeType,
   Workflow,
   WorkflowEdge,
@@ -14,7 +13,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import type { CloudAdapter, CloudAdapterRegistry } from '../../adapters/cloud/index.js';
+import type { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
 import { resolveImageModel, resolveTextModel, resolveTtsModel, resolveVideoModel } from './modelResolver.js';
 import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';

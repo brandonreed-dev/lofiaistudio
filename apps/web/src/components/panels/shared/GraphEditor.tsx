@@ -11,6 +11,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Input, Select, Textarea } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 
 export type GraphNodeType = {
   type: string;
@@ -221,16 +222,13 @@ function Inspector<TNode extends Node>({
         <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Inspector</div>
       </div>
       <div className="flex flex-col gap-3 p-4">
-        <div>
-          <label className="text-xs font-semibold text-[var(--text-1)]">Label</label>
+        <Field label="Label">
           <Input value={(data.label as string) ?? ''} onChange={(e) => updateNodeData('label', e.target.value)} />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-[var(--text-1)]">Type</label>
+        </Field>
+        <Field label="Type">
           <Input value={(data.nodeType as string) ?? ''} readOnly />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-[var(--text-1)]">Config (JSON)</label>
+        </Field>
+        <Field label="Config (JSON)">
           <Textarea
             className="font-mono text-[11px]"
             rows={10}
@@ -244,7 +242,7 @@ function Inspector<TNode extends Node>({
               }
             }}
           />
-        </div>
+        </Field>
       </div>
     </div>
   );

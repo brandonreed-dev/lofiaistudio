@@ -377,6 +377,7 @@ list its run appeared in.
 | Edge-triggering: a baseline, one emit per change, none while steady | `apps/server/src/services/jobs/runtimeWatchdog.test.ts` |
 | The calendar's window, its inclusive boundary and its reschedule key | `apps/server/src/services/jobs/calendarWatchdog.test.ts` |
 | The whole chain against real modules — including the loop that must not happen | `apps/server/src/services/jobs/jobEventWiring.test.ts` |
+| The seam itself: no-op before boot, never throwing for a source mid-work, both wired sources, once-per-process registration, and reset | `apps/server/src/services/jobs/jobEvents.test.ts` |
 | The run recorder's listener seam, and that a throwing listener is contained | `apps/server/src/services/agents/agentRunRecorder.test.ts` |
 | `output.created`: one announcement per generation, none for a failed archive | `apps/server/src/services/outputs.test.ts` |
 | `onAfterWrite`: create/update/delete, `previous`, and a throwing hook | `apps/server/src/routes/api/context.test.ts` |

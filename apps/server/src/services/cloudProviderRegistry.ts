@@ -1,4 +1,3 @@
-import type { CloudProviderConfig } from '@lofiaistudio/shared';
 import { CloudAdapterRegistry, createCloudAdapters } from '../adapters/cloud/index.js';
 import { decrypt, migrateCiphertext } from './cloudKeys.js';
 import { cloudProviderRepository } from './repositories/index.js';

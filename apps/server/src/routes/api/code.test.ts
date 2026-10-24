@@ -77,120 +77,240 @@ async function tree(target: Express = app): Promise<CodeTreeResponse> {
 
 /** An entry from a listing, by name — throws rather than returning undefined. */
 function pick(entries: CodeTreeEntry[], name: string): CodeTreeEntry {
-  describe('GET /api/code/tree', () => {
-    it('returns the whole workspace, directories first, with hidden and vendor folders dropped', async () => {
-      const body = await tree();
-
-      expect(body.root).toBe(workspace);
-      expect(body.truncated).toBe(false);
-      expect(body.entries.map((entry) => entry.name)).toEqual([
-        'images',
-        'nested',
-        'big.txt',
-        'binary.bin',
-        'data.json',
-        'main.ts',
-        'notes.md',
-      ]);
-    });
-
-    it('nests children under their directory, with workspace-relative paths', async () => {
-      const nested = pick((await tree()).entries, 'nested');
-
-      expect(nested.type).toBe('dir');
-      expect(nested.children?.map((entry) => entry.path)).toEqual(['nested/deep']);
-      const deep = pick(nested.children ?? [], 'deep');
-      expect(pick(deep.children ?? [], 'inner').children?.[0]?.path).toBe('nested/deep/inner/file.txt');
-    });
-
-    it('classifies each file, and reports a size for files only', async () => {
-      const entries = (await tree()).entries;
-
-      expect(pick(entries, 'notes.md')).toMatchObject({ category: 'text', type: 'file' });
-      expect(pick(entries, 'data.json')).toMatchObject({ category: 'json' });
-      expect(pick(entries, 'main.ts')).toMatchObject({ category: 'text' });
-      expect(pick(entries, 'images').children?.[0]).toMatchObject({ category: 'image', type: 'file' });
-      expect(pick(entries, 'binary.bin')).toMatchObject({ category: 'other' });
-
-      expect(pick(entries, 'notes.md').size).toBe(Buffer.byteLength(TEXT));
-      expect(typeof pick(entries, 'notes.md').modifiedAt).toBe('string');
-      // A directory has no size to report — and must not claim one.
-      expect(pick(entries, 'images').size).toBeUndefined();
-    });
-
-    it('hands out a mediaUrl only for files the static mount really serves', async () => {
-      const served = pick((await tree()).entries, 'notes.md');
-      expect(served.mediaUrl).toBe('/api/files/test/notes.md');
-
-      const nested = pick((await tree()).entries, 'nested');
-      expect(pick(nested.children ?? [], 'deep').children?.[0]?.mediaUrl).toBe(
-        '/api/files/test/nested/deep/inner/file.txt',
-      );
-
-      // Same workspace, different media root: nothing is servable, so nothing is offered.
-      const unserved = pick((await tree(unservedApp)).entries, 'notes.md');
-      expect(unserved.mediaUrl).toBeUndefined();
-    });
-
-    it('does not follow symlinks out of the workspace', async () => {
-      // A junction to an in-tree directory, so a followed link could not loop — the
-      // assertion is that it is not listed at all. Directory junctions need no special
-      // privilege on Windows, but a locked-down machine can still refuse one.
-      let linked = true;
-      try {
-        symlinkSync(join(workspace, 'nested'), join(workspace, 'linked'), 'junction');
-      } catch {
-        linked = false;
-      }
-      if (!linked) return;
-
-      const names = (await tree()).entries.map((entry) => entry.name);
-      expect(names).not.toContain('linked');
-      rmSync(join(workspace, 'linked'), { force: true });
-    });
-
-    it('says so when a cap stops the walk, instead of looking empty', async () => {
-      const body = await tree(cappedApp);
-
-      expect(body.truncated).toBe(true);
-      // maxEntries: 2 — two top-level entries, and nothing under them.
-      expect(body.entries).toHaveLength(2);
-      const images = pick(body.entries, 'images');
-      expect(images.children).toEqual([]);
-    });
-
-    it('404s when the workspace directory is gone', async () => {
-      const missing = express();
-      missing.use(express.json());
-      missing.use('/api/code', createCodeRouter({ root: join(tmpdir(), 'lofi-code-missing-workspace') }));
-
-      await apiRequest(missing).get('/api/code/tree').expect(404);
-    });
-  });
-
-  describe('GET /api/code/files', () => {
-    it('lists one directory, with paths prefixed by the folder asked for', async () => {
-      const res = await apiRequest(app).get('/api/code/files?path=images').expect(200);
-      const entries = res.body.data as CodeFileEntry[];
-
-      expect(entries).toHaveLength(1);
-      expect(entries[0]).toMatchObject({
-        name: 'shot.png',
-        path: 'images/shot.png',
-        category: 'image',
-        mediaUrl: '/api/files/test/images/shot.png',
-      });
-    });
-
-    it('refuses a path that escapes the workspace', async () => {
-      await apiRequest(app).get('/api/code/files?path=../').expect(400);
-    });
-  });
-
   const entry = entries.find((candidate) => candidate.name === name);
   if (!entry) throw new Error(`no entry named ${name} in ${entries.map((e) => e.name).join(', ')}`);
   return entry;
 }
+
+describe('GET /api/code/tree', () => {
+  it('returns the whole workspace, directories first, with hidden and vendor folders dropped', async () => {
+    const body = await tree();
+
+    expect(body.root).toBe(workspace);
+    expect(body.truncated).toBe(false);
+    expect(body.entries.map((entry) => entry.name)).toEqual([
+      'images',
+      'nested',
+      'big.txt',
+      'binary.bin',
+      'data.json',
+      'main.ts',
+      'notes.md',
+    ]);
+  });
+
+  it('nests children under their directory, with workspace-relative paths', async () => {
+    const nested = pick((await tree()).entries, 'nested');
+
+    expect(nested.type).toBe('dir');
+    expect(nested.children?.map((entry) => entry.path)).toEqual(['nested/deep']);
+    const deep = pick(nested.children ?? [], 'deep');
+    expect(pick(deep.children ?? [], 'inner').children?.[0]?.path).toBe('nested/deep/inner/file.txt');
+  });
+
+  it('classifies each file, and reports a size for files only', async () => {
+    const entries = (await tree()).entries;
+
+    expect(pick(entries, 'notes.md')).toMatchObject({ category: 'text', type: 'file' });
+    expect(pick(entries, 'data.json')).toMatchObject({ category: 'json' });
+    expect(pick(entries, 'main.ts')).toMatchObject({ category: 'text' });
+    expect(pick(entries, 'images').children?.[0]).toMatchObject({ category: 'image', type: 'file' });
+    expect(pick(entries, 'binary.bin')).toMatchObject({ category: 'other' });
+
+    expect(pick(entries, 'notes.md').size).toBe(Buffer.byteLength(TEXT));
+    expect(typeof pick(entries, 'notes.md').modifiedAt).toBe('string');
+    // A directory has no size to report — and must not claim one.
+    expect(pick(entries, 'images').size).toBeUndefined();
+  });
+
+  it('hands out a mediaUrl only for files the static mount really serves', async () => {
+    const served = pick((await tree()).entries, 'notes.md');
+    expect(served.mediaUrl).toBe('/api/files/test/notes.md');
+
+    // A file four levels down still gets one — the walk reaches it, so the URL is real.
+    const nested = pick((await tree()).entries, 'nested');
+    const deep = pick(nested.children ?? [], 'deep');
+    const inner = pick(deep.children ?? [], 'inner');
+    expect(pick(inner.children ?? [], 'file.txt').mediaUrl).toBe('/api/files/test/nested/deep/inner/file.txt');
+    // A directory is not a file to serve, so it carries no URL even though it is under the root.
+    expect(inner.mediaUrl).toBeUndefined();
+
+    // Same workspace, different media root: nothing is servable, so nothing is offered.
+    const unserved = pick((await tree(unservedApp)).entries, 'notes.md');
+    expect(unserved.mediaUrl).toBeUndefined();
+  });
+
+  it('does not follow symlinks out of the workspace', async () => {
+    // A junction to an in-tree directory, so a followed link could not loop — the
+    // assertion is that it is not listed at all. Directory junctions need no special
+    // privilege on Windows, but a locked-down machine can still refuse one.
+    let linked = true;
+    try {
+      symlinkSync(join(workspace, 'nested'), join(workspace, 'linked'), 'junction');
+    } catch {
+      linked = false;
+    }
+    if (!linked) return;
+
+    const names = (await tree()).entries.map((entry) => entry.name);
+    expect(names).not.toContain('linked');
+    rmSync(join(workspace, 'linked'), { force: true });
+  });
+
+  it('says so when a cap stops the walk, instead of looking empty', async () => {
+    const body = await tree(cappedApp);
+
+    expect(body.truncated).toBe(true);
+    // maxEntries: 2 — two top-level entries, and nothing under them.
+    expect(body.entries).toHaveLength(2);
+    // Which two survive is filesystem order, so the assertion is about the caps rather than
+    // about names: the entry cap cut the listing, and `maxDepth: 1` stopped every directory
+    // that made it in from descending. The response says it was cut rather than looking like
+    // a folder that is genuinely that small.
+    for (const entry of body.entries) {
+      expect(entry.children ?? []).toEqual([]);
+    }
+  });
+
+  it('404s when the workspace directory is gone', async () => {
+    const missing = express();
+    missing.use(express.json());
+    missing.use('/api/code', createCodeRouter({ root: join(tmpdir(), 'lofi-code-missing-workspace') }));
+
+    await apiRequest(missing).get('/api/code/tree').expect(404);
+  });
+});
+
+/**
+ * The listing defaults, the ordering rule and the failure arms.
+ *
+ * Added after the `GET /api/code/tree` block above was found to be **nested inside an unused
+ * helper**, so none of it had ever run. These are the arms around the happy paths: a request
+ * with no query or no body at all, the render order when names would otherwise interleave, a
+ * listing whose `readdir` fails, and the catch each write route needs when the filesystem
+ * refuses (a path whose parent is a file).
+ *
+ * Four catches stay uncovered, all unreachable by construction: `/tree` and `/files` both call
+ * helpers that swallow their own failures (a `readdir` or `stat` that throws becomes "nothing
+ * here") and `/tree` checks the root first, while `/file`'s read and the delete's `unlink` are
+ * each guarded by `existsSync` + `statSync` — and a read-only file is still deletable, measured
+ * rather than assumed.
+ */
+describe('the code routes’ defaults and failures', () => {
+  it('answers the workspace root', async () => {
+    const res = await apiRequest(app).get('/api/code/root').expect(200);
+
+    expect(res.body).toEqual({ success: true, data: { root: workspace } });
+  });
+
+  it('lists the workspace root when no path is asked for', async () => {
+    // `String(undefined ?? '')` — no query param means the root, and the paths are bare names.
+    const res = await apiRequest(app).get('/api/code/files').expect(200);
+
+    const names = (res.body.data as CodeFileEntry[]).map((entry) => entry.name);
+    expect(names).toContain('notes.md');
+    expect(names).toContain('images');
+    // Relative to the folder asked for, which is the root here.
+    expect((res.body.data as CodeFileEntry[]).every((entry) => !entry.path.includes('/'))).toBe(true);
+  });
+
+  it('404s a folder that is not there', async () => {
+    await apiRequest(app).get('/api/code/files?path=no-such-folder').expect(404);
+  });
+
+  it('answers an empty listing for a path that is a file, because the readdir failure is swallowed', async () => {
+    // A finding, pinned rather than "fixed": `visibleEntries` catches a `readdirSync` failure
+    // and answers nothing, so a *file* path lists as empty rather than being refused. The
+    // panel never asks for one (it lists directories), and the catch is what keeps a folder
+    // that vanished mid-render from failing the request.
+    const res = await apiRequest(app).get('/api/code/files?path=notes.md').expect(200);
+
+    expect(res.body.data).toEqual([]);
+  });
+
+  it('400s a read with no path at all', async () => {
+    const res = await apiRequest(app).get('/api/code/file').expect(400);
+
+    expect(String(res.body.error)).toBe('Invalid path');
+  });
+
+  it('400s a write with no body', async () => {
+    const res = await apiRequest(app).post('/api/code/file').expect(400);
+
+    expect(String(res.body.error)).toBe('Missing path');
+  });
+
+  it('reports a write the filesystem refused, with its reason', async () => {
+    // `notes.md` is a file, so it cannot be the parent directory of the new path: `mkdirSync`
+    // throws and the route answers 500 with the OS message rather than losing it.
+    const res = await apiRequest(app)
+      .post('/api/code/file')
+      .send({ path: 'notes.md/child.txt', content: 'x' })
+      .expect(500);
+
+    expect(String(res.body.error).length).toBeGreaterThan(0);
+  });
+
+  it('400s a delete with no path, and refuses one it cannot reach', async () => {
+    await apiRequest(app).delete('/api/code/file').expect(400);
+
+    // Same trick as the write above: the parent is a file, so the path cannot resolve. The
+    // guard answers 400 or 404 rather than reaching `unlinkSync`.
+    const refused = await apiRequest(app).delete('/api/code/file?path=notes.md/child.txt');
+    expect([400, 404]).toContain(refused.status);
+  });
+
+  it('400s a rename with a missing side, and reports one the filesystem refused', async () => {
+    const missing = await apiRequest(app).post('/api/code/rename').send({ oldPath: 'notes.md' }).expect(400);
+    expect(String(missing.body.error)).toBe('Missing oldPath or newPath');
+
+    const refused = await apiRequest(app)
+      .post('/api/code/rename')
+      .send({ oldPath: 'main.ts', newPath: 'notes.md/child.txt' })
+      .expect(500);
+    expect(String(refused.body.error).length).toBeGreaterThan(0);
+  });
+
+  it('renders directories before files even when the names would interleave', async () => {
+    // The render order is the route's, not the filesystem's: a directory whose name sorts
+    // *after* a file's still comes first. (This is the case the sort's `1` arm handles — with
+    // the names in the main workspace every directory happens to sort last.)
+    const root = mkdtempSync(join(tmpdir(), 'lofi-code-order-'));
+    try {
+      mkdirSync(join(root, 'zz-dir'), { recursive: true });
+      writeFileSync(join(root, 'aa-file.txt'), 'x');
+      writeFileSync(join(root, 'zz-dir', 'inner.txt'), 'x');
+      const ordered = express();
+      ordered.use(express.json());
+      ordered.use('/api/code', createCodeRouter({ root }));
+
+      const res = await apiRequest(ordered).get('/api/code/tree').expect(200);
+
+      expect((res.body.data.entries as CodeTreeEntry[]).map((entry) => entry.name)).toEqual(['zz-dir', 'aa-file.txt']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('GET /api/code/files', () => {
+  it('lists one directory, with paths prefixed by the folder asked for', async () => {
+    const res = await apiRequest(app).get('/api/code/files?path=images').expect(200);
+    const entries = res.body.data as CodeFileEntry[];
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      name: 'shot.png',
+      path: 'images/shot.png',
+      category: 'image',
+      mediaUrl: '/api/files/test/images/shot.png',
+    });
+  });
+
+  it('refuses a path that escapes the workspace', async () => {
+    await apiRequest(app).get('/api/code/files?path=../').expect(400);
+  });
+});
 
 describe('GET /api/code/file', () => {
   it('serves a text file with its content and category', async () => {

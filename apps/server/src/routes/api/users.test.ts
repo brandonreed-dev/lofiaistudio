@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Router } from 'express';
-import type { SessionSummary, User, UserSessionsResponse } from '@lofiaistudio/shared';
+import type { SessionSummary, UserSessionsResponse } from '@lofiaistudio/shared';
 import { DEFAULT_SECURITY_POLICY } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
@@ -57,11 +57,6 @@ function createUser(body: Record<string, unknown>) {
     .post('/api/users')
     .set('Authorization', `Bearer ${ownerToken}`)
     .send({ name: 'Someone', role: 'member', status: 'active', provider: 'local', ...body });
-}
-
-async function listUsers(): Promise<User[]> {
-  const res = await apiRequest(app).get('/api/users').set('Authorization', `Bearer ${ownerToken}`).expect(200);
-  return res.body.data as User[];
 }
 
 describe('invitations', () => {

@@ -76,8 +76,10 @@ export function RoomSettingsDialog({
                   }
                 />
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[var(--text-1)]">Turn Order</label>
+                <div role="group" aria-labelledby="room-turn-order">
+                  <span id="room-turn-order" className="mb-1 block text-xs font-semibold text-[var(--text-1)]">
+                    Turn Order
+                  </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {roomAgents.map((agent, i) => (
                       <span
@@ -95,8 +97,10 @@ export function RoomSettingsDialog({
 
             {isJudgeJury && (
               <>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Judge Agent</label>
+                <div role="group" aria-labelledby="room-judge-agent">
+                  <span id="room-judge-agent" className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
+                    Judge Agent
+                  </span>
                   <AgentPicker
                     agents={agents}
                     selectedIds={config.judgeAgentId ? [config.judgeAgentId] : []}

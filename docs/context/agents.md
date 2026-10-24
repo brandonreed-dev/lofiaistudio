@@ -323,6 +323,7 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | Validator, run endpoint, failure recording, activity row | `apps/server/src/routes/api/agents.test.ts` |
 | Run recording for a channel turn | `apps/server/src/services/channels/channelAgentRunner.test.ts` |
 | Run recording for a chat, and cancellation | `apps/server/src/websocket/chatHandler.test.ts` |
+| The socket router itself: resolution refusals, both guards (process token, session), the broadcasts, the malformed-frame catch, the abort a close triggers | `apps/server/src/websocket/index.test.ts` |
 | Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
 | The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
 | The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |

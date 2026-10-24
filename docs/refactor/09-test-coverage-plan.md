@@ -146,6 +146,39 @@ Three findings came out of this sweep, all pinned in the tests rather than "fixe
   a FIFO in a directory listing), as are the walk's `if (truncated)` entry guard and the
   `embeddings[index] ?? []` default. Named in the suite; the per-file pin is 98/96 accordingly.
 
+**Closed in sweep 4** (the job-event seam and the Unsloth adapter; the server's global floor
+rose 91 → 92 / 81 → 82 / 91 → 92 / 92 → 93):
+
+| File | Was | Now | What the suite pins |
+| --- | --- | --- | --- |
+| `services/jobs/jobEvents.ts` | 61/33 | **100%** | the seam's contract rather than its plumbing: a no-op before boot, never throwing or rejecting (a source is mid-work when it emits), a failing dispatch logged rather than propagated, both wired sources (`agent.run.failed` with the agent name / empty error / optional schedule, `output.created` with the count), the once-per-process registration, and what `resetJobEvents` detaches |
+| `adapters/unsloth.ts` | 62/70 | **99.65/97.58/100/100** | 991 lines: `loadModel`/`unloadModel` through the app's own routes (GGUF filename, the resident text/audio no-op, the emitted transitions, the error status), the catalog-vs-status fallbacks for video and audio models, the whole video job (start → poll → archive, the stale-record rule, the failure and timeout arms), `imageToImage` as an edit, the audio payload normaliser (data URL / percent-encoded / http / bare base64, every extension), and `failureMessage`'s two degraded arms |
+
+Two findings came out of this sweep:
+
+- **`generateVideo`'s `if (!videoFile)` guard cannot fire.** The url list has exactly one entry
+  and `persistOutputs` answers one entry per input — a failed download keeps the *original* URL —
+  so `[videoFile]` is always truthy. Named in the suite; the file's floor is 99/97 accordingly.
+- **Three more defaults are unreachable by construction** in the same file: `(owner ?? '')` in
+  both name helpers (`String.split` always yields at least one element) and `lines.pop() ?? ''`
+  in the SSE reader (same reason).
+
+**Closed in sweep 5** (the socket layer and the generic local runtime adapter; the server's
+global floor rose 92 / 82 / 92 / 93 → 92 / 83 / 92 / 93 on branches):
+
+| File | Was | Now | What the suite pins |
+| --- | --- | --- | --- |
+| `websocket/index.ts` | 69/83 | **99.05/95.83/92.85/99** | every refusal `resolveChatTarget` can produce (a cloud provider with no text, an adapter that cannot chat, an unreachable one, and the same two on the legacy path), **both** guards (the launcher's process token in a query *or* a header, and the user's session when accounts are enforced — including a real session opening the socket), both broadcast sources (a model-status event, a download event) and the running-download list a new client gets, an unknown frame type, a non-JSON frame, the mid-flight room close that aborts the controller, and a registry without `getAll` |
+| `adapters/openaiCompatible.ts` | 69/75 | **100%** | `embedTexts` (the unconfigured refusal, the wire call, the forwarded abort signal), `complete`, `connect` (success, a refused server, no endpoint at all, a non-Error throw), `disconnect`, and `getSupportedModalities` — five methods that had never been called |
+
+One finding came out of this sweep:
+
+- **The socket-level `error` handler is unreachable from a test.** `ws.terminate()` reports as a
+  clean close, so reaching it needs a protocol-level failure on a raw TCP socket. The handler
+  stays (a `send` racing a client's close must not become an unhandled `error` event) and the
+  file's floor is 99/95 accordingly, with the three `req.url ?? ''` defaults — an upgrade request
+  always has a URL — named alongside it.
+
 Two supporting changes came out of the earlier sweeps:
 
 - **`hookTimeout: 30_000` on the server workspace.** With 148 files running in parallel,
@@ -156,14 +189,8 @@ Two supporting changes came out of the earlier sweeps:
   `@ts-expect-error` lines. It is now `vi.stubGlobal` with real response shapes, and it
   covers the file rather than 13.5% of it.
 
-**Still to do**, worst-first as measured after sweep 3 (server 91.4 / 82.06 / 91.6 / 92.83):
+**Still to do**, worst-first as measured after sweep 5 (server 92.92 / 84.09 / 93.06 / 94.19):
 
-- `services/jobs/jobEvents.ts` (61/33) — the event fan-out behind the Jobs panel.
-- `adapters/unsloth.ts` (62/70) — the Unsloth Desktop adapter.
-- `websocket/index.ts` (69/83) and `websocket/chatHandler.ts` (88/91) — the socket layer
-  (the group-chat delegate is already pinned).
-- `adapters/openaiCompatible.ts` (69/75) — the *local* OpenAI-compatible runtime adapter
-  (LM Studio, `llama.cpp --server`, vLLM); its cloud sibling is now at 100%.
 - `routes/api/code.ts` (74/79) and `routes/api.ts` (77/80) — the two route surfaces that no
   suite drives directly.
 - `services/channels/channelService.ts` (76/83) and `services/email/EmailSyncService.ts`
@@ -171,10 +198,11 @@ Two supporting changes came out of the earlier sweeps:
   excludes; they are the two largest "measured through a seam" files left.
 - `services/agents/aggregateAgentRuns.ts` (78/90) and `services/agents/agentTaskRunner.ts`
   (83/91) — the agent-schedule chain's arithmetic and runner.
-- `services/repositories/index.ts` (79/100) and `src/db/{schema,migrations,index}.ts` (80-89)
-  — the store's own modules.
+- `src/db/index.ts` (89/68) and `services/repositories/index.ts` (79/100) — the store's own
+  modules; the db layer's branches are the low half.
 - `services/email/{emailOAuth,imapActions,imapWatcher}.ts` (81-84) — the IMAP/OAuth paths a
   test cannot drive without a live mailbox.
+- `websocket/chatHandler.ts` (88/91) — the chat turn's own recording and fallbacks.
 - `services/modelDownloadManager.ts` (84/90), `adapters/{llamaCpp,transformers,wav}.ts`
   (87-88), `services/calendar/{caldavClient,graphCalendar}.ts` (87-90),
   `services/comfyWorkflowLibrary.ts` (89), `routes/api/{license,vectors,security}.ts`

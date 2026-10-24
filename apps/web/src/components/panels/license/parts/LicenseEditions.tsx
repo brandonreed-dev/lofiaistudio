@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import { COMMERCIAL_CONTACT, COMMERCIAL_EDITION, COMMUNITY_EDITION, SUPPORT_CHANNELS } from '../licenseCatalog';
 import { LicenseCard } from './LicenseCard';
 import { LicenseNote } from './LicenseRow';
-import { LicenseChip } from './shared/LicenseBadges';
 
 /**
  * The two edition cards.

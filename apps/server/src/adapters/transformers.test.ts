@@ -33,12 +33,16 @@ vi.mock('@huggingface/transformers', () => ({
     return (input: unknown, opts?: Record<string, unknown>) => state.pipelineImpl!(input, opts);
   },
   AutoTokenizer: {
+    // `from_pretrained` is the transformers.js API's own name; renaming it would stop the
+    // double from standing in for the real module.
+    // eslint-disable-next-line @typescript-eslint/naming-convention
     from_pretrained: async (path: string) => {
       state.kokoro.tokenizers.push(path);
       return () => ({ input_ids: { dims: [1, 4], data: new Int32Array(4) } });
     },
   },
   StyleTextToSpeech2Model: {
+    // eslint-disable-next-line @typescript-eslint/naming-convention
     from_pretrained: async (path: string) => {
       state.kokoro.models.push(path);
       const model = Object.assign(

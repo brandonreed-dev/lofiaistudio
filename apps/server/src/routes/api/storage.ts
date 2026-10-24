@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { join, relative, extname, resolve, sep } from 'path';
+import { join, relative, extname, sep } from 'path';
 import { readdirSync, statSync, readFileSync, existsSync, unlinkSync, mkdirSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import type { FileCategory, StorageFileInfo, StorageSourceStats } from '@lofiaistudio/shared';

@@ -36,17 +36,6 @@ const CLOSED: AuthStatus = {
   passwordRequireMix: false,
 };
 
-const ADA = {
-  id: 'u1',
-  email: 'ada@example.com',
-  name: 'Ada',
-  role: 'owner' as const,
-  status: 'active' as const,
-  hasPassword: true,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
 function mount(entry: string) {
   const router = createMemoryRouter(
     [

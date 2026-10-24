@@ -169,23 +169,51 @@ export default defineConfig({
         // Covered through the routes rather than by a suite of its own; the floor records that
         // every domain repository in `services/repositories/index.ts` goes through it.
         'src/services/repositories/collection.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The job-event seam: no-op before boot, never throws or rejects (a source is mid-work
+        // when it emits), the two wired sources, and the once-per-process registration. It was at
+        // 61/33 — the whole wiring was unreached, since the end-to-end suite only drives it
+        // through a workflow run.
+        'src/services/jobs/jobEvents.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The Unsloth Desktop adapter: 991 lines, 62/70 before its second suite. Management
+        // (`loadModel`/`unloadModel`/`disconnect`), the catalog and status-endpoint fallbacks,
+        // the whole video job (start → poll → archive), the audio payload normaliser and the
+        // error-message helper are pinned there; the four arms left are unreachable by
+        // construction and named in `unsloth.management.test.ts`.
+        'src/adapters/unsloth.ts': { statements: 99, branches: 97, functions: 100, lines: 100 },
+        // The generic local runtime (LM Studio, `llama.cpp --server`, vLLM). Its no-network-
+        // while-unconfigured rule, chat/streaming, listing and embeddings are all pinned; it was
+        // at 69/75 with `embedTexts`, `complete`, `connect`, `disconnect` and
+        // `getSupportedModalities` never called at all.
+        'src/adapters/openaiCompatible.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // The socket layer: every refusal `resolveChatTarget` can produce, both guards (the
+        // launcher's process token and the user's session), the two broadcast sources, the
+        // malformed-frame catch, and the abort a closed socket triggers. It was at 69/83.
+        //
+        // Line 208 (the socket-level `error` handler) is the one arm left: `ws.terminate()`
+        // reports as a clean close, so reaching it needs a protocol-level failure on a raw
+        // socket. Branches are 95 for the three `req.url ?? ''` defaults, which an upgrade
+        // request always has a URL for. Both are named in `websocket/index.test.ts`.
+        'src/websocket/index.ts': { statements: 99, branches: 95, functions: 92, lines: 99 },
         // The measured app-wide figure. It was pinned at 71/61/72/73 when far less of the
-        // tree was covered, then at 86/76/87/87, 88/77/89/89 and 90/79/90/91; the Phase-2
-        // sweeps (the adapter contract and registry, the two scheduler ticks, the embeddings
-        // protocol, the OpenAI provider, the group-chat delegate, the two whole-collection
-        // reads, the wiring modules, the Inbox AI and SMTP send services, the HTTP skill
-        // executor, the calendar-provider seam, the Studio dispatch surface and its route, the
-        // four cloud providers, the vector indexer, the storage-source table and the three
-        // activity mappers) took it to 91.4 / 82.06 / 91.6 / 92.83.
+        // tree was covered, then at 86/76/87/87, 88/77/89/89, 90/79/90/91 and 91/81/91/92; the
+        // Phase-2 sweeps (the adapter contract and registry, the two scheduler ticks, the
+        // embeddings protocol, the OpenAI provider, the group-chat delegate, the two
+        // whole-collection reads, the wiring modules, the Inbox AI and SMTP send services, the
+        // HTTP skill executor, the calendar-provider seam, the Studio dispatch surface and its
+        // route, the four cloud providers, the vector indexer, the storage-source table, the
+        // three activity mappers, the job-event seam and the Unsloth adapter) took it to
+        // 92.47 / 83.58 / 92.6 / 93.73; sweep 5 (the socket layer and the generic local
+        // runtime adapter) took it to 92.92 / 84.09 / 93.06 / 94.19.
         //
         // `src/test-utils/**` stays in the denominator, which is what `docs/context/testing.md`
         // records as deliberate (entrypoints, barrels, type-only modules and test
         // infrastructure are measured rather than excluded). Excluding it measures 91.49 /
-        // 82.17 / 92.14 / 92.91 — see the open question in `refactor/09`.
-        statements: 91,
-        branches: 81,
-        functions: 91,
-        lines: 92,
+        // 82.17 / 92.14 / 92.91 at the point the question was raised — see the open question in
+        // `refactor/09`.
+        statements: 92,
+        branches: 83,
+        functions: 92,
+        lines: 93,
       },
     },
   },

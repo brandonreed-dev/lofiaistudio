@@ -1,5 +1,4 @@
 import type { Agent, Project, ProjectNode, ProjectNodeType, ProjectEdge } from '@lofiaistudio/shared';
-import { v4 as uuidv4 } from 'uuid';
 import { LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
 import {
   MGMT_PROJECT_READ,

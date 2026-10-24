@@ -14,13 +14,10 @@ const WROTE =
 const FROM = '(?:From|Från|Von|De|Da|От|Od|Van|差出人|发件人|寄件人|Lähettäjä|Avsender|Pošiljatelj|Frá)';
 const SENT =
   '(?:Sent|Skickat|Gesendet|Envoy[ée]|Inviato|Enviado|Verzonden|Отправлено|Wysłane|Date|送信日時|发送时间|寄件日期|Sendt|Lähetetty|Tarih|Datum|Data)';
-const SUBJ = '(?:Subject|Ämne|Betreff|Objet|Oggetto|Asunto|Onderwerp|Тема|Temat|件名|主题|主旨|Emne|Aihe|Konu)';
-const TO = '(?:To|Till|An|À|A|Voor|Para|Naar|Кому|Do|宛先|收件人|Komu)';
 const ORIG_MSG_RE = new RegExp(
   "(?:^|\\n)[\\s>]*[-_=]{3,}\\s*(?:Original\\s+Message|Forwarded\\s+message|Ursprüngliche\\s+Nachricht|Mensaje\\s+original|Messaggio\\s+originale|Message\\s+d'origine|Oorspronkelijk\\s+bericht|Original\\s+meddelande|原文|原始邮件|転送)\\s*[-_=]{3,}",
   'gi',
 );
-const WROTE_LINE_RE = new RegExp(`^\\s*On\\s.+?\\s${WROTE}\\s*:\\s*$`, 'gim');
 const OUTLOOK_HDR_RE = new RegExp(`${FROM}\\s*:\\s*[^\\n]+\\s*\\n\\s*(?:.+\\n)?${SENT}\\s*:\\s*[^\\n]+\\s*\\n`, 'gi');
 
 // ── Helpers ──

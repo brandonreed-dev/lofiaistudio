@@ -10,9 +10,14 @@ export const GROUP_CHAT_MODE_LABELS: Record<GroupChatMode, string> = {
 
 /** Segmented control for choosing how the room decides who speaks next. */
 export function RoomModeToggle({ mode, onChange }: { mode: GroupChatMode; onChange: (mode: GroupChatMode) => void }) {
+  // A segmented control is a group of buttons rather than one form control, so the visible
+  // heading names the group instead of being a `<label>` for a single field.
+  const labelId = useId();
   return (
-    <div>
-      <label className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">Conversation Mode</label>
+    <div role="group" aria-labelledby={labelId}>
+      <span id={labelId} className="mb-1.5 block text-xs font-semibold text-[var(--text-1)]">
+        Conversation Mode
+      </span>
       <div className="flex gap-1.5">
         {(['round-robin', 'judge-jury'] as GroupChatMode[]).map((value) => (
           <button

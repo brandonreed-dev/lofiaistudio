@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { Webhook, Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { webhookRepository, workflowRepository } from '../../services/repositories/index.js';

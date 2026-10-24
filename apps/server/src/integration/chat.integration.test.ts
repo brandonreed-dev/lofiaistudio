@@ -1,6 +1,6 @@
-import express, { type Router } from 'express';
+import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
