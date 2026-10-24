@@ -5,66 +5,22 @@ import { homedir } from 'os';
 import type { FileCategory, StorageFileInfo, StorageSourceStats } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import multer from 'multer';
-import { resolveComfyUIOutputDir } from '../../services/comfyuiPaths.js';
-import { resolveUnslothStudioRoot } from '../../services/unslothPaths.js';
 import { getFileCategory } from '../../services/outputMimeTypes.js';
-import { outputsDir } from '../../services/paths.js';
 import { measureDirectory } from '../../services/directoryWalk.js';
+import { mediaUrlFor, resolveInsideSource, storageSource, storageSources } from '../../services/storageSources.js';
 import { createApiRouteHelpers } from './context.js';
 
 export type { StorageFileInfo };
 
 /**
- * Storage routes: browse, read, upload and delete across the Studio's output
- * sources.
+ * Storage routes: browse, read, upload and delete across the Studio's output sources.
  *
- * A source root is resolved through the **same** helper the static
- * `/api/files/:sourceId` mount uses (`paths.outputsDir()` for Studio outputs, the
- * ComfyUI/Unsloth resolvers for theirs). That agreement is load-bearing, because
- * every entry carries a `mediaUrl` built from it — a different root would mean a
- * preview that 404s. The `lofiaistudio` source used to read
- * `LOFIAISTUDIO_CONFIG_DIR` directly, which ignored `LOFIAISTUDIO_DATA_DIR` and
- * broke exactly that.
+ * The source table lives in `services/storageSources.ts`, because the vector indexer walks
+ * the same directories and the two must agree exactly: every entry here carries a `mediaUrl`
+ * built from those roots, and the static `/api/files/:sourceId` mount is registered under the
+ * same existence check. `resolveInsideSource` is the one path-traversal guard, shared with the
+ * indexer, so it cannot be present in one walk and missing in the other.
  */
-
-/**
- * One browsable source: id to root directory.
- *
- * A function, not a constant, because `paths.ts` resolves lazily on purpose (so a
- * caller that sets an env var after import still resolves correctly) and because
- * the tests point the config dir at a temp folder before importing this module.
- */
-function sourceDirs(): Record<string, string> {
-  return {
-    lofiaistudio: outputsDir(),
-    // Resolved through the shared ComfyUI helper so the Storage panel, the
-    // workflow library and the static `/files/comfyui` mount never disagree
-    // about where ComfyUI lives.
-    comfyui: resolveComfyUIOutputDir(),
-    // Unsloth Desktop persists generated media under `<studio root>/images`,
-    // `/videos` and `/audio`; the studio root is browsable as one source.
-    unsloth: resolveUnslothStudioRoot(),
-  };
-}
-
-/** Human-readable labels for the Storage panel's source picker. */
-const SOURCE_LABELS: Record<string, string> = {
-  lofiaistudio: 'LoFi AI Studio Outputs',
-  comfyui: 'ComfyUI Outputs',
-  unsloth: 'Unsloth Outputs',
-};
-
-/**
- * The URL a file under `sourceId` is served at.
- *
- * Each path segment is encoded, so a filename with a `#`, a space or a non-ASCII
- * character resolves to the same file the static mount looks up.
- */
-function mediaUrlFor(sourceId: string, relativePath: string): string | undefined {
-  const segments = relativePath.split('/').filter(Boolean).map(encodeURIComponent);
-  if (segments.length === 0) return undefined;
-  return `/api/files/${sourceId}/${segments.join('/')}`;
-}
 
 function scanDirectory(dirPath: string, basePath: string, sourceId: string): StorageFileInfo[] {
   try {
@@ -117,13 +73,7 @@ export function createStorageRouter(): Router {
 
   /** List available sources. */
   router.get('/sources', (_req, res) => {
-    const sources = Object.entries(sourceDirs()).map(([id, path]) => ({
-      id,
-      label: SOURCE_LABELS[id] ?? id,
-      path,
-      exists: existsSync(path),
-    }));
-    respond(res, sources);
+    respond(res, storageSources());
   });
 
   /**
@@ -135,10 +85,11 @@ export function createStorageRouter(): Router {
    * than being omitted, so the panel can say which runtime has written nothing yet.
    */
   router.get('/stats', (_req, res) => {
-    const stats: StorageSourceStats[] = Object.entries(sourceDirs()).map(([id, path]) => {
-      const exists = existsSync(path);
-      const totals = exists ? measureDirectory(path) : { files: 0, directories: 0, bytes: 0, truncated: false };
-      return { id, label: SOURCE_LABELS[id] ?? id, path, exists, ...totals };
+    const stats: StorageSourceStats[] = storageSources().map((source) => {
+      const totals = source.exists
+        ? measureDirectory(source.path)
+        : { files: 0, directories: 0, bytes: 0, truncated: false };
+      return { id: source.id, label: source.label, path: source.path, exists: source.exists, ...totals };
     });
     respond(res, stats);
   });
@@ -148,23 +99,24 @@ export function createStorageRouter(): Router {
     try {
       const sourceId = req.params.sourceId;
       const subPath = (req.query.path as string) || '';
-      const sourceRoot = sourceDirs()[sourceId];
+      const source = storageSource(sourceId);
 
-      if (!sourceRoot) {
+      if (!source) {
         return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
-      if (!existsSync(sourceRoot)) {
+      if (!source.exists) {
         return respond(res, { source: sourceId, path: '', files: [], error: 'Directory not found' });
       }
 
-      // Resolve the target directory, ensuring we stay within sourceRoot
-      const targetDir = resolve(join(sourceRoot, subPath));
-      if (!targetDir.startsWith(resolve(sourceRoot))) {
+      // The shared guard, so a path that escapes the source root is refused here exactly as
+      // it is by the indexer's walk.
+      const resolved = resolveInsideSource(sourceId, subPath);
+      if (!resolved) {
         return fail(res, 'Path traversal denied', 403);
       }
 
-      const files = scanDirectory(targetDir, sourceRoot, sourceId);
+      const files = scanDirectory(resolved.target, resolved.root, sourceId);
       respond(res, {
         source: sourceId,
         path: subPath,
@@ -221,9 +173,8 @@ export function createStorageRouter(): Router {
     try {
       const sourceId = req.params.sourceId ?? '';
       const subPath = (req.query.path as string) || '';
-      const sourceRoot = sourceDirs()[sourceId];
 
-      if (!sourceRoot) {
+      if (!storageSource(sourceId)) {
         return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
@@ -231,16 +182,16 @@ export function createStorageRouter(): Router {
         return fail(res, 'No file provided', 400);
       }
 
-      const targetDir = resolve(join(sourceRoot, subPath));
-      if (!targetDir.startsWith(resolve(sourceRoot))) {
+      const resolved = resolveInsideSource(sourceId, subPath);
+      if (!resolved) {
         return fail(res, 'Path traversal denied', 403);
       }
 
-      if (!existsSync(targetDir)) {
-        mkdirSync(targetDir, { recursive: true });
+      if (!existsSync(resolved.target)) {
+        mkdirSync(resolved.target, { recursive: true });
       }
 
-      const destPath = join(targetDir, req.file.originalname);
+      const destPath = join(resolved.target, req.file.originalname);
       writeFileSync(destPath, readFileSync(req.file.path));
       unlinkSync(req.file.path); // Clean up temp file
 
@@ -256,9 +207,8 @@ export function createStorageRouter(): Router {
       const sourceId = req.params.sourceId;
       const subPath = (req.query.path as string) || '';
       const folderName = req.body.name as string;
-      const sourceRoot = sourceDirs()[sourceId];
 
-      if (!sourceRoot) {
+      if (!storageSource(sourceId)) {
         return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
@@ -266,13 +216,13 @@ export function createStorageRouter(): Router {
         return fail(res, 'Folder name required', 400);
       }
 
-      const targetDir = resolve(join(sourceRoot, subPath, folderName));
-      if (!targetDir.startsWith(resolve(sourceRoot))) {
+      const resolved = resolveInsideSource(sourceId, join(subPath, folderName));
+      if (!resolved) {
         return fail(res, 'Path traversal denied', 403);
       }
 
-      mkdirSync(targetDir, { recursive: true });
-      respond(res, { path: targetDir, name: folderName });
+      mkdirSync(resolved.target, { recursive: true });
+      respond(res, { path: resolved.target, name: folderName });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }

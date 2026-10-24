@@ -1,4 +1,4 @@
-import type { RuntimeServiceId } from '@lofiaistudio/shared';
+import type { RuntimeServiceId, VectorMetric } from '@lofiaistudio/shared';
 import type { FileFilter, StorageSort } from '@/stores/storageStore';
 import type { StorageCategoryMeta } from './types';
 
@@ -84,3 +84,25 @@ export const KPI_TONE_COLOUR: Record<string, string> = {
   amber: 'var(--amber)',
   muted: 'var(--text-3)',
 };
+
+/**
+ * How each metric reads.
+ *
+ * `direction` is not decoration: an L2 result is a **distance**, so a smaller number is a better
+ * match, while the two similarities sort the other way. The playground prints the metric's own
+ * name and which way to read it rather than presenting three numbers as if they were one scale.
+ */
+export const VECTOR_METRIC_META: Record<VectorMetric, { label: string; direction: 'closer' | 'higher' }> = {
+  cosine: { label: 'Cosine similarity', direction: 'higher' },
+  l2: { label: 'L2 distance', direction: 'closer' },
+  inner: { label: 'Inner product', direction: 'higher' },
+};
+
+/** The metric choices a new collection can be built with. */
+export const VECTOR_METRIC_ORDER: readonly VectorMetric[] = ['cosine', 'l2', 'inner'];
+
+/** The chunking defaults a new collection starts with, shown as the form's initial values. */
+export const VECTOR_CHUNK_DEFAULTS = {
+  chunkChars: 1000,
+  chunkOverlap: 100,
+} as const;

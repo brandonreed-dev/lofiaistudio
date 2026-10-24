@@ -1940,6 +1940,10 @@ inspector and the upload affordance — with these deliberate deviations:
   because no adapter can produce an embedding and there is no vector store. A tab that writes
   nothing is the failure `docs/agents.md` documents for `TaskSchedule.agentId`.
   `docs/storage.md` lists what the subsystem would need, in the order it should land.
+
+  > **Superseded.** The subsystem landed in a second pass; see *The Storage vector phase* below
+  > and `docs/vectors.md`. The reasoning is what carried over: the tab was absent until it could
+  > write something real, and the figures it draws are still measured rather than mocked.
 - **"Code & Tensors" is two pills.** `text` is source code the panel can show you; `other` is
   a binary blob (`.safetensors`, `.bin`) it can only hand you. The mock's single pill conflated
   them, and `other` had no pill at all before this pass.
@@ -1978,4 +1982,73 @@ Both are about a directory being resolved twice, and both would have shipped sil
   totals walk needed the same "no dotfiles, no `node_modules`, no symlinks" rule the Code
   panel's tree walk already had, so it moved to `services/directoryWalk.ts` and `code.ts`
   imports it — one table, so a folder counted by one panel cannot be invisible in the other.
+
+### The Storage vector phase (the mock's second half, built)
+
+The mock's right-hand half — collections, a query playground, per-file "Vector Indexing" — had no
+data behind it, so the first pass left it out. Building it was a **server-first** job: a panel
+drawn before the subsystem exists is the thing this doc keeps warning about. What the second pass
+added, and what it changed in the first pass's files:
+
+```
+apps/server/src/services/vectors/
+  vectorIndex.ts        # pure: chunkText, contentHash, the three metrics, topK, blob codec
+  vectorRepository.ts   # the SQL accessor: CRUD, transactional per-file replace, file states
+  vectorIndexer.ts      # the run: walk → read → chunk → embed → replace, with caps
+apps/server/src/routes/api/vectors.ts
+apps/server/src/services/storageSources.ts   # the source table + the one traversal guard
+apps/web/src/lib/queries/vectors.ts
+apps/web/src/components/panels/storage/
+  hooks/useStorageVectorStates.ts
+  parts/vectors/  VectorIndicesTab · VectorCollectionCard · VectorCreateDialog
+```
+
+Five decisions worth remembering, in the order they mattered:
+
+- **The source table had to be shared before the indexer could walk it.** `routes/api/storage.ts`
+  had its own `sourceDirs()` / `SOURCE_LABELS` / `mediaUrlFor` / path-traversal check. An indexer
+  walking "the same" directories from a second copy of that table is exactly the bug the Storage
+  pass had already found twice (see above), so the table moved to `services/storageSources.ts` and
+  the route was refactored onto it — `storageSources()`, `storageSource()`, `resolveInsideSource()`,
+  `mediaUrlFor()`. The route's 35 tests passed unchanged afterwards, which is what made it a
+  refactor rather than a rewrite.
+- **Embeddings are a capability, not a modality.** `Modality` has no `embedding` member, and adding
+  one would ripple through every model picker in the app. `asEmbedCapable(adapter)` is the
+  `asChatCapable` precedent, and `GET /api/vectors/models` derives the picker's list from it — so a
+  runtime that cannot embed is *absent* rather than listed and then failing on the first run. The
+  route re-checks it on create, because the panel is not the enforcement point.
+- **A create is instant; a build is not.** `POST /collections` creates, `POST /:id/index` starts the
+  run and answers **202** with the row the run has already written (`status: 'indexing'`). The panel
+  adopts that row and polls (1.5 s while indexing, not at all otherwise). The first version
+  *invalidated* the collections query on success, which re-fetched a row that could have raced the
+  run's first write — the seeded row is the run's own state, and the poll is what follows it.
+- **Incremental means two comparisons, not one.** `size` + `modified_at` skip a file without reading
+  it; a `content_hash` column catches the file whose times moved but whose bytes did not, so a
+  `git checkout` or a `touch` costs no embeddings. Without the hash the second case silently re-embeds
+  a folder.
+- **The panel's figures are the collections' own counts.** No vector KPI on the header, no
+  "Vectorized" badge on every file: a chip is `Indexed` / `Index stale` and only appears when the
+  server says a collection holds *that* file. The mock's `2.7M vectors across 4 databases` became
+  the sums of real rows on one engine, with `0` and `—` for a collection that has never been built.
+
+Two things the mock asked for that are deliberately *not* here, and why: a KPI for vectors (a
+figure before any collection exists measures nothing), and a "Generate Embeddings Now" button (the
+collection's Build index is that action, with a folder and a model attached — a free-floating button
+would have nothing to embed into).
+
+#### Bugs found on the way (the vector pass)
+
+- **`POST /collections` could create an unbuildable collection.** The first version accepted any
+  `runtime` string. A collection whose runtime cannot embed is a row that fails on every run, so the
+  route now refuses it with the reason — the same rule the Models panel applies to a load action
+  that cannot act.
+- **The create dialog froze its model selection at mount.** `useState(models[0] ? … : '')` runs on
+  the first render, when the models query has not answered yet, so the form's model was permanently
+  empty and the submit button permanently disabled — for everyone, always. The selection is now
+  *derived* (`modelKey || first model`), which is the rule for any form whose options arrive
+  asynchronously. The panel test that posts a draft is what caught it.
+- **A search's scores are not one scale.** An L2 result is a distance and sorts ascending while the
+  two similarities sort descending, so the metric is stored with the collection and the playground
+  prints which way to read it. `isBetter()` is the single place that knows the direction; the test
+  suite pins it with an L2 collection on purpose.
 

@@ -47,7 +47,10 @@ export interface MeasureDirectoryOptions {
   maxEntries?: number;
 }
 
-const DEFAULT_MAX_DEPTH = 8;
+/** Nesting a walk descends before it stops, shared so every walk in the app agrees. */
+export const WALK_MAX_DEPTH = 8;
+
+/** Entries the counting walk visits before it stops. */
 const DEFAULT_MAX_ENTRIES = 20_000;
 
 /**
@@ -58,7 +61,7 @@ const DEFAULT_MAX_ENTRIES = 20_000;
  * filesystem synchronously (the listing does).
  */
 export function measureDirectory(root: string, options: MeasureDirectoryOptions = {}): DirectoryTotals {
-  const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  const maxDepth = options.maxDepth ?? WALK_MAX_DEPTH;
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const totals: DirectoryTotals = { files: 0, directories: 0, bytes: 0, truncated: false };
   let visited = 0;

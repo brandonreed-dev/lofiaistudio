@@ -1,4 +1,4 @@
-import { HardDrive } from 'lucide-react';
+import { Database, HardDrive } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useStorageStats } from '@/lib/queries/storage';
 import { useRuntimes } from '@/lib/queries/runtimes';
@@ -6,6 +6,7 @@ import { SERVICE_FOR_RUNTIME } from '@lofiaistudio/shared';
 import { useStorageStore } from '@/stores';
 import { SOURCE_SERVICE } from '../storageCatalog';
 import { formatCount, statsBySource } from '../storageHelpers';
+import type { StoragePanelTab } from '../types';
 
 /**
  * The source strip: one tab per browsable directory, plus the vector indices view.
@@ -21,11 +22,13 @@ import { formatCount, statsBySource } from '../storageHelpers';
  * live connectivity, from the same `/api/runtimes` cache the Servers panel reads.
  */
 export function StorageSourceTabs({
-  onOpenVectors,
-  vectorsCount,
+  tab,
+  onTabChange,
+  vectorCollections,
 }: {
-  onOpenVectors?: () => void;
-  vectorsCount?: number;
+  tab: StoragePanelTab;
+  onTabChange: (tab: StoragePanelTab) => void;
+  vectorCollections?: number;
 }) {
   const sources = useStorageStore((state) => state.sources);
   const activeSourceId = useStorageStore((state) => state.activeSourceId);
@@ -49,8 +52,11 @@ export function StorageSourceTabs({
         return (
           <SubTab
             key={source.id}
-            active={Boolean(activeSourceId) && activeSourceId === source.id}
-            onClick={() => setActiveSource(source.id)}
+            active={tab === 'files' && Boolean(activeSourceId) && activeSourceId === source.id}
+            onClick={() => {
+              setActiveSource(source.id);
+              onTabChange('files');
+            }}
           >
             <HardDrive size={14} />
             {source.label}
@@ -74,16 +80,15 @@ export function StorageSourceTabs({
         );
       })}
 
-      {onOpenVectors && (
-        <SubTab active={false} onClick={onOpenVectors}>
-          Vector indices
-          {vectorsCount !== undefined && (
-            <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[10.5px] font-semibold text-[var(--text-2)]">
-              {formatCount(vectorsCount)}
-            </span>
-          )}
-        </SubTab>
-      )}
+      <SubTab active={tab === 'vectors'} onClick={() => onTabChange('vectors')}>
+        <Database size={14} />
+        Vector indices
+        {vectorCollections !== undefined && (
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[10.5px] font-semibold text-[var(--text-2)]">
+            {formatCount(vectorCollections)}
+          </span>
+        )}
+      </SubTab>
     </div>
   );
 }

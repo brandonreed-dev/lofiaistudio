@@ -3,8 +3,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import type { StorageDirectoryResponse, StorageSource, StorageSourceStats } from '@lofiaistudio/shared';
-import { apiOk, http, installMsw } from '@/test/msw';
+import type {
+  StorageDirectoryResponse,
+  StorageSource,
+  StorageSourceStats,
+  VectorCollection,
+  VectorFileState,
+} from '@lofiaistudio/shared';
+import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useOrchestrationStore, useStorageStore } from '@/stores';
@@ -109,6 +115,34 @@ const ROOT: StorageDirectoryResponse = {
 /** Every write the panel makes, recorded so a test can assert what it sent. */
 const calls: { method: string; url: string; body: unknown }[] = [];
 
+/** One collection, and the state of the one file it holds. */
+const vectorCollections: VectorCollection[] = [
+  {
+    id: 'collection-1',
+    name: 'Studio notes',
+    sourceId: 'lofiaistudio',
+    path: '',
+    modelId: 'nomic-embed-text',
+    runtime: 'ollama',
+    dimensions: 768,
+    metric: 'cosine',
+    chunkChars: 1000,
+    chunkOverlap: 100,
+    chunks: 12,
+    filesIndexed: 1,
+    bytes: 4096,
+    status: 'idle',
+    lastError: null,
+    lastIndexedAt: '2026-05-03T09:00:00.000Z',
+    createdAt: '2026-05-01T09:00:00.000Z',
+    updatedAt: '2026-05-03T09:00:00.000Z',
+  },
+];
+
+const vectorFileStates: VectorFileState[] = [
+  { relativePath: 'notes.txt', collectionIds: ['collection-1'], chunks: 3, stale: false },
+];
+
 function handlers() {
   return [
     http.get('/api/storage/sources', () => apiOk(sources)),
@@ -121,6 +155,16 @@ function handlers() {
       return apiOk(path === '' ? ROOT : { source: 'lofiaistudio', path, files: [] });
     }),
     http.get('/api/storage/read', () => apiOk({ content: 'hello from disk' })),
+    // The vector half: a listing of nothing indexed by default, so the panel draws no badge
+    // unless a test says otherwise.
+    http.get('/api/vectors/collections', () => apiOk(vectorCollections)),
+    http.get('/api/vectors/models', () =>
+      apiOk([{ modelId: 'nomic-embed-text', name: 'nomic-embed-text', runtime: 'ollama' }]),
+    ),
+    http.get('/api/vectors/files', ({ request }) => {
+      const path = new URL(request.url).searchParams.get('path') ?? '';
+      return apiOk(path === '' ? vectorFileStates : []);
+    }),
     http.get('/api/runtimes', () => apiOk(runtimes)),
     http.get('/api/system/resources', () =>
       apiOk({
@@ -207,6 +251,49 @@ beforeEach(() => {
 async function ready() {
   await waitFor(() => expect(screen.getByText('render.png')).toBeTruthy());
 }
+
+describe('the vector half', () => {
+  it('marks only the file a collection actually holds, and says which one is indexed', async () => {
+    renderPanel();
+    await ready();
+
+    // One badge, for the one file the collection holds — not for the folder.
+    await waitFor(() => expect(screen.getAllByText('Indexed')).toHaveLength(1));
+
+    const row = screen.getByText('notes.txt').closest('button');
+    expect(row?.textContent).toContain('Indexed');
+    expect(screen.getByText('render.png').closest('button')?.textContent).not.toContain('Indexed');
+  });
+
+  it('says "Index stale" when the indexed copy is older than the file', async () => {
+    server.use(
+      http.get('/api/vectors/files', () =>
+        apiOk([{ relativePath: 'notes.txt', collectionIds: ['collection-1'], chunks: 3, stale: true }]),
+      ),
+    );
+
+    renderPanel();
+    await ready();
+
+    await waitFor(() => expect(screen.getByText('Index stale')).toBeTruthy());
+    expect(screen.queryByText('Indexed')).toBeNull();
+  });
+
+  it('switches to the vector indices view from the source strip, and back to files', async () => {
+    renderPanel();
+    await ready();
+
+    fireEvent.click(screen.getByRole('button', { name: /Vector indices/i }));
+
+    // The collections view, with the real figures from the wire.
+    await waitFor(() => expect(screen.getByText('Studio notes')).toBeTruthy());
+    expect(screen.getByText(/1 collection · 12 chunks · 1 files/i)).toBeTruthy();
+
+    // Back to the folder listing, which is still the one on screen.
+    fireEvent.click(screen.getByRole('button', { name: /ComfyUI Outputs/i }));
+    await waitFor(() => expect(screen.queryByText('Studio notes')).toBeNull());
+  });
+});
 
 describe('StoragePanel', () => {
   it('lists the sources and the entries in the open folder', async () => {

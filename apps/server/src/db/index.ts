@@ -86,6 +86,19 @@ export function closeDatabase(): void {
 }
 
 /**
+ * The raw store handle, for a repository that owns its own tables.
+ *
+ * `dbOperations` is the generic collection API — every entity as one JSON blob, read
+ * whole and filtered in memory. The vector index is the first thing that needs the
+ * opposite shape (`db/schema.ts` documents why), so it binds prepared statements
+ * against its own two tables. This is the only export of the handle, and its one
+ * consumer is `services/vectors/vectorRepository.ts`.
+ */
+export function storeHandle(): DatabaseSync {
+  return sqlite;
+}
+
+/**
  * Internal store names: the CRUD collections plus the two legacy
  * pseudo-collections (`jobs`, `usageLog`) that predate the generic collection API.
  */

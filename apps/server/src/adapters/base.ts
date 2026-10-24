@@ -81,6 +81,38 @@ export function asChatCapable(adapter: RuntimeAdapter): ChatCapableAdapter | und
     : undefined;
 }
 
+/**
+ * Producing embeddings — the vector index's one runtime requirement.
+ *
+ * A **capability of a text model**, not a modality: `Modality` has no `embedding`
+ * member, and adding one would have rippled through every model picker in the app for a
+ * feature that only the Storage panel's vector half uses. An adapter implements this when
+ * its wire protocol has an embeddings endpoint, and `asEmbedCapable` is how a caller asks
+ * — so a runtime that cannot embed is simply absent from the list rather than offering a
+ * collection that could never be built.
+ *
+ * `texts` is batched because both verified protocols take an array
+ * (`POST /api/embed` and `POST /v1/embeddings`), and one request per chunk would be a
+ * round trip per paragraph.
+ */
+export interface EmbedCapableAdapter {
+  /**
+   * Embed each text, in order.
+   *
+   * The answer must have exactly `texts.length` entries: a caller indexes the result
+   * positionally against its chunks, so a short reply would silently attach embeddings to
+   * the wrong text. An implementation that cannot satisfy that must throw instead.
+   */
+  embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]>;
+}
+
+/** Narrow a generic adapter to the embedding contract, or `undefined`. */
+export function asEmbedCapable(adapter: RuntimeAdapter): EmbedCapableAdapter | undefined {
+  return typeof (adapter as { embedTexts?: unknown }).embedTexts === 'function'
+    ? (adapter as unknown as EmbedCapableAdapter)
+    : undefined;
+}
+
 // Text model adapter interface
 export interface TextAdapter extends RuntimeAdapter {
   // Chat completion with streaming support

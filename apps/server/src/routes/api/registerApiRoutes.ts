@@ -24,6 +24,7 @@ import { createCalendarRouter } from './calendar.js';
 import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
 import { createWebhooksRouter } from './webhooks.js';
+import { createVectorsRouter } from './vectors.js';
 import { createWorkflowsRouter, createWorkflowHistoryRouters } from './workflows.js';
 
 /**
@@ -83,6 +84,9 @@ export function registerApiRoutes(
   router.use('/activity', createActivityRouter());
   router.use('/dashboard', createDashboardRouter({ adapterRegistry }));
   router.use('/system', createSystemRouter());
+  // The vector index: real collections on one local engine, embedded through the
+  // runtime's own embeddings endpoint. See docs/storage.md.
+  router.use('/vectors', createVectorsRouter({ adapterRegistry }));
   router.use('/workflow-results', createWorkflowHistoryRouters().resultsRouter);
   router.use('/workflow-runs', createWorkflowHistoryRouters().runsRouter);
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Folder, RefreshCw } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/feedback';
 import { useStorageStore } from '@/stores';
@@ -11,13 +11,15 @@ import { StorageHeader } from './parts/StorageHeader';
 import { StorageKpiRow } from './parts/StorageKpiRow';
 import { StorageList } from './parts/browser/StorageList';
 import { StorageSourceTabs } from './parts/StorageSourceTabs';
+import { VectorIndicesTab } from './parts/vectors/VectorIndicesTab';
 import { useStorageActions } from './hooks/useStorageActions';
 import { useStorageDirectory } from './hooks/useStorageDirectory';
 import { useStorageFileView } from './hooks/useStorageFileView';
 import { useStorageHotkeys } from './hooks/useStorageHotkeys';
 import { useStorageKpis } from './hooks/useStorageKpis';
+import { useStorageVectorStates } from './hooks/useStorageVectorStates';
 import { categoryLabel } from './storageHelpers';
-import type { StorageEntryHandlers } from './types';
+import type { StorageEntryHandlers, StoragePanelTab } from './types';
 
 /**
  * Storage & Vectors.
@@ -43,10 +45,12 @@ export function StoragePanel() {
   const clearSelection = useStorageStore((state) => state.clearSelection);
   const selectPath = useStorageStore((state) => state.selectPath);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<StoragePanelTab>('files');
 
   const directory = useStorageDirectory();
   const view = useStorageFileView(directory.files);
   const kpis = useStorageKpis(view.stats, view.narrowed, directory.path);
+  const vectorStates = useStorageVectorStates(directory.sourceId, directory.path);
   const actions = useStorageActions();
 
   useEffect(() => {
@@ -66,8 +70,9 @@ export function StoragePanel() {
       onDelete: (file) => void actions.remove(file),
       isChecked: (file) => selectedPaths.includes(file.path),
       isSelected: (file) => view.selected?.path === file.path,
+      vectorState: (file) => (file.type === 'file' ? vectorStates.byPath.get(file.relativePath) : undefined),
     }),
-    [actions, directory, selectPath, selectedPaths, toggleSelect, view.selected],
+    [actions, directory, selectPath, selectedPaths, toggleSelect, vectorStates, view.selected],
   );
 
   const allVisibleSelected = view.visible.length > 0 && view.visible.every((file) => selectedPaths.includes(file.path));
@@ -84,90 +89,109 @@ export function StoragePanel() {
     <div className="mx-auto px-7 pb-12 pt-6">
       <StorageHeader onUpload={(files) => void actions.upload(files)} />
       <StorageKpiRow kpis={kpis} />
-      <StorageSourceTabs />
+      <StorageSourceTabs tab={tab} onTabChange={setTab} vectorCollections={vectorStates.collectionCount} />
 
-      {activeSource && (
-        <StorageBreadcrumbs
-          sourceLabel={activeSource.label}
-          stats={view.stats}
-          shown={view.visible.length}
-          narrowed={view.narrowed}
-        />
+      {tab === 'vectors' ? (
+        <VectorIndicesTab />
+      ) : (
+        <>
+          {activeSource && (
+            <StorageBreadcrumbs
+              sourceLabel={activeSource.label}
+              stats={view.stats}
+              shown={view.visible.length}
+              narrowed={view.narrowed}
+            />
+          )}
+
+          <StorageFilterBar searchRef={searchRef} />
+
+          <StorageBulkBar
+            selected={view.selectedEntries}
+            allVisibleSelected={allVisibleSelected}
+            onToggleAll={() => setSelection(allVisibleSelected ? [] : view.visible.map((file) => file.path))}
+            onDownload={() => {
+              for (const file of view.selectedEntries) {
+                if (file.type === 'file') void actions.download(file);
+              }
+            }}
+            onDelete={() => void actions.removeSelected(view.selectedEntries)}
+          />
+        </>
       )}
 
-      <StorageFilterBar searchRef={searchRef} />
+      {tab === 'files' && (
+        <div className="flex min-h-0 flex-1 gap-3.5 overflow-hidden">
+          <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
+            <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-0)]">
+                <Folder size={14} className="text-[var(--text-2)]" aria-hidden />
+                {directory.path || activeSource?.label || 'Files'}
+              </h2>
+              {directory.isLoading && (
+                <RefreshCw size={14} className="animate-spin text-[var(--text-2)]" aria-label="Loading" />
+              )}
+            </div>
 
-      <StorageBulkBar
-        selected={view.selectedEntries}
-        allVisibleSelected={allVisibleSelected}
-        onToggleAll={() => setSelection(allVisibleSelected ? [] : view.visible.map((file) => file.path))}
-        onDownload={() => {
-          for (const file of view.selectedEntries) {
-            if (file.type === 'file') void actions.download(file);
-          }
-        }}
-        onDelete={() => void actions.removeSelected(view.selectedEntries)}
-      />
+            <div className="flex-1 overflow-y-auto">
+              {directory.isLoading ? (
+                <div className="p-4">
+                  <LoadingState />
+                </div>
+              ) : directory.error ? (
+                <div className="p-4">
+                  <ErrorState
+                    title="Could not read this folder"
+                    message={directory.error}
+                    onRetry={directory.refetch}
+                  />
+                </div>
+              ) : activeSource && !activeSource.exists ? (
+                <div className="p-4">
+                  <EmptyState
+                    title="Source not found"
+                    subtitle={
+                      activeSource.path +
+                      ' does not exist yet. It appears once the runtime that writes it has produced something.'
+                    }
+                  />
+                </div>
+              ) : view.visible.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title={view.narrowed ? 'Nothing matches this filter' : 'This folder is empty'}
+                    subtitle={
+                      view.narrowed
+                        ? 'Try another category, or clear the filter.'
+                        : 'Generate something, or pick another source above.'
+                    }
+                  />
+                </div>
+              ) : viewMode === 'grid' ? (
+                <StorageGrid files={view.visible} handlers={handlers} />
+              ) : (
+                <StorageList files={view.visible} handlers={handlers} />
+              )}
+            </div>
 
-      <div className="flex min-h-0 flex-1 gap-3.5 overflow-hidden">
-        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
-          <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-0)]">
-              <Folder size={14} className="text-[var(--text-2)]" aria-hidden />
-              {directory.path || activeSource?.label || 'Files'}
-            </h2>
-            {directory.isLoading && (
-              <RefreshCw size={14} className="animate-spin text-[var(--text-2)]" aria-label="Loading" />
+            {view.narrowed && view.visible.length > 0 && (
+              <p className="border-t border-[var(--border-c)] px-4 py-2 text-[11px] text-[var(--text-3)]">
+                Showing {view.visible.length} of {view.stats.files + view.stats.directories} items in{' '}
+                {categoryLabel(filter)}.
+              </p>
             )}
-          </div>
+          </section>
 
-          <div className="flex-1 overflow-y-auto">
-            {directory.isLoading ? (
-              <div className="p-4">
-                <LoadingState />
-              </div>
-            ) : directory.error ? (
-              <div className="p-4">
-                <ErrorState title="Could not read this folder" message={directory.error} onRetry={directory.refetch} />
-              </div>
-            ) : activeSource && !activeSource.exists ? (
-              <div className="p-4">
-                <EmptyState
-                  title="Source not found"
-                  subtitle={
-                    activeSource.path +
-                    ' does not exist yet. It appears once the runtime that writes it has produced something.'
-                  }
-                />
-              </div>
-            ) : view.visible.length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  title={view.narrowed ? 'Nothing matches this filter' : 'This folder is empty'}
-                  subtitle={
-                    view.narrowed
-                      ? 'Try another category, or clear the filter.'
-                      : 'Generate something, or pick another source above.'
-                  }
-                />
-              </div>
-            ) : viewMode === 'grid' ? (
-              <StorageGrid files={view.visible} handlers={handlers} />
-            ) : (
-              <StorageList files={view.visible} handlers={handlers} />
-            )}
-          </div>
-
-          {view.narrowed && view.visible.length > 0 && (
-            <p className="border-t border-[var(--border-c)] px-4 py-2 text-[11px] text-[var(--text-3)]">
-              Showing {view.visible.length} of {view.stats.files + view.stats.directories} items in{' '}
-              {categoryLabel(filter)}.
-            </p>
+          {view.selected && (
+            <StorageDetailRail
+              file={view.selected}
+              actions={actions}
+              vectorState={vectorStates.byPath.get(view.selected.relativePath)}
+              onClose={() => selectPath(null)}
+            />
           )}
-        </section>
-
-        {view.selected && <StorageDetailRail file={view.selected} actions={actions} onClose={() => selectPath(null)} />}
-      </div>
+        </div>
+      )}
 
       {actions.dialog}
     </div>

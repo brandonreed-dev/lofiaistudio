@@ -4,7 +4,7 @@ import { formatBytes } from '@/components/ui/feedback';
 import { capabilitiesFor, fileTypeLabel, storageFileUrl } from '../../storageHelpers';
 import { STORAGE_CATEGORY_META } from '../../storageCatalog';
 import { StorageMenu } from './StorageMenu';
-import { CategoryBadge, EntryIconLarge, FolderIcon } from '../shared/StorageBadges';
+import { CategoryBadge, EntryIconLarge, FolderIcon, VectorBadge } from '../shared/StorageBadges';
 import type { StorageEntryHandlers } from '../../types';
 
 /**
@@ -91,6 +91,14 @@ function StorageGridCard({ file, handlers }: { file: StorageFileInfo; handlers: 
               {fileTypeLabel(file, formatBytes(file.size))}
             </span>
           </div>
+          {(() => {
+            const state = handlers.vectorState(file);
+            return state ? (
+              <div className="mt-1">
+                <VectorBadge stale={state.stale} collections={state.collectionIds.length} />
+              </div>
+            ) : null;
+          })()}
         </div>
         <StorageMenu
           file={file}

@@ -3,7 +3,7 @@ import { formatBytes } from '@/components/ui/feedback';
 import { capabilitiesFor, fileTypeLabel, formatFileDate } from '../../storageHelpers';
 import { STORAGE_CATEGORY_META } from '../../storageCatalog';
 import { StorageMenu } from './StorageMenu';
-import { CategoryBadge, EntryIcon, FolderIcon } from '../shared/StorageBadges';
+import { CategoryBadge, EntryIcon, FolderIcon, VectorBadge } from '../shared/StorageBadges';
 import type { StorageEntryHandlers } from '../../types';
 
 /**
@@ -52,6 +52,10 @@ export function StorageList({ files, handlers }: { files: StorageFileInfo[]; han
                 />
                 {!isDirectory && <span>{fileTypeLabel(file, formatBytes(file.size))}</span>}
                 <span className="text-[var(--text-3)]">{formatFileDate(file.modifiedAt)}</span>
+                {(() => {
+                  const state = handlers.vectorState(file);
+                  return state ? <VectorBadge stale={state.stale} collections={state.collectionIds.length} /> : null;
+                })()}
               </span>
             </button>
 

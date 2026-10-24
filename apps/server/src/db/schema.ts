@@ -14,6 +14,13 @@ import { sqliteTable, text, index, integer, uniqueIndex } from 'drizzle-orm/sqli
  * Columnar tables per entity remain a straightforward later change: add the
  * table, backfill from `collections`, and switch the accessor. Nothing else in
  * the app needs to know.
+ *
+ * **The vector index is that change, made once.** `vector_collections` and
+ * `vector_chunks` (migration `0002_vector_index`) are real columnar tables, because
+ * embeddings are the opposite shape from every other entity: large, written per chunk,
+ * and queried by collection. Their accessor is `services/vectors/vectorRepository.ts`
+ * and their DDL is in `db/migrations.ts`; they are deliberately not mirrored here as
+ * unused drizzle definitions, since the repository owns that SQL.
  */
 
 /** One row per entity: `data` holds the entity JSON. */

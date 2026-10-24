@@ -1,10 +1,10 @@
-import type { FileCategory, StorageFileInfo } from '@lofiaistudio/shared';
+import type { FileCategory, StorageFileInfo, VectorFileState } from '@lofiaistudio/shared';
 
 /**
  * The panel's tabs.
  *
- * `vectors` is the Vector indices view — real collections backed by the server's
- * SQLite vector index (`docs/vectors.md`), not the mock's three vendor databases.
+ * `vectors` is the Vector indices view — real collections backed by the server's SQLite vector
+ * index (`docs/vectors.md`), not the mock's three vendor databases.
  */
 export type StoragePanelTab = 'files' | 'vectors';
 
@@ -80,4 +80,11 @@ export interface StorageEntryHandlers {
   isChecked: (file: StorageFileInfo) => boolean;
   /** True while the detail rail is showing this entry. */
   isSelected: (file: StorageFileInfo) => boolean;
+  /**
+   * This file's vector-index state, or `undefined` when it is not indexed.
+   *
+   * A lookup rather than a prop per file: the map comes from one read of the folder, and a card
+   * that had to be handed its own state would need the grid to thread it through.
+   */
+  vectorState: (file: StorageFileInfo) => VectorFileState | undefined;
 }

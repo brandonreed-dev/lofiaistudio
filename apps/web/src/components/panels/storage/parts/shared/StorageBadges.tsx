@@ -72,3 +72,27 @@ export function CategoryBadge({ category, label }: { category: FileCategory | 'd
 export function CoverageNote({ children }: { children: React.ReactNode }) {
   return <span className="text-[11px] text-[var(--text-3)]">{children}</span>;
 }
+
+/**
+ * Whether a file's text is in a vector index — and whether the indexed copy is still current.
+ *
+ * `stale` is the honest half: a file whose bytes changed since it was indexed is *not* searchable
+ * as it is now, so it says so rather than carrying a tick that would be wrong.
+ */
+export function VectorBadge({ stale, collections }: { stale: boolean; collections: number }) {
+  const tone = stale
+    ? 'border-[var(--amber)] bg-[var(--amber)]/10 text-[var(--amber)]'
+    : 'border-[var(--green)] bg-[var(--green)]/10 text-[var(--green)]';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-px text-[10.5px] font-semibold ${tone}`}
+      title={
+        stale
+          ? `Indexed in ${collections} collection(s), but the file has changed since — re-index to search the current version`
+          : `Indexed in ${collections} collection(s)`
+      }
+    >
+      {stale ? 'Index stale' : 'Indexed'}
+    </span>
+  );
+}

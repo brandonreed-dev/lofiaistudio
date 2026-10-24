@@ -218,7 +218,9 @@ advertising weights that no longer existed.
 - **Load/unload in the list, and bulk unload.** See the load-semantics table.
 - **An "Embedding" modality.** The model layer has no such modality — embeddings
   arrive as `text` models — so the mock's embedding chip/option would need a real
-  signal first.
+  signal first. What the vector feature uses instead is a **capability**:
+  `asEmbedCapable(adapter)` (see `docs/vectors.md`), so a runtime that cannot embed is
+  absent from the picker rather than listed and then failing.
 - **Per-repo size/quantization estimates in the catalog.** They need a per-model
   memory estimate (a per-quantization file listing), which is exactly what Browse
   files already gives you.

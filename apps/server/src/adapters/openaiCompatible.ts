@@ -8,6 +8,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type TextAdapter, type UsageListener } from './base.js';
 import { fetchOpenAiModels, openAiChat, openAiChatBody, type OpenAiTarget } from './openaiChat.js';
+import { embedViaOpenAi } from './openaiEmbed.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('openai-compatible');
@@ -56,6 +57,27 @@ export class OpenAICompatibleAdapter extends BaseRuntimeAdapter implements TextA
       // local server would be a claim about its configuration we cannot check.
       headers: (json = true) => (json ? { 'Content-Type': 'application/json' } : {}),
     };
+  }
+
+  /**
+   * Embed texts through `POST /v1/embeddings`.
+   *
+   * The same endpoint the cloud providers use, through the shared `openaiEmbed` helper —
+   * so LM Studio, `llama.cpp --server` and vLLM all gain the vector index's embedding
+   * capability without a second implementation of the wire protocol. Refuses while no
+   * endpoint is stored, like every other network call in this adapter.
+   */
+  async embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]> {
+    if (!this.configured) {
+      throw new Error('This OpenAI-compatible runtime has no endpoint configured.');
+    }
+    return embedViaOpenAi({
+      endpoint: this._endpoint,
+      modelId,
+      texts,
+      headers: { 'Content-Type': 'application/json' },
+      ...(signal ? { signal } : {}),
+    });
   }
 
   getSupportedModalities(): Modality[] {

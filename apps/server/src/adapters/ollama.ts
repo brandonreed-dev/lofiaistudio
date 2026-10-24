@@ -79,6 +79,20 @@ interface OllamaResponse {
   prompt_eval_count?: number;
 }
 
+/**
+ * `POST /api/embed`.
+ *
+ * Verified against Ollama's API reference: `input` takes a string or an array, and the
+ * reply is `embeddings` — one vector per input, **in request order**. `truncate` is left
+ * at its default (`true`) so a chunk longer than the model's window is cut rather than
+ * failing the whole batch.
+ */
+interface OllamaEmbedResponse {
+  model?: string;
+  embeddings?: number[][];
+  error?: string;
+}
+
 /** Ollama reports counts on the final object of both chat and generate. */
 function usageFromOllama(data: OllamaResponse): GenerationTokenUsage | undefined {
   const prompt = data.prompt_eval_count;
@@ -269,6 +283,39 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       if (usage) onUsage?.(usage);
       return data.message?.content || '';
     }
+  }
+
+  /**
+   * Embed texts through `POST /api/embed`.
+   *
+   * Ollama answers one vector per input in request order, so the result is indexed
+   * positionally by the caller (the vector indexer). A model that is not an embedding
+   * model fails here with Ollama's own message rather than returning something
+   * unusable, and a reply whose length disagrees with the request is refused — a short
+   * answer would attach embeddings to the wrong chunks.
+   */
+  async embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]> {
+    if (texts.length === 0) return [];
+
+    const response = await fetch(
+      `${this._endpoint}/api/embed`,
+      this.postInit({ model: modelId, input: texts }, signal),
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const data = (await response.json()) as OllamaEmbedResponse;
+    if (data.error) throw new Error(data.error);
+
+    const embeddings = data.embeddings ?? [];
+    if (embeddings.length !== texts.length) {
+      throw new Error(
+        `Ollama returned ${embeddings.length} embeddings for ${texts.length} inputs, so they cannot be matched to their text.`,
+      );
+    }
+    return embeddings;
   }
 
   /**

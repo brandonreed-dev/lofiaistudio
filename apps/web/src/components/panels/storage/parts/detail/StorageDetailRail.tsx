@@ -1,12 +1,12 @@
 import { Box, Download, ExternalLink, Eye, RefreshCw, Trash2, X } from 'lucide-react';
-import type { FileCategory, StorageFileInfo } from '@lofiaistudio/shared';
+import type { FileCategory, StorageFileInfo, VectorFileState } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { formatBytes } from '@/components/ui/feedback';
 import { Model3DViewer, isViewable3DFormat } from '@/components/panels/model3d/Model3DViewer';
 import { useStorageFileContent } from '@/lib/queries/storage';
 import { STORAGE_CATEGORY_META } from '../../storageCatalog';
-import { capabilitiesFor, formatFileDate, storageFileUrl } from '../../storageHelpers';
-import { EntryIconLarge } from '../shared/StorageBadges';
+import { capabilitiesFor, formatCount, formatFileDate, storageFileUrl } from '../../storageHelpers';
+import { EntryIconLarge, VectorBadge } from '../shared/StorageBadges';
 import type { StorageActions } from '../../hooks/useStorageActions';
 
 const ACTION =
@@ -31,10 +31,13 @@ const MEDIA_CATEGORIES = new Set<FileCategory>(['image', 'video', 'audio', 'mode
 export function StorageDetailRail({
   file,
   actions,
+  vectorState,
   onClose,
 }: {
   file: StorageFileInfo;
   actions: StorageActions;
+  /** This file's vector-index state, when it has one. */
+  vectorState?: VectorFileState | undefined;
   onClose: () => void;
 }) {
   const url = storageFileUrl(file);
@@ -155,6 +158,28 @@ export function StorageDetailRail({
             <div className="break-all text-[11px] text-[var(--text-2)]">{file.relativePath}</div>
           </Field>
         </div>
+
+        {/*
+          The vector section, when this file has one. It reports the collections that hold this
+          file and whether their copy is current — a file that changed after being indexed is
+          still searchable as its *old* text, which is what `stale` says.
+        */}
+        {vectorState && (
+          <div className="flex flex-col gap-2 border-t border-[var(--border-c)] p-3.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">Vector index</h3>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <VectorBadge stale={vectorState.stale} collections={vectorState.collectionIds.length} />
+              <span className="text-[11.5px] text-[var(--text-2)]">
+                {formatCount(vectorState.chunks)} chunk{vectorState.chunks === 1 ? '' : 's'}
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[var(--text-3)]">
+              {vectorState.stale
+                ? 'The indexed copy is older than the file, so a search returns the previous version. Re-index the collection to update it.'
+                : 'This file’s current text is searchable in the collections below.'}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1.5 border-t border-[var(--border-c)] p-3.5">

@@ -65,6 +65,67 @@ export const MIGRATIONS: Migration[] = [
     id: '0001_rename_tasks_to_task_schedules',
     sql: `UPDATE collections SET name = 'taskSchedules' WHERE name = 'tasks';`,
   },
+  {
+    /**
+     * The vector index's two tables.
+     *
+     * The first **columnar** tables in the store, and deliberately so: `collections`
+     * keeps every entity as one JSON blob because callers read a whole collection and
+     * filter in memory, but a vector index is the opposite shape — embeddings are
+     * large, written per chunk, and queried by collection. `db/schema.ts` anticipated
+     * exactly this ("add the table, backfill from `collections`, and switch the
+     * accessor").
+     *
+     * `vector_chunks.embedding` holds a `Float32Array`'s bytes (4 per dimension, so
+     * ~3 KB per 768-dimension chunk). `dim` is stored beside it rather than read from
+     * the blob's length, so a truncated row is detectable instead of silently
+     * producing a short vector.
+     *
+     * `size`/`modified_at` are what make a file's indexed copy comparable with the file
+     * on disk without re-reading it — a folder listing annotates itself from these two
+     * columns alone. `content_hash` is the second, decisive comparison: a file whose size
+     * and mtime moved but whose bytes did not (a `touch`, a checkout, a copy that preserved
+     * the times) is recognised without paying for a second embedding run.
+     */
+    id: '0002_vector_index',
+    sql: `
+      CREATE TABLE IF NOT EXISTS vector_collections (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        model_id TEXT NOT NULL,
+        runtime TEXT NOT NULL,
+        dimensions INTEGER NOT NULL DEFAULT 0,
+        metric TEXT NOT NULL DEFAULT 'cosine',
+        chunk_chars INTEGER NOT NULL,
+        chunk_overlap INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'idle',
+        last_error TEXT,
+        last_indexed_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS vector_chunks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        collection_id TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        relative_path TEXT NOT NULL,
+        chunk_index INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        dim INTEGER NOT NULL,
+        embedding BLOB NOT NULL,
+        size INTEGER,
+        modified_at TEXT,
+        content_hash TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS vector_chunks_collection_idx ON vector_chunks (collection_id);
+      CREATE INDEX IF NOT EXISTS vector_chunks_file_idx
+        ON vector_chunks (collection_id, source_id, relative_path);
+    `,
+  },
 ];
 
 /** The minimal slice of `node:sqlite`'s `DatabaseSync` this module needs. */

@@ -158,12 +158,6 @@ invisible in the other.
 
 ## Not implemented (deliberate)
 
-- **Vector indices and embeddings.** The mock's fourth source tab, its per-file "Vector
-  Indexing" tab, its "Vectorized" badge, its "Generate Embeddings Now" and its four vector
-  databases have nothing behind them: no adapter can produce an embedding, there is no vector
-  store, and `docs/models.md` records that the model layer has no embedding modality. A tab
-  that writes nothing is the failure `docs/agents.md` documents for `TaskSchedule.agentId`, so
-  none of it is rendered. See *The vector subsystem* below.
 - **Tags.** A file carries none, so search covers the name and the extension only.
 - **Folder creation.** `POST /mkdir/:sourceId` exists and is tested; the mock asks for no
   affordance, so the panel offers none.
@@ -174,30 +168,53 @@ invisible in the other.
   per-source counts, which is where "how much is in there?" is actually asked
   (`docs/navigation.md`).
 
-## The vector subsystem (planned, not built)
+## The vector half
 
-The mock's vector half is a real feature request, and it needs a server subsystem before any
-of it can be drawn. What it would take, in the order it should land:
+The mock's vector half is now **built** — see `docs/vectors.md`. The short version:
 
-1. **An embedding capability.** The two verified paths are `POST /api/embed` (Ollama; batch
-   `input`, answers `{ embeddings: number[][] }`) and `POST /v1/embeddings` (the OpenAI wire
-   protocol, which one new `openaiEmbed.ts` beside `openaiChat.ts` would give LM Studio,
-   `llama.cpp --server`, vLLM and the cloud providers at once). Both would be reached through
-   an `EmbedCapableAdapter` narrow interface — `asChatCapable` is the precedent. A
-   transformers.js path needs a new embedding family in `classifyModelDir` (it knows audio
-   families only) plus a models-directory convention; `node-llama-cpp`'s
-   `LlamaEmbeddingContext` needs a context separate from the chat one.
-2. **A store.** Migration `0002_vector_index`: a `vector_collections` table (name, source,
-   path, model, runtime, dimensions, metric, chunking, status) and a `vector_chunks` table
-   (`Float32` embeddings as BLOBs, ~3 KB per 768-dimension chunk), with a brute-force
-   cosine / L2 / inner-product search and a stated chunk cap.
-3. **An indexer.** Walk a source (reusing the same skip table), read `text` and `json` files
-   only, chunk, embed in batches, skip unchanged files by `size` + `modifiedAt`, and record a
-   per-collection status while it runs.
-4. **Routes.** Collections CRUD, `POST /:id/index`, `POST /:id/query` (real top-k with real
-   scores), and a derived list of embedding-capable models.
-5. **The panel.** The fourth source tab with real collection cards, a real query playground, a
-   real re-index, and the per-file badge derived from the listing.
+- The fourth source tab exists (`Vector indices`), with a real collection count.
+- Its collections are real rows on the app's own SQLite store, not LanceDB / ChromaDB / Qdrant.
+- Its figures are the collections' own stored counts; there is no vector KPI on the header, and
+  no "Vectorized" badge, because a figure that appears before anything is indexed measures
+  nothing.
+- The per-file chip is `Indexed` / `Index stale`, read from the server for the folder on screen.
+- `asEmbedCapable(adapter)` is what makes a runtime's models selectable, so a runtime that cannot
+  embed is simply absent from the picker (`docs/models.md`).
+
+The reasoning that survives from the planning below: one engine, real scores, stated caps, and no
+number that is not measured.
+
+
+## The vector subsystem as it landed
+
+The mock's vector half is a real feature request, and it needed a server subsystem before any of
+it could be drawn. The plan below was followed; what it produced is `docs/vectors.md`. Points
+worth keeping from the plan because they are decisions rather than steps:
+
+1. **An embedding capability.** `POST /api/embed` (Ollama; batch `input`, answers
+   `{ embeddings: number[][] }`) and `POST /v1/embeddings` (the OpenAI wire protocol, which the
+   new `openaiEmbed.ts` beside `openaiChat.ts` gives LM Studio, `llama.cpp --server`, vLLM and the
+   cloud providers at once). Both are reached through an `EmbedCapableAdapter` narrow interface —
+   `asChatCapable` is the precedent. **Not built:** a transformers.js path (it would need a new
+   embedding family in `classifyModelDir`, which knows audio families only, plus a
+   models-directory convention) and `node-llama-cpp`'s `LlamaEmbeddingContext` (a context separate
+   from the chat one). A model from either would be selectable the moment `embedTexts` exists on
+   its adapter.
+2. **A store.** Migration `0002_vector_index`: `vector_collections` (name, source, path, model,
+   runtime, dimensions, metric, chunking, status) and `vector_chunks` (`Float32` embeddings as
+   BLOBs, ~3 KB per 768-dimension chunk), with a brute-force cosine / L2 / inner-product search
+   and a stated chunk cap. `dim` is a column of its own, so a scan never parses a blob to know
+   what it is comparing.
+3. **An indexer.** Walks a source (reusing the shared skip table through the new
+   `services/storageSources.ts`), reads `text` and `json` files only, chunks, embeds in batches,
+   skips unchanged files by `size` + `modifiedAt`, confirms a touched-but-unchanged file by
+   `content_hash` so a `git checkout` costs nothing, and writes a per-collection status as it runs.
+4. **Routes.** Collections CRUD, `POST /:id/index` (202, the run reports through its own row),
+   `POST /:id/query` (real top-k with real scores, plus `scanned`/`tookMs`), and a derived list of
+   embedding-capable models.
+5. **The panel.** The fourth source tab with real collection cards, a real query playground, a real
+   re-index, and the per-file badge derived from the listing.
+
 
 None of the mock's numbers would carry over: its four collections across LanceDB / ChromaDB /
 Qdrant become real collections on **one** engine, its `412,000 vectors` and `1.4 GB` become
@@ -215,11 +232,15 @@ actually installed.
 | The walk: counts, skips, symlinks, both caps, a missing directory | `apps/server/src/services/directoryWalk.test.ts` |
 | Routes: sources, stats, listing + `mediaUrl`, read, delete, upload, mkdir, traversal guards | `apps/server/src/routes/api/storage.test.ts` |
 | The archived URL and the mount root agreeing | `apps/server/src/services/outputs.test.ts` |
+| The vector half | `docs/vectors.md` § Tests |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/panels/storage src/stores/storageStore.test.ts
 npm test -w @lofiaistudio/server -- src/routes/api/storage.test.ts src/services/directoryWalk.test.ts
 npm test -w @lofiaistudio/web -- src/components/panels/dashboard   # the same sources read
+# the vector half
+npm test -w @lofiaistudio/server -- src/services/vectors src/routes/api/vectors.test.ts
+npm test -w @lofiaistudio/web -- src/components/panels/storage/parts/vectors
 ```
 
 
