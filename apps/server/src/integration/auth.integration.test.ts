@@ -77,6 +77,10 @@ describe('Auth API integration (register + login + enforcement)', () => {
       enabled: false,
       hasUsers: false,
       registrationOpen: true,
+      // The effective security policy is public in the two fields the sign-in
+      // form needs, so the hint cannot promise what the server refuses.
+      passwordMinLength: 8,
+      passwordRequireMix: false,
     });
   });
 

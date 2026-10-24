@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Users panel.
+ * Pure helpers for the Users panel's tab contract.
  *
  * The panel's active tab lives in the URL (`?tab=`) rather than in `useState`,
  * because `/roles` redirects here and has to be able to open the Roles tab. That
@@ -7,9 +7,9 @@
  * the router follows for navigation.
  */
 
-export type UsersTab = 'members' | 'roles' | 'workers' | 'settings';
+export type UsersTab = 'members' | 'roles' | 'organizations' | 'security' | 'audit';
 
-export const USERS_TABS: readonly UsersTab[] = ['members', 'roles', 'workers', 'settings'];
+export const USERS_TABS: readonly UsersTab[] = ['members', 'roles', 'organizations', 'security', 'audit'];
 
 const TAB_SET = new Set<string>(USERS_TABS);
 
@@ -26,14 +26,4 @@ export function parseUsersTab(value: string | null | undefined): UsersTab {
  */
 export function usersTabSearch(tab: UsersTab): string {
   return tab === 'members' ? '' : `?tab=${tab}`;
-}
-
-/**
- * Whether a tab's content belongs to a selected organization.
- *
- * Members, Workers and Settings all describe one organization; Roles is
- * app-wide (the `Role` union is not per-org), so it is always available.
- */
-export function tabNeedsOrganization(tab: UsersTab): boolean {
-  return tab === 'workers' || tab === 'settings';
 }

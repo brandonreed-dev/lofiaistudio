@@ -2201,3 +2201,93 @@ The tests are where the honesty rules live: `licenseHelpers.test.ts` pins that a
 screen — the assertions a redesign copying a mock would fail.
 
 
+
+## Worked example: the Users console
+
+The Users panel was rebuilt to `docs/redesign/LoFi AI Studio · Users redesign.html`, and it
+is the redesign that needed the **most** server work — not because the panel was ambitious,
+but because the mock is a security console and most of what it draws did not exist.
+`docs/users.md` holds the domain detail; this is the pattern applied.
+
+```
+packages/shared/src/
+  types/security.ts            # the policy record
+  securityPolicy.ts            # defaults, limits, validation, the change summary
+  authPolicy.ts                # passwordProblem now takes the effective policy
+apps/server/src/
+  services/auth/securityPolicy.ts   # the keyed setting + accessor
+  routes/api/security.ts            # GET/PUT, gated owner/admin, audit row
+  routes/api/users.ts               # CRUD + validator + guard + sessions
+  routes/api/userWriteGuards.ts     # the two admin rules, pure
+  routes/api/organizationMembers.ts # every membership, one read
+  routes/api/userSessions.ts        # every live session, one read
+apps/web/src/
+  lib/queries/{users,security}.ts   # the reads, keyed
+  stores/usersStore.ts              # filters, selection, audit axes
+  components/panels/users/          # root + types + catalog + helpers + hooks + parts
+```
+
+Five decisions worth remembering:
+
+- **The panel is a console, not a list.** Five tabs over one dataset, and the tab is
+  **URL state** (`?tab=`) because `/roles` already deep-links into it — which is the same
+  "the URL is the source of truth" rule the router follows for navigation, applied to one
+  panel's tabs. The filters live in a store; the dialogs' drafts live at the root.
+- **One read surface, one write surface.** `useUsersData` joins six reads (users,
+  organizations, memberships, roles, sessions, activity) and derives every figure once, so
+  the KPIs, the table, the health card and the audit rows cannot disagree.
+  `useUserActions` is the single write path, which is where the two guards and the
+  membership plan live.
+- **The guards are the server's, and the panel mirrors them.** "Never remove the last
+  active owner/admin" and "never remove or disable yourself" are enforced in the route
+  (`userWriteGuards.ts`) because a UI guard is a courtesy and not a boundary; the table and
+  the bulk bar then disable the control **with the reason** rather than letting a batch
+  fail with a 400. Wiring them needed two new optional seams on `createCrudRoutes` — a
+  `guard` (actor-aware, judged against the row the write would produce) and a `prepare`
+  (server-owned fields stamped before validation, which is how an invitation gets its
+  expiry from the policy rather than from the caller).
+- **The one editable tab is a policy, and it is enforced.** The mock's Security tab is
+  switches; making them real meant a stored record and six enforcement points. Two
+  judgement calls are in the code: the password floor is 8 (the value this build already
+  enforces, so a policy cannot weaken it), and lock-out ships **off** (a local studio that
+  can lock its own owner out is worse than the rate limiter it already has).
+- **The panel does not invent data.** The 2FA column is Provider, the IP column is the
+  event's message, Access is read-only, Tokens are absent, and New role is absent because
+  the stored role name *is* the role union. Each is listed in `docs/users.md` with the
+  reason, and the security tab prints the not-implemented list rather than leaving a reader
+  who saw the mock to wonder where the switches went.
+
+### Verification pass: the Users redesign
+
+Checked against the mock element by element. It matches — the header's two actions, the
+five-card KPI row with the health card, the five tabs with live counts, the members table
+with its filter bar and bulk toolbar, the permissions matrix, the organization cards and
+dialog, the security cards, the audit log with its family pills and export, the four-tab
+account lightbox, and the invite dialog — with these deliberate deviations:
+
+- **The 2FA column is Provider.** There is no second factor.
+- **Access health has four checks, not five**, and the two it drops (2FA coverage, an
+  invitation-expiry policy) are dropped because they cannot be evaluated, not because they
+  are inconvenient.
+- **No "New role"**, no organization description/projects/default-role, no invite links or
+  Resend, no API tokens, no per-account overrides.
+- **The bulk bar names its refusals** instead of failing the whole batch.
+- **The tab strip is `SubTab` in a `role="group"`**, not a `tablist`: `SubTab` is the repo's
+  tab control and carries no `role="tab"`, and a tablist whose children are not tabs is an
+  axe `aria-required-children` violation. The lightbox's own tabs *do* carry `role="tab"`,
+  so that container is a real tablist.
+
+### Bugs found on the way (the Users pass)
+
+- **`resolveSecurityPolicy` aliased the defaults array.** `{ ...DEFAULT_SECURITY_POLICY }`
+  is a shallow copy, so the `allowedEmailDomains` array was the same reference the constant
+  holds — a caller pushing a domain mutated the default for every later call. Caught by the
+  module's own test, which asserts the defaults are not shared between calls.
+- **`CollectionRepository.update` took a `Partial`.** Clearing a stored key needs an
+  explicit `undefined`, which `Partial` cannot express under `exactOptionalPropertyTypes` —
+  so the signature is now `Patch<T>`, and the login handler's "clear the lock-out" patch
+  works for the documented reason rather than by accident.
+- **A test assumption about time.** The invitation fixtures used fixed June dates while the
+  suite ran in October, so "an invitation that has not expired" was already expired. They
+  are relative to the clock now, which is the rule the Calendar panel's tests already state.
+

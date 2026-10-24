@@ -164,6 +164,30 @@ export function createApiRouteHelpers(router: Router) {
 
   type CrudWriteHook<T> = (change: CrudWrite<T>) => void;
 
+  /**
+   * Refuse a write the generic schema cannot judge.
+   *
+   * `next` is the row **as it would be stored** (the patch merged over the existing
+   * record, or the prepared create body), so a rule reads the result rather than the
+   * patch — "would this leave the studio with no active owner" is not answerable from a
+   * partial body. `previous` is the row as it was, absent on a create.
+   *
+   * The request is passed because the actor matters: "you cannot remove your own
+   * account" is a rule about *who* is writing, not about the row.
+   */
+  type CrudGuard<T> = (req: Request, action: CrudWrite<T>['action'], next: T, previous?: T) => string | undefined;
+
+  /**
+   * Stamp server-derived fields on a create body, before validation.
+   *
+   * A create body is otherwise taken verbatim, which is right for a user-supplied field
+   * and wrong for one the *server* owns: an invitation's expiry comes from the security
+   * policy, not from the caller, and the caller must not be able to set it.
+   */
+  type CrudPrepare = (record: Record<string, unknown>, req: Request) => Record<string, unknown>;
+
+  type CrudExtras<T> = { guard?: CrudGuard<T>; prepare?: CrudPrepare };
+
   const createCrudRoutes = <T extends CrudEntity>(
     path: string,
     collection: CrudCollection,
@@ -175,6 +199,8 @@ export function createApiRouteHelpers(router: Router) {
      * `addActivity`-style call cannot provide. The Board's `task.assigned` is the first user.
      */
     onAfterWrite?: CrudWriteHook<T>,
+    /** Optional guard + create-time prepare (see {@link CrudGuard} / {@link CrudPrepare}). */
+    extras?: CrudExtras<T>,
   ) => {
     /**
      * Tell the write hook, if there is one.
@@ -206,7 +232,10 @@ export function createApiRouteHelpers(router: Router) {
       if (!body) return;
 
       const stamp = now();
-      const record = body as Record<string, unknown>;
+      const parsed = body as Record<string, unknown>;
+      // The server's own fields are stamped before validation, so a rule judges
+      // the record that would actually be stored.
+      const record = extras?.prepare ? extras.prepare(parsed, req) : parsed;
       const problem = validate?.(record);
       if (problem) return fail(res, problem, 400);
 
@@ -216,6 +245,8 @@ export function createApiRouteHelpers(router: Router) {
         createdAt: record.createdAt ?? stamp,
         updatedAt: stamp,
       } as T;
+      const guardProblem = extras?.guard?.(req, 'created', entity);
+      if (guardProblem) return fail(res, guardProblem, 400);
       repository.add(entity);
       addActivity({
         type: `${collection}.created`,
@@ -239,6 +270,11 @@ export function createApiRouteHelpers(router: Router) {
       const existing = repository.list().find((entry) => entry.id === req.params.id);
       const problem = validate?.(body as Record<string, unknown>, existing);
       if (problem) return fail(res, problem, 400);
+
+      // The guard judges the row the patch would produce, not the patch itself.
+      const next = { ...(existing as object), ...(body as object), updatedAt: now() } as T;
+      const guardProblem = extras?.guard?.(req, 'updated', next, existing);
+      if (guardProblem) return fail(res, guardProblem, 400);
 
       const updated = repository.update(req.params.id!, {
         ...body,
@@ -267,6 +303,10 @@ export function createApiRouteHelpers(router: Router) {
       // Read before removing, because `remove` answers with a boolean and a delete hook is far more
       // useful with the row it removed than with `true`.
       const removed = repository.list().find((entry) => entry.id === req.params.id);
+      if (removed) {
+        const guardProblem = extras?.guard?.(req, 'deleted', removed);
+        if (guardProblem) return fail(res, guardProblem, 400);
+      }
       const deleted = repository.remove(req.params.id!);
       if (!deleted) return fail(res, `${collection} entry not found: ${req.params.id}`, 404);
       addActivity({

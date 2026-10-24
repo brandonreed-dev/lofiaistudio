@@ -18,8 +18,20 @@ installMemoryStorage();
 
 const mocked = vi.mocked(authService);
 
-const AUTH_STATUS_OFF = { enabled: false, registrationOpen: true, hasUsers: false };
-const AUTH_STATUS_ON = { enabled: true, registrationOpen: false, hasUsers: true };
+const AUTH_STATUS_OFF = {
+  enabled: false,
+  registrationOpen: true,
+  hasUsers: false,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
+const AUTH_STATUS_ON = {
+  enabled: true,
+  registrationOpen: false,
+  hasUsers: true,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
 
 const USER = {
   id: 'u1',

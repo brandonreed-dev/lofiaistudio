@@ -1,3 +1,4 @@
+import type { Patch } from '@lofiaistudio/shared';
 import type { CollectionName } from '../../db/index.js';
 import { dbOperations } from '../../db/index.js';
 
@@ -18,8 +19,16 @@ export interface CollectionRepository<T> {
   list(): T[];
   /** Insert or replace one row, keyed by its id. */
   add(item: T & { id: string }): T;
-  /** Merge `patch` into the row with `id`; `undefined` when it does not exist. */
-  update(id: string, patch: Partial<T>): T | undefined;
+  /**
+   * Merge `patch` into the row with `id`; `undefined` when it does not exist.
+   *
+   * The patch is a {@link Patch}, not a `Partial`: a key set explicitly to
+   * `undefined` **clears** the stored value, which `Partial` cannot express under
+   * `exactOptionalPropertyTypes`. That is how the login handler drops a lapsed
+   * `lockedUntil` — a key that is merely absent from the patch would come
+   * straight back from the stored row, since the merge is a spread.
+   */
+  update(id: string, patch: Patch<T>): T | undefined;
   /** Delete the row with `id`; false when it did not exist. */
   remove(id: string): boolean;
   /** Replace the whole collection. */
@@ -31,7 +40,7 @@ export function collectionRepository<T>(name: CollectionName): CollectionReposit
     list: () => dbOperations.getCollection<T>(name),
     add: (item) => dbOperations.addToCollection(name, item) as T,
     update: (id, patch) =>
-      dbOperations.updateInCollection<{ id: string } & T>(name, id, patch as Partial<{ id: string } & T>) as
+      dbOperations.updateInCollection<{ id: string } & T>(name, id, patch as unknown as Partial<{ id: string } & T>) as
         T | undefined,
     remove: (id) => dbOperations.deleteFromCollection(name, id),
     replace: (items) => dbOperations.setCollection(name, items as unknown as Record<string, unknown>[]),

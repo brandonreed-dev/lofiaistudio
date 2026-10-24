@@ -4,6 +4,7 @@ import type {
   CalendarEvent,
   Integration,
   JobStatus,
+  Organization,
   Project,
   Skill,
   Task,
@@ -37,7 +38,9 @@ export type CollectionName =
   | 'calendarEvents'
   | 'projects'
   | 'integrations'
-  | 'users';
+  | 'users'
+  /** Organizations — the Users panel's Organizations tab. */
+  | 'organizations';
 
 export type EntityOf<K extends CollectionName> = {
   agents: Agent;
@@ -49,6 +52,7 @@ export type EntityOf<K extends CollectionName> = {
   projects: Project;
   integrations: Integration;
   users: User;
+  organizations: Organization;
 }[K];
 
 export const collectionKeys = {

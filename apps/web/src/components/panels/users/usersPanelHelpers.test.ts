@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { USERS_TABS, parseUsersTab, tabNeedsOrganization, usersTabSearch } from './usersPanelHelpers';
+import { USERS_TABS, parseUsersTab, usersTabSearch } from './usersPanelHelpers';
 
 describe('parseUsersTab', () => {
   it('accepts every declared tab', () => {
@@ -12,6 +12,14 @@ describe('parseUsersTab', () => {
     expect(parseUsersTab('')).toBe('members');
     expect(parseUsersTab('nope')).toBe('members');
   });
+
+  it('no longer accepts the retired org-scoped tabs', () => {
+    // `workers` was an empty placeholder and org settings moved into the
+    // organization dialog, so a stale bookmark lands on Members rather than on a
+    // tab that does not exist.
+    expect(parseUsersTab('workers')).toBe('members');
+    expect(parseUsersTab('settings')).toBe('members');
+  });
 });
 
 describe('usersTabSearch', () => {
@@ -21,8 +29,9 @@ describe('usersTabSearch', () => {
 
   it('names every other tab', () => {
     expect(usersTabSearch('roles')).toBe('?tab=roles');
-    expect(usersTabSearch('workers')).toBe('?tab=workers');
-    expect(usersTabSearch('settings')).toBe('?tab=settings');
+    expect(usersTabSearch('organizations')).toBe('?tab=organizations');
+    expect(usersTabSearch('security')).toBe('?tab=security');
+    expect(usersTabSearch('audit')).toBe('?tab=audit');
   });
 
   it('round-trips through parseUsersTab', () => {
@@ -31,13 +40,10 @@ describe('usersTabSearch', () => {
       expect(parseUsersTab(search ? search.replace('?tab=', '') : null)).toBe(tab);
     }
   });
-});
 
-describe('tabNeedsOrganization', () => {
-  it('is true only for the organization-scoped tabs', () => {
-    expect(tabNeedsOrganization('members')).toBe(false);
-    expect(tabNeedsOrganization('roles')).toBe(false);
-    expect(tabNeedsOrganization('workers')).toBe(true);
-    expect(tabNeedsOrganization('settings')).toBe(true);
+  it('keeps the /roles redirect target working', () => {
+    // `RolesRedirect` navigates to `/users?tab=roles`; this is the contract it
+    // depends on.
+    expect(parseUsersTab(usersTabSearch('roles').replace('?tab=', ''))).toBe('roles');
   });
 });

@@ -1,15 +1,21 @@
 import { createHash, randomBytes } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
-import type { UserSession } from '@lofiaistudio/shared';
+import type { SessionSummary, UserSession } from '@lofiaistudio/shared';
+import { sessionTtlMs } from '@lofiaistudio/shared';
 import { sessionRepository } from '../repositories/index.js';
+import { getSecurityPolicy } from './securityPolicy.js';
 
 /**
- * Session management backed by the local JSON store. Only a SHA-256 hash of
- * the bearer token is persisted; the raw token is returned to the client once
- * at creation time.
+ * Session management backed by the local store. Only a SHA-256 hash of the
+ * bearer token is persisted; the raw token is returned to the client once at
+ * creation time.
+ *
+ * The lifetime comes from the **stored security policy** (`sessionTtlDays`,
+ * default 30). It applies to newly created sessions only: an existing row keeps
+ * the `expiresAt` it was given, so shortening the policy cannot sign anybody out
+ * mid-use. Note that `touchSession` slides `lastActiveAt`, not `expiresAt` — the
+ * lifetime is absolute, which is what makes a session list meaningful.
  */
-
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -28,7 +34,7 @@ export function createSession(userId: string): CreatedSession {
     userId,
     tokenHash: hashToken(token),
     createdAt: now.toISOString(),
-    expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
+    expiresAt: new Date(now.getTime() + sessionTtlMs(getSecurityPolicy())).toISOString(),
     lastActiveAt: now.toISOString(),
   };
   sessionRepository.add(session);
@@ -75,6 +81,40 @@ export function touchSession(sessionId: string): void {
   sessionRepository.update(sessionId, {
     lastActiveAt: new Date().toISOString(),
   });
+}
+
+/**
+ * A session's public shape — everything but the token hash.
+ *
+ * An explicit pick rather than a destructure, so adding a credential-derived
+ * field to `UserSession` cannot silently start being serialized (the
+ * `toPublicUser` rule in `routes/api/auth.ts`).
+ */
+export function toSessionSummary(session: UserSession): SessionSummary {
+  return {
+    id: session.id,
+    userId: session.userId,
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    lastActiveAt: session.lastActiveAt,
+  };
+}
+
+/**
+ * A user's **live** sessions, most recently active first.
+ *
+ * Expired rows are excluded rather than shown as expired: an expired session is
+ * not something the user can revoke, and listing it would inflate the "active
+ * sessions" figure the Users panel reports.
+ */
+export function listSessionsForUser(userId: string): UserSession[] {
+  const cutoff = Date.now();
+  return sessionRepository
+    .list()
+    .filter(
+      (session) => session.userId === userId && !session.revokedAt && new Date(session.expiresAt).getTime() >= cutoff,
+    )
+    .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 }
 
 export function pruneExpiredSessions(): number {

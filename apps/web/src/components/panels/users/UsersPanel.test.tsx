@@ -1,106 +1,186 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import type { Organization, RoleDefinition, User } from '@lofiaistudio/shared';
-import { ROLE_CAPABILITIES, ROLE_CAPABILITY_GROUPS, defaultRolePermissions } from '@lofiaistudio/shared';
+import type { ActivityEvent, Organization, RoleDefinition, SecurityPolicy, User } from '@lofiaistudio/shared';
+import { DEFAULT_SECURITY_POLICY, defaultRolePermissions } from '@lofiaistudio/shared';
 import { apiOk, http, installMsw } from '@/test/msw';
+import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { UsersPanel } from './UsersPanel';
 
 installMemoryStorage();
 
-const USERS: User[] = [
-  {
-    id: 'u1',
-    email: 'ada@example.com',
-    name: 'Ada Lovelace',
-    role: 'owner',
+/**
+ * Harness for the Users console.
+ *
+ * The wire is MSW, so the real `api()` client and the real query cache run — which
+ * matters here because the panel reads six endpoints and derives every figure from
+ * them. The toast sink and the confirm dialog are stubbed, because the assertions are
+ * about what the panel asks for and what it derives.
+ */
+const h = vi.hoisted(() => ({ pushToast: vi.fn() }));
+
+vi.mock('@/stores/orchestrationStore', () => {
+  const store = { pushToast: h.pushToast, toasts: [] };
+  return {
+    useOrchestrationStore: Object.assign(
+      (selector?: (state: typeof store) => unknown) => (selector ? selector(store) : store),
+      { getState: () => store },
+    ),
+  };
+});
+
+vi.mock('@/components/ui/dialog', () => ({
+  triggerDownload: vi.fn(),
+  useAppDialog: () => ({ dialog: null, info: vi.fn(), prompt: vi.fn(), confirm: vi.fn(async () => true) }),
+}));
+
+const NOW = new Date().toISOString();
+
+function user(overrides: Partial<User> & Pick<User, 'id'>): User {
+  return {
+    email: `${overrides.id}@example.com`,
+    name: overrides.id,
+    role: 'member',
     status: 'active',
     provider: 'local',
-    hasPassword: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-];
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+const OWNER = user({ id: 'u1', name: 'Ada Owner', role: 'owner', email: 'ada@example.com' });
+const ADMIN = user({ id: 'u2', name: 'Bea Admin', role: 'admin' });
+const MEMBER = user({ id: 'u3', name: 'Cara Member' });
 
 const ORGANIZATIONS: Organization[] = [
   {
     id: 'o1',
-    name: 'Acme',
-    slug: 'acme',
+    name: 'Internal',
+    slug: 'internal',
     createdBy: 'u1',
     memberCount: 1,
     status: 'active',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    createdAt: NOW,
+    updatedAt: NOW,
   },
 ];
 
-/** The four built-ins, exactly as the server seeds them. */
+const MEMBERSHIPS = [
+  { id: 'm1', orgId: 'o1', userId: 'u1', role: 'owner' as const, joinedAt: NOW },
+  { id: 'm2', orgId: 'o1', userId: 'u3', role: 'member' as const, joinedAt: NOW },
+];
+
 const ROLES: RoleDefinition[] = (['owner', 'admin', 'member', 'viewer'] as const).map((name) => ({
   id: `role-${name}`,
   name,
   description: `${name} role`,
   permissions: defaultRolePermissions(name),
   builtIn: true,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
+  createdAt: NOW,
+  updatedAt: NOW,
 }));
 
-/** Records what the panel writes, so a test can assert the wire payload. */
+const ACTIVITY: ActivityEvent[] = [
+  {
+    id: 'a1',
+    type: 'auth.login.succeeded',
+    title: 'Signed in',
+    message: 'Ada Owner (ada@example.com) signed in.',
+    tone: 'cyan',
+    status: 'success',
+    entityType: 'users',
+    entityId: 'u1',
+    userId: 'u1',
+    createdAt: NOW,
+  },
+  {
+    id: 'a2',
+    type: 'auth.login.failed',
+    title: 'Failed sign-in',
+    message: 'Wrong password for ada@example.com (attempt 1).',
+    tone: 'amber',
+    status: 'warning',
+    entityType: 'users',
+    entityId: 'u1',
+    createdAt: NOW,
+  },
+];
+
+/** What the panel writes, so a test can assert the payload. */
 const writes: { method: string; url: string; body: unknown }[] = [];
 
 installMsw(
-  http.get('/api/users', () => apiOk(USERS)),
+  http.get('/api/users', () => apiOk([OWNER, ADMIN, MEMBER])),
   http.get('/api/organizations', () => apiOk(ORGANIZATIONS)),
-  http.get('/api/organizations/:orgId/members', () => apiOk([])),
+  http.get('/api/organizationMembers', () => apiOk(MEMBERSHIPS)),
   http.get('/api/roles', () => apiOk(ROLES)),
+  http.get('/api/userSessions', () => apiOk({ sessions: [] })),
+  http.get('/api/users/:id/sessions', () => apiOk({ sessions: [] })),
+  http.get('/api/security', () => apiOk(DEFAULT_SECURITY_POLICY)),
+  http.get('/api/activity', () => apiOk(ACTIVITY)),
+  http.post('/api/users', async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    writes.push({ method: 'POST', url: '/api/users', body });
+    return apiOk(user({ id: `new-${String(body.email)}`, ...(body as Partial<User>) }), 201);
+  }),
   http.put('/api/roles/:id', async ({ request, params }) => {
     const body = (await request.json()) as Partial<RoleDefinition>;
     writes.push({ method: 'PUT', url: `/api/roles/${params.id}`, body });
-    const existing = ROLES.find((role) => role.id === params.id)!;
-    return apiOk({ ...existing, ...body });
+    return apiOk({ ...ROLES.find((role) => role.id === params.id)!, ...body });
   }),
   http.post('/api/roles/reset', () => {
     writes.push({ method: 'POST', url: '/api/roles/reset', body: null });
     return apiOk(ROLES);
   }),
+  http.put('/api/security', async ({ request }) => {
+    const body = (await request.json()) as SecurityPolicy;
+    writes.push({ method: 'PUT', url: '/api/security', body });
+    return apiOk(body);
+  }),
 );
 
-/** Surfaces the current search string so a test can assert the tab is in the URL. */
+/** Surfaces the search string so a test can assert the tab is in the URL. */
 function LocationProbe() {
   const { search } = useLocation();
   return <span data-testid="search">{search}</span>;
 }
 
 function mount(entry: string) {
+  const client = new QueryClient({ defaultOptions: queryDefaults });
   return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <Routes>
-        <Route
-          path="/users"
-          element={
-            <>
-              <LocationProbe />
-              <UsersPanel />
-            </>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route
+            path="/users"
+            element={
+              <>
+                <LocationProbe />
+                <UsersPanel />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   writes.length = 0;
+  h.pushToast.mockClear();
 });
 
 describe('UsersPanel tabs', () => {
-  it('opens on Members by default and lists the accounts', async () => {
+  it('opens on Members and lists the accounts', async () => {
     mount('/users');
 
-    expect(await screen.findByText('Ada Lovelace')).toBeTruthy();
+    expect(await screen.findByText('Ada Owner')).toBeTruthy();
+    expect(screen.getByText('Cara Member')).toBeTruthy();
     expect(screen.getByTestId('search').textContent).toBe('');
   });
 
@@ -109,106 +189,72 @@ describe('UsersPanel tabs', () => {
 
     expect(await screen.findByText('Role permissions')).toBeTruthy();
     // Members content is not rendered alongside it.
-    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(screen.queryByText('Ada Owner')).toBeNull();
   });
 
   it('writes the tab to the URL so the choice is shareable', async () => {
     mount('/users');
-    await screen.findByText('Ada Lovelace');
+    await screen.findByText('Ada Owner');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Roles' }));
+    fireEvent.click(screen.getByRole('button', { name: /Organizations/ }));
 
-    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?tab=roles'));
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?tab=organizations'));
   });
 
-  it('shows Workers and Settings only once an organization is selected', async () => {
+  it('shows each account’s organizations from the membership rows', async () => {
     mount('/users');
-    await screen.findByText('Ada Lovelace');
+    await screen.findByText('Ada Owner');
 
-    expect(screen.queryByRole('button', { name: 'Workers' })).toBeNull();
-
-    fireEvent.click(await screen.findByText('Acme'));
-
-    expect(await screen.findByRole('button', { name: 'Workers' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-  });
-});
-
-describe('Roles tab', () => {
-  it('renders every role with a column per capability', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
-
-    for (const name of ['owner', 'admin', 'member', 'viewer']) {
-      expect(screen.getByRole('button', { name: new RegExp(`^${name}`) })).toBeTruthy();
-    }
-    // The grouped matrix is driven by the shared catalogue, so every capability
-    // the server would accept has a checkbox.
-    for (const capability of ROLE_CAPABILITIES) {
-      expect(screen.getByLabelText(capability)).toBeTruthy();
-    }
-    for (const group of ROLE_CAPABILITY_GROUPS) {
-      expect(screen.getByText(group.category)).toBeTruthy();
-    }
-  });
-
-  it('opens on the member role', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
-
-    const member = screen.getByLabelText('Run workflows') as HTMLInputElement;
-    expect(member.checked).toBe(true);
-    // A capability member does not have by default.
-    expect((screen.getByLabelText('Manage users') as HTMLInputElement).checked).toBe(false);
-  });
-
-  it('saves a toggled capability with the whole merged matrix', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
-
-    fireEvent.click(screen.getByLabelText('Manage users'));
-
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ method: 'PUT', url: '/api/roles/role-member' });
-    const body = writes[0]!.body as { permissions: Record<string, boolean> };
-    expect(body.permissions['Manage users']).toBe(true);
-    // The untouched capabilities travel too — a patch replaces the map.
-    expect(body.permissions['Run workflows']).toBe(true);
-    expect((screen.getByLabelText('Manage users') as HTMLInputElement).checked).toBe(true);
-  });
-
-  it('switches to another role without losing the first one', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
-
-    fireEvent.click(screen.getByRole('button', { name: /^viewer/ }));
-
-    expect((screen.getByLabelText('Run workflows') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText('0 of ' + ROLE_CAPABILITIES.length + ' enabled')).toBeTruthy();
-  });
-
-  it('resets the defaults through the dedicated endpoint', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
-
-    fireEvent.click(screen.getByRole('button', { name: /Reset defaults/ }));
-
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ method: 'POST', url: '/api/roles/reset' });
-  });
-
-  it('renders even when the users and organizations lists fail to load', async () => {
-    // Roles are app-wide, so a broken users endpoint must not blank the tab.
-    http.get('/api/users', () => apiOk([]));
-    mount('/users?tab=roles');
-
-    expect(await screen.findByText('Role permissions')).toBeTruthy();
+    // Ada and Cara belong to Internal; Bea belongs to none. Scoped to the table,
+    // because the filter bar offers the same name as an option.
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByText('Internal').length).toBe(2);
   });
 
   it('has no accessibility violations', async () => {
-    mount('/users?tab=roles');
-    await screen.findByText('Role permissions');
+    mount('/users');
+    await screen.findByText('Ada Owner');
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('the security tab', () => {
+  it('shows the stored policy and saves only what changed', async () => {
+    mount('/users?tab=security');
+
+    // The policy's own values are on screen, not the shared defaults.
+    expect(await screen.findByText('Passwords & sessions')).toBeTruthy();
+    expect(screen.getByLabelText('Minimum password length')).toHaveProperty('value', '8');
+
+    fireEvent.change(screen.getByLabelText('Minimum password length'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save security settings' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({ method: 'PUT', url: '/api/security' });
+    expect(writes[0]!.body).toMatchObject({ passwordMinLength: 12, sessionTtlDays: 30 });
+  });
+
+  it('says which rules are not implemented rather than drawing a switch', async () => {
+    mount('/users?tab=security');
+    await screen.findByText('Passwords & sessions');
+
+    expect(screen.getByText(/Magic link — not implemented/)).toBeTruthy();
+    expect(screen.getByText(/Two-factor sign-in — not implemented/)).toBeTruthy();
+  });
+});
+
+describe('the audit tab', () => {
+  it('lists the recorded events and filters them by family', async () => {
+    mount('/users?tab=audit');
+
+    expect(await screen.findByText(/Ada Owner \(ada@example\.com\) signed in/)).toBeTruthy();
+    expect(screen.getByText(/Wrong password for ada@example\.com/)).toBeTruthy();
+
+    // The Failed family leaves only the failure.
+    fireEvent.click(screen.getByRole('button', { name: /Failed/ }));
+
+    await waitFor(() => expect(screen.queryByText(/signed in\./)).toBeNull());
+    expect(screen.getByText(/Wrong password for ada@example\.com/)).toBeTruthy();
   });
 });

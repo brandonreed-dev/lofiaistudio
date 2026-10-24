@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Loader2, KeyRound } from 'lucide-react';
-import { MIN_PASSWORD_LENGTH, passwordProblem } from '@lofiaistudio/shared';
+import { passwordProblem } from '@lofiaistudio/shared';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/authStore';
+import { policyFromStatus } from '../authHelpers';
 
 /**
  * Change the signed-in user's password.
@@ -11,9 +12,14 @@ import { useAuthStore } from '@/stores/authStore';
  * keeps their place in the app. On success the server has revoked every session
  * (including this one), so `authStore.changePassword` clears the session and the
  * auth gate sends the user to the sign-in page with an explanatory notice.
+ *
+ * The rules come from the *served* policy (`AuthStatus` carries the two fields a
+ * password form needs), so this form cannot promise a minimum the server has
+ * since raised.
  */
 export function ChangePasswordCard({ onDone }: { onDone?: () => void }) {
-  const { changePassword, error } = useAuthStore();
+  const { changePassword, error, status } = useAuthStore();
+  const policy = policyFromStatus(status);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,7 +30,7 @@ export function ChangePasswordCard({ onDone }: { onDone?: () => void }) {
     event.preventDefault();
     if (submitting) return;
 
-    const problem = passwordProblem(newPassword);
+    const problem = passwordProblem(newPassword, policy);
     if (problem) {
       setLocalError(problem);
       return;
@@ -71,11 +77,14 @@ export function ChangePasswordCard({ onDone }: { onDone?: () => void }) {
           type="password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+          placeholder={`At least ${policy.passwordMinLength} characters`}
           autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
+          minLength={policy.passwordMinLength}
           required
         />
+        {policy.passwordRequireMix && (
+          <span className="text-[11px] text-[var(--text-3)]">Include a letter, a number and a symbol</span>
+        )}
       </label>
 
       <label className="grid gap-1">
@@ -85,7 +94,7 @@ export function ChangePasswordCard({ onDone }: { onDone?: () => void }) {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           autoComplete="new-password"
-          minLength={MIN_PASSWORD_LENGTH}
+          minLength={policy.passwordMinLength}
           required
         />
       </label>

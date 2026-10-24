@@ -12,8 +12,11 @@ import { createCloudProvidersRouter } from './api/cloudProviders.js';
 import { createAuthRouter } from './api/auth.js';
 import { createCodeRouter } from './api/code.js';
 import { createOrganizationsRouter } from './api/organizations.js';
+import { createOrganizationMembersRouter } from './api/organizationMembers.js';
+import { createUserSessionsRouter } from './api/userSessions.js';
 import { createUsersRouter } from './api/users.js';
 import { createRolesRouter } from './api/roles.js';
+import { createSecurityRouter } from './api/security.js';
 import { requireAuth, requireRole } from './api/authMiddleware.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
@@ -88,16 +91,24 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // `mediaUrl` for the panel's previews.
   router.use('/code', createCodeRouter({ root: outputsDir() }));
 
-  // Users, organizations and roles — admin-only when auth is enforced.
+  // Users, organizations, roles and the security policy — admin-only when auth is
+  // enforced. The policy is gated because it can *lower the password floor*, which
+  // is why it is not a field on the (ungated) `PUT /api/settings` surface.
   const enforceAuth = settingsRepository.get<boolean>('auth.enabled') === true;
   if (enforceAuth) {
     router.use('/users', requireAuth, requireRole('owner', 'admin'));
     router.use('/organizations', requireAuth, requireRole('owner', 'admin'));
+    router.use('/organizationMembers', requireAuth, requireRole('owner', 'admin'));
+    router.use('/userSessions', requireAuth, requireRole('owner', 'admin'));
     router.use('/roles', requireAuth, requireRole('owner', 'admin'));
+    router.use('/security', requireAuth, requireRole('owner', 'admin'));
   }
   router.use('/users', createUsersRouter());
   router.use('/organizations', createOrganizationsRouter());
+  router.use('/organizationMembers', createOrganizationMembersRouter());
+  router.use('/userSessions', createUserSessionsRouter());
   router.use('/roles', createRolesRouter());
+  router.use('/security', createSecurityRouter());
 
   // Workflow ComfyUI manifest + the rest of the workflow surface live in
   // `registerApiRoutes` (see workflows.ts).

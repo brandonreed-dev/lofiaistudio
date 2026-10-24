@@ -2,8 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { MIN_PASSWORD_LENGTH, type AuthStatus } from '@lofiaistudio/shared';
 import { canRegister, credentialsProblem, effectiveMode, modeCopy } from './authHelpers';
 
-const OPEN: AuthStatus = { enabled: false, hasUsers: false, registrationOpen: true };
-const CLOSED: AuthStatus = { enabled: true, hasUsers: true, registrationOpen: false };
+const OPEN: AuthStatus = {
+  enabled: false,
+  hasUsers: false,
+  registrationOpen: true,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
+const CLOSED: AuthStatus = {
+  enabled: true,
+  hasUsers: true,
+  registrationOpen: false,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
 
 describe('canRegister', () => {
   it('is true only while the server says registration is open', () => {

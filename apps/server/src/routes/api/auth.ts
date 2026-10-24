@@ -9,13 +9,33 @@ import type {
   RegisterRequest,
   User,
 } from '@lofiaistudio/shared';
-import { hashPassword, verifyPassword, MIN_PASSWORD_LENGTH } from '../../services/auth/index.js';
+import { emailDomainAllowed, inviteExpired, passwordProblem } from '@lofiaistudio/shared';
+import { hashPassword, verifyPassword } from '../../services/auth/index.js';
 import { createSession, getSessionByToken, revokeAllSessions, revokeSession } from '../../services/auth/index.js';
-import { isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
+import { getSecurityPolicy, isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
 import { bearerTokenFrom, requireAuth, type AuthenticatedRequest } from './authMiddleware.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { authRateLimit } from '../../services/rateLimit.js';
-import { fail, respond } from './context.js';
+import { createApiRouteHelpers, fail, respond } from './context.js';
+
+/**
+ * Accounts & auth routes.
+ *
+ * Every rule the Security tab edits is enforced here, so the panel's settings are
+ * real rather than stored intentions:
+ *
+ * | Setting | Enforced at |
+ * | --- | --- |
+ * | `passwordMinLength`, `passwordRequireMix` | register, password change |
+ * | `sessionTtlDays` | `createSession` (see `services/auth/sessions.ts`) |
+ * | `lockoutAttempts`, `lockoutMinutes` | login |
+ * | `inviteExpiryDays` | the duplicate-address message below |
+ * | `allowedEmailDomains` | register |
+ *
+ * It also writes the audit rows the Users panel's Audit log reads — sign-ins,
+ * failures, blocks, registrations and password changes. The password is never
+ * recorded, in any form (pinned by a test).
+ */
 
 /**
  * Strip credentials before a user leaves the server.
@@ -32,17 +52,27 @@ function now(): string {
   return new Date().toISOString();
 }
 
+/** Minutes remaining on a lock, rounded up, with a floor of one. */
+function minutesUntil(iso: string): number {
+  return Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 60_000));
+}
+
 export function createAuthRouter(): Router {
   const router = Router();
+  const helpers = createApiRouteHelpers(router);
 
   // GET /api/auth/status — auth config + whether registration is open.
   router.get('/status', (_req, res) => {
     const users = userRepository.list();
     const enabled = isAuthEnabled();
+    const policy = getSecurityPolicy();
     const status: AuthStatus = {
       enabled,
       hasUsers: users.length > 0,
       registrationOpen: !enabled || users.length === 0,
+      // The forms hint and validate with the same numbers the guards below use.
+      passwordMinLength: policy.passwordMinLength,
+      passwordRequireMix: policy.passwordRequireMix,
     };
     respond(res, status);
   });
@@ -72,10 +102,37 @@ export function createAuthRouter(): Router {
       }
       const displayName = String(name ?? '').trim();
       if (!displayName) return fail(res, 'A name is required', 400);
-      if (!password || typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-        return fail(res, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`, 400);
+
+      const policy = getSecurityPolicy();
+      // The same validator the sign-in form runs, so the hint and the guard
+      // cannot disagree — and so a policy change is one edit, not three.
+      const passwordIssue = passwordProblem(password, policy);
+      if (passwordIssue) return fail(res, passwordIssue, 400);
+
+      if (!emailDomainAllowed(normalizedEmail, policy)) {
+        return fail(
+          res,
+          `Registration is limited to ${policy.allowedEmailDomains.join(', ')}. Ask an owner to create your account.`,
+          403,
+        );
       }
-      if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+
+      // An invited row already occupies the address. The message names which
+      // kind of invitation it is, because the two need different actions from
+      // whoever is looking at the screen — and this is the one place the stored
+      // expiry is read.
+      const existing = users.find((u) => u.email.toLowerCase() === normalizedEmail);
+      if (existing) {
+        if (existing.status === 'invited') {
+          const lapsed = inviteExpired(existing.inviteExpiresAt);
+          return fail(
+            res,
+            lapsed
+              ? 'That address has an expired invitation. Ask an owner to invite it again.'
+              : 'That address has a pending invitation. Ask an owner to extend it, or remove it and register again.',
+            409,
+          );
+        }
         return fail(res, 'An account with that email already exists', 409);
       }
 
@@ -88,7 +145,7 @@ export function createAuthRouter(): Router {
         status: 'active',
         provider: 'local',
         hasPassword: true,
-        passwordHash: hashPassword(password),
+        passwordHash: hashPassword(String(password)),
         createdAt: now(),
         updatedAt: now(),
       };
@@ -99,13 +156,34 @@ export function createAuthRouter(): Router {
 
       const created = createSession(user.id);
       const response: AuthResponse = { user: toPublicUser(user), token: created.token };
+      helpers.addActivity({
+        type: 'auth.register',
+        title: 'Account created',
+        message: `${user.name} (${user.email}) registered as ${user.role}.`,
+        tone: 'green',
+        status: 'success',
+        entityType: 'users',
+        entityId: user.id,
+        userId: user.id,
+      });
       return respond(res, response, 201);
     } catch (error) {
       return fail(res, error instanceof Error ? error.message : 'Registration failed');
     }
   });
 
-  // POST /api/auth/login
+  /**
+   * POST /api/auth/login
+   *
+   * The lock-out is **per account** and applies only when the policy asks for it
+   * (`lockoutAttempts > 0`, off by default): a local single-user app that can
+   * lock its own owner out is a worse failure than an unlimited guessing oracle,
+   * which is what the IP rate limiter already bounds.
+   *
+   * A locked account is refused *before* the password is verified, so the answer
+   * does not depend on whether the password was right. An unknown address cannot
+   * be counted (there is no row), so it is left to the rate limiter.
+   */
   router.post('/login', authRateLimit(), (req: Request, res: Response) => {
     try {
       const { email, password } = (req.body ?? {}) as Partial<LoginRequest>;
@@ -115,18 +193,82 @@ export function createAuthRouter(): Router {
       const user = userRepository
         .list()
         .find((u) => u.email.toLowerCase() === normalizedEmail && u.status !== 'disabled');
+
+      const policy = getSecurityPolicy();
+
+      if (user?.lockedUntil && Date.parse(user.lockedUntil) > Date.now()) {
+        const remaining = minutesUntil(user.lockedUntil);
+        helpers.addActivity({
+          type: 'auth.login.blocked',
+          title: 'Sign-in blocked',
+          message: `${user.email} is locked out for another ${remaining} minute${remaining === 1 ? '' : 's'}.`,
+          tone: 'red',
+          status: 'warning',
+          entityType: 'users',
+          entityId: user.id,
+        });
+        return fail(res, `This account is locked for another ${remaining} minute${remaining === 1 ? '' : 's'}.`, 429);
+      }
+
       if (!user || !user.hasPassword || !user.passwordHash) {
+        helpers.addActivity({
+          type: 'auth.login.failed',
+          title: 'Failed sign-in',
+          message: normalizedEmail ? `No account matched ${normalizedEmail}.` : 'No address was supplied.',
+          tone: 'amber',
+          status: 'warning',
+        });
         return fail(res, 'Invalid email or password', 401);
       }
+
       if (!verifyPassword(String(password ?? ''), user.passwordHash)) {
+        const attempts = (user.failedLoginAttempts ?? 0) + 1;
+        const locking = policy.lockoutAttempts > 0 && attempts >= policy.lockoutAttempts;
+        const lockedUntil = locking ? new Date(Date.now() + policy.lockoutMinutes * 60_000).toISOString() : undefined;
+
+        userRepository.update(user.id, {
+          // The counter resets when the lock is set, so the account is usable
+          // again the moment the window passes.
+          failedLoginAttempts: locking ? 0 : attempts,
+          ...(lockedUntil ? { lockedUntil } : {}),
+          updatedAt: now(),
+        });
+
+        helpers.addActivity({
+          type: 'auth.login.failed',
+          title: 'Failed sign-in',
+          message: locking
+            ? `${user.email} was locked for ${policy.lockoutMinutes} minutes after ${attempts} failed attempts.`
+            : `Wrong password for ${user.email} (attempt ${attempts}).`,
+          tone: 'amber',
+          status: 'warning',
+          entityType: 'users',
+          entityId: user.id,
+        });
         return fail(res, 'Invalid email or password', 401);
       }
+
       userRepository.update(user.id, {
         lastActive: now(),
         updatedAt: now(),
-      } as Partial<StoredUser>);
+        // A successful sign-in clears the lock-out state. An explicit
+        // `undefined` is what clears it — a key left out of the patch would come
+        // straight back from the stored row (the merge is a spread).
+        failedLoginAttempts: 0,
+        lockedUntil: undefined,
+      });
       const created = createSession(user.id);
       const response: AuthResponse = { user: toPublicUser(user), token: created.token };
+      helpers.addActivity({
+        type: 'auth.login.succeeded',
+        title: 'Signed in',
+        message: `${user.name} (${user.email}) signed in.`,
+        tone: 'cyan',
+        status: 'success',
+        entityType: 'users',
+        entityId: user.id,
+        userId: user.id,
+      });
       respond(res, response);
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Login failed');
@@ -138,6 +280,19 @@ export function createAuthRouter(): Router {
     const token = (req as AuthenticatedRequest).sessionToken;
     const session = token ? getSessionByToken(token) : undefined;
     if (session) revokeSession(session.id);
+    const user = (req as AuthenticatedRequest).user;
+    if (user) {
+      helpers.addActivity({
+        type: 'auth.logout',
+        title: 'Signed out',
+        message: `${user.name} (${user.email}) signed out.`,
+        tone: 'neutral',
+        status: 'info',
+        entityType: 'users',
+        entityId: user.id,
+        userId: user.id,
+      });
+    }
     respond(res, { ok: true });
   });
 
@@ -159,15 +314,24 @@ export function createAuthRouter(): Router {
       if (!verifyPassword(String(currentPassword ?? ''), user.passwordHash)) {
         return fail(res, 'Current password is incorrect', 400);
       }
-      if (!newPassword || typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
-        return fail(res, `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, 400);
-      }
+      const passwordIssue = passwordProblem(newPassword, getSecurityPolicy());
+      if (passwordIssue) return fail(res, passwordIssue.replace('Password', 'New password'), 400);
       userRepository.update(user.id, {
-        passwordHash: hashPassword(newPassword),
+        passwordHash: hashPassword(String(newPassword)),
         hasPassword: true,
         updatedAt: now(),
-      } as Partial<StoredUser>);
-      revokeAllSessions(user.id);
+      });
+      const revoked = revokeAllSessions(user.id);
+      helpers.addActivity({
+        type: 'auth.password.changed',
+        title: 'Password changed',
+        message: `${user.name} changed their password; ${revoked} session${revoked === 1 ? '' : 's'} revoked.`,
+        tone: 'purple',
+        status: 'info',
+        entityType: 'users',
+        entityId: user.id,
+        userId: user.id,
+      });
       respond(res, { ok: true });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Password change failed');

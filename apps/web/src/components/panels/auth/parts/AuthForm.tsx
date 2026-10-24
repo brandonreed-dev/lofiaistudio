@@ -1,6 +1,5 @@
 import type { FormEvent } from 'react';
 import { ArrowRight, Loader2, LogIn, UserPlus } from 'lucide-react';
-import { MIN_PASSWORD_LENGTH } from '@lofiaistudio/shared';
 import { Input } from '@/components/ui/input';
 import type { AuthCredentials, AuthMode } from '../types';
 
@@ -10,6 +9,10 @@ import type { AuthCredentials, AuthMode } from '../types';
  * Presentational: the values and the submit handler come from `useAuthForm`, so
  * this component owns nothing but the markup (and the button's own busy state,
  * which is passed in).
+ *
+ * `passwordMinLength` and `passwordRequireMix` are the *served* policy, not the
+ * shared defaults: an owner can raise the minimum in the Users panel, and this
+ * form has to hint the number the server will actually enforce.
  */
 export function AuthForm({
   mode,
@@ -22,6 +25,8 @@ export function AuthForm({
   onSubmit,
   registrationOpen,
   authEnabled,
+  passwordMinLength,
+  passwordRequireMix,
 }: {
   mode: AuthMode;
   requestedMode: AuthMode;
@@ -33,6 +38,8 @@ export function AuthForm({
   onSubmit: (event: FormEvent) => void;
   registrationOpen: boolean;
   authEnabled: boolean;
+  passwordMinLength: number;
+  passwordRequireMix: boolean;
 }) {
   return (
     <form className="grid gap-3 p-6" onSubmit={onSubmit}>
@@ -73,11 +80,14 @@ export function AuthForm({
           type="password"
           value={credentials.password}
           onChange={(e) => onFieldChange('password', e.target.value)}
-          placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+          placeholder={`At least ${passwordMinLength} characters`}
           autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-          minLength={MIN_PASSWORD_LENGTH}
+          minLength={passwordMinLength}
           required
         />
+        {passwordRequireMix && (
+          <span className="text-[11px] text-[var(--text-3)]">Include a letter, a number and a symbol</span>
+        )}
       </label>
 
       {error && (

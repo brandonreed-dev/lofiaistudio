@@ -141,7 +141,11 @@ export const channelApprovalRepository = collectionRepository<ChannelApproval>('
 // ── Accounts ──
 
 /** A stored user record: the wire shape plus local-auth credentials. */
-export type StoredUser = User & { passwordHash?: string };
+export type StoredUser = User & {
+  passwordHash?: string;
+  /** Consecutive failed sign-ins; reset on success and when a lock is set. */
+  failedLoginAttempts?: number;
+};
 
 export const userRepository = collectionRepository<StoredUser>('users');
 export const sessionRepository = collectionRepository<UserSession>('sessions');

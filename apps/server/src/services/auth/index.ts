@@ -7,6 +7,9 @@ export {
   touchSession,
   pruneExpiredSessions,
   hashToken,
+  listSessionsForUser,
+  toSessionSummary,
 } from './sessions.js';
 export type { CreatedSession } from './sessions.js';
 export { isAuthEnabled, setAuthEnabled } from './state.js';
+export { SECURITY_SETTING_KEY, getSecurityPolicy, saveSecurityPolicy } from './securityPolicy.js';

@@ -21,8 +21,20 @@ vi.mock('@/stores/authStore', () => ({
   useAuthStore: () => h.state,
 }));
 
-const OPEN: AuthStatus = { enabled: false, hasUsers: false, registrationOpen: true };
-const CLOSED: AuthStatus = { enabled: true, hasUsers: true, registrationOpen: false };
+const OPEN: AuthStatus = {
+  enabled: false,
+  hasUsers: false,
+  registrationOpen: true,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
+const CLOSED: AuthStatus = {
+  enabled: true,
+  hasUsers: true,
+  registrationOpen: false,
+  passwordMinLength: 8,
+  passwordRequireMix: false,
+};
 
 const ADA = {
   id: 'u1',

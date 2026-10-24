@@ -108,6 +108,8 @@ export function AuthPage() {
             onSubmit={form.submit}
             registrationOpen={form.registrationOpen}
             authEnabled={authEnabled}
+            passwordMinLength={form.policy.passwordMinLength}
+            passwordRequireMix={form.policy.passwordRequireMix}
           />
         </AuthCard>
 

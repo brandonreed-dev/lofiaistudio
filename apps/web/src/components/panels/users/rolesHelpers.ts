@@ -1,7 +1,17 @@
 import type { RoleDefinition } from '@lofiaistudio/shared';
-import { ROLE_CAPABILITIES } from '@lofiaistudio/shared';
+import { ROLE_CAPABILITIES, ROLE_NAMES } from '@lofiaistudio/shared';
 
-/** Pure derivations for the Roles tab, so the matrix logic is unit-testable. */
+/** Pure derivations for the permission matrix, so its logic is unit-testable. */
+
+/**
+ * The matrix's columns: the stored roles in the app's own role order.
+ *
+ * Sorted rather than taken as stored, so the strip cannot reorder itself when a
+ * role row is written back by a save.
+ */
+export function roleMatrixOrder(roles: readonly RoleDefinition[]): RoleDefinition[] {
+  return [...roles].sort((a, b) => ROLE_NAMES.indexOf(a.name) - ROLE_NAMES.indexOf(b.name));
+}
 
 /** How many capabilities a role grants. */
 export function enabledCount(permissions: Record<string, boolean>): number {

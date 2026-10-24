@@ -1,11 +1,28 @@
-import type { AuthStatus } from '@lofiaistudio/shared';
-import { emailProblem, passwordProblem } from '@lofiaistudio/shared';
+import type { AuthStatus, SecurityPolicy } from '@lofiaistudio/shared';
+import { DEFAULT_SECURITY_POLICY, emailProblem, passwordProblem } from '@lofiaistudio/shared';
 import type { AuthCredentials, AuthMode } from './types';
 
 /**
  * Pure derivations for the sign-in page, so the rules are unit-testable and the
  * components only wire state into them (see `docs/panel-refactor-pattern.md`).
  */
+
+/**
+ * The password rules the server is enforcing right now.
+ *
+ * `AuthStatus` carries the two policy fields a sign-in form needs, so the hint and
+ * the client-side check use the *stored* minimum rather than the default — a policy
+ * raised to 12 characters in the Users panel must not leave this form promising 8.
+ * The rest of the policy is not public and is not needed here.
+ */
+export function policyFromStatus(status: AuthStatus | null | undefined): SecurityPolicy {
+  if (!status) return DEFAULT_SECURITY_POLICY;
+  return {
+    ...DEFAULT_SECURITY_POLICY,
+    passwordMinLength: status.passwordMinLength,
+    passwordRequireMix: status.passwordRequireMix,
+  };
+}
 
 /**
  * Whether a brand-new account may be created without an existing session.
@@ -33,12 +50,19 @@ export function effectiveMode(mode: AuthMode, registrationOpen: boolean): AuthMo
  * The first problem with the entered credentials, or `undefined` when they are
  * usable. Mirrors the server's own checks (`authPolicy.ts` is the shared source
  * for both) so the form never promises something the server refuses.
+ *
+ * The policy comes from `policyFromStatus`, so a stored minimum is honoured here
+ * too — and a caller with no status in hand still gets the build's defaults.
  */
-export function credentialsProblem(mode: AuthMode, credentials: AuthCredentials): string | undefined {
+export function credentialsProblem(
+  mode: AuthMode,
+  credentials: AuthCredentials,
+  policy: SecurityPolicy = DEFAULT_SECURITY_POLICY,
+): string | undefined {
   if (mode === 'register' && !credentials.name.trim()) return 'A name is required';
   const emailIssue = emailProblem(credentials.email);
   if (emailIssue) return emailIssue;
-  return passwordProblem(credentials.password);
+  return passwordProblem(credentials.password, policy);
 }
 
 /**

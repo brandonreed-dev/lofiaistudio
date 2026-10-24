@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import { credentialsProblem, effectiveMode } from '../authHelpers';
+import { credentialsProblem, effectiveMode, policyFromStatus } from '../authHelpers';
 import type { AuthCredentials, AuthMode } from '../types';
 
 /**
@@ -25,6 +25,9 @@ export function useAuthForm(options: { initialMode?: AuthMode; initialEmail?: st
 
   const registrationOpen = status?.registrationOpen ?? false;
   const shownMode = effectiveMode(mode, registrationOpen);
+  // The policy the server is enforcing, so the form hints and validates with the
+  // same numbers the guards do.
+  const policy = policyFromStatus(status);
 
   const setField = useCallback((field: keyof AuthCredentials, value: string) => {
     setCredentials((previous) => ({ ...previous, [field]: value }));
@@ -36,7 +39,7 @@ export function useAuthForm(options: { initialMode?: AuthMode; initialEmail?: st
     // The browser's `required`/`minLength` already cover the obvious cases; this
     // keeps the rule in one tested place for the paths they do not (a programmatic
     // submit, or a browser that skips native validation).
-    if (credentialsProblem(shownMode, credentials)) return;
+    if (credentialsProblem(shownMode, credentials, policy)) return;
 
     setSubmitting(true);
     try {
@@ -64,5 +67,6 @@ export function useAuthForm(options: { initialMode?: AuthMode; initialEmail?: st
     submitting,
     submit,
     registrationOpen,
+    policy,
   };
 }

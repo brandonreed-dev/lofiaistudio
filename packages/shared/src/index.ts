@@ -16,6 +16,7 @@ export * from './groupChatLimits.js';
 export * from './emailProviders.js';
 export * from './emailThreadParser.js';
 export * from './authPolicy.js';
+export * from './securityPolicy.js';
 export * from './roles.js';
 export * from './workflowFormat.js';
 export * from './modelMetadata.js';

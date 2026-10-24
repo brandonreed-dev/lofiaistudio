@@ -520,7 +520,22 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
 - [ ] panels/tasks/TasksPanel.tsx
 
 ### apps/web/src/components/panels/users
-- [ ] panels/users/UsersPanel.tsx
+- [x] panels/users/UsersPanel.tsx — redesigned into the five-tab console (Members · Roles &
+  permissions · Organizations · Security · Audit log) on the mock in
+  `docs/redesign/LoFi AI Studio · Users redesign.html`, under
+  `docs/panel-refactor-pattern.md`. The panel is now `UsersPanel.tsx` + `types.ts` +
+  `usersCatalog.ts` + `usersHelpers.ts` + `usersEditorHelpers.ts` + `auditHelpers.ts` +
+  `hooks/` + `parts/`, the `workers` and org-`settings` tabs are retired (an empty
+  placeholder, and a form the organization dialog owns), and `parts/RolesTab.tsx` is the
+  new `parts/roles/RolesMatrix.tsx`. See `docs/users.md` for the domain and the
+  mock-to-reality mapping.
+- **Server work behind it:** a stored, enforced security policy (`/api/security` +
+  `services/auth/securityPolicy.ts`), the two admin guards (`userWriteGuards.ts`, wired
+  through `createCrudRoutes`'s new `guard`/`prepare` seams), per-user and studio-wide
+  session reads, a whole-membership read, and the auth audit rows.
+- **Found on the way:** `resolveSecurityPolicy` returned the shared defaults array **by
+  reference**, so one caller pushing a domain mutated the default for every later call —
+  caught by the module's own test.
 
 ### apps/web/src/components/panels/workflows
 - [ ] panels/workflows/TriggersView.tsx

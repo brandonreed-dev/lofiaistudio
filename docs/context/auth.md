@@ -156,6 +156,63 @@ org, so the tab is available whether or not an organization is selected.
 link instead of a bounce. The route, the `View` union entry and `VIEW_LABELS`
 all survive, so `pathForView('roles')` and existing bookmarks keep working.
 
+## Security policy
+
+The password, session, lock-out, invitation and registration rules are **stored** and
+enforced, edited from the Users console's **Security** tab (`docs/users.md`).
+
+- The record lives in a keyed setting (`settings.security`) behind
+  `GET`/`PUT /api/security`, gated owner/admin when auth is enforced. It is deliberately
+  *not* a field on `AppSettings`: `PUT /api/settings` is not auth-gated, and a policy that
+  can lower the password floor must be.
+- `packages/shared/src/securityPolicy.ts` owns the defaults, the limits and the validator,
+  so the panel's editor and the server's route refuse the same values.
+- The two fields a sign-in form needs are published on the public `AuthStatus`
+  (`passwordMinLength`, `passwordRequireMix`), and both the sign-in page and the
+  change-password card hint and validate with those numbers. They used to read the shared
+  `MIN_PASSWORD_LENGTH` constant, which would promise 8 after somebody raised the policy.
+- The defaults reproduce the behaviour this build had before the policy was storable: an
+  8-character minimum, no mix rule, a 30-day session, **no lock-out**, a 7-day invitation
+  and any domain. An install that never opens the tab behaves exactly as it did.
+
+| Setting | Enforced at |
+| --- | --- |
+| `passwordMinLength`, `passwordRequireMix` | `POST /api/auth/register`, `PUT /api/auth/password` |
+| `sessionTtlDays` | `createSession` — **new** sessions only, so shortening it cannot sign anybody out mid-use |
+| `lockoutAttempts`, `lockoutMinutes` | the login handler, checked **before** the password |
+| `inviteExpiryDays` | `POST /api/users` (stamps `User.inviteExpiresAt`) and the register route's duplicate-address message |
+| `allowedEmailDomains` | public registration only — an admin may still invite any address |
+
+Lock-out is **per account and off by default**. A local single-user studio that can lock its
+own owner out is a worse failure than the IP rate limiter the login route already has, and
+the field's own hint says so.
+
+## Sessions
+
+A session is listed, and revocable, per account:
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/users/:id/sessions` | that account's live sessions, plus `currentSessionId` when the caller is the account |
+| `POST /api/users/:id/sessions/:sessionId/revoke` | end one |
+| `POST /api/users/:id/sessions/revoke-all` | end all of them |
+| `GET /api/userSessions` | every live session, for the panel's studio-wide figure |
+
+`toSessionSummary` never serializes `tokenHash`, and disabling or removing an account
+revokes its sessions — a disabled token already failed `requireAuth`'s status filter, but
+revoking makes the revocation visible rather than implied.
+
+**There are no API tokens.** Nothing issues one, nothing accepts one, and the lightbox says
+so rather than listing an empty table.
+
+## The audit log
+
+The auth routes write one `ActivityEvent` per sign-in outcome, so the Users console's Audit
+tab has real rows: `auth.login.succeeded`, `auth.login.failed`, `auth.login.blocked`,
+`auth.logout`, `auth.register`, `auth.password.changed`, and `security.updated` from the
+policy route. A **password is never recorded**, in any form — pinned by a test that asserts
+the whole activity collection contains neither the correct nor the wrong password.
+
 ## Not implemented (deliberate)
 
 - **OAuth / SSO sign-in.** `AuthProviderConfig` exists in `types/organizations.ts`
@@ -178,16 +235,21 @@ all survive, so `pathForView('roles')` and existing bookmarks keep working.
 | Matrix derivations | `apps/web/src/components/panels/users/rolesHelpers.test.ts` |
 | Users panel: tabs, Roles matrix, write payload, a11y | `apps/web/src/components/panels/users/UsersPanel.test.tsx` |
 | Catalogue, defaults, seed reconciliation, validator | `packages/shared/src/roles.test.ts` |
+| Policy defaults, limits, validation, change summary | `packages/shared/src/securityPolicy.test.ts` |
+| Password rules with and without a policy | `packages/shared/src/authPolicy.test.ts` |
 | Password hashing + the shared minimum length | `apps/server/src/services/auth/password.test.ts` |
 | Roles routes: seed, CRUD, validator, reset | `apps/server/src/routes/api/roles.test.ts` |
+| The security policy route: defaults, refusals, audit row, coercion | `apps/server/src/routes/api/security.test.ts` |
+| Policy enforcement: passwords, domains, session TTL, lock-out, invites, audit rows | `apps/server/src/integration/authPolicy.integration.test.ts` |
 | Guards, register/login/logout/password, roles behind owner/admin | `apps/server/src/integration/auth.integration.test.ts` |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/panels/auth
 npm test -w @lofiaistudio/web -- src/components/layout/AccountMenu.test.tsx
 npm test -w @lofiaistudio/web -- src/components/panels/users
-npm test -w @lofiaistudio/server -- src/routes/api/roles.test.ts
-npm test -w @lofiaistudio/server -- src/integration/auth.integration.test.ts
+npm test -w @lofiaistudio/shared -- src/securityPolicy.test.ts src/authPolicy.test.ts
+npm test -w @lofiaistudio/server -- src/routes/api/roles.test.ts src/routes/api/security.test.ts
+npm test -w @lofiaistudio/server -- src/integration/auth.integration.test.ts src/integration/authPolicy.integration.test.ts
 ```
 
 The web tests drive the wire with MSW (`@/test/msw`), and the account-menu test

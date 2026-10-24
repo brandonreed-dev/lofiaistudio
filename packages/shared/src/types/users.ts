@@ -27,6 +27,22 @@ export interface User {
   organizationId?: string;
   title?: string;
   avatarUrl?: string;
+  /**
+   * When an unclaimed invitation lapses, stamped from the security policy's
+   * `inviteExpiryDays` at the moment the invitation is created.
+   *
+   * It is bookkeeping, not a delivered link: this build sends no invitation
+   * email, so the value decides whether the row still counts as a pending
+   * invitation (the Users panel's figures and its register-time message) rather
+   * than gating a claim that does not exist.
+   */
+  inviteExpiresAt?: string;
+  /**
+   * While this is in the future the account refuses sign-in, however correct the
+   * password is. Written by the login handler when the policy's
+   * `lockoutAttempts` is reached; cleared on a successful sign-in.
+   */
+  lockedUntil?: string;
   createdAt: string;
   updatedAt: string;
 }
