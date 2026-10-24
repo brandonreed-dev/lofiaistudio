@@ -27,6 +27,7 @@ import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
 import { createWebhooksRouter } from './webhooks.js';
 import { createVectorsRouter } from './vectors.js';
+import { createLicenseRouter } from './license.js';
 import { createWorkflowsRouter, createWorkflowHistoryRouters } from './workflows.js';
 
 /**
@@ -92,6 +93,9 @@ export function registerApiRoutes(
   router.use('/activity', createActivityRouter());
   router.use('/dashboard', createDashboardRouter({ adapterRegistry }));
   router.use('/system', createSystemRouter());
+  // The build's own licence, read from the repository root. Reported, never stored — the
+  // panel must not carry a hand-copied MIT text (see docs/license.md).
+  router.use('/license', createLicenseRouter());
   // The vector index: real collections on one local engine, embedded through the
   // runtime's own embeddings endpoint. See docs/storage.md.
   router.use('/vectors', createVectorsRouter({ adapterRegistry }));

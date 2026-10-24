@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoFi AI Studio - License & Support</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Google Fonts Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+            },
+            dark: {
+              bg: '#0f172a',
+              card: '#1e293b',
+              border: '#334155',
+              hover: '#334155',
+              muted: '#94a3b8',
+              text: '#f8fafc'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.4);
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: rgba(51, 65, 85, 0.6);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(107, 114, 128, 0.7);
+    }
+
+    /* Toast Animation */
+    @keyframes slideIn {
+      from { transform: translateY(100%) scale(0.95); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .toast-anim {
+      animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Gradient Border Light Effect */
+    .glow-card {
+      position: relative;
+    }
+    .glow-card::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.4), rgba(59, 130, 246, 0.2), transparent);
+      border-radius: 0.85rem;
+      z-index: -1;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-800 dark:bg-dark-bg dark:text-dark-text font-sans antialiased transition-colors duration-200">
+
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 flex-shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between select-none">
+      <div class="flex flex-col h-full">
+        
+        <!-- Logo -->
+        <div class="h-16 flex items-center px-5 border-b border-slate-100 dark:border-slate-800 justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+              <i class="ph-bold ph-cpu text-xl"></i>
+            </div>
+            <div>
+              <div class="font-bold text-sm tracking-tight text-slate-900 dark:text-white leading-none">LoFi AI Studio</div>
+              <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium tracking-wider uppercase mt-1">Local First AI Omnitool</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Profile Pill -->
+        <div class="p-3 mx-3 mt-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/60 dark:border-slate-700/50 flex items-center justify-between">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-8 h-8 rounded-lg bg-orange-500 flex items-center justify-center text-white font-bold text-xs shadow-sm">
+              B
+            </div>
+            <div class="truncate">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">Brandon Reed</div>
+              <div class="flex items-center space-x-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">LOCAL ONLY</span>
+              </div>
+            </div>
+          </div>
+          <i class="ph-bold ph-caret-down text-xs text-slate-400"></i>
+        </div>
+
+        <!-- Navigation Links -->
+        <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          
+          <!-- General -->
+          <div class="space-y-1">
+            <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i class="ph-bold ph-squares-four text-base"></i>
+              <span>Dashboard</span>
+            </a>
+            <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i class="ph-bold ph-chart-line-up text-base"></i>
+              <span>Activity</span>
+            </a>
+          </div>
+
+          <!-- Tools Section -->
+          <div>
+            <div class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tools</div>
+            <div class="space-y-0.5">
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-tray text-base"></i>
+                  <span>Inbox</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">0</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-calendar text-base"></i>
+                  <span>Calendar</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">1</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-check-square text-base"></i>
+                  <span>Tasks</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">0</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-chat-teardrop-text text-base"></i>
+                  <span>Chat</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">0</span>
+              </a>
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-image text-base"></i>
+                <span>Image</span>
+              </a>
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-music-note text-base"></i>
+                <span>Audio</span>
+              </a>
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-video-camera text-base"></i>
+                <span>Video</span>
+              </a>
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-cube text-base"></i>
+                <span>3D Models</span>
+              </a>
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-code text-base"></i>
+                <span>Code</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Manage Section -->
+          <div>
+            <div class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Manage</div>
+            <div class="space-y-0.5">
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-robot text-base"></i>
+                  <span>Agents</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">5</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-[100] dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-git-merge text-base"></i>
+                  <span>Workflows</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">14</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-wrench text-base"></i>
+                  <span>Skills</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">24</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-clock text-base"></i>
+                  <span>Jobs</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">2</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-folder text-base"></i>
+                  <span>Projects</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">5</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-hard-drives text-base"></i>
+                  <span>Servers</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">3/7</span>
+              </a>
+              <a href="#" class="flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <div class="flex items-center space-x-3">
+                  <i class="ph-bold ph-brain text-base"></i>
+                  <span>Models</span>
+                </div>
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded-full">21</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Admin Section -->
+          <div>
+            <div class="px-3 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Admin</div>
+            <div class="space-y-0.5">
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i class="ph-bold ph-gear text-base"></i>
+                <span>Settings</span>
+              </a>
+              <!-- ACTIVE LINK: License -->
+              <a href="#" class="flex items-center space-x-3 px-3 py-2 text-xs font-semibold rounded-lg bg-brand-500/10 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300 transition">
+                <i class="ph-bold ph-certificate text-base"></i>
+                <span>License</span>
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-50 dark:bg-dark-bg">
+      
+      <!-- TOP HEADER NAVBAR -->
+      <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between z-10 flex-shrink-0">
+        <!-- Breadcrumb & Mobile menu trigger -->
+        <div class="flex items-center space-x-3">
+          <button class="md:hidden text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+            <i class="ph-bold ph-list text-xl"></i>
+          </button>
+          <div class="flex items-center space-x-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Admin</span>
+            <i class="ph-bold ph-caret-right text-[10px]"></i>
+            <span class="text-slate-900 dark:text-white font-semibold">License & Support</span>
+          </div>
+        </div>
+
+        <!-- Search Bar & Controls -->
+        <div class="flex items-center space-x-3">
+          <div class="relative hidden sm:block w-72">
+            <i class="ph-bold ph-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
+            <input type="text" placeholder="Search agents, skills, license keys..." class="w-full pl-9 pr-12 py-1.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 dark:text-slate-200 transition">
+            <span class="absolute right-2.5 top-2 text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-1.5 py-0.5 rounded font-mono">Ctrl K</span>
+          </div>
+
+          <!-- Theme Switcher -->
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition" title="Toggle Light/Dark Theme">
+            <i class="ph-bold ph-moon text-lg dark:hidden"></i>
+            <i class="ph-bold ph-sun text-lg hidden dark:block text-amber-400"></i>
+          </button>
+
+          <!-- Notifications -->
+          <button class="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition relative">
+            <i class="ph-bold ph-bell text-lg"></i>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-500 rounded-full"></span>
+          </button>
+
+          <!-- Create Action -->
+          <button onclick="openModal('licenseKeyModal')" class="flex items-center space-x-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm shadow-brand-500/20 transition">
+            <i class="ph-bold ph-key text-sm"></i>
+            <span>+ Activate Key</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE PAGE CONTENT -->
+      <main class="flex-1 overflow-y-auto p-6 space-y-6">
+
+        <!-- TITLE BAR -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center space-x-2.5">
+              <span>License & Community Support</span>
+              <span id="activePlanHeaderBadge" class="text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-semibold px-2.5 py-0.5 rounded-full">
+                Community Edition
+              </span>
+            </h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Manage software tiers, offline capabilities, MIT open-source terms, and commercial sponsorships.</p>
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <button onclick="openModal('sponsorModal')" class="flex items-center space-x-2 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs font-medium px-3.5 py-2 rounded-lg shadow-sm transition">
+              <i class="ph-fill ph-heart text-sm"></i>
+              <span>Sponsor Project</span>
+            </button>
+            <button onclick="openModal('licenseTextModal')" class="flex items-center space-x-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium px-3.5 py-2 rounded-lg shadow-sm transition">
+              <i class="ph-bold ph-file-text text-sm"></i>
+              <span>View MIT License</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TOP KPI OVERVIEW BAR -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- KPI 1 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">Active Software Tier</span>
+              <div id="kpiPlanTitle" class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">Community Tier</div>
+              <span class="inline-flex items-center text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1">
+                <i class="ph-fill ph-check-circle mr-1"></i> Open Source (MIT)
+              </span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-brand-500/10 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+              <i class="ph-bold ph-seal-check text-xl"></i>
+            </div>
+          </div>
+
+          <!-- KPI 2 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">License Status</span>
+              <div class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">Valid & Unrestricted</div>
+              <span class="inline-flex items-center text-[11px] text-blue-600 dark:text-blue-400 font-medium mt-1">
+                <i class="ph-bold ph-shield-check mr-1"></i> 100% Local First
+              </span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <i class="ph-bold ph-shield text-xl"></i>
+            </div>
+          </div>
+
+          <!-- KPI 3 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">Local Workspaces / GPUs</span>
+              <div class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">Unlimited Local</div>
+              <span class="inline-flex items-center text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+                <i class="ph-bold ph-cpu mr-1"></i> RTX 4090 Native
+              </span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i class="ph-bold ph-hard-drives text-xl"></i>
+            </div>
+          </div>
+
+          <!-- KPI 4 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">Monthly Support Contribution</span>
+              <div id="kpiContributionText" class="text-lg font-bold text-slate-900 dark:text-white mt-0.5">$0 / mo</div>
+              <button onclick="openModal('sponsorModal')" class="text-[11px] text-brand-600 dark:text-brand-400 hover:underline font-semibold mt-1 inline-block">
+                Become a Sponsor &rarr;
+              </button>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400 flex items-center justify-center">
+              <i class="ph-bold ph-heartbeat text-xl"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAN COMPARISON CARDS SECTION -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Software Tiers & Commercial Plans</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Choose the license level that matches your deployment scale or commercial needs.</p>
+            </div>
+            <span class="text-xs text-slate-400 dark:text-slate-500 bg-slate-200/60 dark:bg-slate-800 px-2.5 py-1 rounded-md font-mono">MIT License Core</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- TIER 1: COMMUNITY -->
+            <div id="card-community" class="bg-white dark:bg-slate-900 border-2 border-brand-500/80 rounded-xl p-6 shadow-sm flex flex-col justify-between relative overflow-hidden transition">
+              <div class="absolute top-3 right-3">
+                <span id="communityActiveTag" class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500 text-white px-2.5 py-0.5 rounded-full shadow-sm">
+                  Current Plan
+                </span>
+              </div>
+
+              <div>
+                <div class="flex items-center space-x-2 mb-2">
+                  <i class="ph-bold ph-users text-brand-500 text-xl"></i>
+                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">Community Edition</h3>
+                </div>
+                <div class="text-2xl font-bold text-slate-900 dark:text-white mb-1">$0 <span class="text-xs font-normal text-slate-500">/ forever free</span></div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Permissive MIT License for developers, hobbyists, and local-first AI enthusiasts.</p>
+
+                <div class="space-y-2.5 mb-6 text-xs text-slate-700 dark:text-slate-300">
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-emerald-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Full source code access under MIT License</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-emerald-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Unlimited local LLM, Stable Diffusion & ComfyUI nodes</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-emerald-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Local ChromaDB, Qdrant & SQLite vector memory</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-emerald-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Community Discord & GitHub Discussions</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-2">Support Ongoing Development</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="simulateDonation('Patreon')" class="flex items-center justify-center space-x-1.5 py-2 px-3 bg-[#FF424D]/10 hover:bg-[#FF424D]/20 text-[#FF424D] rounded-lg text-xs font-semibold transition">
+                    <i class="ph-bold ph-patreon-logo"></i>
+                    <span>Patreon</span>
+                  </button>
+                  <button onclick="simulateDonation('Buy Me A Coffee')" class="flex items-center justify-center space-x-1.5 py-2 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-lg text-xs font-semibold transition">
+                    <i class="ph-bold ph-coffee"></i>
+                    <span>Buy Coffee</span>
+                  </button>
+                  <button onclick="openModal('sponsorModal')" class="flex items-center justify-center space-x-1.5 py-2 px-3 bg-pink-500/10 hover:bg-pink-500/20 text-pink-600 dark:text-pink-400 rounded-lg text-xs font-semibold transition">
+                    <i class="ph-bold ph-heart"></i>
+                    <span>GitHub Sponsor</span>
+                  </button>
+                  <button onclick="simulateDonation('PayPal')" class="flex items-center justify-center space-x-1.5 py-2 px-3 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 dark:text-blue-400 rounded-lg text-xs font-semibold transition">
+                    <i class="ph-bold ph-paypal-logo"></i>
+                    <span>PayPal</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- TIER 2: PRO DEVELOPER -->
+            <div id="card-pro" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between relative hover:border-brand-500/50 transition">
+              <div class="absolute top-3 right-3">
+                <span id="proActiveTag" class="hidden text-[10px] font-bold uppercase tracking-wider bg-brand-600 text-white px-2.5 py-0.5 rounded-full shadow-sm">
+                  Active
+                </span>
+              </div>
+
+              <div>
+                <div class="flex items-center space-x-2 mb-2">
+                  <i class="ph-bold ph-lightning text-brand-500 text-xl"></i>
+                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">Pro / Developer</h3>
+                </div>
+                <div class="text-2xl font-bold text-slate-900 dark:text-white mb-1">$19 <span class="text-xs font-normal text-slate-500">/ month or $190/yr</span></div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Enhanced capabilities for power users, creators, and cloud-relayed agent pipelines.</p>
+
+                <div class="space-y-2.5 mb-6 text-xs text-slate-700 dark:text-slate-300">
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-brand-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Everything in Community Tier</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-brand-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Verified Agent Skills Hub & 1-Click Sync</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-brand-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Multi-GPU Cluster Load Balancer & Orchestrator</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-brand-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Encrypted Cloud Relay & Remote Control API</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-brand-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Priority Technical Discord Support Channel</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <button id="btnProUpgrade" onclick="switchPlan('pro')" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-2">
+                  <i class="ph-bold ph-sparkle"></i>
+                  <span>Upgrade to Pro</span>
+                </button>
+                <button onclick="openModal('licenseKeyModal')" class="w-full py-2 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium transition text-center">
+                  Activate License Key
+                </button>
+              </div>
+            </div>
+
+            <!-- TIER 3: ENTERPRISE -->
+            <div id="card-enterprise" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between relative hover:border-brand-500/50 transition">
+              <div class="absolute top-3 right-3">
+                <span class="text-[10px] font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded-full">
+                  Commercial
+                </span>
+              </div>
+
+              <div>
+                <div class="flex items-center space-x-2 mb-2">
+                  <i class="ph-bold ph-buildings text-indigo-500 text-xl"></i>
+                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">Enterprise & Custom</h3>
+                </div>
+                <div class="text-2xl font-bold text-slate-900 dark:text-white mb-1">Custom <span class="text-xs font-normal text-slate-500">/ billed annually</span></div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Designed for commercial deployment, enterprise privacy SLAs, and custom agent integrations.</p>
+
+                <div class="space-y-2.5 mb-6 text-xs text-slate-700 dark:text-slate-300">
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-indigo-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Commercial Distribution License & Dual-Licensing</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-indigo-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Role-Based Access Control (RBAC) & Single Sign-On</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-indigo-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Custom On-Premises Model Training Pipelines</span>
+                  </div>
+                  <div class="flex items-start space-x-2">
+                    <i class="ph-bold ph-check text-indigo-500 text-sm mt-0.5 flex-shrink-0"></i>
+                    <span>Guaranteed SLA & Dedicated Solutions Engineer</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button onclick="openModal('contactModal')" class="w-full py-2.5 px-4 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 rounded-lg text-xs font-semibold shadow-sm transition flex items-center justify-center space-x-2">
+                  <i class="ph-bold ph-envelope-simple"></i>
+                  <span>Contact Sales / Developer</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- LICENSE DETAILS & ACTIVATED KEYS TABLE -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- LICENSE KEY MANAGEMENT (Left 2 cols) -->
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div class="flex items-center space-x-2">
+                <i class="ph-bold ph-keyholder text-brand-500 text-lg"></i>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Active License Credentials & Offline Keys</h3>
+              </div>
+              <button onclick="openModal('licenseKeyModal')" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline">
+                + Enter Key
+              </button>
+            </div>
+
+            <!-- Active Key Details Card -->
+            <div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/60 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Current License Identifier</span>
+                  <div class="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-2 mt-0.5">
+                    <span id="displayLicenseKey">LOFI-MIT-COMMUNITY-FREE-2026</span>
+                    <button onclick="copyToClipboard('LOFI-MIT-COMMUNITY-FREE-2026', 'License Key copied to clipboard!')" class="text-slate-400 hover:text-brand-500">
+                      <i class="ph-bold ph-copy"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <span id="badgeSeatStatus" class="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold px-2 py-0.5 rounded">
+                    UNLIMITED LOCAL SEATS
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs border-t border-slate-200/60 dark:border-slate-700/50">
+                <div>
+                  <span class="text-slate-400 text-[10px] block">Issued To</span>
+                  <span class="font-medium text-slate-700 dark:text-slate-300">Brandon Reed</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 text-[10px] block">Issue Date</span>
+                  <span class="font-medium text-slate-700 dark:text-slate-300">Oct 22, 2026</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 text-[10px] block">Expires</span>
+                  <span id="textExpiry" class="font-medium text-slate-700 dark:text-slate-300">Never (Perpetual)</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 text-[10px] block">Telemetry</span>
+                  <span class="font-medium text-emerald-600 dark:text-emerald-400 flex items-center">
+                    <i class="ph-bold ph-lock-key mr-1"></i> Disabled (Offline)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Offline Validation Box -->
+            <div class="flex items-center justify-between p-3 bg-brand-500/5 dark:bg-brand-500/10 border border-brand-500/20 rounded-xl">
+              <div class="flex items-center space-x-3">
+                <i class="ph-bold ph-plugs-connected text-brand-500 text-xl"></i>
+                <div>
+                  <div class="text-xs font-semibold text-slate-900 dark:text-white">Offline License File (.lic) Verification</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Need to run LoFi AI Studio in an air-gapped secure environment?</div>
+                </div>
+              </div>
+              <button onclick="triggerOfflineUpload()" class="text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 font-medium transition">
+                Load .lic File
+              </button>
+              <input type="file" id="licFileInput" class="hidden" accept=".lic,.json" onchange="handleLicUpload(this)">
+            </div>
+          </div>
+
+          <!-- PROJECT STATS & COMMUNITY LINKS (Right 1 col) -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center space-x-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <i class="ph-bold ph-globe text-brand-500 text-lg"></i>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Community & Governance</h3>
+            </div>
+
+            <!-- GitHub Metrics -->
+            <div class="space-y-2">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-500 dark:text-slate-400 flex items-center"><i class="ph-bold ph-star text-amber-400 mr-1.5"></i> GitHub Stars</span>
+                <span class="font-mono font-bold text-slate-800 dark:text-slate-200">14,280</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-500 dark:text-slate-400 flex items-center"><i class="ph-bold ph-git-fork text-blue-400 mr-1.5"></i> Forks</span>
+                <span class="font-mono font-bold text-slate-800 dark:text-slate-200">1,840</span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-500 dark:text-slate-400 flex items-center"><i class="ph-bold ph-users-three text-emerald-400 mr-1.5"></i> Contributors</span>
+                <span class="font-mono font-bold text-slate-800 dark:text-slate-200">142 Developers</span>
+              </div>
+            </div>
+
+            <!-- Monthly Sponsorship Goal Progress -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex justify-between text-xs">
+                <span class="font-semibold text-slate-700 dark:text-slate-300">Community Support Goal</span>
+                <span class="text-brand-600 dark:text-brand-400 font-mono font-bold">$2,840 / $5,000</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-brand-500 to-pink-500 rounded-full" style="width: 56.8%"></div>
+              </div>
+              <p class="text-[10px] text-slate-400">Funds full-time maintenance, open model benchmarks, and server costs.</p>
+            </div>
+
+            <!-- Quick Links -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <a href="https://github.com" target="_blank" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition">
+                <div class="flex items-center space-x-2">
+                  <i class="ph-bold ph-github-logo text-base"></i>
+                  <span>GitHub Repository</span>
+                </div>
+                <i class="ph-bold ph-arrow-up-right text-slate-400"></i>
+              </a>
+              <a href="https://discord.gg" target="_blank" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition">
+                <div class="flex items-center space-x-2">
+                  <i class="ph-bold ph-discord-logo text-base text-indigo-500"></i>
+                  <span>Join Discord Community</span>
+                </div>
+                <i class="ph-bold ph-arrow-up-right text-slate-400"></i>
+              </a>
+              <a href="#" onclick="openModal('licenseTextModal')" class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-700 dark:text-slate-300 transition">
+                <div class="flex items-center space-x-2">
+                  <i class="ph-bold ph-book-open text-base text-emerald-500"></i>
+                  <span>License FAQs & Documentation</span>
+                </div>
+                <i class="ph-bold ph-arrow-right text-slate-400"></i>
+              </a>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL 1: VIEW MIT LICENSE -->
+  <div id="licenseTextModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden flex flex-col max-h-[85vh]">
+      
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph-bold ph-certificate text-brand-500 text-xl"></i>
+          <h3 class="font-bold text-sm text-slate-900 dark:text-white">MIT License - LoFi AI Studio</h3>
+        </div>
+        <button onclick="closeModal('licenseTextModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-3 font-mono text-xs bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 leading-relaxed">
+        <p class="font-bold text-slate-900 dark:text-white">Copyright (c) 2026 Brandon Reed & LoFi AI Studio Community</p>
+        <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+        <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+        <p class="text-slate-500 dark:text-slate-400 uppercase text-[11px]">THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex justify-between items-center">
+        <button onclick="copyToClipboard(mitLicenseContent, 'MIT License text copied to clipboard!')" class="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5">
+          <i class="ph-bold ph-copy"></i>
+          <span>Copy License Text</span>
+        </button>
+        <button onclick="downloadLicenseFile()" class="text-xs bg-brand-600 hover:bg-brand-700 text-white font-semibold px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5">
+          <i class="ph-bold ph-download-simple"></i>
+          <span>Download LICENSE File</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ENTER LICENSE KEY -->
+  <div id="licenseKeyModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+      
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph-bold ph-key text-brand-500 text-xl"></i>
+          <h3 class="font-bold text-sm text-slate-900 dark:text-white">Activate License Key</h3>
+        </div>
+        <button onclick="closeModal('licenseKeyModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleKeyValidation(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">License Key / Serial Token</label>
+          <input type="text" id="inputLicenseKey" placeholder="LOFI-PRO-XXXX-XXXX-2026" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+          <p class="text-[10px] text-slate-400 mt-1">Enter key supplied via Patreon, GitHub Sponsors, or Commercial Sales.</p>
+        </div>
+
+        <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg text-[11px] text-slate-500 space-y-1">
+          <p class="font-semibold text-slate-700 dark:text-slate-300">Try Sample Test Keys:</p>
+          <p class="font-mono cursor-pointer hover:text-brand-500" onclick="document.getElementById('inputLicenseKey').value='LOFI-PRO-8892-A109-KEY'">• Pro Tier Key: <span class="text-brand-500">LOFI-PRO-8892-A109-KEY</span></p>
+          <p class="font-mono cursor-pointer hover:text-brand-500" onclick="document.getElementById('inputLicenseKey').value='LOFI-ENT-9921-COMMERCIAL'">• Enterprise Key: <span class="text-indigo-500">LOFI-ENT-9921-COMMERCIAL</span></p>
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('licenseKeyModal')" class="px-3.5 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg shadow-sm">Validate & Activate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SPONSOR PROJECT -->
+  <div id="sponsorModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+      
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph-fill ph-heart text-pink-500 text-xl"></i>
+          <h3 class="font-bold text-sm text-slate-900 dark:text-white">Sponsor LoFi AI Studio</h3>
+        </div>
+        <button onclick="closeModal('sponsorModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 dark:text-slate-300">Your support helps keep LoFi AI Studio 100% open-source, private, and local-first for creators around the world.</p>
+
+        <div class="grid grid-cols-3 gap-3">
+          <button onclick="selectSponsorTier(5)" class="sponsor-option p-3 border-2 border-brand-500 bg-brand-500/5 rounded-xl text-center transition">
+            <div class="text-xs font-bold text-slate-900 dark:text-white">Coffee Tier</div>
+            <div class="text-lg font-bold text-brand-600 dark:text-brand-400 mt-0.5">$5 <span class="text-[10px] font-normal text-slate-400">/mo</span></div>
+          </button>
+          <button onclick="selectSponsorTier(25)" class="sponsor-option p-3 border border-slate-200 dark:border-slate-700 rounded-xl text-center hover:border-brand-500 transition">
+            <div class="text-xs font-bold text-slate-900 dark:text-white">Pro Supporter</div>
+            <div class="text-lg font-bold text-brand-600 dark:text-brand-400 mt-0.5">$25 <span class="text-[10px] font-normal text-slate-400">/mo</span></div>
+          </button>
+          <button onclick="selectSponsorTier(100)" class="sponsor-option p-3 border border-slate-200 dark:border-slate-700 rounded-xl text-center hover:border-brand-500 transition">
+            <div class="text-xs font-bold text-slate-900 dark:text-white">Sponsor</div>
+            <div class="text-lg font-bold text-brand-600 dark:text-brand-400 mt-0.5">$100 <span class="text-[10px] font-normal text-slate-400">/mo</span></div>
+          </button>
+        </div>
+
+        <div class="pt-2">
+          <button onclick="confirmSponsorship()" class="w-full py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-semibold text-xs rounded-lg shadow-sm transition">
+            Proceed with Sponsorship ($<span id="selectedSponsorAmt">5</span>/mo)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CONTACT SALES -->
+  <div id="contactModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-200">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
+      
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="ph-bold ph-envelope-simple text-indigo-500 text-xl"></i>
+          <h3 class="font-bold text-sm text-slate-900 dark:text-white">Contact for Commercial Licensing</h3>
+        </div>
+        <button onclick="closeModal('contactModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleContactSubmit(event)" class="p-5 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Email</label>
+          <input type="email" value="brandonreed.dev@gmail.com" required class="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Company / Organization</label>
+          <input type="text" placeholder="Acme AI Corp" required class="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Inquiry / Commercial Requirements</label>
+          <textarea rows="3" placeholder="Describe deployment scale, custom offline nodes, SLA needs..." required class="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('contactModal')" class="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">Send Commercial Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <!-- JAVASCRIPT LOGIC & STATE MANAGEMENT -->
+  <script>
+    // System MIT License Text
+    const mitLicenseContent = `MIT License
+
+Copyright (c) 2026 Brandon Reed & LoFi AI Studio Community
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+    let activeSponsorAmount = 5;
+
+    // --- Theme Switcher ---
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      }
+    }
+
+    // Default to system/saved theme
+    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+
+    // --- Modal Handlers ---
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.remove('opacity-0'), 10);
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('opacity-0');
+        setTimeout(() => el.classList.add('hidden'), 200);
+      }
+    }
+
+    // --- Toast Notifications ---
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      let icon = 'ph-check-circle text-emerald-500';
+      if (type === 'warning') icon = 'ph-warning-circle text-amber-500';
+      if (type === 'heart') icon = 'ph-heart text-pink-500';
+
+      toast.className = 'toast-anim pointer-events-auto bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700/60 flex items-center space-x-3 text-xs max-w-sm';
+      toast.innerHTML = `
+        <i class="ph-bold ${icon} text-lg flex-shrink-0"></i>
+        <span class="flex-1 font-medium">${message}</span>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+      }, 3500);
+    }
+
+    // --- Clipboard Function ---
+    function copyToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'info');
+      } catch (err) {
+        showToast('Failed to copy to clipboard', 'warning');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // --- Download License Text File ---
+    function downloadLicenseFile() {
+      const blob = new Blob([mitLicenseContent], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'LICENSE.txt';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('LICENSE file download started!', 'info');
+    }
+
+    // --- Key Validation logic ---
+    function handleKeyValidation(e) {
+      e.preventDefault();
+      const input = document.getElementById('inputLicenseKey').value.trim();
+
+      if (input.includes('PRO') || input.includes('ENT')) {
+        switchPlan('pro');
+        document.getElementById('displayLicenseKey').innerText = input;
+        showToast(`License Key Validated! Switched to Pro / Developer Tier.`, 'info');
+      } else {
+        showToast(`Validated: Key '${input}' applied successfully.`, 'info');
+      }
+      closeModal('licenseKeyModal');
+    }
+
+    // --- Offline File Simulation ---
+    function triggerOfflineUpload() {
+      document.getElementById('licFileInput').click();
+    }
+
+    function handleLicUpload(input) {
+      if (input.files && input.files[0]) {
+        const name = input.files[0].name;
+        showToast(`Offline license file '${name}' parsed & verified locally!`, 'info');
+        document.getElementById('displayLicenseKey').innerText = `OFFLINE-LIC-VERIFIED-` + Math.floor(1000 + Math.random() * 9000);
+      }
+    }
+
+    // --- Plan Switching ---
+    function switchPlan(tier) {
+      const headerBadge = document.getElementById('activePlanHeaderBadge');
+      const kpiPlan = document.getElementById('kpiPlanTitle');
+      const communityCard = document.getElementById('card-community');
+      const proCard = document.getElementById('card-pro');
+      const proActiveTag = document.getElementById('proActiveTag');
+      const communityActiveTag = document.getElementById('communityActiveTag');
+
+      if (tier === 'pro') {
+        headerBadge.innerText = 'Pro Tier Active';
+        headerBadge.className = 'text-xs bg-brand-500/10 text-brand-600 dark:text-brand-300 border border-brand-500/20 font-semibold px-2.5 py-0.5 rounded-full';
+        
+        kpiPlan.innerText = 'Pro / Developer';
+        
+        communityCard.classList.remove('border-brand-500/80');
+        communityCard.classList.add('border-slate-200', 'dark:border-slate-800');
+        communityActiveTag.classList.add('hidden');
+
+        proCard.classList.remove('border-slate-200', 'dark:border-slate-800');
+        proCard.classList.add('border-brand-500');
+        proActiveTag.classList.remove('hidden');
+
+        document.getElementById('btnProUpgrade').innerText = 'Active Pro Plan';
+        document.getElementById('btnProUpgrade').classList.add('opacity-75');
+
+        showToast('Upgraded to Pro Tier with Cloud Relay & Multi-GPU features.', 'info');
+      }
+    }
+
+    // --- Sponsorship Handlers ---
+    function selectSponsorTier(amount) {
+      activeSponsorAmount = amount;
+      document.getElementById('selectedSponsorAmt').innerText = amount;
+      
+      const buttons = document.querySelectorAll('.sponsor-option');
+      buttons.forEach(btn => {
+        btn.classList.remove('border-2', 'border-brand-500', 'bg-brand-500/5');
+        btn.classList.add('border-slate-200', 'dark:border-slate-700');
+      });
+
+      event.currentTarget.classList.remove('border-slate-200', 'dark:border-slate-700');
+      event.currentTarget.classList.add('border-2', 'border-brand-500', 'bg-brand-500/5');
+    }
+
+    function confirmSponsorship() {
+      closeModal('sponsorModal');
+      document.getElementById('kpiContributionText').innerText = `$${activeSponsorAmount} / mo`;
+      showToast(`Thank you for supporting LoFi AI Studio ($${activeSponsorAmount}/mo)!`, 'heart');
+    }
+
+    function simulateDonation(platform) {
+      showToast(`Redirecting to ${platform} sponsorship page...`, 'heart');
+    }
+
+    function handleContactSubmit(e) {
+      e.preventDefault();
+      closeModal('contactModal');
+      showToast('Commercial inquiry sent directly to brandonreed.dev@gmail.com!', 'info');
+    }
+  </script>
+</body>
+</html>

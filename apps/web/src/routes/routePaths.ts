@@ -45,7 +45,11 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: 'models', view: 'models', subtitle: 'Available AI models across runtimes' },
   { path: 'activity', view: 'activity', subtitle: 'Logging and observability across every tool, model and agent' },
   { path: 'integrations', view: 'integrations', subtitle: 'Third-party service connections' },
-  { path: 'license', view: 'license', subtitle: 'License information and community support' },
+  {
+    path: 'license',
+    view: 'license',
+    subtitle: 'Licence terms, what this build includes, and how to support the project',
+  },
   { path: 'settings', view: 'settings', subtitle: 'Configure runtimes, defaults, and preferences' },
   { path: 'reports', view: 'reports', subtitle: 'Coming Soon' },
   { path: 'posts', view: 'posts', subtitle: 'Coming Soon' },

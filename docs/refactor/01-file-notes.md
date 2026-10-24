@@ -440,7 +440,10 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
   sources; folder split per the pattern; tests added. See `docs/integrations.md`.
 
 ### apps/web/src/components/panels/license
-- [ ] panels/license/LicensePanel.tsx
+- [x] panels/license/LicensePanel.tsx — rewritten to the mock's layout on facts the build can
+  prove; folder split per the pattern (`types` / `licenseCatalog` / `licenseHelpers` /
+  `hooks/` / `parts/`), tests added, and a small server read (`GET /api/license`) behind it so
+  the panel serves the real `LICENSE` rather than a copy. See `docs/license.md`.
 
 ### apps/web/src/components/panels/models
 - [ ] panels/models/ModelsPanel.tsx
@@ -1312,7 +1315,15 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
   `parts/CloudProvidersSection.tsx`.
 
 ### license/LicensePanel.tsx
-- **Quality**: static content, inline SVGs. Fine.
+- **Quality**: was static content with inline SVGs — the licence facts were real, but the panel
+  could only point at the repository for the text.
+- **Resolved (redesign)**: rewritten as a panel folder following `docs/panel-refactor-pattern.md`;
+  see `docs/license.md` for the domain, the mock-to-reality mapping and every deliberate
+  absence. The Pro tier, the licence-key activation, the `.lic` upload, the sponsorship goal and
+  the GitHub counters are gone with the reasons written down; the licence text, the version and
+  the copyright holder are now read from the repository by `services/licenseInfo.ts` over
+  `GET /api/license`, so the panel no longer carries a copy of the document. The repository URL
+  moved to the shared `PROJECT_INFO`, and the Settings About row reads it from there.
 
 ### roles/RolesPanel.tsx
 - **Quality**: **local-only prototype** — the permission matrix is `useState` and never persisted (`reset` just rebuilds defaults). Roles are not wired to the server's `Role`/auth. No `api()` calls. It's a UI mock.

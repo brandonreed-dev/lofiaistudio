@@ -6,7 +6,7 @@ convention list and `refactor/07-refactor-plan.md` tracks the migration.
 
 Applied across the panel set: Audio, Text, Image, Video, Model3D, Code, Inbox, the
 entity-list panels (Agents, Skills, Users, Projects, Tasks, Models, Storage,
-Activity, Settings, Workflows, Integrations) and the app shell (Layout, CommandPalette,
+Activity, Settings, License, Workflows, Integrations) and the app shell (Layout, CommandPalette,
 QuickDrawer — which still owns the drawer for four kinds and delegates `agent` and
 `integration` to the panels' own editors).
 
@@ -2155,5 +2155,49 @@ Two helpers moved out of the Agents panel on the way, because this panel needed 
 `lib/windowRange.ts` (the local-day run window) and `lib/formatMetrics.ts` (a measured duration, a
 compact count, a delta that refuses to invent a baseline). `agentHelpers` re-exports both, so that
 panel's call sites and tests did not churn — the `workflowFormat.ts` precedent.
+
+## Worked example: the License panel
+
+The License panel was rebuilt to `docs/lofi_ai_studio_license_support_redesign.html`, and it is the
+clearest case in the set of a mock that is mostly **not** about this app. The design is a pricing
+and sponsorship page: three purchasable tiers, a licence-key field, an offline `.lic` upload, a
+sponsorship goal and live GitHub counters. This build has none of those, and inventing them would
+have meant inventing a licensing subsystem to sit behind them.
+
+```
+panels/license/
+  LicensePanel.tsx          # thin root: header, KPI row, editions, two cards, the one dialog
+  types.ts                  # LicenseKpiId, LicenseKpi, SupportChannelDef, EditionDef, LicenseView
+  licenseCatalog.ts         # every claim: editions, support channels, the absence notes
+  licenseHelpers.ts         # pure: KPIs, the one-place fallback, text normalising, the blob
+  hooks/useLicenseView.ts   # the one read, with the fallback applied once
+  parts/ LicenseHeader · LicenseKpiRow · LicenseEditions · LicenseDetailsCard
+         LicenseProjectCard · LicenseCard · LicenseRow
+         dialogs/LicenseTextDialog · shared/LicenseBadges
+```
+
+Four decisions worth remembering:
+
+- **The facts moved to the server, and the panel stopped carrying a copy.** ~1 KB of MIT text in
+  the web bundle is a second copy of a document that changes independently, and the version only
+  the manifest knows. `GET /api/license` reads both from the repository root (`services/licenseInfo.ts`)
+  and answers `null` for anything it could not read — the `/api/settings/storage-paths` precedent,
+  for the same reason: the browser cannot reach that directory.
+- **Every claim is a row in a table.** The editions, the support channels and the absence notes
+  live in `licenseCatalog.ts`, so "there is no second edition", "the vector feature is one SQLite
+  index" and "there is no GitHub Sponsors page" are assertions a test can hold rather than prose
+  in markup. `licenseCatalog.test.ts` pins all three.
+- **No store and no hotkey hook, on purpose.** Nothing crosses a component boundary here, and the
+  one overlay owns its Escape — so both omissions are recorded in `docs/license.md` rather than
+  left to look like an oversight.
+- **The panel says what it does not offer.** Most panels simply omit what the mock invented; this
+  one also prints one line — *"no licence key, activation step or expiry — MIT needs none"* —
+  because a reader arriving from the design goes looking for a key field, and a dash with no
+  explanation reads like a bug.
+
+The tests are where the honesty rules live: `licenseHelpers.test.ts` pins that an unread version is
+`'—'` and that the fallback keeps only the facts that are true of the project, and
+`LicensePanel.test.tsx` asserts there is **no price, no key field and no activation control** on
+screen — the assertions a redesign copying a mock would fail.
 
 

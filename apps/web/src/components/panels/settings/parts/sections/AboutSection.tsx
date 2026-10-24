@@ -1,18 +1,19 @@
-import type { StoragePathsInfo } from '@lofiaistudio/shared';
+import { PROJECT_INFO, type StoragePathsInfo } from '@lofiaistudio/shared';
 import { ABOUT_ROWS } from '../../settingsCatalog';
 import { SettingsNoteRow, SettingsRow } from '../SettingsRow';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import type { SettingsSectionProps } from '../../types';
 
-/** The project's own repository — the one place the app is published. */
-const REPOSITORY_URL = 'https://github.com/brandonreed-dev/lofiaistudio';
-
 /**
  * About: licence, storage backend, encryption and source.
  *
+ * The repository URL comes from the shared `PROJECT_INFO`, because the License panel links to
+ * the same place — two copies is how two screens start to disagree.
+ *
  * Two things the mock asks for are deliberately absent. **A version number** — nothing
  * exposes one (`/health` answers `{ status, timestamp }` and there is no build-time define),
- * so it would be a hard-coded string that goes stale. **A security score** — the
+ * so it would be a hard-coded string that goes stale; the License panel shows the manifest's
+ * version instead, read by the server over `GET /api/license`. **A security score** — the
  * AES-256-GCM scheme is a fact about the implementation, and a number attached to it would
  * be a metric nothing measures.
  */
@@ -39,7 +40,7 @@ export function AboutSection({
           return (
             <SettingsRow key={row.id} id={row.id} label={row.label} description={row.description} visible={visible}>
               <a
-                href={REPOSITORY_URL}
+                href={PROJECT_INFO.repositoryUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-6 items-center whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] no-underline transition-colors hover:bg-[var(--bg-4)]"

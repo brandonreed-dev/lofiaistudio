@@ -17,6 +17,7 @@ export * from './calendar.js';
 export * from './projects.js';
 export * from './activity.js';
 export * from './settings.js';
+export * from './license.js';
 export * from './api.js';
 export * from './integrations.js';
 export * from './inbox.js';
