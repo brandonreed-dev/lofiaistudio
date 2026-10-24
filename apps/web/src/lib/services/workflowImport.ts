@@ -82,13 +82,18 @@ async function ensureComfySkills(classTypes: string[]): Promise<Map<string, stri
         name,
         category: 'ComfyUI',
         description: `Imported ComfyUI node class: ${classType}`,
-        usedBy: 0,
-        runs7d: 0,
-        avgLatency: '-',
-        cost: 'Free',
         enabled: true,
         executionType: 'internal',
         runInputDefaults: {},
+        /**
+         * Provenance, and the runtime this node class needs.
+         *
+         * `requires` is declared rather than inferred from the `comfyui.` name: the panel
+         * matches it against the real runtime list, so "unavailable" is a fact about a
+         * service that is actually offline rather than a guess about a string.
+         */
+        source: 'comfyui' as const,
+        requires: 'comfyui',
         configSchema: {
           type: 'object',
           properties: {

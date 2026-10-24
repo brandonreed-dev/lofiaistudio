@@ -1331,8 +1331,22 @@ Legend: `[ ]` = not yet reviewed · `[x]` = reviewed (notes below).
   validator it never had.
 
 ### skills/SkillsPanel.tsx
-- **Quality**: deprecated `useStarredIds`/`useItemTags`; uses `useAppDialog` + `triggerDownload`. Large inline detail/execute panel. Import/export via file input.
-- **Preserve**: import/export skill JSON.
+- **Resolved** by the redesign: the panel is now `SkillsPanel.tsx` + `types.ts` + `skillCatalog.ts` +
+  `skillHelpers.ts` + `skillEditorHelpers.ts` + `hooks/` + `parts/`, the deprecated
+  `useStarredIds`/`useItemTags` are gone (it uses `useSkillListPrefs`), and every figure it shows is
+  measured — see `docs/skills.md`.
+- **Resolved, and the numbers with it**: the four fabricated fields (`usedBy`, `runs7d`, `avgLatency`,
+  and `cost` as a column) are retired from `Skill`. `usedBy` was `Math.max(usedBy, 1)` written by the
+  workflow runner, `runs7d` was a window count stored on the row that nothing ever reset, and
+  `avgLatency` was a hand-typed label the panel sorted lexicographically. The recorded `skillRuns`
+  collection answers the first two and `skillAssociations` (agents' `skillIds` + workflow `skill`
+  nodes) answers the third; `cost` survives as a declared note.
+- **Removed**: the hard-coded Marketplace array (whose "Install" duplicated the seeded rows), the
+  unconditional import toast, `Ctrl+Enter` running "the first enabled skill in the visible list", the
+  static Custom tab, and the `<tr onClick>` that nested four buttons inside a click target.
+- **Preserve**: import/export skill JSON — import now lives in the header and reports what it landed.
+- **Added**: `skillRuns` / `skillVersions` collections with their routes, `docs/skills.md`, and the
+  editor as this panel's own lightbox (`parts/lightbox/`), which `QuickDrawer` delegates to.
 
 ### tasks/TasksPanel.tsx
 - **Quality**: `buildHeatmap` is a pure function (16-39) — good candidate to extract + test. Clean otherwise.

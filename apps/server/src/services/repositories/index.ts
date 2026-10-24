@@ -23,6 +23,8 @@ import type {
   RuntimeEvent,
   ScheduledEmail,
   Skill,
+  SkillRun,
+  SkillVersion,
   Task,
   TaskSchedule,
   UsageEvent,
@@ -55,6 +57,17 @@ export const workflowRunRepository = collectionRepository<WorkflowRun>('workflow
 export const workflowResultRepository = collectionRepository<WorkflowResult>('workflowResults');
 export const workflowVersionRepository = collectionRepository<WorkflowVersion>('workflowVersions');
 export const skillRepository = collectionRepository<Skill>('skills');
+/**
+ * Recorded skill executions (`SkillRun`) — the Skills panel's figures. Written only by
+ * `services/skills/skillRunRecorder`, never by a client, and pruned by
+ * `services/skills/skillRunRetention`.
+ */
+export const skillRunRepository = collectionRepository<SkillRun>('skillRuns');
+/**
+ * Published skill snapshots (`SkillVersion`) — the panel's Versions tab. Written only
+ * by the skills route's version endpoints.
+ */
+export const skillVersionRepository = collectionRepository<SkillVersion>('skillVersions');
 /**
  * Cron schedules — the Jobs panel. Renamed from `tasks` by migration 0001, so the
  * `tasks` collection could become the Kanban board (`taskRepository` below).

@@ -92,6 +92,13 @@ export const ACTIVITY_TYPE_META: Record<string, TypeMeta> = {
   'agent.run.completed': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
   'agent.run.failed': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
   'agent.run.cancelled': { label: 'Agent', color: 'var(--accent-2)', view: 'agents' },
+  // Recorded skill executions, written by `services/skills/skillRunRecorder` — one row per
+  // run, whichever surface ran it (the panel's Test run, an agent's tool call, a workflow
+  // node). `entityType: 'skills'` is what makes "Open in Skills" work.
+  'skill.run.completed': { label: 'Skill', color: 'var(--blue)', view: 'skills' },
+  'skill.run.failed': { label: 'Skill', color: 'var(--blue)', view: 'skills' },
+  'skill.run.skipped': { label: 'Skill', color: 'var(--blue)', view: 'skills' },
+  'skill.version.restored': { label: 'Version restore', color: 'var(--blue)', view: 'skills' },
 };
 
 /** Event types that count as generative media for the preset. */

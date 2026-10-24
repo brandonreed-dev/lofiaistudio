@@ -3,7 +3,6 @@ import type {
   GenerationTokenUsage,
   Model,
   RuntimeType,
-  Skill,
   Workflow,
   WorkflowEdge,
   WorkflowNode,
@@ -21,6 +20,7 @@ import { outputsDir } from '../../services/paths.js';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
+import { measureSkillRun, recordSkillRun } from '../../services/skills/skillRunRecorder.js';
 import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
 import type { EmitJobEvent } from '../../services/jobs/jobEvents.js';
 import {
@@ -374,17 +374,36 @@ export function createWorkflowServices(
         } else if (node.type === 'skill') {
           const skillId = String(node.config.skillId ?? '');
           const skill = skillRepository.list().find((s) => s.id === skillId);
+          /**
+           * Provenance for the run log.
+           *
+           * Built before the branches so every outcome — executed, failed or skipped —
+           * records the same shape, and so a workflow-triggered run can name the graph
+           * and node it came from. `skillName` falls back to the configured id, because a
+           * run must outlive the skill it names.
+           */
+          const runOrigin = {
+            skillId,
+            skillName: skill?.name ?? skillId,
+            trigger: 'workflow' as const,
+            workflowId: workflow.id,
+            workflowRunId: run.id,
+            nodeId: node.id,
+          };
           if (!skill || !skill.enabled) {
+            // A skip, not a failure: nothing was attempted, so this must not count as a
+            // run and must not drag the success rate down either. The *reason* stays in
+            // the node output above, which is where a workflow problem belongs.
+            recordSkillRun({ ...runOrigin, status: 'skipped' });
             output[node.id] = { skipped: true, reason: skill ? 'Skill disabled' : `Skill not found: ${skillId}` };
             continue;
           }
           // Execute the skill based on its execution type
           if (skill.executionType === 'http' && skill.endpoint) {
             try {
-              const { status, result } = await executeHttpSkillRequest(
-                skill,
-                (node.config.input ?? {}) as Record<string, unknown>,
-                runInput,
+              const { status, result } = await measureSkillRun(
+                { ...runOrigin, httpStatus: (out: { status: number }) => out.status },
+                () => executeHttpSkillRequest(skill, (node.config.input ?? {}) as Record<string, unknown>, runInput),
               );
               output[node.id] = { result, status };
             } catch (error) {
@@ -393,20 +412,24 @@ export function createWorkflowServices(
           } else if (skill.executionType === 'workflow' && skill.workflowId) {
             const wf = workflowRepository.list().find((w) => w.id === skill.workflowId);
             if (wf) {
-              // Run the nested workflow in the background, we don't await it
+              // Fire and forget: the nested run records itself in `workflowRuns` and its
+              // duration is its own. This node's skill run therefore records *that it fired*
+              // and no duration — the same rule the panel's Test run and the agent tool call
+              // follow, so one skill's average is never a mix of two different clocks.
               runWorkflow(wf, 'task', { ...(node.config.input ?? {}), ...(runInput ?? {}) }).catch(() => {});
+              recordSkillRun({ ...runOrigin, status: 'completed' });
               output[node.id] = { triggered: skill.workflowId, note: 'Workflow triggered in background' };
             } else {
+              recordSkillRun({ ...runOrigin, status: 'skipped' });
               output[node.id] = { skipped: true, reason: `Workflow not found: ${skill.workflowId}` };
             }
           } else {
-            // 'internal' or default: just log the skill was called
+            // 'internal' or default: this runner has no executor for it. Recorded as a
+            // skip rather than a completion, so the Skills panel's run figures do not
+            // count work that never happened. The node output keeps its existing wording.
+            recordSkillRun({ ...runOrigin, status: 'skipped' });
             output[node.id] = { skillName: skill.name, note: 'Skill executed' };
           }
-          // Track usage
-          const newRuns7d = (skill.runs7d ?? 0) + 1;
-          const newUsedBy = Math.max(skill.usedBy ?? 0, 1);
-          skillRepository.update(skill.id, { runs7d: newRuns7d, usedBy: newUsedBy } as Partial<Skill>);
         } else if (node.type === 'output.note') {
           output[node.id] = { note: node.config.note ?? workflow.description };
         } else if (node.type === 'output.toast') {

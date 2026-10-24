@@ -17,6 +17,7 @@ import {
 import { createLogger } from './services/logger.js';
 import { startUsageRetention } from './services/usage/usageRetention.js';
 import { startAgentRunRetention } from './services/agents/agentRunRetention.js';
+import { startSkillRunRetention } from './services/skills/skillRunRetention.js';
 import { startRuntimeEventRetention } from './services/runtimes/runtimeEventRetention.js';
 import { startSupervisedRuntimes, stopSupervisedRuntimes } from './services/runtimes/index.js';
 
@@ -44,6 +45,8 @@ const stopUsageRetention = startUsageRetention();
 // Trims the append-only agent-run log (90 days by default) and closes any run the
 // previous process left `running`.
 const stopAgentRunRetention = startAgentRunRetention();
+// Trims the append-only skill-run log (90 days by default) — the Skills panel's figures.
+const stopSkillRunRetention = startSkillRunRetention();
 // Trims the recorded runtime transitions (30 days by default) — the Servers panel's Events
 // list and uptime strip.
 const stopRuntimeEventRetention = startRuntimeEventRetention();
@@ -110,6 +113,7 @@ function shutdown(signal: string) {
   stopEmailScheduler();
   stopUsageRetention();
   stopAgentRunRetention();
+  stopSkillRunRetention();
   stopRuntimeEventRetention();
   // Kill anything the supervisor launched, *before* the HTTP server closes: a surviving
   // child keeps its port and the event loop, which is the same reason the sockets above

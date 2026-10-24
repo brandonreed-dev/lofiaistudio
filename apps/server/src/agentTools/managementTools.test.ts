@@ -393,9 +393,14 @@ describe('buildManagementTools', () => {
       category: 'Web',
       enabled: true,
       executionType: 'internal',
-      usedBy: 0,
-      runs7d: 0,
+      // Provenance, and nothing else: the retired `usedBy`/`runs7d` counters are gone, and an
+      // agent-created skill is a user-authored one.
+      source: 'user',
     });
+    // The old fabricated counters must not come back through this path.
+    expect('usedBy' in (mocks.added[0] ?? {})).toBe(false);
+    expect('runs7d' in (mocks.added[0] ?? {})).toBe(false);
+    expect('avgLatency' in (mocks.added[0] ?? {})).toBe(false);
   });
 
   it('defaults the category to Custom and the method to POST', async () => {

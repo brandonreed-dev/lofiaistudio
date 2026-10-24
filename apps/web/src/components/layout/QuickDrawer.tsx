@@ -14,6 +14,7 @@ import type {
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { AgentLightbox } from '@/components/panels/agents/parts/lightbox/AgentLightbox';
 import { IntegrationLightbox } from '@/components/panels/integrations/parts/lightbox/IntegrationLightbox';
+import { SkillLightbox } from '@/components/panels/skills/parts/lightbox/SkillLightbox';
 import { JobLightbox } from '@/components/panels/jobs/parts/lightbox/JobLightbox';
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
@@ -78,6 +79,27 @@ export function QuickDrawer() {
       <AgentLightbox
         key={drawerEntityId ?? 'new'}
         agent={agent}
+        tab={drawerTab}
+        onTabChange={setDrawerTab}
+        onClose={closeDrawer}
+      />
+    );
+  }
+
+  /**
+   * The skill kind is the Skills panel's editor for the same reason as the agent and integration
+   * kinds: it is a tabbed lightbox (Overview / Definition / Test / Versions) with a live draft, a
+   * dirty guard and `Ctrl+S`, which is more surface than a side drawer should carry — and the form
+   * this drawer used to render for a skill wrote fields the panel no longer reads. Delegating keeps
+   * every existing entry point working — `openDrawer('skill')`, `openDrawer('skill', id, 'test')`,
+   * the command palette and the quick-create type select — without any of them knowing which shell
+   * they get. See `docs/skills.md`.
+   */
+  if (currentKind === 'skill') {
+    return (
+      <SkillLightbox
+        key={drawerEntityId ?? 'new'}
+        skill={skillEntity}
         tab={drawerTab}
         onTabChange={setDrawerTab}
         onClose={closeDrawer}
@@ -212,83 +234,8 @@ export function QuickDrawer() {
                   }
                 />
               </label>
-              {currentKind === 'skill' && (
-                <>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Category</span>
-                    <Input name="category" defaultValue={skillEntity?.category ?? 'Custom'} />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Execution</span>
-                    <Select name="executionType" defaultValue={skillEntity?.executionType ?? 'internal'}>
-                      <option value="internal">Internal</option>
-                      <option value="http">HTTP</option>
-                      <option value="workflow">Workflow</option>
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>HTTP method</span>
-                    <Select name="method" defaultValue={skillEntity?.method ?? 'POST'}>
-                      <option value="GET">GET</option>
-                      <option value="POST">POST</option>
-                    </Select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>
-                      Endpoint URL (use {'{param}'} for template slots filled from Run defaults + workflow node input)
-                    </span>
-                    <Input
-                      className="font-mono text-xs"
-                      name="endpoint"
-                      defaultValue={skillEntity?.endpoint ?? ''}
-                      placeholder="https://api.example.com/{id}"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Linked workflow ID</span>
-                    <Input
-                      name="workflowId"
-                      defaultValue={skillEntity?.workflowId ?? ''}
-                      placeholder="For execution type Workflow"
-                    />
-                  </label>
-                  <label className="flex flex-col items-center gap-2.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-[9px] [&>input]:shrink-0 [&>input]:accent-[var(--accent)] [&>span]:flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <input type="checkbox" name="enabled" value="on" defaultChecked={skillEntity?.enabled !== false} />
-                    <span>Enabled</span>
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Run defaults (JSON, optional)</span>
-                    <Textarea
-                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
-                      name="runInputDefaults"
-                      rows={4}
-                      defaultValue={
-                        skillEntity?.runInputDefaults ? JSON.stringify(skillEntity.runInputDefaults, null, 2) : ''
-                      }
-                      placeholder='{"subreddit":"gamedev","t":"week","limit":25}'
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Config schema (JSON, optional)</span>
-                    <Textarea
-                      className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-xs"
-                      name="configSchema"
-                      rows={3}
-                      defaultValue={skillEntity?.configSchema ? JSON.stringify(skillEntity.configSchema, null, 2) : ''}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Avg latency label</span>
-                    <Input name="avgLatency" defaultValue={skillEntity?.avgLatency ?? '—'} />
-                  </label>
-                  <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
-                    <span>Cost label</span>
-                    <Input name="cost" defaultValue={skillEntity?.cost ?? 'Free'} />
-                  </label>
-                </>
-              )}
-              {/* The `integration` and `job` kinds are delegated to their panels' editors above,
-                  so this form never receives them. */}
+              {/* The `integration`, `job` and `skill` kinds are delegated to their panels' editors
+                  above, so this form never receives them. */}
               {currentKind === 'workflow' && (
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
@@ -360,40 +307,9 @@ function buildDrawerPayload(
       edges: [],
     };
   }
-  if (kind === 'skill') {
-    const existing = entity as Skill | undefined;
-    const parseOptionalObject = (raw: string): Record<string, unknown> | undefined => {
-      const t = raw.trim();
-      if (!t) return undefined;
-      return JSON.parse(t) as Record<string, unknown>;
-    };
-    let runInputDefaults: Record<string, unknown> | undefined;
-    let configSchema: Record<string, unknown> | undefined;
-    try {
-      runInputDefaults = parseOptionalObject(String(form.get('runInputDefaults') ?? ''));
-      configSchema = parseOptionalObject(String(form.get('configSchema') ?? ''));
-    } catch {
-      throw new SyntaxError('Invalid JSON in skill fields');
-    }
-    return {
-      name,
-      category: String(form.get('category') ?? existing?.category ?? 'Custom'),
-      description,
-      usedBy: existing?.usedBy ?? 0,
-      runs7d: existing?.runs7d ?? 0,
-      avgLatency: String(form.get('avgLatency') ?? existing?.avgLatency ?? '—'),
-      cost: String(form.get('cost') ?? existing?.cost ?? 'Free'),
-      enabled: form.get('enabled') === 'on',
-      executionType: String(
-        form.get('executionType') ?? existing?.executionType ?? 'internal',
-      ) as Skill['executionType'],
-      endpoint: String(form.get('endpoint') ?? existing?.endpoint ?? '').trim() || undefined,
-      method: String(form.get('method') ?? existing?.method ?? 'POST') as 'GET' | 'POST',
-      workflowId: String(form.get('workflowId') ?? existing?.workflowId ?? '').trim() || undefined,
-      runInputDefaults,
-      configSchema,
-    };
-  }
+  // The `skill` kind is delegated to the Skills panel's editor above, so it never reaches this
+  // payload builder — and the fields this branch used to write (`usedBy`, `runs7d`, `avgLatency`)
+  // are the ones the panel no longer reads.
   if (kind === 'project') return { name, description, status: 'active' };
   return { name, category: 'Custom', status: 'needs_config' };
 }

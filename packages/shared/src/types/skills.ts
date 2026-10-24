@@ -2,14 +2,32 @@
 // Skill Types
 // ============================================
 
+/**
+ * How a skill got here.
+ *
+ * Stored rather than guessed, because the panel's "Custom" tab is a real filter over
+ * it: a skill this Studio wrote by hand is a different thing from one the ComfyUI
+ * importer materialised for a node class, and there is no way to tell them apart
+ * from the row's other fields.
+ */
+export type SkillSource = 'seed' | 'imported' | 'comfyui' | 'user';
+
 export interface Skill {
   id: string;
   name: string;
   category: string;
   description: string;
-  usedBy: number;
-  runs7d: number;
-  avgLatency: string;
+  /**
+   * A **declared** cost note — "Free", "Paid API" — and not a measurement.
+   *
+   * The only one of the four figures this type used to carry that survived: `usedBy` was written
+   * as `Math.max(usedBy, 1)` by the workflow runner (a 0/1 flag dressed as a count, and not a count
+   * of what references the skill — that is now derived from agents' `skillIds` and workflow `skill`
+   * nodes), `runs7d` was a window count stored on the row that only workflow nodes ever bumped and
+   * nothing ever reset, and `avgLatency` was a hand-typed label the old panel sorted
+   * lexicographically. All three are gone; the recorded `skillRuns` collection is the measurement,
+   * and the editor shows this field as a declared note rather than as a column.
+   */
   cost: string;
   enabled: boolean;
   executionType?: 'internal' | 'http' | 'workflow';
@@ -18,6 +36,16 @@ export interface Skill {
   workflowId?: string;
   configSchema?: Record<string, unknown>;
   runInputDefaults?: Record<string, unknown>;
+  /**
+   * The runtime this skill needs to work, when it needs one.
+   *
+   * Declared, never inferred from the name: the panel matches it against the real
+   * runtime list, so "unavailable" is a fact about a service that is actually
+   * offline rather than a guess from a `comfyui.` prefix.
+   */
+  requires?: string;
+  /** Provenance — what the panel's "Custom" tab filters on. */
+  source?: SkillSource;
   createdAt: string;
   updatedAt: string;
 }

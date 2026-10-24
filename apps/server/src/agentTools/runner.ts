@@ -1,4 +1,5 @@
 import type { Agent, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
+import { defined } from '@lofiaistudio/shared';
 import type { OllamaAdapter, OllamaChatApiMessage } from '../adapters/ollama.js';
 import type { UsageListener } from '../adapters/base.js';
 import { MAX_TOOL_ROUNDS, MGMT_MUTATION_TOOL_IDS, MGMT_SKILL_READ, TOOL_SYSTEM_HINT } from './constants.js';
@@ -20,6 +21,14 @@ export interface AgentToolChatOptions {
   workflows: Workflow[];
   /** Optional Agent record. If provided, management capabilities are injected as built-in tools. */
   agent?: Agent;
+  /**
+   * The chat session this loop belongs to, when it came from one.
+   *
+   * Recorded on a skill run so the Skills panel can say where a tool call came from —
+   * the same provenance `AgentRun.sessionId` carries. Absent for a group room and for a
+   * scheduled task, which have no chat session to name.
+   */
+  sessionId?: string;
   apiBaseUrl: string;
   onToken: (t: string) => void;
   /** Called once, after the loop, with the token counts summed over every model round. */
@@ -104,6 +113,17 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   }
   const allSkillsById = new Map(options.skills.map((s) => [s.id, s]));
   const allWorkflowsById = new Map(options.workflows.map((w) => [w.id, w]));
+  /**
+   * Provenance for every skill run this loop records.
+   *
+   * `defined` rather than `{ agentId: options.agent?.id }`: `exactOptionalPropertyTypes`
+   * separates an absent key from one set to `undefined`, so the key has to stay out when
+   * there is no agent or no session.
+   */
+  const skillOrigin = {
+    ...defined('agentId', options.agent?.id),
+    ...defined('sessionId', options.sessionId),
+  };
   // Snapshot of skills before any tool calls, for hallucination verification
   const skillsSnapshot = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
   const ollamaMessages: OllamaChatApiMessage[] = [];
@@ -263,13 +283,11 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
             if (!skill) {
               toolContent = JSON.stringify({ error: `Unknown skill tool: ${fn.name}` });
             } else {
-              const out = await invokeSkillForAgentChat(skill, args, options.apiBaseUrl);
+              // The run is recorded by the invoker, from the measurement of the call
+              // itself — the old `runs7d`/`usedBy` bump here was a second, partial
+              // counter that the panel could not reconcile with the workflow runner's.
+              const out = await invokeSkillForAgentChat(skill, args, options.apiBaseUrl, skillOrigin);
               toolContent = typeof out === 'string' ? out : JSON.stringify(out);
-              const newRuns = (skill.runs7d ?? 0) + 1;
-              skillRepository.update(skill.id, {
-                runs7d: newRuns,
-                usedBy: Math.max(skill.usedBy ?? 0, 1),
-              } as Partial<Skill>);
             }
           } else {
             // 3. Check if this is a workflow tool

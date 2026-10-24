@@ -18,6 +18,8 @@ import { createSettingsRouter } from './settings.js';
 import { createAgentsRouter } from './agents.js';
 import { createAgentRunsRouter } from './agentRuns.js';
 import { createSkillsRouter } from './skills.js';
+import { createSkillRunsRouter } from './skillRuns.js';
+import { createSkillVersionsRouter } from './skillVersions.js';
 import { createTaskSchedulesRouter } from './taskSchedules.js';
 import { createTasksRouter } from './tasks.js';
 import { createCalendarRouter } from './calendar.js';
@@ -71,7 +73,13 @@ export function registerApiRoutes(
   // recorder, never by a client — see services/agents/agentRunRecorder.ts.
   router.use('/agentRuns', createAgentRunsRouter());
   router.use('/workflows', createWorkflowsRouter({ runWorkflow }));
-  router.use('/skills', createSkillsRouter());
+  router.use('/skills', createSkillsRouter({ runWorkflow }));
+  // Recorded skill executions: the Skills panel's figures. Written by the recorder, never
+  // by a client — see services/skills/skillRunRecorder.ts.
+  router.use('/skillRuns', createSkillRunsRouter());
+  // Published skill snapshots: the Versions tab and the version badge. Written by the
+  // skills route, never by a client.
+  router.use('/skillVersions', createSkillVersionsRouter());
   router.use('/taskSchedules', createTaskSchedulesRouter({ adapterRegistry, runWorkflow }));
   // The Kanban board's cards. A different domain from the schedules above.
   router.use('/tasks', createTasksRouter());

@@ -293,21 +293,31 @@ describe('tool dispatch', () => {
       expect.objectContaining({ id: 'skill-1' }),
       { q: 'x' },
       'http://api',
+      // No agent and no session in this run, so the provenance object is empty rather
+      // than carrying `undefined` keys.
+      {},
     );
     expect(JSON.parse(toolResultFor(adapter))).toEqual({ answer: 42 });
   });
 
-  it('counts the skill as run once it succeeds', async () => {
-    // The counter comes from the skills list the caller passed, not the repository.
+  it('hands the invoker the agent and session that called the skill', async () => {
+    // The run is recorded by the invoker, which is the only thing that knows who asked.
     mocks.invokeSkill.mockResolvedValue('ok');
     const { promise } = run({
-      skills: [skill({ runs7d: 4, usedBy: 0 })],
+      agent: agent(),
+      sessionId: 'sess-1',
       adapter: adapterReturning({ content: '', tool_calls: [toolCall('s_skill_1')] }, { content: 'done' }),
     });
 
     await promise;
 
-    expect(mocks.updateSkill).toHaveBeenCalledWith('skill-1', { runs7d: 5, usedBy: 1 });
+    expect(mocks.invokeSkill).toHaveBeenCalledWith(expect.objectContaining({ id: 'skill-1' }), {}, 'http://api', {
+      agentId: 'a1',
+      sessionId: 'sess-1',
+    });
+    // The old `runs7d`/`usedBy` bump is gone: the run log is the counter now, and a second
+    // partial counter is what made the panel's figures unreconcilable.
+    expect(mocks.updateSkill).not.toHaveBeenCalled();
   });
 
   it('reports a skill tool whose skill is no longer installed', async () => {
@@ -368,7 +378,7 @@ describe('tool dispatch', () => {
 
     await promise;
 
-    expect(mocks.invokeSkill).toHaveBeenCalledWith(expect.anything(), {}, 'http://api');
+    expect(mocks.invokeSkill).toHaveBeenCalledWith(expect.anything(), {}, 'http://api', {});
   });
 
   it('reports a tool that threw as an error result', async () => {

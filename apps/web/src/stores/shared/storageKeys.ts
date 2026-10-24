@@ -41,6 +41,8 @@ export const STORAGE_KEYS = {
     /** Legacy keys from the retired `useStarredIds('skills')` / `useItemTags('skills')`. */
     starredIds: 'localai-skills-starredIds',
     tags: 'localai-skills-tags',
+    /** The Skills panel's layout (table or grid) and the tab it last showed. */
+    view: 'localai-skills-view',
   },
   groupChat: {
     rooms: 'localai-groupchat-rooms',

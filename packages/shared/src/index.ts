@@ -10,6 +10,7 @@ export * from './jobEvents.js';
 export * from './defined.js';
 export * from './converters.js';
 export * from './skillHttp.js';
+export * from './skillVersions.js';
 export * from './responseConverters.js';
 export * from './groupChatLimits.js';
 export * from './emailProviders.js';

@@ -30,6 +30,22 @@ let repos: typeof import('../../services/repositories/index.js');
 let app: Express;
 let root: string;
 
+/**
+ * Stands in for the real runner, so the workflow branch is tested without a graph.
+ *
+ * The route takes it as a dependency precisely so a skill-triggered run goes through the
+ * one runner rather than a second execution path — and so this file can assert the
+ * dispatch without building a workflow.
+ */
+const runWorkflow = vi.fn(async (workflow: { id: string; name?: string }) => ({
+  id: 'run-1',
+  workflowId: workflow.id,
+  workflowName: workflow.name ?? workflow.id,
+  status: 'completed' as const,
+  trigger: 'manual' as const,
+  startedAt: new Date().toISOString(),
+}));
+
 beforeAll(async () => {
   // Point the DB at a throwaway config dir *before* importing (the db module
   // resolves its path at import time and must not read the dev machine's data).
@@ -41,7 +57,7 @@ beforeAll(async () => {
 
   app = express();
   app.use(express.json());
-  app.use('/api/skills', createSkillsRouter());
+  app.use('/api/skills', createSkillsRouter({ runWorkflow }));
 });
 
 afterAll(async () => {
@@ -62,9 +78,16 @@ function seedSkill(overrides: Partial<Skill> & { id: string }): Skill {
 }
 
 describe('POST /api/skills/:id/execute', () => {
+  /** The runs recorded for one skill — the panel's figures come from these. */
+  const recordedRuns = (skillId: string) => repos.skillRunRepository.list().filter((run) => run.skillId === skillId);
+
   beforeEach(() => {
     vi.mocked(httpSkillExecutor.executeHttpSkillRequest).mockClear();
     vi.mocked(httpSkillExecutor.executeHttpSkillRequest).mockResolvedValue({ status: 200, result: { ok: true } });
+    runWorkflow.mockClear();
+    // The store is shared by the whole file, so a run left by an earlier test would be
+    // counted by a later one.
+    repos.skillRunRepository.replace([]);
   });
 
   it('runs an enabled HTTP skill and returns its status and result', async () => {
@@ -75,7 +98,9 @@ describe('POST /api/skills/:id/execute', () => {
       .send({ input: { q: 'x' } })
       .expect(200);
 
-    expect(res.body.data).toEqual({ status: 200, result: { ok: true } });
+    // `kind` is what lets the panel's Test tab render the answer per execution type.
+    expect(res.body.data).toEqual({ kind: 'http', status: 200, result: { ok: true } });
+    expect(recordedRuns('ok')[0]).toMatchObject({ trigger: 'panel', status: 'completed', httpStatus: 200 });
   });
 
   it('hands the executor the stored skill and the request input', async () => {
@@ -120,13 +145,69 @@ describe('POST /api/skills/:id/execute', () => {
     expect(httpSkillExecutor.executeHttpSkillRequest).not.toHaveBeenCalled();
   });
 
-  it('400s a skill that is not an HTTP skill', async () => {
-    seedSkill({ id: 'internal', executionType: 'workflow' });
+  it('runs a workflow skill through the injected runner and records the run', async () => {
+    seedSkill({ id: 'wf', executionType: 'workflow', workflowId: 'w1' });
+    repos.workflowRepository.add({ id: 'w1', name: 'Nested' } as never);
 
-    const res = await apiRequest(app).post('/api/skills/internal/execute').send({}).expect(400);
+    const res = await apiRequest(app)
+      .post('/api/skills/wf/execute')
+      .send({ input: { q: 'x' } })
+      .expect(200);
 
-    expect(res.body.error).toBe('Not an HTTP skill or missing endpoint');
-    expect(httpSkillExecutor.executeHttpSkillRequest).not.toHaveBeenCalled();
+    expect(runWorkflow).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }), 'manual', { q: 'x' });
+    expect(res.body.data).toMatchObject({ kind: 'workflow', run: { workflowId: 'w1' } });
+    // No duration: the nested run carries its own in `workflowRuns`, so this skill's
+    // latency is never a mix of the trigger's clock and the workflow's.
+    const run = recordedRuns('wf')[0];
+    expect(run).toMatchObject({ status: 'completed', trigger: 'panel' });
+    expect('durationMs' in (run ?? {})).toBe(false);
+  });
+
+  it("records the nested run's failure as the skill's failure", async () => {
+    seedSkill({ id: 'wf-fail', executionType: 'workflow', workflowId: 'w2' });
+    repos.workflowRepository.add({ id: 'w2', name: 'Broken' } as never);
+    runWorkflow.mockResolvedValueOnce({
+      id: 'run-2',
+      workflowId: 'w2',
+      workflowName: 'Broken',
+      status: 'failed',
+      trigger: 'manual',
+      startedAt: new Date().toISOString(),
+      error: 'node blew up',
+    } as never);
+
+    await apiRequest(app).post('/api/skills/wf-fail/execute').send({}).expect(200);
+
+    expect(recordedRuns('wf-fail')[0]).toMatchObject({ status: 'failed', error: 'node blew up' });
+  });
+
+  it('400s a workflow skill that names no workflow', async () => {
+    seedSkill({ id: 'wf-noid', executionType: 'workflow', workflowId: '' });
+
+    const res = await apiRequest(app).post('/api/skills/wf-noid/execute').send({}).expect(400);
+
+    expect(res.body.error).toBe('This skill names no workflow to run');
+    expect(runWorkflow).not.toHaveBeenCalled();
+    // Refused before anything was recorded, so the run log has no phantom row.
+    expect(recordedRuns('wf-noid')).toEqual([]);
+  });
+
+  it('400s a workflow skill whose workflow is gone', async () => {
+    seedSkill({ id: 'wf-gone', executionType: 'workflow', workflowId: 'deleted' });
+
+    const res = await apiRequest(app).post('/api/skills/wf-gone/execute').send({}).expect(400);
+
+    expect(res.body.error).toBe('Workflow not found: deleted');
+    expect(recordedRuns('wf-gone')).toEqual([]);
+  });
+
+  it('records a skip for an internal skill rather than claiming it ran', async () => {
+    seedSkill({ id: 'internal-skip', executionType: 'internal' });
+
+    const res = await apiRequest(app).post('/api/skills/internal-skip/execute').send({}).expect(200);
+
+    expect(res.body.data).toMatchObject({ kind: 'internal' });
+    expect(recordedRuns('internal-skip')[0]).toMatchObject({ status: 'skipped' });
   });
 
   it('400s an HTTP skill with no endpoint', async () => {
@@ -167,6 +248,118 @@ describe('POST /api/skills/:id/execute', () => {
   });
 });
 
+describe('skill versions', () => {
+  const versionsOf = (skillId: string) => repos.skillVersionRepository.list().filter((v) => v.skillId === skillId);
+  const storedSkill = (id: string) => repos.skillRepository.list().find((s) => s.id === id);
+
+  beforeEach(() => {
+    repos.skillVersionRepository.replace([]);
+  });
+
+  /** Creates a skill and returns its id. */
+  async function makeSkill(payload: Record<string, unknown>): Promise<string> {
+    const res = await apiRequest(app).post('/api/skills').send(payload).expect(201);
+    return res.body.data.id as string;
+  }
+
+  it("publishes the skill's current body, numbered from 1", async () => {
+    const id = await makeSkill({
+      name: 'versioned',
+      category: 'Web',
+      executionType: 'http',
+      endpoint: 'https://a.test/run',
+    });
+
+    const res = await apiRequest(app).post(`/api/skills/${id}/versions`).send({ note: 'first cut' }).expect(201);
+
+    expect(res.body.data).toMatchObject({
+      skillId: id,
+      versionNumber: 1,
+      name: 'versioned',
+      endpoint: 'https://a.test/run',
+      note: 'first cut',
+    });
+    // Provenance and the retired counters are not part of a version.
+    expect(res.body.data.source).toBeUndefined();
+    expect(res.body.data.runs7d).toBeUndefined();
+  });
+
+  it('numbers the next version one higher', async () => {
+    const id = await makeSkill({ name: 'numbered' });
+
+    await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+    const second = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+
+    expect(second.body.data.versionNumber).toBe(2);
+    expect(
+      versionsOf(id)
+        .map((v) => v.versionNumber)
+        .sort(),
+    ).toEqual([1, 2]);
+  });
+
+  it("lists one skill's versions newest first", async () => {
+    const id = await makeSkill({ name: 'listed' });
+    await apiRequest(app).post(`/api/skills/${id}/versions`).send({ note: 'one' }).expect(201);
+    await apiRequest(app).post(`/api/skills/${id}/versions`).send({ note: 'two' }).expect(201);
+
+    const res = await apiRequest(app).get(`/api/skills/${id}/versions`).expect(200);
+
+    expect((res.body.data as Array<{ versionNumber: number }>).map((v) => v.versionNumber)).toEqual([2, 1]);
+  });
+
+  it('restores a version, clearing a field the version never had', async () => {
+    // v1 is an internal skill with no endpoint; the skill later gains one. Restoring v1 has
+    // to *remove* it — a restore that kept the newer endpoint would not be a restore.
+    const id = await makeSkill({ name: 'restored', executionType: 'internal' });
+    const published = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+
+    await apiRequest(app)
+      .put(`/api/skills/${id}`)
+      .send({ executionType: 'http', endpoint: 'https://later.test/run' })
+      .expect(200);
+    expect(storedSkill(id)?.endpoint).toBe('https://later.test/run');
+
+    const res = await apiRequest(app)
+      .post(`/api/skills/${id}/versions/${published.body.data.id}/restore`)
+      .send({})
+      .expect(200);
+
+    expect(res.body.data.executionType).toBe('internal');
+    // Read back through the store: the key is gone, not merely undefined in the response.
+    expect(storedSkill(id)?.endpoint).toBeUndefined();
+    expect('endpoint' in (storedSkill(id) ?? {})).toBe(false);
+  });
+
+  it('logs the restore', async () => {
+    const id = await makeSkill({ name: 'logged' });
+    const published = await apiRequest(app).post(`/api/skills/${id}/versions`).send({}).expect(201);
+
+    await apiRequest(app).post(`/api/skills/${id}/versions/${published.body.data.id}/restore`).send({}).expect(200);
+
+    const events = repos.activityRepository.list().filter((event) => event.type === 'skill.version.restored');
+    expect(events[events.length - 1]).toMatchObject({ entityType: 'skills', entityId: id, status: 'info' });
+  });
+
+  it('404s a version that belongs to another skill', async () => {
+    const mine = await makeSkill({ name: 'mine' });
+    const theirs = await makeSkill({ name: 'theirs' });
+    const published = await apiRequest(app).post(`/api/skills/${theirs}/versions`).send({}).expect(201);
+
+    // The id exists, but not for *this* skill — so it is a 404 rather than a cross-skill write.
+    const res = await apiRequest(app)
+      .post(`/api/skills/${mine}/versions/${published.body.data.id}/restore`)
+      .send({})
+      .expect(404);
+
+    expect(res.body.error).toBe('Version not found');
+  });
+
+  it('404s publishing for a skill that does not exist', async () => {
+    await apiRequest(app).post('/api/skills/absent/versions').send({}).expect(404);
+  });
+});
+
 describe('skill CRUD', () => {
   it('creates and lists a skill', async () => {
     const res = await apiRequest(app).post('/api/skills').send({ name: 'Summarizer' }).expect(201);
@@ -174,5 +367,71 @@ describe('skill CRUD', () => {
     expect(res.body.data).toMatchObject({ name: 'Summarizer' });
     const list = await apiRequest(app).get('/api/skills').expect(200);
     expect((list.body.data as Skill[]).map((skill) => skill.name)).toContain('Summarizer');
+  });
+
+  it('refuses an http skill with no usable endpoint', async () => {
+    // A row that fails on every run — and that the panel could only render as
+    // "unavailable" — is refused at the write instead.
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'no-endpoint', executionType: 'http', endpoint: '   ' })
+      .expect(400);
+
+    expect(res.body.error).toBe('an http skill needs an endpoint');
+  });
+
+  it('refuses a workflow skill with no workflowId', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'no-workflow', executionType: 'workflow' })
+      .expect(400);
+
+    expect(res.body.error).toBe('a workflow skill needs a workflowId');
+  });
+
+  it('refuses an executionType outside the union', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'telepathy', executionType: 'telepathy' })
+      .expect(400);
+
+    expect(res.body.error).toBe('executionType must be one of: internal, http, workflow');
+  });
+
+  it('refuses a non-boolean enabled', async () => {
+    // `"false"` reads as *checked* to a human and as truthy to a check.
+    const res = await apiRequest(app).post('/api/skills').send({ name: 'stringy', enabled: 'false' }).expect(400);
+
+    expect(res.body.error).toBe('enabled must be a boolean');
+  });
+
+  it('refuses a configSchema that is not an object', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'bad-schema', configSchema: 'nope' })
+      .expect(400);
+
+    expect(res.body.error).toBe('configSchema must be an object');
+  });
+
+  it('judges a partial update against the row it would produce', async () => {
+    const created = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'partial', executionType: 'http', endpoint: 'https://a.test/run' })
+      .expect(201);
+
+    // The patch names no endpoint, so it must be judged against the stored one.
+    await apiRequest(app).put(`/api/skills/${created.body.data.id}`).send({ category: 'Web' }).expect(200);
+  });
+
+  it('still refuses an update that would leave an http skill without an endpoint', async () => {
+    const created = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'blank-out', executionType: 'http', endpoint: 'https://a.test/run' })
+      .expect(201);
+
+    const res = await apiRequest(app).put(`/api/skills/${created.body.data.id}`).send({ endpoint: '  ' }).expect(400);
+
+    expect(res.body.error).toBe('an http skill needs an endpoint');
   });
 });

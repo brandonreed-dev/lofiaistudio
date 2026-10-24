@@ -2052,3 +2052,108 @@ would have nothing to embed into).
   prints which way to read it. `isBetter()` is the single place that knows the direction; the test
   suite pins it with an L2 collection on purpose.
 
+## Worked example: the Skills panel
+
+`docs/skills.md` is the reference for what the panel *does*; this is the account of the redesign.
+
+It is the panel where **measurement came first**. The mock's top half — Runs, Success rate, Avg
+latency, a sparkline per row — had no source at all, so the subsystem that records a run was built
+before the panel that reads one. That order is the point: the alternative is a redesign that draws
+figures it cannot compute, which is exactly what the panel it replaced did.
+
+### What the old panel's numbers actually were
+
+Four fields on the `Skill` row, none of them measured:
+
+- **`usedBy`** — written as `Math.max(usedBy, 1)` by the workflow runner. A 0/1 flag dressed as a
+  count, and not a count of what references the skill: it said `1` for a skill twelve agents named,
+  and `0` for one an agent called a thousand times.
+- **`runs7d`** — a *window* count stored on the row. Only workflow `skill` nodes incremented it, so
+  an agent tool call and the panel's own Test run were invisible, and nothing ever reset it: after a
+  week the "7 days" column was a lifetime total.
+- **`avgLatency`** — a hand-typed string (`'0.4s'`, `'—'`) that the panel **sorted lexicographically**,
+  so `'0.4s'` sorted before `'1m 10s'` and `'—'` sorted before both.
+- **`cost`** — a hand-typed string, always `'Free'`, shown as a column.
+
+Three of the four are gone from the type. `cost` stayed, because a declaration is not a lie as long as
+it is not drawn as a measurement — it is now a note, labelled "declared, not measured", and the Cost
+column is gone.
+
+### The subsystem, before the panel
+
+`skillRuns` + `skillRunRecorder` + `skillRunRetention`, built to the rules the usage and agent-run
+recorders already established (a duration only when one was measured; a failure recorded with its
+duration; a skip that is neither). Three decisions worth recording:
+
+**Record at the callers, not in the executor.** `executeHttpSkillRequest` is pure and has no idea what
+asked for the call, so the recorder is called from the three places that do: the execute route
+(`panel`), `skillTools.ts` (`agent`), and the workflow runner's `skill` node (`workflow`). A recorder
+inside the executor could not name the trigger, and the trigger is the field that makes a run count
+mean something.
+
+**The Activity row is written by the recorder.** Three surfaces execute skills; a run that went
+unlogged on one of them would make the Activity panel's `skill.*` filter quietly incomplete.
+
+**No listener seam.** `agentRunRecorder` has `onAgentRunFinished` because the Jobs panel subscribes to
+it. Nothing subscribes to a finished skill run, and a seam nothing reads is the "setting with no
+effect" this project keeps refusing.
+
+### The deliberate contract change
+
+`POST /api/skills/:id/execute` used to answer `400` for anything that was not an HTTP skill, and its
+test asserted exactly that. The route now dispatches on the skill's own `executionType` and answers
+`{ kind, status, result }` for all three, so the panel's Test tab can render per kind. The old
+assertion narrowed to "a **workflow** skill with no `workflowId`" — a case that is still refused, and
+still refused *before* anything is recorded, so a misconfigured row cannot leave a phantom run.
+
+That is the shape of a contract change this pattern allows: the test that pinned the old behaviour is
+updated deliberately, in the same change, with the reason written down.
+
+### The versions decision
+
+`SkillVersion` is `WorkflowVersion`'s shape, not the mock's. The mock shows semver strings (`v1.3.0`)
+and a "3 versions" badge; the implementation has **one** monotonic integer, and the badge reads the
+newest row from the versions list rather than a stored field on `Skill`. A second counter beside a
+monotonic one is the dual-field mistake `WorkflowVersion` was already cleaned of, and the panel's job
+is to report what is stored rather than to look like the mock.
+
+The interesting part is the restore. `skillRestorePatch` returns a `Patch<Skill>` — the type
+`packages/shared/src/defined.ts` created for exactly this — because a restore has to **clear** a field
+the version never had. `Partial<Skill>` cannot express "explicitly `undefined`" under
+`exactOptionalPropertyTypes`, and the repository's merge then drops the key. Without that, restoring
+v1 of a skill that had no endpoint would leave the endpoint it gained since, which is not a restore.
+
+### Bugs the redesign removed
+
+- **A fabricated Marketplace.** A hard-coded array of three skills whose "Install" button created
+  *duplicates* of the seeded rows — including a second `reddit.subreddit_top`. There is no registry
+  behind it, so the tab is gone and Import is the honest version of the idea.
+- **An unconditional import toast.** "Imported successfully" fired whether or not anything was
+  imported. The import now reports per entry and counts what actually landed.
+- **`Ctrl+Enter` ran a skill.** It executed "the first enabled skill in the visible list" — a network
+  call at whichever row happened to sort first, with no inputs and no confirmation.
+- **`<tr onClick>` with four buttons inside it.** The row was a click target containing buttons, so
+  every button click also opened the drawer and no button was reliably reachable by keyboard. The name
+  is now the only control on the row.
+- **A static Custom tab** that rendered a fixed set of invented skills, and a detail footer that
+  restated `usedBy`/`runs7d`/`avgLatency` as though they were measurements.
+- **No loading or error state**: the list rendered "no skills" while the request was in flight.
+
+### What the pass cost, and what it caught
+
+The panel needed two passes, like Jobs: the measurement first, then the panel. The cost was a
+deliberate contract change and a three-field retirement across five writers (`workflowImport`,
+`managementTools` twice, the seeds twice, and the drawer's skill form, which is now delegated away).
+
+The tests are where the honesty rules live rather than in prose: `skillHelpers.test.ts` pins that a
+skip is out of the rate but in the total, that an unmeasured latency is `null` and not `0`, that a
+measurement-backed sort puts unmeasured rows last, and that an internal skill is not "unavailable".
+`skillEditorHelpers.test.ts` pins the wire rule — that a cleared field is sent as an empty value
+because `JSON.stringify` would drop `undefined` and the stored value would survive.
+
+Two helpers moved out of the Agents panel on the way, because this panel needed the same ones:
+`lib/windowRange.ts` (the local-day run window) and `lib/formatMetrics.ts` (a measured duration, a
+compact count, a delta that refuses to invent a baseline). `agentHelpers` re-exports both, so that
+panel's call sites and tests did not churn — the `workflowFormat.ts` precedent.
+
+

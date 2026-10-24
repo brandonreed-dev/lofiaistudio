@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   agents: [] as Array<{ id: string; skillIds?: string[] }>,
   skills: [] as Skill[],
   executeHttpSkillRequest: vi.fn(),
+  measureSkillRun: vi.fn(),
+  recordSkillRun: vi.fn(),
 }));
 
 vi.mock('../services/repositories/index.js', () => ({
@@ -22,6 +24,16 @@ vi.mock('../services/repositories/index.js', () => ({
 
 vi.mock('../httpSkillExecutor.js', () => ({
   executeHttpSkillRequest: mocks.executeHttpSkillRequest,
+}));
+
+/**
+ * The recorder is stubbed to a pass-through. This file is about the tool *mapping*;
+ * `services/skills/skillRunRecorder.test.ts` owns the recording rules. The two spies are
+ * asserted here only to pin that an agent call records a run, and with which provenance.
+ */
+vi.mock('../services/skills/skillRunRecorder.js', () => ({
+  measureSkillRun: mocks.measureSkillRun,
+  recordSkillRun: mocks.recordSkillRun,
 }));
 
 import { buildOllamaToolsFromSkills, invokeSkillForAgentChat, loadEnabledAgentSkills } from './skillTools.js';
@@ -56,6 +68,10 @@ beforeEach(() => {
   mocks.agents = [];
   mocks.skills = [];
   mocks.executeHttpSkillRequest.mockReset();
+  mocks.recordSkillRun.mockReset();
+  mocks.measureSkillRun.mockReset();
+  // Pass-through: the real wrapper records, this stub just runs the work.
+  mocks.measureSkillRun.mockImplementation(async (_meta: unknown, fn: () => Promise<unknown>) => fn());
 });
 
 afterEach(() => {
@@ -158,6 +174,37 @@ describe('invokeSkillForAgentChat', () => {
     const result = await invokeSkillForAgentChat(skill({ executionType: 'internal', name: 'Local' }), {}, '');
 
     expect(result).toEqual({ note: 'Internal skill — no automatic execution in chat', skillName: 'Local' });
+    // Nothing executed, so the log records a **skip** — a completion here would inflate the
+    // Skills panel's run count with work that never happened.
+    expect(mocks.recordSkillRun).toHaveBeenCalledWith(
+      expect.objectContaining({ skillId: 'skill-1', trigger: 'agent', status: 'skipped' }),
+    );
+    expect(mocks.measureSkillRun).not.toHaveBeenCalled();
+  });
+
+  it('records the agent and session that called the skill', async () => {
+    mocks.executeHttpSkillRequest.mockResolvedValue({ status: 200, result: {} });
+
+    await invokeSkillForAgentChat(skill({ executionType: 'http', endpoint: 'https://example.com' }), {}, '', {
+      agentId: 'a1',
+      sessionId: 'sess-1',
+    });
+
+    expect(mocks.measureSkillRun).toHaveBeenCalledWith(
+      expect.objectContaining({ skillId: 'skill-1', trigger: 'agent', agentId: 'a1', sessionId: 'sess-1' }),
+      expect.any(Function),
+    );
+  });
+
+  it('leaves an unknown caller out of the run rather than recording undefined', async () => {
+    mocks.executeHttpSkillRequest.mockResolvedValue({ status: 200, result: {} });
+
+    await invokeSkillForAgentChat(skill({ executionType: 'http', endpoint: 'https://example.com' }), {}, '');
+
+    const meta = mocks.measureSkillRun.mock.calls[0]?.[0] as Record<string, unknown>;
+    // `exactOptionalPropertyTypes` plus `defined()` is what keeps these keys out entirely.
+    expect('agentId' in meta).toBe(false);
+    expect('sessionId' in meta).toBe(false);
   });
 
   it('treats an http skill with no endpoint as internal', async () => {

@@ -18,60 +18,25 @@ import { AGENT_STATUS_ORDER } from './agentCatalog';
 
 // ── Ranges ──────────────────────────────────────────────────────────────────
 
+/**
+ * The day-window helpers now live in `lib/windowRange.ts`, because the Skills panel measures
+ * the same window over its own run collection. Re-exported here so this panel's call sites
+ * and tests did not churn — the `workflowFormat.ts` precedent.
+ */
+import { runWindowStart, toDateKey, windowDayKeys } from '@/lib/windowRange';
+export { runWindowStart, toDateKey, windowDayKeys };
+
 /** How many days of runs the panel loads and charts. */
 export const RUN_WINDOW_DAYS = 7;
 
-/** Local calendar day (`YYYY-MM-DD`). Local, because the chart is drawn in days. */
-export function toDateKey(value: Date | string): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-/** The `days` local day keys ending today, oldest first. */
-export function windowDayKeys(now: Date = new Date(), days = RUN_WINDOW_DAYS): string[] {
-  const keys: string[] = [];
-  for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const day = new Date(now);
-    day.setDate(day.getDate() - offset);
-    keys.push(toDateKey(day));
-  }
-  return keys;
-}
-
-/** The instant the loaded window starts — the `from` the runs query sends. */
-export function runWindowStart(now: Date = new Date(), days = RUN_WINDOW_DAYS): string {
-  const start = new Date(now);
-  start.setDate(start.getDate() - (days - 1));
-  start.setHours(0, 0, 0, 0);
-  return start.toISOString();
-}
-
 // ── Formatting ──────────────────────────────────────────────────────────────
 
-/** `0.8s` / `12s` / `4m 12s`, for a measured run duration. */
-export function formatRunDuration(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.round((ms % 60_000) / 1000);
-  return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
-}
-
-/** Compact count (`1.2k`, `3.4M`), matching the Dashboard's formatting. */
-export function formatCount(value: number): string {
-  if (!Number.isFinite(value)) return '0';
-  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
-  if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return String(Math.round(value));
-}
-
-/** A percentage change, or `null` when the previous window has no baseline. */
-export function percentDelta(current: number, previous: number): number | null {
-  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null;
-  return ((current - previous) / previous) * 100;
-}
+/**
+ * The three formatting rules now live in `lib/formatMetrics.ts`, because the Skills panel
+ * needs the same ones. Re-exported here so this panel's call sites and tests did not churn.
+ */
+import { formatCount, formatRunDuration, percentDelta } from '@/lib/formatMetrics';
+export { formatCount, formatRunDuration, percentDelta };
 
 // ── Roster ──────────────────────────────────────────────────────────────────
 

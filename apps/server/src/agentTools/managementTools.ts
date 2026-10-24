@@ -79,13 +79,12 @@ export function handleUserMgmtIntent(
         name: skillName,
         category: 'Custom',
         description: description || '',
-        usedBy: 0,
-        runs7d: 0,
-        avgLatency: '—',
         cost: 'Free',
         enabled: true,
         executionType,
         method: 'POST' as const,
+        /** Written on the user's instruction, so it is a user-authored skill. */
+        source: 'user' as const,
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;
@@ -283,9 +282,6 @@ export function buildManagementTools(agent: Agent): {
         name: String(args.name).trim(),
         category: String(args.category ?? 'Custom').trim(),
         description: String(args.description ?? ''),
-        usedBy: 0,
-        runs7d: 0,
-        avgLatency: '—',
         cost: 'Free',
         enabled: true,
         executionType: (args.executionType ?? 'internal') as Skill['executionType'],
@@ -294,6 +290,8 @@ export function buildManagementTools(agent: Agent): {
         workflowId: args.workflowId ? String(args.workflowId).trim() : undefined,
         runInputDefaults: (args.runInputDefaults as Record<string, unknown>) ?? undefined,
         configSchema: (args.configSchema as Record<string, unknown>) ?? undefined,
+        /** Written on the user's instruction, so it is a user-authored skill. */
+        source: 'user' as const,
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;

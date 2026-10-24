@@ -487,9 +487,11 @@ describe('workflowRunner', () => {
       return skill;
     }
 
-    const skillOf = (id: string) => dbOperations.getCollection<Row>('skills').find((s) => s.id === id);
+    /** The recorded runs for one skill — what replaced the `runs7d`/`usedBy` counters. */
+    const skillRunsOf = (skillId: string) =>
+      dbOperations.getCollection<Row>('skillRuns').filter((run) => run.skillId === skillId);
 
-    it('runs an http skill and counts the use', async () => {
+    it('runs an http skill and records the run', async () => {
       seedSkill('sk-http', { executionType: 'http', endpoint: 'https://skills.test/run' });
       const { services } = makeServices();
       const workflow = makeWorkflow('wf-skill-http', [
@@ -499,11 +501,23 @@ describe('workflowRunner', () => {
       const run = await services.runWorkflow(workflow as never, 'manual');
 
       expect(outputOf(run).s1).toEqual({ result: { ok: true }, status: 200 });
-      // The counters are the panel's "used N times" column, so they have to move.
-      expect(skillOf('sk-http')).toMatchObject({ runs7d: 1, usedBy: 1 });
+      // The run log is the panel's "runs" column now, so the provenance has to be complete
+      // enough to say which workflow and which node produced it.
+      expect(skillRunsOf('sk-http')).toHaveLength(1);
+      expect(skillRunsOf('sk-http')[0]).toMatchObject({
+        skillId: 'sk-http',
+        skillName: 'sk-http',
+        trigger: 'workflow',
+        status: 'completed',
+        httpStatus: 200,
+        workflowId: 'wf-skill-http',
+        workflowRunId: run.id,
+        nodeId: 's1',
+      });
+      expect(typeof skillRunsOf('sk-http')[0]?.durationMs).toBe('number');
     });
 
-    it('records a failing http skill on the node and still counts the use', async () => {
+    it('records a failing http skill on the node and in the run log', async () => {
       seedSkill('sk-http-fail', { executionType: 'http', endpoint: 'https://skills.test/run' });
       const executor = await import('../../httpSkillExecutor.js');
       vi.mocked(executor.executeHttpSkillRequest).mockRejectedValueOnce(new Error('skill returned 422'));
@@ -515,7 +529,7 @@ describe('workflowRunner', () => {
       const run = await services.runWorkflow(workflow as never, 'manual');
 
       expect(outputOf(run).s1).toEqual({ error: 'skill returned 422' });
-      expect(skillOf('sk-http-fail')?.runs7d).toBe(1);
+      expect(skillRunsOf('sk-http-fail')[0]).toMatchObject({ status: 'failed', error: 'skill returned 422' });
     });
 
     it('triggers a workflow skill in the background', async () => {
@@ -530,6 +544,10 @@ describe('workflowRunner', () => {
 
       // Not awaited: the node reports that it fired, and the nested run happens on its own.
       expect(outputOf(run).s1).toEqual({ triggered: 'nested-wf', note: 'Workflow triggered in background' });
+      // Recorded as a completion with **no duration**: the nested run carries its own
+      // duration in `workflowRuns`, so this skill's latency is never the nested workflow's.
+      expect(skillRunsOf('sk-wf')[0]).toMatchObject({ status: 'completed', trigger: 'workflow' });
+      expect('durationMs' in (skillRunsOf('sk-wf')[0] ?? {})).toBe(false);
     });
 
     it('skips a workflow skill whose workflow is gone', async () => {
@@ -558,7 +576,7 @@ describe('workflowRunner', () => {
       });
     });
 
-    it('skips a disabled skill and does not count the use', async () => {
+    it('skips a disabled skill and records the skip', async () => {
       seedSkill('sk-off', { enabled: false });
       const { services } = makeServices();
       const workflow = makeWorkflow('wf-skill-off', [
@@ -568,7 +586,10 @@ describe('workflowRunner', () => {
       const run = await services.runWorkflow(workflow as never, 'manual');
 
       expect(outputOf(run).s1).toEqual({ skipped: true, reason: 'Skill disabled' });
-      expect(skillOf('sk-off')?.runs7d).toBe(0);
+      // Recorded, but as a skip: nothing was attempted, so it must not count as a run and
+      // must not count as a failure either.
+      expect(skillRunsOf('sk-off')[0]).toMatchObject({ status: 'skipped' });
+      expect('durationMs' in (skillRunsOf('sk-off')[0] ?? {})).toBe(false);
     });
 
     it('names a skill that is not in the collection', async () => {

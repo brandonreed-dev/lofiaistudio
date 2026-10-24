@@ -112,6 +112,17 @@ export type CollectionName =
   | 'workflowVersions'
   | 'skills'
   /**
+   * Recorded skill executions (`SkillRun`) — the Skills panel's figures. Append-only,
+   * pruned by `services/skills/skillRunRetention`.
+   */
+  | 'skillRuns'
+  /**
+   * Published skill snapshots (`SkillVersion`) — the panel's Versions tab and the
+   * version badge in its list. Written only by the skills route, and never pruned: a
+   * version row exists only because somebody published one.
+   */
+  | 'skillVersions'
+  /**
    * The Kanban board's work items (`Task`). Unrelated to `taskSchedules` — a card has a
    * status, a priority and subtasks, while a schedule has a cron expression.
    */
@@ -332,15 +343,14 @@ function createDefaults() {
       category: 'Web',
       description:
         'Top posts in a subreddit. Set Reddit window `t`: day (≈1d), week (≈7d), month (≈30d). URL uses `{subreddit}`, `{t}`, `{limit}` — export/import works on any Studio with network access to reddit.com.',
-      usedBy: 0,
-      runs7d: 0,
-      avgLatency: '—',
       cost: 'Free',
       enabled: true,
       executionType: 'http' as const,
       method: 'GET' as const,
       endpoint: 'https://www.reddit.com/r/{subreddit}/top.json?limit={limit}&t={t}&raw_json=1',
       runInputDefaults: { subreddit: 'gamedev', t: 'week', limit: 25 },
+      /** Seeded by the Studio, which is what the panel's "Custom" tab filters against. */
+      source: 'seed' as const,
       configSchema: {
         type: 'object',
         properties: {
@@ -358,15 +368,14 @@ function createDefaults() {
       category: 'Web',
       description:
         'Search Reddit comments by topic (query). Uses `{topic}` and `{limit}` in the public search API — portable across Studio installs.',
-      usedBy: 0,
-      runs7d: 0,
-      avgLatency: '—',
       cost: 'Free',
       enabled: true,
       executionType: 'http' as const,
       method: 'GET' as const,
       endpoint: 'https://www.reddit.com/search.json?q={topic}&type=comments&limit={limit}&raw_json=1',
       runInputDefaults: { topic: 'game development', limit: 25 },
+      /** Seeded by the Studio, which is what the panel's "Custom" tab filters against. */
+      source: 'seed' as const,
       configSchema: {
         type: 'object',
         properties: {

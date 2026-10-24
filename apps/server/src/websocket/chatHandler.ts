@@ -148,6 +148,9 @@ export async function handleChatMessage(
         skills,
         workflows,
         ...defined('agent', agent),
+        // The agent run's own session, so a skill's run row and the agent's run row name
+        // the same conversation rather than two copies that could drift.
+        ...defined('sessionId', run?.run.sessionId),
         apiBaseUrl,
         onToken: sendToken,
         onUsage,

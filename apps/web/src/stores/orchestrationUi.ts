@@ -24,7 +24,16 @@ export type DrawerKind = 'agent' | 'workflow' | 'skill' | 'job' | 'project' | 'i
  * a row's "Configure" button and its "Test" button can land on different tabs.
  * Other kinds ignore it, and `openDrawer` picks a sensible default.
  */
-export type DrawerTab = 'overview' | 'configure' | 'runs' | 'credentials' | 'sync';
+export type DrawerTab =
+  | 'overview'
+  | 'configure'
+  | 'runs'
+  | 'credentials'
+  | 'sync'
+  /** The Skills editor's own tabs — it is the fourth panel with a panel-owned lightbox. */
+  | 'definition'
+  | 'test'
+  | 'versions';
 
 /** The tab a drawer opens on when the caller does not say. */
 export const DEFAULT_DRAWER_TAB: DrawerTab = 'overview';
