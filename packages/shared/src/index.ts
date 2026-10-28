@@ -21,6 +21,7 @@ export * from './roles.js';
 export * from './workflowFormat.js';
 export * from './modelMetadata.js';
 export * from './projectInfo.js';
+export * from './inboxRules.js';
 export * from './seed.js';
 export * from './schemas/index.js';
 
@@ -61,53 +62,123 @@ export const MODALITIES = {
   },
 } as const;
 
+/**
+ * The cloud catalogue — every provider the Studio knows about.
+ *
+ * A row here is **not** a promise that the provider generates. `implemented` says whether an
+ * adapter exists, and the Integrations panel renders a provider without one as "no adapter yet"
+ * rather than offering a key field that can only produce a 404 at generation time. That is the
+ * same rule the runtime union follows (`a1111`/`svd`/`animatediff` were removed for it) and the
+ * one `docs/context/integrations.md` documents.
+ *
+ * `baseUrl` is the provider's own default. A stored `baseUrl` overrides it — that is how a
+ * self-hosted proxy or a regional endpoint is pointed at without a code change.
+ */
 export const CLOUD_PROVIDERS = {
   openai: {
     id: 'openai',
     name: 'OpenAI',
     supportedModalities: ['text', 'image', 'audio'],
+    implemented: true,
+    baseUrl: 'https://api.openai.com/v1',
   },
   anthropic: {
     id: 'anthropic',
     name: 'Anthropic',
     supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://api.anthropic.com/v1',
   },
   deepseek: {
     id: 'deepseek',
     name: 'Deepseek',
     supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://api.deepseek.com/v1',
   },
   'stability-ai': {
     id: 'stability-ai',
     name: 'Stability AI',
-    supportedModalities: ['image', 'video'],
+    supportedModalities: ['image'],
+    implemented: true,
+    baseUrl: 'https://api.stability.ai',
   },
   elevenlabs: {
     id: 'elevenlabs',
     name: 'ElevenLabs',
     supportedModalities: ['audio'],
+    implemented: true,
+    baseUrl: 'https://api.elevenlabs.io',
   },
   replicate: {
     id: 'replicate',
     name: 'Replicate',
-    supportedModalities: ['text', 'image', 'audio', 'video'],
+    supportedModalities: [],
+    implemented: false,
+    baseUrl: 'https://api.replicate.com/v1',
+    note: 'Replicate runs arbitrary model versions through a create-then-poll job, which is a different shape from a chat request. No adapter yet.',
   },
   'fal-ai': {
     id: 'fal-ai',
     name: 'Fal.ai',
-    supportedModalities: ['image', 'audio', 'video'],
+    supportedModalities: [],
+    implemented: false,
+    baseUrl: 'https://fal.run',
+    note: 'Fal.ai is a queue-based runner with a per-model schema. No adapter yet.',
   },
   'together-ai': {
     id: 'together-ai',
     name: 'Together.ai',
-    supportedModalities: ['text', 'image'],
+    supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://api.together.xyz/v1',
   },
   openrouter: {
     id: 'openrouter',
     name: 'OpenRouter',
     supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://openrouter.ai/api/v1',
+  },
+  opencode: {
+    id: 'opencode',
+    name: 'OpenCode Console',
+    supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://opencode.ai/inference/openai/v1',
+    docsUrl: 'https://opencode.ai/docs/zen/',
+  },
+  'opencode-go': {
+    id: 'opencode-go',
+    name: 'OpenCode Go',
+    supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://opencode.ai/inference/go/v1',
+    docsUrl: 'https://opencode.ai/docs/go/',
+    note: 'A monthly subscription ($10 / $40) on the same OpenAI-compatible gateway. Go asks clients to identify themselves and send a session id; Studio sends both.',
+  },
+  cline: {
+    id: 'cline',
+    name: 'Cline',
+    supportedModalities: ['text'],
+    implemented: true,
+    baseUrl: 'https://api.cline.bot/api/v1',
+    docsUrl: 'https://docs.cline.bot/api/getting-started',
   },
 } as const;
+
+/**
+ * Narrow a value to a `CloudProvider`.
+ *
+ * The catalogue above is the runtime list, so this is the one place that can answer
+ * "is this provider id one the app knows?" without a cast at every call site — the
+ * workflow runner reads `node.config.cloudProvider` out of an untyped JSON blob, and a
+ * provider id that is not in the catalogue must resolve to nothing rather than to a
+ * registry miss dressed as a supported provider.
+ */
+export function isCloudProvider(value: unknown): value is CloudProvider {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(CLOUD_PROVIDERS, value);
+}
 
 /**
  * Kokoro's `model_type`.
@@ -148,6 +219,17 @@ export const CLOUD_PROVIDER_FALLBACK_MODELS: Partial<Record<CloudProvider, strin
   anthropic: ['claude-3-5-sonnet-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307'],
   deepseek: ['deepseek-chat', 'deepseek-reasoner'],
   openrouter: ['openai/gpt-4o-mini', 'anthropic/claude-3.5-sonnet'],
+  // Curated from each provider's own published list, for the case where its `/models` call
+  // fails (offline machine, bad key). The picker also accepts a free-form id, so a list that
+  // ages badly is an inconvenience rather than a dead end.
+  'together-ai': ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'Qwen/Qwen2.5-72B-Instruct-Turbo'],
+  opencode: ['gpt-5.5'],
+  'opencode-go': ['kimi-k3', 'glm-5.3'],
+  cline: ['anthropic/claude-sonnet-4-6', 'minimax/minimax-m2.5'],
+  // The two adapters with no `/models` call: the id selects the service (Stability) or the
+  // model in the request body (ElevenLabs), so these are the values that actually work.
+  'stability-ai': ['stable-image-core', 'stable-image-sd3', 'stable-image-ultra'],
+  elevenlabs: ['eleven_multilingual_v2', 'eleven_turbo_v2'],
 };
 
 export const DEFAULT_TEXT_PARAMS = {

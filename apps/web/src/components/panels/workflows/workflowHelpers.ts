@@ -37,51 +37,6 @@ export function generateToken(): string {
   return result;
 }
 
-export function createFluxImageWorkflow(): Partial<WorkflowType> {
-  const triggerId = generateId();
-  const imageId = generateId();
-  const outputId = generateId();
-  return {
-    name: 'Flux Image Creation',
-    description: 'Generate Flux-style images with editable prompt and image parameters.',
-    project: 'Image',
-    category: 'Image',
-    enabled: true,
-    nodes: [
-      { id: triggerId, type: 'trigger.manual', label: 'Manual trigger', x: 80, y: 120, config: {} },
-      {
-        id: imageId,
-        type: 'model.image',
-        label: 'Flux image',
-        x: 360,
-        y: 120,
-        config: {
-          prompt: 'A cinematic Flux image, crisp detail, natural lighting',
-          negativePrompt: '',
-          width: 512,
-          height: 512,
-          steps: 20,
-          cfgScale: 7.5,
-          sampler: 'euler',
-          scheduler: 'normal',
-        },
-      },
-      {
-        id: outputId,
-        type: 'output.note',
-        label: 'Image result',
-        x: 640,
-        y: 120,
-        config: { note: 'Flux image generation completed.' },
-      },
-    ],
-    edges: [
-      { id: generateId(), from: triggerId, to: imageId },
-      { id: generateId(), from: imageId, to: outputId },
-    ],
-  };
-}
-
 /** Native Workflow → React Flow nodes/edges. */
 export function workflowToFlow(workflow: WorkflowType): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = workflow.nodes.map((n) => ({

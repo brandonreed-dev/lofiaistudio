@@ -20,7 +20,7 @@ import type {
   InboxMessage,
   InboxSummary,
 } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, inboxSmartViewFor, type InboxSmartView } from '@lofiaistudio/shared';
 
 /**
  * Pure derivation helpers for the Inbox panel.
@@ -227,7 +227,8 @@ export function describeScheduledEmail(
 
 // ── Smart views + list tabs (redesign) ──
 
-export type InboxSmartView = 'needs-reply' | 'bills' | 'fyi';
+/** Re-exported from `@lofiaistudio/shared` so the panel and the job event judge by one rule. */
+export type { InboxSmartView };
 export type InboxListTab = 'all' | 'unread' | 'priority';
 
 export interface SmartViewMeta {
@@ -254,10 +255,6 @@ export const LIST_TAB_ORDER: InboxListTab[] = ['all', 'unread', 'priority'];
 
 type ClassifiableMessage = Partial<Pick<InboxMessage, 'aiTags' | 'aiUrgency' | 'aiSummary'>>;
 
-const NEEDS_REPLY_TAGS = new Set(['action', 'deadline', 'follow-up', 'meeting', 'project']);
-const BILL_TAGS = new Set(['bill', 'receipt']);
-const FYI_TAGS = new Set(['newsletter', 'social']);
-
 /** Tags for a message, preferring the live AI cache over the stored row. */
 function tagsForMessage(message: ClassifiableMessage, classification?: EmailClassification | null): string[] {
   const live = classification?.tags;
@@ -282,12 +279,12 @@ export function smartViewForMessage(
   message: ClassifiableMessage,
   classification?: EmailClassification | null,
 ): InboxSmartView | null {
-  const tags = tagsForMessage(message, classification);
-  const urgency = urgencyForMessage(message, classification);
-  if (tags.some((tag) => BILL_TAGS.has(tag))) return 'bills';
-  if (tags.some((tag) => FYI_TAGS.has(tag))) return 'fyi';
-  if (urgency === 'high' || tags.some((tag) => NEEDS_REPLY_TAGS.has(tag))) return 'needs-reply';
-  return null;
+  // One rule, two readers: the panel's tabs and the `email.needs_reply` job event both ask
+  // `packages/shared/src/inboxRules.ts`, so a filter and a trigger can never disagree.
+  return inboxSmartViewFor({
+    ...defined('urgency', urgencyForMessage(message, classification)),
+    tags: tagsForMessage(message, classification),
+  });
 }
 
 /** True when a message counts as priority (the Priority tab + dot). */

@@ -15,7 +15,6 @@ interface WorkflowHeaderProps {
 const TABS: { tab: WorkflowTab; label: string }[] = [
   { tab: 'editor', label: 'Editor' },
   { tab: 'all', label: 'All workflows' },
-  { tab: 'marketplace', label: 'Marketplace' },
   { tab: 'categories', label: 'Categories' },
   { tab: 'runs', label: 'Runs' },
   { tab: 'triggers', label: 'Triggers' },

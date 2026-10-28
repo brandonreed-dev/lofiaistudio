@@ -97,7 +97,13 @@ export default defineConfig({
         // Statements below 100 on purpose: two defensive guards are unreachable (a node
         // id that came from the same node set, and a falsy selector the call site already
         // rejects). See the note in the test file.
-        'src/routes/api/workflowRunner.ts': { statements: 99, branches: 82, functions: 93, lines: 100 },
+        // The runner's background-skill guard is now one statement more: `runWorkflow` records a
+        // failed run and resolves, so the `.catch` that logs an escaped rejection cannot be
+        // reached from a test. It stays (an unhandled rejection there would crash the process)
+        // and is named in both files rather than being silently uncovered. The other three are
+        // the pre-existing arms: `if (!node)` (the id came from the same node set) and two inside
+        // `resolveDataSelector`.
+        'src/routes/api/workflowRunner.ts': { statements: 98, branches: 82, functions: 93, lines: 99 },
         'src/routes/api/workflows.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // The shared CRUD implementation behind eight collections. Pinned on its own
         // because a regression here is a regression in all of them.
@@ -207,13 +213,15 @@ export default defineConfig({
         //
         // `src/test-utils/**` stays in the denominator, which is what `docs/context/testing.md`
         // records as deliberate (entrypoints, barrels, type-only modules and test
-        // infrastructure are measured rather than excluded). Excluding it measures 91.49 /
-        // 82.17 / 92.14 / 92.91 at the point the question was raised — see the open question in
-        // `refactor/09`.
-        statements: 92,
-        branches: 83,
-        functions: 92,
-        lines: 93,
+        // infrastructure are measured rather than excluded).
+        //
+        // Ratcheted in v0.2.0 Phase 3 to the measured 93.49 / 84.5 / 93.98 / 94.74 (2 595 tests):
+        // the group-chat parity work and its four new suites, plus two socket suites that pin the
+        // resolver's success and error arms. A regression below these fails the gate.
+        statements: 93,
+        branches: 84,
+        functions: 93,
+        lines: 94,
       },
     },
   },

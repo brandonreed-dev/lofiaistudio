@@ -28,6 +28,10 @@ export function TriggersView() {
   const [showForm, setShowForm] = useState(false);
   const [formName, setFormName] = useState('');
   const [formWorkflowId, setFormWorkflowId] = useState('');
+  /** The initial read's failure. An empty list and a failed read must not look the same. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  /** The polling read's failure. It keeps the rows on screen and says so in the header. */
+  const [pollError, setPollError] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -37,8 +41,9 @@ export function TriggersView() {
       ]);
       setWebhooks(webhookList);
       setTasks(taskList);
-    } catch {
-      /* ignore */
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : String(error));
     }
     setLoading(false);
   }, []);
@@ -47,13 +52,15 @@ export function TriggersView() {
     fetchAll();
   }, [fetchAll]);
 
-  // Poll tasks for schedule updates every 10s
+  // Poll tasks for schedule updates every 10s. A transient failure keeps the rows on
+  // screen and is reported once in the header rather than toasted on every tick.
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
         setTasks(await api<ScheduleTask[]>('/api/taskSchedules'));
-      } catch {
-        /* ignore */
+        setPollError(null);
+      } catch (error) {
+        setPollError(error instanceof Error ? error.message : String(error));
       }
     }, 10000);
     return () => clearInterval(interval);
@@ -81,17 +88,21 @@ export function TriggersView() {
     }
   }, [formName, formWorkflowId, pushToast, fetchAll]);
 
-  const toggleWebhook = useCallback(async (wh: Webhook) => {
-    try {
-      await api(`/api/webhooks/${wh.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ ...wh, enabled: !wh.enabled }),
-      });
-      setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const toggleWebhook = useCallback(
+    async (wh: Webhook) => {
+      try {
+        await api(`/api/webhooks/${wh.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...wh, enabled: !wh.enabled }),
+        });
+        setWebhooks((prev) => prev.map((w) => (w.id === wh.id ? { ...w, enabled: !wh.enabled } : w)));
+      } catch {
+        // The row keeps its real state, so the switch must not look as though it moved.
+        pushToast(`Could not ${wh.enabled ? 'disable' : 'enable'} "${wh.name}"`);
+      }
+    },
+    [pushToast],
+  );
 
   const deleteWebhook = useCallback(
     async (id: string) => {
@@ -100,7 +111,9 @@ export function TriggersView() {
         setWebhooks((prev) => prev.filter((w) => w.id !== id));
         pushToast('Webhook deleted');
       } catch {
-        /* ignore */
+        // Leaving the row in place *is* the report; saying nothing would make the click
+        // look like it worked while the webhook stayed live.
+        pushToast('Could not delete the webhook');
       }
     },
     [pushToast],
@@ -111,7 +124,7 @@ export function TriggersView() {
     navigator.clipboard
       .writeText(url)
       .then(() => pushToast('Webhook URL copied'))
-      .catch(() => {});
+      .catch(() => pushToast('Could not copy — the clipboard was refused'));
   };
 
   const runningTaskCount = tasks.filter((t) => t.enabled).length;
@@ -120,6 +133,26 @@ export function TriggersView() {
     return (
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors p-8 text-center text-[var(--text-2)]">
         Loading triggers...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    // A failed read and an empty list are different facts. Before this, a 500 rendered
+    // "No webhooks configured", which sent the user to create a second webhook.
+    return (
+      <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-8 text-center">
+        <div className="text-sm font-semibold">Could not load triggers</div>
+        <div className="mt-1 text-xs text-[var(--text-2)]">{loadError}</div>
+        <button
+          className="mt-4 inline-flex h-8 items-center rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white"
+          onClick={() => {
+            setLoading(true);
+            void fetchAll();
+          }}
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -237,12 +270,14 @@ export function TriggersView() {
             <Clock size={14} />
             Schedule triggers
           </div>
-          <span className="text-xs text-[var(--text-2)]">{runningTaskCount} active · auto-refreshing</span>
+          <span className={`text-xs ${pollError ? 'text-[var(--amber)]' : 'text-[var(--text-2)]'}`}>
+            {pollError ? 'Refresh failing — retrying' : `${runningTaskCount} active · auto-refreshing`}
+          </span>
         </div>
         <div className="flex flex-col">
           {tasks.length === 0 && (
             <div className="p-6 text-center text-[var(--text-2)]">
-              No schedule triggers configured. Create one via the Tasks panel.
+              No schedule triggers configured. Create one in the Jobs panel.
             </div>
           )}
           {tasks.map((task) => {

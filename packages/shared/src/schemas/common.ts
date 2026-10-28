@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CloudProvider } from '../types/modality.js';
 
 /**
  * Shared primitives for the API-boundary schemas.
@@ -30,17 +31,31 @@ export const runtimeTypeSchema = z.enum([
   'qwen3-tts',
 ]);
 
-export const cloudProviderSchema = z.enum([
-  'openai',
-  'anthropic',
-  'deepseek',
-  'stability-ai',
-  'elevenlabs',
-  'replicate',
-  'fal-ai',
-  'together-ai',
-  'openrouter',
-]);
+/**
+ * Every cloud provider id.
+ *
+ * A `Record<CloudProvider, true>` rather than the plain `z.enum([...])` this used to be: that
+ * list was a second, silently-drifting copy of the catalogue, and it had already fallen three
+ * behind — `opencode`, `opencode-go` and `cline` were rejected with a 400 before the route could
+ * see them. Typed as a record, a provider added to the union but not listed here is a compile
+ * error, and an id listed that is not in the union is one too.
+ */
+const CLOUD_PROVIDER_IDS = {
+  openai: true,
+  anthropic: true,
+  deepseek: true,
+  'stability-ai': true,
+  elevenlabs: true,
+  replicate: true,
+  'fal-ai': true,
+  'together-ai': true,
+  openrouter: true,
+  opencode: true,
+  'opencode-go': true,
+  cline: true,
+} satisfies Record<CloudProvider, true>;
+
+export const cloudProviderSchema = z.enum(Object.keys(CLOUD_PROVIDER_IDS) as [CloudProvider, ...CloudProvider[]]);
 
 /**
  * A provider id: a local runtime *or* a cloud provider.

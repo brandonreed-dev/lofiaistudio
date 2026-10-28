@@ -15,7 +15,9 @@ vi.mock('./agentChatTools', () => ({
 }));
 
 import { GroupChatOrchestrator } from './groupChatOrchestrator.js';
-import type { GroupChatAgentInfo, GroupChatMessage } from '@lofiaistudio/shared';
+import { defined, type GroupChatAgentInfo, type GroupChatMessage } from '@lofiaistudio/shared';
+import { loadEnabledAgentSkills, runAgentToolChat } from './agentChatTools.js';
+import { agentRunRepository } from './services/repositories/index.js';
 
 interface SentEvent {
   type: string;
@@ -381,5 +383,127 @@ describe('GroupChatOrchestrator (judge-jury)', () => {
     expect(final).toHaveLength(1); // just the user message — nothing was generated
     expect(adapter.chat).not.toHaveBeenCalled();
     expect(sent.filter((e) => e.type === 'group_finished')).toHaveLength(1);
+  });
+});
+
+/**
+ * Parity with Chat: a room is not tied to Ollama.
+ *
+ * Each turn names its own agent's model, so the room resolves it the same way a chat turn does.
+ * `allowTools` travels with the target because the agent tool loop needs Ollama's
+ * `chatCompleteRound` — a cloud or llama.cpp turn answers without its skills, and the run row
+ * says `toolsEnabled: false` rather than implying the tools ran.
+ */
+describe('GroupChatOrchestrator — per-turn runtime resolution', () => {
+  function fakeChat(content: (modelId: string) => string) {
+    return {
+      isConnected: () => true,
+      chat: vi.fn(async (modelId: string) => content(modelId)),
+    };
+  }
+
+  function agentFor(id: string, model: string): GroupChatAgentInfo {
+    return {
+      id,
+      name: id,
+      role: 'writer',
+      model,
+      avatar: id[0]?.toUpperCase() ?? 'A',
+      colorA: '#111',
+      colorB: '#222',
+      skillIds: [],
+      workflowIds: [],
+      capabilities: {},
+    } as never;
+  }
+
+  function orchestratorFor(
+    opts: {
+      fallback?: ReturnType<typeof fakeChat>;
+      resolveTarget: (
+        modelId: string,
+      ) => Promise<{ adapter: never; provider: string; allowTools: boolean } | { error: string }>;
+    },
+    agents: GroupChatAgentInfo[] = [agentFor('alpha', 'cloud-model')],
+  ) {
+    const sent: SentEvent[] = [];
+    const ws = { send: (raw: string) => sent.push(JSON.parse(raw)) } as never;
+    const orchestrator = new GroupChatOrchestrator({
+      ...defined('adapter', opts.fallback as never),
+      ws,
+      roomId: 'room-1',
+      messages: [{ id: 'u1', role: 'user', content: 'hello', timestamp: new Date() }],
+      agents,
+      agentOrder: agents.map((agent) => agent.id),
+      rounds: 1,
+      systemPrompt: '',
+      resolveTarget: opts.resolveTarget as never,
+    });
+    return { orchestrator, sent };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('runs the turn on the runtime the resolver names and records it', async () => {
+    const cloud = fakeChat((modelId) => `CLOUD ${modelId}`);
+    const { orchestrator } = orchestratorFor({
+      // No fallback: the resolver is the only source, which is how the socket layer wires it.
+      resolveTarget: async () => ({ adapter: cloud as never, provider: 'openai', allowTools: false }),
+    });
+
+    const final = await orchestrator.run();
+
+    expect(cloud.chat).toHaveBeenCalledWith(
+      'cloud-model',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(final.at(-1)?.content).toBe('CLOUD cloud-model');
+    const run = agentRunRepository.list().at(-1);
+    expect(run).toMatchObject({ agentId: 'alpha', runtime: 'openai', toolsEnabled: false, status: 'completed' });
+  });
+
+  it('does not run the tool loop on a runtime that cannot answer a tool round', async () => {
+    vi.mocked(loadEnabledAgentSkills).mockReturnValueOnce([{ id: 'sk-1', name: 'A skill' } as never]);
+    const llamacpp = fakeChat(() => 'PLAIN');
+    const { orchestrator } = orchestratorFor({
+      resolveTarget: async () => ({ adapter: llamacpp as never, provider: 'llama-cpp', allowTools: false }),
+    });
+
+    const final = await orchestrator.run();
+
+    expect(runAgentToolChat).not.toHaveBeenCalled();
+    expect(final.at(-1)?.content).toBe('PLAIN');
+    expect(agentRunRepository.list().at(-1)).toMatchObject({ runtime: 'llama-cpp', toolsEnabled: false });
+  });
+
+  it('falls back to the connected adapter when the model cannot be resolved', async () => {
+    const fallback = fakeChat(() => 'FALLBACK');
+    const { orchestrator } = orchestratorFor({
+      fallback,
+      resolveTarget: async () => ({ error: 'No connected text model found' }),
+    });
+
+    const final = await orchestrator.run();
+
+    expect(fallback.chat).toHaveBeenCalled();
+    expect(final.at(-1)?.content).toBe('FALLBACK');
+  });
+
+  it('reports an unresolvable model on the turn when there is nothing to fall back to', async () => {
+    const { orchestrator, sent } = orchestratorFor({
+      resolveTarget: async () => ({ error: 'No connected text model found' }),
+    });
+
+    const final = await orchestrator.run();
+
+    // The room keeps its shape: a turn that could not run is a failed turn, not a crash.
+    expect(final.at(-1)?.content).toContain('[Error: No connected text model found]');
+    expect(agentRunRepository.list().at(-1)).toMatchObject({ status: 'failed' });
+    expect(sent.filter((event) => event.type === 'group_finished')).toHaveLength(1);
   });
 });

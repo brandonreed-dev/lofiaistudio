@@ -20,8 +20,9 @@ import type {
   WritingStyle,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
-import { defined, parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
+import { defined, needsReply, parseEmailThread as parseThreadBody } from '@lofiaistudio/shared';
 import { emailTagRepository, inboxMessageRepository } from '../repositories/index.js';
+import { emitJobEvent } from '../jobs/jobEvents.js';
 import { measureUsage } from '../usage/usageRecorder.js';
 
 // -- Model selection --
@@ -269,6 +270,22 @@ export class EmailAIService {
         aiUrgency: parsed.urgency,
         spamScore: parsed.spamScore,
       });
+      // One event per message that wants an answer. This method is the only writer of a
+      // classification, so the event costs no extra model call, and the rule is the Inbox's own
+      // (shared) — a job can never fire for mail the Priority tab would not show.
+      if (needsReply({ ...defined('urgency', parsed.urgency), tags: parsed.tags ?? [] })) {
+        void emitJobEvent({
+          type: 'email.needs_reply',
+          payload: {
+            messageId: message.id,
+            accountId: message.accountId,
+            subject: message.subject,
+            from: message.from,
+            urgency: parsed.urgency,
+            tags: parsed.tags ?? [],
+          },
+        });
+      }
       return parsed;
     } catch {
       return { spam: false, spamScore: 0, urgency: 'low', tags: [] };

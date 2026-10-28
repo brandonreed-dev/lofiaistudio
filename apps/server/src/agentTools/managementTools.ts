@@ -354,9 +354,11 @@ export function buildManagementTools(agent: Agent): {
         'configSchema',
       ];
       for (const key of updatableKeys) {
-        if (key in args) {
-          (updates as any)[key] = args[key];
-        }
+        if (!(key in args)) continue;
+        // `Object.assign` with a computed key keeps this type-safe: the key set is the
+        // allow-list above and `updates` is a `Partial<Skill>`, so no cast is needed — the
+        // `as any` this replaces was the only reason `runs7d` could have been written.
+        Object.assign(updates, { [key]: args[key] });
       }
       skillRepository.update(skill.id, updates);
       return { success: true, skill: { id: skill.id, name: updates.name ?? skill.name } };

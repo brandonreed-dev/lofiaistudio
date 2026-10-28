@@ -1,7 +1,8 @@
 import { WebSocket } from 'ws';
-import { OllamaAdapter } from '../adapters/ollama.js';
 import { GroupChatOrchestrator } from '../groupChatOrchestrator.js';
-import type { GroupChatServerRequest } from '@lofiaistudio/shared';
+import type { ChatCapableAdapter } from '../adapters/base.js';
+import type { GroupChatTargetResolver } from '../groupChatOrchestrator.js';
+import type { GroupChatServerRequest, RuntimeType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { createLogger } from '../services/logger.js';
 
@@ -10,8 +11,19 @@ const log = createLogger('group-chat');
 export async function handleGroupChatMessage(
   ws: WebSocket,
   payload: GroupChatServerRequest['payload'],
-  adapter: OllamaAdapter,
-  options: { signal?: AbortSignal } = {},
+  /**
+   * The fallback adapter for a room whose models the resolver cannot name. Optional: a caller
+   * that resolves every turn (the socket layer does) can pass `undefined` and let the room
+   * report an unresolvable model on the turn that named it.
+   */
+  adapter: ChatCapableAdapter | undefined,
+  options: {
+    signal?: AbortSignal;
+    /** Runtime id recorded for the fallback adapter. */
+    runtime?: RuntimeType;
+    /** Resolves the adapter for one agent's model, once per turn. */
+    resolveTarget?: GroupChatTargetResolver;
+  } = {},
 ) {
   const resolvedAgents = payload.agents;
   const agentOrder = payload.agentOrder.length > 0 ? payload.agentOrder : payload.agents.map((a) => a.id);
@@ -26,7 +38,9 @@ export async function handleGroupChatMessage(
   );
 
   const orchestrator = new GroupChatOrchestrator({
-    adapter,
+    ...defined('adapter', adapter),
+    ...defined('runtime', options.runtime),
+    ...defined('resolveTarget', options.resolveTarget),
     ws,
     roomId: payload.roomId,
     messages: payload.messages,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useCollection, useWorkflowRuns, runWorkflow, createEntity, updateEntity } from '@/lib/queries/collections';
+import { useCollection, useWorkflowRuns, runWorkflow, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useWorkflowsStore, type PendingWorkflowImport } from '@/stores/workflowsStore';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
@@ -7,12 +7,12 @@ import { ReactFlowProvider } from '@xyflow/react';
 import type { Node, Edge } from '@xyflow/react';
 import { triggerDownload } from '@/components/ui/dialog';
 import { importOutcomeMessage, importWorkflowJson } from '@/lib/services/workflowImport';
-import { createFluxImageWorkflow, flowToWorkflow, workflowCategory } from './workflowHelpers';
+import { flowToWorkflow, workflowCategory } from './workflowHelpers';
 import { lastRunByWorkflow } from './workflowEditorHelpers';
 import { RunListWithPolling } from './WorkflowRunsView';
 import { TriggersView } from './TriggersView';
 import { VersionsView } from './VersionsView';
-import { MarketplaceWorkflowsList, WorkflowCategoriesView } from './WorkflowListsView';
+import { WorkflowCategoriesView } from './WorkflowListsView';
 import { WorkflowHeader } from './parts/WorkflowHeader';
 import { WorkflowCardsView } from './parts/WorkflowCardsView';
 import { WorkflowEditorTab } from './parts/editor/WorkflowEditorTab';
@@ -32,7 +32,6 @@ export function WorkflowsPanel() {
   const tab = useWorkflowsStore((state) => state.tab);
   const setTab = useWorkflowsStore((state) => state.setTab);
   const selectedWorkflowId = useWorkflowsStore((state) => state.selectedWorkflowId);
-  const setSelectedWorkflowId = useWorkflowsStore((state) => state.setSelectedWorkflowId);
   const openWorkflow = useWorkflowsStore((state) => state.openWorkflow);
   const categoryFilter = useWorkflowsStore((state) => state.categoryFilter);
   const setCategoryFilter = useWorkflowsStore((state) => state.setCategoryFilter);
@@ -62,18 +61,6 @@ export function WorkflowsPanel() {
     }
     return counts;
   }, [workflows]);
-  const marketplaceWorkflows = useMemo(
-    () => [
-      {
-        id: 'mkt-flux-image-creation',
-        name: 'Flux Image Creation',
-        category: 'Image',
-        description: 'Native image generation workflow with editable Flux-style prompt and dimensions.',
-        nodeCount: 3,
-      },
-    ],
-    [],
-  );
 
   /** Export a workflow as JSON. */
   const exportWorkflow = (workflow: WorkflowType) => triggerDownload(`${workflow.name}.json`, workflow);
@@ -133,21 +120,6 @@ export function WorkflowsPanel() {
     void importText(pendingImport.text, pendingImport.name).finally(consumeImport);
   }, [pendingImport, importText, consumeImport]);
 
-  const installMarketplaceWorkflow = useCallback(
-    async (id: string) => {
-      if (id !== 'mkt-flux-image-creation') return;
-      try {
-        const created = await createEntity('workflows', createFluxImageWorkflow());
-        setSelectedWorkflowId(created.id);
-        setTab('editor');
-        pushToast('Installed workflow: Flux Image Creation');
-      } catch {
-        pushToast('Failed to install Flux Image Creation');
-      }
-    },
-    [pushToast, setSelectedWorkflowId, setTab],
-  );
-
   return (
     <div className="mx-auto px-7 pb-12 pt-6">
       <WorkflowHeader
@@ -197,10 +169,6 @@ export function WorkflowsPanel() {
           onExport={exportWorkflow}
           onImport={() => fileRef.current?.click()}
         />
-      )}
-
-      {tab === 'marketplace' && (
-        <MarketplaceWorkflowsList workflows={marketplaceWorkflows} onInstall={installMarketplaceWorkflow} />
       )}
 
       {tab === 'categories' && (

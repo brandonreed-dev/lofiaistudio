@@ -4,6 +4,14 @@ import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InboxMessage } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
+import { emitJobEvent } from '../jobs/jobEvents.js';
+
+/**
+ * The job-event seam is mocked so the classification tests can assert what it announces without
+ * standing up a dispatcher. `emitJobEvent` is designed to be a no-op before boot, so a real one
+ * would silently accept anything and prove nothing.
+ */
+vi.mock('../jobs/jobEvents.js', () => ({ emitJobEvent: vi.fn(async () => []) }));
 
 /**
  * Tests for the Inbox AI service.
@@ -37,6 +45,7 @@ beforeEach(() => {
   repos.inboxMessageRepository.replace([]);
   repos.emailTagRepository.replace([]);
   repos.usageEventRepository.replace([]);
+  vi.mocked(emitJobEvent).mockClear();
 });
 
 /** A text adapter whose `complete` answers `reply`. */
@@ -290,6 +299,65 @@ describe('classifyMessage', () => {
       urgency: 'low',
       tags: [],
     });
+  });
+
+  it('announces a message that wants an answer', async () => {
+    seedMessage();
+    const complete = adapter('{"spam":false,"spamScore":2,"urgency":"high","tags":["action"]}');
+
+    await serviceWith(complete).classifyMessage(message());
+
+    // The event carries what a downstream job needs to act on: which message, which mailbox, and
+    // the classification that made it worth announcing.
+    expect(emitJobEvent).toHaveBeenCalledWith({
+      type: 'email.needs_reply',
+      payload: {
+        messageId: 'msg-1',
+        accountId: 'acc-1',
+        subject: 'Lunch?',
+        from: 'someone@test',
+        urgency: 'high',
+        tags: ['action'],
+      },
+    });
+  });
+
+  it('announces a high-urgency reply that named no tags, with an empty list', async () => {
+    seedMessage();
+
+    // Urgency alone is enough, and the payload must not carry `undefined` for a field the job reads.
+    await serviceWith(adapter('{"spam":false,"spamScore":1,"urgency":"high"}')).classifyMessage(message());
+
+    expect(emitJobEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'email.needs_reply',
+        payload: expect.objectContaining({ urgency: 'high', tags: [] }),
+      }),
+    );
+  });
+
+  it('survives a reply with no tags, and announces nothing', async () => {
+    seedMessage();
+
+    // A model reply is untrusted JSON: `tags` missing must mean "no tags", not a crash on the way
+    // to deciding whether to announce the message.
+    expect(
+      await serviceWith(adapter('{"spam":false,"spamScore":0,"urgency":"low"}')).classifyMessage(message()),
+    ).toMatchObject({ urgency: 'low' });
+    expect(emitJobEvent).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet for a bill, and for an unremarkable message', async () => {
+    seedMessage();
+
+    // A receipt is "handle me", not "answer me" — the same precedence the Priority tab uses.
+    await serviceWith(adapter('{"spam":false,"spamScore":2,"urgency":"low","tags":["receipt"]}')).classifyMessage(
+      message(),
+    );
+    expect(emitJobEvent).not.toHaveBeenCalled();
+
+    await serviceWith(adapter('{"spam":false,"spamScore":0,"urgency":"low","tags":[]}')).classifyMessage(message());
+    expect(emitJobEvent).not.toHaveBeenCalled();
   });
 });
 

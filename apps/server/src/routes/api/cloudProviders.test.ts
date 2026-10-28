@@ -315,3 +315,44 @@ describe('POST /api/cloud-providers/:id/validate', () => {
     }
   });
 });
+
+describe('cloud provider enable switch', () => {
+  it('stores enabled:false and keeps the key', async () => {
+    await putProvider('cline', { apiKey: RAW_KEY }).expect(200);
+    await putProvider('cline', { enabled: false }).expect(200);
+
+    const record = stored('cline');
+    expect(record?.enabled).toBe(false);
+    // Switching off is not forgetting: the key is still there, decrypted on demand.
+    expect(record?.apiKey).toBeTruthy();
+  });
+
+  it('drops a disabled provider from the adapter registry, and restores it when switched on', async () => {
+    const { getCloudAdapterRegistry, refreshCloudAdapterRegistry } =
+      await import('../../services/cloudProviderRegistry.js');
+
+    await putProvider('cline', { apiKey: RAW_KEY, enabled: true }).expect(200);
+    refreshCloudAdapterRegistry();
+    expect(getCloudAdapterRegistry().get('cline')).toBeDefined();
+
+    await putProvider('cline', { enabled: false }).expect(200);
+    expect(getCloudAdapterRegistry().get('cline')).toBeUndefined();
+
+    await putProvider('cline', { enabled: true }).expect(200);
+    expect(getCloudAdapterRegistry().get('cline')).toBeDefined();
+  });
+
+  it('refuses a non-boolean flag rather than storing a truthy string', async () => {
+    const res = await putProvider('openai', { enabled: 'false' }).expect(400);
+
+    expect(res.body.error).toBe('enabled must be a boolean');
+    // Nothing was written.
+    expect(stored('openai')?.enabled).toBeUndefined();
+  });
+
+  it('can create a row that is already switched off', async () => {
+    await putProvider('opencode-go', { apiKey: RAW_KEY, enabled: false }).expect(200);
+
+    expect(stored('opencode-go')?.enabled).toBe(false);
+  });
+});

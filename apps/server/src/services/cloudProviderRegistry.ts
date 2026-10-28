@@ -20,6 +20,7 @@ export function refreshCloudAdapterRegistry(): CloudAdapterRegistry {
 
   const apiKeys: Record<string, string> = {};
   const baseUrls: Record<string, string | undefined> = {};
+  const enabled: Record<string, boolean | undefined> = {};
 
   for (const provider of cloudProviderRepository.list()) {
     if (provider.apiKey) {
@@ -35,9 +36,13 @@ export function refreshCloudAdapterRegistry(): CloudAdapterRegistry {
     if (provider.baseUrl) {
       baseUrls[provider.id] = provider.baseUrl;
     }
+    // Absent means on: a row written before the switch existed keeps working.
+    if (provider.enabled === false) {
+      enabled[provider.id] = false;
+    }
   }
 
-  target.replaceAll(createCloudAdapters(apiKeys, baseUrls));
+  target.replaceAll(createCloudAdapters(apiKeys, baseUrls, enabled));
   return target;
 }
 

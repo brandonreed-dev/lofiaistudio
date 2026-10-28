@@ -57,7 +57,10 @@ function event(overrides: Partial<RuntimeEvent> = {}): RuntimeEvent {
     id: 'e1',
     service: 'ollama',
     type: 'started',
-    at: '2026-10-23T10:00:00.000Z',
+    // Relative to the run, not a fixed date. `incidentsInWindow` looks back 48 hours, so a
+    // hard-coded timestamp silently becomes an "old event" once the suite runs more than two
+    // days after it was written — which is exactly how the KPI test above started failing.
+    at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     source: 'supervisor',
     ...overrides,
   };

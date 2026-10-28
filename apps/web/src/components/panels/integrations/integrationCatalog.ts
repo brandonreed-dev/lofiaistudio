@@ -42,7 +42,7 @@ export const KIND_META: Record<IntegrationKind, IntegrationKindMeta> = {
 };
 
 /**
- * Brand colours for the nine cloud providers the Studio ships a catalogue for.
+ * Brand colours for every cloud provider the Studio ships a catalogue for.
  *
  * Deliberately this panel's own table rather than a shared one: `CLOUD_PROVIDERS`
  * carries identity and modalities (server code reads it), and colour is a display
@@ -58,6 +58,9 @@ export const CLOUD_PROVIDER_COLOURS: Record<CloudProvider, string> = {
   'fal-ai': '#ec4899',
   'together-ai': '#2563eb',
   openrouter: '#6366f1',
+  opencode: '#0ea5e9',
+  'opencode-go': '#0284c7',
+  cline: '#9d4edd',
 };
 
 /** Status → label and tone, shared by the grid card, the list row and the menu. */
@@ -85,7 +88,9 @@ export const STATUS_META: Record<IntegrationStatus, { label: string; tone: 'ok' 
  * write nothing.
  */
 export const KIND_CAPABILITIES: Record<IntegrationKind, IntegrationCapabilities> = {
-  cloud: { primary: 'validate', editable: true, tabs: ['credentials'], remove: true, toggle: false },
+  // Cloud has a stored on/off flag now (`CloudProviderConfig.enabled`), so the base capability
+  // says a switch exists; `cloudRows` narrows it to "only once a key is stored".
+  cloud: { primary: 'validate', editable: true, tabs: ['credentials'], remove: true, toggle: true },
   runtime: { primary: 'reconnect', editable: false, tabs: ['credentials'], remove: false, toggle: false },
   account: { primary: 'sync', editable: true, tabs: ['credentials', 'sync'], remove: false, toggle: false },
   calendar: { primary: 'sync', editable: false, tabs: ['credentials'], remove: false, toggle: false },

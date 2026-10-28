@@ -423,7 +423,12 @@ export class EmailSyncService {
     this.stopPeriodicSync(accountId);
     const intervalMs = (account.syncIntervalMinutes || 5) * 60 * 1000;
     const timer = setInterval(() => {
-      this.syncAccount(accountId).catch(() => {});
+      // A failed tick must not kill the interval, and it must not disappear either: the
+      // account's own row carries the error to the panel, and this line is what an operator
+      // reading the log will find.
+      this.syncAccount(accountId).catch((error) => {
+        log.warn(`scheduled sync failed for ${accountId}: ${error instanceof Error ? error.message : String(error)}`);
+      });
     }, intervalMs);
     // The poll is a fallback, not a reason to keep the process alive.
     timer.unref?.();

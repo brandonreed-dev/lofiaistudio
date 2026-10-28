@@ -8,7 +8,7 @@ import type {
   WorkflowResult,
   WorkflowRun,
 } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, isCloudProvider } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -21,6 +21,7 @@ import { estimateWorkflowCost } from '../../costEstimates.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
 import { measureSkillRun, recordSkillRun } from '../../services/skills/skillRunRecorder.js';
 import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
+import { createLogger } from '../../services/logger.js';
 import type { EmitJobEvent } from '../../services/jobs/jobEvents.js';
 import {
   appSettingsRepository,
@@ -29,6 +30,8 @@ import {
   workflowResultRepository,
   workflowRunRepository,
 } from '../../services/repositories/index.js';
+
+const log = createLogger('workflow-runner');
 
 type WorkflowRunnerHelpers = {
   now: () => string;
@@ -170,10 +173,10 @@ export function createWorkflowServices(
         const runInput = { ...input, ...ctx };
 
         if (node.type === 'model.text') {
-          const cloudProvider = node.config.cloudProvider as string | undefined;
-          const cloudModel = node.config.cloudModel as string | undefined;
+          const cloudProvider = isCloudProvider(node.config.cloudProvider) ? node.config.cloudProvider : undefined;
+          const cloudModel = typeof node.config.cloudModel === 'string' ? node.config.cloudModel : undefined;
           if (cloudProvider && cloudModel) {
-            const cloudAdapter = cloudAdapterRegistry.get(cloudProvider as any);
+            const cloudAdapter = cloudAdapterRegistry.get(cloudProvider);
             if (cloudAdapter) {
               const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
               try {
@@ -248,10 +251,10 @@ export function createWorkflowServices(
             output[node.id] = { text };
           }
         } else if (node.type === 'model.image') {
-          const cloudProvider = node.config.cloudProvider as string | undefined;
-          const cloudModel = node.config.cloudModel as string | undefined;
+          const cloudProvider = isCloudProvider(node.config.cloudProvider) ? node.config.cloudProvider : undefined;
+          const cloudModel = typeof node.config.cloudModel === 'string' ? node.config.cloudModel : undefined;
           if (cloudProvider && cloudModel) {
-            const cloudAdapter = cloudAdapterRegistry.get(cloudProvider as any);
+            const cloudAdapter = cloudAdapterRegistry.get(cloudProvider);
             if (cloudAdapter && cloudAdapter.textToImage) {
               const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
               try {
@@ -411,11 +414,22 @@ export function createWorkflowServices(
           } else if (skill.executionType === 'workflow' && skill.workflowId) {
             const wf = workflowRepository.list().find((w) => w.id === skill.workflowId);
             if (wf) {
-              // Fire and forget: the nested run records itself in `workflowRuns` and its
-              // duration is its own. This node's skill run therefore records *that it fired*
-              // and no duration — the same rule the panel's Test run and the agent tool call
-              // follow, so one skill's average is never a mix of two different clocks.
-              runWorkflow(wf, 'task', { ...(node.config.input ?? {}), ...(runInput ?? {}) }).catch(() => {});
+              // Fire and forget: the nested run records itself in `workflowRuns` and its duration
+              // is its own. This node's skill run therefore records *that it fired* and no
+              // duration — the same rule the panel's Test run and the agent tool call follow, so
+              // one skill's average is never a mix of two different clocks.
+              //
+              // This arm is a last-resort guard: `runWorkflow` records a failed run and resolves
+              // rather than rejecting, so a nested failure is visible in `workflowRuns` either
+              // way. It is named here (and in `vitest.config.ts`) rather than left as a silent
+              // swallow, because a rejection escaping it would otherwise be unhandled.
+              runWorkflow(wf, 'task', { ...(node.config.input ?? {}), ...(runInput ?? {}) }).catch((error) => {
+                log.warn(
+                  `skill '${skill.name}' background workflow run failed: ${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
+              });
               recordSkillRun({ ...runOrigin, status: 'completed' });
               output[node.id] = { triggered: skill.workflowId, note: 'Workflow triggered in background' };
             } else {
@@ -522,12 +536,12 @@ export function createWorkflowServices(
       let costProvider = '';
       let costCurrency = '';
       for (const node of workflow.nodes) {
-        const provider = node.config.cloudProvider as string | undefined;
-        const cloudModel = node.config.cloudModel as string | undefined;
+        const provider = typeof node.config.cloudProvider === 'string' ? node.config.cloudProvider : undefined;
+        const cloudModel = typeof node.config.cloudModel === 'string' ? node.config.cloudModel : undefined;
         if (provider && cloudModel) {
           const nodeOutput = output[node.id];
           const estimate = estimateWorkflowCost(
-            provider as any,
+            provider,
             cloudModel,
             node.type,
             nodeOutput && typeof nodeOutput === 'object' ? (nodeOutput as Record<string, unknown>) : undefined,

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
-import type { WorkflowTab } from '@/components/panels/workflows/types';
+import { isWorkflowTab, type WorkflowTab } from '@/components/panels/workflows/types';
 import { STORAGE_KEYS } from './shared';
 
 /**
@@ -59,8 +59,13 @@ const PERSISTED_DEFAULTS: PersistedView = { tab: 'editor', selectedWorkflowId: n
 function readPersistedView(): PersistedView {
   const stored = readJsonStorage<Partial<PersistedView>>(STORAGE_KEYS.workflows.view, {});
   return {
-    tab: stored.tab ?? PERSISTED_DEFAULTS.tab,
-    selectedWorkflowId: stored.selectedWorkflowId ?? null,
+    // A stored tab is re-validated rather than trusted: a value written by an older
+    // build (the retired `marketplace` tab) or a hand-edited store would otherwise land
+    // the panel on a tab that renders nothing at all.
+    tab: isWorkflowTab(stored.tab) ? stored.tab : PERSISTED_DEFAULTS.tab,
+    // Same rule for the selection: an id is a string or it is absent, so a hand-edited
+    // store cannot hand the editor a non-string to look up.
+    selectedWorkflowId: typeof stored.selectedWorkflowId === 'string' ? stored.selectedWorkflowId : null,
   };
 }
 

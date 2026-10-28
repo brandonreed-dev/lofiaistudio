@@ -124,9 +124,18 @@ describe('WorkflowsPanel', () => {
     renderPanel();
 
     expect(screen.getByRole('heading', { name: 'Workflows' })).toBeTruthy();
-    for (const label of ['Editor', 'All workflows', 'Marketplace', 'Categories', 'Runs', 'Triggers', 'Versions']) {
+    for (const label of ['Editor', 'All workflows', 'Categories', 'Runs', 'Triggers', 'Versions']) {
       expect(screen.getByRole('button', { name: new RegExp(label) })).toBeTruthy();
     }
+  });
+
+  it('offers no Marketplace tab, because there is no registry behind one', () => {
+    renderPanel();
+
+    // The tab this replaced listed a single hard-coded workflow as "1 available" and
+    // installed it client-side. A marketplace without a registry is the fixture-as-feature
+    // shape the Skills panel already removed (roadmap: community features).
+    expect(screen.queryByRole('button', { name: /Marketplace/i })).toBeNull();
   });
 
   it('shows live counts rather than the mock’s placeholder numbers', async () => {

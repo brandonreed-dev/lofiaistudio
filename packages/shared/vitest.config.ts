@@ -27,14 +27,27 @@ export default defineConfig({
       thresholds: {
         'src/converters.ts': { statements: 97, branches: 85, functions: 100, lines: 100 },
         'src/schemas/**': { statements: 100, branches: 75, functions: 100, lines: 100 },
-        // The measured figure. It was pinned at 79/60/73/82 before `converters.ts`,
-        // `skillHttp.ts`, `defined.ts` and `seed.ts` were covered; the real number is
-        // 84.67 / 68.7 / 81.64 / 87.63, with `types/**` (type-only) still in the
-        // denominator by the rule `refactor/08` records.
-        statements: 84,
-        branches: 68,
-        functions: 81,
-        lines: 87,
+        // Phase 2 (v0.2.0): the five modules that were below 80 % were mostly **moved**
+        // modules whose tests stayed behind — `modelMetadata` (0 %) and `workflowFormat`
+        // (7.1 %) had left their panels, and `responseConverters` (39.5 %), `emailThreadParser`
+        // (66.1 %) and `authPolicy` (78.6 %) had only their happy paths. Each is pinned on its
+        // own now, so a regression cannot hide inside a better-covered neighbour.
+        'src/modelMetadata.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/authPolicy.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/workflowFormat.ts': { statements: 100, branches: 95, functions: 100, lines: 100 },
+        'src/responseConverters.ts': { statements: 100, branches: 83, functions: 100, lines: 100 },
+        // Branches are 68 by construction: `extractOutlookMeta`'s from-only and sent-only arms
+        // are unreachable (its only caller matches a pattern requiring both headers), and the
+        // attribution `meta` it computes is discarded by the turns. Both are named in
+        // `emailThreadParser.test.ts` rather than excluded.
+        'src/emailThreadParser.ts': { statements: 93, branches: 68, functions: 88, lines: 96 },
+        // Measured figure, up from 84 / 68 / 81 / 87 before Phase 2. `types.ts` and
+        // `src/types/**` are type-only and stay in the denominator by the rule in
+        // `docs/refactor/09-test-coverage-plan.md`.
+        statements: 97,
+        branches: 86,
+        functions: 98,
+        lines: 98,
       },
     },
   },

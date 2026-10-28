@@ -9,10 +9,13 @@ import type { IntegrationRow, IntegrationSourceRecord } from '../../types';
  * What "Connect integration" opens.
  *
  * Two of the six kinds can be created from here — a cloud provider (pick one of the
- * nine the Studio ships, then paste a key) and a third-party integration — and the
+ * twelve in the catalogue, then paste a key) and a third-party integration — and the
  * other four route to the surface that owns their sign-in, because duplicating an
  * OAuth device-code flow or a Telegram token dialog would be a second implementation
  * of each. The picker says so instead of offering a form that would not work.
+ *
+ * A catalogue provider with `implemented: false` is named here rather than offered: a key
+ * field for a provider that has no adapter can only produce a 404 at generation time.
  */
 export function IntegrationSourcePicker({
   rows,
@@ -23,6 +26,9 @@ export function IntegrationSourcePicker({
 }) {
   const navigate = useNavigate();
   const configured = new Set(rows.filter((row) => row.kind === 'cloud').map((row) => row.sourceId));
+  const cloudProviders = Object.values(CLOUD_PROVIDERS);
+  const connectable = cloudProviders.filter((provider) => provider.implemented);
+  const unavailable = cloudProviders.filter((provider) => !provider.implemented);
 
   return (
     <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
@@ -37,7 +43,7 @@ export function IntegrationSourcePicker({
           Cloud AI providers
         </h4>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2">
-          {Object.values(CLOUD_PROVIDERS).map((provider) => (
+          {connectable.map((provider) => (
             <button
               key={provider.id}
               type="button"
@@ -63,6 +69,12 @@ export function IntegrationSourcePicker({
             </button>
           ))}
         </div>
+        {unavailable.length > 0 && (
+          <p className="mt-2 text-[11.5px] text-[var(--text-2)]">
+            No adapter yet: {unavailable.map((provider) => provider.name).join(', ')}. A key for{' '}
+            {unavailable.length === 1 ? 'this provider' : 'these providers'} would have nothing to run.
+          </p>
+        )}
       </div>
 
       <div className="mb-5">

@@ -13,7 +13,15 @@ import { createLogger } from '../services/logger.js';
 const log = createLogger('agent-tools');
 
 export interface AgentToolChatOptions {
-  adapter: OllamaAdapter;
+  /**
+   * The Ollama adapter's tool-calling round.
+   *
+   * Narrowed from the whole `OllamaAdapter` because this loop calls exactly one method on it
+   * (`chatCompleteRound`) — and the group-chat orchestrator, which now accepts any
+   * chat-capable runtime, needs a type it can honestly say a non-Ollama adapter *does not*
+   * satisfy. The socket layer decides `allowTools`; this type is what that decision means.
+   */
+  adapter: Pick<OllamaAdapter, 'chatCompleteRound'>;
   modelId: string;
   baseMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   params: TextGenerationParams;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_PASSWORD_LENGTH, passwordMixProblem, passwordProblem } from './authPolicy.js';
+import { MIN_PASSWORD_LENGTH, emailProblem, passwordMixProblem, passwordProblem } from './authPolicy.js';
 import { DEFAULT_SECURITY_POLICY } from './securityPolicy.js';
 import type { SecurityPolicy } from './types/security.js';
 
@@ -34,6 +34,31 @@ describe('passwordProblem', () => {
     // refuses it.
     expect(passwordProblem('password1234', STRICT)).toBe('Password must include a letter, a number and a symbol');
     expect(passwordProblem('Password123!', STRICT)).toBeUndefined();
+  });
+});
+
+describe('emailProblem', () => {
+  it('requires a non-empty string', () => {
+    expect(emailProblem(undefined)).toBe('A valid email address is required');
+    expect(emailProblem(42)).toBe('A valid email address is required');
+    expect(emailProblem('')).toBe('A valid email address is required');
+    expect(emailProblem('   ')).toBe('A valid email address is required');
+  });
+
+  it('accepts an address with a local part, a domain and a dot', () => {
+    expect(emailProblem('brandon@example.com')).toBeUndefined();
+    // The form trims before validating, so a pasted address with padding is accepted.
+    expect(emailProblem('  brandon@example.com  ')).toBeUndefined();
+    expect(emailProblem('first.last+tag@mail.example.co.uk')).toBeUndefined();
+  });
+
+  it('refuses a shape the sign-in form could never use', () => {
+    expect(emailProblem('brandon')).toMatch(/valid email/);
+    expect(emailProblem('brandon@example')).toMatch(/valid email/);
+    expect(emailProblem('@example.com')).toMatch(/valid email/);
+    expect(emailProblem('brandon@.com')).toMatch(/valid email/);
+    expect(emailProblem('brand on@example.com')).toMatch(/valid email/);
+    expect(emailProblem('two@at@example.com')).toMatch(/valid email/);
   });
 });
 

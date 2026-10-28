@@ -109,6 +109,15 @@ should fail — or mark a completed run failed — because the Jobs panel could 
 | `output.created` | `outputs.ts`, once per generation | `kind`, `files`, `count` |
 | `task.assigned` | `createCrudRoutes`' write hook, from the Board's routes | `taskId`, `taskName`, `assigneeId`, `agentName`, `status`, `priority`, `previousAssigneeId?` |
 | `calendar.event.starting` | `calendarWatchdog`, ten minutes before the start | `eventId`, `name`, `date`, `startMinutes`, `endMinutes`, `calendarId`, `minutesUntilStart` |
+| `email.needs_reply` | `EmailAIService.classifyMessage` — the only writer of a classification | `messageId`, `accountId`, `subject`, `from`, `urgency`, `tags` |
+
+**`email.needs_reply` costs no extra model call.** It fires *when the classification is stored*,
+not from a watcher: the Inbox classifies on demand (the panel's Classify action) and, when it does,
+the result that was going to be cached anyway is asked the shared question
+(`needsReply` in `packages/shared/src/inboxRules.ts`). That is the same rule the Priority tab uses,
+so a job can never fire for mail the panel would not show there — and nothing classifies a mailbox
+in the background unless the user asks it to. If no classification ever happens, no event fires;
+the alternative (classify every synced message) would spend the user's compute unasked.
 
 The webhook payload deliberately omits the **token**: it is the caller's credential, and a payload is
 stored as the run's `input` and rendered in the panel.
@@ -305,7 +314,7 @@ worse than a button that will not switch off.
 | Header | Title, subtitle, **New job**, and the four-tab strip with real per-tab counts |
 | KPI row | The six measured figures, each with a sparkline and a delta where one exists |
 | Scheduled | The upcoming-runs timeline, the job cards, and the heatmap + reliability rail |
-| Event-driven | The jobs waiting on an event (none can exist yet — see below) |
+| Event-driven | The jobs waiting on an event (every event in the catalogue now has a source) |
 | Manual | The on-demand jobs, same cards, no switch |
 | History | Status chips with counts, search, a job filter, day groups, 30-row paging |
 | Run drawer | The run's own metadata, its node output, Retry / Copy run ID / Open in … |
@@ -342,14 +351,6 @@ list its run appeared in.
 
 ## Not implemented (deliberate)
 
-- **`email.needs_reply` has no source, and needs a decision rather than a watcher.** Nothing tags an
-  incoming message today: the classification is `EmailAIService.classifyMessage`, which is a **model
-  call per email**, and it is run on demand from the Inbox panel. A watcher that classified every
-  synced message would spend the user's compute in the background without being asked, which is a
-  product decision and not one to smuggle into an event flag. The rule the panel displays
-  (`smartViewForMessage` in `apps/web/src/components/panels/inbox/inboxHelpers.ts` — high urgency, or an
-  `action` tag) should move to `packages/shared` *first*, so the picker, the panel and the eventual
-  source cannot disagree; the flag flips in the same change as the source, as every other one did.
 - **Skill targets.** `TaskSchedule` has no `skillId`, and the run route runs a workflow or an agent.
   The kind picker offers two, not the mock's three.
 - **Tags, project, retries, timeout, notify, catch-up and overlap.** No such fields. Each would be a

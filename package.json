@@ -1,6 +1,6 @@
 {
   "name": "lofiaistudio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A unified dashboard for local AI model execution across text, image, video, and audio modalities",
   "homepage": "https://lofiaistudio.com",
@@ -60,11 +60,8 @@
     ]
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.13.0"
   },
   "author": "Brandon Reed",
-  "license": "MIT",
-  "dependencies": {
-    "@google/model-viewer": "^4.3.1"
-  }
+  "license": "MIT"
 }

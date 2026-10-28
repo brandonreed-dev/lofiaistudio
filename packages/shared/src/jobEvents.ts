@@ -43,6 +43,10 @@ export interface JobEventDef {
  * The first seven are the shapes the design mock listed, plus the two companions that
  * come from the same hook as the failures (`workflow.run.completed`, `runtime.online`) —
  * "when this finishes, do that" is the same emit site as "when this fails".
+ *
+ * `email.needs_reply` is emitted by `EmailAIService.classifyMessage`, which is the only writer
+ * of a classification: the event costs no extra model call, and it asks the same shared rule
+ * (`inboxRules.ts`) the Inbox's Priority tab does.
  */
 export const JOB_EVENTS: readonly JobEventDef[] = [
   { id: 'workflow.run.failed', label: 'A workflow run fails', implemented: true },
@@ -54,7 +58,7 @@ export const JOB_EVENTS: readonly JobEventDef[] = [
   { id: 'output.created', label: 'A generation produces an output', implemented: true },
   { id: 'task.assigned', label: 'A Board task is assigned to an agent', implemented: true },
   { id: 'calendar.event.starting', label: 'A calendar event starts in 10 minutes', implemented: true },
-  { id: 'email.needs_reply', label: 'A new email needs a reply', implemented: false },
+  { id: 'email.needs_reply', label: 'A new email needs a reply', implemented: true },
 ];
 
 /** Every event id, for validation. */

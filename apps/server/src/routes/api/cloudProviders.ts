@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import type { CloudProviderConfig, Modality } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, type Patch } from '@lofiaistudio/shared';
 import { listCloudModels } from '../../services/cloudModelCatalog.js';
 import { getCloudAdapterRegistry, refreshCloudAdapterRegistry } from '../../services/cloudProviderRegistry.js';
 import { decrypt, encrypt } from '../../services/cloudKeys.js';
@@ -38,15 +38,26 @@ export function createCloudProvidersRouter(): Router {
   // PUT /api/cloud-providers/:id - Save/update a provider config (with API key)
   router.put('/:id', (req: Request, res: Response) => {
     const id = req.params.id!;
-    const { apiKey, baseUrl } = req.body as { apiKey?: string; baseUrl?: string };
+    const { apiKey, baseUrl, enabled } = req.body as {
+      apiKey?: string;
+      baseUrl?: string;
+      enabled?: boolean;
+    };
+
+    // A switch that accepts `"false"` would store a truthy value and leave the provider on —
+    // the same class of bug the agent and settings validators refuse.
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      return fail(res, 'enabled must be a boolean', 400);
+    }
 
     const providers = cloudProviderRepository.list();
     const existing = providers.find((p) => p.id === id);
 
     if (existing) {
-      const update: Partial<CloudProviderConfig> = { id: id as CloudProviderConfig['id'] };
+      const update: Patch<CloudProviderConfig> = { id: id as CloudProviderConfig['id'] };
       if (apiKey) update.apiKey = encrypt(apiKey);
       if (baseUrl !== undefined) update.baseUrl = baseUrl;
+      if (enabled !== undefined) update.enabled = enabled;
       cloudProviderRepository.update(id, update);
     } else {
       // Create new provider entry
@@ -55,6 +66,7 @@ export function createCloudProvidersRouter(): Router {
         name: req.body.name || id,
         ...defined('apiKey', apiKey ? encrypt(apiKey) : undefined),
         ...defined('baseUrl', baseUrl),
+        ...defined('enabled', enabled),
         supportedModalities: req.body.supportedModalities || [],
       };
       cloudProviderRepository.add(newProvider);

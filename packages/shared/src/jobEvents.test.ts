@@ -39,13 +39,15 @@ describe('JOB_EVENTS', () => {
       'output.created',
       'task.assigned',
       'calendar.event.starting',
+      'email.needs_reply',
     ]);
   });
 
-  it('leaves the one event with no source behind it unoffered', () => {
-    // `email.needs_reply` needs a decision, not a watcher: nothing tags an incoming message today,
-    // and the only thing that could is a model call per email. See docs/jobs.md.
-    expect(JOB_EVENTS.filter((event) => !event.implemented).map((event) => event.id)).toEqual(['email.needs_reply']);
+  it('leaves nothing unoffered: every event in the catalogue has a source', () => {
+    // `email.needs_reply` was the last one without a source. It is emitted from
+    // `EmailAIService.classifyMessage` — the only writer of a classification — so the flag can be
+    // true without a background model call behind it.
+    expect(JOB_EVENTS.filter((event) => !event.implemented).map((event) => event.id)).toEqual([]);
   });
 });
 

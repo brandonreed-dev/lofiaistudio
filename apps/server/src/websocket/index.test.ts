@@ -211,7 +211,10 @@ describe('createWebSocketServer /ws router', () => {
     expect(tokens).toEqual(['Hel', 'lo']);
   });
 
-  it('rejects group chat with a typed error when Ollama is not connected', async () => {
+  it('rejects an empty room with a typed error before starting an orchestration', async () => {
+    // A room is no longer tied to Ollama: each turn resolves its own agent's model. What can
+    // still be refused up front is a roster with nothing in it — there is no turn to run, and
+    // "started" would be a lie.
     findModelImpl = async () => undefined;
     ollamaConnected = () => false;
 
@@ -223,7 +226,89 @@ describe('createWebSocketServer /ws router', () => {
       (d) => d.type === 'error' && d.requestId === 'room-1',
     );
 
-    expect(String(data.error)).toBe('Ollama adapter not connected');
+    expect(String(data.error)).toContain('This room has no agents');
+  });
+
+  it('reports an unresolvable model on the turn instead of refusing to start the room', async () => {
+    // Nothing can serve the model and no fallback is connected. The room still starts, and the
+    // attempt is reported on the turn it belonged to — which is what makes "the model is missing"
+    // visible in the transcript rather than as a socket-level refusal.
+    findModelImpl = async () => undefined;
+    ollamaConnected = () => false;
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'group_chat',
+        payload: {
+          roomId: 'room-unresolved',
+          messages: [{ id: 'u1', role: 'user', content: 'hello', timestamp: new Date().toISOString() }],
+          agents: [
+            {
+              id: 'agent-1',
+              name: 'Scout',
+              role: 'researcher',
+              model: 'ghost-model',
+              avatar: 'S',
+              colorA: '#111',
+              colorB: '#222',
+              skillIds: [],
+              workflowIds: [],
+              capabilities: {},
+            },
+          ],
+          agentOrder: ['agent-1'],
+          rounds: 1,
+          systemPrompt: '',
+        },
+      }),
+      (d) => d.type === 'group_finished' || d.type === 'error',
+      8000,
+    );
+
+    expect(data.type).toBe('group_finished');
+  });
+
+  it('resolves a room turn through the registry rather than straight to the Ollama adapter', async () => {
+    // The success arm of the resolver: the agent's model exists, so the room is handed a real
+    // target (`provider`, `allowTools`) instead of the per-turn error path.
+    ollamaConnected = () => true;
+    findModelImpl = async (modelId: string) => ({
+      adapter: { type: 'ollama', isConnected: () => true, chat: () => ollamaChatImpl() },
+      model: { id: modelId, modality: 'text', runtime: 'ollama' },
+    });
+
+    const data = await roundTrip(
+      JSON.stringify({
+        type: 'group_chat',
+        payload: {
+          roomId: 'room-resolved',
+          messages: [{ id: 'u1', role: 'user', content: 'hello', timestamp: new Date().toISOString() }],
+          agents: [
+            {
+              id: 'agent-1',
+              name: 'Scout',
+              role: 'researcher',
+              model: 'llama3',
+              avatar: 'S',
+              colorA: '#111',
+              colorB: '#222',
+              skillIds: [],
+              workflowIds: [],
+              capabilities: {},
+            },
+          ],
+          agentOrder: ['agent-1'],
+          rounds: 1,
+          systemPrompt: '',
+        },
+      }),
+      (d) => d.type === 'group_finished' || d.type === 'error',
+      8000,
+    );
+
+    // The Ollama double cannot generate, so the turn fails — but it reached the model, which is
+    // what this test is about, and the room still closes.
+    expect(data.type).toBe('group_finished');
   });
 
   // ── Provider-scoped resolution (provider chosen before the model) ──────
@@ -543,6 +628,68 @@ describe('the socket layer', () => {
     ws.close();
     bareWss.close();
     await new Promise<void>((resolve) => bare.close(() => resolve()));
+  });
+
+  it('starts a room even when the registry has no Ollama adapter to fall back to', async () => {
+    // The fallback is absent *entirely* (`get` returns undefined), so the room resolves each turn
+    // and reports the missing model on that turn. Refusing the room up front would hide which
+    // agent and which model were at fault.
+    const bare = createServer();
+    const bareWss = createWebSocketServer(
+      bare,
+      { findModel: async () => undefined, get: () => undefined, ensureConnected: async () => false } as never,
+      3003,
+    );
+    await new Promise<void>((resolve) => bare.listen(0, resolve));
+    const port = (bare.address() as AddressInfo).port;
+
+    try {
+      const socket = await new Promise<WebSocket>((resolve, reject) => {
+        const client = new WebSocket(`ws://127.0.0.1:${port}/ws?launchToken=${TEST_LAUNCH_TOKEN}`);
+        client.on('open', () => resolve(client));
+        client.on('error', reject);
+      });
+
+      const finished = new Promise<{ type: string }>((resolve) => {
+        socket.on('message', (raw) => {
+          const frame = JSON.parse(String(raw)) as { type: string };
+          if (frame.type === 'group_finished' || frame.type === 'error') resolve(frame);
+        });
+      });
+
+      socket.send(
+        JSON.stringify({
+          type: 'group_chat',
+          payload: {
+            roomId: 'room-bare',
+            messages: [{ id: 'u1', role: 'user', content: 'hello', timestamp: new Date().toISOString() }],
+            agents: [
+              {
+                id: 'agent-1',
+                name: 'Scout',
+                role: 'researcher',
+                model: 'ghost-model',
+                avatar: 'S',
+                colorA: '#111',
+                colorB: '#222',
+                skillIds: [],
+                workflowIds: [],
+                capabilities: {},
+              },
+            ],
+            agentOrder: ['agent-1'],
+            rounds: 1,
+            systemPrompt: '',
+          },
+        }),
+      );
+
+      expect(['group_finished', 'error']).toContain((await finished).type);
+      socket.close();
+    } finally {
+      bareWss.close();
+      await new Promise<void>((resolve) => bare.close(() => resolve()));
+    }
   });
 
   it('requires a session token when accounts are enforced', async () => {

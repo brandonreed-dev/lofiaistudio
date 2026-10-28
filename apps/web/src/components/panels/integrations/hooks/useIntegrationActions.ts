@@ -28,7 +28,7 @@ import type { IntegrationActionResult, IntegrationRow } from '../types';
  * | sync (account) | `POST /api/inbox/accounts/:id/sync` |
  * | sync (calendar) | `POST /api/calendarEvents/sync/:accountId` |
  * | test / discover | `POST /api/channels/:id/{test,discover}` |
- * | toggle | `PUT /api/channels/:id` · `PUT /api/integrations/:id` |
+ * | toggle | `PUT /api/channels/:id` · `PUT /api/integrations/:id` · `PUT /api/cloud-providers/:id` |
  * | remove | `DELETE /api/channels/:id` · `/api/integrations/:id` · `/api/cloud-providers/:id` |
  */
 export function useIntegrationActions() {
@@ -151,7 +151,7 @@ export function useIntegrationActions() {
     [fail, queryClient, report, timed],
   );
 
-  /** The switch, where a stored flag exists: channel `enabled`, integration `status`. */
+  /** The switch, where a stored flag exists: channel `enabled`, integration `status`, cloud `enabled`. */
   const toggle = useCallback(
     async (row: IntegrationRow, checked: boolean) => {
       setBusyId(row.id);
@@ -161,6 +161,14 @@ export function useIntegrationActions() {
           void queryClient.invalidateQueries({ queryKey: channelKeys.list });
         } else if (row.kind === 'third-party') {
           await updateEntity('integrations', row.sourceId, { status: checked ? 'connected' : 'disconnected' });
+        } else if (row.kind === 'cloud') {
+          // A real off switch: `createCloudAdapters` leaves a disabled provider out of the
+          // registry, so its key stops being used rather than being hidden.
+          await api(`/api/cloud-providers/${encodeURIComponent(row.sourceId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ enabled: checked }),
+          });
+          void queryClient.invalidateQueries({ queryKey: cloudProviderKeys.all });
         } else {
           return;
         }

@@ -254,6 +254,58 @@ describe('runStudioResponse — text', () => {
 });
 
 describe('runStudioResponse — image and 3D', () => {
+  it('generates through a cloud provider that offers images, when one is named', async () => {
+    const textToImage = vi.fn(async () => ({ images: ['cloud.png'], seeds: [11] }));
+    const cloud = cloudRegistry('stability-ai', { textToImage, supportedModalities: ['image'] });
+
+    const response = await runStudioResponse(
+      registryFor() as never,
+      request({ modality: 'image', provider: 'stability-ai', model: 'core' } as never),
+      {},
+      cloud as never,
+    );
+
+    expect(textToImage).toHaveBeenCalledOnce();
+    expect(response.output[0]).toMatchObject({ type: 'image_generation_call', result: 'cloud.png', seed: 11 });
+    expect(response.provider).toBe('stability-ai');
+  });
+
+  it('does not reach a cloud image provider without an explicit request for it', async () => {
+    const textToImage = vi.fn(async () => ({ images: ['cloud.png'], seeds: [11] }));
+    const cloud = cloudRegistry('stability-ai', { textToImage, supportedModalities: ['image'] });
+    const images = adapter('comfyui', ['image'], [model('m1', 'image', 'comfyui')], {
+      textToImage: vi.fn(async () => ({ images: ['local.png'], seeds: [1] })),
+      imageToImage: vi.fn(),
+    });
+
+    const response = await runStudioResponse(
+      registryFor(images) as never,
+      request({ modality: 'image' } as never),
+      {},
+      cloud as never,
+    );
+
+    expect(textToImage).not.toHaveBeenCalled();
+    expect(response.output[0]).toMatchObject({ result: 'local.png' });
+  });
+
+  it('routes an image request to a cloud provider named as the runtime, which is how the panel sends it', async () => {
+    // `imageToResponseRequest` carries `provider: 'local'` and puts the picker's choice in
+    // `runtime`, so the cloud id arrives there. A provider that only looked at `provider` would
+    // never see it.
+    const textToImage = vi.fn(async () => ({ images: ['cloud.png'], seeds: [] }));
+    const cloud = cloudRegistry('stability-ai', { textToImage, supportedModalities: ['image'] });
+
+    await runStudioResponse(
+      registryFor() as never,
+      request({ modality: 'image', runtime: 'stability-ai' } as never),
+      {},
+      cloud as never,
+    );
+
+    expect(textToImage).toHaveBeenCalledOnce();
+  });
+
   it('generates an image and pairs each result with its seed', async () => {
     const images = adapter('comfyui', ['image'], [model('m1', 'image', 'comfyui')], {
       textToImage: vi.fn(async () => ({ images: ['a.png', 'b.png'], seeds: [7, 8] })),

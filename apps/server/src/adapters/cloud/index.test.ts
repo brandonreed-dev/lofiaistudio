@@ -36,4 +36,44 @@ describe('createCloudAdapters / createCloudAdapterRegistry', () => {
     expect(registry.get('anthropic')).toBeDefined();
     expect(registry.getAll()).toHaveLength(1);
   });
+
+  it('builds an adapter for every catalogue provider that has one', () => {
+    const keys = {
+      openai: 'k',
+      anthropic: 'k',
+      deepseek: 'k',
+      openrouter: 'k',
+      'together-ai': 'k',
+      opencode: 'k',
+      'opencode-go': 'k',
+      cline: 'k',
+      'stability-ai': 'k',
+      elevenlabs: 'k',
+    };
+
+    const providers = createCloudAdapters(keys)
+      .map((adapter) => adapter.provider)
+      .sort();
+
+    // Ten adapters for twelve catalogue rows: the other two are `implemented: false`.
+    expect(providers).toEqual(Object.keys(keys).sort());
+  });
+
+  it('leaves out a provider whose stored enabled flag is off', () => {
+    const adapters = createCloudAdapters({ openai: 'k', cline: 'k' }, {}, { cline: false });
+
+    expect(adapters.map((adapter) => adapter.provider)).toEqual(['openai']);
+  });
+
+  it('treats a missing flag as on, so rows written before the switch keep working', () => {
+    expect(createCloudAdapters({ openai: 'k' }, {}, {})).toHaveLength(1);
+    expect(createCloudAdapters({ openai: 'k' }, {}, { openai: undefined })).toHaveLength(1);
+    expect(createCloudAdapters({ openai: 'k' }, {}, { openai: true })).toHaveLength(1);
+  });
+
+  it('never builds an adapter for a catalogue provider that has none', () => {
+    // A key for a provider with no adapter used to be accepted and then ignored; the catalogue
+    // now says `implemented: false` and the factory has no branch, so the two agree.
+    expect(createCloudAdapters({ replicate: 'r', 'fal-ai': 'f' })).toEqual([]);
+  });
 });

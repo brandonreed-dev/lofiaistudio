@@ -75,16 +75,22 @@ Models panel's load semantics. A control that cannot act is not rendered, so a
 
 | Kind | Primary action | Configure | Switch | Remove |
 | --- | --- | --- | --- | --- |
-| cloud | Validate — `POST /api/cloud-providers/:id/validate` (only with a key) | the editor's credentials tab | **none** | the stored key — `DELETE /api/cloud-providers/:id` |
+| cloud | Validate — `POST /api/cloud-providers/:id/validate` (only with a key) | the editor's credentials tab | **yes**, once a key is stored — `CloudProviderConfig.enabled` | the stored key — `DELETE /api/cloud-providers/:id` |
 | runtime | Reconnect — `POST /api/runtimes/connect` | read-only inspector | none | none |
 | account | Sync now — `POST /api/inbox/accounts/:id/sync` | the editor (IMAP/SMTP form) | none | none |
 | calendar | Sync now — `POST /api/calendarEvents/sync/:accountId` (account calendars only) | read-only inspector | none | none |
 | channel | Test — `POST /api/channels/:id/test` (+ Discover) | the editor | **yes** — `Channel.enabled` | `DELETE /api/channels/:id` |
 | third-party | — (nothing to ping, and no importer) | the editor | **yes** — `status` | `DELETE /api/integrations/:id` |
 
-Two kinds have a stored on/off flag and therefore a switch; four do not. Removal is
+Three kinds have a stored on/off flag and therefore a switch; three do not. Removal is
 offered only where this panel owns the row's lifecycle — mail accounts and calendars
 are removed where they were created.
+
+The cloud switch is real, not a label: `createCloudAdapters` reads the stored flag and
+leaves a disabled provider out of the registry entirely, so its key is kept but never
+used. It appears only for a provider that has both a key and an adapter — and a
+catalogue row with `implemented: false` (replicate, fal-ai) offers no key field, no
+Validate and no switch, with its reason as the row's detail line.
 
 **"Ping all connections"** re-probes the runtimes (one call for all of them) and
 validates every stored cloud key. It deliberately does not touch mailboxes,
@@ -98,7 +104,7 @@ tooltip, when there is nothing of either kind.
 | --- | --- | --- |
 | Connected | rows whose derived status is `connected`, out of every row | always; a bar shows the share |
 | Needs attention | rows whose derived status is `attention` | the caption names the kinds ("1 local runtime · 1 chat relay") |
-| Cloud keys stored | cloud rows with a stored key, out of the nine in the catalogue | always |
+| Cloud keys stored | cloud rows with a stored key, out of the twelve in the catalogue | always |
 | Relays live | channels with an enabled, live relay, out of the channels that exist | `0 / 0` reads "No chat channels configured" |
 
 The mock's other two cards are **not** carried over. "Monthly requests 142.5k" has no
@@ -199,10 +205,10 @@ No new routes. The panel is a reader and a caller of what already exists:
   fact about the implementation, not a metric; it is a caption.
 - **A health percentage.** The figure is a count of rows in a failing state, with the
   kinds named — a percentage of a mixed denominator would say nothing.
-- **A switch for cloud providers, runtimes, accounts or calendars.** No stored on/off
-  flag exists for any of them, so the row shows its real state and its real action.
-  (Adding `CloudProviderConfig.enabled` and filtering it out of `createCloudAdapters`
-  would make the cloud switch real; that is a server change with its own review.)
+- **A switch for runtimes, accounts or calendars.** None of them has a stored on/off
+  flag, so the row shows its real state and its real action. (Cloud *does* have one now
+  — `CloudProviderConfig.enabled`, filterable by `createCloudAdapters` — so its switch
+  is real.)
 - **Per-row ping latency.** `validateConnection()` returns a boolean. The panel shows
   the **measured** round trip of the action just run, and never a stored "38 ms".
 - **A tracker list with Linear/Jira/Notion "connected".** There is no importer

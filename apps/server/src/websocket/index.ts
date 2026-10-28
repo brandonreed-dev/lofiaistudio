@@ -8,7 +8,7 @@ import { OllamaAdapter } from '../adapters/ollama.js';
 import { handleChatMessage } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { CloudProvider, GroupChatServerRequest, RuntimeType } from '@lofiaistudio/shared';
-import { CLOUD_PROVIDERS, RUNTIME_LABELS } from '@lofiaistudio/shared';
+import { CLOUD_PROVIDERS, RUNTIME_LABELS, defined } from '@lofiaistudio/shared';
 import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
@@ -258,17 +258,28 @@ export function createWebSocketServer(
         } else if (message.type === 'group_chat') {
           const payload = message.payload as GroupChatServerRequest['payload'];
 
-          const adapter = adapterRegistry.get('ollama');
-          if (!adapter || !adapter.isConnected()) {
+          // A room may mix runtimes: each agent's own model is resolved when its turn starts,
+          // by the same resolver a single chat turn uses. The room only needs a *fallback* for a
+          // model the registry cannot name — and an empty roster has nothing to run at all.
+          if (payload.agents.length === 0) {
             ws.send(
               JSON.stringify({
                 type: 'error',
                 requestId: payload.roomId,
-                error: 'Ollama adapter not connected',
+                error: 'This room has no agents — add at least one before starting it.',
               }),
             );
             return;
           }
+
+          const ollama = adapterRegistry.get('ollama');
+          const fallback = ollama && ollama.isConnected() ? asChatCapable(ollama) : undefined;
+          const resolveTarget = (modelId: string) =>
+            resolveChatTarget(adapterRegistry, cloudAdapterRegistry, { modelId }).then((target) =>
+              'error' in target
+                ? target
+                : { adapter: target.adapter, provider: target.provider, allowTools: target.allowTools },
+            );
 
           // Closing the socket (Stop button / navigation) ends the group loop
           // between turns instead of letting it burn CPU invisibly.
@@ -276,8 +287,10 @@ export function createWebSocketServer(
           const abortOnClose = () => controller.abort();
           ws.once('close', abortOnClose);
           try {
-            await handleGroupChatMessage(ws, payload, adapter as OllamaAdapter, {
+            await handleGroupChatMessage(ws, payload, fallback, {
               signal: controller.signal,
+              ...defined('runtime', ollama?.type),
+              resolveTarget,
             });
           } finally {
             ws.off('close', abortOnClose);

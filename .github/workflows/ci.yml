@@ -9,6 +9,15 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Node 22.13 is the first 22.x release where `node:sqlite` is available
+    # without `--experimental-sqlite`, and the Studio store is built on it
+    # (`apps/server/src/db/index.ts`). The previous single-version job pinned 20,
+    # which cannot import the module at all — so this matrix tests the floor and
+    # the active LTS rather than a version the app cannot start on.
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,7 +25,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       - name: Install dependencies

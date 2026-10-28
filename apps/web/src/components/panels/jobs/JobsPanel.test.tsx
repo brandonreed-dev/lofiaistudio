@@ -290,9 +290,9 @@ describe('JobsPanel', () => {
 
     expect(options).toContain('A workflow run fails');
     expect(options).toContain('A generation produces an output');
-    // `email.needs_reply` has no source, and the only thing that could be one is a model call per
-    // email — a decision rather than a watcher. See docs/jobs.md.
-    expect(options).not.toContain('A new email needs a reply');
+    // `email.needs_reply` is offered now that it has a source (`EmailAIService.classifyMessage`).
+    // The picker reads the same flag, so a future event without one disappears from here too.
+    expect(options).toContain('A new email needs a reply');
   });
 
   it('has no accessibility violations', async () => {

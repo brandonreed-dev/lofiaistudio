@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import type {
   CalendarSyncState,
   ChannelWithStatus,
@@ -139,11 +140,32 @@ describe('buildIntegrationDirectory', () => {
     const { rows } = buildIntegrationDirectory(sources({ cloudProviders: [cloudProvider()] }));
     const cloud = rows.filter((row) => row.kind === 'cloud');
 
-    // The catalogue ships nine providers; a provider with no key is still a row,
+    // The catalogue ships twelve providers; a provider with no key is still a row,
     // because the directory is where you discover what is available.
-    expect(cloud).toHaveLength(9);
+    expect(cloud).toHaveLength(Object.keys(CLOUD_PROVIDERS).length);
+    expect(cloud).toHaveLength(12);
     expect(cloud.find((row) => row.sourceId === 'openai')?.status).toBe('connected');
     expect(cloud.find((row) => row.sourceId === 'anthropic')?.status).toBe('unconfigured');
+  });
+
+  it('names a provider with no adapter, and offers it nothing at all', () => {
+    const { rows } = buildIntegrationDirectory(sources({}));
+    const replicate = rows.find((row) => row.id === 'cloud:replicate');
+
+    expect(replicate?.statusLabel).toBe('No adapter yet');
+    expect(replicate?.modalities).toEqual([]);
+    expect(replicate?.capabilities).toEqual({ editable: false, tabs: [], remove: false, toggle: false });
+    expect(replicate?.statusReason).toMatch(/no adapter yet/i);
+  });
+
+  it('honours the stored enabled flag: a keyed provider switched off reads disabled', () => {
+    const { rows } = buildIntegrationDirectory(sources({ cloudProviders: [cloudProvider({ enabled: false })] }));
+    const openai = rows.find((row) => row.id === 'cloud:openai');
+
+    expect(openai?.status).toBe('disabled');
+    expect(openai?.toggle?.checked).toBe(false);
+    // Still configured — the key is kept, it is simply not used.
+    expect(openai?.capabilities.primary).toBe('validate');
   });
 
   it('reports a keyless provider as unconfigured, never disabled, and offers it nothing to validate', () => {
@@ -244,10 +266,21 @@ describe('capabilities', () => {
       }),
     );
 
+    // Cloud joins the list now that `CloudProviderConfig.enabled` is stored and honoured.
     const withToggle = rows.filter((row) => row.capabilities.toggle).map((row) => row.kind);
-    expect(new Set(withToggle)).toEqual(new Set(['channel', 'third-party']));
+    expect(new Set(withToggle)).toEqual(new Set(['cloud', 'channel', 'third-party']));
+    // A runtime and a mailbox account have no stored flag, so neither gets a switch.
+    expect(rows.find((row) => row.kind === 'runtime')?.capabilities.toggle).toBe(false);
+    expect(rows.find((row) => row.kind === 'account')?.capabilities.toggle).toBe(false);
     // Every row that claims a toggle really carries one.
     expect(rows.filter((row) => row.capabilities.toggle).every((row) => row.toggle !== undefined)).toBe(true);
+  });
+
+  it('offers a cloud switch only once a key is stored', () => {
+    const { rows } = buildIntegrationDirectory(sources({}));
+    const keyless = rows.find((row) => row.id === 'cloud:anthropic');
+    expect(keyless?.capabilities.toggle).toBe(false);
+    expect(keyless?.toggle).toBeUndefined();
   });
 
   it('offers removal only for the kinds whose lifecycle the panel owns', () => {
@@ -317,7 +350,7 @@ describe('integrationStats', () => {
 
     expect(stats.total).toBe(rows.length);
     expect(stats.keysStored).toBe(1);
-    expect(stats.cloudTotal).toBe(9);
+    expect(stats.cloudTotal).toBe(12);
     expect(stats.channelsLive).toBe(1);
     expect(stats.channelTotal).toBe(2);
     expect(stats.connected + stats.attention + stats.disabled + stats.unconfigured).toBe(stats.total);

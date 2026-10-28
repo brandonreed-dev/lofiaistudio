@@ -31,7 +31,13 @@ export type CloudProvider =
   | 'elevenlabs'
   | 'replicate'
   | 'fal-ai'
-  | 'together-ai';
+  | 'together-ai'
+  /** OpenCode Console — pay-as-you-go gateway, OpenAI-compatible. */
+  | 'opencode'
+  /** OpenCode Go — the same gateway with a monthly subscription. */
+  | 'opencode-go'
+  /** Cline's public OpenAI-compatible Chat Completions API. */
+  | 'cline';
 
 export interface CloudProviderConfig {
   id: CloudProvider;
@@ -39,6 +45,14 @@ export interface CloudProviderConfig {
   apiKey?: string;
   baseUrl?: string;
   supportedModalities: Modality[];
+  /**
+   * Stored on/off flag, honoured by `createCloudAdapters`.
+   *
+   * Absent means enabled: a provider row written before the flag existed keeps working, and
+   * turning one off is a real write rather than a UI-only state. Only providers whose id has an
+   * adapter can be switched on at all — see `CLOUD_PROVIDERS[].implemented`.
+   */
+  enabled?: boolean;
 }
 
 // ============================================

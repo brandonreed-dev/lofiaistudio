@@ -127,6 +127,14 @@ function handlers() {
       });
       return apiOk(channels[0]);
     }),
+    http.put('/api/cloud-providers/:id', async ({ params, request }) => {
+      calls.push({
+        method: 'PUT',
+        url: `/api/cloud-providers/${String(params.id)}`,
+        body: await request.json(),
+      });
+      return apiOk({ id: String(params.id) });
+    }),
   ];
 }
 
@@ -275,14 +283,26 @@ describe('IntegrationsPanel — the actions', () => {
     expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/channels/chan-1', body: { enabled: false } });
   });
 
-  it('offers no switch on a runtime or a cloud provider, which have no stored flag', async () => {
+  it('offers a switch on a keyed cloud provider, and none on a runtime', async () => {
     renderPanel();
     await ready();
 
     expect(screen.getByTestId('integration-card-runtime:ollama').querySelector('[role="switch"]')).toBeNull();
-    expect(screen.getByTestId('integration-card-cloud:openai').querySelector('[role="switch"]')).toBeNull();
-    // The two that do have one: the relay and the third-party integration.
-    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    // Cloud gained a real switch with `CloudProviderConfig.enabled`: OpenAI has a stored key, so
+    // turning it off removes it from the adapter registry.
+    expect(screen.getByTestId('integration-card-cloud:openai').querySelector('[role="switch"]')).not.toBeNull();
+    // The three that have one: cloud, relay and third-party integration.
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+  });
+
+  it('writes the stored enabled flag when a cloud provider is switched off', async () => {
+    renderPanel();
+    await ready();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable OpenAI' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/cloud-providers/openai', body: { enabled: false } });
   });
 
   it('opens the editor on the row it was asked about', async () => {

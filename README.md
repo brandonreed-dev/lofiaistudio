@@ -10,7 +10,7 @@ LoFi AI Studio is a web-based dashboard for discovering, configuring, and runnin
 
 On top of the four modalities sits an orchestration layer — agents, visual workflows, reusable skills, and scheduled tasks — so models can do more than answer a single prompt: they can carry memory, chain together, and run unattended.
 
-The project is under active, ongoing development. The current release is v0.1.0; v0.2.0 is in progress and focused on accounts, a stability pass across the codebase, and several new panels (see [Roadmap](#roadmap) below).
+The project is under active, ongoing development. **v0.1.0** is the current release; **v0.2.0** (Foundation) is in progress — accounts, a stability and test-coverage pass across the codebase, the panels that landed during the redesign series, and the integrations/channels work listed in the [Roadmap](#roadmap) below.
 
 ## Features
 
@@ -44,19 +44,20 @@ The project is under active, ongoing development. The current release is v0.1.0;
 - Video model discovery through the ComfyUI adapter
 
 ### Orchestration
-- **Agents** — personas, assigned skills, and persistent memory
+- **Agents** — personas with their own model, voice models, skills and capability flags; every piece of agent work is recorded as a run, so the roster's figures are measurements rather than counters (see `docs/context/agents.md`)
 - **Workflows** — a visual, node-based editor; import/export compatible with ComfyUI and n8n graphs
-- **Skills** — the smallest unit of capability: an HTTP call, internal logic, or a workflow trigger
-- **Tasks** — a Kanban board: columns, priorities, labels, due dates, subtasks and comments, with agents and people as assignees (see `docs/tasks-board.md`)
-- **Jobs** — cron-based scheduling for unattended runs, with history and an activity heatmap
-- **Group Chat** — multiple agents in one room: either they all take turns (round robin) or a Judge orchestrates a jury of specialists
-- **Marketplace** — shared skills and workflows
+- **Skills** — the smallest unit of capability: an HTTP call, a workflow trigger, or an internal operation (recorded as a skip, because nothing executes it)
+- **Tasks** — a Kanban board: columns, priorities, labels, due dates, subtasks and comments, with agents and people as assignees (see `docs/context/tasks-board.md`)
+- **Jobs** — cron scheduling *and* event triggers (a failed run, an offline runtime, a received webhook, a newly produced output), with history and an activity heatmap
+- **Group Chat** — multiple agents in one room on any chat-capable runtime: either they all take turns (round robin) or a Judge orchestrates a jury of specialists
+- **Projects** — environment graphs for reference projects, with the same node editor as workflows
 
 ### Execution & Management
 - Manual Local/Cloud toggle with confirmation — the app never switches to cloud on its own
-- Encrypted storage for cloud provider API keys
-- Storage browser across local and runtime file systems
-- Project workspaces, activity feed, and system dashboard
+- Encrypted storage for cloud provider API keys (AES-256-GCM, keyed by an env/keychain/file `KeyProvider`)
+- Accounts, roles and sessions — opt-in, local, with a stored security policy enforced server-side
+- Storage browser across local and runtime file systems, plus local vector indices over folders of text
+- Project workspaces, activity feed, usage dashboard, and runtime/process supervision
 
 ## Architecture
 
@@ -64,20 +65,23 @@ The project is under active, ongoing development. The current release is v0.1.0;
 lofiaistudio/
 ├── apps/
 │   ├── web/                    # React frontend (Vite)
-│   │   ├── src/
-│   │   │   ├── components/     # UI components
-│   │   │   ├── panels/         # Modality panels
-│   │   │   ├── stores/         # Zustand stores
-│   │   │   └── lib/            # Utilities
-│   │   └── package.json
+│   │   └── src/
+│   │       ├── components/     # panels, layout shell, ui primitives
+│   │       ├── lib/            # api client, services, query hooks, editor
+│   │       ├── stores/         # Zustand — client/UI state only
+│   │       └── routes/         # the URL ↔ view table
 │   └── server/                 # Node.js backend
-│       ├── src/
-│       │   ├── adapters/       # Runtime adapters
-│       │   ├── routes/         # API routes
-│       │   └── db/             # Local data store
-│       └── package.json
+│       └── src/
+│           ├── adapters/       # runtime + cloud adapters
+│           ├── routes/api/     # one router per resource
+│           ├── services/       # email, channels, runtimes, vectors, jobs, …
+│           └── db/             # SQLite schema, migrations, repository layer
 ├── packages/
-│   └── shared/                 # Shared types and utilities
+│   └── shared/                 # shared types, schemas, pure rules
+├── docs/
+│   ├── context/                # how each subsystem works today
+│   ├── redesign/               # the design mocks the panels were built from
+│   └── refactor/               # the v0.2.0 plan and its record
 └── package.json                 # Root workspace
 ```
 
@@ -86,35 +90,42 @@ lofiaistudio/
 ### Frontend
 - **Framework:** React 18 + TypeScript
 - **Build Tool:** Vite
-- **Styling:** Tailwind CSS + shadcn/ui components (Radix UI primitives)
-- **State Management:** Zustand
+- **Styling:** Tailwind CSS + Radix UI primitives
+- **State Management:** Zustand for client/UI state + TanStack Query for server state
 - **Icons:** Lucide React
 - **Workflow Engine:** @xyflow/react
+- **Editor:** CodeMirror 6
 
 ### Backend
-- **Runtime:** Node.js + Express
-- **Storage:** A single local JSON file (see [Configuration](#configuration)) — no database server to install or run
+- **Runtime:** Node.js 22.13+ (or 24 LTS) + Express
+- **Storage:** SQLite through `drizzle-orm/node-sqlite` on Node's built-in `node:sqlite` (see [Configuration](#configuration)) — no database server to install or run
 - **Real-time:** WebSocket for streaming
-- **Audio Processing:** FastAPI-based Qwen3 wrapper service
+- **Audio Processing:** FastAPI-based Qwen3 wrapper service, or the built-in `transformers.js` engine
 
 ## Supported Runtimes
 
-- **Text:** Ollama
-- **Image:** ComfyUI
-- **Audio:** Qwen3-ASR, Qwen3-TTS via local wrapper service
-- **Video:** ComfyUI
-- **Orchestration:** Built-in task scheduler, agent system, workflow engine
+| Modality | Local runtimes | Cloud (opt-in) |
+| --- | --- | --- |
+| Text | llama.cpp (built-in), Ollama, Unsloth Desktop, any OpenAI-compatible server | OpenAI, Anthropic, DeepSeek, OpenRouter, Together.ai, OpenCode (Console and Go), Cline |
+| Image | ComfyUI, Unsloth Desktop | OpenAI (images), Stability AI |
+| Video | ComfyUI (Wan 2.2), Unsloth Desktop | — |
+| Audio | `transformers.js` (built-in), Qwen3-ASR / Qwen3-TTS wrapper, Unsloth Desktop | ElevenLabs (TTS) |
+| 3D | ComfyUI (Hunyuan3D / Trellis) | — |
+| Embeddings | Ollama, any OpenAI-compatible server | — |
 
-Cloud fallback adapters exist for OpenAI, Anthropic, and DeepSeek — opt-in only, per [Local vs Cloud Mode](#local-vs-cloud-mode).
+Cloud adapters exist only for the providers listed above. The Integrations panel names the rest of the
+catalogue (`replicate`, `fal-ai`) as **no adapter yet** rather than offering a connection that cannot
+generate — see [docs/context/integrations.md](docs/context/integrations.md) for the rule. Cloud use is
+opt-in only, per [Local vs Cloud Mode](#local-vs-cloud-mode). Every provider with an adapter also has a
+stored on/off switch: a provider switched off keeps its key but leaves the adapter registry, so it is
+never selected.
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- **Node.js 22.13+ or 24 LTS** — the store is SQLite through Node's built-in `node:sqlite`, which is unavailable before 22.13 without `--experimental-sqlite`. (`.nvmrc` pins 24.)
 - npm 9+
-- Ollama (for text models) — optional
-- ComfyUI (for image and video models) — optional
-- Python 3.8+ (for the Qwen3 audio wrapper) — optional
+- Ollama, ComfyUI, the Qwen3 audio wrapper and Unsloth are all **optional** — the built-in llama.cpp and `transformers.js` runtimes work without them. Python 3.8+ is only needed for the Qwen3 wrapper.
 
 ### Installation
 
@@ -293,8 +304,11 @@ POST /api/audio/synthesize   # Text-to-speech via the selected audio runtime/mod
 POST /api/video/text-to-video  # Text-to-video via the selected video runtime/model
 GET  /api/settings           # Get app settings
 PUT  /api/settings           # Update app settings
-POST /api/storage/sources    # List storage sources
-POST /api/storage/list/:sourceId  # List files in a storage source
+GET  /api/storage/sources    # List storage sources
+GET  /api/storage/list/:sourceId  # List files in a storage source
+GET  /api/channels           # Saved chat channels and their relay phase
+GET  /api/agentRuns          # Recorded agent runs (the Agents panel's measurement)
+GET  /api/vectors/collections # Local vector indices
 ```
 
 ### WebSocket
@@ -357,17 +371,27 @@ After running the setup script:
 
 ## Roadmap
 
-**In progress, toward v0.2.0:**
-- Accounts & authentication — the foundational piece the rest of v0.2.0 builds on
-- A broader routing refactor, breaking large files into smaller, well-tested modules
-- **3D Models** panel — text-to-3D and image-to-3D generation
-- **Code** panel — a CodeMirror-based editor built into the Studio
-- **Inbox** panel — a unified inbox with connected social account pulls
-- **Calendar** panel — Day/Week/Month/Agenda views, a natural-language quick-add, conflict detection and free-slot search, with scheduled tasks shown as a read-only overlay (see `docs/calendar.md`)
-- Zero-setup local inference for Text (`node-llama-cpp`) and Audio (`transformers.js`), so baseline generation works immediately after install with no separate runtime to configure
+See `docs/project.roadmap.txt` for the release themes. The detail below is the v0.2.0 plan.
 
-**Planned:**
-- Calendar sync (CalDAV / Microsoft Graph) so the email-account calendars in the Calendar panel become writable
+**Landed on the way to v0.2.0:**
+- Accounts, roles and an enforced security policy (`docs/context/auth.md`, `docs/context/users.md`)
+- **3D Models**, **Code**, **Inbox**, **Calendar**, **Activity**, **Agents**, **Jobs**, **Skills**, **Servers**, **Settings**, **Storage**, **Integrations**, **Models**, **Users** and **License** panels
+- Zero-setup local inference for text (`node-llama-cpp`) and audio (`transformers.js`)
+- SQLite storage (Drizzle on `node:sqlite`) replacing the single JSON file
+- Runtime process supervision with recorded transitions, and a permission-checked local transport
+
+**v0.2.0 (Foundation) — in progress:**
+- Stability pass: every source file reviewed, coverage floors raised (tracked in `docs/refactor/`)
+- Cloud providers made honest — implemented adapters or an explicit “no adapter yet” per provider
+- Chat channels: **Slack (Socket Mode)**, **Discord (Gateway)** and **Matrix (`/sync`)** relays beside Telegram
+- **Google Calendar** sync beside CalDAV and Microsoft Graph
+- Embeddings from `transformers.js` and `llama.cpp`, so vector indices work with no external runtime
+- Group chat routed through the adapter registry (cloud and llama.cpp, not Ollama-only)
+- `email.needs_reply` job event, personal API tokens, and password reset by email
+
+**Planned (v0.3 — community):**
+- A real Marketplace registry for skills and workflows (the placeholder tab has been removed)
+- Sharing/importing prompts, templates and workflows; social accounts in the Inbox
 - **CookBook** — a self-evaluating panel that benchmarks your hardware and recommends which local models will actually run well on it
 
 ## Contributing

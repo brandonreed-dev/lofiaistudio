@@ -1,10 +1,11 @@
 import type { WebSocket } from 'ws';
-import type { Agent } from '@lofiaistudio/shared';
+import type { Agent, RuntimeType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { GroupChatAgentInfo, GroupChatMessage, GroupChatMode, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
 import type { UsageEvent } from '@lofiaistudio/shared';
-import type { OllamaAdapter } from './adapters/ollama.js';
+import type { ChatCapableAdapter } from './adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
+import type { AgentToolChatOptions } from './agentTools/runner.js';
 import { chunkTextForStream } from './agentTools/utils.js';
 import { selfOrigin } from './services/selfOrigin.js';
 import {
@@ -35,6 +36,44 @@ const log = createLogger('group-chat');
 type TurnPhase = 'judge' | 'jury';
 
 /**
+ * What the socket layer hands a room: the adapter that serves one model, the runtime it came
+ * from, and whether that runtime can run the tool loop.
+ *
+ * A room is not tied to one runtime any more — each agent's own model is resolved when its turn
+ * starts, exactly as a chat turn is. `allowTools` is part of the target rather than inferred from
+ * the adapter's class because it is a *decision* the resolver makes (the agent tool loop needs
+ * Ollama's `chatCompleteRound`), and the Agents panel reports the same flag on the run.
+ */
+export interface GroupChatTarget {
+  adapter: ChatCapableAdapter;
+  /** Runtime/provider id recorded on the usage event and the agent run. */
+  provider: string;
+  allowTools: boolean;
+}
+
+/** A resolver the room calls once per turn, for the model that turn names. */
+export type GroupChatTargetResolver = (modelId: string) => Promise<GroupChatTarget | { error: string }>;
+
+/** True when an adapter exposes the one method the tool loop calls. */
+function canRunToolRounds(adapter: ChatCapableAdapter): boolean {
+  // A structural check rather than `instanceof OllamaAdapter`: the adapter may be any
+  // implementation (including a test double), and the question is only whether it can answer
+  // the tool round at all.
+  return typeof (adapter as { chatCompleteRound?: unknown }).chatCompleteRound === 'function';
+}
+
+/**
+ * The tool-loop view of an adapter, or `undefined` when it cannot run one.
+ *
+ * The cast is the price of the check above: `ChatCapableAdapter` deliberately says nothing about
+ * tool calling (only Ollama implements it), so the adapter is narrowed here — once, behind a
+ * runtime test — rather than at each call site.
+ */
+function asToolRoundAdapter(adapter: ChatCapableAdapter): AgentToolChatOptions['adapter'] | undefined {
+  return canRunToolRounds(adapter) ? (adapter as unknown as AgentToolChatOptions['adapter']) : undefined;
+}
+
+/**
  * Server-side group chat orchestrator.
  *
  * Takes a full conversation history + agent roster, then runs the room.
@@ -51,7 +90,12 @@ type TurnPhase = 'judge' | 'jury';
  * picks the next speaker.
  */
 export class GroupChatOrchestrator {
-  private readonly adapter: OllamaAdapter;
+  /** The fallback adapter, used when no resolver is supplied (tests) or a model cannot be resolved. */
+  private readonly adapter: ChatCapableAdapter | undefined;
+  /** Runtime id recorded for the fallback adapter. */
+  private readonly runtime: string;
+  /** Per-turn resolution; absent means "every turn uses the fallback". */
+  private readonly resolveTarget: GroupChatTargetResolver | undefined;
   private readonly ws: WebSocket;
   private readonly roomId: string;
   private readonly agents: GroupChatAgentInfo[];
@@ -73,7 +117,12 @@ export class GroupChatOrchestrator {
   private messages: GroupChatMessage[];
 
   constructor(opts: {
-    adapter: OllamaAdapter;
+    /** Fallback adapter for a caller that does not resolve per turn. */
+    adapter?: ChatCapableAdapter;
+    /** Runtime id for the fallback adapter (`ollama` when a caller does not say). */
+    runtime?: RuntimeType;
+    /** Resolves the adapter for one model. Absent → every turn uses `adapter`. */
+    resolveTarget?: GroupChatTargetResolver;
     ws: WebSocket;
     roomId: string;
     messages: GroupChatMessage[];
@@ -90,6 +139,8 @@ export class GroupChatOrchestrator {
     signal?: AbortSignal;
   }) {
     this.adapter = opts.adapter;
+    this.runtime = opts.runtime ?? 'ollama';
+    this.resolveTarget = opts.resolveTarget;
     this.ws = opts.ws;
     this.roomId = opts.roomId;
     this.baseMessages = opts.messages;
@@ -323,17 +374,18 @@ export class GroupChatOrchestrator {
     let raw = '';
     let reported: GenerationTokenUsage | undefined;
     try {
+      const judgeTarget = await this.targetFor(judge.model);
       raw = await measureUsage(
         {
           modality: 'text',
           operation: 'chat',
           source: 'chat',
-          runtime: 'ollama',
+          runtime: judgeTarget.provider,
           modelId: judge.model,
           tokens: () => reported,
         },
         () =>
-          this.adapter.chat(
+          judgeTarget.adapter.chat(
             judge.model,
             [
               { id: 'judge-system', role: 'system' as const, content: prompt.system, timestamp: new Date() },
@@ -428,6 +480,25 @@ export class GroupChatOrchestrator {
     return this.agents.map((a) => `- ${a.name}${a.id === agentId ? ' (you)' : ''}: ${a.role}`).join('\n');
   }
 
+  /**
+   * The adapter for one turn's model.
+   *
+   * Resolution is **per turn** because a room's agents name their own models — a room can mix
+   * llama.cpp, Unsloth and a cloud provider, which is what the Chat panel has always allowed.
+   * When resolution fails and a fallback adapter exists, the turn runs on the fallback (the
+   * pre-v0.2.0 behaviour, where every model went to Ollama); with no fallback the error becomes
+   * the turn's `[Error: …]` content, which is how this room already reports a refused request.
+   */
+  private async targetFor(modelId: string): Promise<GroupChatTarget> {
+    if (this.resolveTarget) {
+      const target = await this.resolveTarget(modelId);
+      if (!('error' in target)) return target;
+      if (!this.adapter) throw new Error(target.error);
+    }
+    if (!this.adapter) throw new Error('No chat runtime is available for this room.');
+    return { adapter: this.adapter, provider: this.runtime, allowTools: canRunToolRounds(this.adapter) };
+  }
+
   private async executeAgentTurn(
     agent: GroupChatAgentInfo,
     round: number,
@@ -474,6 +545,11 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
     };
 
     try {
+      // Resolve the adapter before anything is recorded, so the run carries the runtime the
+      // turn actually used (and a room whose model cannot be resolved fails as a turn, not as
+      // an unhandled throw).
+      const target = await this.targetFor(agent.model);
+      const toolAdapter = target.allowTools ? asToolRoundAdapter(target.adapter) : undefined;
       // Determine if this agent has tools (skills/workflows)
       const skills = loadEnabledAgentSkills(agent.id);
       const workflows = loadEnabledAgentWorkflows(agent.id);
@@ -502,11 +578,11 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
         trigger: 'room',
         roomId: this.roomId,
         modelId: agent.model,
-        runtime: 'ollama',
-        toolsEnabled: hasTools,
+        runtime: target.provider,
+        toolsEnabled: hasTools && Boolean(toolAdapter),
       });
 
-      if (hasTools) {
+      if (hasTools && toolAdapter) {
         // Build a synthetic Agent record for runAgentToolChat
         const fullAgent: Agent = {
           id: agent.id,
@@ -546,14 +622,14 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
             modality: 'text',
             operation: 'chat',
             source: 'chat',
-            runtime: 'ollama',
+            runtime: target.provider,
             modelId: agent.model,
             tokens: () => reported,
             onRecord: closeRun,
           },
           () =>
             runAgentToolChat({
-              adapter: this.adapter,
+              adapter: toolAdapter,
               modelId: agent.model,
               baseMessages,
               params: {},
@@ -585,13 +661,13 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
             modality: 'text',
             operation: 'chat',
             source: 'chat',
-            runtime: 'ollama',
+            runtime: target.provider,
             modelId: agent.model,
             tokens: () => reported,
             onRecord: closeRun,
           },
           () =>
-            this.adapter.chat(
+            target.adapter.chat(
               agent.model,
               [
                 { id: 'system', role: 'system' as const, content: turnPrompt, timestamp: new Date() },
@@ -619,7 +695,21 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       log.error({ detail: errMsg }, `Agent ${agent.name} turn error:`);
       // A turn that threw still consumed a run slot; record it as failed rather
       // than leaving it `running` and inflating the panel's "working now".
-      if (run) failAgentRun(run.run.id, error);
+      if (run) {
+        failAgentRun(run.run.id, error);
+      } else {
+        // The turn threw before a model was reached — its adapter could not be resolved. The
+        // attempt still happened, so it is recorded (with no runtime to name) rather than
+        // vanishing from the Agents panel's history.
+        const attempted = startAgentRun({
+          agentId: agent.id,
+          label: this.lastUserLine(),
+          trigger: 'room',
+          roomId: this.roomId,
+          modelId: agent.model,
+        });
+        failAgentRun(attempted.run.id, error);
+      }
       assistantMsg.content = `[Error: ${errMsg}]`;
     }
 

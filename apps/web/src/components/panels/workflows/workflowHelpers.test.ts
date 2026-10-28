@@ -9,7 +9,6 @@ import {
   comfySkillName,
   comfySkillId,
   extractComfyClassTypes,
-  createFluxImageWorkflow,
   workflowToFlow,
   flowToWorkflow,
 } from './workflowHelpers';
@@ -100,15 +99,5 @@ describe('workflowHelpers — workflowToFlow / flowToWorkflow round-trip', () =>
       nodes: [{ id: 'n1', x: 1, y: 3, config: { ok: true } }],
       edges: [{ id: 'e1', from: 'n1', to: 'n1' }],
     });
-  });
-});
-
-describe('workflowHelpers — createFluxImageWorkflow', () => {
-  it('builds a 3-node Flux image workflow', () => {
-    const wf = createFluxImageWorkflow();
-    expect(wf.name).toBe('Flux Image Creation');
-    expect(wf.nodes).toHaveLength(3);
-    expect(wf.edges).toHaveLength(2);
-    expect(wf.category).toBe('Image');
   });
 });

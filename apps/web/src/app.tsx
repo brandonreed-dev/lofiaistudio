@@ -8,11 +8,11 @@ import { installTransportFetch } from '@/lib/transportFetch';
 import './index.css';
 // ReactFlow's own stylesheet. It has to be loaded with the shell, not from a
 // panel: the panels are lazy routes, so a per-panel import only takes effect once
-// *that* chunk has been visited. Before this lived here, the only importer was
-// `panels/shared/GraphEditor.tsx` (which nothing imports), so the Workflows and
-// Projects graph editors rendered `<ReactFlow>` with no library CSS at all —
-// unstyled minimap/controls in the flow, and nodes laid out in normal flow where
-// they could not be dragged or clicked.
+// *that* chunk has been visited. Before this lived here, no shell module imported
+// it — only an unused shared editor did — so the Workflows and Projects graph
+// editors rendered `<ReactFlow>` with no library CSS at all: unstyled
+// minimap/controls in the flow, and nodes laid out in normal flow where they could
+// not be dragged or clicked.
 import '@xyflow/react/dist/style.css';
 
 /**

@@ -6,8 +6,26 @@
  * `docs/panel-refactor-pattern.md`, "File layout").
  */
 
-/** The panel's top-level tabs. */
-export type WorkflowTab = 'editor' | 'all' | 'marketplace' | 'categories' | 'runs' | 'triggers' | 'versions';
+/**
+ * The panel's top-level tabs.
+ *
+ * There is deliberately **no marketplace tab**. The one this replaced rendered a single
+ * hard-coded workflow as "1 available" and installed it client-side — the same
+ * fixture-as-feature shape the Skills panel removed. A real marketplace needs a registry
+ * (roadmap: community features), and until then the tab is absent rather than pretending.
+ *
+ * The list is the validation source for the persisted tab as well, so a value written by
+ * an older build (or a hand-edited store) cannot land the panel on a tab that renders
+ * nothing.
+ */
+export const WORKFLOW_TABS = ['editor', 'all', 'categories', 'runs', 'triggers', 'versions'] as const;
+
+export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
+
+/** True when a persisted value is still a tab this build renders. */
+export function isWorkflowTab(value: unknown): value is WorkflowTab {
+  return typeof value === 'string' && (WORKFLOW_TABS as readonly string[]).includes(value);
+}
 
 /** The editor inspector's tabs. */
 export type InspectorTab = 'parameters' | 'settings' | 'output';

@@ -96,12 +96,20 @@ const BUILT_IN_CALENDARS: { id: 'local' | 'agents'; name: string; subtitle: stri
 ];
 
 /**
- * The nine providers the Studio ships a catalogue for, merged with the stored
- * configs.
+ * The cloud catalogue, merged with the stored configs.
  *
- * A provider with no stored row still appears — that is the point of the
- * directory: you can see what is available before adding a key. It reports
- * `unconfigured`, not `disabled`, because nothing has been turned off.
+ * A provider with no stored row still appears — that is the point of the directory: you can see
+ * what is available before adding a key. It reports `unconfigured`, not `disabled`, because
+ * nothing has been turned off.
+ *
+ * Two catalogue facts change the row:
+ *
+ * - **`implemented: false`** (replicate, fal-ai) is a provider with no adapter. It keeps its row
+ *   and its note, but offers no key field, no Validate and no switch — a key for a provider that
+ *   cannot generate is a control that writes nothing.
+ * - **`enabled: false`** on a stored row is the real off switch. The row reads `disabled` and the
+ *   switch appears only once a key exists, so turning on a provider you never configured is not
+ *   offered.
  */
 function cloudRows(stored: CloudProviderConfig[]): IntegrationDirectory {
   const rows: IntegrationRow[] = [];
@@ -112,18 +120,46 @@ function cloudRows(stored: CloudProviderConfig[]): IntegrationDirectory {
     const config = storedById.get(provider.id);
     const hasKey = Boolean(config?.apiKey);
     const id = integrationRowId('cloud', provider.id);
+
+    if (!provider.implemented) {
+      const note = 'note' in provider ? provider.note : 'No adapter yet.';
+      rows.push({
+        id,
+        kind: 'cloud',
+        sourceId: provider.id,
+        name: provider.name,
+        detail: note,
+        status: 'unconfigured',
+        statusLabel: 'No adapter yet',
+        statusReason: note,
+        modalities: [],
+        // Nothing to store, validate or switch until an adapter exists.
+        capabilities: { editable: false, tabs: [], remove: false, toggle: false },
+      });
+      records[id] = {
+        kind: 'cloud',
+        provider: config ?? { id: provider.id, name: provider.name, supportedModalities: [] },
+      };
+      continue;
+    }
+
+    const enabled = config?.enabled !== false;
+    const status: IntegrationStatus = !hasKey ? 'unconfigured' : enabled ? 'connected' : 'disabled';
     rows.push({
       id,
       kind: 'cloud',
       sourceId: provider.id,
       name: provider.name,
       detail: config?.baseUrl || (hasKey ? 'API key stored' : 'No API key stored'),
-      status: hasKey ? 'connected' : 'unconfigured',
-      statusLabel: hasKey ? 'Key stored' : 'No key',
+      status,
+      statusLabel: !hasKey ? 'No key' : enabled ? 'Key stored' : 'Disabled',
       ...(hasKey ? {} : { statusReason: 'Add an API key to route requests to this provider.' }),
       modalities: [...provider.supportedModalities],
-      // Nothing to validate until a key exists.
-      capabilities: hasKey ? KIND_CAPABILITIES.cloud : withoutPrimary(KIND_CAPABILITIES.cloud),
+      // Validate needs a key; the switch writes the stored `enabled` flag, so it needs one too.
+      capabilities: hasKey
+        ? { ...KIND_CAPABILITIES.cloud, toggle: true }
+        : { ...withoutPrimary(KIND_CAPABILITIES.cloud), toggle: false },
+      ...(hasKey ? { toggle: { checked: enabled, label: `Enable ${provider.name}` } } : {}),
     });
     records[id] = {
       kind: 'cloud',

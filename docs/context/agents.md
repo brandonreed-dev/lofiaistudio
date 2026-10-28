@@ -99,7 +99,7 @@ invented for the panel:
 | --- | --- | --- |
 | Chat with an agent (`websocket/chatHandler`) | `chat` | rounds, summed tokens, session id; a client Stop records `cancelled` |
 | Channel reply (`services/channels/channelAgentRunner`) | `channel` | closed from the **same** `measureUsage` row, so the two agree exactly |
-| Group-chat turn (`groupChatOrchestrator`) | `room` | one run per agent turn, with the room id |
+| Group-chat turn (`groupChatOrchestrator`) | `room` | one run per agent turn, with the room id and the runtime that turn actually used |
 | `POST /api/agents/:id/run` | `manual` | the panel's ▶ Run |
 | A cron schedule that names an agent | `schedule` | `TaskSchedule.agentId` — see below |
 
@@ -113,6 +113,15 @@ an agent, and `POST /api/taskSchedules/:id/run` runs whichever it names.
 the Ollama adapter; an agent whose model lives on llama.cpp or a cloud provider
 answers *without* its skills and workflows. That is recorded as
 `toolsEnabled: false` and the panel says so, rather than implying the tools ran.
+
+**A room is not tied to one runtime.** Each turn resolves its own agent's model
+through the same registry a chat turn uses, so a group conversation can mix
+llama.cpp, Unsloth and a cloud provider. `toolsEnabled` is decided per turn: only a
+turn whose runtime can answer the tool round gets the tools, and the rest record
+`false` — the rule above, applied one turn at a time. A turn whose model cannot be
+resolved at all still records a **failed** run (with no runtime to name), so the
+attempt appears in the panel instead of vanishing. An empty room is refused before
+it starts.
 
 ## What each figure means
 

@@ -287,6 +287,31 @@ export async function runStudioResponse(
   }
 
   if (modality === 'image') {
+    // Cloud opt-in first, exactly as for text and video. Without this the Stability AI adapter
+    // was registered and unreachable: every image request went to a local runtime, so the
+    // catalogue's image provider had no route to the panel.
+    const provider = cloudProviderFromRequest(request);
+    const cloud = provider && cloudAdapterRegistry ? cloudAdapterRegistry.get(provider) : undefined;
+    if (cloud?.textToImage) {
+      const cloudParams = (request.providerOptions?.localai?.image ?? {}) as ImageGenerationParams;
+      const cloudResult = await cloud.textToImage(
+        request.model,
+        promptFromRequest(request),
+        request.providerOptions?.localai?.negativePrompt ?? null,
+        cloudParams,
+      );
+
+      return responseBase(
+        request,
+        cloudResult.images.map((image, index) => ({
+          type: 'image_generation_call',
+          id: uuidv4(),
+          result: image,
+          seed: cloudResult.seeds[index],
+        })),
+      );
+    }
+
     const match = await findModel(adapterRegistry, request.model, 'image', runtime);
     if (!match) throw new Error(`Image model not found: ${request.model}`);
     if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);

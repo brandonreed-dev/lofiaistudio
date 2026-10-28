@@ -2,7 +2,7 @@ import express from 'express';
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { CloudAdapterRegistry } from '../../adapters/cloud/index.js';
@@ -62,14 +62,14 @@ function registry(adapter: unknown) {
   };
 }
 
-function app(adapter: unknown): Express {
+function app(adapter: unknown, cloud: CloudAdapterRegistry = new CloudAdapterRegistry()): Express {
   const instance = express();
   instance.use(express.json({ limit: '5mb' }));
   instance.use(
     '/api/image',
     createImageRouter({
       adapterRegistry: registry(adapter) as never,
-      cloudAdapterRegistry: new CloudAdapterRegistry(),
+      cloudAdapterRegistry: cloud,
       loadShared: async () => ({ imageToResponseRequest, responseImages }),
     }),
   );
@@ -103,6 +103,32 @@ function latestEvent(title: string) {
 }
 
 describe('POST /api/image/text-to-image', () => {
+  it('routes to a cloud image provider the panel named as its runtime', async () => {
+    // The picker's choice rides in `runtime`, and a cloud id there has to reach the cloud
+    // registry — this is the route-level half of `runStudioResponse`'s image opt-in.
+    const textToImage = vi.fn(async () => ({ images: ['data:image/png;base64,CLOUD'], seeds: [42] }));
+    const cloud = new CloudAdapterRegistry();
+    cloud.register({
+      provider: 'stability-ai',
+      name: 'Stability AI',
+      supportedModalities: ['image'],
+      validateConnection: async () => true,
+      chat: async () => '',
+      complete: async () => '',
+      textToImage,
+    });
+
+    const res = await apiRequest(app(undefined, cloud))
+      .post('/api/image/text-to-image')
+      .send({ modelId: 'core', prompt: 'a fox', runtime: 'stability-ai' })
+      .expect(200);
+
+    expect(res.body.data).toMatchObject({ images: ['data:image/png;base64,CLOUD'], seeds: [42] });
+    expect(textToImage).toHaveBeenCalledOnce();
+    // No local runtime was consulted at all.
+    expect(res.body.data.runtime).toBeUndefined();
+  });
+
   it('generates images and returns the extracted urls and seeds', async () => {
     const res = await apiRequest(app(imageAdapter()))
       .post('/api/image/text-to-image')

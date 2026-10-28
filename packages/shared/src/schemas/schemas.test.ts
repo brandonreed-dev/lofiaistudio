@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { CLOUD_PROVIDERS } from '../index.js';
 import {
   audioSynthesizeRequestSchema,
   audioTranscribeRequestSchema,
+  cloudProviderSchema,
   crudCreateSchema,
   crudUpdateSchema,
   formatIssues,
@@ -10,6 +12,8 @@ import {
   imageTextToImageRequestSchema,
   legacySttRequestSchema,
   legacyTtsRequestSchema,
+  providerIdSchema,
+  runtimeTypeSchema,
   studioResponseRequestSchema,
   textChatRequestSchema,
   textCompleteRequestSchema,
@@ -24,6 +28,21 @@ import {
  * one must fail with a path that names the offending field.
  */
 describe('request schemas', () => {
+  describe('provider ids', () => {
+    it('accepts every provider in the catalogue, so the validator cannot lag it', () => {
+      const schema = z.union([runtimeTypeSchema, cloudProviderSchema]);
+
+      for (const id of Object.keys(CLOUD_PROVIDERS)) {
+        expect(schema.safeParse(id).success, id).toBe(true);
+      }
+    });
+
+    it('still refuses an id that is neither a runtime nor a provider', () => {
+      expect(providerIdSchema.safeParse('not-a-provider').success).toBe(false);
+      expect(providerIdSchema.safeParse('local').success).toBe(false);
+    });
+  });
+
   describe('text', () => {
     it('accepts a chat payload and keeps unmodelled fields', () => {
       const parsed = textChatRequestSchema.safeParse({

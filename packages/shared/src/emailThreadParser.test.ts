@@ -74,4 +74,81 @@ describe('parseEmailThread', () => {
     expect(turns[0].bodyHtml).toBe('line one<br>line two');
     expect(turns[0].bodyText).toBe('line one\nline two');
   });
+
+  it('splits an HTML reply on its blockquote, keeping the raw HTML per turn', () => {
+    // Outlook and most web clients quote with <blockquote> rather than a `>` prefix, which is
+    // why the HTML path needs its own splitter.
+    const body = '<p>My answer</p><blockquote><p>The original question</p></blockquote>';
+
+    const turns = parseEmailThread(body, true);
+
+    expect(turns).toHaveLength(2);
+    expect(turns[0]).toMatchObject({ level: 0, meta: null });
+    expect(turns[0].bodyText).toBe('My answer');
+    expect(turns[1]).toMatchObject({ level: 1, meta: 'Quote level 1' });
+    expect(turns[1].bodyHtml).toContain('The original question');
+  });
+
+  it('splits a plain-text reply on its quote prefixes', () => {
+    // No `On … wrote:` line — some clients only prefix the history.
+    const body = ['My answer.', '> Their question.', '>> An older question.'].join('\n');
+
+    const turns = parseEmailThread(body);
+
+    expect(turns.map((turn) => turn.level)).toEqual([0, 1, 2]);
+    expect(turns[0].bodyText).toBe('My answer.');
+    expect(turns[1].bodyText).toBe('Their question.');
+    expect(turns[1].meta).toBe('Quote level 1');
+    expect(turns[2].bodyText).toBe('An older question.');
+
+    // Known limitation, pinned rather than silently accepted: the prefix regex counts only
+    // adjacent markers, so a space-separated `> >` reads as one level and keeps the inner
+    // marker in the text. Nested quotes from clients that insert that space are therefore one
+    // level deep here.
+    expect(parseEmailThread(['A.', '> > B.'].join('\n')).map((turn) => turn.level)).toEqual([0, 1]);
+  });
+
+  it('splits an Outlook From/Sent header block', () => {
+    const body = [
+      'My answer.',
+      '',
+      'From: John Doe <john@example.com>',
+      'Sent: Monday, June 5, 2024 10:30 AM',
+      'To: me@example.com',
+      'Subject: Re: hello',
+      '',
+      'The original question.',
+    ].join('\n');
+
+    const turns = parseEmailThread(body);
+
+    expect(turns.length).toBeGreaterThanOrEqual(2);
+    expect(turns[0].bodyText).toBe('My answer.');
+    expect(turns[turns.length - 1]?.bodyText).toContain('The original question.');
+  });
+
+  it('reads an attribution with an address and a date without throwing', () => {
+    // `cleanAttributionMeta` computes a "Name · date" string for this shape and the turn then
+    // discards it (see the file header). The value is unobservable today, so this pins that the
+    // path runs and still yields the same two turns.
+    const body = ['Approved.', '', 'On Mon, Jun 5, 2024 at 10:30 AM Jo <jo@x.com> wrote:', 'Old'].join('\n');
+
+    expect(parseEmailThread(body).map((turn) => turn.level)).toEqual([0, 1]);
+  });
+
+  it('reads a short attribution without inventing a meta', () => {
+    // Under ten characters, `cleanAttributionMeta` answers null; the turn still splits.
+    expect(parseEmailThread(['Ok.', '', 'On X wrote:', 'Old'].join('\n')).map((turn) => turn.level)).toEqual([0, 1]);
+  });
 });
+
+/**
+ * Deliberately not covered, and why (recorded so the pin is a decision, not a gap):
+ *
+ * - `extractOutlookMeta`'s `if (from)` and `if (sent)` branches. The only caller is
+ *   `splitByAttribution`, which runs it on text matched by `OUTLOOK_HDR_RE` — and that pattern
+ *   requires **both** a `From:` and a `Sent:` line, so neither branch can be reached from the
+ *   parser. `if (from && sent)` and the final `'Original message'` default are the reachable pair.
+ * - `EmailThreadTurn.meta` for an attribution turn: the computed value is discarded, so the
+ *   string `cleanAttributionMeta` returns is unobservable (see this file's header).
+ */
