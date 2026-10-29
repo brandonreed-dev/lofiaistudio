@@ -54,7 +54,12 @@ export default defineConfig({
       // was a chat-surface figure rather than an app figure. The real number is
       // 34.72 / 30.5 / 30.87 / 35.53.
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/*.test.{ts,tsx}', 'src/test/**', '**/*.d.ts'],
+      // `src/app.tsx` is the Vite entry point: it imports the stylesheets and calls
+      // `ReactDOM.createRoot(...).render(...)` at module scope. Covering it would mean asserting
+      // against a mocked ReactDOM — a test of the mock, not of the app — so it is excluded for the
+      // same reason the server workspace excludes its `src/index.ts`. Everything it renders (the
+      // router, the query provider, the transport interceptor) is covered through its own modules.
+      exclude: ['**/*.test.{ts,tsx}', 'src/test/**', '**/*.d.ts', 'src/app.tsx'],
       // Glob thresholds are additional gates on top of the global one: vitest
       // applies the most specific match, and the global numbers still cover the
       // whole app. That means broadening the net does not have to trade the tight
@@ -74,13 +79,14 @@ export default defineConfig({
         'src/lib/services/chatService.ts': { statements: 100, branches: 93, functions: 100, lines: 100 },
         'src/lib/services/groupChatService.ts': { statements: 100, branches: 87, functions: 100, lines: 100 },
         // Everything else: the measured app-wide figure. It was pinned at 35/31/32/36 when
-        // the suite covered far less — the comment above records 34.62%, which is what the
-        // net read before the panel, store and service suites landed. The real number is
-        // 72.72 / 64.14 / 70.26 / 72.6, so the floor now sits where the work actually is.
-        statements: 72,
-        branches: 64,
-        functions: 70,
-        lines: 72,
+        // the suite covered far less, then at 72/64/70/72 (the figure a partial net read). Phase 6
+        // closed every file that was at 0 %, so the floor is now the measured
+        // 78.71 / 69.26 / 75.85 / 78.85 — a ratchet, not a target: the gate fails on a regression and
+        // passes on the current state.
+        statements: 78,
+        branches: 69,
+        functions: 75,
+        lines: 78,
       },
     },
   },

@@ -8,20 +8,20 @@ is worked). Every number here was measured, not estimated.
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
 | `apps/server` | **93.69** | **84.74** | **94.13** | **95.03** | 93 / 84 / 93 / 94 | 174 files, 2 841 tests |
-| `apps/web` | **75.60** | **66.23** | **72.66** | **75.60** | 72 / 64 / 70 / 72 | 199 files, 2 516 tests |
+| `apps/web` | **78.71** | **69.26** | **75.85** | **78.85** | 78 / 69 / 75 / 78 | 237 files, 2 732 tests |
 | `packages/shared` | **97.10** | **87.02** | **98.19** | **98.78** | 97 / 86 / 98 / 98 | 22 files, 263 tests |
 
 The server and shared floors were ratcheted to the measured figures in v0.2.0 (shared in Phase 2,
-server in Phase 3). The web floor still sits at 72 / 64 / 70 / 72: Phase 6's first tranche lifted
-the measured figure to 75.60 / 66.23 / 72.66 / 75.60, and the floor will be ratcheted when the
-zero files are closed.
+server in Phase 3, web at the close of Phase 6, when no source file was left at 0 %). The web floor
+had sat at 72 / 64 / 70 / 72 through Phase 6 because it was pinned to a figure a partial net read;
+it is now the measured 78.71 / 69.26 / 75.85 / 78.85, rounded down.
 
 ## Targets for this release
 
 | Workspace | Now | Target | Where the gain comes from |
 | --- | --- | --- | --- |
-| server | 93.50 / 84.49 / 93.97 / 94.75 | **95 / 88 / 95 / 96** | the 31 no-test files + route suites for the new endpoints |
-| web | 75.60 / 66.23 / 72.66 / 75.60 | **80 / 72 / 78 / 80** | the 39 remaining zero files, 11 query modules, 11 stores |
+| server | 93.69 / 84.74 / 94.13 / 95.03 | **95 / 88 / 95 / 96** | the last few no-test files + route suites for the new endpoints |
+| web | 78.71 / 69.26 / 75.85 / 78.85 | **80 / 72 / 78 / 80** | the last nine zero files (done); branches are the remaining gap — the query modules and stores still carry unexercised error paths |
 | shared | 97.03 / 86.81 / 98.11 / 98.75 | **97 / 86 / 98 / 98 — met** | the five weak modules (done in Phase 2) |
 
 ## packages/shared — the five weak modules (closed)
@@ -58,9 +58,11 @@ Listed in `01-file-notes.md` (Tier B, 31 files). Grouped by what each suite must
 
 ## apps/web — progress against the zero files
 
-50 files were still at 0 % when Phase 6 began; eleven are closed, and the headline moved
-73.44 / 64.88 / 71.03 / 73.41 → **75.60 / 66.23 / 72.66 / 75.60** (2 422 → 2 516 tests, 50 → 39 files
-at 0 %). Every figure below is the measured one.
+50 files were still at 0 % when Phase 6 began. All fifty are closed, across 49 suites and 310 tests,
+and the headline moved 73.44 / 64.88 / 71.03 / 73.41 → **78.71 / 69.26 / 75.85 / 78.85** (2 422 → 2 732
+tests). No source file is at 0 % any more. Every figure below is the measured one.
+
+### Tranche 1 — the editor, the shell and the generators
 
 | File | Was | Now (st / br / fn) | What the suite pins |
 | --- | --- | --- | --- |
@@ -68,10 +70,10 @@ at 0 %). Every figure below is the measured one.
 | `components/panels/workflows/hooks/useWorkflowHotkeys.ts` | 0 % | **100** | every shortcut, the editable-target guard, the overlay owning Escape, Alt ignored, teardown |
 | `components/panels/projects/hooks/useProjectEditorHotkeys.ts` | 0 % | **100 / 95.5 / 100** | the same contract for the project editor (pinned separately, so the two cannot drift) |
 | `routes/router.tsx` | 0 % | **58.7 / 91.7 / 25.0** | every `APP_ROUTES` entry has a route and a view handle, the `*` fallback, `/login` outside the shell, `useActiveView` from the URL, and — rendered — the auth gate keeping the app open when auth is off, bouncing to `/login` when it is on, the boot placeholder, `/roles` deep-linking into the Users tab |
+| `layout/CommandPalette.tsx` | 0 % | **76.9 / 85.7 / 62.5** | navigation through `pathForView`, the drawer each create command opens, one run command per stored workflow running *that* workflow, filtering, the empty message, and closing behind every choice |
 | `components/panels/image/hooks/useImageDownloads.ts` | 0 % | **100** | blob → object URL → revoke, the id-prefixed filename, the singular toast, empty selections doing nothing, a failed fetch not throwing at the click |
 | `lib/services/downloadFile.ts` | 0 % | **100** | an *attached* anchor (Safari), revocation, no anchor left behind |
 | `lib/editor/useIsDark.ts` | 0 % | **100** | explicit theme wins, `system` follows the OS, a runtime OS change re-evaluates, no `matchMedia` → dark |
-| `layout/CommandPalette.tsx` | 0 % | **76.9 / 85.7 / 62.5** | navigation through `pathForView`, the drawer each create command opens, one run command per stored workflow running *that* workflow, filtering, the empty message, and closing behind every choice |
 | `image` / `video` / `model3d` `parts/generator/WorkflowCard.tsx` | 0 % | **98.0 / 94.0 / 80.0** (statements) | Auto plus every saved graph, the Studio-only delete, the import that selects what it imported, the scan error vs the empty hint, and — all three copies — the parse-failure message |
 
 `router.tsx`'s 25 % function figure is the per-page `lazy()` loader — one arrow per view, and the
@@ -80,15 +82,57 @@ not to test panels; each panel is covered by its own suite, and the route table 
 branches. The three remaining arms of `useWorkflowEditor` (97.5 %) are the same story: node/edge
 selectors that only differ by `kind`.
 
-Still at zero, in the plan's priority order: `CodeEditor` (85 lines), `WorkflowCanvas` (48),
-`ProjectCanvas` (48), `VersionsView` (36), `SkillTestTab` (34), `WorkflowEditorTab` (31), the Skills
-and Users lightbox tabs, the template tabs and the history toolbars.
+### Tranche 2 — the parts nobody rendered
 
-The ComfyUI workflow card's suite found a real bug, and it was in three files: a picked file that is
-not JSON surfaced V8's own message (*"Unexpected token 'o', "not json" is not valid JSON"*) because
-the `JSON.parse` was inside the `try` whose catch only substituted the friendly text for a *non*-Error
-throw. The parse is now wrapped, so the toast names the fix — *Workflow import failed — use ComfyUI
-"Export (API)" or "Save" JSON* — while an import the server refuses keeps the server's words.
+Twenty-nine suites. Where a file reached 100 %, the number says so; the rest name what is left.
+
+| Area | Files (now) | What the suites pin |
+| --- | --- | --- |
+| `lib` | `syntax.ts` **100 / 75 / 100**, `editor/theme.ts` **100**, `services/authService.ts` **100**, `services/dashboardExport.ts` **100** | the shiki cache keyed on language *and* text and a failure not cached; the theme's four extensions with the dark layer only in dark mode; every auth endpoint's path and verb; the dated CSV name |
+| Download hooks | `useVideoDownloads` **100**, `useModel3DDownloads` **100**, `useAudioDownloads` **100** | prompt-slug filenames with each panel's extension, the empty-URL skip, the singular/plural toast, and `downloadText`'s blob → click → revoke |
+| Generating tiles | `VideoGeneratingTile` **100**, `ImageGeneratingTile` **100** | the elapsed clock past a minute, the frames/batch suffix, the aspect ratio from the requested size, and the interval cleared on unmount |
+| Small parts | `CheckMark` **100**, `ResourceRow` **100**, `SimpleGrid` **100**, `ComingSoonPanel` **100**, `DashboardBanner` **100**, `StarButton` (audio) **100**, `StarButton` (video) **100**, `UserAccessTab` **100**, `UserActivityTab` **100** | the bar width agreeing with its figure, the title ladder on the placeholder panel, the local-first claim derived from `executionMode` (cloud mode replaces the claim, not just the wording), the star toggling *its* id without reaching the card, and the read-only access list saying why it is read-only |
+| Runs and diffs | `WorkflowRunsView` **100 / 92.3 / 100**, `CodeDiffView` **100** | the failure text beside the status (not only in the detail pane), the 5 s poll and its teardown, `/roles`-style detail rows appearing only when the run has them; the diff's added/removed counts, its row signs, and its two refusals (over 1 500 lines, nothing changed) |
+| History and templates | image `HistoryToolbar` **100**, `ImageHistoryTab` **100 / 87.5 / 100**, image `ImageTemplatesTab` **96.6 / 93.8 / 91.7**, video `VideoTemplatesTab` **100** | batch downloading the *filtered* set, the three distinct empty states, clear-all also dropping the lightbox target, and each template summary line (including `denoise 0` vs absent) |
+| Skills | `SkillCategoriesTab` **100**, `SkillGrantDialog` **100 / 91.7 / 100** | grouping derived from the skills (with the `+N more` note and the `Uncategorised` bucket); granting handing back whole agents, the disabled Grant button, and `already has it` only when one skill is being granted |
+| Servers | `DiscoveryDialog` **100 / 90.9 / 100**, `ServerDependencyView` **100 / 92.9 / 100** | scanning on open, the pending/failed scan states, `Use this` offered only for a reachable unconfigured row, and the three way a modality's provider can read: nothing selected, a local runtime, or cloud |
+
+### Tranche 3 — the editor surfaces
+
+Nine suites, and the two that the plan called the expensive ones turned out to be affordable.
+
+| File | Now (st / br / fn) | What the suite pins |
+| --- | --- | --- |
+| `code/CodeEditor.tsx` | **95.8 / 87.9 / 100** | against the **real** CodeMirror in jsdom: the document lands in the DOM, the starting cursor is reported, `Mod-s` reaches `onSave`, `goToLine` reports the caret and clamps past the end of the document, an external rewrite is adopted, one view keeps per-buffer state (so undo and selection survive a tab switch), a theme change does not rebuild the document, and unmount destroys the view |
+| `workflows/parts/editor/WorkflowCanvas.tsx` | **69.6 / 50.0 / 72.7** | ReactFlow itself is stubbed, but the stage's own decisions are not: node/edge/pane clicks become the tab's selection, the zoom readout rounds the viewport, zoom/fit go through the instance, the picker opens from the toolbar and from `Tab`, a choice is added unconnected and closes the picker, Escape closes it, delete is offered only with a selection, and Execute shows `Running…` |
+| `workflows/parts/editor/WorkflowEditorTab.tsx` | **94.1 / 90.9 / 83.3** | the inspector follows the selection (a node opens it, an edge does not, clearing closes it, dismissing clears the selection), rename and Active write through `updateEntity` and report a failure, Save goes through the editor hook |
+| `workflows/VersionsView.tsx` | **97.3 / 94.4 / 100** | a failed load reads as an empty history rather than hanging on `Loading`, a snapshot posts its message and refetches (and keeps the form open when it fails), a restore names the version it went back to |
+| `storage/parts/browser/StorageGrid.tsx` | **70.0 / 100 / 57.1** | the server's `mediaUrl` or the type icon, a broken thumbnail falling back to the icon, folders never drawn as images, both openers, the bulk checkbox reading the handler, the selected card, the extension+size label, and the vector badge that says *stale* in its own words |
+| `skills/parts/lightbox/SkillTestTab.tsx` | **100 / 84.1 / 100** | the form built from the same schema an agent is given, defaults prefilled, the typed POST body, a non-2xx answer reported as a failure, an internal skill reported as *skipped* rather than as a success, and a failed request reaching the output, the list and a toast |
+| `skills/parts/lightbox/SkillVersionTab.tsx` | **100 / 80.0 / 100** | only this skill's versions, newest first, the `newest` badge, the dirty-buffer warning, publish naming the version it made and clearing the note (but keeping it when the publish fails), restore naming its version |
+| `skills/parts/lightbox/SkillOverviewTab.tsx` | **100 / 97.7 / 100** | `—` rather than `0` for an unrun skill, the caveat behind each figure, the derived `Used by` chips, the unavailable banner with its Servers shortcut only when the skill declares a runtime, and Test run disabled while busy or disabled |
+| `skills/parts/installed/SkillGrid.tsx` | **100 / 94.4 / 100** | one card per skill, the name as the only opener (the card is not a click target), the star's `aria-pressed` and label, `—` for unmeasured stats, and a disabled skill faded |
+
+`WorkflowCanvas`'s 50 % branch figure is the two paths that need a real ReactFlow drag: `onConnectEnd`
+with a dropped connection and the node card's `+` handle (`flowToScreenPosition` needs a real
+viewport). `StorageGrid`'s 57 % functions are the `⋯` menu's callbacks, which live in `StorageMenu`'s
+Radix dropdown and are covered by its own interactions rather than the card's.
+
+### Still at zero
+
+Nothing. `src/app.tsx` — the Vite entry point, which calls `ReactDOM.createRoot(...).render(...)` at
+module scope — is the one exclusion, added to `vite.config.ts` with the same reasoning the server
+workspace uses for its `src/index.ts`: covering it would mean asserting against a mocked ReactDOM.
+Everything it wires up is covered through its own modules (the router suite renders the real route
+tree, the query provider and transport interceptor have their own suites).
+
+### Bugs found by these suites
+
+- **The ComfyUI workflow card blamed the parser, not the pick** — in all three panels. The
+  `JSON.parse` sat inside the `try` whose catch substitutes its friendly text only for a *non*-Error
+  throw, so a picked file that was not JSON surfaced V8's own message (*Unexpected token 'o', "not
+  json" is not valid JSON*) instead of naming the fix. The parse is wrapped now; an import the server
+  refuses still keeps the server's words.
 
 ## apps/web — the zero files at the start of Phase 6
 

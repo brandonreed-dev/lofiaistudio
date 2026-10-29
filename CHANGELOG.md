@@ -57,13 +57,19 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   `GOOGLE_OAUTH_CLIENT_SECRET`) and refuses a sign-in it cannot finish before the user is sent to a
   code screen. Gmail keeps the app password as its default method and offers Google sign-in second.
 - A test suite for the Workflows triggers view (8 tests) and for the workflows view store.
-- **Phase 6's first web-coverage tranche** — eleven suites where there were none (94 tests): the workflow editor's
-  state machine (canvas reset keyed on the workflow, add-node cascading, the trigger rule, save-then-
-  run) and its hotkeys, the project editor's hotkeys, the route table and its auth gate, the command
-  palette, the image-download helpers, the editor's dark-mode flag, the one file-download helper, and
-  the ComfyUI workflow card in all three panels. `apps/web` moves
-  73.44 / 64.88 / 71.03 / 73.41 → **75.60 / 66.23 / 72.66 / 75.60** across 199 files and 2 516 tests,
-  and the files at 0 % drop from 50 to 39.
+- **Phase 6's web-coverage tranches** — forty-nine suites where there were none (310 tests): the
+  workflow editor's state machine (canvas reset keyed on the workflow, add-node cascading, the trigger
+  rule, save-then-run) and its hotkeys, the canvas stage and the tab that owns its overlay, version
+  history, the project editor's hotkeys, the route table and its auth gate, the command palette, every
+  download helper, the editor's dark-mode flag and shiki highlighting, the ComfyUI workflow card in
+  all three panels, the generating-tile clocks, the run history and its poll, the code diff, the
+  storage grid, the image history and template tabs, the skills grid, categories, grant, test, version
+  and overview tabs, the server discovery dialog and dependency view, and the auth endpoints — plus a
+  CodeMirror host suite that mounts the **real** editor in jsdom. `apps/web` moves
+  73.44 / 64.88 / 71.03 / 73.41 → **78.71 / 69.26 / 75.85 / 78.85** across 237 files and 2 732 tests;
+  no source file is left at 0 %, and the workspace floor is ratcheted from 72 / 64 / 70 / 72 to
+  **78 / 69 / 75 / 78**. `src/app.tsx` (the Vite bootstrap) is the one exclusion, with the reasoning
+  the server workspace already applies to its `index.ts`.
 
 ### Changed
 
