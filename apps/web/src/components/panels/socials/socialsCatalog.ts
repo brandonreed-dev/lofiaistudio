@@ -129,9 +129,10 @@ export const SOCIALS_ABSENCE_NOTE =
 /**
  * What the feed does *not* do, stated where the feed is.
  *
- * The one place a reader will assume a thread and not get one, so it is said rather than discovered:
- * replies compose a new post addressed to the author, because threading needs the parent's id *and*
- * hash, which only one of the two platforms gives us.
+ * The one place a reader will assume something and not get it, so it is said rather than discovered.
+ * Both halves are true at once now: a Bluesky answer really is a threaded reply (the item carries the
+ * thread refs), and an answer on a platform that reports no thread is a new post that mentions the
+ * author. Reading is a pull either way.
  */
 export const SOCIALS_FEED_NOTE =
-  'A reply here composes a new post that mentions the author — it is not a threaded reply. Reading a feed is a sync on a timer, not a push: new items appear within fifteen minutes, or immediately with Sync now.';
+  'On Bluesky an answer is posted as a reply in the thread. On a platform that reports no thread — and for any item whose thread refs were incomplete — it becomes a new post that mentions the author instead. Reading a feed is a sync on a timer, not a push: new items appear within fifteen minutes, or immediately with Sync now.';

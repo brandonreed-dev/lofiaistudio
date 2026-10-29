@@ -2,6 +2,7 @@ import { startBackgroundTask } from '../services/backgroundTask.js';
 import { duePosts, publishPost } from '../services/social/socialPublishService.js';
 import { socialPostRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
+import { SOCIAL_QUEUE_TICK_MS } from '@lofiaistudio/shared';
 
 const log = createLogger('social-queue');
 
@@ -24,7 +25,9 @@ const log = createLogger('social-queue');
 export function startSocialScheduler(): () => void {
   return startBackgroundTask({
     label: 'Social queue',
-    intervalMs: 60_000,
+    // The published constant, so the interval the docs quote and the interval the timer uses are one
+    // value rather than two that agree by luck.
+    intervalMs: SOCIAL_QUEUE_TICK_MS,
     run: async () => {
       const due = duePosts(socialPostRepository.list());
 

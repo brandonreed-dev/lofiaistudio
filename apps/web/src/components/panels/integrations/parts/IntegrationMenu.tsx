@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   Copy,
+  ExternalLink,
   MoreHorizontal,
   Pencil,
   Power,
@@ -10,7 +11,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import type { IntegrationActionId, IntegrationRow } from '../types';
+import type { IntegrationActionId, IntegrationKind, IntegrationRow } from '../types';
 
 /**
  * The row's ⋯ menu.
@@ -30,6 +31,20 @@ const PRIMARY_ITEMS: Partial<Record<IntegrationActionId, { label: string; icon: 
   test: { label: 'Test relay', icon: Zap },
 };
 
+/**
+ * Where each kind lives, for the one action this panel cannot perform itself.
+ *
+ * A directory can show you a mailbox, a relay, a calendar and a social account, but it cannot be any
+ * of them — editing, removing or reading one belongs to its own panel. The action is offered only for
+ * the kinds that *have* a home, so the menu never lists a destination that does not exist.
+ */
+const OPEN_ITEMS: Partial<Record<IntegrationKind, { action: IntegrationActionId; label: string }>> = {
+  account: { action: 'open-inbox', label: 'Open in Inbox' },
+  channel: { action: 'open-chat', label: 'Open in Chat' },
+  calendar: { action: 'open-calendar', label: 'Open in Calendar' },
+  social: { action: 'open-socials', label: 'Open in Socials' },
+};
+
 export function IntegrationMenu({
   row,
   onAction,
@@ -41,6 +56,9 @@ export function IntegrationMenu({
 }) {
   const primaryId = row.capabilities.primary;
   const primary = primaryId ? PRIMARY_ITEMS[primaryId] : undefined;
+  // Only the kinds with a home panel get the jump, so the menu never offers a destination that
+  // does not exist.
+  const openItem = OPEN_ITEMS[row.kind];
 
   return (
     <DropdownMenu.Root>
@@ -66,6 +84,9 @@ export function IntegrationMenu({
             <MenuRow icon={Zap} label="Discover chat" disabled={busy} onSelect={() => onAction('discover')} />
           )}
           <MenuRow icon={Pencil} label="Configure" onSelect={() => onAction('configure')} />
+          {openItem && (
+            <MenuRow icon={ExternalLink} label={openItem.label} onSelect={() => onAction(openItem.action)} />
+          )}
           <MenuRow icon={Copy} label="Copy config JSON" onSelect={() => onAction('copy')} />
           {row.capabilities.toggle && row.toggle && (
             <MenuRow

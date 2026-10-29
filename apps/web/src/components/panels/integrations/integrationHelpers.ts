@@ -15,7 +15,7 @@
  *   "needs attention" figure lie.
  */
 
-import { CLOUD_PROVIDERS, RUNTIME_LABELS, applyPatch } from '@lofiaistudio/shared';
+import { CLOUD_PROVIDERS, RUNTIME_LABELS, applyPatch, socialPlatformDef } from '@lofiaistudio/shared';
 import type {
   CalendarSource,
   CalendarSyncState,
@@ -27,7 +27,6 @@ import type {
   SocialAccount,
 } from '@lofiaistudio/shared';
 import { KIND_CAPABILITIES, KIND_META } from './integrationCatalog';
-import { platformLabel } from '../socials/socialsCatalog';
 import type {
   IntegrationCapabilities,
   IntegrationCategory,
@@ -398,7 +397,10 @@ function socialRows(accounts: SocialAccount[]): IntegrationDirectory {
       kind: 'social',
       sourceId: account.id,
       name: account.name,
-      detail: [platformLabel(account.platform), account.target ? `r/${account.target}` : account.handle]
+      detail: [
+        socialPlatformDef(account.platform)?.label ?? account.platform,
+        account.target ? `r/${account.target}` : account.handle,
+      ]
         .filter(Boolean)
         .join(' · '),
       status,

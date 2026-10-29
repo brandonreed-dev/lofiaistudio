@@ -126,10 +126,12 @@ export function useIntegrationActions() {
         });
         if (row.kind === 'account') void queryClient.invalidateQueries({ queryKey: inboxKeys.accounts });
         if (row.kind === 'social') {
-          // A pass records an audience snapshot and reads engagement, so three reads move at once.
+          // A pass records an audience snapshot and reads engagement, so three reads move at once —
+          // and the figures are built from exactly those, so they move too.
           void queryClient.invalidateQueries({ queryKey: socialKeys.accounts });
           void queryClient.invalidateQueries({ queryKey: socialKeys.inbound });
           void queryClient.invalidateQueries({ queryKey: socialKeys.summary });
+          void queryClient.invalidateQueries({ queryKey: socialKeys.analytics });
         }
         const arrived =
           row.kind === 'social' && value && typeof value === 'object' && 'newInbound' in value

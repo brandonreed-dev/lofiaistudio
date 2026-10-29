@@ -438,13 +438,27 @@ the id up through context — a raw `<select>` inside a `Field` is unlabelled, w
 (`heading-order`). Neither is visible in a browser and neither is an eslint rule — the third and
 fourth time the `document.body` scan paid for itself.
 
-**Measured (accounts + publishing + feed + analytics + directory).** shared **270 tests**; server
-**189 files / 2 973 tests**; web **245 files / 2 839 tests**. Web coverage is
-**78.66 / 69.41 / 75.90 / 78.81** against floors of 78 / 69 / 75 / 78 — the branch figure clears its
-floor by **0.41**, up from the **0.01** it had after the publishing phase, because every new surface
-arrived with its own pure module and a test for the rules that are easy to get wrong (a one-point
-series, a zero range, an empty CSV cell, a window that is not offered, a social account's four states
-split across the directory's four). The remaining drag is `lib/queries/social.ts`, which still has no
-direct suite (the I-24 gap) — the store got one, the query module has not.
+**Measured (after the wrap-up pass).** shared **271 tests**; server **189 files / 2 980 tests**; web
+**246 files / 2 850 tests**. Web coverage is **78.73 / 69.47 / 75.98 / 78.89**, and the floors moved with
+it: the global branch floor went **69 → 69.3**, and `src/components/panels/socials/**` now has its own
+per-glob ratchet (77 / 72 / 77 / 77 against a measured 77.58 / 72.02 / 77.86 / 77.81), so a regression in
+any one of the four phases fails on its own. That glob covers the subfolders, which is why it reads lower
+than the folder alone (88.76 / 83.38 / 82.35 / 89.20) — the drag is `hooks/` at 60.68 / 42.35 / 76.66 /
+59.54, where `useSocialActions`, `useSocialFeed` and `useSocialsHotkeys` are exercised only through the
+panel test. **That is the next coverage target**, and it is stated here rather than papered over.
+`lib/queries/social.ts` — the I-24 gap the earlier phases kept mentioning — has a suite at last
+(80 / 100 / 83.33 / 80).
+
+**The wrap-up pass found four things worth recording**, each of which is now pinned by a test:
+
+- **Retrying a `partial` duplicated the post.** The publisher looped over every target, so pressing
+  *Retry* re-sent to the network that already had it. It now carries the `published` outcomes forward.
+- **`pruneSocialHistory` had no caller** — retention was written, tested and never ran.
+  `startSocialRetention()` schedules it at boot and daily.
+- **`awaitingReply` could only grow**, because nothing wrote `repliedAt`. The reply link
+  (`inReplyToInboundId`) is what makes the figure real, and Bluesky now threads the answer.
+- **Three of the six blockers overstated their case.** X is *reachable and unbuilt* (it documents a
+  PIN-based OAuth 1.0a flow for apps that cannot embed a browser), YouTube and TikTok are *audit-gated*
+  rather than impossible, and only Meta/LinkedIn are genuinely out of reach from loopback.
 
 

@@ -73,12 +73,18 @@ flag. Every unimplemented entry carries a **blocker**: the reason this build can
 | --- | --- | --- |
 | **Bluesky** | **implemented** | A handle and an **app password** is the whole sign-in: no OAuth app to register, no redirect URI, no review |
 | **Reddit** | **implemented** | A "script" app needs a client id/secret and the account's own credentials — and **no redirect URI**, which is what makes it reachable from loopback |
-| X (Twitter) | listed, no client | Posting needs a **paid API tier**; nothing here can bill one |
-| YouTube | listed, no client | Uploading needs a Google OAuth app with `youtube.upload` **verified by Google** |
-| Meta / Facebook | not possible | OAuth needs a **public HTTPS redirect URI**; this build binds to loopback |
-| Instagram | not possible | Publishes by fetching a **public media URL**, which a loopback build cannot serve |
-| LinkedIn | not possible | Public redirect URI, plus app review for the posting scope |
-| TikTok | not possible | An audited app with a public redirect URI |
+| X (Twitter) | **reachable, not built** | X documents a **PIN-based OAuth 1.0a** flow "for apps that cannot access or embed a web browser": `oauth_callback=oob`, and the user pastes a 7-digit PIN. Loopback is no obstacle; what is missing is an X client here and a developer account with write access |
+| YouTube | **audit-gated** | Signing in works from loopback (Google's installed-app flow takes a loopback redirect). Uploads from a project that has **not passed YouTube's compliance audit** are restricted, and one upload costs ~1,600 of the 10,000 daily quota units |
+| TikTok | **audit-gated** | Login Kit needs an **HTTPS** redirect, and *"all content posted by unaudited clients will be restricted to private viewing mode"*. It posts the **local file** (`source: FILE_UPLOAD`), so no public media URL is needed |
+| Meta / Facebook | not from loopback | App review for `pages_manage_posts`, and OAuth needs a **public HTTPS redirect URI**; this build binds to loopback |
+| Instagram | not from loopback | Meta **cURLs the media** it publishes — *"the media must be hosted on a publicly accessible server at the time of the attempt"* — which a loopback build cannot serve. Plus an HTTPS redirect, Advanced Access review and Page Publishing Authorization |
+| LinkedIn | not from loopback | *"Add the redirect (callback) URL via HTTPS to your server"* — no localhost — plus an access request for the posting scope |
+
+**Three categories, not two.** "Not possible" was wrong for three of these: X is reachable today and
+unbuilt, and YouTube and TikTok work except that their content stays restricted until an audit. A tile
+that calls a merely-gated platform impossible is the same failure as an invented metric, so the
+`blocker` strings say which kind of obstacle each one has — and `socialPlatforms.test.ts` pins the
+distinction.
 
 The table also carries an optional **`target`**: a destination the account has to name before anything
 can be published. Reddit is the only platform that needs one — a submission goes to a **subreddit**
@@ -190,6 +196,12 @@ tick and a click, or two ticks) cannot double-post; a second attempt is a **409*
 recorded and **not retried automatically**: silently re-sending to a network that may have accepted
 the first attempt is worse than a visibly failed row, so retrying is a user action.
 
+**A retry is per target, and a target that accepted the post is never sent again.** The queue's
+button says *Retry* on a `partial`, so this path is one a user reaches: `publishPost` carries the
+`published` outcomes forward and only attempts the rest. Without that, retrying a two-network
+fan-out would post a second copy to the network that already had it — the worst failure this panel
+could produce, because it is the audience that sees it.
+
 **The queue tick** (`scheduler/socialScheduler.ts`) runs every minute on
 `startBackgroundTask`, and the due-rule is `duePosts` — pure, tested, and **fail-closed**: a post must
 be `scheduled`, carry a parseable instant, and have reached it, so a malformed timestamp cannot
@@ -242,12 +254,22 @@ than mapped into a field that means something else.
 **Retention** (`services/social/socialRetention.ts`): inbound items go at **90 days**, audience
 snapshots at **180** — the two windows are different constants because they measure different things.
 The prune keeps a row exactly at the cutoff, keeps a row whose clock cannot be parsed, and writes
-nothing when nothing is old enough.
+nothing when nothing is old enough. `startSocialRetention()` runs it **at boot and once a day** with
+the other sweeps (`usageEvents`, agent runs, skill runs, runtime events), because the sync pass grows
+both collections and nothing else shrinks them; a failed prune is logged and retried tomorrow rather
+than taking the server down.
 
-**A reply is a new post, and the tab says so.** *Reply* opens the composer seeded with
-`@handle ` and that account preselected — one write path, not two — and `SOCIALS_FEED_NOTE` states
-plainly that it is *not* a threaded reply. The platform's own page is where the thread is, so the
-other action is *Open on Bluesky* / *Open on Reddit*.
+**A reply is a new post, and it is traceable.** *Reply* opens the composer seeded with
+`@handle `, that account selected, **and the item's id**. Saving the post carries
+`inReplyToInboundId`; publishing stamps `repliedAt` on the item once anything reached a network. That
+is what makes the feed's *"3 awaiting a reply"* a figure that can fall, and why a *failed* answer
+leaves the item unanswered rather than marking the conversation handled.
+
+**On Bluesky a reply threads; everywhere else it mentions.** AT Protocol needs both ends of the
+thread — `root` and `parent`, each with a uri *and* a content hash. The notification carries them
+inside the record, so the sync stores `replyTo` on the item and the publisher passes it through as
+`record.reply`. An item whose refs were absent or half-reported falls back to a plain post, which is
+what `SOCIALS_FEED_NOTE` told the user would happen.
 
 ## Analytics
 
@@ -291,6 +313,9 @@ Two live controls, one deliberate omission:
   answers **502** with the platform's reason, so the row shows it rather than a green tick.
 - **The switch** writes `enabled` — the flag `dueAccounts` reads, so pausing from the directory really
   does stop the fifteen-minute pull.
+- **Open in Socials** (the row's ⋯ menu) is where the *editing* happens. The jump goes through
+  `pathForView`, so a route rename cannot leave it pointing at a dead path; the same slot serves Inbox,
+  Chat and Calendar for their kinds, and a kind with no routed panel offers no jump at all.
 - **No editor and no remove.** Which fields a social account has depends on the platform, and this panel
   already owns that form; a second generic one would be worse at every platform. Disconnecting asks a
   question ("this deletes the credential") that the directory cannot ask, so it stays here.
@@ -362,21 +387,21 @@ it did.
 
 ## Not implemented (deliberate)
 
-- **The inbound feed and a sync pass.** `SocialInboundItem` and `followersCount` are read, but nothing
-  pulls them yet, so the badge can only count rows that were seeded, and the audience figure is only
-  what a connect captured.
-- **Analytics.** No impressions, no engagement, no sentiment: the first two need published posts to
-  be re-read from the platform, and the third would need an on-demand classification pass.
-- **Automatic retry of a failed post.** Retrying is the row's button — see *Publishing and the queue*.
+- **Automatic retry of a failed post.** Retrying is the row's button, and it re-attempts only the
+  targets that did not accept the post — see *Publishing and the queue*.
 - **Scheduling with a timezone.** A `datetime-local` value is read in the browser's own zone and
   stored as an instant; the queue compares instants, so a server in another zone is still correct.
-- **X, YouTube, Meta, Instagram, LinkedIn, TikTok.** Each tile states its blocker; see the table above.
-- **Replying with a thread.** *Reply* composes a new post mentioning the author; threading needs the
-  parent's id **and** hash, which only one of the two platforms gives us.
 - **Push notifications for the feed.** A sync runs on a fifteen-minute timer. Bluesky has a firehose
   and Reddit has none; polling is the honest mechanism for a loopback-only build.
 - **Impressions, clicks, conversions, sentiment, and an engagement rate.** The APIs this build can reach
   expose none of them, so no figure claims them — the Analytics tab prints the reasons instead.
+- **Threading outside Bluesky.** AT Protocol is the only one of the two platforms that reports a
+  thread's `root` and `parent` (with content hashes), so a Reddit answer is a comment posted through
+  the inbox rather than a nested reply. The composer says which it will be.
+- **An X client.** See the table above: reachable, not built. The PIN flow plus an HMAC-SHA1 signature
+  builder and a two-step connect dialog are a feature of their own, not a paragraph of this one.
+- **YouTube and TikTok.** Both are audit-gated rather than impossible; their tiles say exactly what
+  would have to happen before content is public.
 - **A theme button.** The shell owns theming (`Layout`), so the mock's 🌓 is not duplicated.
 - **Persisting the search or the tab.** The tab is URL state (`?tab=queue`, so `/posts` can deep-link
   into it) and a stale search that hides everything is a worse greeting than the full list.
@@ -386,12 +411,12 @@ it did.
 | Area | File |
 | --- | --- |
 | The catalogue: every unimplemented platform carries a reason, credential and secret specs, post limits, the destination spec, the guard | `packages/shared/src/socialPlatforms.test.ts` |
-| The Bluesky client: request shapes, `@`-stripping, the refusal → code map, timeout vs unreachable, inbound filtering, engagement defaults | `apps/server/src/services/social/blueskyClient.test.ts` |
+| The Bluesky client: request shapes, `@`-stripping, the refusal → code map, timeout vs unreachable, inbound filtering, **thread refs (and a half-reported one dropped)**, engagement defaults | `apps/server/src/services/social/blueskyClient.test.ts` |
 | The Reddit client: Basic on the token endpoint vs Bearer on the API, the required `User-Agent`, the refresh grant, the **soft refusal** (a 200 whose `errors` is non-empty), subreddit normalising | `apps/server/src/services/social/redditClient.test.ts` |
 | The service: verify-before-store, encrypted at rest, masked on read, blank-secret-unchanged, the summary's coverage | `apps/server/src/services/social/socialAccountService.test.ts` |
-| The publisher: one outcome per target, `partial`, the claim lock, a paused or removed account, `needs_reauth` on a refused credential, the due-rule | `apps/server/src/services/social/socialPublishService.test.ts` |
+| The publisher: one outcome per target, `partial`, the claim lock, a paused or removed account, `needs_reauth` on a refused credential, the due-rule, **a retry that skips the networks that already took it**, **a threaded Bluesky answer and the `repliedAt` stamp** | `apps/server/src/services/social/socialPublishService.test.ts` |
 | The sync: dedupe per account, the due-rule, an audience snapshot only where the platform reports one, a refused credential marking the account, engagement re-read by the id publishing kept | `apps/server/src/services/social/socialSyncService.test.ts` |
-| Retention: the boundary row survives, an unreadable clock survives, nothing written when nothing is old enough, and the two windows really differ | `apps/server/src/services/social/socialRetention.test.ts` |
+| Retention: the boundary row survives, an unreadable clock survives, nothing written when nothing is old enough, the two windows really differ, **and the sweep runs at boot then daily until it is stopped** | `apps/server/src/services/social/socialRetention.test.ts` |
 | Analytics: a gap stays a gap, one point is not a trend, counts are never rates, the publishing series is sparse, the limits travel with the numbers | `apps/server/src/services/social/socialAnalyticsService.test.ts` |
 | The queue tick: what is due, one failure not stopping the rest, the interval, teardown | `apps/server/src/scheduler/socialScheduler.test.ts` |
 | The routes: masking, the catalogue, the refusals, `enabled` must be a boolean, the draft/schedule split, the 409s, the feed's order and read flag, **no secret anywhere in the activity log** | `apps/server/src/routes/api/social.test.ts` |
@@ -401,14 +426,15 @@ it did.
 | The connect dialog's rules: required fields, the secret rule | `apps/web/src/components/panels/socials/socialAccountEditorHelpers.test.ts` |
 | The feed's derivations: the age (including an unreadable clock and a clock running fast), newest first, the unread count, the search, the reply draft | `apps/web/src/components/panels/socials/socialFeedHelpers.test.ts` |
 | The analytics derivations: signed counts and their coverage captions, a single point refusing to be a line, a flat series not dividing by zero, the grid, the CSV and its download | `apps/web/src/components/panels/socials/socialAnalyticsHelpers.test.ts` |
-| Panel over MSW: cards, figures, filtering, the switch's body, all four tabs, the deep link, the publish call, the feed's order and read call, the reply prefill, the analytics window switch, four axe scans | `apps/web/src/components/panels/socials/SocialsPanel.test.tsx` |
+| Panel over MSW: cards, figures, filtering, the switch's body, all four tabs, the deep link, the publish call, the feed's order and read call, the reply prefill **and the `inReplyToInboundId` it saves**, the replied chip, the analytics window switch, four axe scans | `apps/web/src/components/panels/socials/SocialsPanel.test.tsx` |
+| The reads and the **cache contract**: which writes invalidate what, and that a closed analytics tab issues no request | `apps/web/src/lib/queries/social.test.tsx` |
 | Placement and the badge mapping | `apps/web/src/components/layout/{navigation,navBadges}.test.ts` |
 | The badge rendered in the shell | `apps/web/src/components/layout/Layout.test.tsx` |
 
 ```sh
 npm test -w @lofiaistudio/shared -- src/socialPlatforms.test.ts
 npm test -w @lofiaistudio/server -- src/services/social src/scheduler/socialScheduler.test.ts src/routes/api/social.test.ts
-npm test -w @lofiaistudio/web -- src/components/panels/socials src/components/layout
+npm test -w @lofiaistudio/web -- src/components/panels/socials src/components/layout src/lib/queries/social.test.tsx
 ```
 
 The panel suite runs axe against `document.body` with the lightbox open as well as closed: the

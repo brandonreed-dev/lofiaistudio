@@ -35,6 +35,7 @@ afterAll(async () => {
 beforeEach(() => {
   repo.socialAccountRepository.replace([]);
   repo.socialPostRepository.replace([]);
+  repo.socialInboundRepository.replace([]);
 });
 
 function json(body: unknown, status = 200): Response {
@@ -187,6 +188,39 @@ describe('publishPost', () => {
     expect(published.results[1]?.error).toContain('does not allow you to post');
   });
 
+  it('retries only the targets that did not accept the post, so nothing is posted twice', async () => {
+    repo.socialAccountRepository.replace([blueskyAccount(), redditAccount()]);
+    const partial = post({
+      status: 'partial',
+      publishedAt: '2026-10-01T00:00:00.000Z',
+      targetAccountIds: ['bsky', 'rdt'],
+      results: [
+        {
+          accountId: 'bsky',
+          status: 'published',
+          externalUrl: 'https://bsky.app/profile/lofi.bsky.social/post/3k',
+          externalId: 'at://did:plc:abc/app.bsky.feed.post/3k',
+          at: '2026-10-01T00:00:00.000Z',
+        },
+        { accountId: 'rdt', status: 'failed', at: '2026-10-01T00:00:00.000Z', error: 'refused' },
+      ],
+    });
+    repo.socialPostRepository.add(partial);
+    const { impl, calls } = network();
+
+    const retried = await service.publishPost(partial, { fetchImpl: impl });
+
+    // The network that already has the post is not touched at all — a second copy in front of the
+    // audience is the failure this rule exists to prevent, and the queue's own button says "Retry".
+    expect(calls.some((url) => url.includes('createSession'))).toBe(false);
+    expect(calls.some((url) => url.includes('/api/submit'))).toBe(true);
+    expect(retried.status).toBe('published');
+    // Both outcomes survive, and the original publish time is kept rather than reset to the retry.
+    expect(retried.results).toHaveLength(2);
+    expect(retried.results[0]).toMatchObject({ accountId: 'bsky', externalUrl: partial.results[0]?.externalUrl });
+    expect(retried.publishedAt).toBe('2026-10-01T00:00:00.000Z');
+  });
+
   it('records `failed` and keeps the reason when nothing published', async () => {
     repo.socialAccountRepository.replace([redditAccount()]);
     repo.socialPostRepository.add(post({ targetAccountIds: ['rdt'] }));
@@ -251,5 +285,89 @@ describe('publishPost', () => {
     expect(published.status).toBe('failed');
     // The card has to say so too — not only this row's error.
     expect(accounts.getAccount('rdt')?.status).toBe('needs_reauth');
+  });
+});
+
+describe('answering an inbound item', () => {
+  /** A fetch double that answers Bluesky and captures what it was asked to create. */
+  function captor() {
+    const bodies: Record<string, unknown>[] = [];
+    const impl: SocialFetch = async (url, init) => {
+      if (url.includes('createSession')) {
+        return json({ accessJwt: 'jwt', refreshJwt: 'r', did: 'did:plc:abc', handle: 'lofi.bsky.social' });
+      }
+      if (url.includes('createRecord')) {
+        bodies.push((JSON.parse(String(init?.body ?? '{}')) as { record?: Record<string, unknown> }).record ?? {});
+        return json({ uri: 'at://did:plc:abc/app.bsky.feed.post/answer', cid: 'cid-answer' });
+      }
+      return json({}, 404);
+    };
+    return { impl, bodies };
+  }
+
+  const item = (overrides: Record<string, unknown> = {}) => ({
+    id: 'i1',
+    accountId: 'bsky',
+    platformMessageId: 'at://did:plc:priya/app.bsky.feed.post/reply-1',
+    kind: 'reply' as const,
+    author: 'Priya',
+    body: 'Great release!',
+    receivedAt: '2026-10-28T09:00:00.000Z',
+    read: false,
+    ...overrides,
+  });
+
+  it('threads a Bluesky answer under the item, with both ends of the thread', async () => {
+    repo.socialAccountRepository.replace([blueskyAccount()]);
+    repo.socialInboundRepository.replace([
+      item({
+        replyTo: {
+          root: { uri: 'at://did:plc:abc/app.bsky.feed.post/3k', cid: 'cid-root' },
+          parent: { uri: 'at://did:plc:priya/app.bsky.feed.post/reply-1', cid: 'cid-parent' },
+        },
+      }),
+    ]);
+    const answer = post({ inReplyToInboundId: 'i1', origin: 'reply', targetAccountIds: ['bsky'] });
+    repo.socialPostRepository.add(answer);
+    const { impl, bodies } = captor();
+
+    const published = await service.publishPost(answer, { fetchImpl: impl });
+
+    expect(published.status).toBe('published');
+    // Both ids *and* hashes: AT Protocol rejects a half-formed reference.
+    expect(bodies[0]?.reply).toEqual({
+      root: { uri: 'at://did:plc:abc/app.bsky.feed.post/3k', cid: 'cid-root' },
+      parent: { uri: 'at://did:plc:priya/app.bsky.feed.post/reply-1', cid: 'cid-parent' },
+    });
+    // Answering it is recorded, so "awaiting a reply" can fall.
+    expect(repo.socialInboundRepository.list()[0]?.repliedAt).toBeTruthy();
+  });
+
+  it('answers as a plain post when the item reported no thread', async () => {
+    repo.socialAccountRepository.replace([blueskyAccount()]);
+    repo.socialInboundRepository.replace([item({ platformMessageId: 'at://mention-1', kind: 'mention' })]);
+    const answer = post({ inReplyToInboundId: 'i1', origin: 'reply', targetAccountIds: ['bsky'] });
+    repo.socialPostRepository.add(answer);
+    const { impl, bodies } = captor();
+
+    await service.publishPost(answer, { fetchImpl: impl });
+
+    // No invented thread: the body's `@handle` still reaches the person, which is what the composer
+    // told the user would happen.
+    expect(bodies[0]?.reply).toBeUndefined();
+  });
+
+  it('leaves the item unanswered when the answer did not go out', async () => {
+    repo.socialAccountRepository.replace([redditAccount({ target: 'r/x' })]);
+    repo.socialInboundRepository.replace([item({ accountId: 'rdt', platformMessageId: 't1_abc' })]);
+    const answer = post({ inReplyToInboundId: 'i1', origin: 'reply', targetAccountIds: ['rdt'] });
+    repo.socialPostRepository.add(answer);
+    const { impl } = network({ redditRefusal: true });
+
+    const published = await service.publishPost(answer, { fetchImpl: impl });
+
+    expect(published.status).toBe('failed');
+    // A failed answer must not mark the conversation as handled.
+    expect(repo.socialInboundRepository.list()[0]?.repliedAt).toBeUndefined();
   });
 });

@@ -31,10 +31,12 @@ interface SocialsComposerState {
   draft?: SocialsComposerSeed;
 }
 
-/** What a Reply starts the composer with: the account it came from, and a mention to answer. */
+/** What a Reply starts the composer with: the account it came from, a mention to answer, and the item. */
 export interface SocialsComposerSeed {
   accountIds: string[];
   body: string;
+  /** The inbound item being answered — stamped `repliedAt` once the answer is published. */
+  inboundId?: string;
 }
 
 interface SocialsState {

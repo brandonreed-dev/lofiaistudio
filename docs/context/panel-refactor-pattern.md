@@ -2299,3 +2299,73 @@ account lightbox, and the invite dialog — with these deliberate deviations:
   suite ran in October, so "an invitation that has not expired" was already expired. They
   are relative to the clock now, which is the rule the Calendar panel's tests already state.
 
+
+## Worked example: the Socials panel
+
+The Socials panel was built to `docs/redesign/lofi_ai_studio_socials_redesign.html` — a mock that draws
+**eight** networks and one generic "OAuth token" field. Both are wrong for a loopback-only build: only
+platforms that can sign in without a public redirect are reachable, and each platform wants a different
+shape of secret. `docs/context/socials.md` holds the domain detail; this is the pattern applied, and
+what the four phases taught.
+
+```
+panels/socials/
+  SocialsPanel.tsx             # thin root: header, figures, FOUR tabs, the two overlays
+  types.ts                     # SocialsTab · AccountRow · PostRow · InboundRow · SocialDirectory
+  socialsCatalog.ts            # pure: platform colours, status/post meta, the two absence notes
+  socialsHelpers.ts            # pure: rows, filters, KPIs and their coverage captions
+  socialsPanelHelpers.ts       # pure: the tab contract, queue rows/order, publish refusals
+  socialComposerHelpers.ts     # pure: draft ↔ payload, save vs publish, per-platform limits
+  socialFeedHelpers.ts         # pure: age, order, unread, search, the reply draft
+  socialAnalyticsHelpers.ts    # pure: KPIs, the growth path, the heatmap grid, the CSV
+  socialAccountEditorHelpers.ts# pure: the connect form's fields and the secret rule
+  hooks/
+    useSocialDirectory.ts      # the four reads, merged once
+    useSocialActions.ts        # accounts: test / connect / update / toggle / remove
+    useSocialComposer.ts       # posts: save / publish / delete — the one write path
+    useSocialFeed.ts           # the feed's two writes: sync, mark read
+    useSocialsTab.ts           # the tab as URL state (?tab=accounts|queue|feed|analytics)
+    useSocialsHotkeys.ts       # / search · n new · Esc
+  parts/
+    SocialsHeader · SocialsKpiRow · SocialsTabs · SocialsFilterBar
+    accounts/ · queue/ · feed/ · analytics/ · lightbox/ · shared/
+```
+
+### What the four tabs cost
+
+**Accounts** and **Queue** are the same shape as every other panel: a derived row list, a lightbox, a
+composer. The two later tabs are where the pattern needed new rules:
+
+- **The feed is a pull, and says so.** `useSocialFeed` owns a sync and a read flag; a *`… · 2`* count in the
+  tab strip is the unread figure and the header carries the summary's `awaitingReply`. An empty feed is
+  `Nothing has arrived yet` with a **Sync now**, which is a different sentence from "no items match".
+- **Analytics is a lens, not a destination.** Its window (30/90/180 days) lives in the store, not the URL,
+  and `useSocialAnalytics(window, enabled)` only reads while the tab is open. Every figure is a count of
+  something recorded, and the payload ships `limits` — impressions, clicks, conversions, sentiment and an
+  engagement *rate* do not exist in either API — which the tab prints verbatim.
+- **A reply is one write path.** It seeds the composer (`@handle`, the account, and the item's id) rather
+  than adding a second create endpoint; publishing stamps `repliedAt` on the item, which is what makes
+  the "awaiting a reply" figure fall. On Bluesky the stored thread refs make it a real reply.
+
+### Bugs found on the way (the Socials passes)
+
+- **An unlabelled `<select>`.** The platform picker was a raw element inside a `Field`; `Field` owns the
+  `<label htmlFor>` and only the shared `Select` picks the id up through context, so it rendered with no
+  accessible name. `eslint-plugin-jsx-a11y` does not flag it; axe's `select-name` does.
+- **`empty-table-header`.** The analytics heatmap printed an hour label every sixth column and left the
+  other `<th>`s blank. Every header has an `sr-only` name now.
+- **`heading-order`.** The three analytics cards used `<h3>` directly under the page's `<h1>`. They are
+  `<h2>`.
+- **Retrying a `partial` duplicated the post.** `publishPost` looped over *every* target and overwrote
+  `results`, so pressing **Retry** on a fan-out that reached one network re-sent to that network too. It
+  now carries the `published` outcomes forward and attempts only the rest — the audience-visible failure
+  this panel could produce, found in review rather than by a test, and pinned by one now.
+- **`pruneSocialHistory` had no caller.** The retention module was written and tested, and nothing ever
+  ran it. `startSocialRetention()` schedules it at boot and daily with the other sweeps.
+- **`awaitingReply` could only grow.** Nothing wrote `repliedAt`, so the figure counted every item ever.
+  The reply link is what makes it real; the field is now written by publishing and read by the feed.
+- **A blocker that overstated.** Three of the six unimplemented platforms were described as unreachable
+  when they are merely *gated* (YouTube, TikTok) or *reachable and unbuilt* (X, whose PIN-based OAuth
+  1.0a flow exists precisely for apps that cannot embed a browser). The `blocker` strings now name the
+  category, and a shared test pins it — a tile that calls a gated platform impossible is the same
+  failure as an invented metric.

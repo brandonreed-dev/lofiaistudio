@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type {
   CalendarSyncState,
@@ -181,11 +181,18 @@ function makeWrapper() {
   );
 }
 
+/** Renders the current path, so a jump to another panel can be asserted. */
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="location">{location.pathname}</span>;
+}
+
 function renderPanel() {
   const Wrapper = makeWrapper();
   return render(
     <Wrapper>
       <IntegrationsPanel />
+      <LocationProbe />
     </Wrapper>,
   );
 }
@@ -327,6 +334,30 @@ describe('IntegrationsPanel — the actions', () => {
     expect(calls.find((call) => call.method === 'POST')?.url).toBe('/api/social/accounts/soc-1/sync');
     // The count comes from the payload, so the row cannot claim a sync it did not see.
     await waitFor(() => expect(card.textContent).toContain('2 new items'));
+  });
+
+  it('jumps to the panel that owns the row, because a directory cannot be one', async () => {
+    renderPanel();
+    await ready();
+
+    // The action is offered only for a kind with a home, and it goes through `pathForView`, so a
+    // route rename cannot leave it pointing at a dead path.
+    // Radix opens the menu on `pointerdown`, not on `click`.
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for LoFi on Bluesky' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Open in Socials/ }));
+
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/socials'));
+  });
+
+  it('offers no jump on a kind that has no panel of its own', async () => {
+    renderPanel();
+    await ready();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ollama' }));
+
+    // A runtime is managed by the Servers page, which is not one of the routed panels this row can
+    // hand off to — so the menu says nothing rather than naming a destination it cannot reach.
+    expect(screen.queryByRole('menuitem', { name: /Open in/ })).toBeNull();
   });
 
   it('writes the social switch, which is the flag the sync pass reads', async () => {

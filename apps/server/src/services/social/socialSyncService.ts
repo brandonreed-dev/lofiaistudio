@@ -155,6 +155,9 @@ async function fetchInbound(
       receivedAt: entry.indexedAt || received,
       read: false,
       ...(entry.url ? { externalUrl: entry.url } : {}),
+      // Carried only when the platform reported the whole thread — the publisher falls back to a
+      // mention otherwise, which the composer's own note already says.
+      ...(entry.replyTo ? { replyTo: entry.replyTo } : {}),
     }));
   }
 

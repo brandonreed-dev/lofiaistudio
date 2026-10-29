@@ -1,5 +1,5 @@
 import { startBackgroundTask } from '../services/backgroundTask.js';
-import { dueAccounts, syncAccount } from '../services/social/socialSyncService.js';
+import { dueAccounts, SOCIAL_SYNC_INTERVAL_MS, syncAccount } from '../services/social/socialSyncService.js';
 import { socialAccountRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
 
@@ -18,7 +18,8 @@ const log = createLogger('social-sync');
 export function startSocialSyncScheduler(): () => void {
   return startBackgroundTask({
     label: 'Social sync',
-    intervalMs: 15 * 60_000,
+    // The same constant the due-rule compares against, so there is one interval, not two.
+    intervalMs: SOCIAL_SYNC_INTERVAL_MS,
     run: async () => {
       for (const account of dueAccounts(socialAccountRepository.list())) {
         try {

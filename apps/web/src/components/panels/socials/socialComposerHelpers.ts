@@ -18,6 +18,13 @@ export interface PostDraft {
   targetAccountIds: string[];
   /** `datetime-local` value (`YYYY-MM-DDTHH:mm`); empty means "save as a draft". */
   scheduledAt: string;
+  /**
+   * The inbound item this post answers, when it was opened from the feed's Reply.
+   *
+   * Not a form field: it travels with the draft so publishing can stamp `repliedAt` on the item, and
+   * Bluesky can thread the answer under the post it replies to.
+   */
+  inReplyToInboundId?: string;
 }
 
 /** An empty draft, with nothing preselected — a post with no target is a valid draft. */
@@ -112,6 +119,8 @@ export function composerPayload(draft: PostDraft): Record<string, unknown> {
     // An emptied schedule is sent as an empty string rather than omitted: `PUT` merges, so an
     // omitted key would leave a stale instant on a post the user just un-scheduled.
     scheduledAt: scheduledAt ?? '',
+    // Sent only when the post answers something, so an ordinary post carries no link to invent.
+    ...(draft.inReplyToInboundId ? { inReplyToInboundId: draft.inReplyToInboundId } : {}),
   };
 }
 

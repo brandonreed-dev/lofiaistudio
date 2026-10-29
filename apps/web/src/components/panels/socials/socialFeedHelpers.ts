@@ -87,8 +87,11 @@ export function filterInboundRows(rows: InboundRow[], search: string): InboundRo
  * A mention, then a blank line for the answer: the account's own handle is public, and starting with
  * it is what makes the resulting post reach the person in every network's semantics. The item's body
  * is not quoted — it can be long, and a post length limit is per network.
+ *
+ * `inboundId` is what makes the answer *traceable*: publishing stamps `repliedAt` on the item, so the
+ * feed's "awaiting a reply" figure falls and the card can show it was answered.
  */
-export function replyDraft(row: InboundRow): { accountIds: string[]; body: string } {
+export function replyDraft(row: InboundRow): { accountIds: string[]; body: string; inboundId: string } {
   const handle = row.item.authorHandle ?? row.item.author;
-  return { accountIds: [row.item.accountId], body: `@${handle} ` };
+  return { accountIds: [row.item.accountId], body: `@${handle} `, inboundId: row.item.id };
 }

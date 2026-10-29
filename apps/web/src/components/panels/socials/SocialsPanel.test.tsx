@@ -490,16 +490,17 @@ describe('the feed tab', () => {
     renderPanel('/socials?tab=feed');
     await feedReady();
 
-    // The limitation is stated where the assumption would be made.
-    expect(screen.getByText(/it is not a threaded reply/i)).toBeDefined();
+    // The limitation is stated where the assumption would be made: threaded on Bluesky, a mention
+    // elsewhere.
+    expect(screen.getByText(/On Bluesky an answer is posted as a reply in the thread/)).toBeDefined();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]!);
 
-    // The store is the contract: `openReply` is what carries the mention and the target account.
+    // The store is the contract: `openReply` is what carries the mention, the target and the item.
     await waitFor(() => {
       expect(useSocialsStore.getState().composer).toEqual({
         open: true,
-        draft: { accountIds: ['a1'], body: '@priya.bsky.social ' },
+        draft: { accountIds: ['a1'], body: '@priya.bsky.social ', inboundId: 'i1' },
       });
     });
     // …and the composer is on screen, prefilled rather than blank. `getByDisplayValue` compares a
@@ -508,6 +509,55 @@ describe('the feed tab', () => {
     expect(body.value).toBe('@priya.bsky.social ');
     // The target is preselected, so the reply reaches the account the item arrived on.
     expect(screen.getByRole('checkbox', { checked: true })).toBeDefined();
+  });
+
+  it('marks an answered item, and counts what is still awaiting one', async () => {
+    server.use(
+      http.get('/api/social/inbox', () =>
+        apiOk([{ ...INBOUND[0]!, repliedAt: '2026-10-29T11:30:00.000Z' }, INBOUND[1]!]),
+      ),
+    );
+
+    renderPanel('/socials?tab=feed');
+    await feedReady();
+
+    // The item's own state, beside its kind — an answer is a fact about the conversation.
+    expect(screen.getByText('Replied')).toBeDefined();
+    // And the summary's figure, which only moves if publishing recorded the answer.
+    expect(screen.getByText(/3 awaiting a reply/)).toBeDefined();
+  });
+
+  it('saves a reply as an answer to the item, so publishing can record it', async () => {
+    let posted: Record<string, unknown> | undefined;
+    server.use(
+      http.post('/api/social/posts', async ({ request }) => {
+        posted = (await request.json()) as Record<string, unknown>;
+        return apiOk({
+          id: 'p9',
+          name: String(posted.name ?? ''),
+          body: String(posted.body ?? ''),
+          targetAccountIds: ['a1'],
+          status: 'draft',
+          results: [],
+          origin: 'reply',
+          inReplyToInboundId: posted.inReplyToInboundId,
+          createdAt: '2026-10-29T12:00:00.000Z',
+          updatedAt: '2026-10-29T12:00:00.000Z',
+        });
+      }),
+    );
+
+    renderPanel('/socials?tab=feed');
+    await feedReady();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]!);
+    // A post needs a title, and the composer refuses to save without one.
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Thanks!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => expect(posted).toBeDefined());
+    // The link travels with the post: it is what makes `awaitingReply` a figure that can fall.
+    expect(posted).toMatchObject({ inReplyToInboundId: 'i1', targetAccountIds: ['a1'] });
   });
 
   it('reports a sync row by row: what arrived, and how many accounts failed', async () => {

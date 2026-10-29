@@ -47,6 +47,12 @@ export function InboundCard({
           <span className="text-[11.5px] text-[var(--text-3)]">@{item.authorHandle}</span>
         )}
         <span className="text-[11.5px] text-[var(--text-3)]">· {row.accountLabel}</span>
+        {/* Answered is a state of the *item*, so it is shown beside its kind rather than in the actions. */}
+        {item.repliedAt && (
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--green)]">
+            Replied
+          </span>
+        )}
         <span className="ml-auto text-[11.5px] text-[var(--text-3)]" title={item.receivedAt}>
           {row.age}
         </span>

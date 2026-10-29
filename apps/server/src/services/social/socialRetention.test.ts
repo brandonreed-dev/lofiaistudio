@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
@@ -121,5 +121,38 @@ describe('pruneSocialHistory', () => {
 
     expect(retention.pruneSocialHistory(now)).toEqual({ inbound: 0, snapshots: 0 });
     expect(repo.socialInboundRepository.list()).toHaveLength(1);
+  });
+});
+
+describe('startSocialRetention', () => {
+  it('prunes at boot, then on a timer it can be stopped', () => {
+    vi.useFakeTimers();
+    try {
+      // A snapshot far outside both windows, so the boot sweep has something real to drop.
+      repo.socialMetricsRepository.replace([
+        { id: 'ancient', accountId: 'a', capturedAt: '2020-01-01T00:00:00.000Z', followers: 1 },
+      ]);
+
+      const stop = retention.startSocialRetention();
+      // The boot sweep is part of starting, not part of the first interval.
+      expect(repo.socialMetricsRepository.list()).toEqual([]);
+
+      repo.socialMetricsRepository.replace([
+        { id: 'ancient2', accountId: 'a', capturedAt: '2020-01-01T00:00:00.000Z', followers: 1 },
+      ]);
+      // A day on, the timer sweeps again.
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
+      expect(repo.socialMetricsRepository.list()).toEqual([]);
+
+      stop();
+      repo.socialMetricsRepository.replace([
+        { id: 'ancient3', accountId: 'a', capturedAt: '2020-01-01T00:00:00.000Z', followers: 1 },
+      ]);
+      vi.advanceTimersByTime(48 * 60 * 60 * 1000);
+      // After teardown nothing runs again — the sweep is a background task, not a leak.
+      expect(repo.socialMetricsRepository.list()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

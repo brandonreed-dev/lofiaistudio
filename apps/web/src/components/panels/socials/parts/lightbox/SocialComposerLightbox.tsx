@@ -37,7 +37,7 @@ export function SocialComposerLightbox({
   /** The post being edited; absent means "write a new one". */
   post?: SocialPost;
   /** A prefill for a new post, from the feed's Reply flow. Ignored when `post` is present. */
-  seed?: { accountIds: string[]; body: string };
+  seed?: { accountIds: string[]; body: string; inboundId?: string };
   accounts: SocialAccount[];
   busy: boolean;
   onSave: (draft: PostDraft) => Promise<SocialPost | undefined>;
@@ -47,7 +47,14 @@ export function SocialComposerLightbox({
   const [draft, setDraft] = useState<PostDraft>(() => {
     if (post) return draftFromPost(post);
     const empty = emptyPostDraft();
-    return seed ? { ...empty, body: seed.body, targetAccountIds: [...seed.accountIds] } : empty;
+    if (!seed) return empty;
+    return {
+      ...empty,
+      body: seed.body,
+      targetAccountIds: [...seed.accountIds],
+      // Carried so publishing can record that the item was answered.
+      ...(seed.inboundId ? { inReplyToInboundId: seed.inboundId } : {}),
+    };
   });
 
   const saveProblem = postDraftProblem(draft);

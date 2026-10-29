@@ -383,10 +383,15 @@ See `docs/project.roadmap.txt` for the release themes. The detail below is the v
 **Socials — what it actually does.** The panel connects and publishes to **Bluesky** (a handle and an
 app password) and **Reddit** (a *script* app: client id/secret plus the account's credentials, with no
 redirect URI). Credentials are stored encrypted and masked, a post fans out per target with an honest
-`partial` state, and a per-minute queue publishes what has come due. The other six networks the design
-lists are tiles that state why they cannot be used from a loopback-only build — a paid API tier, a
-public HTTPS redirect URI, a public media URL, or an app review. The inbound feed and analytics are
-the next phases; `docs/context/socials.md` lists them, with the reason each is not there yet.
+`partial` state, and a per-minute queue publishes what has come due — retrying a partial re-attempts only
+the networks that did not accept it. A fifteen-minute sync pulls the inbound feed (replies, mentions,
+comments, DMs), deduped per platform message, and re-reads engagement on what went out; a reply composes
+an answer that threads on Bluesky and mentions the author elsewhere. The Analytics tab charts the recorded
+snapshots, the engagement counts and the inbound volume, and states in the payload what it cannot measure.
+`/posts` deep-links into the queue. The remaining six networks are tiles that state why they are not
+offered: three are **audit-gated** (YouTube, TikTok) or **reachable but unbuilt** (X), and three cannot
+work from a loopback-only build at all (Facebook, Instagram, LinkedIn) — `docs/context/socials.md` has
+the per-platform evidence.
 
 **v0.2.0 (Foundation) — in progress:**
 - Stability pass: every source file reviewed, coverage floors raised (tracked in `docs/refactor/`)
@@ -399,8 +404,8 @@ the next phases; `docs/context/socials.md` lists them, with the reason each is n
 
 **Planned (v0.3 — community):**
 - A real Marketplace registry for skills and workflows (the placeholder tab has been removed)
-- Sharing/importing prompts, templates and workflows; the rest of the Socials plan (publishing,
-  the inbound feed, analytics) and the networks that need a public endpoint
+- Sharing/importing prompts, templates and workflows; an **X client** (reachable — its PIN-based OAuth
+  1.0a flow needs no public redirect — but not written), and the platforms that need a public endpoint
 - **CookBook** — a self-evaluating panel that benchmarks your hardware and recommends which local models will actually run well on it
 
 ## Contributing

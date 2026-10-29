@@ -56,6 +56,8 @@ export interface BlueskyInbound {
   text: string;
   indexedAt: string;
   url?: string;
+  /** The thread the item sits in, taken from the record — what makes a threaded reply possible. */
+  replyTo?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } };
 }
 
 /** Engagement for one post, as Bluesky reports it. */
@@ -272,8 +274,32 @@ function toInbound(entry: unknown): BlueskyInbound[] {
       text,
       indexedAt: typeof row.indexedAt === 'string' ? row.indexedAt : new Date().toISOString(),
       ...(postUrl ? { url: postUrl } : {}),
+      ...threadRefs(record),
     },
   ];
+}
+
+/**
+ * The `reply` refs inside a post record, or nothing.
+ *
+ * AT Protocol names the thread twice — `root` and `parent` — and both ends need a uri *and* a cid, so
+ * a half-reported reference is dropped rather than stored: a reply built from a missing cid is
+ * rejected by the PDS, which would look like a failure of ours rather than of the data.
+ */
+function threadRefs(record: Record<string, unknown>): Pick<BlueskyInbound, 'replyTo'> {
+  const reply = (record.reply ?? {}) as Record<string, unknown>;
+  const root = ref(reply.root);
+  const parent = ref(reply.parent);
+  return root && parent ? { replyTo: { root, parent } } : {};
+}
+
+/** One `{ uri, cid }` pair, when both halves are non-empty strings. */
+function ref(value: unknown): { uri: string; cid: string } | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const row = value as Record<string, unknown>;
+  const uri = typeof row.uri === 'string' ? row.uri : '';
+  const cid = typeof row.cid === 'string' ? row.cid : '';
+  return uri && cid ? { uri, cid } : undefined;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SocialAccount } from '@lofiaistudio/shared';
+import { socialPlatformBlocker } from '@lofiaistudio/shared';
 import { draftPayload, draftProblem, emptyDraft, secretForWire, secretPlaceholder } from './socialAccountEditorHelpers';
 
 /**
@@ -38,7 +39,10 @@ describe('draftProblem', () => {
   });
 
   it('refuses an unimplemented platform with its blocker rather than a generic message', () => {
-    expect(draftProblem('tiktok', {})).toContain('audited app');
+    // The panel must forward the *catalogue's* reason, whatever it says — so the assertion is that the
+    // platform's own blocker arrives, not a sentence written here.
+    expect(draftProblem('tiktok', {})).toContain('audit');
+    expect(draftProblem('tiktok', {})).toBe(socialPlatformBlocker('tiktok'));
   });
 
   it('treats whitespace as blank', () => {

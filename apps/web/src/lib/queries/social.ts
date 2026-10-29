@@ -151,6 +151,9 @@ export async function syncSocialAccounts(): Promise<SocialSyncResult[]> {
   // A pass can mark an account `needs_reauth`, and it re-reads engagement on published posts.
   await queryClient.invalidateQueries({ queryKey: socialKeys.accounts });
   await queryClient.invalidateQueries({ queryKey: socialKeys.posts });
+  // The figures are built from the snapshots and engagement a pass just wrote, so the Analytics tab
+  // must not keep showing the numbers from before it.
+  await queryClient.invalidateQueries({ queryKey: socialKeys.analytics });
   return results;
 }
 
@@ -182,12 +185,14 @@ export function useSocialAnalytics(windowDays: number, enabled = true) {
   });
 }
 
-/** Refresh what a post write can change: the list, and the queue depth in the summary. */
+/** Refresh what a post write can change: the list, the queue depth, and the item it answered. */
 async function refreshPosts(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: socialKeys.posts });
   await queryClient.invalidateQueries({ queryKey: socialKeys.summary });
   // A publish can mark an account `needs_reauth`, which the cards and the KPI row both read.
   await queryClient.invalidateQueries({ queryKey: socialKeys.accounts });
+  // A reply stamps `repliedAt` on the inbound item, so the feed's "awaiting a reply" figure moves.
+  await queryClient.invalidateQueries({ queryKey: socialKeys.inbound });
 }
 
 /** Save a post — a draft when it carries no time, a queued one when it does. Saving never publishes. */

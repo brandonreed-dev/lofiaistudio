@@ -5,6 +5,8 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useIntegrationsStore } from '@/stores/integrationsStore';
 import { filterIntegrationRows, sortIntegrationRows } from './integrationHelpers';
 import { integrationCopyPayload } from './integrationEditorHelpers';
+import { useNavigate } from 'react-router-dom';
+import { pathForView } from '@/routes/routePaths';
 import { useIntegrationActions } from './hooks/useIntegrationActions';
 import { useIntegrationSources } from './hooks/useIntegrationSources';
 import { useIntegrationsHotkeys } from './hooks/useIntegrationsHotkeys';
@@ -31,6 +33,7 @@ import type { IntegrationActionId, IntegrationRow } from './types';
  */
 export function IntegrationsPanel() {
   const dialog = useAppDialog();
+  const navigate = useNavigate();
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const openDrawer = useOrchestrationStore((state) => state.openDrawer);
   const actions = useIntegrationActions();
@@ -77,6 +80,20 @@ export function IntegrationsPanel() {
         case 'discover':
           await actions.test(row, { discover: true });
           return;
+        // The one thing a directory cannot do: be the panel. Each jump goes through `pathForView`, so
+        // a route rename cannot leave these pointing at a dead path.
+        case 'open-inbox':
+          navigate(pathForView('inbox'));
+          return;
+        case 'open-chat':
+          navigate(pathForView('chat'));
+          return;
+        case 'open-calendar':
+          navigate(pathForView('calendar'));
+          return;
+        case 'open-socials':
+          navigate(pathForView('socials'));
+          return;
         case 'toggle':
           await actions.toggle(row, !(row.toggle?.checked ?? false));
           return;
@@ -108,7 +125,7 @@ export function IntegrationsPanel() {
           return;
       }
     },
-    [actions, dialog, directory.records, openDrawer, pushToast],
+    [actions, dialog, directory.records, navigate, openDrawer, pushToast],
   );
 
   /**

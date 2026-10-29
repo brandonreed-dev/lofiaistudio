@@ -277,6 +277,67 @@ describe('blueskyListInbound', () => {
 
     expect(await blueskyListInbound({ fetchImpl: impl }, { accessJwt: 't' })).toEqual([]);
   });
+
+  it('carries the thread refs, so an answer can be posted as a real reply', async () => {
+    const { impl } = stubFetch(() =>
+      json({
+        notifications: [
+          {
+            uri: 'at://did:plc:priya/app.bsky.feed.post/reply-1',
+            reason: 'reply',
+            indexedAt: '2026-10-29T09:00:00.000Z',
+            author: { handle: 'priya.bsky.social' },
+            record: {
+              text: 'Great release!',
+              reply: {
+                root: { uri: 'at://did:plc:abc/app.bsky.feed.post/3k', cid: 'cid-root' },
+                parent: { uri: 'at://did:plc:priya/app.bsky.feed.post/reply-1', cid: 'cid-parent' },
+              },
+            },
+          },
+        ],
+      }),
+    );
+
+    const [item] = await blueskyListInbound({ fetchImpl: impl }, { accessJwt: 't' });
+
+    // Both ends, both halves: the publisher needs all four strings and nothing else.
+    expect(item?.replyTo).toEqual({
+      root: { uri: 'at://did:plc:abc/app.bsky.feed.post/3k', cid: 'cid-root' },
+      parent: { uri: 'at://did:plc:priya/app.bsky.feed.post/reply-1', cid: 'cid-parent' },
+    });
+  });
+
+  it('drops a half-reported thread rather than storing a reference the PDS would reject', async () => {
+    const { impl } = stubFetch(() =>
+      json({
+        notifications: [
+          {
+            uri: 'at://reply-1',
+            reason: 'reply',
+            author: { handle: 'priya.bsky.social' },
+            record: {
+              text: 'hi',
+              // A parent with no cid: there is no way to build a valid reply from this.
+              reply: { root: { uri: 'at://root', cid: 'cid-root' }, parent: { uri: 'at://reply-1' } },
+            },
+          },
+          {
+            uri: 'at://reply-2',
+            reason: 'reply',
+            author: { handle: 'zed.bsky.social' },
+            record: { text: 'hi', reply: { root: { uri: 'at://root' }, parent: { uri: 'at://reply-2', cid: 'c' } } },
+          },
+        ],
+      }),
+    );
+
+    const inbound = await blueskyListInbound({ fetchImpl: impl }, { accessJwt: 't' });
+
+    expect(inbound).toHaveLength(2);
+    expect(inbound[0]?.replyTo).toBeUndefined();
+    expect(inbound[1]?.replyTo).toBeUndefined();
+  });
 });
 
 describe('blueskyGetEngagement', () => {

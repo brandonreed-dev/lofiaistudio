@@ -90,7 +90,8 @@ export type IntegrationActionId =
   | 'open-inbox'
   | 'open-chat'
   | 'open-servers'
-  | 'open-calendar';
+  | 'open-calendar'
+  | 'open-socials';
 
 /** A row of the directory: everything the card, the list row and the menu render. */
 export interface IntegrationRow {

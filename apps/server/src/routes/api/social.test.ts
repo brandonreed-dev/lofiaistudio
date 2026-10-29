@@ -5,6 +5,7 @@ import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import type { SocialAccount, SocialPlatformDef, SocialPost, SocialSummary } from '@lofiaistudio/shared';
+import { socialPlatformBlocker } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
 
@@ -142,7 +143,8 @@ describe('POST /api/social/accounts/test', () => {
     const res = await apiRequest(app).post('/api/social/accounts/test').send({ platform: 'tiktok' }).expect(200);
 
     expect(res.body.data.success).toBe(false);
-    expect(res.body.data.error).toContain('audited app');
+    // Forwarded from the catalogue, so the wire and the tile cannot disagree.
+    expect(res.body.data.error).toBe(socialPlatformBlocker('tiktok'));
   });
 });
 
@@ -159,7 +161,7 @@ describe('POST /api/social/accounts', () => {
 
     const res = await apiRequest(app).post('/api/social/accounts').send({ platform: 'instagram' }).expect(400);
 
-    expect(res.body.error).toContain('public media URL');
+    expect(res.body.error).toBe(socialPlatformBlocker('instagram'));
     expect(repos.socialAccountRepository.list()).toHaveLength(0);
   });
 

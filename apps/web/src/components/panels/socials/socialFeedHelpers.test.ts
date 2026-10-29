@@ -118,10 +118,11 @@ describe('filterInboundRows', () => {
 });
 
 describe('replyDraft', () => {
-  it('addresses the author by handle and targets the account it arrived on', () => {
+  it('addresses the author by handle, targets the account, and names the item it answers', () => {
     const [row] = inboundRows([item()], [ACCOUNT], NOW);
 
-    expect(replyDraft(row!)).toEqual({ accountIds: ['a1'], body: '@priya.bsky.social ' });
+    // `inboundId` is what lets publishing record that the conversation was answered.
+    expect(replyDraft(row!)).toEqual({ accountIds: ['a1'], body: '@priya.bsky.social ', inboundId: 'i1' });
   });
 
   it('falls back to the display name for a platform that reports no handle', () => {

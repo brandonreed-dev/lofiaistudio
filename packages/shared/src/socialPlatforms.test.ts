@@ -82,3 +82,25 @@ describe('the social platform catalogue', () => {
     expect(socialPlatformDef('bluesky')?.label).toBe('Bluesky');
   });
 });
+
+describe('the blockers', () => {
+  it('says which *kind* of obstacle each platform really has', () => {
+    // A tile that calls a gated platform impossible is the same failure as an invented metric, so the
+    // three categories are pinned: reachable, audit-gated, and genuinely not-from-loopback.
+
+    // Reachable — X documents a PIN-based flow for apps that cannot embed a browser.
+    expect(socialPlatformBlocker('x')).toMatch(/PIN-based/);
+
+    // Audit-gated — signing in works; the review is what restricts the content.
+    expect(socialPlatformBlocker('youtube')).toMatch(/audit/i);
+    expect(socialPlatformBlocker('tiktok')).toMatch(/audit/i);
+    // …and TikTok posts a local file, so its blocker must not claim a public-media-URL problem.
+    expect(socialPlatformBlocker('tiktok')).toMatch(/FILE_UPLOAD/);
+
+    // Not from loopback — Meta fetches the media, and every one of the three needs an HTTPS redirect.
+    expect(socialPlatformBlocker('instagram')).toMatch(/publicly accessible/);
+    for (const platform of ['facebook', 'instagram', 'linkedin'] as const) {
+      expect(socialPlatformBlocker(platform)).toMatch(/HTTPS/);
+    }
+  });
+});

@@ -5,6 +5,7 @@ import { startTaskScheduler } from './scheduler/index.js';
 import { startEmailScheduler } from './scheduler/emailScheduler.js';
 import { startSocialScheduler } from './scheduler/socialScheduler.js';
 import { startSocialSyncScheduler } from './scheduler/socialSyncScheduler.js';
+import { startSocialRetention } from './services/social/socialRetention.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
 import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
 import { startAllChannelRelays, stopAllChannelRelays } from './services/channels/index.js';
@@ -58,6 +59,10 @@ const stopSkillRunRetention = startSkillRunRetention();
 // Trims the recorded runtime transitions (30 days by default) — the Servers panel's Events
 // list and uptime strip.
 const stopRuntimeEventRetention = startRuntimeEventRetention();
+
+// The inbound feed (90 days) and the audience snapshots (180). Their own timer with the other
+// retention sweeps: the sync pass grows both collections, so something has to shrink them.
+const stopSocialRetention = startSocialRetention();
 
 // Start server. Loopback only unless LAN mode was opted into — see
 // services/transportSecurity.ts; this bind address is a boundary, not a preference.
@@ -125,6 +130,7 @@ function shutdown(signal: string) {
   stopAgentRunRetention();
   stopSkillRunRetention();
   stopRuntimeEventRetention();
+  stopSocialRetention();
   // Kill anything the supervisor launched, *before* the HTTP server closes: a surviving
   // child keeps its port and the event loop, which is the same reason the sockets above
   // are torn down here. Bounded — each stop has a grace period and then a tree kill.

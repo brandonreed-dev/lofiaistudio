@@ -152,6 +152,14 @@ export const SOCIAL_INBOUND_KINDS = ['comment', 'reply', 'dm', 'mention'] as con
 
 export type SocialInboundKind = (typeof SOCIAL_INBOUND_KINDS)[number];
 
+/** A reference to a post on the platform: the address a threaded reply has to name. */
+export interface SocialPostRef {
+  /** The post's at-uri. */
+  uri: string;
+  /** Its content hash — required by AT Protocol and absent from the notification's own payload. */
+  cid: string;
+}
+
 /**
  * One inbound item — a comment, a reply, a mention or a direct message.
  *
@@ -172,6 +180,15 @@ export interface SocialInboundItem {
   /** Set once a reply was published. */
   repliedAt?: string;
   externalUrl?: string;
+  /**
+   * The thread this item sits in, when the platform reported it.
+   *
+   * AT Protocol needs **both** ends to post a reply (`root` = the thread, `parent` = the post being
+   * answered), and it needs ids *and* content hashes. Bluesky's notification carries them inside the
+   * record, so they are stored here at sync time; an item without them can still be answered as a
+   * mention, which is honest but not a thread.
+   */
+  replyTo?: { root: SocialPostRef; parent: SocialPostRef };
 }
 
 /**

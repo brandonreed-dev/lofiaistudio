@@ -10,11 +10,23 @@
  * unimplemented entry is listed and explains itself, rather than being absent (so a
  * reader arriving from the design knows why) or present (so they waste a key).
  *
- * **Why only two are implemented.** Every other platform in the mock needs
- * something a loopback-only build cannot provide — a public HTTPS redirect URI, a
- * public media URL for the platform to fetch, a paid API tier, or an app review.
- * Each row records which, in `blocker`, and `socialPlatformBlocker()` is what the
- * panel renders instead of a Connect button.
+ * **Why only two are implemented.** The other six split into three kinds of obstacle, and the
+ * `blocker` text says which — a tile that claims "impossible" about something merely gated is the
+ * same failure as inventing a metric:
+ *
+ *  - **Reachable, not built yet:** X. It documents a PIN-based OAuth 1.0a flow for apps that cannot
+ *    embed a browser, so loopback is no obstacle; what remains is a developer account with write
+ *    access and a client this build has not written.
+ *  - **Audit-gated:** YouTube and TikTok. Signing in works from loopback (Google's installed-app flow
+ *    takes a loopback redirect; TikTok's Login Kit needs an HTTPS one), but content from an unaudited
+ *    client is restricted — YouTube limits uploads from an unaudited project, TikTok pins them to
+ *    private — and TikTok also needs the local file uploaded rather than fetched.
+ *  - **Not from loopback:** Facebook, Instagram and LinkedIn. Meta *fetches* the media it publishes
+ *    ("must be hosted on a publicly accessible server"), and all three require an HTTPS redirect URI
+ *    that a loopback-only build cannot receive.
+ *
+ * Each row records which, in `blocker`, and `socialPlatformBlocker()` is what the panel renders
+ * instead of a Connect button.
  *
  * **Why the credential fields live here.** Every platform asks for a different
  * shape of secret, so a single generic "OAuth token" field (the mock's) would be a
@@ -168,7 +180,7 @@ export const SOCIAL_PLATFORM_DEFS: readonly SocialPlatformDef[] = [
     credentials: [],
     implemented: false,
     blocker:
-      'Posting needs a paid X API tier. Nothing in this build can bill one, so the tile is listed rather than offered.',
+      'Reachable from a loopback build — X documents a PIN-based OAuth 1.0a flow for apps that cannot embed a browser — but it needs an X developer account with write access, and this build has no X client yet. That is the follow-up, not a wall.',
   },
   {
     id: 'youtube',
@@ -179,7 +191,7 @@ export const SOCIAL_PLATFORM_DEFS: readonly SocialPlatformDef[] = [
     credentials: [],
     implemented: false,
     blocker:
-      'Uploading needs a Google OAuth app with the youtube.upload scope verified by Google. The device flow exists (Inbox uses it for Gmail); the scope review is the blocker.',
+      'Signing in is not the obstacle: Google’s installed-app flow takes a loopback redirect, so the token can be minted here. What blocks it is YouTube’s compliance audit — uploads from an unaudited project are restricted — plus the quota an upload costs.',
   },
   {
     id: 'facebook',
@@ -200,7 +212,7 @@ export const SOCIAL_PLATFORM_DEFS: readonly SocialPlatformDef[] = [
     credentials: [],
     implemented: false,
     blocker:
-      'Instagram publishes by fetching a public media URL, and a loopback build cannot serve one. Its OAuth also needs a public redirect URI.',
+      'Meta fetches the media it publishes, so the image has to sit on a publicly accessible server at the moment of the attempt — a loopback build cannot serve one. Its OAuth also needs a public HTTPS redirect URI.',
   },
   {
     id: 'linkedin',
@@ -220,7 +232,8 @@ export const SOCIAL_PLATFORM_DEFS: readonly SocialPlatformDef[] = [
     reportsFollowers: true,
     credentials: [],
     implemented: false,
-    blocker: 'TikTok’s Content Posting API needs an audited app with a public redirect URI.',
+    blocker:
+      'TikTok posts the local file (FILE_UPLOAD), so this is not the public-media-URL problem. Two gates remain: Login Kit needs a registered HTTPS redirect, and content from an unaudited client is restricted to private viewing until the app passes TikTok’s audit.',
   },
 ];
 

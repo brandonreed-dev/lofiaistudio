@@ -1,6 +1,6 @@
 import type { SocialAccount, SocialPost, SocialPublishOutcome } from '@lofiaistudio/shared';
 import { socialPlatformBlocker, socialPlatformDef } from '@lofiaistudio/shared';
-import { socialAccountRepository, socialPostRepository } from '../repositories/index.js';
+import { socialAccountRepository, socialInboundRepository, socialPostRepository } from '../repositories/index.js';
 import { createLogger } from '../logger.js';
 import { asSocialApiError, SocialApiError } from './errors.js';
 import { blueskyCreateSession, blueskyPublishPost, blueskyPostUrl, type SocialFetch } from './blueskyClient.js';
@@ -79,34 +79,57 @@ function claim(post: SocialPost): SocialPost {
 }
 
 /**
- * Publish one post now, to every account it targets.
+ * Publish one post now, to every account it targets **that has not already accepted it**.
  *
  * Returns the stored row whatever the outcome — a post that failed on every network is still a
  * post, with the reasons on it.
+ *
+ * **Retrying a `partial` must not duplicate.** The loop skips any target whose previous outcome is
+ * `published`, and carries that outcome forward unchanged: re-sending to a network that already has
+ * the post would put a second copy in front of the audience, and the queue's own button says
+ * *Retry* on a partial, so a user will reach this path. The status is derived from the whole target
+ * list, so a post whose remaining targets all succeed still reads `published`.
  */
 export async function publishPost(post: SocialPost, deps: SocialPublishDeps = {}): Promise<SocialPost> {
   const claimed = claim(post);
   const accounts = socialAccountRepository.list();
-  const outcomes: SocialPublishOutcome[] = [];
 
+  // The thread a reply answers, resolved once: AT Protocol needs the root *and* the parent, and both
+  // live on the inbound item the post points at.
+  const answered = claimed.inReplyToInboundId
+    ? socialInboundRepository.list().find((item) => item.id === claimed.inReplyToInboundId)
+    : undefined;
+  const replyTo = answered?.replyTo;
+
+  const alreadySent = claimed.results.filter((result) => result.status === 'published' && result.externalUrl);
+  const sentTo = new Set(alreadySent.map((result) => result.accountId));
+
+  const outcomes: SocialPublishOutcome[] = [...alreadySent];
   for (const accountId of claimed.targetAccountIds) {
+    if (sentTo.has(accountId)) continue;
     const account = accounts.find((candidate) => candidate.id === accountId);
-    outcomes.push(await publishToAccount(claimed, accountId, account, deps));
+    outcomes.push(await publishToAccount(claimed, accountId, account, deps, replyTo));
   }
 
   const succeeded = outcomes.filter((outcome) => outcome.status === 'published').length;
-  const status: SocialPost['status'] =
-    succeeded === outcomes.length ? 'published' : succeeded === 0 ? 'failed' : 'partial';
+  const targets = new Set(claimed.targetAccountIds).size;
+  const status: SocialPost['status'] = succeeded === targets ? 'published' : succeeded === 0 ? 'failed' : 'partial';
   const now = new Date().toISOString();
 
   const updated = socialPostRepository.update(claimed.id, {
     status,
     results: outcomes,
-    ...(succeeded > 0 ? { publishedAt: now } : {}),
+    ...(succeeded > 0 ? { publishedAt: claimed.publishedAt ?? now } : {}),
     updatedAt: now,
   });
 
-  log.info(`Post ${claimed.id} → ${status} (${succeeded}/${outcomes.length})`);
+  // The feed's "awaiting a reply" figure is only honest if answering an item records that it was
+  // answered — so a post that reached at least one network stamps the item it replied to.
+  if (succeeded > 0 && answered && !answered.repliedAt) {
+    socialInboundRepository.update(answered.id, { repliedAt: now });
+  }
+
+  log.info(`Post ${claimed.id} → ${status} (${succeeded}/${targets})`);
   return updated ?? claimed;
 }
 
@@ -116,6 +139,7 @@ async function publishToAccount(
   accountId: string,
   account: SocialAccount | undefined,
   deps: SocialPublishDeps,
+  replyTo?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } },
 ): Promise<SocialPublishOutcome> {
   const at = new Date().toISOString();
   const failed = (error: string): SocialPublishOutcome => ({ accountId, status: 'failed', at, error });
@@ -127,7 +151,7 @@ async function publishToAccount(
   if (blocker) return failed(blocker);
 
   try {
-    const created = await send(post, account, deps);
+    const created = await send(post, account, deps, replyTo);
     return { accountId, status: 'published', externalUrl: created.url, externalId: created.id, at };
   } catch (error) {
     const failure = asSocialApiError(error);
@@ -144,6 +168,7 @@ async function send(
   post: SocialPost,
   account: SocialAccount,
   deps: SocialPublishDeps,
+  replyTo?: { root: { uri: string; cid: string }; parent: { uri: string; cid: string } },
 ): Promise<{ url: string; id: string }> {
   const secrets = revealCredentials(account);
 
@@ -159,6 +184,18 @@ async function send(
       did: session.did,
       accessJwt: session.accessJwt,
       text: post.body,
+      // A reply threads only when the item carried both ends of the thread; otherwise the body's
+      // `@handle` still reaches the person, and the composer says the answer is not threaded.
+      ...(replyTo
+        ? {
+            replyTo: {
+              uri: replyTo.parent.uri,
+              cid: replyTo.parent.cid,
+              rootUri: replyTo.root.uri,
+              rootCid: replyTo.root.cid,
+            },
+          }
+        : {}),
       ...(account.instanceUrl ? { pdsUrl: account.instanceUrl } : {}),
     });
     // Both identifiers are kept: the URL for a human, the AT-URI for the engagement re-read.

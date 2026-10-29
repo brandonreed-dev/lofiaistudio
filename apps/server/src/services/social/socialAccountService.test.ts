@@ -2,6 +2,7 @@ import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { socialPlatformBlocker } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import type { SocialFetch } from './blueskyClient.js';
 
@@ -69,7 +70,8 @@ describe('testCredentials', () => {
     // TikTok has no client, so its refusal is the blocker the tile shows.
     const tiktok = await service.testCredentials({ platform: 'tiktok' }, { fetchImpl: impl });
     expect(tiktok.success).toBe(false);
-    expect(tiktok.error).toContain('audited app');
+    // The *catalogue's* sentence, forwarded — not prose this test invents.
+    expect(tiktok.error).toBe(socialPlatformBlocker('tiktok'));
     expect(calls).toHaveLength(0);
   });
 

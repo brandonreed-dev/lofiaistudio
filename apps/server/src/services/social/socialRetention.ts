@@ -42,7 +42,37 @@ export function splitByAge<T>(
   return { keep, drop };
 }
 
-/** Prune the inbound feed and the audience snapshots. Returns how many rows went. */
+/** Once a day: the windows are counted in days, so a faster sweep would only cost writes. */
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Run the prune at boot and once a day.
+ *
+ * The `startAgentRunRetention` shape: sweep on start (so a machine that was off for a fortnight
+ * catches up immediately), then on a timer that is `unref()`ed so it cannot hold the process open.
+ * A failed prune is logged and retried tomorrow — it must never take the server down.
+ */
+export function startSocialRetention(): () => void {
+  const run = () => {
+    try {
+      pruneSocialHistory();
+    } catch (error) {
+      log.warn(`Social retention failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
+  run();
+  const timer = setInterval(run, PRUNE_INTERVAL_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
+}
+
+/**
+ * Prune the inbound feed and the audience snapshots. Returns how many rows went.
+ *
+ * The three rules from above, applied to both collections: older-than is strict, an unreadable clock
+ * is kept, and a collection with nothing to drop is not rewritten.
+ */
 export function pruneSocialHistory(now: Date = new Date()): { inbound: number; snapshots: number } {
   const inboundCutoff = now.getTime() - SOCIAL_INBOX_RETENTION_DAYS * 86_400_000;
   const metricsCutoff = now.getTime() - SOCIAL_METRICS_RETENTION_DAYS * 86_400_000;

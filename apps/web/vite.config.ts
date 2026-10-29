@@ -78,13 +78,19 @@ export default defineConfig({
         'src/stores/groupChatStore.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/lib/services/chatService.ts': { statements: 100, branches: 93, functions: 100, lines: 100 },
         'src/lib/services/groupChatService.ts': { statements: 100, branches: 87, functions: 100, lines: 100 },
+        // The Socials panel, held at its measured baseline rather than folded into the global
+        // figure: the feature shipped in four phases (accounts, publishing, feed, analytics), so a
+        // regression in any one of them fails here on its own. The glob covers the subfolders too —
+        // measured 77.58 / 72.02 / 77.86 / 77.81, with the drag in `hooks/` (60.68 / 42.35 / 76.66 /
+        // 59.54), which three hooks exercise only through the panel test.
+        'src/components/panels/socials/**': { statements: 77, branches: 72, functions: 77, lines: 77 },
         // Everything else: the measured app-wide figure. It was pinned at 35/31/32/36 when
         // the suite covered far less, then at 72/64/70/72 (the figure a partial net read). Phase 6
-        // closed every file that was at 0 %, so the floor is now the measured
-        // 78.71 / 69.26 / 75.85 / 78.85 — a ratchet, not a target: the gate fails on a regression and
-        // passes on the current state.
+        // closed every file that was at 0 %, and the Socials work took it to
+        // 78.73 / 69.47 / 75.98 / 78.89 — a ratchet, not a target: the gate fails on a regression and
+        // passes on the current state. The branch floor moved 69 → 69.3 with that margin.
         statements: 78,
-        branches: 69,
+        branches: 69.3,
         functions: 75,
         lines: 78,
       },

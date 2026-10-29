@@ -115,6 +115,12 @@ describe('composerPayload', () => {
     expect(composerPayload({ ...READY, scheduledAt: '2026-11-01T10:00' }).scheduledAt).toBeTruthy();
   });
 
+  it('carries the answered item only when there is one', () => {
+    // An ordinary post must not name an item it never saw; a reply must, so `repliedAt` can be set.
+    expect(composerPayload(READY)).not.toHaveProperty('inReplyToInboundId');
+    expect(composerPayload({ ...READY, inReplyToInboundId: 'i1' }).inReplyToInboundId).toBe('i1');
+  });
+
   it('trims the title and keeps the body as typed', () => {
     const payload = composerPayload({ ...READY, name: '  Release notes  ', body: 'line one\nline two' });
 

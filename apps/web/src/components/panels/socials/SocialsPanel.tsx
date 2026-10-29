@@ -223,6 +223,10 @@ export function SocialsPanel() {
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-[12px] text-[var(--text-3)]">
                 {unread === 0 ? 'Everything here has been read.' : `${unread} unread of ${directory.inbound.length}.`}
+                {/* The summary's own count, so the feed and the KPI row cannot disagree about it. */}
+                {typeof directory.summary?.awaitingReply === 'number' && directory.summary.awaitingReply > 0 && (
+                  <span className="ml-1">{directory.summary.awaitingReply} awaiting a reply.</span>
+                )}
               </p>
               <FeedSyncButton busy={feedState.busy} onClick={() => void feedState.sync()} />
             </div>
