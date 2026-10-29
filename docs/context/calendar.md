@@ -3,6 +3,27 @@
 How the Calendar panel stores events, where its "calendars" come from, and which
 parts are honest about not being synced yet.
 
+
+### Google, specifically
+
+Google's CalDAV endpoint exists but refuses an app password, so Gmail is not a CalDAV account here.
+It uses the **Calendar REST API** with the token from the account's calendar sign-in
+(`calendarOAuthAccessToken`), and the provider lives beside `caldavClient` and `graphCalendar`:
+
+| Concern | How it is handled |
+| --- | --- |
+| Listing | `singleEvents=true` (a recurring series becomes its occurrences) + `orderBy=startTime`, paged |
+| Timed events | `start.dateTime` is an RFC3339 instant **with an offset**; it is read through `Date` and stored as local day + minutes |
+| All-day events | `start.date` is taken verbatim and covers the whole day — converting it would move it a day |
+| Writing | `POST` to insert, `PATCH` to update (only the fields sent change), `DELETE` by id |
+| Ref | the Google `id`, with the `iCalUID` in the href slot so a re-created event still matches its old UID |
+| Failures | 401 asks for a new sign-in, 403 names the calendar scope, 404/410 mean the event is gone, 412 means it changed remotely |
+
+The sign-in itself needs a **client secret** as well as a client id, because Google's device flow is a
+TV / limited-input (confidential) client. The account modal asks for it when the provider requires
+one, and the server also accepts `GOOGLE_OAUTH_CLIENT_SECRET` so a deployment can keep it out of a
+browser form.
+
 ## Where it lives
 
 | Concern | File |
@@ -93,7 +114,7 @@ Two-way sync with the calendars of the email accounts connected in Inbox.
 | iCloud / Apple Mail | CalDAV | `https://caldav.icloud.com`, authenticated with the account's app password |
 | Yahoo | CalDAV | `https://caldav.calendar.yahoo.com` |
 | Generic IMAP | CalDAV | the account supplies a URL (`EmailAccountConfig.calendarUrl`) |
-| Gmail | — | Google's CalDAV endpoint needs an OAuth token this build only requests for mail, so the rail asks for a CalDAV URL instead of guessing |
+| Gmail | Google Calendar API | Google's CalDAV endpoint refuses an app password, so the account's **calendar sign-in** token is used against `https://www.googleapis.com/calendar/v3` instead |
 | Outlook / M365 | Microsoft Graph | Microsoft publishes no CalDAV endpoint |
 
 **Microsoft needs a second consent.** AAD issues one access token per *resource*:
@@ -137,7 +158,8 @@ unreachable provider must not make an event undeletable.
 - A `TZID` timestamp is read at face value (resolving a real timezone needs a tz
   database); a UTC (`…Z`) timestamp is converted to local time, and writes always
   emit floating local time so a round trip never shifts an event.
-- Google calendar sync, for the token reason above.
+- A second Google calendar. The primary one is what syncs; choosing a different calendar is a
+  later change (the id is stored, so nothing has to be re-designed for it).
 
 ## Inbox suggestions and the prep brief
 

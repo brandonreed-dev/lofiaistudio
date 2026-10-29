@@ -115,11 +115,11 @@ SAML client this build does not have, so a toggle would write nothing.
 | Owner column locked | **Kept** as a UI rule (the app's gates assume the owner holds everything) |
 | Organization description, project chips, default role | **Absent** — not on `Organization`, and a field nothing reads is not a setting |
 | Security toggles (magic link, OAuth, SSO, 2FA) | **Absent**, replaced by the enforced policy above |
-| API tokens | **Absent** — there is no token subsystem to list or revoke |
+| API tokens | **Present** — `GET/POST /api/users/:id/tokens`, shown once at creation and revocable per row |
 | Audit log with an **IP** column | The column is the event's own message: nothing records an IP |
 | Invite dialog with a second step handing out links | **One step** — the endpoint creates `invited` rows and nothing is emailed |
 | Per-account permission overrides, per-account project access | **Absent.** `User` has neither field and nothing in the app would enforce an override, so a checkbox would be a setting with no effect |
-| Lightbox: Profile / Access / Sessions & tokens / Activity | **Kept**, with Access read-only and Tokens absent for the same reasons |
+| Lightbox: Profile / Access / Sessions & tokens / Activity | **Kept**, with Access read-only and the Tokens half of the third tab real |
 
 ## The rules the writes keep
 
@@ -160,10 +160,17 @@ Three more payload rules live in `usersEditorHelpers.ts`, each because a `PUT` *
 sessions when the account is disabled or removed — a disabled token already failed
 `requireAuth`'s status filter, but revoking makes the revocation visible instead of implied.
 
+`toApiTokenSummary` follows the same rule for API tokens, which are stored (hashed) in the
+`apiTokens` collection and listed by prefix. The raw value is returned by `POST` and never by a
+read; `requireAuth` accepts `lofi_…` beside a session token and enforces the scope at that one
+choke point (a `read` token cannot make a mutating request). Disabling or removing an account
+revokes its tokens along with its sessions, and a password reset revokes both sets.
+
 ## Not implemented (deliberate)
 
 - **2FA, magic link, OAuth sign-in and SSO.** No provider, no second factor, no SAML/OIDC.
-- **API tokens.** No collection, no hashing, no acceptance in `requireAuth`.
+- **Token expiry UI.** `expiresAt` is stored and enforced, and the row shows it, but the panel
+  always mints a token without one — a date picker that nobody asked for.
 - **Per-account permission overrides and per-account project access.** No field, and nothing
   would enforce them.
 - **Invitation emails and invite links.** An invitation is a row with a status.

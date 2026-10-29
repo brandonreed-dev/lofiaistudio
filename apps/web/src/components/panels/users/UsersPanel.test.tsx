@@ -2,7 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import type { ActivityEvent, Organization, RoleDefinition, SecurityPolicy, User } from '@lofiaistudio/shared';
+import type {
+  ActivityEvent,
+  ApiTokenSummary,
+  Organization,
+  RoleDefinition,
+  SecurityPolicy,
+  User,
+} from '@lofiaistudio/shared';
 import { DEFAULT_SECURITY_POLICY, defaultRolePermissions } from '@lofiaistudio/shared';
 import { apiOk, http, installMsw } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
@@ -110,6 +117,19 @@ const ACTIVITY: ActivityEvent[] = [
   },
 ];
 
+/** One stored API token, as the list endpoint returns it (prefix only, never the value). */
+const TOKENS: ApiTokenSummary[] = [
+  {
+    id: 'tok-1',
+    userId: 'u1',
+    name: 'CI pipeline',
+    prefix: 'lofi_abc1234',
+    scopes: ['read'],
+    createdAt: NOW,
+    lastUsedAt: NOW,
+  },
+];
+
 /** What the panel writes, so a test can assert the payload. */
 const writes: { method: string; url: string; body: unknown }[] = [];
 
@@ -120,6 +140,19 @@ installMsw(
   http.get('/api/roles', () => apiOk(ROLES)),
   http.get('/api/userSessions', () => apiOk({ sessions: [] })),
   http.get('/api/users/:id/sessions', () => apiOk({ sessions: [] })),
+  http.get('/api/users/:id/tokens', () => apiOk({ tokens: TOKENS })),
+  http.post('/api/users/:id/tokens', async ({ request }) => {
+    const body = (await request.json()) as { name: string; scopes: string[] };
+    writes.push({ method: 'POST', url: '/api/users/u1/tokens', body });
+    return apiOk({
+      token: 'lofi_brand-new-secret-value',
+      summary: { ...TOKENS[0]!, id: 'tok-new', name: body.name, scopes: body.scopes },
+    });
+  }),
+  http.post('/api/users/:id/tokens/:tokenId/revoke', ({ params }) => {
+    writes.push({ method: 'POST', url: `/api/users/u1/tokens/${String(params.tokenId)}/revoke`, body: null });
+    return apiOk(true);
+  }),
   http.get('/api/security', () => apiOk(DEFAULT_SECURITY_POLICY)),
   http.get('/api/activity', () => apiOk(ACTIVITY)),
   http.post('/api/users', async ({ request }) => {
@@ -256,5 +289,62 @@ describe('the audit tab', () => {
 
     await waitFor(() => expect(screen.queryByText(/signed in\./)).toBeNull());
     expect(screen.getByText(/Wrong password for ada@example\.com/)).toBeTruthy();
+  });
+});
+
+describe('UsersPanel — API tokens', () => {
+  /** Open the owner's Sessions & tokens tab. */
+  async function openOwnerTokens() {
+    mount('/users');
+    // The name in the table opens the account editor; the tab strip lives inside it.
+    fireEvent.click(await screen.findByRole('button', { name: 'Ada Owner' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Sessions & tokens' }));
+    return screen.findByText('API tokens');
+  }
+
+  it('lists a stored token by its prefix and scope, never its value', async () => {
+    await openOwnerTokens();
+
+    expect(await screen.findByText('CI pipeline')).toBeTruthy();
+    expect(screen.getByText(/lofi_abc1234/)).toBeTruthy();
+    expect(screen.queryByText(/lofi_brand-new-secret-value/)).toBeNull();
+  });
+
+  it('creates a token and reveals it exactly once', async () => {
+    await openOwnerTokens();
+
+    fireEvent.change(await screen.findByLabelText('New token name'), { target: { value: 'Nightly export' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    // The raw value appears in the reveal box …
+    expect(await screen.findByText('lofi_brand-new-secret-value')).toBeTruthy();
+    expect(writes.at(-1)).toMatchObject({
+      method: 'POST',
+      url: '/api/users/u1/tokens',
+      body: { name: 'Nightly export', scopes: ['read'] },
+    });
+
+    // … and disappears when the user says they copied it.
+    fireEvent.click(screen.getByRole('button', { name: 'I have copied it' }));
+    expect(screen.queryByText('lofi_brand-new-secret-value')).toBeNull();
+  });
+
+  it('sends write scope only when the box is ticked', async () => {
+    await openOwnerTokens();
+
+    fireEvent.change(await screen.findByLabelText('New token name'), { target: { value: 'Deploy' } });
+    fireEvent.click(screen.getByLabelText('allow writes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+    await waitFor(() => expect(writes.at(-1)).toMatchObject({ body: { name: 'Deploy', scopes: ['read', 'write'] } }));
+  });
+
+  it('revokes a token through the same row action', async () => {
+    await openOwnerTokens();
+
+    const row = (await screen.findByText('CI pipeline')).closest('li')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Revoke' }));
+
+    await waitFor(() => expect(writes.at(-1)).toMatchObject({ url: '/api/users/u1/tokens/tok-1/revoke' }));
   });
 });

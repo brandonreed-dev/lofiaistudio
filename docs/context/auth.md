@@ -119,6 +119,40 @@ gate lands on `/login` showing *"Password changed. Sign in again with your new
 password."* Reporting success while holding a dead token would make the next
 request fail with a confusing 401.
 
+## Personal API tokens
+
+A script authenticates with `Authorization: Bearer lofi_…` instead of a session token.
+
+| Fact | Where |
+| --- | --- |
+| Minted and revoked | `POST /api/users/:id/tokens`, `POST /api/users/:id/tokens/:tokenId/revoke` |
+| Stored | `apiTokens` collection, SHA-256 hash only (`services/auth/apiTokens.ts`) |
+| Shown | Once, in the response to `POST`; the list carries a 12-character prefix |
+| Accepted | `requireAuth`, beside a session token, recognised by the `lofi_` prefix |
+| Scoped | `read` refuses a non-safe method (403); `write` behaves like a session |
+| Lifetime | Optional `expiresAt`; an expired token is revoked lazily on the next use |
+| `lastUsedAt` | Written at most once a minute, so a busy client does not write per request |
+
+Revoking is a write, not a delete: the row keeps its `revokedAt` so a list can explain what
+happened. `hashToken` lives in `services/auth/tokenHash.ts` rather than `sessions.ts` because
+three credential types share it (sessions, tokens, reset codes) and a test that stubbed the
+session module used to stub the hash out from under the other two.
+
+## Password reset by mail
+
+`POST /api/auth/password/reset/request` mints a single-use code and mails it through the Inbox's
+connected SMTP account (`services/auth/passwordReset.ts`). Three rules:
+
+1. **No account enumeration.** The response is `{ ok: true }` for every address — unknown,
+   disabled, passwordless, or a failed send. The real outcome goes to the server log.
+2. **Single use, 30 minutes.** Hashed at rest, marked used in the same call that sets the
+   password, and the token is dropped if the mail fails so nothing live exists that nobody can use.
+3. **A reset revokes everything.** Every session *and* every API token for the account.
+
+`POST /api/auth/password/reset/confirm` applies the stored password policy **before** spending the
+code, so a rejected weak password does not cost the user their link. Invalid, expired and
+used codes answer with one message.
+
 ## Roles
 
 `Role` (`owner | admin | member | viewer`) is the single union the app compares

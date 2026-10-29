@@ -45,6 +45,87 @@ export function isPlatformImplemented(platform: ChannelPlatform): boolean {
   return IMPLEMENTED_CHANNEL_PLATFORMS.includes(platform);
 }
 
+/** One credential a platform needs, and how to label it in the add dialog. */
+export interface ChannelCredentialField {
+  key: 'botToken' | 'appToken' | 'homeserverUrl';
+  label: string;
+  /** One line under the field, naming where the value comes from. */
+  hint: string;
+  placeholder: string;
+}
+
+/**
+ * The credentials a platform needs.
+ *
+ * Slack is the only one with two, and they are not interchangeable: the bot token (`xoxb-`) sends
+ * messages, and the app-level token (`xapp-`, scope `connections:write`) opens the Socket Mode
+ * websocket. Pasting one into the other's field fails at connect time with a message that looks
+ * like a revoked token, so both fields say exactly which is which.
+ */
+export function credentialFields(platform: ChannelPlatform): ChannelCredentialField[] {
+  if (platform === 'slack') {
+    return [
+      {
+        key: 'botToken',
+        label: 'Bot token',
+        hint: 'Slack → your app → OAuth & Permissions → Bot User OAuth Token (starts with xoxb-).',
+        placeholder: 'xoxb-…',
+      },
+      {
+        key: 'appToken',
+        label: 'App-level token',
+        hint: 'Slack → your app → Basic Information → App-Level Tokens, with connections:write (starts with xapp-).',
+        placeholder: 'xapp-…',
+      },
+    ];
+  }
+  if (platform === 'matrix') {
+    return [
+      {
+        key: 'homeserverUrl',
+        label: 'Homeserver URL',
+        hint: 'The server your account lives on, e.g. https://matrix.org. Not a secret.',
+        placeholder: 'https://matrix.org',
+      },
+      {
+        key: 'botToken',
+        label: 'Access token',
+        hint: 'Element → Settings → Help & About → Access token.',
+        placeholder: 'syt_…',
+      },
+    ];
+  }
+  if (platform === 'discord') {
+    return [
+      {
+        key: 'botToken',
+        label: 'Bot token',
+        hint: 'Discord Developer Portal → your app → Bot → Reset Token. Enable the Message Content intent as well.',
+        placeholder: 'MTIz…',
+      },
+    ];
+  }
+  return [
+    {
+      key: 'botToken',
+      label: 'Bot token',
+      hint: 'From @BotFather → your bot → API Token.',
+      placeholder: '123456789:AAH…',
+    },
+  ];
+}
+
+/** Why a platform cannot be connected in this build, or `undefined` when it can. */
+export function platformBlocker(platform: ChannelPlatform): string | undefined {
+  if (platform === 'whatsapp') {
+    return 'WhatsApp Cloud API delivers messages through a public webhook, which a loopback build cannot provide.';
+  }
+  if (platform === 'teams') {
+    return 'The Bot Framework needs a public HTTPS endpoint for the same reason.';
+  }
+  return undefined;
+}
+
 /** The fields the API accepts on create/update. */
 export interface ChannelInput {
   platform?: ChannelPlatform;
@@ -54,6 +135,10 @@ export interface ChannelInput {
   enabled?: boolean;
   /** Plaintext token. Echoing the mask back is harmless — the server ignores it. */
   botToken?: string;
+  /** Slack's app-level token (`xapp-…`); ignored by every other platform. */
+  appToken?: string;
+  /** Matrix's homeserver URL. Not a secret, so it round-trips like the name. */
+  homeserverUrl?: string;
   chatId?: string;
   chatTitle?: string;
 }
@@ -86,11 +171,18 @@ export async function testChannel(channelId: string, botToken?: string): Promise
   });
 }
 
-/** Verify a token before it is saved (the add dialog's Test button). */
-export async function testDraftToken(botToken: string): Promise<ChannelTestResult> {
+/**
+ * Verify a token before it is saved (the add dialog's Test button).
+ *
+ * The platform rides along because the check differs: Telegram's is `getMe`, Slack's `auth.test`.
+ */
+export async function testDraftToken(
+  botToken: string,
+  platform: ChannelPlatform = 'telegram',
+): Promise<ChannelTestResult> {
   return api<ChannelTestResult>('/api/channels/test', {
     method: 'POST',
-    body: JSON.stringify({ botToken }),
+    body: JSON.stringify({ botToken, platform }),
   });
 }
 

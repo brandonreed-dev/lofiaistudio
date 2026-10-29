@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle, ExternalLink, Info, Loader2 } from 'lucide-react';
-import { EMAIL_OAUTH_PROVIDER_LABELS } from '@lofiaistudio/shared';
+import { EMAIL_OAUTH_PROVIDER_LABELS, EMAIL_OAUTH_REQUIRES_CLIENT_SECRET } from '@lofiaistudio/shared';
 import type { EmailOAuthDeviceCodeChallenge, EmailOAuthProviderId, EmailOAuthTenant } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
@@ -27,6 +27,13 @@ const PROVIDER_HELP: Record<EmailOAuthProviderId, string> = {
 export interface OAuthSignInSectionProps {
   provider: EmailOAuthProviderId;
   clientId: string;
+  /**
+   * Confidential clients (Google's TV/limited-input flow) need this as well as the id.
+   *
+   * The server also accepts `GOOGLE_OAUTH_CLIENT_SECRET` from its environment, so a
+   * deployment can keep the secret out of a browser form entirely.
+   */
+  clientSecret: string;
   tenant: EmailOAuthTenant;
   signedInEmail?: string;
   disabled?: boolean;
@@ -43,6 +50,7 @@ export interface OAuthSignInSectionProps {
    */
   testIdPrefix?: string;
   onClientIdChange: (value: string) => void;
+  onClientSecretChange: (value: string) => void;
   onTenantChange: (value: EmailOAuthTenant) => void;
   onSignedIn: (input: { sessionId: string; email?: string }) => void;
   onSignOut: () => void;
@@ -58,12 +66,14 @@ type SignInState =
 export function OAuthSignInSection({
   provider,
   clientId,
+  clientSecret,
   tenant,
   signedInEmail,
   disabled,
   purpose = 'mail',
   testIdPrefix = 'oauth',
   onClientIdChange,
+  onClientSecretChange,
   onTenantChange,
   onSignedIn,
   onSignOut,
@@ -72,6 +82,7 @@ export function OAuthSignInSection({
   const pollEmailSignIn = useInboxStore((state) => state.pollEmailSignIn);
   const cancelEmailSignIn = useInboxStore((state) => state.cancelEmailSignIn);
 
+  const needsSecret = EMAIL_OAUTH_REQUIRES_CLIENT_SECRET[provider];
   const [state, setState] = useState<SignInState>(
     signedInEmail ? { phase: 'complete', email: signedInEmail } : { phase: 'idle' },
   );
@@ -81,6 +92,7 @@ export function OAuthSignInSection({
     try {
       const challenge = await startEmailSignIn(provider, {
         clientId,
+        ...(needsSecret ? { clientSecret } : {}),
         tenant,
         ...(purpose === 'calendar' ? { purpose: 'calendar' as const } : {}),
       });
@@ -88,7 +100,7 @@ export function OAuthSignInSection({
     } catch (error) {
       setState({ phase: 'error', error: (error as Error).message });
     }
-  }, [clientId, provider, purpose, startEmailSignIn, tenant]);
+  }, [clientId, clientSecret, needsSecret, provider, purpose, startEmailSignIn, tenant]);
 
   const cancel = useCallback(() => {
     if (state.phase === 'waiting') void cancelEmailSignIn(state.challenge.sessionId);
@@ -162,6 +174,17 @@ export function OAuthSignInSection({
             data-testid={`${testIdPrefix}-client-id`}
           />
         </Field>
+        {needsSecret && (
+          <Field label="Client secret">
+            <Input
+              placeholder="From the same Google Cloud client"
+              value={clientSecret}
+              disabled={disabled || state.phase === 'waiting'}
+              onChange={(event) => onClientSecretChange(event.target.value)}
+              data-testid={`${testIdPrefix}-client-secret`}
+            />
+          </Field>
+        )}
         <Field label="Account type">
           <Select
             value={tenant}
@@ -219,7 +242,7 @@ export function OAuthSignInSection({
         <button
           type="button"
           className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-          disabled={disabled || state.phase === 'starting' || !clientId.trim()}
+          disabled={disabled || state.phase === 'starting' || !clientId.trim() || (needsSecret && !clientSecret.trim())}
           onClick={() => void begin()}
           data-testid={`${testIdPrefix}-sign-in`}
         >

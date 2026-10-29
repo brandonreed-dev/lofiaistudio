@@ -21,7 +21,7 @@ function renderDialog(overrides: Partial<Parameters<typeof AddChannelDialog>[0]>
 
 /** Drive the dialog to a verified state. */
 function verify(token = '123456789:AAHsecret') {
-  mutate.test.mockImplementationOnce((_token: string, options: { onSuccess: (r: unknown) => void }) =>
+  mutate.test.mockImplementationOnce((_input: unknown, options: { onSuccess: (r: unknown) => void }) =>
     options.onSuccess({ success: true, identity: '@my_bot' }),
   );
   fireEvent.change(screen.getByLabelText('Bot token'), { target: { value: token } });
@@ -59,7 +59,7 @@ describe('AddChannelDialog', () => {
     const props = renderDialog();
 
     verify();
-    expect(mutate.test).toHaveBeenCalledWith('123456789:AAHsecret', expect.anything());
+    expect(mutate.test).toHaveBeenCalledWith({ token: '123456789:AAHsecret', platform: 'telegram' }, expect.anything());
     expect(screen.getByText(/Connected as @my_bot/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Channel name'), { target: { value: 'Brandon DM' } });
@@ -73,6 +73,9 @@ describe('AddChannelDialog', () => {
         platform: 'telegram',
         name: 'Brandon DM',
         botToken: '123456789:AAHsecret',
+        // Sent for every platform; the server ignores them where they mean nothing.
+        appToken: '',
+        homeserverUrl: '',
         agentIds: ['a1'],
         behavior: 'approval',
         enabled: true,
@@ -84,7 +87,7 @@ describe('AddChannelDialog', () => {
 
   it('shows the failure and its hint, and keeps Save disabled', () => {
     renderDialog();
-    mutate.test.mockImplementationOnce((_token: string, options: { onSuccess: (r: unknown) => void }) =>
+    mutate.test.mockImplementationOnce((_input: unknown, options: { onSuccess: (r: unknown) => void }) =>
       options.onSuccess({
         success: false,
         code: 'invalid-token',
@@ -139,13 +142,28 @@ describe('AddChannelDialog', () => {
     expect(screen.getByText(/default text model/)).toBeTruthy();
   });
 
-  it('keeps the platform select on Telegram and disables the unimplemented ones', () => {
+  it('offers the platforms with a relay, and marks the webhook-only ones', () => {
     renderDialog();
 
     const platform = screen.getByLabelText('Platform') as HTMLSelectElement;
     expect(platform.value).toBe('telegram');
-    const slack = Array.from(platform.options).find((option) => option.value === 'slack');
-    expect(slack?.disabled).toBe(true);
-    expect(slack?.textContent).toContain('coming soon');
+
+    const option = (value: string) => Array.from(platform.options).find((entry) => entry.value === value);
+    // Telegram and Slack can connect from a loopback build …
+    expect(option('slack')?.disabled).toBe(false);
+    expect(option('slack')?.textContent).not.toContain('coming soon');
+    // … WhatsApp and Teams need a public webhook, so they stay disabled and say so.
+    expect(option('whatsapp')?.disabled).toBe(true);
+    expect(option('whatsapp')?.textContent).toContain('coming soon');
+  });
+
+  it('asks Slack for both tokens, and says which is which', () => {
+    renderDialog({ initialPlatform: 'slack' });
+
+    expect(screen.getByLabelText('Bot token')).toBeTruthy();
+    expect(screen.getByLabelText('App-level token')).toBeTruthy();
+    // The two are not interchangeable, and the hints name where each one lives.
+    expect(screen.getByText(/xoxb-/)).toBeTruthy();
+    expect(screen.getByText(/connections:write/)).toBeTruthy();
   });
 });

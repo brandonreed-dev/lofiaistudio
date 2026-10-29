@@ -104,6 +104,14 @@ Implemented by:
 - **Ollama** — `POST /api/embed`.
 - **OpenAI-compatible** (LM Studio, vLLM, llama.cpp's server) — `POST /v1/embeddings`, in
   `adapters/openaiEmbed.ts`.
+- **`transformers.js` (built-in)** — a `feature-extraction` pipeline (`pooling: 'mean'`,
+  `normalize: true`) over a downloaded encoder in `models/embeddings/<repo>/`. Listed as *text*
+  models with `type: 'embed'`, which is what lets the filter above see them.
+- **llama.cpp (built-in)** — `LlamaEmbeddingContext` on a second model instance, so a chat model
+  being unloaded cannot take the evaluator with it mid-index. Any GGUF answers here; a model
+  trained for retrieval is the one worth choosing.
+
+So a vector index no longer needs a server running: install an encoder, and the picker offers it.
 
 ## API
 

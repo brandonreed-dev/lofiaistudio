@@ -11,7 +11,7 @@
 
 import { defined } from '@lofiaistudio/shared';
 import type { Channel, ChannelApproval, ChannelMessage } from '@lofiaistudio/shared';
-import type { TelegramApi, TelegramInboundMessage } from './telegramClient.js';
+import type { ChannelTransport, InboundMessage } from './relay.js';
 
 /** Everything the handler needs from the app. */
 export interface ChannelInboundDeps {
@@ -37,16 +37,16 @@ function messageOf(error: unknown): string {
  *  - `approval`  — record, draft a reply, and hold it for a human to approve.
  *  - `respond`   — record, reply, and record the reply.
  *
- * Redelivered updates are ignored: Telegram resends anything it did not see
- * acknowledged, so the same platform message id can arrive twice across a
- * restart. An agent failure is written to the transcript instead of thrown, so a
+ * Redelivered messages are ignored: every platform here can resend something it did
+ * not see acknowledged (Telegram `getUpdates`, Matrix `/sync` from the same `next_batch`),
+ * so the same platform message id can arrive twice across a restart. An agent failure is written to the transcript instead of thrown, so a
  * broken model cannot spin the relay in a retry loop.
  */
 export async function handleInboundMessage(
   deps: ChannelInboundDeps,
   channel: Channel,
-  message: TelegramInboundMessage,
-  api: TelegramApi,
+  message: InboundMessage,
+  transport: ChannelTransport,
 ): Promise<void> {
   const platformMessageId = String(message.messageId);
   const existing = deps.listMessages(channel.id);
@@ -103,14 +103,16 @@ export async function handleInboundMessage(
     return;
   }
 
-  const sent = await api.sendMessage(chatId, reply);
+  const sent = await transport.sendMessage(chatId, reply);
   deps.addMessage({
     id: deps.newId(),
     channelId: channel.id,
     role: 'assistant',
     direction: 'out',
     content: reply,
-    ...defined('platformMessageId', sent.messageId ? String(sent.messageId) : undefined),
+    // `sent` is optional at runtime even though the contract types it: a transport that posts
+    // and returns nothing is easy to write, and losing a reply id is not worth throwing over.
+    ...defined('platformMessageId', sent?.messageId ? String(sent.messageId) : undefined),
     timestamp: deps.now(),
   });
 }

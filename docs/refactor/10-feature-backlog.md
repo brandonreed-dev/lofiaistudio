@@ -162,6 +162,39 @@ approval badge counts drafts; no token is ever returned; every relay test inject
 the process alive. Mitigation: the contract lands first, Telegram is refactored onto it with its
 existing tests unchanged, and each new relay is added behind that contract.
 
+**Status: the contract and two of the four relays shipped (v0.2.0); Discord and Matrix remain.**
+
+- `services/channels/relay.ts` holds the `ChannelRelay` contract and `BaseChannelRelay`: the retry
+  ladder (5 s doubling to **10 min**), ±20 % jitter so relays do not reconnect in lockstep, an
+  `unref()`ed retry timer so a pending backoff cannot hold the process open, status bookkeeping, and
+  the two guards a relay must keep — never connect to another platform's channel, and never start
+  without a credential. A platform subclass supplies `runSession`, `transportFor`, `test` and
+  `discover`; nothing else.
+- **Telegram** was refactored onto it with its own behaviour intact: a 30 s long poll, the webhook
+  cleared once per connection, `retry_after` honoured, `invalid-token`/`already-polling` fatal, and
+  the watermark advanced **after** handling. Its 14 relay tests still pass; the ladder test now
+  pins the pure ladder (`jitterRatio: 0`) while `relay.test.ts` pins the jitter itself.
+- **Slack** shipped as the first genuinely different transport: Socket Mode, two tokens (bot
+  `xoxb-` for `chat.postMessage`, app `xapp-` for `apps.connections.open`), the envelope acked
+  before the agent runs, our own posts and edits filtered out, and `discover` via
+  `conversations.list` because Slack has no waiting-update queue. `Channel.appToken` is encrypted
+  and masked exactly like `botToken`.
+- The wiring is a registry now: `RELAYS` / `relayFor(platform)`, so a route, the status list and the
+  boot loop all ask the same question. The add dialog reads its credential fields from
+  `credentialFields(platform)` and the platform list from `IMPLEMENTED_CHANNEL_PLATFORMS`
+  (`telegram`, `slack`), so nothing offers a connection that does not exist.
+- **Discord** shipped on the same contract: the Gateway handshake (`HELLO` starts a heartbeat,
+  `IDENTIFY` carries the intents, `READY` is the healthy pass, `INVALID_SESSION` is fatal),
+  `MESSAGE_CREATE` filtered for bots and blank text, and `discover` through the guilds' text
+  channels. The Message Content intent is named as the cause when text arrives empty.
+- **Matrix** shipped too: `/sync` long polling with the cursor primed before the first batch (so
+  history is not replayed) and saved after each one, `joined_rooms` for discovery, and a
+  `homeserverUrl` stored in the clear beside an encrypted access token. E2EE rooms are documented as
+  unsupported rather than half-read.
+- **WhatsApp** and **Teams** are stated as unavailable rather than "soon", because their APIs need
+  a public webhook that a loopback build cannot provide (`platformBlocker`).
+
+
 ---
 
 ## F5 — Personal API tokens + password reset
@@ -191,6 +224,31 @@ cannot be reused; both flows are audit-logged without the secret.
 **Risk.** Medium — a second credential path is a security surface. It reuses the session
 hash-at-rest pattern and the existing audit rows, and both are integration-tested.
 
+**Status: shipped (v0.2.0), with one plan correction.**
+
+- **No `0003_api_tokens` migration was needed**, and none was written. This store keeps entities as
+  keyed-JSON rows in `collections`, so a new collection is a new *name* in the `CollectionName`
+  union — sessions, users and roles all work that way. The vector index needed real DDL because it
+  is large and queried by collection; tokens are as few and as small as sessions. A no-op migration
+  would have been worse than none: it would claim a schema change that did not happen.
+- `services/auth/apiTokens.ts`: `lofi_…` tokens, SHA-256 at rest, 12-character prefix for the list,
+  `lastUsedAt` throttled to one write a minute, lazy revocation on expiry, `read`/`write` scopes.
+- `requireAuth` accepts a token beside a session token (the `lofi_` prefix decides which lookup to
+  run) and enforces the scope at that one choke point: a `read` token gets a 403 on any non-safe
+  method, with the message naming the scopes it holds.
+- `services/auth/passwordReset.ts` + `POST /api/auth/password/reset/{request,confirm}`: single-use,
+  30 minutes, hashed, mailed through the Inbox's connected SMTP account via `EmailSendService`. The
+  response is identical for every address; a failed send drops the token; a reset revokes every
+  session **and** every API token. The stored password policy is applied before the code is spent.
+- `GET/POST /api/users/:id/tokens` and `POST /api/users/:id/tokens/:tokenId/revoke`, all audited
+  (`users.token.created` / `users.token.revoked` / `auth.password.reset`) with the token itself and
+  its hash absent from every row.
+- The Users lightbox's *Sessions & tokens* tab lists tokens by prefix, mints one, reveals the raw
+  value once with a copy button, and revokes per row.
+- `hashToken` moved to `services/auth/tokenHash.ts`: three credential types share it, and a test that
+  stubbed the session module used to stub the hash out from under the other two.
+
+
 ---
 
 ## F6 — Google calendar sync
@@ -208,6 +266,22 @@ pushes; a remote edit pulls; a deleted remote event is removed locally unless it
 locally; a revoked token marks `needs_auth` with an actionable message.
 
 **Risk.** Medium — scope review on Google's side; the provider interface is already proven twice.
+
+**Status: shipped (v0.2.0), with one product decision worth recording.**
+
+- `EMAIL_OAUTH_DEVICE_CODE_SUPPORT.google` is **true**, and a new
+  `EMAIL_OAUTH_REQUIRES_CLIENT_SECRET` marks Google as the confidential client it is. The server takes
+  the secret from the request or from `GOOGLE_OAUTH_CLIENT_SECRET`, and refuses a sign-in it cannot
+  finish **before** the user is sent to a code screen.
+- `services/calendar/googleCalendar.ts` is the client, and `resolveProvider` has a `google` branch
+  beside `graph` and CalDAV. `calendarSyncMechanism('gmail')` is now `'google'`: Google's CalDAV
+  refuses a password, so the REST API is the only path this build can take.
+- **The decision:** Gmail now offers *both* sign-in methods, and the **app password stays the
+default** (`defaultEmailSignInMethod` prefers it where both exist). Pushing every Gmail user through
+  a Google Cloud project to connect a mailbox would be a worse first run; the OAuth option is there
+  for the people who want it, and the calendar needs it either way.
+- `calendarSyncPlan` was untouched, as designed — the seam held.
+
 
 ---
 
@@ -232,6 +306,26 @@ picker rather than listed and then failing.
 
 **Risk.** Medium — a second llama.cpp context must respect the existing serialisation and
 idle-unload watchdogs.
+
+**Status: shipped (v0.2.0).**
+
+- `classifyModelDir` gained an `embed` family (`BertModel`/`MPNetModel`/`NomicBertModel`, plus repo-name
+  hints for checkpoints whose config says `{"model_type": "new"}`). Speech families are tested first,
+  because a Whisper encoder is also a transformer encoder.
+- The transformers adapter scans **two** directories: `models/audio` (stt/tts, modality `audio`) and
+  `models/embeddings` (encoders, modality `text`, `type: 'embed'`). Listing encoders as *text* models is
+  what makes the existing `embeddingModels` filter see them — no `embedding` modality was added.
+- `embedTexts` on the transformers adapter builds a `feature-extraction` pipeline with
+  `{ pooling: 'mean', normalize: true }`, and refuses a vector count that does not match the input
+  count rather than indexing a document against a stranger's vector.
+- `embedTexts` on llama.cpp uses a **second** model instance and `createEmbeddingContext`
+  (`contextSize: 'auto'`), because the chat model is disposed by Unload and by every load of a
+  different model. The load runs inside the existing `runExclusive` queue; the embedding loop runs
+  outside it on its own context. `unloadModel` releases it, so Unload really frees the weights.
+- A GGUF needs no special metadata to be offered as an embedder (any llama.cpp model can produce a
+  vector), which matches how Ollama's models are listed; the picker's note says embedding-trained
+  models work best.
+
 
 ---
 

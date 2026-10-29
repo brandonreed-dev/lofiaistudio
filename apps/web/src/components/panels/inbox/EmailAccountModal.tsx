@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { X, Mail, RefreshCw, CheckCircle, AlertCircle, Eye, EyeOff, Info, KeyRound } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { defaultEmailSignInMethod, emailAuthGuidance, emailSignInOptions } from '@lofiaistudio/shared';
+import {
+  defaultEmailSignInMethod,
+  emailAuthGuidance,
+  emailSignInOptions,
+  EMAIL_OAUTH_REQUIRES_CLIENT_SECRET,
+} from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailConnectionTestResult,
@@ -105,6 +110,8 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
     initialConfig?.authMethod === 'oauth2' ? 'oauth2' : 'password',
   );
   const [oauthClientId, setOauthClientId] = useState(initialConfig?.oauthClientId ?? '');
+  // Never persisted: the server needs it for this sign-in only (Google's confidential client).
+  const [oauthClientSecret, setOauthClientSecret] = useState('');
   const [oauthTenant, setOauthTenant] = useState<EmailOAuthTenant>(initialConfig?.oauthTenant ?? 'common');
   const [oauthSessionId, setOauthSessionId] = useState<string | undefined>();
   /** A completed *calendar* consent, kept apart from the mail one. */
@@ -381,9 +388,11 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
               <OAuthSignInSection
                 provider={selectedOption.oauthProvider}
                 clientId={oauthClientId}
+                clientSecret={oauthClientSecret}
                 tenant={oauthTenant}
                 {...defined('signedInEmail', oauthSignedInEmail)}
                 onClientIdChange={setOauthClientId}
+                onClientSecretChange={setOauthClientSecret}
                 onTenantChange={setOauthTenant}
                 onSignedIn={({ sessionId, email }) => {
                   setOauthSessionId(sessionId);
@@ -412,15 +421,20 @@ export function EmailAccountModal({ isOpen, onClose, onSave, initialConfig }: Em
                 <OAuthSignInSection
                   provider={selectedOption.oauthProvider}
                   clientId={oauthClientId}
+                  clientSecret={oauthClientSecret}
                   tenant={oauthTenant}
                   purpose="calendar"
                   testIdPrefix="oauth-calendar"
-                  disabled={!oauthClientId.trim()}
+                  disabled={
+                    !oauthClientId.trim() ||
+                    (EMAIL_OAUTH_REQUIRES_CLIENT_SECRET[selectedOption.oauthProvider] && !oauthClientSecret.trim())
+                  }
                   {...defined(
                     'signedInEmail',
                     config.calendarOAuthRefreshToken || calendarSessionId ? config.email : undefined,
                   )}
                   onClientIdChange={setOauthClientId}
+                  onClientSecretChange={setOauthClientSecret}
                   onTenantChange={setOauthTenant}
                   onSignedIn={({ sessionId }) => setCalendarSessionId(sessionId)}
                   onSignOut={() => setCalendarSessionId(undefined)}

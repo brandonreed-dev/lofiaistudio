@@ -43,13 +43,24 @@ export const EMAIL_OAUTH_PROVIDER_LABELS: Record<EmailOAuthProviderId, string> =
  * so enabling a provider is a one-line change here instead of two places
  * drifting apart (`OAUTH_PROVIDERS` in the server imports it).
  *
- * Google is still `false`: its device flow needs a confidential client with a
- * client secret (TV / limited-input clients), which the account modal does not
- * collect yet, so Gmail stays on the app-password flow.
+ * Google's device flow is a **TV / limited-input** client: it needs a client id *and*
+ * a client secret, where Microsoft's needs only the id. `EMAIL_OAUTH_REQUIRES_CLIENT_SECRET`
+ * says which is which, so the modal asks for the field only when it matters and the server
+ * refuses a sign-in it cannot complete instead of failing mid-poll.
  */
 export const EMAIL_OAUTH_DEVICE_CODE_SUPPORT: Record<EmailOAuthProviderId, boolean> = {
   microsoft: true,
-  google: false,
+  google: true,
+};
+
+/**
+ * Providers whose device flow needs a client **secret** as well as an id.
+ *
+ * Google's limited-input flow is confidential-client only; Microsoft's public client is not.
+ */
+export const EMAIL_OAUTH_REQUIRES_CLIENT_SECRET: Record<EmailOAuthProviderId, boolean> = {
+  microsoft: false,
+  google: true,
 };
 
 /** Sign-in methods the account modal can actually offer (the two storage values). */
@@ -209,7 +220,12 @@ export function emailSignInOptions(provider: string | null | undefined): EmailSi
 
 /** The method a provider's form should start on (its first available option). */
 export function defaultEmailSignInMethod(provider: string | null | undefined): EmailSignInMethod {
-  return emailSignInOptions(provider)[0]?.method ?? 'password';
+  const options = emailSignInOptions(provider);
+  // A provider that retired passwords has exactly one option, and it is OAuth. Where both exist
+  // — Gmail now that its device flow shipped — the **app password** stays the default: it needs
+  // no Google Cloud project, and pushing every Gmail user through a client-id form to connect a
+  // mailbox would be a worse first run, not a better one.
+  return (options.find((option) => option.method === 'password') ?? options[0])?.method ?? 'password';
 }
 
 /** True when the provider has an OAuth (device-code) sign-in path in this build. */
@@ -240,9 +256,11 @@ export function oauthProviderForEmailProvider(provider: string | null | undefine
  * resource (an `outlook.office.com` token is refused by Graph). That is why a
  * Microsoft account needs a second, calendar-scoped sign-in.
  */
-export const CALENDAR_SYNC_MECHANISMS: Record<EmailProviderId, 'caldav' | 'graph'> = {
+export const CALENDAR_SYNC_MECHANISMS: Record<EmailProviderId, 'caldav' | 'graph' | 'google'> = {
   outlook: 'graph',
-  gmail: 'caldav',
+  // Google publishes a CalDAV endpoint, but it refuses a password: the only path this build
+  // can take is the Calendar REST API with the OAuth token from the calendar sign-in.
+  gmail: 'google',
   yahoo: 'caldav',
   icloud: 'caldav',
   'apple-mail': 'caldav',
@@ -250,7 +268,7 @@ export const CALENDAR_SYNC_MECHANISMS: Record<EmailProviderId, 'caldav' | 'graph
 };
 
 /** The mechanism that reaches this provider's calendar. */
-export function calendarSyncMechanism(provider: string | null | undefined): 'caldav' | 'graph' | null {
+export function calendarSyncMechanism(provider: string | null | undefined): 'caldav' | 'graph' | 'google' | null {
   return isEmailProvider(provider) ? CALENDAR_SYNC_MECHANISMS[provider] : null;
 }
 
@@ -259,9 +277,9 @@ export function calendarSyncMechanism(provider: string | null | undefined): 'cal
  *
  * `null` means there is no endpoint this build can use: a **generic IMAP** server
  * has no well-known address (the account supplies one), and **Google** does not
- * accept a password for CalDAV — its endpoint needs an OAuth token, which this
- * build only requests for mail. Both are reported as "needs a calendar URL"
- * rather than guessed at.
+ * accept a password for CalDAV — its calendar is reached through the Calendar REST
+ * API instead (`calendarSyncMechanism('gmail') === 'google'`). Both are reported as
+ * "needs a calendar URL" rather than guessed at.
  */
 export const CALDAV_SERVERS: Record<EmailProviderId, string | null> = {
   outlook: null,

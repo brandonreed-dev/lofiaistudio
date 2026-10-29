@@ -8,7 +8,9 @@ import {
   fetchApprovals,
   fetchChannelMessages,
   fetchChannels,
+  credentialFields,
   isPlatformImplemented,
+  platformBlocker,
   platformMeta,
   rejectChannelReply,
   sendChannelMessage,
@@ -53,9 +55,24 @@ describe('channel platform metadata', () => {
     expect(platformMeta('nope' as never).id).toBe('telegram');
   });
 
-  it('reports that only Telegram has a relay today', () => {
+  it('reports the platforms that have a relay, and the ones that cannot', () => {
     expect(isPlatformImplemented('telegram')).toBe(true);
-    expect(isPlatformImplemented('slack')).toBe(false);
+    expect(isPlatformImplemented('slack')).toBe(true);
+    // Every platform whose transport works from a loopback build is implemented now.
+    expect(isPlatformImplemented('discord')).toBe(true);
+    expect(isPlatformImplemented('matrix')).toBe(true);
+    // Impossible in a loopback build, and the dialog says why rather than 'soon'.
+    expect(platformBlocker('whatsapp')).toContain('public webhook');
+    expect(platformBlocker('teams')).toContain('public HTTPS endpoint');
+    expect(platformBlocker('slack')).toBeUndefined();
+  });
+
+  it('names the credentials each platform needs', () => {
+    expect(credentialFields('telegram').map((field) => field.key)).toEqual(['botToken']);
+    expect(credentialFields('slack').map((field) => field.key)).toEqual(['botToken', 'appToken']);
+    // Matrix needs a URL as well as a token, and the URL is not a secret.
+    expect(credentialFields('matrix').map((field) => field.key)).toEqual(['homeserverUrl', 'botToken']);
+    expect(credentialFields('matrix')[1]?.label).toBe('Access token');
   });
 });
 
@@ -128,7 +145,8 @@ describe('channel connection', () => {
 
     await testDraftToken('123:abc');
 
-    expect(captured.value).toEqual({ botToken: '123:abc' });
+    // The platform rides along: Telegram's check is getMe, Slack's is auth.test.
+    expect(captured.value).toEqual({ botToken: '123:abc', platform: 'telegram' });
   });
 
   it('discovers the chat', async () => {

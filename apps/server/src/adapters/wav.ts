@@ -146,23 +146,35 @@ export function modelTypeOf(configJson: string): string | undefined {
   }
 }
 
+/** Which pipeline a downloaded model directory serves. */
+export type ModelDirKind = 'stt' | 'tts' | 'embed';
+
 /**
- * Infer whether a downloaded model directory is speech-to-text or text-to-speech.
+ * Infer which pipeline a downloaded model directory serves.
  *
  * Families are the ones the installed transformers.js release can actually run
  * for each pipeline task: `automatic-speech-recognition` (whisper, moonshine,
- * wav2vec2, …) and `text-to-speech` (vits — the MMS-TTS family, speecht5,
- * supertonic, plus Kokoro and the audio-only musicgen). An unrecognised directory
- * is skipped by the adapter rather than offered in the Audio panel as a model that
- * cannot load.
+ * wav2vec2, …), `text-to-speech` (vits — the MMS-TTS family, speecht5,
+ * supertonic, plus Kokoro and the audio-only musicgen) and `feature-extraction`
+ * (the sentence-embedding encoders: MiniLM, BGE, Nomic, E5, GTE). An unrecognised
+ * directory is skipped by the adapter rather than offered as a model that cannot
+ * load.
  *
  * Kokoro is matched by its *config class*, not its name: the `onnx-community`
  * repos ship a stripped config — `{"model_type": "style_text_to_speech_2"}` — and
  * transformers.js names that architecture `StyleTextToSpeech2Model`, so there is
  * no "kokoro" string anywhere in the file. Matching only the name is why a
  * correctly downloaded Kokoro model used to be invisible in the panel.
+ *
+ * **Order matters.** Speech families are tested first, because a Whisper encoder
+ * is also a transformer encoder and its architecture string (`WhisperForConditional-
+ * Generation`) would otherwise be caught by a looser embedding match. The
+ * embedding arm therefore names encoder architectures explicitly (`bert`,
+ * `mpnet`, `nomic`, `deberta`, `xlm-roberta`) and known embedding *repo* names
+ * through `dirName`, which the caller passes because a BERT checkpoint's config
+ * says nothing about whether it was trained for retrieval.
  */
-export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined {
+export function classifyModelDir(configJson: string, dirName?: string): ModelDirKind | undefined {
   try {
     const config = JSON.parse(configJson) as Record<string, unknown>;
     const architectures = Array.isArray(config.architectures) ? (config.architectures as string[]).join(' ') : '';
@@ -178,7 +190,18 @@ export function classifyModelDir(configJson: string): 'stt' | 'tts' | undefined 
       haystack.includes('musicgen')
     )
       return 'tts';
-    return undefined;
+
+    // Sentence-embedding encoders. `nomic_bert` contains `bert`, and MPNet/DeBERTa
+    // are the same shape of encoder, so one architecture check covers the families
+    // transformers.js can run for `feature-extraction`.
+    const embeddingArchitecture =
+      haystack.includes('bert') || haystack.includes('mpnet') || haystack.includes('deberta');
+    const name = dirName?.toLowerCase() ?? '';
+    const embeddingName = ['minilm', 'bge-', 'bge_', 'nomic-embed', 'e5-', 'e5_', 'gte-', 'mpnet', 'embed'].some(
+      (hint) => name.includes(hint),
+    );
+
+    return embeddingArchitecture || embeddingName ? 'embed' : undefined;
   } catch {
     return undefined;
   }

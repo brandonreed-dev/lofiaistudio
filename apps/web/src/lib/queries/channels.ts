@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChannelApproval, ChannelMessage, ChannelTestResult, ChannelWithStatus } from '@lofiaistudio/shared';
+import type {
+  ChannelApproval,
+  ChannelMessage,
+  ChannelPlatform,
+  ChannelTestResult,
+  ChannelWithStatus,
+} from '@lofiaistudio/shared';
 import {
   approveChannelReply,
   createChannel,
@@ -93,7 +99,8 @@ export function useTestChannel() {
 /** Verify a token before saving it (the add dialog's Test button). */
 export function useTestDraftToken() {
   return useMutation({
-    mutationFn: (botToken: string): Promise<ChannelTestResult> => testDraftToken(botToken),
+    mutationFn: (input: { token: string; platform?: ChannelPlatform }): Promise<ChannelTestResult> =>
+      testDraftToken(input.token, input.platform),
   });
 }
 

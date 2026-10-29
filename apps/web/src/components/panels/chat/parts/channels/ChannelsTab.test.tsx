@@ -182,11 +182,13 @@ describe('ChannelsTab', () => {
     expect(screen.queryByText(/TRANSCRIPT_STUB/)).toBeNull();
   });
 
-  it('enables Telegram and marks the rest as coming soon', () => {
+  it('enables the platforms with a relay and marks the webhook-only ones', () => {
     renderTab();
 
+    // Both relays this build ships can be added from here …
     expect(screen.getByRole('button', { name: /Telegram/ }).hasAttribute('disabled')).toBe(false);
-    expect(screen.getByRole('button', { name: /Slack/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: /Slack/ }).hasAttribute('disabled')).toBe(false);
+    // … and the ones that need a public webhook say so rather than pretending.
     expect(screen.getAllByText('Coming soon').length).toBeGreaterThan(0);
   });
 

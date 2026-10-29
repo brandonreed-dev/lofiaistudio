@@ -8,7 +8,7 @@ import type {
   TextGenerationParams,
   TextModel,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, TextAdapter, type UsageListener } from './base.js';
+import { BaseRuntimeAdapter, TextAdapter, type EmbedCapableAdapter, type UsageListener } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import { createLogger } from '../services/logger.js';
 
@@ -344,6 +344,19 @@ type LlamaInstance = {
 
 type LlamaModelInstance = {
   createContext(options?: Record<string, unknown>): Promise<LlamaContextInstance>;
+  /**
+   * A separate evaluator for `embedTexts`.
+   *
+   * Optional in the type because a test double (and any older build) may not have it; the
+   * adapter refuses with a clear message when it is missing rather than calling `undefined`.
+   */
+  createEmbeddingContext?(options?: Record<string, unknown>): Promise<LlamaEmbeddingContextInstance>;
+  dispose(): Promise<void>;
+};
+
+/** The slice of node-llama-cpp's `LlamaEmbeddingContext` the adapter needs. */
+type LlamaEmbeddingContextInstance = {
+  getEmbeddingFor(input: string): Promise<{ vector: readonly number[] }>;
   dispose(): Promise<void>;
 };
 
@@ -387,7 +400,7 @@ type LlamaChatResponseChunk = {
 const REASONING_OPEN = '<think>\n';
 const REASONING_CLOSE = '\n</think>';
 
-export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
+export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, EmbedCapableAdapter {
   readonly type = 'llama-cpp' as const;
   private readonly modelsDir: string;
   /** Cached node-llama-cpp module (native import is expensive). */
@@ -411,6 +424,20 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
   private _session: LlamaSession | null = null;
   private _model: LlamaModelInstance | null = null;
   private _context: LlamaContextInstance | null = null;
+  /**
+   * The embedding evaluator, when `embedTexts` has been used.
+   *
+   * A **second** model instance rather than another context on the chat model: the chat model is
+   * disposed by Unload and by every load of a different model, and an embedding evaluator sharing
+   * that instance would die with it mid-index. The cost is real (a chat GGUF used for both is
+   * resident twice), which is why it is created only on demand and disposed by `unloadModel` and
+   * `disconnect`.
+   */
+  private _embedder: {
+    modelId: string;
+    model: LlamaModelInstance;
+    context: LlamaEmbeddingContextInstance;
+  } | null = null;
   /**
    * Serialization queue: node-llama-cpp evaluates one prompt per sequence, and
    * load/unload must never interleave with a running generation.
@@ -821,9 +848,96 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter {
     return this.runExclusive(() => this.unloadModelLocked());
   }
 
+  /**
+   * Sentence embeddings from a local GGUF, in order.
+   *
+   * The load runs inside the adapter's serialisation queue (a load must never interleave with a
+   * chat load/unload), but the embedding loop runs **outside** it: it uses its own model instance
+   * and context, so a long index does not block chat, and a chat generation does not block the
+   * index. Anything node-llama-cpp cannot do — a build with no `createEmbeddingContext`, a model
+   * that refuses to load — surfaces as an error rather than an empty vector, which would be
+   * indexed as if it were a valid embedding.
+   */
+  async embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    signal?.throwIfAborted();
+
+    const context = await this.runExclusive(() => this.embedderLocked(modelId));
+    const vectors: number[][] = [];
+    for (const text of texts) {
+      signal?.throwIfAborted();
+      const embedding = await context.getEmbeddingFor(text);
+      const vector = Array.from(embedding.vector);
+      if (vector.length === 0) {
+        throw new Error(`llama.cpp returned an empty embedding for '${modelId}'`);
+      }
+      vectors.push(vector);
+    }
+    return vectors;
+  }
+
+  /** Load (or reuse) the embedding evaluator. Must run inside the queue. */
+  private async embedderLocked(modelId: string): Promise<LlamaEmbeddingContextInstance> {
+    if (this._embedder?.modelId === modelId) return this._embedder.context;
+    await this.disposeEmbedderLocked();
+
+    const target = join(this.modelsDir, modelId);
+    if (!existsSync(target) || !modelId.toLowerCase().endsWith('.gguf')) {
+      throw new Error(`Embedding model file not found: ${modelId} (expected a .gguf in ${this.modelsDir})`);
+    }
+
+    const llamaCpp = await this.module();
+    const llama = await this.engine(llamaCpp);
+    log.info(`loading embedding model '${modelId}'…`);
+    const model = await llama.loadModel({ modelPath: target });
+    if (!model.createEmbeddingContext) {
+      try {
+        await model.dispose();
+      } catch {
+        // Model may already be disposed.
+      }
+      throw new Error('This node-llama-cpp build has no embedding support (createEmbeddingContext is missing)');
+    }
+    try {
+      // `"auto"` lets the library size the context to available memory; an embedding context
+      // only ever holds one chunk, so it does not need the chat context's fixed size.
+      const context = await model.createEmbeddingContext({ contextSize: 'auto' });
+      this._embedder = { modelId, model, context };
+      log.info(`embedding model '${modelId}' ready`);
+      return context;
+    } catch (error) {
+      try {
+        await model.dispose();
+      } catch {
+        // Model may already be disposed.
+      }
+      throw error;
+    }
+  }
+
+  /** Release the embedding evaluator if one is resident. Must run inside the queue. */
+  private async disposeEmbedderLocked(): Promise<void> {
+    const embedder = this._embedder;
+    if (!embedder) return;
+    this._embedder = null;
+    try {
+      await embedder.context.dispose();
+    } catch {
+      // Context may already be disposed.
+    }
+    try {
+      await embedder.model.dispose();
+    } catch {
+      // Model may already be disposed.
+    }
+  }
+
   /** Unload implementation that must run inside the queue (see `runExclusive`). */
   private async unloadModelLocked(): Promise<boolean> {
     const modelId = this._activeModelId;
+    // Unload means "release this runtime's memory", so the embedder goes too — otherwise the
+    // button leaves a second copy of the weights resident and the panel reports nothing loaded.
+    await this.disposeEmbedderLocked();
     // Dispose the session first: it owns the context sequence.
     try {
       this._session?.dispose({ disposeSequence: true });

@@ -247,3 +247,86 @@ describe('sessions', () => {
     expect(getSessionByToken(token)).toBeUndefined();
   });
 });
+
+describe('API tokens', () => {
+  /** The owner's token list, read through the API. */
+  function listTokens() {
+    return apiRequest(app).get(`/api/users/${ownerId}/tokens`).set('Authorization', `Bearer ${ownerToken}`);
+  }
+
+  it('mints a token, returns the raw value once, and never again', async () => {
+    const created = await apiRequest(app)
+      .post(`/api/users/${ownerId}/tokens`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'CI pipeline', scopes: ['read'] })
+      .expect(200);
+
+    const raw = created.body.data.token as string;
+    expect(raw.startsWith('lofi_')).toBe(true);
+    expect(created.body.data.summary).toMatchObject({ name: 'CI pipeline', scopes: ['read'] });
+    expect(JSON.stringify(created.body.data.summary)).not.toContain(raw);
+
+    const listed = await listTokens().expect(200);
+    const rows = listed.body.data.tokens as Array<Record<string, unknown>>;
+    expect(rows.some((row) => row.name === 'CI pipeline')).toBe(true);
+    // The list carries the prefix and no hash; the raw value exists nowhere in a read.
+    expect(JSON.stringify(rows)).not.toContain(raw);
+    expect(JSON.stringify(rows)).not.toContain('tokenHash');
+  });
+
+  it('defaults to a read scope when none is asked for', async () => {
+    const created = await apiRequest(app)
+      .post(`/api/users/${ownerId}/tokens`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'defaults' })
+      .expect(200);
+
+    expect(created.body.data.summary.scopes).toEqual(['read']);
+  });
+
+  it('refuses a nameless token, an unknown scope and a malformed expiry', async () => {
+    const post = (body: Record<string, unknown>) =>
+      apiRequest(app).post(`/api/users/${ownerId}/tokens`).set('Authorization', `Bearer ${ownerToken}`).send(body);
+
+    expect((await post({}).expect(400)).body.error).toBe('A token name is required');
+    expect((await post({ name: 'x', scopes: [] }).expect(400)).body.error).toMatch(/non-empty array/);
+    expect((await post({ name: 'x', scopes: ['admin'] }).expect(400)).body.error).toMatch(/Unknown scope: admin/);
+    expect((await post({ name: 'x', expiresAt: 'soon' }).expect(400)).body.error).toMatch(/ISO date/);
+    expect((await post({ name: 'x', expiresAt: 42 }).expect(400)).body.error).toMatch(/ISO date/);
+  });
+
+  it('revokes a token, after which it is gone from the list', async () => {
+    const created = await apiRequest(app)
+      .post(`/api/users/${ownerId}/tokens`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: 'revoke me', scopes: ['write'] })
+      .expect(200);
+    const id = created.body.data.summary.id as string;
+
+    await apiRequest(app)
+      .post(`/api/users/${ownerId}/tokens/${id}/revoke`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({})
+      .expect(200);
+
+    const listed = await listTokens().expect(200);
+    expect((listed.body.data.tokens as Array<{ id: string }>).some((token) => token.id === id)).toBe(false);
+  });
+
+  it('404s an unknown token and an unknown user', async () => {
+    expect(
+      (
+        await apiRequest(app)
+          .post(`/api/users/${ownerId}/tokens/nope/revoke`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({})
+          .expect(404)
+      ).body.error,
+    ).toBe('Token not found');
+
+    expect(
+      (await apiRequest(app).get('/api/users/absent/tokens').set('Authorization', `Bearer ${ownerToken}`).expect(404))
+        .body.error,
+    ).toBe('User not found');
+  });
+});

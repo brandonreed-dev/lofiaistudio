@@ -1,12 +1,21 @@
 import { Router } from 'express';
 import { CHANNEL_PLATFORMS, defined } from '@lofiaistudio/shared';
-import type { Channel, ChannelBehavior, ChannelPlatform, ChannelWithStatus } from '@lofiaistudio/shared';
+import type {
+  Channel,
+  ChannelBehavior,
+  ChannelPlatform,
+  ChannelTestResult,
+  ChannelWithStatus,
+} from '@lofiaistudio/shared';
 import {
+  channelRelayStatus,
+  channelRelayStatuses,
   channelService,
+  relayFor,
+  relayForChannel,
   restartChannelRelay,
   startChannelRelay,
   stopChannelRelay,
-  telegramRelay,
   withRelayPaused,
 } from '../../services/channels/index.js';
 import { createApiRouteHelpers } from './context.js';
@@ -28,7 +37,7 @@ export function createChannelsRouter(): Router {
   /** The stored row (token masked) plus its live relay phase and queue size. */
   const withStatus = (channel: Channel): ChannelWithStatus => ({
     ...channelService.redacted(channel),
-    relay: telegramRelay.status(channel.id) ?? { channelId: channel.id, phase: 'stopped', attempts: 0 },
+    relay: channelRelayStatus(channel),
     pendingApprovals: channelService.approvals(channel.id).filter((approval) => approval.status === 'pending').length,
   });
 
@@ -52,19 +61,38 @@ export function createChannelsRouter(): Router {
       ),
       ...defined('enabled', typeof body.enabled === 'boolean' ? body.enabled : undefined),
       ...defined('botToken', typeof body.botToken === 'string' ? body.botToken : undefined),
+      ...defined('appToken', typeof body.appToken === 'string' ? body.appToken : undefined),
+      ...defined('homeserverUrl', typeof body.homeserverUrl === 'string' ? body.homeserverUrl : undefined),
       ...defined('chatId', typeof body.chatId === 'string' ? body.chatId : undefined),
       ...defined('chatTitle', typeof body.chatTitle === 'string' ? body.chatTitle : undefined),
     };
   };
 
   // Registered before `/:id` so the literal paths are never read as an id.
-  router.get('/status', (_req, res) => respond(res, telegramRelay.statuses()));
+  router.get('/status', (_req, res) => respond(res, channelRelayStatuses()));
 
-  /** Verify a token before it is saved — the add dialog's Test button. */
+  /**
+   * Verify a token before it is saved — the add dialog's Test button.
+   *
+   * The platform decides which check runs: a Telegram token is verified with `getMe`, a Slack one
+   * with `auth.test`. A platform with no relay answers honestly instead of testing nothing.
+   */
   router.post('/test', async (req, res) => {
-    const body = (req.body ?? {}) as { botToken?: unknown };
+    const body = (req.body ?? {}) as { botToken?: unknown; platform?: unknown };
     const token = typeof body.botToken === 'string' ? body.botToken : '';
-    respond(res, await channelService.testToken(token));
+    const platform = CHANNEL_PLATFORMS.includes(body.platform as ChannelPlatform)
+      ? (body.platform as ChannelPlatform)
+      : 'telegram';
+    const relay = relayFor(platform);
+    if (!relay) {
+      return respond(res, {
+        success: false,
+        code: 'unknown',
+        error: `No relay for ${platform} in this build.`,
+        hint: 'This platform needs a public webhook endpoint, which a loopback build cannot provide.',
+      } satisfies ChannelTestResult);
+    }
+    respond(res, await relay.test(token));
   });
 
   router.get('/approvals', (req, res) => {
@@ -139,7 +167,15 @@ export function createChannelsRouter(): Router {
     const channelId = req.params.id!;
     const channel = channelService.get(channelId);
     if (!channel) return fail(res, 'Channel not found', 404);
-    const result = await withRelayPaused(channelId, () => channelService.discover(channel));
+    const relay = relayForChannel(channel);
+    if (!relay) {
+      return respond(res, {
+        success: false,
+        code: 'unknown',
+        error: `No relay for ${channel.platform} in this build.`,
+      } satisfies ChannelTestResult);
+    }
+    const result = await withRelayPaused(channelId, () => relay.discover(channel));
     respond(res, result);
   });
 

@@ -137,14 +137,57 @@ describe('startDeviceCode', () => {
     expect((fetchMock.mock.calls[0] as [string])[0]).toContain('/consumers/oauth2/v2.0/devicecode');
   });
 
-  it('requires a client id and refuses providers without device-code support', async () => {
+  it('requires a client id before calling the provider', async () => {
     await expect(service.startDeviceCode({ provider: 'microsoft', clientId: '  ' })).rejects.toThrow(
       /client.+ID is required/i,
     );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the client secret a confidential client needs, and refuses to start without it', async () => {
+    delete process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    // Google's TV / limited-input flow is confidential: without the secret the token endpoint
+    // would reject the poll, which is after the user has typed a code.
     await expect(service.startDeviceCode({ provider: 'google', clientId: CLIENT_ID })).rejects.toThrow(
-      /not enabled yet/i,
+      /client secret/i,
     );
     expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(jsonResponse({ device_code: 'd', user_code: 'u', expires_in: 60 }));
+    await service.startDeviceCode({ provider: 'google', clientId: CLIENT_ID, clientSecret: 'shhh' });
+    expect(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)).toContain('client_secret=shhh');
+
+    // Microsoft's public client never sends one.
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValue(jsonResponse({ device_code: 'd', user_code: 'u', expires_in: 60 }));
+    await service.startDeviceCode({ provider: 'microsoft', clientId: CLIENT_ID, clientSecret: 'ignored' });
+    expect(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)).not.toContain('client_secret');
+  });
+
+  it('falls back to the environment for the client secret', async () => {
+    process.env.GOOGLE_OAUTH_CLIENT_SECRET = 'from-env';
+    try {
+      fetchMock.mockResolvedValue(jsonResponse({ device_code: 'd', user_code: 'u', expires_in: 60 }));
+      await service.startDeviceCode({ provider: 'google', clientId: CLIENT_ID });
+      expect(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)).toContain('client_secret=from-env');
+    } finally {
+      delete process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    }
+  });
+
+  it('asks Google for the calendar scope when the consent is for the calendar', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ device_code: 'd', user_code: 'u', expires_in: 60 }));
+
+    await service.startDeviceCode({
+      provider: 'google',
+      clientId: CLIENT_ID,
+      clientSecret: 'shhh',
+      purpose: 'calendar',
+    });
+
+    const body = String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body);
+    expect(body).toContain('googleapis.com%2Fauth%2Fcalendar');
+    expect(body).not.toContain('mail.google.com');
   });
 });
 

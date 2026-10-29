@@ -43,7 +43,15 @@ export function WorkflowCard() {
     setImporting(true);
     try {
       const text = await file.text();
-      const parsed: unknown = JSON.parse(text);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // A parse failure is the common case (someone picked a UI screenshot, or the wrong export)
+        // and V8's own message ("Unexpected token 'o', \"not json\" is not valid JSON") tells a person
+        // nothing about the fix. Name the fix, and let the import API's errors keep their own words.
+        throw new Error('Workflow import failed — use ComfyUI "Export (API)" or "Save" JSON.');
+      }
       const name = file.name.replace(/\.json$/i, '');
       const imported = await comfyWorkflowService('3d').importWorkflow(name, parsed);
       await fetchWorkflows();

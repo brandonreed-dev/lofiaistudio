@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import type { ApiTokenSummary } from '@lofiaistudio/shared';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState, LoadingState } from '@/components/ui/feedback';
 import { useAppDialog } from '@/components/ui/dialog';
@@ -8,7 +9,14 @@ import { useUsersStore } from '@/stores/usersStore';
 import { pathForView } from '@/routes/routePaths';
 import { downloadBlob } from '@/lib/services/downloadFile';
 import { serializeActivityCsv } from '@/lib/services/activityExport';
-import { useRevokeAllSessions, useRevokeSession, useUserSessions } from '@/lib/queries/users';
+import {
+  useCreateApiToken,
+  useRevokeAllSessions,
+  useRevokeApiToken,
+  useRevokeSession,
+  useUserSessions,
+  useUserTokens,
+} from '@/lib/queries/users';
 import { useSecurityPolicy, useUpdateSecurityPolicy } from '@/lib/queries/security';
 import { auditFamilyCounts, auditRows, filterAudit } from './auditHelpers';
 import { organizationDraftFrom, userDraftDirty, userDraftFrom } from './usersEditorHelpers';
@@ -77,6 +85,9 @@ export function UsersPanel() {
     draft: OrganizationDraft | null;
   }>({ open: false, organization: null, draft: null });
   const [securityDraft, setSecurityDraft] = useState<SecurityPolicy | null>(null);
+  /** Stable empty, so a token list that has not loaded does not churn the lightbox. */
+  const NO_TOKENS: ApiTokenSummary[] = [];
+
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [userDraft, setUserDraft] = useState<UserDraft | null>(null);
 
@@ -88,6 +99,9 @@ export function UsersPanel() {
   const sessionsQuery = useUserSessions(selectedUserId);
   const revokeSession = useRevokeSession(selectedUserId ?? '');
   const revokeAll = useRevokeAllSessions(selectedUserId ?? '');
+  const tokensQuery = useUserTokens(selectedUserId);
+  const createToken = useCreateApiToken(selectedUserId ?? '');
+  const revokeToken = useRevokeApiToken(selectedUserId ?? '');
   const policyQuery = useSecurityPolicy();
   const updatePolicy = useUpdateSecurityPolicy();
   const policy = policyQuery.data;
@@ -345,6 +359,10 @@ export function UsersPanel() {
         }}
         onRevokeSession={(sessionId) => void revokeSession.mutate(sessionId)}
         onRevokeAll={() => void revokeAll.mutate()}
+        tokens={tokensQuery.data?.tokens ?? NO_TOKENS}
+        tokensLoading={tokensQuery.isLoading}
+        onCreateToken={async (input) => (await createToken.mutateAsync(input)).token}
+        onRevokeToken={(tokenId) => void revokeToken.mutate(tokenId)}
       />
     </div>
   );

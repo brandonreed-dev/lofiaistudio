@@ -14,15 +14,21 @@ const mocks = vi.hoisted(() => {
     getSequence: vi.fn(() => 'seq'),
     dispose: vi.fn(async () => {}),
   };
-  const mockModel = {
-    createContext: vi.fn(async () => mockContext),
-    dispose: vi.fn(async () => {}),
-  };
   const mockSession = {
     prompt: vi.fn(async () => 'mock reply'),
     setChatHistory: vi.fn(),
     resetChatHistory: vi.fn(),
     dispose: vi.fn(),
+  };
+  /** The embedding evaluator `createEmbeddingContext` hands out. */
+  const mockEmbeddingContext = {
+    getEmbeddingFor: vi.fn(async (text: string) => ({ vector: [text.length, 1] })),
+    dispose: vi.fn(async () => {}),
+  };
+  const mockModel = {
+    createContext: vi.fn(async () => mockContext),
+    createEmbeddingContext: vi.fn(async () => mockEmbeddingContext),
+    dispose: vi.fn(async () => {}),
   };
   return {
     getLlama: vi.fn(async () => ({ loadModel: vi.fn(async () => mockModel) })),
@@ -32,6 +38,7 @@ const mocks = vi.hoisted(() => {
     }),
     mockContext,
     mockModel,
+    mockEmbeddingContext,
     mockSession,
   };
 });
@@ -198,6 +205,99 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     // completion count is reported.
     expect(reported).toEqual([{ completion: 3, total: 3 }]);
     await adapter.unloadModel();
+  });
+
+  describe('embeddings', () => {
+    it('embeds through a dedicated model instance and context, not the chat one', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+
+      const vectors = await adapter.embedTexts(FILE, ['hi', 'three']);
+
+      expect(vectors).toEqual([
+        [2, 1],
+        [5, 1],
+      ]);
+      // A second `loadModel` for the embedder: the chat model is never loaded by an index run.
+      expect(mocks.mockModel.createEmbeddingContext).toHaveBeenCalledTimes(1);
+      expect(mocks.mockModel.createContext).not.toHaveBeenCalled();
+      // `"auto"` sizing rather than the chat context's fixed window.
+      expect(mocks.mockModel.createEmbeddingContext.mock.calls[0]?.[0]).toMatchObject({ contextSize: 'auto' });
+      expect(mocks.mockEmbeddingContext.getEmbeddingFor.mock.calls).toEqual([['hi'], ['three']]);
+
+      await adapter.disconnect();
+    });
+
+    it('reuses the evaluator for the same model and swaps it for a different one', async () => {
+      writeFileSync(join(dir, 'other-embed.gguf'), 'GGUF');
+      const adapter = new LlamaCppAdapter(dir);
+
+      await adapter.embedTexts(FILE, ['a']);
+      await adapter.embedTexts(FILE, ['b']);
+      expect(mocks.mockModel.createEmbeddingContext).toHaveBeenCalledTimes(1);
+
+      await adapter.embedTexts('other-embed.gguf', ['c']);
+      expect(mocks.mockModel.createEmbeddingContext).toHaveBeenCalledTimes(2);
+      // The old evaluator is released before the new one is built, not leaked.
+      expect(mocks.mockEmbeddingContext.dispose).toHaveBeenCalledTimes(1);
+
+      await adapter.disconnect();
+    });
+
+    it('releases the evaluator on unloadModel, so Unload really frees the weights', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+      await adapter.embedTexts(FILE, ['a']);
+
+      await adapter.unloadModel();
+
+      expect(mocks.mockEmbeddingContext.dispose).toHaveBeenCalledTimes(1);
+      // And the next call rebuilds it rather than reusing a disposed context.
+      await adapter.embedTexts(FILE, ['b']);
+      expect(mocks.mockModel.createEmbeddingContext).toHaveBeenCalledTimes(2);
+
+      await adapter.disconnect();
+    });
+
+    it('returns nothing for no input without touching the engine', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+
+      expect(await adapter.embedTexts(FILE, [])).toEqual([]);
+      expect(mocks.mockModel.createEmbeddingContext).not.toHaveBeenCalled();
+
+      await adapter.disconnect();
+    });
+
+    it('refuses an empty vector rather than indexing it', async () => {
+      mocks.mockEmbeddingContext.getEmbeddingFor.mockResolvedValueOnce({ vector: [] });
+      const adapter = new LlamaCppAdapter(dir);
+
+      await expect(adapter.embedTexts(FILE, ['a'])).rejects.toThrow(/returned an empty embedding/);
+
+      await adapter.disconnect();
+    });
+
+    it('names the file it could not find', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+
+      await expect(adapter.embedTexts('absent.gguf', ['a'])).rejects.toThrow(
+        /Embedding model file not found: absent\.gguf/,
+      );
+
+      await adapter.disconnect();
+    });
+
+    it('says so when the installed build has no embedding support', async () => {
+      // A double without `createEmbeddingContext`, i.e. an older node-llama-cpp.
+      const adapter = new LlamaCppAdapter(dir);
+      const original = mocks.mockModel.createEmbeddingContext;
+      // A build without the method: the adapter must name that, not call `undefined`.
+      Reflect.deleteProperty(mocks.mockModel, 'createEmbeddingContext');
+      try {
+        await expect(adapter.embedTexts(FILE, ['a'])).rejects.toThrow(/no embedding support/);
+      } finally {
+        mocks.mockModel.createEmbeddingContext = original;
+        await adapter.disconnect();
+      }
+    });
   });
 
   it('never completes with an empty reply — falls back to the reasoning when the budget ran out mid-thought', async () => {
@@ -653,5 +753,39 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
       expect(ids).toEqual(['Qwen2.5-0.5B-Instruct-Q4_K_M.gguf']);
       await adapter.disconnect();
     });
+  });
+});
+
+describe('LlamaCppAdapter — completion', () => {
+  let dir: string;
+  const FILE = 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf';
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'llamacpp-complete-test-'));
+    writeFileSync(join(dir, FILE), 'GGUF');
+  });
+
+  afterAll(() => {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Best-effort cleanup.
+    }
+  });
+
+  it('completes a prompt through the chat path, and declares its modality', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    expect(adapter.getSupportedModalities()).toEqual(['text']);
+
+    mocks.mockSession.prompt.mockImplementationOnce(async () => 'completed text');
+    const tokens: string[] = [];
+
+    const reply = await adapter.complete(FILE, 'say hello', {}, (token) => tokens.push(token));
+
+    expect(reply).toBe('completed text');
+    // The prompt rides as the single user turn, which is what the session receives.
+    expect(mocks.mockSession.prompt.mock.calls[0]?.[0]).toBe('say hello');
+
+    await adapter.unloadModel();
   });
 });

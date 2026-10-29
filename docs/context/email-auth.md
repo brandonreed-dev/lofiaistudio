@@ -8,7 +8,7 @@ requires, and how Modern Auth is wired.
 | Provider id | Preset              | Sign-in methods offered                      | Notes |
 | ----------- | ------------------- | -------------------------------------------- | ----- |
 | `outlook`   | Outlook / M365      | **OAuth2 only** — *Sign in with Microsoft*   | Basic auth for IMAP/SMTP was retired by Microsoft. A mailbox password or app password is refused with `AUTHENTICATE failed. Provided authentication mechanism is not supported.` |
-| `gmail`     | Gmail / Workspace   | App password only                            | Google rejects the account password: a direct `LOGIN` with an app password works and is what the form expects. Google's device-code sign-in is not enabled in this build (see below), so no method toggle appears. |
+| `gmail`     | Gmail / Workspace   | App password **or** *Sign in with Google*    | Google rejects the account password; an app password works and stays the **default** (no Google Cloud project needed). The device flow is offered second and needs a client id *and* client secret, because Google's TV / limited-input client is confidential. |
 | `yahoo`     | Yahoo Mail          | App password only                            | Generate one under Account Security. |
 | `icloud` / `apple-mail` | iCloud / Apple Mail | App-password only           | Apple has no IMAP OAuth for third-party apps. |
 | `email`     | Generic IMAP/SMTP   | Password only — **never OAuth**              | Classic IMAP/SMTP setup. Supports `ssl` (993), `starttls` (143/587) and `none`. `none` trades security for very old servers. |
@@ -36,11 +36,16 @@ disagree.
   an account can no longer be stored as `authMethod: 'oauth2'` without a provider
   and a token to refresh from.
 
-`EMAIL_OAUTH_DEVICE_CODE_SUPPORT` is the build flag for device-code sign-in:
-`microsoft: true`, `google: false`. The server's `OAUTH_PROVIDERS` reads the same
-constant (`apps/server/src/services/email/emailOAuth.ts`), so enabling Google —
-which additionally needs a client secret for Google's TV/limited-input client
-type — is a one-line change that makes the Gmail toggle appear on its own.
+`EMAIL_OAUTH_DEVICE_CODE_SUPPORT` is the build flag for device-code sign-in, and both providers are
+true. `EMAIL_OAUTH_REQUIRES_CLIENT_SECRET` says which of them is a **confidential** client:
+`microsoft: false`, `google: true`. The server's `OAUTH_PROVIDERS` reads the same constants
+(`apps/server/src/services/email/emailOAuth.ts`), so the modal asks for a client secret exactly when
+the flow needs one, and the server refuses a Google sign-in without it — before the user is sent to a
+code screen, not after.
+
+The secret comes from the request, or from `GOOGLE_OAUTH_CLIENT_SECRET` when the deployment would
+rather not paste it into a browser form. It is never stored on the account: it is a property of the
+OAuth app, not of a mailbox.
 
 ### Server-side guardrail
 

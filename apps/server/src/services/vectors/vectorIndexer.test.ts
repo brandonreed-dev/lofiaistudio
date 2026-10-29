@@ -645,6 +645,32 @@ describe('embeddingModels', () => {
     };
   }
 
+  it('lists an installed transformers.js encoder, which needs no server running', async () => {
+    // The F7 case: an encoder dropped in `models/embeddings` must appear in the vector
+    // picker. This drives the real adapter (no pipeline is built: `embeddingModels` only
+    // lists), so the derivation in `asEmbedCapable` and the `modality === 'text'` filter
+    // are both exercised against the production code rather than a shape-alike.
+    const { TransformersAudioAdapter } = await import('../../adapters/transformers.js');
+    const root = mkdtempSync(join(tmpdir(), 'lofiai-vector-embed-'));
+    const audioDir = join(root, 'audio');
+    const embeddingsDir = join(root, 'embeddings');
+    const encoderDir = join(embeddingsDir, 'all-MiniLM-L6-v2');
+    mkdirSync(join(encoderDir, 'onnx'), { recursive: true });
+    writeFileSync(
+      join(encoderDir, 'config.json'),
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+    writeFileSync(join(encoderDir, 'onnx', 'model.onnx'), 'onnx');
+
+    try {
+      const models = await indexer.embeddingModels(registry([new TransformersAudioAdapter(audioDir, embeddingsDir)]));
+
+      expect(models).toEqual([{ modelId: 'all-MiniLM-L6-v2', name: 'all-MiniLM-L6-v2', runtime: 'transformers' }]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('lists only the text models of the runtimes that can embed', async () => {
     const models = await indexer.embeddingModels(
       registry([

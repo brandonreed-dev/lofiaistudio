@@ -193,6 +193,9 @@ describe('TelegramRelay', () => {
         baseBackoffMs: 1000,
         maxBackoffMs: 4000,
         pollTimeoutSeconds: 30,
+        // The ladder is pinned here; the ± jitter that spreads real relays out is pinned in
+        // `relay.test.ts`, where it can be measured with injected randomness.
+        jitterRatio: 0,
       });
 
       relay.watch('c1');
@@ -330,5 +333,80 @@ describe('TelegramRelay', () => {
     expect(status.phase).toBe('polling');
     expect(status.pollingSince).toBeTruthy();
     relay.stopAll();
+  });
+});
+
+describe('TelegramRelay — test and discover', () => {
+  it('delegates the token check to the service when one is wired', async () => {
+    const { host } = makeHost();
+    const testToken = vi.fn(async () => ({ success: true, identity: '@my_bot' }));
+    const relay = new TelegramRelay(host, { createClient: () => scriptedApi([]).api, testToken });
+
+    expect(await relay.test('123:abc')).toEqual({ success: true, identity: '@my_bot' });
+    expect(testToken).toHaveBeenCalledWith('123:abc');
+  });
+
+  it('says so when no token check is configured, rather than pretending it passed', async () => {
+    const { host } = makeHost();
+    const relay = new TelegramRelay(host, { createClient: () => scriptedApi([]).api });
+
+    expect(await relay.test('123:abc')).toMatchObject({ success: false, code: 'unknown' });
+  });
+
+  it('discovers the chat from the newest waiting update, and records who the bot is', async () => {
+    const { host, state } = makeHost();
+    const { api } = scriptedApi([[update(1, 'hello')]]);
+    const relay = new TelegramRelay(host, { createClient: () => api, pollTimeoutSeconds: 0 });
+
+    const result = await relay.discover(state.channel!);
+
+    expect(result).toMatchObject({ success: true, identity: '@my_bot', chatId: '12345' });
+    expect(state.channel?.chatId).toBe('12345');
+    expect(state.channel?.workspace).toBe('@my_bot');
+    // The watermark is untouched, so the relay still answers that first message.
+    expect(state.channel?.lastUpdateId).toBeUndefined();
+  });
+
+  it('tells the user to message the bot when nothing is waiting', async () => {
+    const { host, state } = makeHost();
+    // `scriptedApi` parks when it runs out of batches; discover asks once and expects an answer.
+    const api = { ...scriptedApi([]).api, getUpdates: vi.fn(async () => []) } as unknown as TelegramApi;
+    const relay = new TelegramRelay(host, { createClient: () => api });
+
+    const result = await relay.discover(state.channel!);
+
+    expect(result).toMatchObject({ success: false, code: 'chat-not-found' });
+    expect(result.hint).toContain('send your bot a message');
+  });
+
+  it('refuses to discover without a token, and reports a transport failure as a result', async () => {
+    const { host, state } = makeHost();
+    host.resolveToken = () => '';
+    const tokenless = new TelegramRelay(host, { createClient: () => scriptedApi([]).api });
+    expect(await tokenless.discover(state.channel!)).toMatchObject({ success: false, code: 'invalid-token' });
+
+    const failing = makeHost();
+    const { api } = scriptedApi([], []);
+    api.getMe = vi.fn(async () => {
+      throw new TelegramApiError('unauthorized', 'invalid-token');
+    });
+    const relay = new TelegramRelay(failing.host, { createClient: () => api });
+    expect(await relay.discover(failing.state.channel!)).toMatchObject({ success: false, code: 'invalid-token' });
+
+    // A non-Telegram throw is still a result, never an exception out of a route.
+    api.getMe = vi.fn(async () => {
+      throw 'plain string';
+    });
+    expect(await relay.discover(failing.state.channel!)).toMatchObject({ success: false, code: 'unknown' });
+  });
+
+  it('sends an approved reply through the bot API', async () => {
+    const { host } = makeHost();
+    const { api } = scriptedApi([]);
+    const relay = new TelegramRelay(host, { createClient: () => api });
+
+    await relay.send(channel(), '12345', 'hello from the panel');
+
+    expect(api.sendMessage).toHaveBeenCalledWith('12345', 'hello from the panel');
   });
 });

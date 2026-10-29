@@ -660,12 +660,11 @@ describe('email accounts', () => {
   });
 
   it('downgrades an oauth2 account for a provider with no OAuth path', async () => {
-    // This is the rule that stops an unrefreshable account being stored: the modal used
-    // to offer "Sign in with Microsoft" on Gmail, and the tokens were written with
-    // nothing able to renew them.
+    // This is the rule that stops an unrefreshable account being stored: Yahoo has an app
+    // password and no device flow, so a token written against it could never be renewed.
     const res = await apiRequest(app)
       .post('/api/inbox/accounts')
-      .send({ email: 'me@gmail.com', provider: 'gmail', authMethod: 'oauth2', oauthAccessToken: 'tok' })
+      .send({ email: 'me@yahoo.com', provider: 'yahoo', authMethod: 'oauth2', oauthAccessToken: 'tok' })
       .expect(201);
 
     expect(res.body.data).toMatchObject({ authMethod: 'password' });
@@ -1064,7 +1063,7 @@ describe('the update path reconciles an account that normalization never saw', (
     // from storage plus the body. A row written before the rule existed is exactly that.
     emailMocks.sync.getEmailAccount.mockReturnValue({
       id: 'acc-1',
-      provider: 'gmail',
+      provider: 'yahoo',
       authMethod: 'oauth2',
       oauthProvider: 'microsoft',
       oauthAccessToken: 'stale',
@@ -1079,6 +1078,23 @@ describe('the update path reconciles an account that normalization never saw', (
     for (const key of ['oauthProvider', 'oauthAccessToken', 'oauthRefreshToken', 'oauthTokenExpiry', 'oauthScopes']) {
       expect(res.body.data).not.toHaveProperty(key);
     }
+  });
+
+  it('repairs a Gmail oauth2 account whose stored provider is the wrong one', async () => {
+    // Gmail now has a device flow, so a row written while it did not is *corrected* rather than
+    // downgraded: the tokens stay, and the provider id becomes the one Google's flow uses.
+    emailMocks.sync.getEmailAccount.mockReturnValue({
+      id: 'acc-1',
+      provider: 'gmail',
+      authMethod: 'oauth2',
+      oauthProvider: 'microsoft',
+      oauthAccessToken: 'still-valid',
+    });
+
+    const res = await apiRequest(app).put('/api/inbox/accounts/acc-1').send({ label: 'Renamed' }).expect(200);
+
+    expect(res.body.data).toMatchObject({ authMethod: 'oauth2', oauthProvider: 'google', label: 'Renamed' });
+    expect(res.body.data.oauthAccessToken).toBe('still-valid');
   });
 
   it('trusts the policy over the client for the oauth provider id', async () => {

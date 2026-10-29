@@ -16,7 +16,7 @@ export type ChannelPlatform = (typeof CHANNEL_PLATFORMS)[number];
  * Platforms with a working relay. The rest are selectable but honestly report
  * that their relay has not shipped yet.
  */
-export const IMPLEMENTED_CHANNEL_PLATFORMS: readonly ChannelPlatform[] = ['telegram'];
+export const IMPLEMENTED_CHANNEL_PLATFORMS: readonly ChannelPlatform[] = ['telegram', 'slack', 'discord', 'matrix'];
 
 /** How an agent responds on a channel. */
 export type ChannelBehavior = 'respond' | 'approval' | 'readonly';
@@ -59,13 +59,37 @@ export interface Channel {
   /**
    * Bot token, **encrypted at rest**. Reads return a masked value
    * (`123456789:AAH...xyz`) and never the plaintext.
+   *
+   * Telegram's bot token, Slack's `xoxb-` bot token, Discord's bot token, Matrix's access token.
    */
   botToken?: string;
+  /**
+   * Slack's **app-level** token (`xapp-…`), which is a second, separate secret.
+   *
+   * Socket Mode needs it to open the websocket (`apps.connections.open`) while replies go out on
+   * the bot token, so Slack is the one platform with two credentials. Encrypted and masked exactly
+   * like `botToken`.
+   */
+  appToken?: string;
+  /**
+   * Matrix's homeserver, e.g. `https://matrix.org`.
+   *
+   * Not a secret — it is the address the app talks to — so it is stored in the clear and read to
+   * build every request. Only Matrix needs one: the other platforms' endpoints are constants.
+   */
+  homeserverUrl?: string;
   /** Chat the relay answers in, discovered from the platform. */
   chatId?: string;
   chatTitle?: string;
   /** Highest update id already handled — the resume watermark for polling. */
   lastUpdateId?: number;
+  /**
+   * Matrix's `/sync` cursor (`next_batch`) — the resume watermark for that transport.
+   *
+   * Kept apart from `lastUpdateId` because the two are different things: Telegram numbers every
+   * update, while Matrix hands back an opaque token per *batch*.
+   */
+  lastSyncToken?: string;
   /** Why the relay last failed, so the row can say so out loud. */
   lastError?: string;
   lastMessageAt?: string;

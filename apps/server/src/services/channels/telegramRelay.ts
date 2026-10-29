@@ -1,28 +1,28 @@
 /**
  * telegramRelay.ts
  *
- * One long-polling loop per enabled channel.
+ * Telegram's half of the channel relay.
  *
- * Telegram has no way to push to a loopback server, so the relay long-polls
- * `getUpdates` (a 30 s window) and handles whatever arrives. The shape is lifted
- * from `imapWatcher`: a fresh connection and a fresh token on every attempt,
- * exponential backoff with a cap, and a hard stop for failures that retrying
- * cannot fix.
- *
- * Two failures stop the loop instead of retrying, because hammering makes them
- * worse and neither is a network problem:
+ * The platform-specific parts: one long poll of `getUpdates` per session, `sendMessage` as the
+ * transport, and the two failures that are not worth retrying because hammering makes them worse:
  *
  *  - `invalid-token` — the token was revoked; the user has to paste a new one.
- *  - `already-polling` — Telegram allows exactly **one** `getUpdates` consumer
- *    per bot token, so a second consumer means another process owns this bot.
+ *  - `already-polling` — Telegram allows exactly **one** `getUpdates` consumer per bot token, so a
+ *    second consumer means another process owns this bot.
  *
- * The `update_id` watermark is persisted after each handled update, and the
- * inbound handler de-duplicates on the platform message id, so a restart between
- * "replied" and "watermark saved" cannot answer the same message twice.
+ * Backoff, jitter, status and teardown live in `BaseChannelRelay` (see `relay.ts`), so this file is
+ * only what is genuinely Telegram's.
  */
 
-import type { Channel, ChannelRelayPhase, ChannelRelayStatus } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import type { Channel, ChannelPlatform, ChannelTestResult } from '@lofiaistudio/shared';
+import {
+  BaseChannelRelay,
+  type ChannelRelayHost,
+  type ChannelTransport,
+  type InboundMessage,
+  type RelayOptions,
+  type RelaySession,
+} from './relay.js';
 import {
   TelegramAbortError,
   TelegramApiError,
@@ -31,235 +31,165 @@ import {
   type TelegramInboundMessage,
 } from './telegramClient.js';
 
-/** Everything the relay needs from the rest of the app. */
-export interface RelayHost {
-  getChannel(channelId: string): Channel | null;
-  /** Persist a patch (chat id, watermark, timestamps). */
-  saveChannel(channelId: string, patch: Partial<Channel>): void;
-  /** Record or clear the transport error the channel row shows (`null` clears). */
-  setChannelError(channelId: string, message: string | null): void;
-  /** Decrypt the channel's bot token; `''` when none is saved. */
-  resolveToken(channel: Channel): string;
-  /** Record the inbound message and reply (or hold a draft) per the behaviour. */
-  handleInbound(channel: Channel, message: TelegramInboundMessage, api: TelegramApi): Promise<void>;
-}
+/** Telegram's name for the shared host contract (kept so existing imports still read well). */
+export type RelayHost = ChannelRelayHost;
 
-export interface RelayOptions {
+export interface TelegramRelayOptions extends RelayOptions {
   /** Long-poll window handed to Telegram. */
   pollTimeoutSeconds?: number;
-  baseBackoffMs?: number;
-  maxBackoffMs?: number;
   /** Overridable so tests never touch the network. */
   createClient?: (token: string) => TelegramApi;
+  /** The service's richer "which bot is this" check, for the add dialog's Test button. */
+  testToken?: (token: string) => Promise<ChannelTestResult>;
 }
 
 const DEFAULT_POLL_TIMEOUT_SECONDS = 30;
-const DEFAULT_BASE_BACKOFF_MS = 5_000;
-const DEFAULT_MAX_BACKOFF_MS = 60_000;
 
 /** Codes that retrying cannot fix, so the loop stops and says why. */
 const FATAL_CODES = new Set(['invalid-token', 'already-polling']);
 
-interface RelayEntry {
-  channelId: string;
-  phase: ChannelRelayPhase;
-  attempts: number;
-  /** Set once `stop()` was called: no new connection, no retries, no polling. */
-  stopped: boolean;
-  controller?: AbortController;
-  retryTimer?: NodeJS.Timeout;
-  pollingSince?: string;
-  lastMessageAt?: string;
-  lastError?: string;
-  nextRetryAt?: string;
-}
-
-export class TelegramRelay {
-  private readonly relays = new Map<string, RelayEntry>();
+export class TelegramRelay extends BaseChannelRelay {
+  readonly platform: ChannelPlatform = 'telegram';
   private readonly pollTimeoutSeconds: number;
-  private readonly baseBackoffMs: number;
-  private readonly maxBackoffMs: number;
   private readonly createClient: (token: string) => TelegramApi;
+  private readonly testToken: ((token: string) => Promise<ChannelTestResult>) | undefined;
 
-  constructor(
-    private readonly host: RelayHost,
-    options: RelayOptions = {},
-  ) {
+  constructor(host: ChannelRelayHost, options: TelegramRelayOptions = {}) {
+    super(host, options);
     this.pollTimeoutSeconds = options.pollTimeoutSeconds ?? DEFAULT_POLL_TIMEOUT_SECONDS;
-    this.baseBackoffMs = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
-    this.maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
-    this.createClient = options.createClient ?? ((token) => defaultClientFactory(token));
+    this.createClient = options.createClient ?? ((token) => createTelegramClient({ token }));
+    this.testToken = options.testToken;
+  }
+
+  protected override isFatal(error: unknown): boolean {
+    return error instanceof TelegramApiError && FATAL_CODES.has(error.code);
+  }
+
+  protected override retryDelayOverrideMs(error: unknown): number | undefined {
+    // Honour Telegram's own `retry_after` when it sent one, rather than our own ladder.
+    return error instanceof TelegramApiError && error.retryAfterSeconds !== undefined
+      ? error.retryAfterSeconds * 1000
+      : undefined;
+  }
+
+  protected override isAbort(error: unknown): boolean {
+    return error instanceof TelegramAbortError;
+  }
+
+  protected override transportFor(channel: Channel): ChannelTransport {
+    return this.createClient(this.host.resolveToken(channel));
   }
 
   /**
-   * Start polling a channel. Idempotent for a live loop; a loop that gave up
-   * (bad token, another poller) is re-armed, which is what re-saving does.
+   * One connection: clear any webhook, then long-poll until the session is aborted.
+   *
+   * A webhook silently blocks `getUpdates`, so it is cleared once per connection rather than once
+   * per poll.
    */
-  watch(channelId: string): void {
-    const existing = this.relays.get(channelId);
-    if (existing && !existing.stopped && existing.phase !== 'stopped') return;
-    if (existing) this.clearTimers(existing);
-    const entry: RelayEntry = { channelId, phase: 'connecting', attempts: 0, stopped: false };
-    this.relays.set(channelId, entry);
-    void this.loop(entry);
-  }
+  protected override async runSession(session: RelaySession): Promise<void> {
+    const { signal, channel } = session;
+    const api = this.createClient(session.secret);
+    await api.deleteWebhook(signal);
+    if (signal.aborted) return;
 
-  /** Stop polling and abort the in-flight long poll. */
-  stop(channelId: string): void {
-    const entry = this.relays.get(channelId);
-    if (!entry) return;
-    this.relays.delete(channelId);
-    entry.stopped = true;
-    this.clearTimers(entry);
-    entry.controller?.abort();
-    delete entry.controller;
-  }
+    while (!signal.aborted) {
+      const offset = (this.host.getChannel(channel.id)?.lastUpdateId ?? 0) + 1;
+      const updates = await api.getUpdates(offset, this.pollTimeoutSeconds, signal);
+      if (signal.aborted) return;
 
-  /** Restart with the channel's current settings (used after an update). */
-  restart(channelId: string): void {
-    this.stop(channelId);
-    this.watch(channelId);
-  }
-
-  stopAll(): void {
-    for (const channelId of [...this.relays.keys()]) this.stop(channelId);
-  }
-
-  statuses(): ChannelRelayStatus[] {
-    return [...this.relays.values()].map((entry) => this.describe(entry));
-  }
-
-  status(channelId: string): ChannelRelayStatus | undefined {
-    const entry = this.relays.get(channelId);
-    return entry ? this.describe(entry) : undefined;
-  }
-
-  // ── Internals ──
-
-  private describe(entry: RelayEntry): ChannelRelayStatus {
-    return {
-      channelId: entry.channelId,
-      phase: entry.phase,
-      attempts: entry.attempts,
-      ...defined('lastError', entry.lastError),
-      ...defined('lastMessageAt', entry.lastMessageAt),
-      ...defined('nextRetryAt', entry.nextRetryAt),
-      ...defined('pollingSince', entry.pollingSince),
-    };
-  }
-
-  private clearTimers(entry: RelayEntry): void {
-    if (entry.retryTimer) clearTimeout(entry.retryTimer);
-    delete entry.retryTimer;
-  }
-
-  /**
-   * The poll loop. Runs until the entry is stopped; every exit path either
-   * schedules a retry or leaves the entry in a terminal `stopped` phase.
-   */
-  private async loop(entry: RelayEntry): Promise<void> {
-    if (entry.stopped) return;
-
-    const channel = this.host.getChannel(entry.channelId);
-    if (!channel) {
-      // Deleted while we were waiting: nothing left to poll.
-      this.stop(entry.channelId);
-      return;
-    }
-    if (!channel.enabled) {
-      entry.phase = 'stopped';
-      return;
-    }
-
-    const token = this.host.resolveToken(channel);
-    if (!token) {
-      entry.phase = 'stopped';
-      entry.lastError = 'No bot token saved for this channel.';
-      this.host.setChannelError(entry.channelId, entry.lastError);
-      return;
-    }
-
-    const controller = new AbortController();
-    entry.controller = controller;
-
-    try {
-      const api = this.createClient(token);
-      // A webhook silently blocks getUpdates, so clear it once per connection.
-      await api.deleteWebhook(controller.signal);
-      if (entry.stopped) return;
-
-      entry.phase = 'polling';
-      entry.pollingSince = new Date().toISOString();
-
-      while (!entry.stopped) {
-        const offset = (this.host.getChannel(entry.channelId)?.lastUpdateId ?? 0) + 1;
-        const updates = await api.getUpdates(offset, this.pollTimeoutSeconds, controller.signal);
-        if (entry.stopped) return;
-
-        for (const update of updates) {
-          if (entry.stopped) return;
-          await this.handleUpdate(entry, api, update);
-        }
-
-        // A clean window means the connection is healthy again.
-        if (entry.attempts > 0) {
-          entry.attempts = 0;
-          delete entry.lastError;
-          delete entry.nextRetryAt;
-          this.host.setChannelError(entry.channelId, null);
-        }
+      for (const update of updates) {
+        if (signal.aborted) return;
+        await this.handleUpdate(channel, api, update, session);
       }
-    } catch (error) {
-      if (entry.stopped || error instanceof TelegramAbortError) return;
-      this.scheduleRetry(entry, error);
+
+      // A complete window means the connection is healthy again.
+      session.healthy();
     }
   }
 
   /** Handle one update, then advance the watermark. */
-  private async handleUpdate(entry: RelayEntry, api: TelegramApi, update: TelegramInboundMessage): Promise<void> {
-    const channel = this.host.getChannel(entry.channelId);
-    if (!channel) return;
+  private async handleUpdate(
+    channel: Channel,
+    api: TelegramApi,
+    update: TelegramInboundMessage,
+    session: RelaySession,
+  ): Promise<void> {
+    const current = this.host.getChannel(channel.id);
+    if (!current) return;
 
-    // Handle first (record + reply), then advance: if the process dies in
-    // between, the inbound de-duplication stops the redelivery being answered
-    // twice.
-    await this.host.handleInbound(channel, update, api);
-    this.host.saveChannel(entry.channelId, { lastUpdateId: update.updateId });
-    entry.lastMessageAt = new Date().toISOString();
+    // Handle first (record + reply), then advance: if the process dies in between, the inbound
+    // de-duplication stops the redelivery being answered twice.
+    await this.host.handleInbound(current, toInbound(update), api);
+    this.host.saveChannel(channel.id, { lastUpdateId: update.updateId });
+    session.handled();
   }
 
-  private scheduleRetry(entry: RelayEntry, error: unknown): void {
-    delete entry.controller;
-    entry.attempts += 1;
+  async test(token: string): Promise<ChannelTestResult> {
+    if (!this.testToken) {
+      return { success: false, code: 'unknown', error: 'Token testing is not configured for this relay.' };
+    }
+    return this.testToken(token);
+  }
 
-    const code = error instanceof TelegramApiError ? error.code : 'unknown';
-    const message = error instanceof Error ? error.message : String(error);
-    entry.lastError = message;
-    this.host.setChannelError(entry.channelId, message);
-
-    if (FATAL_CODES.has(code)) {
-      entry.phase = 'stopped';
-      return;
+  /**
+   * Adopt the chat of the newest waiting message: a bot cannot start a conversation, so the only
+   * way to learn the chat id is for somebody to message it first.
+   *
+   * The relay must be paused first — Telegram allows one `getUpdates` consumer per token, and a
+   * second one earns a 409 that reads like a broken token (`withRelayPaused` in `index.ts`).
+   */
+  async discover(channel: Channel): Promise<ChannelTestResult> {
+    const token = this.host.resolveToken(channel);
+    if (!token) {
+      return {
+        success: false,
+        code: 'invalid-token',
+        error: 'No bot token saved for this channel.',
+        hint: 'Paste the token from @BotFather, then try again.',
+      };
     }
 
-    entry.phase = 'retrying';
-    // Honour Telegram's own `retry_after` when it sent one; otherwise back off.
-    const requested = error instanceof TelegramApiError ? error.retryAfterSeconds : undefined;
-    const backoff = Math.min(this.baseBackoffMs * 2 ** (entry.attempts - 1), this.maxBackoffMs);
-    const delay = requested ? requested * 1000 : backoff;
-    entry.nextRetryAt = new Date(Date.now() + delay).toISOString();
-
-    entry.retryTimer = setTimeout(() => {
-      delete entry.retryTimer;
-      void this.loop(entry);
-    }, delay);
-    // Background timers must not keep the process (or a test run) alive. The
-    // cast keeps this working under fake timers, which return their own handle.
-    (entry.retryTimer as { unref?: () => void }).unref?.();
+    try {
+      const api = this.createClient(token);
+      const me = await api.getMe();
+      const updates = await api.getUpdates(0, 0);
+      const latest = updates[updates.length - 1];
+      if (!latest) {
+        return {
+          success: false,
+          code: 'chat-not-found',
+          error: 'No messages waiting for this bot.',
+          hint: 'Open Telegram, send your bot a message, then run Discover again.',
+        };
+      }
+      const identity = me.username ? `@${me.username}` : me.firstName || 'connected';
+      this.host.saveChannel(channel.id, {
+        chatId: latest.chatId,
+        chatTitle: latest.chatTitle,
+        workspace: identity,
+      });
+      return { success: true, identity, chatId: latest.chatId, chatTitle: latest.chatTitle };
+    } catch (error) {
+      return discoverFailure(error);
+    }
   }
 }
 
-/** The real client, built lazily so importing the relay never needs network. */
-function defaultClientFactory(token: string): TelegramApi {
-  return createTelegramClient({ token });
+/** Telegram's update → the platform-neutral envelope the inbound handler takes. */
+export function toInbound(update: TelegramInboundMessage): InboundMessage {
+  return {
+    messageId: String(update.messageId),
+    chatId: update.chatId,
+    chatTitle: update.chatTitle,
+    text: update.text,
+    cursor: update.updateId,
+  };
+}
+
+/** A Telegram failure as the panel's test result. */
+function discoverFailure(error: unknown): ChannelTestResult {
+  if (error instanceof TelegramApiError) {
+    return { success: false, code: error.code, error: error.message };
+  }
+  return { success: false, code: 'unknown', error: error instanceof Error ? error.message : String(error) };
 }

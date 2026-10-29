@@ -3,9 +3,23 @@
 How the Channels tab connects an agent to a chat platform, what the relay does
 under the hood, and what to do when a connection is refused.
 
-Only **Telegram** has a relay today; the other platforms in the picker are
-labelled *Coming soon* and their tiles are disabled, so nothing offers a
-connection that does not exist.
+Four platforms have a relay — **Telegram** (long polling), **Slack** (Socket Mode),
+**Discord** (Gateway) and **Matrix** (`/sync` long polling); each has its own page in this
+directory. WhatsApp and Teams are listed as unavailable because their APIs deliver messages
+through a public webhook, which a loopback build cannot provide — a permanent reason, not
+"soon".
+
+Since v0.2.0 both relays run on one contract — `services/channels/relay.ts` — so backoff,
+teardown and status bookkeeping exist once:
+
+| Piece | Where it lives |
+| ----- | -------------- |
+| The contract + the shared loop | `services/channels/relay.ts` (`BaseChannelRelay`) |
+| Telegram's half | `services/channels/telegramRelay.ts` |
+| Slack's half | `services/channels/slackRelay.ts` + `slackClient.ts` |
+| Discord's half | `services/channels/discordRelay.ts` + `discordClient.ts` |
+| Matrix's half | `services/channels/matrixRelay.ts` + `matrixClient.ts` |
+| Which relay serves a channel | `RELAYS` / `relayFor(platform)` in `services/channels/index.ts` |
 
 ## What a channel is
 

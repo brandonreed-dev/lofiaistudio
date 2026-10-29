@@ -302,3 +302,72 @@ describe('channels API', () => {
     await apiRequest(app).delete(`/api/channels/${id}`).expect(200);
   });
 });
+
+describe('channels API — platforms without a relay', () => {
+  /** A WhatsApp row: in the union, but no relay can exist for a webhook-only API. */
+  async function createRelaylessChannel(): Promise<string> {
+    const res = await apiRequest(app)
+      .post('/api/channels')
+      .send({ platform: 'whatsapp', name: 'WhatsApp', botToken: '999:tok', agentIds: [], behavior: 'respond' })
+      .expect(201);
+    return res.body.data.id as string;
+  }
+
+  it('reports a stopped relay and refuses to pretend it can discover', async () => {
+    const id = await createRelaylessChannel();
+
+    const list = await apiRequest(app).get('/api/channels').expect(200);
+    const row = (list.body.data.channels as Array<{ id: string; relay: { phase: string } }>).find(
+      (channel) => channel.id === id,
+    );
+    expect(row?.relay.phase).toBe('stopped');
+
+    const discover = await apiRequest(app).post(`/api/channels/${id}/discover`).send({}).expect(200);
+    expect(discover.body.data).toMatchObject({ success: false, code: 'unknown' });
+    expect(discover.body.data.error).toContain('No relay for whatsapp');
+  });
+
+  it('tests a draft token for a platform with no relay without inventing a result', async () => {
+    const res = await apiRequest(app)
+      .post('/api/channels/test')
+      .send({ platform: 'whatsapp', botToken: 'x' })
+      .expect(200);
+
+    expect(res.body.data).toMatchObject({ success: false, code: 'unknown' });
+    expect(res.body.data.hint).toContain('public webhook');
+  });
+
+  it('keeps Slack\u2019s app-level token encrypted, and returns only a mask', async () => {
+    const created = await apiRequest(app)
+      .post('/api/channels')
+      .send({
+        platform: 'slack',
+        name: 'Team',
+        botToken: 'xoxb-secret-value',
+        appToken: 'xapp-secret-value',
+        agentIds: [],
+        behavior: 'respond',
+      })
+      .expect(201);
+
+    const row = created.body.data as { botToken: string; appToken: string; id: string };
+    // No colon to split on: only a short prefix survives, so the secret is never returned.
+    expect(row.botToken).toBe('xoxb-•••');
+    expect(row.appToken).toBe('xapp-•••');
+    expect(JSON.stringify(row)).not.toContain('secret-value');
+
+    // The stored row keeps the ciphertext, and the service decrypts it on demand.
+    const stored = channelService.get(row.id);
+    expect(stored?.appToken).not.toBe('xapp-secret-value');
+    expect(channelService.resolveAppToken(stored!)).toBe('xapp-secret-value');
+
+    // Echoing the mask back leaves both secrets alone.
+    await apiRequest(app)
+      .put(`/api/channels/${row.id}`)
+      .send({ appToken: 'xapp-•••', botToken: row.botToken })
+      .expect(200);
+    expect(channelService.resolveAppToken(channelService.get(row.id)!)).toBe('xapp-secret-value');
+
+    await apiRequest(app).delete(`/api/channels/${row.id}`).expect(200);
+  });
+});

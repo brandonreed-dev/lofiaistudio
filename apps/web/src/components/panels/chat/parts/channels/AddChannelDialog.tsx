@@ -4,7 +4,12 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import type { ChannelTestResult } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { useCreateChannel, useTestDraftToken } from '@/lib/queries/channels';
-import { CHANNEL_PLATFORM_META, isPlatformImplemented } from '@/lib/services/channelsService';
+import {
+  CHANNEL_PLATFORM_META,
+  credentialFields,
+  isPlatformImplemented,
+  platformBlocker,
+} from '@/lib/services/channelsService';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import type { ChannelBehavior, ChannelPlatform } from '../../types';
@@ -37,32 +42,54 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
   const { data: agents = [] } = useCollection('agents');
 
   const [platform, setPlatform] = useState<ChannelPlatform>(initialPlatform);
-  const [botToken, setBotToken] = useState('');
+  const [credentials, setCredentials] = useState<Record<string, string>>({
+    botToken: '',
+    appToken: '',
+    homeserverUrl: '',
+  });
   const [name, setName] = useState('');
   const [agentId, setAgentId] = useState(agents[0]?.id ?? '');
   const [behavior, setBehavior] = useState<ChannelBehavior>('approval');
   const [result, setResult] = useState<ChannelTestResult | null>(null);
 
   const implemented = isPlatformImplemented(platform);
+  /** Why this platform cannot work here at all, when that is permanent (webhook-only APIs). */
+  const blocker = platformBlocker(platform);
   // A verified token is the gate: editing it again requires a fresh test.
   const verified = result?.success === true;
   const canSave = verified && Boolean(name.trim()) && !createChannel.isPending;
 
-  const onTokenChange = (value: string) => {
-    setBotToken(value);
+  const fields = credentialFields(platform);
+  const botToken = credentials.botToken ?? '';
+  const onCredentialChange = (key: string, value: string) => {
+    setCredentials((current) => ({ ...current, [key]: value }));
     setResult(null);
   };
 
   const runTest = () => {
-    testToken.mutate(botToken, { onSuccess: (outcome) => setResult(outcome) });
+    testToken.mutate({ token: botToken, platform }, { onSuccess: (outcome) => setResult(outcome) });
   };
 
   const save = () => {
     createChannel.mutate(
-      { platform, name: name.trim(), botToken, agentIds: agentId ? [agentId] : [], behavior, enabled: true },
       {
-        onSuccess: (channel) =>
-          onConnected(`${channel.name} saved. Message your bot in Telegram — it will pick up the chat and reply.`),
+        platform,
+        name: name.trim(),
+        botToken,
+        appToken: credentials.appToken ?? '',
+        homeserverUrl: credentials.homeserverUrl ?? '',
+        agentIds: agentId ? [agentId] : [],
+        behavior,
+        enabled: true,
+      },
+      {
+        onSuccess: (channel) => {
+          const nextStep =
+            platform === 'slack'
+              ? 'Run Discover to pick the conversation, or message the app in Slack — it will answer.'
+              : 'Message your bot in Telegram — it will pick up the chat and reply.';
+          onConnected(`${channel.name} saved. ${nextStep}`);
+        },
         onError: () => onConnected('Could not save the channel.'),
       },
     );
@@ -84,7 +111,7 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
           </Dialog.Description>
 
           <div className="mt-4 flex flex-col gap-3">
-            <Field label="Platform">
+            <Field label="Platform" {...(blocker ? { hint: blocker } : {})}>
               <Select value={platform} onChange={(event) => setPlatform(event.target.value as ChannelPlatform)}>
                 {CHANNEL_PLATFORM_META.map((entry) => (
                   <option key={entry.id} value={entry.id} disabled={!isPlatformImplemented(entry.id)}>
@@ -95,15 +122,18 @@ export function AddChannelDialog({ initialPlatform, onClose, onConnected }: AddC
               </Select>
             </Field>
 
-            <Field label="Bot token" hint="From @BotFather → your bot → API Token.">
-              <Input
-                value={botToken}
-                onChange={(event) => onTokenChange(event.target.value)}
-                placeholder="123456789:AAH…"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </Field>
+            {fields.map((field) => (
+              <Field key={field.key} label={field.label} hint={field.hint}>
+                <Input
+                  aria-label={field.label}
+                  value={credentials[field.key] ?? ''}
+                  onChange={(event) => onCredentialChange(field.key, event.target.value)}
+                  placeholder={field.placeholder}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </Field>
+            ))}
             <div className="flex items-center gap-2">
               <button
                 type="button"

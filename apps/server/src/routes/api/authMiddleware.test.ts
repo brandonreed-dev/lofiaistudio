@@ -41,8 +41,19 @@ beforeAll(async () => {
   // Three probes behind the middleware, each reporting what it can see on the request.
   app = express();
   app.get('/protected', authMiddleware.requireAuth, (req: Request, res: Response) => {
-    const authenticated = req as { user?: { id: string }; sessionToken?: string };
-    res.json({ success: true, data: { userId: authenticated.user?.id, token: authenticated.sessionToken } });
+    const authenticated = req as { user?: { id: string }; sessionToken?: string; apiToken?: { scopes: string[] } };
+    res.json({
+      success: true,
+      data: {
+        userId: authenticated.user?.id,
+        token: authenticated.sessionToken,
+        scopes: authenticated.apiToken?.scopes,
+      },
+    });
+  });
+  // A mutating probe, so the read-only scope rule has somewhere to refuse.
+  app.post('/protected', authMiddleware.requireAuth, (_req, res) => {
+    res.json({ success: true, data: 'written' });
   });
   app.get('/admin', authMiddleware.requireAuth, authMiddleware.requireRole('owner', 'admin'), (_req, res) => {
     res.json({ success: true, data: 'allowed' });
@@ -185,5 +196,63 @@ describe('requireRole', () => {
     const res = await withToken('/admin', 'tok').expect(200);
 
     expect(res.body.data).toBe('allowed');
+  });
+});
+
+describe('requireAuth — API tokens', () => {
+  /** A live user row, so the middleware's status filter can pass. */
+  function addUser(id: string, status: 'active' | 'disabled' = 'active') {
+    repos.userRepository.add({
+      id,
+      name: `User ${id}`,
+      email: `${id}@example.com`,
+      role: 'member',
+      status,
+      hasPassword: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } as never);
+  }
+
+  it('authenticates a request with a lofi_ token, and reports its scopes', async () => {
+    addUser('token-user');
+    const { createApiToken } = await import('../../services/auth/apiTokens.js');
+    const { token } = createApiToken({ userId: 'token-user', name: 'script', scopes: ['read', 'write'] });
+
+    const res = await apiRequest(app).get('/protected').set('Authorization', `Bearer ${token}`).expect(200);
+
+    expect(res.body.data.userId).toBe('token-user');
+    expect(res.body.data.scopes).toEqual(['read', 'write']);
+  });
+
+  it('refuses a write from a read-only token, naming the scopes it has', async () => {
+    addUser('readonly-user');
+    const { createApiToken } = await import('../../services/auth/apiTokens.js');
+    const { token } = createApiToken({ userId: 'readonly-user', name: 'reader', scopes: ['read'] });
+
+    // Reading is fine …
+    await apiRequest(app).get('/protected').set('Authorization', `Bearer ${token}`).expect(200);
+    // … writing is not, and the message says why rather than "authentication required".
+    const res = await apiRequest(app).post('/protected').set('Authorization', `Bearer ${token}`).expect(403);
+
+    expect(res.body.error).toBe('This API token is read-only (scopes: read)');
+  });
+
+  it('refuses a revoked or disabled-account token', async () => {
+    addUser('revoked-user');
+    addUser('disabled-token-user', 'disabled');
+    const { createApiToken, revokeApiToken } = await import('../../services/auth/apiTokens.js');
+    const revoked = createApiToken({ userId: 'revoked-user', name: 'gone', scopes: ['write'] });
+    const disabled = createApiToken({ userId: 'disabled-token-user', name: 'off', scopes: ['write'] });
+    revokeApiToken(revoked.summary.id);
+
+    await apiRequest(app).get('/protected').set('Authorization', `Bearer ${revoked.token}`).expect(401);
+    // A valid token for an account that has since been disabled is refused by the user lookup.
+    const res = await apiRequest(app).get('/protected').set('Authorization', `Bearer ${disabled.token}`).expect(401);
+    expect(res.body.error).toBe('Account not found or disabled');
+  });
+
+  it('still refuses a token that is not a session and not a lofi_ token', async () => {
+    await apiRequest(app).get('/protected').set('Authorization', 'Bearer just-a-string').expect(401);
   });
 });

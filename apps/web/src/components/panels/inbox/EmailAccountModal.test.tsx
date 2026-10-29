@@ -275,7 +275,6 @@ describe('Modern Auth (Microsoft) sign-in', () => {
   });
 
   it.each([
-    ['gmail', 'App password'],
     ['yahoo', 'App password'],
     ['icloud', 'App password'],
   ])('keeps the %s preset on its %s flow with no sign-in toggle', (preset, passwordLabel) => {
@@ -289,6 +288,36 @@ describe('Modern Auth (Microsoft) sign-in', () => {
     expect(screen.queryByTestId('auth-mode-oauth2')).toBeNull();
     expect(screen.queryByTestId('oauth-sign-in')).toBeNull();
     expect(screen.getByPlaceholderText(passwordLabel)).toBeTruthy();
+  });
+
+  it('offers Gmail both flows, and still starts on the app password', () => {
+    renderModal();
+
+    fireEvent.click(screen.getByText('gmail'));
+
+    // Google's device flow shipped, so the toggle exists now …
+    expect(screen.getByTestId('auth-mode')).toBeTruthy();
+    expect(screen.getByTestId('auth-mode-oauth2')).toBeTruthy();
+    // … and the app password stays the default: it needs no Google Cloud project, so the first
+    // run does not begin with a client-id form.
+    expect(screen.getByPlaceholderText('App password')).toBeTruthy();
+    expect(screen.queryByTestId('oauth-sign-in')).toBeNull();
+  });
+
+  it('asks a Google sign-in for the client secret its flow needs', () => {
+    renderModal();
+
+    fireEvent.click(screen.getByText('gmail'));
+    fireEvent.click(screen.getByTestId('auth-mode-oauth2'));
+
+    // Google's TV/limited-input flow is a confidential client, so the field exists — and the
+    // sign-in button stays disabled until it is filled.
+    expect(screen.getByTestId('oauth-client-secret')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('oauth-client-id'), { target: { value: 'client-123' } });
+    expect(screen.getByTestId('oauth-sign-in').hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(screen.getByTestId('oauth-client-secret'), { target: { value: 'shhh' } });
+    expect(screen.getByTestId('oauth-sign-in').hasAttribute('disabled')).toBe(false);
   });
 
   it('never offers OAuth on a classic IMAP account', () => {

@@ -1,8 +1,8 @@
-import { join, resolve, basename } from 'path';
+import { join, resolve, basename, dirname } from 'path';
 import { readFileSync, readdirSync, existsSync } from 'fs';
-import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus } from '@lofiaistudio/shared';
+import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus, TextModel } from '@lofiaistudio/shared';
 import { defined, KOKORO_MODEL_TYPE } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, type SttAdapter, type TtsAdapter } from './base.js';
+import { BaseRuntimeAdapter, type EmbedCapableAdapter, type SttAdapter, type TtsAdapter } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import {
   TARGET_SAMPLE_RATE,
@@ -277,13 +277,29 @@ export function pickVoice(voices: string[], requested?: string): string {
 }
 
 /** Map our `stt`/`tts` model kind to a transformers.js pipeline task. */
-function taskForType(kind: 'stt' | 'tts'): 'automatic-speech-recognition' | 'text-to-speech' {
+/** transformers.js pipeline tasks this adapter can build. */
+type PipelineTask = 'automatic-speech-recognition' | 'text-to-speech' | 'feature-extraction';
+
+function taskForType(kind: 'stt' | 'tts'): PipelineTask {
   return kind === 'stt' ? 'automatic-speech-recognition' : 'text-to-speech';
 }
 
-export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttAdapter, TtsAdapter {
+export class TransformersAudioAdapter
+  extends BaseRuntimeAdapter
+  implements SttAdapter, TtsAdapter, EmbedCapableAdapter
+{
   readonly type = 'transformers' as const;
   private readonly modelsDir: string;
+  /**
+   * Downloaded embedding encoders (`models/embeddings/<repo>/`).
+   *
+   * A sibling of the audio directory rather than a `Modality`: there is no
+   * `embedding` modality in the shared type (the capability is `embedTexts`), so
+   * these models are listed as text models with `type: 'embed'`. One class serves
+   * both directories because a sentence encoder is the same pipeline machinery
+   * (tokenizer + ONNX session) as an ASR model.
+   */
+  private readonly embeddingsDir: string;
   private _activeModelId: string | null = null;
   /** Model currently being loaded (drives `status: 'loading'` in listings). */
   private _loadingModelId: string | null = null;
@@ -305,10 +321,14 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
    */
   private _unusableDevices = new Set<string>();
 
-  constructor(modelsDir?: string) {
+  constructor(modelsDir?: string, embeddingsDir?: string) {
     // No external endpoint; the model files live on this machine.
     super('built-in: transformers.js');
     this.modelsDir = modelsDir ?? defaultModelsDir('audio');
+    // A caller that injects one directory (tests, embedders) gets both from it, so a
+    // temporary root stays temporary: `models/audio` → `models/embeddings`.
+    this.embeddingsDir =
+      embeddingsDir ?? (modelsDir ? join(dirname(modelsDir), 'embeddings') : defaultModelsDir('embeddings'));
   }
 
   getSupportedModalities(): Modality[] {
@@ -356,10 +376,24 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
    * only ever fail to load.
    */
   async getModels(): Promise<Model[]> {
-    if (!existsSync(this.modelsDir)) {
-      this._models = [];
-      return this._models;
-    }
+    const models: Model[] = [...this.audioModels(), ...this.embeddingModels()];
+    this._models = models;
+    return this._models;
+  }
+
+  /**
+   * Downloaded speech models: each direct sub-directory of `models/audio/` that
+   * contains a `config.json` *and* ONNX weights (transformers.js repo layout,
+   * sub-dirs preserved), classified as speech-to-text or text-to-speech.
+   *
+   * The weights are part of the check, not just the config: a repo with no ONNX
+   * assets — a safetensors-only checkpoint, or one of the external Qwen3 audio
+   * runtimes' repos — still yields a directory of config/tokenizer files, and
+   * offering that as a model would put a name in the Audio panel's picker that can
+   * only ever fail to load.
+   */
+  private audioModels(): AudioModel[] {
+    if (!existsSync(this.modelsDir)) return [];
     const models: AudioModel[] = [];
     for (const entry of readdirSync(this.modelsDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
@@ -367,7 +401,7 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
       const configPath = join(dir, 'config.json');
       if (!existsSync(configPath)) continue;
       if (!hasOnnxWeights(dir)) continue;
-      let kind: 'stt' | 'tts' | undefined;
+      let kind: 'stt' | 'tts' | 'embed' | undefined;
       let config = '';
       try {
         config = readFileSync(configPath, 'utf-8');
@@ -375,7 +409,9 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
       } catch {
         kind = undefined;
       }
-      if (!kind) continue;
+      // An embedding encoder that was dropped in the audio folder is not an audio model;
+      // it is skipped here and picked up by `embeddingModels()` only from its own folder.
+      if (kind !== 'stt' && kind !== 'tts') continue;
       const family = modelTypeOf(config);
       // Kokoro ships its voices as `voices/<name>.bin` packs, so the panel can offer
       // them; every other family has none and the control stays hidden.
@@ -398,8 +434,50 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
         metadata: { engine: 'transformers.js', ...(family ? { family } : {}) },
       });
     }
-    this._models = models;
-    return this._models;
+    return models;
+  }
+
+  /**
+   * Downloaded sentence-embedding encoders (`models/embeddings/<repo>/`).
+   *
+   * Listed as **text** models with `type: 'embed'`, not as audio: the vector picker
+   * resolves capabilities through `embedTexts` and then filters `modality === 'text'`
+   * (see `embeddingModels` in `vectorIndexer`), so this is the shape that makes an
+   * installed encoder appear where it can be used. A directory with no ONNX weights or
+   * no recognisable encoder architecture is skipped, exactly as for audio.
+   */
+  private embeddingModels(): TextModel[] {
+    if (!existsSync(this.embeddingsDir)) return [];
+    const models: TextModel[] = [];
+    for (const entry of readdirSync(this.embeddingsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const dir = join(this.embeddingsDir, entry.name);
+      if (!existsSync(join(dir, 'config.json'))) continue;
+      if (!hasOnnxWeights(dir)) continue;
+      let config = '';
+      try {
+        config = readFileSync(join(dir, 'config.json'), 'utf-8');
+      } catch {
+        continue;
+      }
+      // The repo name is part of the classification here: a BERT config alone does not
+      // say whether the checkpoint was trained for retrieval.
+      if (classifyModelDir(config, entry.name) !== 'embed') continue;
+      const family = modelTypeOf(config);
+      models.push({
+        id: entry.name,
+        name: entry.name,
+        modality: 'text',
+        type: 'embed',
+        status:
+          this._activeModelId === entry.name ? 'loaded' : this._loadingModelId === entry.name ? 'loading' : 'unloaded',
+        runtime: this.type,
+        source: 'huggingface',
+        localPath: dir,
+        metadata: { engine: 'transformers.js', task: 'feature-extraction', ...(family ? { family } : {}) },
+      });
+    }
+    return models;
   }
 
   async loadModel(modelId: string): Promise<boolean> {
@@ -410,7 +488,11 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
     this._loadingModelId = modelId;
     this.emitModelStatus({ runtime: this.type, modelId, state: 'loading' });
     try {
-      if (model.metadata?.family === KOKORO_FAMILY) {
+      if (model.type === 'embed') {
+        // An embedding encoder: build its pipeline so the first index run responds
+        // immediately, the same reason the audio path warms its pipeline here.
+        await this.pipelineFor(modelId, 'feature-extraction');
+      } else if (model.metadata?.family === KOKORO_FAMILY) {
         // No pipeline to warm: build the tokenizer + session so the first request
         // responds immediately, exactly as the eager pipeline does for the rest.
         await this.kokoroFor(modelId, this.deviceForRequest(undefined));
@@ -471,16 +553,20 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
 
   private async pipelineFor(
     modelId: string,
-    task: 'automatic-speech-recognition' | 'text-to-speech',
+    task: PipelineTask,
     requestedDevice?: string,
   ): Promise<TransformersPipelineLike> {
     const device = this.deviceForRequest(requestedDevice);
     const cacheKey = `${task}:${device}:${modelId}`;
     const cached = this._pipelines.get(cacheKey);
     if (cached) return cached;
-    const localPath = resolve(this.modelsDir, modelId);
+    const localPath = resolve(this.dirFor(task), modelId);
     if (!existsSync(join(localPath, 'config.json'))) {
-      throw new Error(`Model files not found for '${modelId}' — download it in Models → Catalog first`);
+      throw new Error(
+        task === 'feature-extraction'
+          ? `Embedding model files not found for '${modelId}' — put the repo under ${this.embeddingsDir} first`
+          : `Model files not found for '${modelId}' — download it in Models → Catalog first`,
+      );
     }
     const mod = await this.module();
     const loaded = await this.createPipeline(mod, task, localPath, modelId, device);
@@ -502,7 +588,7 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
    */
   private async createPipeline(
     mod: TransformersModuleLike,
-    task: 'automatic-speech-recognition' | 'text-to-speech',
+    task: PipelineTask,
     localPath: string,
     modelId: string,
     device: string,
@@ -522,6 +608,46 @@ export class TransformersAudioAdapter extends BaseRuntimeAdapter implements SttA
       const pipe = await mod.pipeline(task, localPath, pipelineOptions('cpu'));
       return { pipe, device: 'cpu' };
     }
+  }
+
+  /** Where a task's weights live: audio repos and embedding repos are separate directories. */
+  private dirFor(task: PipelineTask): string {
+    return task === 'feature-extraction' ? this.embeddingsDir : this.modelsDir;
+  }
+
+  /**
+   * Sentence embeddings for `texts`, in order.
+   *
+   * `pooling: 'mean'` + `normalize: true` is the pair sentence-transformers checkpoints are
+   * trained for, and it is what makes cosine similarity in the vector index comparable across
+   * queries and documents. A model whose output is not a 2-D array of vectors is refused rather
+   * than silently indexed as a flat array — that would poison every later similarity score.
+   */
+  async embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    signal?.throwIfAborted();
+
+    const pipe = await this.pipelineFor(modelId, 'feature-extraction');
+    signal?.throwIfAborted();
+
+    const output = (await pipe(texts, { pooling: 'mean', normalize: true })) as {
+      tolist?: () => unknown;
+      dims?: number[];
+    };
+    signal?.throwIfAborted();
+
+    // transformers.js returns a `Tensor`; `tolist()` is its documented conversion.
+    const rows = typeof output?.tolist === 'function' ? output.tolist() : output;
+    if (rows === null || typeof rows !== 'object') {
+      throw new Error(`Embedding model '${modelId}' returned no vectors`);
+    }
+    const list = rows as unknown[];
+    // A single input can come back as one vector rather than a list of them.
+    const matrix = Array.isArray(list[0]) ? (list as number[][]) : [list as number[]];
+    if (matrix.length !== texts.length || matrix.some((row) => !Array.isArray(row) || row.length === 0)) {
+      throw new Error(`Embedding model '${modelId}' returned ${matrix.length} vector(s) for ${texts.length} input(s)`);
+    }
+    return matrix;
   }
 
   /**

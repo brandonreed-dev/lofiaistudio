@@ -26,7 +26,44 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 - **A stored on/off switch for cloud providers** (`CloudProviderConfig.enabled`). A provider
   switched off keeps its key but leaves the adapter registry, so it is never selected; the
   Integrations panel's switch now writes something.
+- **Personal API tokens** (`lofi_…`) and **password reset by mail**. A token authenticates beside a
+  session token, carries `read`/`write` scopes enforced in `requireAuth`, is stored as a hash with a
+  visible prefix, and is revoked — not deleted — so the list can explain it. Reset mints a
+  single-use 30-minute code, mails it through the Inbox's SMTP account, answers identically for an
+  unknown address, and revokes every session *and* token on success. The Users lightbox's
+  *Sessions & tokens* tab mints, reveals once, and revokes.
+- **Embeddings without an external runtime.** The built-in `transformers.js` adapter now scans
+  `models/embeddings` and runs `feature-extraction` models (`all-MiniLM`, `bge-*`, `nomic-embed-*`),
+  and llama.cpp gained `embedTexts` through a dedicated `LlamaEmbeddingContext`. A vector index no
+  longer needs a server running.
+- **Slack channels, and one relay contract behind every platform.** `services/channels/relay.ts` now
+  owns the lifecycle — a 5 s → 10 min exponential backoff with ±20 % jitter, `unref()`ed retry
+  timers, status bookkeeping, and a guard that refuses another platform's channel — while a platform
+  supplies only its transport. Telegram was refactored onto it unchanged; Slack arrived on it as
+  Socket Mode (bot token for `chat.postMessage`, app-level token for `apps.connections.open`, the
+  envelope acked before the agent runs, our own posts filtered out). `Channel.appToken` is encrypted
+  and masked like `botToken`, the add dialog asks each platform for the credentials it actually
+  needs, and WhatsApp/Teams now say they need a public webhook instead of "coming soon".
+- **Discord and Matrix channels.** Discord runs on the Gateway (heartbeat from `HELLO`, `IDENTIFY`
+  with the intents, `READY` as the healthy pass, `INVALID_SESSION` fatal, and the Message Content
+  intent named when text arrives empty); Matrix runs on `/sync` long polling, priming the cursor so
+  history is not replayed and saving it after each batch, with its homeserver URL stored in the
+  clear beside an encrypted access token. Both plug into the same relay contract, so all four
+  platforms share one backoff, one teardown and one status row.
+- **Google calendar sync, and Google sign-in.** Gmail's calendar now syncs through the Calendar
+  REST API (`singleEvents` expansion, RFC3339 instants read through their offset, all-day dates taken
+  verbatim, `PATCH` for edits) beside Microsoft Graph and CalDAV. Google's device flow is enabled:
+  it is a confidential client, so the modal asks for a client secret (or the server reads
+  `GOOGLE_OAUTH_CLIENT_SECRET`) and refuses a sign-in it cannot finish before the user is sent to a
+  code screen. Gmail keeps the app password as its default method and offers Google sign-in second.
 - A test suite for the Workflows triggers view (8 tests) and for the workflows view store.
+- **Phase 6's first web-coverage tranche** — eleven suites where there were none (94 tests): the workflow editor's
+  state machine (canvas reset keyed on the workflow, add-node cascading, the trigger rule, save-then-
+  run) and its hotkeys, the project editor's hotkeys, the route table and its auth gate, the command
+  palette, the image-download helpers, the editor's dark-mode flag, the one file-download helper, and
+  the ComfyUI workflow card in all three panels. `apps/web` moves
+  73.44 / 64.88 / 71.03 / 73.41 → **75.60 / 66.23 / 72.66 / 75.60** across 199 files and 2 516 tests,
+  and the files at 0 % drop from 50 to 39.
 
 ### Changed
 
@@ -41,6 +78,13 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **A picked file that is not a workflow blamed the parser, not the pick.** All three ComfyUI
+  workflow cards (image, video, 3D) parsed the file inside the `try` whose catch substitutes its
+  friendly text only for a **non-Error** throw, so a JSON parse failure surfaced V8's own message
+  (*Unexpected token 'o', "not json" is not valid JSON*) — which says nothing about the fix. The
+  parse is wrapped now: the toast names what to export (*use ComfyUI "Export (API)" or "Save"
+  JSON*), while an import the server refuses still keeps the server's words.
+- **A `maskBotToken` that did not mask every token.** It assumed Telegram's `<id>:<secret>` shape and appended `:•••` unconditionally, so a token with no colon came back **in full** followed by a mask — a Slack `xoxb-…` token would have been handed straight back to the browser on create. It now keeps the id half only for a colon-shaped token and a five-character prefix otherwise.
 - CI pinned Node 20, which cannot import `node:sqlite`; the job would fail before
   running a single test.
 - **Cloud image providers could not be reached at all.** `runStudioResponse` had a cloud opt-in

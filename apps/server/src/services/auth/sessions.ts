@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'crypto';
+import { randomBytes } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import type { SessionSummary, UserSession } from '@lofiaistudio/shared';
 import { sessionTtlMs } from '@lofiaistudio/shared';
 import { sessionRepository } from '../repositories/index.js';
 import { getSecurityPolicy } from './securityPolicy.js';
+import { hashToken } from './tokenHash.js';
 
 /**
  * Session management backed by the local store. Only a SHA-256 hash of the
@@ -17,9 +18,8 @@ import { getSecurityPolicy } from './securityPolicy.js';
  * lifetime is absolute, which is what makes a session list meaningful.
  */
 
-export function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
+/** Re-exported so existing imports keep working; the function now lives in `tokenHash.ts`. */
+export { hashToken };
 
 export interface CreatedSession {
   token: string;

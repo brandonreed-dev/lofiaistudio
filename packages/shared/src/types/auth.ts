@@ -101,3 +101,89 @@ export interface AuthResponse {
   user: User;
   token: string;
 }
+
+// ============================================
+// Personal API tokens
+// ============================================
+
+/**
+ * What a token may do.
+ *
+ * Two scopes, not a role list: a token is a personal credential, and the rule the server enforces
+ * is "read anything the user can, or also write". A `read` token that hits a mutating endpoint is
+ * refused, which is the only distinction that can be enforced at one choke point
+ * (`requireAuth`) rather than at every route.
+ */
+export type ApiTokenScope = 'read' | 'write';
+
+/**
+ * A stored API token.
+ *
+ * `tokenHash` is a SHA-256 of the raw value, exactly as for sessions: the raw token is shown once,
+ * at creation, and never again. `prefix` is the first few characters of the raw token so the
+ * Tokens list can identify a key ("lofi_3f9a…") without holding the secret.
+ */
+export interface ApiToken {
+  id: string;
+  userId: string;
+  name: string;
+  prefix: string;
+  tokenHash: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  /** Last successful use, throttled to one write per minute rather than one per request. */
+  lastUsedAt?: string;
+  expiresAt?: string;
+  revokedAt?: string;
+}
+
+/** A token as the API exchanges it — everything but the hash. */
+export interface ApiTokenSummary {
+  id: string;
+  userId: string;
+  name: string;
+  prefix: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  lastUsedAt?: string;
+  expiresAt?: string;
+}
+
+/** What `POST /api/users/:id/tokens` answers. The raw token appears here **once**. */
+export interface CreatedApiToken {
+  token: string;
+  summary: ApiTokenSummary;
+}
+
+/** What `GET /api/users/:id/tokens` answers. */
+export interface UserApiTokensResponse {
+  tokens: ApiTokenSummary[];
+}
+
+// ============================================
+// Password reset
+// ============================================
+
+/**
+ * A password-reset token.
+ *
+ * Stored hashed and single-use. `userId` is only recorded for a known, active account, so the
+ * table cannot be used to discover addresses that were never registered.
+ */
+export interface PasswordResetToken {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+}
+
+export interface RequestPasswordResetRequest {
+  email: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  token: string;
+  newPassword: string;
+}

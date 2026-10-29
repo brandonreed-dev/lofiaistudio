@@ -14,7 +14,12 @@
  */
 
 import { randomUUID } from 'crypto';
-import { applyPatch, defined, EMAIL_OAUTH_DEVICE_CODE_SUPPORT } from '@lofiaistudio/shared';
+import {
+  applyPatch,
+  defined,
+  EMAIL_OAUTH_DEVICE_CODE_SUPPORT,
+  EMAIL_OAUTH_REQUIRES_CLIENT_SECRET,
+} from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailOAuthDeviceCodeChallenge,
@@ -42,6 +47,10 @@ export interface OAuthProviderConfig {
   calendarScopes: string[];
   /** False while a provider still needs an interactive redirect flow. */
   deviceCodeSupported: boolean;
+  /** Whether the flow is a confidential client and needs a secret as well as an id. */
+  requiresClientSecret: boolean;
+  /** Environment variable the server falls back to for that secret. */
+  clientSecretEnv?: string;
   docsUrl: string;
 }
 
@@ -61,6 +70,7 @@ export const OAUTH_PROVIDERS: Record<EmailOAuthProviderId, OAuthProviderConfig> 
     ],
     calendarScopes: ['openid', 'profile', 'email', 'offline_access', 'https://graph.microsoft.com/Calendars.ReadWrite'],
     deviceCodeSupported: EMAIL_OAUTH_DEVICE_CODE_SUPPORT.microsoft,
+    requiresClientSecret: EMAIL_OAUTH_REQUIRES_CLIENT_SECRET.microsoft,
     docsUrl: 'https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code',
   },
   google: {
@@ -71,12 +81,15 @@ export const OAUTH_PROVIDERS: Record<EmailOAuthProviderId, OAuthProviderConfig> 
     scopes: ['https://mail.google.com/'],
     calendarScopes: ['https://www.googleapis.com/auth/calendar'],
     /**
-     * Kept in sync with the shared provider policy the account modal reads, so
-     * the UI can never offer a sign-in the server refuses (and vice versa).
-     * Google's device flow also needs a client secret, which the modal does not
-     * collect yet.
+     * Kept in sync with the shared provider policy the account modal reads, so the UI can never
+     * offer a sign-in the server refuses (and vice versa).
      */
     deviceCodeSupported: EMAIL_OAUTH_DEVICE_CODE_SUPPORT.google,
+    // Google's TV / limited-input flow is a confidential client: the token endpoint refuses a
+    // request without the secret. The server takes it from the request, or from the environment
+    // for a deployment that would rather not paste it into a browser form.
+    requiresClientSecret: EMAIL_OAUTH_REQUIRES_CLIENT_SECRET.google,
+    clientSecretEnv: 'GOOGLE_OAUTH_CLIENT_SECRET',
     docsUrl: 'https://developers.google.com/identity/protocols/oauth2/native-app',
   },
 };
@@ -92,6 +105,8 @@ interface PendingSession {
   id: string;
   provider: EmailOAuthProviderId;
   clientId: string;
+  /** Present only for a confidential client (Google's TV/limited-input flow). */
+  clientSecret?: string;
   tenant: EmailOAuthTenant;
   /** Which resource the consent is for; decides the scopes and the validation. */
   purpose: EmailOAuthPurpose;
@@ -339,6 +354,8 @@ export class EmailOAuthService {
   async startDeviceCode(input: {
     provider: EmailOAuthProviderId;
     clientId: string;
+    /** Confidential clients only (`requiresClientSecret`); falls back to the environment. */
+    clientSecret?: string;
     tenant?: EmailOAuthTenant;
     /** `calendar` asks for the calendar scopes instead of the mail ones. */
     purpose?: EmailOAuthPurpose;
@@ -354,12 +371,27 @@ export class EmailOAuthService {
     const clientId = (input.clientId ?? '').trim();
     if (!clientId) throw new EmailOAuthError('An application (client) ID is required to sign in.', 'missing_client_id');
 
+    // A confidential client cannot start without its secret, and finding that out at the token
+    // endpoint means the user has already typed a code. Refuse here, and say where to put it.
+    const clientSecret = config.requiresClientSecret
+      ? (input.clientSecret ?? '').trim() || (config.clientSecretEnv ? process.env[config.clientSecretEnv] : '') || ''
+      : '';
+    if (config.requiresClientSecret && !clientSecret) {
+      throw new EmailOAuthError(
+        config.clientSecretEnv
+          ? `${config.label} also needs the application’s client secret. Paste it here, or set ${config.clientSecretEnv} on the server.`
+          : `${config.label} also needs the application’s client secret.`,
+        'missing_client_secret',
+      );
+    }
+
     const purpose: EmailOAuthPurpose = input.purpose === 'calendar' ? 'calendar' : 'mail';
     const tenant = input.tenant ?? config.defaultTenant;
     this.prune();
 
     const payload = await postForm(`${config.authority(tenant)}/devicecode`, {
       client_id: clientId,
+      ...(clientSecret ? { client_secret: clientSecret } : {}),
       scope: (purpose === 'calendar' ? config.calendarScopes : config.scopes).join(' '),
     });
 
@@ -377,6 +409,7 @@ export class EmailOAuthService {
       id: sessionId,
       provider: input.provider,
       clientId,
+      ...(clientSecret ? { clientSecret } : {}),
       tenant,
       purpose,
       deviceCode,
@@ -425,6 +458,7 @@ export class EmailOAuthService {
       const payload = await postForm(`${config.authority(session.tenant)}/token`, {
         grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
         client_id: session.clientId,
+        ...(session.clientSecret ? { client_secret: session.clientSecret } : {}),
         device_code: session.deviceCode,
       });
       const tokens = tokensFromPayload(payload);

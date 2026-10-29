@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => ({
   graphCreate: vi.fn(),
   graphUpdate: vi.fn(),
   graphDelete: vi.fn(),
+  googleList: vi.fn(),
+  googleCreate: vi.fn(),
+  googleUpdate: vi.fn(),
+  googleDelete: vi.fn(),
 }));
 
 vi.mock('./caldavClient.js', () => ({
@@ -43,6 +47,20 @@ vi.mock('./graphCalendar.js', () => ({
       ? undefined
       : { uid: 'evt-1', summary: 'Standup', date: '2026-10-15', startMinutes: 540, endMinutes: 570 },
   graphEventPayload: (event: unknown) => ({ payload: event }),
+}));
+
+vi.mock('./googleCalendar.js', () => ({
+  GoogleCalendarClient: class {
+    listEvents = mocks.googleList;
+    createEvent = mocks.googleCreate;
+    updateEvent = mocks.googleUpdate;
+    deleteEvent = mocks.googleDelete;
+  },
+  mapGoogleEvent: (event: { id: string }) =>
+    event.id === 'skip'
+      ? undefined
+      : { uid: 'evt-1', summary: 'Standup', date: '2026-10-15', startMinutes: 540, endMinutes: 570 },
+  googleEventPayload: (event: unknown) => ({ payload: event }),
 }));
 
 vi.mock('./ical.js', () => ({
@@ -121,12 +139,35 @@ describe('resolveProvider — which protocol', () => {
     expect(resolution).toMatchObject({ providerCalendarId: 'cal-9', providerCalendarName: 'Work' });
   });
 
-  it('explains Google’s missing CalDAV token rather than guessing an address', async () => {
+  it('asks for a Google calendar sign-in when the account has no calendar token', async () => {
     const resolution = await resolveProvider(account({ provider: 'gmail', calendarUrl: undefined }));
 
-    expect(resolution.needsAuth).toBe(true);
-    expect(String(resolution.error)).toContain('CalDAV URL');
-    expect(String(resolution.error)).toContain('OAuth token');
+    // Gmail is no longer a CalDAV account: it is reached with the calendar OAuth token, so a
+    // missing token is a sign-in prompt, not a URL prompt.
+    expect(resolution).toMatchObject({ needsAuth: true });
+    expect(String(resolution.error)).toBe('Connect this account’s calendar with Google to sync it.');
+  });
+
+  it('uses the Google Calendar API once the calendar token exists', async () => {
+    const resolution = await resolveProvider(account({ provider: 'gmail', calendarOAuthAccessToken: 'ya29.token' }));
+
+    expect(resolution.provider).toBeDefined();
+    expect(resolution.provider?.calendarName).toBe('Google calendar');
+    // Google has one primary calendar, so the id is a constant rather than a discovered URL.
+    expect(resolution.providerCalendarId).toBe('primary');
+    expect(resolution.providerCalendarName).toBe('Google calendar');
+  });
+
+  it('keeps the calendar a Google sync recorded', async () => {
+    const resolution = await resolveProvider(account({ provider: 'gmail', calendarOAuthAccessToken: 'ya29.token' }), {
+      providerCalendarId: 'team@group.calendar.google.com',
+      providerCalendarName: 'Team',
+    } as never);
+
+    expect(resolution).toMatchObject({
+      providerCalendarId: 'team@group.calendar.google.com',
+      providerCalendarName: 'Team',
+    });
   });
 
   it('asks a generic IMAP account for its CalDAV URL', async () => {
@@ -239,6 +280,69 @@ describe('the CalDAV provider', () => {
 
     expect(mocks.putEvent).toHaveBeenCalledWith('https://caldav.test/cal/evt-1.ics', 'evt-1', 'ICS:evt-1', undefined);
     expect(mocks.deleteEvent).toHaveBeenCalledWith('https://caldav.test/cal/evt-1.ics', undefined);
+  });
+});
+
+describe('the Google provider', () => {
+  async function googleProvider() {
+    const resolution = await resolveProvider(account({ provider: 'gmail', calendarOAuthAccessToken: 'ya29.token' }));
+    if (!resolution.provider) throw new Error('expected a provider');
+    return resolution.provider;
+  }
+
+  it('maps the events it can read and skips the ones it cannot', async () => {
+    mocks.googleList.mockResolvedValue([{ id: 'ev-1', iCalUID: 'uid-1' }, { id: 'skip' }, { id: 'ev-2' }]);
+
+    const events = await (await googleProvider()).listEvents('2026-10-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z');
+
+    expect(events).toHaveLength(2);
+    // Google addresses events by `id`; the iCalUID rides in the href slot.
+    expect(events[0]?.ref).toEqual({ id: 'ev-1', href: 'uid-1' });
+    expect(events[1]?.ref).toEqual({ id: 'ev-2' });
+  });
+
+  it('creates an event and returns the id Google assigned', async () => {
+    mocks.googleCreate.mockResolvedValue({ id: 'ev-new', iCalUID: 'uid-new' });
+
+    const ref = await (await googleProvider()).createEvent('ignored-uid', EVENT as never);
+
+    expect(ref).toEqual({ id: 'ev-new', href: 'uid-new' });
+    expect(mocks.googleCreate).toHaveBeenCalledWith({ payload: EVENT });
+  });
+
+  it('creates an event Google gives no iCalUID, without inventing a href', async () => {
+    mocks.googleCreate.mockResolvedValue({ id: 'ev-new' });
+
+    const ref = await (await googleProvider()).createEvent('ignored-uid', EVENT as never);
+
+    expect(ref).toEqual({ id: 'ev-new' });
+  });
+
+  it('patches in place and keeps the ref it was given', async () => {
+    mocks.googleUpdate.mockResolvedValue({ id: 'ev-1' });
+
+    const ref = await (await googleProvider()).updateEvent({ id: 'ev-1', href: 'uid-1' }, EVENT as never);
+
+    expect(ref).toEqual({ id: 'ev-1', href: 'uid-1' });
+    expect(mocks.googleUpdate).toHaveBeenCalledWith('ev-1', { payload: EVENT });
+  });
+
+  it('updates an event with no href without inventing one', async () => {
+    mocks.googleUpdate.mockResolvedValue({ id: 'ev-1' });
+
+    expect(await (await googleProvider()).updateEvent({ id: 'ev-1' }, EVENT as never)).toEqual({ id: 'ev-1' });
+  });
+
+  it('deletes by id', async () => {
+    mocks.googleDelete.mockResolvedValue(undefined);
+
+    await (await googleProvider()).deleteEvent({ id: 'ev-1' });
+
+    expect(mocks.googleDelete).toHaveBeenCalledWith('ev-1');
+  });
+
+  it('names the calendar it writes to', async () => {
+    expect((await googleProvider()).calendarName).toBe('Google calendar');
   });
 });
 

@@ -2,15 +2,16 @@ import type { CalendarSyncState, EmailAccountConfig } from '@lofiaistudio/shared
 import { caldavBaseUrlFor, calendarSyncMechanism } from '@lofiaistudio/shared';
 import { CalDavClient } from './caldavClient.js';
 import { GraphCalendarClient, graphEventPayload, mapGraphEvent } from './graphCalendar.js';
+import { GoogleCalendarClient, googleEventPayload, mapGoogleEvent } from './googleCalendar.js';
 import type { ProviderEvent, ProviderEventRef } from './calendarSyncPlan.js';
 import { parseCalendarEvents, serializeCalendarEvent, type CalendarEventInput } from './ical.js';
 
 /**
  * The seam between "an account's calendar" and the protocol that reaches it.
  *
- * Two implementations share one interface, so the sync service and the write-back
- * path never branch on the provider: CalDAV for the providers that accept an app
- * password, Microsoft Graph for Outlook/M365.
+ * Three implementations share one interface, so the sync service and the write-back path never
+ * branch on the provider: CalDAV for the providers that accept an app password, Microsoft Graph
+ * for Outlook/M365, and the Google Calendar API for Gmail (Google's CalDAV refuses a password).
  */
 
 export interface CalendarProvider {
@@ -115,6 +116,46 @@ function graphProvider(accessToken: string): CalendarProvider {
   };
 }
 
+/** The account's primary Google calendar. */
+function googleProvider(accessToken: string): CalendarProvider {
+  const client = new GoogleCalendarClient(accessToken);
+  return {
+    calendarName: 'Google calendar',
+    async listEvents(startUtc, endUtc) {
+      const events = await client.listEvents(startUtc, endUtc);
+      const mapped: ProviderEvent[] = [];
+      for (const event of events) {
+        const parsed = mapGoogleEvent(event);
+        if (!parsed) continue;
+        mapped.push({
+          uid: parsed.uid,
+          name: parsed.summary,
+          date: parsed.date,
+          startMinutes: parsed.startMinutes,
+          endMinutes: parsed.endMinutes,
+          ...(parsed.description ? { notes: parsed.description } : {}),
+          // Google addresses events by `id`; the iCalUID rides in the href slot so a re-created
+          // event can still be matched to its old UID.
+          ref: { id: event.id, ...(event.iCalUID ? { href: event.iCalUID } : {}) },
+        });
+      }
+      return mapped;
+    },
+    async createEvent(_uid, event) {
+      const created = await client.createEvent(googleEventPayload(event));
+      return { id: created.id, ...(created.iCalUID ? { href: created.iCalUID } : {}) };
+    },
+    async updateEvent(ref, event) {
+      // A PATCH changes only what is sent, which is what a local edit is.
+      await client.updateEvent(ref.id, googleEventPayload(event));
+      return { id: ref.id, ...(ref.href ? { href: ref.href } : {}) };
+    },
+    async deleteEvent(ref) {
+      await client.deleteEvent(ref.id);
+    },
+  };
+}
+
 /**
  * Work out how to reach one account's calendar.
  *
@@ -127,6 +168,21 @@ export async function resolveProvider(
 ): Promise<ProviderResolution> {
   const mechanism = calendarSyncMechanism(account.provider);
   if (!mechanism) return { error: `${account.provider} has no calendar sync path.`, needsAuth: true };
+
+  if (mechanism === 'google') {
+    const token = account.calendarOAuthAccessToken;
+    if (!token) {
+      return {
+        needsAuth: true,
+        error: 'Connect this account’s calendar with Google to sync it.',
+      };
+    }
+    return {
+      provider: googleProvider(token),
+      providerCalendarId: existing?.providerCalendarId ?? 'primary',
+      providerCalendarName: existing?.providerCalendarName ?? 'Google calendar',
+    };
+  }
 
   if (mechanism === 'graph') {
     const token = account.calendarOAuthAccessToken;
@@ -145,13 +201,9 @@ export async function resolveProvider(
 
   const baseUrl = caldavBaseUrlFor(account.provider) ?? account.calendarUrl;
   if (!baseUrl) {
-    return {
-      needsAuth: true,
-      error:
-        account.provider === 'gmail'
-          ? 'Google’s CalDAV needs an OAuth token this build only requests for mail. Add a CalDAV URL to sync its calendar.'
-          : 'Add this account’s CalDAV URL to sync its calendar.',
-    };
+    // Only a CalDAV-mechanism provider reaches this branch, and Gmail no longer is one — its
+    // calendar is the `google` mechanism above. So this is one message, not two.
+    return { needsAuth: true, error: 'Add this account’s CalDAV URL to sync its calendar.' };
   }
   const password = account.imapPassword ?? account.smtpPassword;
   if (!password) {

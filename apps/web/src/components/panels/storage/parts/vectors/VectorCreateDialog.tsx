@@ -124,6 +124,13 @@ export function VectorCreateDialog({
                   ))}
                 </Select>
               )}
+              {models.length > 0 && (
+                <p className="mt-1.5 text-[11.5px] text-[var(--text-2)]">
+                  Models trained for retrieval score best. A chat model on llama.cpp will produce a vector, but a
+                  sentence encoder — or the built-in <code>transformers.js</code> encoders in{' '}
+                  <code>models/embeddings</code> — gives usable results.
+                </p>
+              )}
             </Field>
 
             <div className="grid grid-cols-3 gap-3">

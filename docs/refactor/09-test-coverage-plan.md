@@ -7,20 +7,21 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.49** | **84.51** | **93.98** | **94.74** | 93 / 84 / 93 / 94 | 163 files, 2 600 tests |
-| `apps/web` | **73.24** | **64.54** | **70.75** | **73.16** | 72 / 64 / 70 / 72 | 188 files, 2 411 tests |
-| `packages/shared` | **97.10** | **87.02** | **98.19** | **98.78** | 97 / 86 / 98 / 98 | 21 files, 254 tests |
+| `apps/server` | **93.69** | **84.74** | **94.13** | **95.03** | 93 / 84 / 93 / 94 | 174 files, 2 841 tests |
+| `apps/web` | **75.60** | **66.23** | **72.66** | **75.60** | 72 / 64 / 70 / 72 | 199 files, 2 516 tests |
+| `packages/shared` | **97.10** | **87.02** | **98.19** | **98.78** | 97 / 86 / 98 / 98 | 22 files, 263 tests |
 
 The server and shared floors were ratcheted to the measured figures in v0.2.0 (shared in Phase 2,
-server in Phase 3); the web floor still sits at 72 / 64 / 70 / 72 pending Phase 6, whose work has
-already lifted it to 73.24 / 64.54 / 70.75 / 73.16.
+server in Phase 3). The web floor still sits at 72 / 64 / 70 / 72: Phase 6's first tranche lifted
+the measured figure to 75.60 / 66.23 / 72.66 / 75.60, and the floor will be ratcheted when the
+zero files are closed.
 
 ## Targets for this release
 
 | Workspace | Now | Target | Where the gain comes from |
 | --- | --- | --- | --- |
 | server | 93.50 / 84.49 / 93.97 / 94.75 | **95 / 88 / 95 / 96** | the 31 no-test files + route suites for the new endpoints |
-| web | 73.24 / 64.54 / 70.75 / 73.16 | **80 / 72 / 78 / 80** | the 52 zero files, 11 query modules, 11 stores |
+| web | 75.60 / 66.23 / 72.66 / 75.60 | **80 / 72 / 78 / 80** | the 39 remaining zero files, 11 query modules, 11 stores |
 | shared | 97.03 / 86.81 / 98.11 / 98.75 | **97 / 86 / 98 / 98 — met** | the five weak modules (done in Phase 2) |
 
 ## packages/shared — the five weak modules (closed)
@@ -55,7 +56,41 @@ Listed in `01-file-notes.md` (Tier B, 31 files). Grouped by what each suite must
 | Adapters | `qwen3-asr`, `qwen3-tts`, `openaiChat`, `cloud/openaiCompatible` | the wrapper payloads, the shared streaming loop, the base class's defaults |
 | Misc | `comfyuiPaths`, `unslothPaths`, `comfyDefaultWorkflows`, `seed/…`, `agentTools/constants`, `agentChatTools` | path resolution, the bundled graphs, the tool-name contract |
 
-## apps/web — 54 files at 0 %
+## apps/web — progress against the zero files
+
+50 files were still at 0 % when Phase 6 began; eleven are closed, and the headline moved
+73.44 / 64.88 / 71.03 / 73.41 → **75.60 / 66.23 / 72.66 / 75.60** (2 422 → 2 516 tests, 50 → 39 files
+at 0 %). Every figure below is the measured one.
+
+| File | Was | Now (st / br / fn) | What the suite pins |
+| --- | --- | --- | --- |
+| `components/panels/workflows/hooks/useWorkflowEditor.ts` | 0 % | **99.0 / 94.2 / 97.5** | the canvas reset keyed on the workflow id, add-node cascading (selection, last node, origin, explicit position) and the trigger rule, delete taking edges with the node, config patching including a node with no config, save-then-run, the failed-run toast, statuses and log lines, and `editorSnapshot`'s rounding |
+| `components/panels/workflows/hooks/useWorkflowHotkeys.ts` | 0 % | **100** | every shortcut, the editable-target guard, the overlay owning Escape, Alt ignored, teardown |
+| `components/panels/projects/hooks/useProjectEditorHotkeys.ts` | 0 % | **100 / 95.5 / 100** | the same contract for the project editor (pinned separately, so the two cannot drift) |
+| `routes/router.tsx` | 0 % | **58.7 / 91.7 / 25.0** | every `APP_ROUTES` entry has a route and a view handle, the `*` fallback, `/login` outside the shell, `useActiveView` from the URL, and — rendered — the auth gate keeping the app open when auth is off, bouncing to `/login` when it is on, the boot placeholder, `/roles` deep-linking into the Users tab |
+| `components/panels/image/hooks/useImageDownloads.ts` | 0 % | **100** | blob → object URL → revoke, the id-prefixed filename, the singular toast, empty selections doing nothing, a failed fetch not throwing at the click |
+| `lib/services/downloadFile.ts` | 0 % | **100** | an *attached* anchor (Safari), revocation, no anchor left behind |
+| `lib/editor/useIsDark.ts` | 0 % | **100** | explicit theme wins, `system` follows the OS, a runtime OS change re-evaluates, no `matchMedia` → dark |
+| `layout/CommandPalette.tsx` | 0 % | **76.9 / 85.7 / 62.5** | navigation through `pathForView`, the drawer each create command opens, one run command per stored workflow running *that* workflow, filtering, the empty message, and closing behind every choice |
+| `image` / `video` / `model3d` `parts/generator/WorkflowCard.tsx` | 0 % | **98.0 / 94.0 / 80.0** (statements) | Auto plus every saved graph, the Studio-only delete, the import that selects what it imported, the scan error vs the empty hint, and — all three copies — the parse-failure message |
+
+`router.tsx`'s 25 % function figure is the per-page `lazy()` loader — one arrow per view, and the
+suite mounts four of them. Rendering all 27 would mean stubbing every panel in a file whose job is
+not to test panels; each panel is covered by its own suite, and the route table itself is at 91.7 %
+branches. The three remaining arms of `useWorkflowEditor` (97.5 %) are the same story: node/edge
+selectors that only differ by `kind`.
+
+Still at zero, in the plan's priority order: `CodeEditor` (85 lines), `WorkflowCanvas` (48),
+`ProjectCanvas` (48), `VersionsView` (36), `SkillTestTab` (34), `WorkflowEditorTab` (31), the Skills
+and Users lightbox tabs, the template tabs and the history toolbars.
+
+The ComfyUI workflow card's suite found a real bug, and it was in three files: a picked file that is
+not JSON surfaced V8's own message (*"Unexpected token 'o', "not json" is not valid JSON"*) because
+the `JSON.parse` was inside the `try` whose catch only substituted the friendly text for a *non*-Error
+throw. The parse is now wrapped, so the toast names the fix — *Workflow import failed — use ComfyUI
+"Export (API)" or "Save" JSON* — while an import the server refuses keeps the server's words.
+
+## apps/web — the zero files at the start of Phase 6
 
 Listed in `01-file-notes.md` (Tier C). Priority order:
 

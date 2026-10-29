@@ -170,7 +170,17 @@ export type CollectionName =
   | 'organizationMembers'
   | 'roles'
   | 'users'
-  | 'sessions';
+  | 'sessions'
+  /**
+   * Personal API tokens (`ApiToken`) — the Users panel's Tokens list. Hashed at rest, like
+   * `sessions`, and revoked rather than deleted so the list can explain what happened.
+   */
+  | 'apiTokens'
+  /**
+   * Single-use password-reset tokens (`PasswordResetToken`). Written only by
+   * `services/auth/passwordReset`, hashed at rest, and pruned once used or expired.
+   */
+  | 'passwordResets';
 
 /** Insert or replace one entity row. */
 function upsertRow(name: StoreName, id: string, entity: unknown): void {

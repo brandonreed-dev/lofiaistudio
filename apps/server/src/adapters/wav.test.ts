@@ -111,8 +111,39 @@ describe('classifyModelDir', () => {
     expect(classifyModelDir(JSON.stringify({ model_type: 'supertonic' }))).toBe('tts');
   });
 
+  it('classifies sentence-embedding encoders as embed', () => {
+    // The three families transformers.js can run for `feature-extraction`, as their
+    // configs actually read: a BERT checkpoint, an MPNet one, and Nomic's own arch.
+    expect(classifyModelDir(JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }))).toBe('embed');
+    expect(classifyModelDir(JSON.stringify({ architectures: ['MPNetModel'], model_type: 'mpnet' }))).toBe('embed');
+    expect(classifyModelDir(JSON.stringify({ architectures: ['NomicBertModel'], model_type: 'nomic_bert' }))).toBe(
+      'embed',
+    );
+  });
+
+  it('uses the repo name for an encoder whose config alone says nothing', () => {
+    // A `model_type: 'new'` checkpoint (Jina/GTE) is not identifiable from its config,
+    // which is why the caller passes the directory it was found in.
+    const config = JSON.stringify({ architectures: ['NewModel'], model_type: 'new' });
+    expect(classifyModelDir(config)).toBeUndefined();
+    expect(classifyModelDir(config, 'Xenova/bge-small-en-v1.5')).toBe('embed');
+    expect(classifyModelDir(config, 'all-MiniLM-L6-v2')).toBe('embed');
+  });
+
+  it('keeps a speech family out of the embedding arm even when the name looks like one', () => {
+    // Order is the contract: Whisper's encoder is a transformer encoder, and a repo can
+    // be named anything. Whoever downloads speech into `models/embeddings` must not get
+    // a "text" model that answers with audio weights.
+    expect(
+      classifyModelDir(
+        JSON.stringify({ architectures: ['WhisperForConditionalGeneration'], model_type: 'whisper' }),
+        'Xenova/bge-whisper-mix',
+      ),
+    ).toBe('stt');
+  });
+
   it('returns undefined for unknown or invalid configs', () => {
-    expect(classifyModelDir(JSON.stringify({ model_type: 'bert' }))).toBeUndefined();
+    expect(classifyModelDir(JSON.stringify({ model_type: 'llama' }))).toBeUndefined();
     expect(classifyModelDir('not json at all')).toBeUndefined();
   });
 });

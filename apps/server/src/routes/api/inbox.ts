@@ -425,10 +425,18 @@ export function createInboxRouter(): Router {
   // Begin a device-code sign-in. The response never contains tokens.
   router.post('/oauth/:provider/device/start', async (req, res) => {
     try {
-      const body = (req.body ?? {}) as { clientId?: string; tenant?: string; purpose?: string };
+      const body = (req.body ?? {}) as {
+        clientId?: string;
+        clientSecret?: string;
+        tenant?: string;
+        purpose?: string;
+      };
       const challenge = await emailOAuthService.startDeviceCode({
         provider: req.params.provider as EmailOAuthProviderId,
         clientId: body.clientId ?? '',
+        // Only a confidential client needs this (Google's TV/limited-input flow); the service
+        // refuses a sign-in it cannot finish rather than dropping it at the token endpoint.
+        ...defined('clientSecret', body.clientSecret),
         ...defined('tenant', body.tenant as EmailOAuthTenant | undefined),
         // `calendar` asks for the calendar scopes instead of the mail ones: AAD
         // issues one token per resource, so the mail token cannot call Graph.

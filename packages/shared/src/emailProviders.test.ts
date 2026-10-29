@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   EMAIL_AUTH_GUIDANCE,
   EMAIL_OAUTH_DEVICE_CODE_SUPPORT,
+  EMAIL_OAUTH_REQUIRES_CLIENT_SECRET,
   EMAIL_PROVIDERS,
+  calendarSyncMechanism,
   defaultEmailSignInMethod,
   emailAuthGuidance,
   emailSignInOptions,
@@ -82,9 +84,11 @@ describe('emailSignInOptions', () => {
 });
 
 describe('sign-in helpers', () => {
-  it('maps an email provider to the OAuth provider it must sign in with', () => {
+  it('maps an email provider to the OAuth provider it can sign in with', () => {
     expect(oauthProviderForEmailProvider('outlook')).toBe('microsoft');
-    expect(oauthProviderForEmailProvider('gmail')).toBeNull();
+    // Gmail has an OAuth path now that Google's device flow shipped; the app password stays an
+    // option, which is why the *default* method still is one (see below).
+    expect(oauthProviderForEmailProvider('gmail')).toBe('google');
     expect(oauthProviderForEmailProvider('yahoo')).toBeNull();
     expect(oauthProviderForEmailProvider('email')).toBeNull();
     expect(oauthProviderForEmailProvider('unknown')).toBeNull();
@@ -115,5 +119,31 @@ describe('guidance invariants', () => {
     expect(isEmailProvider('reddit')).toBe(false);
     expect(isEmailProvider(undefined)).toBe(false);
     expect(emailAuthGuidance('reddit').label).toBe('Generic IMAP/SMTP');
+  });
+});
+
+describe('calendar mechanism', () => {
+  it('routes Gmail to the Calendar API, not CalDAV', () => {
+    // Google publishes a CalDAV endpoint but refuses a password, so the OAuth-backed REST API is
+    // the only path this build can take.
+    expect(calendarSyncMechanism('gmail')).toBe('google');
+    expect(calendarSyncMechanism('outlook')).toBe('graph');
+    expect(calendarSyncMechanism('icloud')).toBe('caldav');
+    expect(calendarSyncMechanism('not-a-provider')).toBeNull();
+  });
+});
+
+describe('device-code prerequisites', () => {
+  it('marks exactly the confidential clients', () => {
+    expect(EMAIL_OAUTH_DEVICE_CODE_SUPPORT.google).toBe(true);
+    expect(EMAIL_OAUTH_REQUIRES_CLIENT_SECRET).toEqual({ microsoft: false, google: true });
+  });
+
+  it('keeps the app password as the default where both flows exist', () => {
+    // Gmail now has two flows; the cheaper one (no Google Cloud project) is the default so a first
+    // run does not start with a client-id form. Outlook retired passwords, so OAuth is its only.
+    expect(emailSignInOptions('gmail').map((option) => option.method)).toEqual(['oauth2', 'password']);
+    expect(defaultEmailSignInMethod('gmail')).toBe('password');
+    expect(defaultEmailSignInMethod('outlook')).toBe('oauth2');
   });
 });

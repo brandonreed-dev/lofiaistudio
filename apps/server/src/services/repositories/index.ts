@@ -30,6 +30,8 @@ import type {
   UsageEvent,
   User,
   UserSession,
+  ApiToken,
+  PasswordResetToken,
   Webhook,
   Workflow,
   WorkflowResult,
@@ -149,6 +151,17 @@ export type StoredUser = User & {
 
 export const userRepository = collectionRepository<StoredUser>('users');
 export const sessionRepository = collectionRepository<UserSession>('sessions');
+/**
+ * Personal API tokens (`lofi_…`).
+ *
+ * A collection, not a columnar table: tokens are as few and as small as sessions, and there is no
+ * query by column — `getApiTokenByToken` hashes the presented value and filters in memory, exactly
+ * as `getSessionByToken` does. The vector index needed real tables (large rows, queried by
+ * collection); this does not.
+ */
+export const apiTokenRepository = collectionRepository<ApiToken>('apiTokens');
+/** Single-use password-reset tokens, hashed at rest. */
+export const passwordResetRepository = collectionRepository<PasswordResetToken>('passwordResets');
 export const organizationRepository = collectionRepository<Organization>('organizations');
 export const organizationMemberRepository = collectionRepository<OrganizationMember>('organizationMembers');
 /**

@@ -4,14 +4,18 @@ import type {
   AuthResponse,
   AuthStatus,
   ChangePasswordRequest,
+  ConfirmPasswordResetRequest,
   LoginRequest,
   RegisterRequest,
+  RequestPasswordResetRequest,
   User,
 } from '@lofiaistudio/shared';
 import { emailDomainAllowed, inviteExpired, passwordProblem } from '@lofiaistudio/shared';
 import { hashPassword, verifyPassword } from '../../services/auth/index.js';
 import { createSession, getSessionByToken, revokeAllSessions, revokeSession } from '../../services/auth/index.js';
 import { getSecurityPolicy, isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
+import { MIN_RESET_PASSWORD_LENGTH, confirmPasswordReset, requestPasswordReset } from '../../services/auth/index.js';
+import { createLogger } from '../../services/logger.js';
 import { bearerTokenFrom, requireAuth, type AuthenticatedRequest } from './authMiddleware.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { authRateLimit } from '../../services/rateLimit.js';
@@ -50,6 +54,8 @@ export function toPublicUser(user: StoredUser): User {
 function now(): string {
   return new Date().toISOString();
 }
+
+const log = createLogger('auth');
 
 /** Minutes remaining on a lock, rounded up, with a floor of one. */
 function minutesUntil(iso: string): number {
@@ -299,6 +305,63 @@ export function createAuthRouter(): Router {
   router.get('/me', requireAuth, (req: Request, res: Response) => {
     const user = (req as AuthenticatedRequest).user!;
     respond(res, toPublicUser(user));
+  });
+
+  // POST /api/auth/password/reset/request — mail a single-use reset code.
+  //
+  // The response is identical for every address: whether the account exists, is disabled, has no
+  // password, or the mail failed is recorded in the server log and nowhere else. That is what stops
+  // this endpoint being an account oracle.
+  router.post('/password/reset/request', authRateLimit(), async (req: Request, res: Response) => {
+    try {
+      const { email } = (req.body ?? {}) as Partial<RequestPasswordResetRequest>;
+      const outcome = await requestPasswordReset(String(email ?? ''));
+      if (outcome.reason !== 'sent') {
+        log.info(`Password reset not mailed for '${String(email ?? '')}': ${outcome.reason}`);
+      }
+      respond(res, { ok: true });
+    } catch (error) {
+      // Even a thrown error must not distinguish one address from another.
+      log.warn(`Password reset request failed: ${error instanceof Error ? error.message : String(error)}`);
+      respond(res, { ok: true });
+    }
+  });
+
+  // POST /api/auth/password/reset/confirm — spend the code, set the password, sign everything out.
+  router.post('/password/reset/confirm', authRateLimit(), (req: Request, res: Response) => {
+    try {
+      const { token, newPassword } = (req.body ?? {}) as Partial<ConfirmPasswordResetRequest>;
+      const passwordIssue = passwordProblem(newPassword, getSecurityPolicy());
+      if (passwordIssue) return fail(res, passwordIssue.replace('Password', 'New password'), 400);
+
+      const result = confirmPasswordReset({ token: String(token ?? ''), newPassword: String(newPassword ?? '') });
+      if (!result.ok) {
+        // Unknown, expired and already-used share one message: telling them apart would let a
+        // caller test whether a token was ever issued.
+        const message =
+          result.reason === 'weak-password'
+            ? `Password must be at least ${MIN_RESET_PASSWORD_LENGTH} characters`
+            : 'This reset code is invalid or has expired';
+        return fail(res, message, 400);
+      }
+
+      const user = userRepository.list().find((candidate) => candidate.id === result.userId);
+      helpers.addActivity({
+        type: 'auth.password.reset',
+        title: 'Password reset',
+        message:
+          `${user?.name ?? 'An account'} reset their password by email; ` +
+          `${result.sessionsRevoked} session${result.sessionsRevoked === 1 ? '' : 's'} and ` +
+          `${result.tokensRevoked} API token${result.tokensRevoked === 1 ? '' : 's'} revoked.`,
+        tone: 'purple',
+        status: 'warning',
+        entityType: 'users',
+        ...(result.userId ? { entityId: result.userId, userId: result.userId } : {}),
+      });
+      respond(res, { ok: true });
+    } catch (error) {
+      fail(res, error instanceof Error ? error.message : 'Password reset failed');
+    }
   });
 
   // PUT /api/auth/password — verify current password, set a new one, revoke

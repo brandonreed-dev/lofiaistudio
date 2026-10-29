@@ -94,7 +94,7 @@ interface InboxState {
   /** Sign in to a provider for mail, or for the calendar (`purpose: 'calendar'`). */
   startEmailSignIn: (
     provider: EmailOAuthProviderId,
-    input: { clientId: string; tenant?: EmailOAuthTenant; purpose?: 'calendar' },
+    input: { clientId: string; clientSecret?: string; tenant?: EmailOAuthTenant; purpose?: 'calendar' },
   ) => Promise<EmailOAuthDeviceCodeChallenge>;
   /** Attach a completed calendar sign-in to an account. */
   connectCalendar: (accountId: string, calendarOAuthSessionId: string) => Promise<void>;

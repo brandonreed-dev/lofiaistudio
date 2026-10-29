@@ -7,6 +7,8 @@ import type {
   ActivityEvent,
   Organization,
   OrganizationMember,
+  ApiTokenScope,
+  ApiTokenSummary,
   RoleDefinition,
   SessionSummary,
   User,
@@ -58,6 +60,10 @@ export function UserLightbox({
   onRemove,
   onRevokeSession,
   onRevokeAll,
+  tokens,
+  tokensLoading,
+  onCreateToken,
+  onRevokeToken,
 }: {
   open: boolean;
   row: { user: User; isSelf: boolean; isLastActiveAdmin: boolean; invitationExpired: boolean } | null;
@@ -78,6 +84,10 @@ export function UserLightbox({
   onRemove: () => void;
   onRevokeSession: (sessionId: string) => void;
   onRevokeAll: () => void;
+  tokens: readonly ApiTokenSummary[];
+  tokensLoading: boolean;
+  onCreateToken: (input: { name: string; scopes: ApiTokenScope[] }) => Promise<string | null>;
+  onRevokeToken: (tokenId: string) => void;
 }) {
   const [tab, setTab] = useState<UserLightboxTab>('profile');
 
@@ -166,6 +176,10 @@ export function UserLightbox({
                 busy={busy}
                 onRevoke={onRevokeSession}
                 onRevokeAll={onRevokeAll}
+                tokens={tokens}
+                tokensLoading={tokensLoading}
+                onCreateToken={onCreateToken}
+                onRevokeToken={onRevokeToken}
               />
             )}
             {tab === 'activity' && <UserActivityTab activity={activity} />}

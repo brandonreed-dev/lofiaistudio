@@ -24,6 +24,7 @@ import {
 import { decrypt, encrypt } from '../cloudKeys.js';
 import { createTelegramClient, TelegramApiError, TELEGRAM_ERROR_HINTS, type TelegramApi } from './telegramClient.js';
 import { handleInboundMessage } from './channelInbound.js';
+import type { ChannelTransport, InboundMessage } from './relay.js';
 import { runChannelAgent } from './channelAgentRunner.js';
 
 /** Fields the API may write; everything else is server-owned. */
@@ -35,6 +36,10 @@ export interface ChannelInput {
   enabled?: boolean;
   /** Plaintext token, or the mask echoed back from a previous read. */
   botToken?: string;
+  /** Slack's app-level token (`xapp-…`), same rules as `botToken`. */
+  appToken?: string;
+  /** Matrix's homeserver URL. Stored in the clear: it is an address, not a secret. */
+  homeserverUrl?: string;
   chatId?: string;
   chatTitle?: string;
 }
@@ -42,17 +47,33 @@ export interface ChannelInput {
 export interface ChannelServiceConfig {
   /** Overridable so tests never touch the network. */
   createApi?: (token: string) => TelegramApi;
+  /**
+   * How an approved draft is sent. Wired to the channel's relay in `index.ts`, so a Slack draft
+   * goes out over Slack; the Telegram default keeps this service usable on its own.
+   */
+  sendReply?: (channel: Channel, chatId: string, text: string) => Promise<{ messageId?: string | number }>;
   /** Model used when the channel's agent names none. */
   defaultModel?: string;
 }
 
 /**
- * Mask a bot token down to its public half. The part before the colon is the bot
- * id (visible to anyone who can see the bot); the secret half is never returned.
+ * Mask a credential down to what is safe to show.
+ *
+ * Telegram's token is `<bot id>:<secret>`, and the id half is public — it is in every t.me link —
+ * so keeping it makes a row identifiable. Every other platform's token is one opaque string
+ * (`xoxb-…`, an `MTIz…` Discord token, a Matrix `syt_…`), so only a short prefix is kept.
+ *
+ * The old version appended `:•••` unconditionally, which for a token with **no colon** returned the
+ * whole secret followed by a mask — a Slack token would have been handed straight back to the
+ * browser.
  */
 export function maskBotToken(token: string): string {
-  const [id] = token.split(':');
-  return id ? `${id}:•••` : '•••';
+  // Masking a mask is a no-op, so echoing one back cannot double up on the bullets.
+  if (token.includes('•••')) return token;
+  const [head, ...rest] = token.split(':');
+  if (!head) return '•••';
+  if (rest.length > 0) return `${head}:•••`;
+  return `${head.slice(0, 5)}•••`;
 }
 
 /** True when a value came back to us as a mask rather than a real token. */
@@ -64,11 +85,13 @@ export function isMaskedToken(value: string): boolean {
 export class ChannelService {
   private registry: AdapterRegistry | null = null;
   private createApi: (token: string) => TelegramApi = (token) => createTelegramClient({ token });
+  private sendReply?: (channel: Channel, chatId: string, text: string) => Promise<{ messageId?: string | number }>;
   private defaultModel?: string;
 
   configure(registry: AdapterRegistry, config: ChannelServiceConfig = {}): void {
     this.registry = registry;
     if (config.createApi) this.createApi = config.createApi;
+    if (config.sendReply) this.sendReply = config.sendReply;
     if (config.defaultModel !== undefined) this.defaultModel = config.defaultModel;
   }
 
@@ -82,23 +105,47 @@ export class ChannelService {
     return channelRepository.list().find((channel) => channel.id === channelId) ?? null;
   }
 
+  /**
+   * The Telegram client this service was configured with.
+   *
+   * Public so the relay can be handed the same factory: one `configure({ createApi })` then points
+   * both the service's own calls and the module-level relay at the same transport, which is what
+   * lets a test script Telegram once instead of twice.
+   */
+  apiFor(token: string): TelegramApi {
+    return this.createApi(token);
+  }
+
   /** The stored ciphertext, decrypted back to the bot token (`''` when none). */
   resolveToken(channel: Channel): string {
     return channel.botToken ? decrypt(channel.botToken) : '';
   }
 
+  /** Slack's app-level token, decrypted (`''` when none). */
+  resolveAppToken(channel: Channel): string {
+    return channel.appToken ? decrypt(channel.appToken) : '';
+  }
+
   /** A channel with its secret half replaced by a mask, safe to send to a client. */
   redacted(channel: Channel): Channel {
     const token = this.resolveToken(channel);
+    const app = this.resolveAppToken(channel);
     // Drop the ciphertext entirely; a client never needs it.
-    const { botToken: _secret, ...rest } = channel;
-    return { ...rest, ...defined('botToken', token ? maskBotToken(token) : undefined) };
+    const { botToken: _secret, appToken: _appSecret, ...rest } = channel;
+    return {
+      ...rest,
+      ...defined('botToken', token ? maskBotToken(token) : undefined),
+      // `xapp-…` has no id half, so only the prefix is shown.
+      ...defined('appToken', app ? `${app.slice(0, 5)}•••` : undefined),
+    };
   }
 
   create(input: ChannelInput): Channel {
     const now = new Date().toISOString();
     const candidate = input.botToken?.trim() ?? '';
     const token = candidate && !isMaskedToken(candidate) ? candidate : '';
+    const appCandidate = input.appToken?.trim() ?? '';
+    const appToken = appCandidate && !isMaskedToken(appCandidate) ? appCandidate : '';
     const channel: Channel = {
       id: uuidv4(),
       platform: input.platform ?? 'telegram',
@@ -108,6 +155,8 @@ export class ChannelService {
       behavior: input.behavior ?? 'approval',
       enabled: input.enabled ?? false,
       ...defined('botToken', token ? encrypt(token) : undefined),
+      ...defined('appToken', appToken ? encrypt(appToken) : undefined),
+      ...defined('homeserverUrl', input.homeserverUrl?.trim() || undefined),
       ...defined('chatId', input.chatId),
       ...defined('chatTitle', input.chatTitle),
       createdAt: now,
@@ -130,6 +179,11 @@ export class ChannelService {
       const candidate = input.botToken.trim();
       if (!isMaskedToken(candidate)) patch.botToken = candidate ? encrypt(candidate) : '';
     }
+    if (input.appToken !== undefined) {
+      const candidate = input.appToken.trim();
+      if (!isMaskedToken(candidate)) patch.appToken = candidate ? encrypt(candidate) : '';
+    }
+    if (input.homeserverUrl !== undefined) patch.homeserverUrl = input.homeserverUrl.trim();
     return channelRepository.update(channelId, patch) ?? null;
   }
 
@@ -288,11 +342,7 @@ export class ChannelService {
   // ── Incoming, sending, approvals ──
 
   /** Record an inbound message and act on it per the channel's behaviour. */
-  async handleInbound(
-    channel: Channel,
-    message: Parameters<typeof handleInboundMessage>[2],
-    api: TelegramApi,
-  ): Promise<void> {
+  async handleInbound(channel: Channel, message: InboundMessage, transport: ChannelTransport): Promise<void> {
     await handleInboundMessage(
       {
         listMessages: (channelId) => this.messages(channelId),
@@ -319,7 +369,7 @@ export class ChannelService {
       },
       channel,
       message,
-      api,
+      transport,
     );
   }
 
@@ -328,10 +378,7 @@ export class ChannelService {
     if (!channel.chatId) {
       throw new Error('No chat discovered yet. Message the bot in Telegram, then run Discover.');
     }
-    const token = this.resolveToken(channel);
-    if (!token) throw new Error('No bot token saved for this channel.');
-
-    const sent = await this.createApi(token).sendMessage(channel.chatId, text);
+    const sent = await this.sendVia(channel, channel.chatId, text);
     this.appendMessage({
       channelId: channel.id,
       role: 'assistant',
@@ -340,6 +387,20 @@ export class ChannelService {
       ...defined('platformMessageId', sent.messageId ? String(sent.messageId) : undefined),
     });
     this.patch(channel.id, { lastMessageAt: new Date().toISOString() });
+  }
+
+  /**
+   * Send text through the channel's own transport.
+   *
+   * `index.ts` wires this to the platform's relay, so a Slack draft leaves over Slack and a Matrix
+   * one over Matrix. Without that wiring (a bare service in a test) it falls back to the Telegram
+   * API, which is what this service was written for.
+   */
+  private async sendVia(channel: Channel, chatId: string, text: string): Promise<{ messageId?: string | number }> {
+    if (this.sendReply) return this.sendReply(channel, chatId, text);
+    const token = this.resolveToken(channel);
+    if (!token) throw new Error('No bot token saved for this channel.');
+    return this.createApi(token).sendMessage(chatId, text);
   }
 
   /** Approve a held draft, optionally with edited wording. */
@@ -353,7 +414,7 @@ export class ChannelService {
     const token = this.resolveToken(channel);
     if (!token) throw new Error('No bot token saved for this channel.');
 
-    const sent = await this.createApi(token).sendMessage(approval.chatId, text);
+    const sent = await this.sendVia(channel, approval.chatId, text);
     this.appendMessage({
       channelId: channel.id,
       role: 'assistant',

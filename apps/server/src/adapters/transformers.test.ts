@@ -87,13 +87,7 @@ describe('TransformersAudioAdapter', () => {
    * row selection is observable: row 0 is 0.1, row 1 is 0.9).
    */
   const makeModelDir = (name: string, config: string, { weights = true, voices = [] } = {}): string => {
-    const dir = join(modelsDir, name);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'config.json'), config);
-    if (weights) {
-      mkdirSync(join(dir, 'onnx'), { recursive: true });
-      writeFileSync(join(dir, 'onnx', 'model.onnx'), 'onnx');
-    }
+    const dir = makeModelDirIn(modelsDir, name, config, { weights });
     for (const voice of voices) {
       const voicesDir = join(dir, 'voices');
       mkdirSync(voicesDir, { recursive: true });
@@ -101,6 +95,22 @@ describe('TransformersAudioAdapter', () => {
       pack.fill(0.1, 0, 256);
       pack.fill(0.9, 256);
       writeFileSync(join(voicesDir, `${voice}.bin`), Buffer.from(pack.buffer));
+    }
+    return dir;
+  };
+
+  /**
+   * A downloaded repo directory under an arbitrary models folder (audio or embeddings).
+   * `weights: false` writes the config without the `onnx/` payload, which is what a repo
+   * that ships no ONNX assets leaves behind.
+   */
+  const makeModelDirIn = (baseDir: string, name: string, config: string, { weights = true } = {}): string => {
+    const dir = join(baseDir, name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'config.json'), config);
+    if (weights) {
+      mkdirSync(join(dir, 'onnx'), { recursive: true });
+      writeFileSync(join(dir, 'onnx', 'model.onnx'), 'onnx');
     }
     return dir;
   };
@@ -149,6 +159,127 @@ describe('TransformersAudioAdapter', () => {
     const models = await new TransformersAudioAdapter(modelsDir).getModels();
 
     expect(models.map((model) => `${model.id}:${model.type}`)).toEqual(['Kokoro-82M-ONNX:tts']);
+  });
+
+  it('lists an installed embedding encoder from models/embeddings as a text model', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(
+      embeddingsDir,
+      'all-MiniLM-L6-v2',
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+
+    const models = await new TransformersAudioAdapter(modelsDir, embeddingsDir).getModels();
+
+    const encoder = models.find((model) => model.id === 'all-MiniLM-L6-v2');
+    // Text, not audio: `embeddingModels` in the vector indexer filters on modality, so this
+    // is what makes an installed encoder appear in the vector picker.
+    expect(encoder?.modality).toBe('text');
+    expect(encoder?.type).toBe('embed');
+    expect(encoder?.runtime).toBe('transformers');
+    expect(encoder?.metadata).toMatchObject({ task: 'feature-extraction' });
+  });
+
+  it('keeps a speech model out of the embedding list, and vice versa', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    // A Whisper repo in the embeddings folder is not a text encoder …
+    makeModelDirIn(embeddingsDir, 'whisper-tiny', WHISPER_CONFIG);
+    // … and a BERT encoder in the audio folder is not an audio model.
+    makeModelDir('MiniLM-speech', JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }));
+
+    const models = await new TransformersAudioAdapter(modelsDir, embeddingsDir).getModels();
+
+    expect(models).toEqual([]);
+  });
+
+  it('embeds through a feature-extraction pipeline built from the embeddings directory', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(
+      embeddingsDir,
+      'all-MiniLM-L6-v2',
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+    state.pipelineImpl = async (input) => {
+      const texts = input as string[];
+      return { tolist: () => texts.map((text) => [text.length, 1, 0]) };
+    };
+
+    const vectors = await new TransformersAudioAdapter(modelsDir, embeddingsDir).embedTexts('all-MiniLM-L6-v2', [
+      'hi',
+      'three',
+    ]);
+
+    expect(vectors).toEqual([
+      [2, 1, 0],
+      [5, 1, 0],
+    ]);
+    expect(state.pipelineCalls[0]?.task).toBe('feature-extraction');
+    // Built from `models/embeddings/...`, not from the audio directory.
+    expect(state.pipelineCalls[0]?.model).toBe(join(embeddingsDir, 'all-MiniLM-L6-v2'));
+  });
+
+  it('asks for mean pooling and normalised vectors, which is what similarity needs', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(embeddingsDir, 'bge-small-en', JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }));
+    let options: Record<string, unknown> | undefined;
+    state.pipelineImpl = async (_input, opts) => {
+      options = opts;
+      return { tolist: () => [[1, 0]] };
+    };
+
+    await new TransformersAudioAdapter(modelsDir, embeddingsDir).embedTexts('bge-small-en', ['x']);
+
+    expect(options).toMatchObject({ pooling: 'mean', normalize: true });
+  });
+
+  it('returns nothing for no input without loading a model', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(
+      embeddingsDir,
+      'all-MiniLM-L6-v2',
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+
+    expect(await new TransformersAudioAdapter(modelsDir, embeddingsDir).embedTexts('all-MiniLM-L6-v2', [])).toEqual([]);
+    expect(state.pipelineCalls).toHaveLength(0);
+  });
+
+  it('refuses a vector count that does not match the input count', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(
+      embeddingsDir,
+      'all-MiniLM-L6-v2',
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+    state.pipelineImpl = async () => ({ tolist: () => [[1, 0]] });
+
+    // Two inputs, one vector: indexing that would pair a document with a stranger's embedding.
+    await expect(
+      new TransformersAudioAdapter(modelsDir, embeddingsDir).embedTexts('all-MiniLM-L6-v2', ['a', 'b']),
+    ).rejects.toThrow(/1 vector\(s\) for 2 input\(s\)/);
+  });
+
+  it('names the embeddings directory when the model is not there', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+
+    await expect(
+      new TransformersAudioAdapter(modelsDir, embeddingsDir).embedTexts('missing-encoder', ['x']),
+    ).rejects.toThrow(/Embedding model files not found for 'missing-encoder'/);
+  });
+
+  it('warms the embedding pipeline on load, like the audio path does', async () => {
+    const embeddingsDir = join(modelsDir, 'embeddings');
+    makeModelDirIn(
+      embeddingsDir,
+      'all-MiniLM-L6-v2',
+      JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+    );
+    state.pipelineImpl = async () => ({ tolist: () => [[1, 0]] });
+
+    const adapter = new TransformersAudioAdapter(modelsDir, embeddingsDir);
+    expect(await adapter.loadModel('all-MiniLM-L6-v2')).toBe(true);
+
+    expect(state.pipelineCalls[0]?.task).toBe('feature-extraction');
   });
 
   it('skips a config-only download, which has no ONNX weights to run', async () => {
@@ -445,5 +576,29 @@ describe('TransformersAudioAdapter', () => {
     expect(TransformersAudioAdapter.repoModelDir(join(modelsDir, 'audio'), 'onnx-community/whisper-base')).toBe(
       join(modelsDir, 'audio', 'whisper-base'),
     );
+  });
+});
+
+describe('TransformersAudioAdapter — lifecycle and capability', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'lofiai-transformers-life-'));
+  });
+
+  it('declares the audio modality it serves', () => {
+    expect(new TransformersAudioAdapter(dir).getSupportedModalities()).toEqual(['audio']);
+  });
+
+  it('disconnects cleanly, dropping its cached pipelines and models', async () => {
+    const adapter = new TransformersAudioAdapter(dir);
+    await adapter.connect();
+    expect((await adapter.getStatus()).connected).toBe(true);
+
+    await adapter.disconnect();
+
+    expect((await adapter.getStatus()).connected).toBe(false);
+    // A second disconnect is a no-op rather than a throw.
+    await expect(adapter.disconnect()).resolves.toBeUndefined();
   });
 });

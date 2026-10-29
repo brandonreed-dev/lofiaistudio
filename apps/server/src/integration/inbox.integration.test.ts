@@ -832,7 +832,7 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
    * `authMethod: 'oauth2'` with no OAuth provider and no token to refresh from.
    * The server now repairs that instead of storing a broken account.
    */
-  it('never stores an oauth2 account for a provider with no OAuth path', async () => {
+  it('repairs a Gmail oauth2 account instead of storing a foreign provider', async () => {
     const created = await apiRequest(app)
       .post('/api/inbox/accounts')
       .send({
@@ -851,14 +851,17 @@ describe('Inbox OAuth2 device-code sign-in (Modern Auth)', () => {
       })
       .expect(201);
 
+    // Gmail has its own device flow now, so the account stays oauth2 and the provider id is
+    // corrected to Google's: a Microsoft token could never be refreshed against a Gmail mailbox.
     const saved = created.body.data;
-    expect(saved.authMethod).toBe('password');
-    expect(saved.oauthProvider).toBeUndefined();
-    expect(saved.oauthClientId).toBeUndefined();
+    expect(saved.authMethod).toBe('oauth2');
+    expect(saved.oauthProvider).toBe('google');
+    // No token was in flight, so none is invented.
     expect(saved.oauthAccessToken).toBeUndefined();
-    // The password path is untouched by the repair.
-    expect(saved.imapPassword).toBe('app-password');
-    expect(saved.smtpPassword).toBe('app-password');
+    // An oauth2 account does not keep a password: the token is the credential, and a stored
+    // password beside it would be a secret nobody uses.
+    expect(saved.imapPassword).toBeUndefined();
+    expect(saved.smtpPassword).toBeUndefined();
 
     await apiRequest(app).delete(`/api/inbox/accounts/${saved.id}`).expect(200);
   });
