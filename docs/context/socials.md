@@ -27,6 +27,8 @@ actually act on.
 | The feed (list + card + its note) | `.../socials/parts/feed/{FeedTab,InboundCard}.tsx` |
 | The feed's derivations (age, order, unread, search, reply draft) | `.../socials/socialFeedHelpers.ts` |
 | The feed's two writes (sync, mark read) | `.../socials/hooks/useSocialFeed.ts` |
+| The Analytics tab (window, three cards, the limits) | `.../socials/parts/analytics/{AnalyticsTab,FollowerGrowthCard,TopPostsCard,InboundHeatmapCard}.tsx` |
+| The Analytics derivations (KPIs, the growth path, the grid, the CSV) | `.../socials/socialAnalyticsHelpers.ts` |
 | View state (search, platform filter, the two overlays) | `apps/web/src/stores/socialsStore.ts` |
 | Reads + the write calls | `apps/web/src/lib/queries/social.ts` |
 | The platform catalogue (shared by server and web) | `packages/shared/src/socialPlatforms.ts` |
@@ -247,6 +249,56 @@ nothing when nothing is old enough.
 plainly that it is *not* a threaded reply. The platform's own page is where the thread is, so the
 other action is *Open on Bluesky* / *Open on Reddit*.
 
+## Analytics
+
+The **Analytics** tab answers three questions and refuses four. `GET /api/social/analytics?window=30|90|180`
+returns one payload (`SocialAnalytics`), built by a **pure** function (`socialAnalyticsService.ts`) from the
+rows the app recorded — snapshots, posts, inbound items — so every figure is a count of something real.
+
+**What it shows.**
+
+| Card | Source | The rule it keeps |
+| --- | --- | --- |
+| Audience growth | `socialMetrics` snapshots | A recorded point is a dot; nothing is interpolated between them, so a week without a sync is a **gap**, and a one-point series says "a change needs two" instead of drawing a flat line |
+| Net change | first vs last snapshot, per account | `change` is absent below two points, and `netChange` sums only the accounts that have one — `accountsWithHistory` is the figure's coverage |
+| Top posts | `SocialPublishOutcome.engagement` | Summed per post across the targets that **reported**, with `reportingAccounts` on each row |
+| When things arrive | inbound `receivedAt` | A local weekday × hour grid, because a UTC instant is not a weekday |
+
+**What it refuses, in the payload's own words** (`limits`, printed verbatim on the tab):
+
+- **Impressions, link clicks, conversions, sentiment** — the two reachable APIs expose none of them. The
+  mock promises all four with a 1.84M figure and a "▲ 14.8%"; a panel that quietly dropped them would
+  read as a panel that forgot, so the tab states the absence instead.
+- **An engagement *rate*** — `likes / followers` is not a rate, it is a division of two unrelated
+  measurements. The figure is a count, captioned "raw counts".
+
+Three windows, not a free range: every point is a snapshot, and a seven-day window would normally hold
+one. `?window=7` falls back to 30 and the payload says which window it answered for, so a stale bookmark
+is not an error.
+
+**Export.** *Export CSV* serialises **the rows the table is showing** (`topPostsCsv`), the rule the
+Activity export set: a file that contains rows the screen hides was a real bug there.
+
+## In the Integrations directory
+
+Socials is the **seventh source** in `apps/web/src/components/panels/integrations` (see
+`docs/context/integrations.md`): a `social:<accountId>` row per account, with the platform and handle as
+its subtitle.
+
+Two live controls, one deliberate omission:
+
+- **Sync now** is the same `POST /api/social/accounts/:id/sync` this panel's button calls. A failed pass
+  answers **502** with the platform's reason, so the row shows it rather than a green tick.
+- **The switch** writes `enabled` — the flag `dueAccounts` reads, so pausing from the directory really
+  does stop the fifteen-minute pull.
+- **No editor and no remove.** Which fields a social account has depends on the platform, and this panel
+  already owns that form; a second generic one would be worse at every platform. Disconnecting asks a
+  question ("this deletes the credential") that the directory cannot ask, so it stays here.
+
+A refused credential reads `Needs sign-in` (the same red state this panel's card shows), a paused account
+reads `Paused`, and one that has never been called reads `Not checked` — the directory's four states, not
+four new ones.
+
 ## Navigation and the badge
 
 Socials sits in **Tools**, directly under Inbox and above Calendar: it is the audience half of
@@ -295,6 +347,7 @@ does — see *Tests*.
 | `POST /api/social/accounts/:id/sync` | pull one account; **502** with its result when the pass failed |
 | `GET /api/social/inbox` | the feed, newest first |
 | `PUT /api/social/inbox/:id` | mark one item read / unread (`read` must be a boolean) |
+| `GET /api/social/analytics?window=30\|90\|180` | the Analytics tab's one read |
 
 `POST /accounts/test` answers **200** with `{ success: false, error, hint }` for a platform
 refusal: it is a report about a draft, not a failed request, and a 400 would make the client treat
@@ -322,8 +375,8 @@ it did.
   parent's id **and** hash, which only one of the two platforms gives us.
 - **Push notifications for the feed.** A sync runs on a fifteen-minute timer. Bluesky has a firehose
   and Reddit has none; polling is the honest mechanism for a loopback-only build.
-- **Impressions, conversions, sentiment.** The APIs this build can reach do not expose them, so no
-  figure claims them.
+- **Impressions, clicks, conversions, sentiment, and an engagement rate.** The APIs this build can reach
+  expose none of them, so no figure claims them — the Analytics tab prints the reasons instead.
 - **A theme button.** The shell owns theming (`Layout`), so the mock's 🌓 is not duplicated.
 - **Persisting the search or the tab.** The tab is URL state (`?tab=queue`, so `/posts` can deep-link
   into it) and a stale search that hides everything is a worse greeting than the full list.
@@ -339,6 +392,7 @@ it did.
 | The publisher: one outcome per target, `partial`, the claim lock, a paused or removed account, `needs_reauth` on a refused credential, the due-rule | `apps/server/src/services/social/socialPublishService.test.ts` |
 | The sync: dedupe per account, the due-rule, an audience snapshot only where the platform reports one, a refused credential marking the account, engagement re-read by the id publishing kept | `apps/server/src/services/social/socialSyncService.test.ts` |
 | Retention: the boundary row survives, an unreadable clock survives, nothing written when nothing is old enough, and the two windows really differ | `apps/server/src/services/social/socialRetention.test.ts` |
+| Analytics: a gap stays a gap, one point is not a trend, counts are never rates, the publishing series is sparse, the limits travel with the numbers | `apps/server/src/services/social/socialAnalyticsService.test.ts` |
 | The queue tick: what is due, one failure not stopping the rest, the interval, teardown | `apps/server/src/scheduler/socialScheduler.test.ts` |
 | The routes: masking, the catalogue, the refusals, `enabled` must be a boolean, the draft/schedule split, the 409s, the feed's order and read flag, **no secret anywhere in the activity log** | `apps/server/src/routes/api/social.test.ts` |
 | Rows, filters, KPIs and their coverage captions | `apps/web/src/components/panels/socials/socialsHelpers.test.ts` |
@@ -346,7 +400,8 @@ it did.
 | The composer: draft ↔ payload, save vs publish strictness, the per-platform limit, the destination check | `apps/web/src/components/panels/socials/socialComposerHelpers.test.ts` |
 | The connect dialog's rules: required fields, the secret rule | `apps/web/src/components/panels/socials/socialAccountEditorHelpers.test.ts` |
 | The feed's derivations: the age (including an unreadable clock and a clock running fast), newest first, the unread count, the search, the reply draft | `apps/web/src/components/panels/socials/socialFeedHelpers.test.ts` |
-| Panel over MSW: cards, figures, filtering, the switch's body, all three tabs, the deep link, the publish call, the feed's order and read call, the reply prefill, three axe scans | `apps/web/src/components/panels/socials/SocialsPanel.test.tsx` |
+| The analytics derivations: signed counts and their coverage captions, a single point refusing to be a line, a flat series not dividing by zero, the grid, the CSV and its download | `apps/web/src/components/panels/socials/socialAnalyticsHelpers.test.ts` |
+| Panel over MSW: cards, figures, filtering, the switch's body, all four tabs, the deep link, the publish call, the feed's order and read call, the reply prefill, the analytics window switch, four axe scans | `apps/web/src/components/panels/socials/SocialsPanel.test.tsx` |
 | Placement and the badge mapping | `apps/web/src/components/layout/{navigation,navBadges}.test.ts` |
 | The badge rendered in the shell | `apps/web/src/components/layout/Layout.test.tsx` |
 
@@ -359,6 +414,9 @@ npm test -w @lofiaistudio/web -- src/components/panels/socials src/components/la
 The panel suite runs axe against `document.body` with the lightbox open as well as closed: the
 dialog portals, and a container-scoped scan reports clean without seeing it. That second scan is
 not ceremony — it found the platform `<select>` rendering with no accessible name, because the raw
-element never picked up its `Field` label.
+element never picked up its `Field` label. The analytics scan earned its keep the same way, twice:
+the heatmap's hour headers were empty `<th>`s (`empty-table-header`), and its card titles were `<h3>`
+under a page `<h1>` (`heading-order`). Both are invisible in a browser and neither is an
+`eslint-plugin-jsx-a11y` rule.
 
 

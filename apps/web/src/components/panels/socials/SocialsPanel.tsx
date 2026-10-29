@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useRef } from 'react';
+import type { SocialAnalyticsWindow } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
 import { queryClient } from '@/lib/queryClient';
-import { socialKeys } from '@/lib/queries/social';
+import { socialKeys, useSocialAnalytics } from '@/lib/queries/social';
 import { useSocialsStore } from '@/stores/socialsStore';
 import { filterAccounts, platformFilterOptions, socialsKpis } from './socialsHelpers';
 import { filterPostRows, publishRefusal } from './socialsPanelHelpers';
 import { filterInboundRows, replyDraft, unreadInbound } from './socialFeedHelpers';
+import { analyticsKpis } from './socialAnalyticsHelpers';
 import { SOCIALS_ABSENCE_NOTE } from './socialsCatalog';
 import { useSocialDirectory } from './hooks/useSocialDirectory';
 import { useSocialActions } from './hooks/useSocialActions';
@@ -20,6 +22,7 @@ import { AccountsGrid } from './parts/accounts/AccountsGrid';
 import { PostQueue } from './parts/queue/PostQueue';
 import { FeedTab } from './parts/feed/FeedTab';
 import { FeedSyncButton } from './parts/feed/InboundCard';
+import { AnalyticsTab } from './parts/analytics/AnalyticsTab';
 import { SocialAccountLightbox } from './parts/lightbox/SocialAccountLightbox';
 import { SocialComposerLightbox } from './parts/lightbox/SocialComposerLightbox';
 import type { InboundRow, PostRow } from './types';
@@ -29,13 +32,18 @@ import type { SocialAccount } from '@lofiaistudio/shared';
  * The Socials panel root.
  *
  * Deliberately thin (`docs/context/panel-refactor-pattern.md`): the reads are merged once in
- * `useSocialDirectory`, the writes live in two surfaces (`useSocialActions` for accounts,
- * `useSocialComposer` for posts), the pure derivations are functions with tests, and the parts
- * subscribe to what they need. What stays here is the wiring — the tab from the URL, the filter state
- * the store holds, the two confirmations, and the two overlays' open flags.
+ * `useSocialDirectory`, the writes live in three surfaces (`useSocialActions` for accounts,
+ * `useSocialComposer` for posts, `useSocialFeed` for the feed's two), the pure derivations are
+ * functions with tests, and the parts subscribe to what they need. What stays here is the wiring — the
+ * tab from the URL, the filter state the store holds, the two confirmations, and the two overlays'
+ * open flags.
  *
  * **The tab is the URL.** `/posts` deep-links into the queue, so `?tab=queue` has to be a real link
  * rather than store state (the Users console's contract).
+ *
+ * **The Analytics window is not.** It is a lens on one tab — 30, 90 or 180 days — so it lives in the
+ * store: a URL would make "90 days of figures" a destination, which it is not. The payload is only
+ * read while that tab is open (`useSocialAnalytics(…, enabled)`).
  *
  * **No store for the accounts or posts themselves.** They are server state (react-query), and a write
  * invalidates them, so a grid cannot show a row the server has already dropped.
@@ -56,6 +64,8 @@ export function SocialsPanel() {
   const setPlatform = useSocialsStore((state) => state.setPlatform);
   const openEditor = useSocialsStore((state) => state.openEditor);
   const closeEditor = useSocialsStore((state) => state.closeEditor);
+  const analyticsWindow = useSocialsStore((state) => state.analyticsWindow);
+  const setAnalyticsWindow = useSocialsStore((state) => state.setAnalyticsWindow);
   const openComposer = useSocialsStore((state) => state.openComposer);
   const openReply = useSocialsStore((state) => state.openReply);
   const closeComposer = useSocialsStore((state) => state.closeComposer);
@@ -68,6 +78,11 @@ export function SocialsPanel() {
   const queue = useMemo(() => filterPostRows(directory.postRows, search), [directory.postRows, search]);
   const feed = useMemo(() => filterInboundRows(directory.inboundRows, search), [directory.inboundRows, search]);
   const unread = useMemo(() => unreadInbound(directory.inbound), [directory.inbound]);
+  const analytics = useSocialAnalytics(analyticsWindow, tab === 'analytics');
+  const analyticsFigures = useMemo(
+    () => (analytics.data ? analyticsKpis(analytics.data) : undefined),
+    [analytics.data],
+  );
 
   /** Both filters clear together, so "Clear filters" cannot leave a hidden one behind. */
   const clearFilters = useCallback(() => {
@@ -133,7 +148,7 @@ export function SocialsPanel() {
     <div className="mx-auto flex h-full flex-col px-7 pb-12 pt-6">
       <SocialsHeader onConnect={() => openEditor()} onCompose={() => openComposer()} busy={actions.busy} tab={tab} />
 
-      <SocialsKpiRow kpis={kpis} />
+      <SocialsKpiRow kpis={tab === 'analytics' && analyticsFigures ? analyticsFigures : kpis} />
 
       <SocialsTabs
         tab={tab}
@@ -144,28 +159,34 @@ export function SocialsPanel() {
         unreadCount={unread}
       />
 
-      <SocialsFilterBar
-        inputRef={searchRef}
-        search={search}
-        onSearch={setSearch}
-        {...(tab === 'accounts'
-          ? { platform, onPlatform: (value: 'all' | string) => setPlatform(value as typeof platform) }
-          : {})}
-        options={
-          tab === 'accounts'
-            ? options
-            : tab === 'queue'
-              ? [{ value: 'all', label: 'All posts', count: directory.posts.length }]
-              : [{ value: 'all', label: 'All items', count: directory.inbound.length }]
-        }
-        total={
-          tab === 'accounts'
-            ? directory.rows.length
-            : tab === 'queue'
-              ? directory.posts.length
-              : directory.inbound.length
-        }
-      />
+      {/*
+        No filter bar on Analytics: a search box that filters nothing is a lie about what the tab does,
+        and each of its three cards has its own scope sentence.
+      */}
+      {tab !== 'analytics' && (
+        <SocialsFilterBar
+          inputRef={searchRef}
+          search={search}
+          onSearch={setSearch}
+          {...(tab === 'accounts'
+            ? { platform, onPlatform: (value: 'all' | string) => setPlatform(value as typeof platform) }
+            : {})}
+          options={
+            tab === 'accounts'
+              ? options
+              : tab === 'queue'
+                ? [{ value: 'all', label: 'All posts', count: directory.posts.length }]
+                : [{ value: 'all', label: 'All items', count: directory.inbound.length }]
+          }
+          total={
+            tab === 'accounts'
+              ? directory.rows.length
+              : tab === 'queue'
+                ? directory.posts.length
+                : directory.inbound.length
+          }
+        />
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {directory.isLoading ? (
@@ -197,7 +218,7 @@ export function SocialsPanel() {
             onDelete={(row) => void handleDeletePost(row)}
             onCompose={() => openComposer()}
           />
-        ) : (
+        ) : tab === 'feed' ? (
           <>
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-[12px] text-[var(--text-3)]">
@@ -221,9 +242,18 @@ export function SocialsPanel() {
               onConnect={() => openEditor()}
             />
           </>
+        ) : (
+          <AnalyticsTab
+            analytics={analytics.data}
+            windowDays={analyticsWindow}
+            isLoading={analytics.isLoading}
+            {...(analytics.error instanceof Error ? { error: analytics.error.message } : {})}
+            onWindow={(window: SocialAnalyticsWindow) => setAnalyticsWindow(window)}
+            onRetry={() => void queryClient.invalidateQueries({ queryKey: socialKeys.analytics })}
+          />
         )}
 
-        {tab !== 'feed' && (
+        {(tab === 'accounts' || tab === 'queue') && (
           <p className="mt-4 text-[11.5px] leading-relaxed text-[var(--text-3)]">{SOCIALS_ABSENCE_NOTE}</p>
         )}
       </div>

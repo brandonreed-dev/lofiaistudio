@@ -1,5 +1,5 @@
-import type { SocialAccount, SocialPost, SocialPlatform } from '@lofiaistudio/shared';
-import { socialPostLimit } from '@lofiaistudio/shared';
+import type { SocialAccount, SocialAnalyticsWindow, SocialPost, SocialPlatform } from '@lofiaistudio/shared';
+import { SOCIAL_ANALYTICS_WINDOWS, socialPostLimit } from '@lofiaistudio/shared';
 import { platformLabel, POST_STATUS_META, STATUS_META } from './socialsCatalog';
 import type { PostRow, SocialsTab } from './types';
 
@@ -10,7 +10,17 @@ import type { PostRow, SocialsTab } from './types';
  * that is what makes the redirect a real destination rather than a bounce.
  */
 
-const TABS: readonly SocialsTab[] = ['accounts', 'queue', 'feed'];
+const TABS: readonly SocialsTab[] = ['accounts', 'queue', 'feed', 'analytics'];
+
+/**
+ * The Analytics window.
+ *
+ * **Not persisted**, and not URL state either: it is a lens on one tab, not a destination. A shared
+ * link into "90 days" would be a link into a view, which is what `?tab=analytics` already is.
+ */
+export function analyticsWindowOptions(): { value: SocialAnalyticsWindow; label: string }[] {
+  return SOCIAL_ANALYTICS_WINDOWS.map((days) => ({ value: days, label: `${days}d` }));
+}
 
 /** A stored or linked tab, falling back to Accounts for anything the union does not know. */
 export function parseSocialsTab(value: string | null): SocialsTab {

@@ -16,7 +16,7 @@ import type {
  * `/posts` deep-links into the queue — the Users panel's `?tab=` contract, and the reason the store
  * holds no tab.
  */
-export type SocialsTab = 'accounts' | 'queue' | 'feed';
+export type SocialsTab = 'accounts' | 'queue' | 'feed' | 'analytics';
 
 /** A colour role a card or a badge is drawn in — mapped to CSS tokens in one place. */
 export type SocialTone = 'accent' | 'green' | 'amber' | 'red' | 'blue' | 'muted';

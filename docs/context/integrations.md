@@ -1,7 +1,7 @@
 # Integrations
 
 How the Integrations panel reports every external connection the Studio holds, why
-it is a *directory over six sources* rather than a list of one collection, and which
+it is a *directory over seven sources* rather than a list of one collection, and which
 parts of the mock it deliberately does not do.
 
 ## Where it lives
@@ -11,9 +11,9 @@ parts of the mock it deliberately does not do.
 | Panel root | `apps/web/src/components/panels/integrations/IntegrationsPanel.tsx` |
 | Panel-local types | `.../integrations/types.ts` |
 | Kind catalogue (labels, colours, the capability table) | `.../integrations/integrationCatalog.ts` |
-| Pure logic (rows from six reads, status, stats, filter, sort) | `.../integrations/integrationHelpers.ts` |
+| Pure logic (rows from seven reads, status, stats, filter, sort) | `.../integrations/integrationHelpers.ts` |
 | Pure logic (draft ↔ record, patch, dirty, problem) | `.../integrations/integrationEditorHelpers.ts` |
-| The six reads | `.../integrations/hooks/useIntegrationSources.ts` |
+| The seven reads | `.../integrations/hooks/useIntegrationSources.ts` |
 | Row actions (validate / reconnect / sync / test / toggle / remove) | `.../integrations/hooks/useIntegrationActions.ts` |
 | The editor's draft | `.../integrations/hooks/useIntegrationDraft.ts` |
 | Keyboard (`/` search, `Esc`) | `.../integrations/hooks/useIntegrationsHotkeys.ts` |
@@ -26,9 +26,10 @@ parts of the mock it deliberately does not do.
 
 The panel used to be `CloudProvidersPanel.tsx`: a cloud-API-key list wearing the
 Integrations name, with no tests and no folder. The redesign is what makes the title
-true — five other sources the app already had were invisible in it.
+true — five other sources the app already had were invisible in it, and social
+accounts joined as the seventh when the Socials panel shipped.
 
-## The six sources
+## The seven sources
 
 | Category | Source | Read | Real state |
 | --- | --- | --- | --- |
@@ -37,6 +38,7 @@ true — five other sources the app already had were invisible in it.
 | Inbox & Email | mailbox accounts | `GET /api/inbox/accounts` | `status`, `lastError`, `lastSyncAt` |
 | Calendars | the two built-ins + one per account | `GET /api/calendarEvents/sources` | `CalendarSyncState.connected`, `needsCalendarAuth` |
 | Chat & Relays | channels | `GET /api/channels` | `Channel.enabled`, `relay.phase`, `lastError` |
+| Social Accounts | social accounts | `GET /api/social/accounts` | `SocialAccount.status`, `enabled`, `lastError` |
 | Third-party Integrations | the `integrations` collection | `GET /api/integrations` | `status`, `category`, `environment` |
 
 Each read is the query its own panel already uses, so opening Integrations adds no
@@ -57,6 +59,7 @@ directory: you can see what is available before adding a key.
 | account | `status: 'connected'` | `needs_auth`, with the server's `lastError` | — | `disconnected` |
 | calendar | built-in, or the account's sync state says so | `needsCalendarAuth` | no calendar path yet | — |
 | channel | relay `polling` / `connecting` | `retrying` / `stopped`, with `lastError` | — | `enabled: false` |
+| social | `status: 'connected'` | `needs_reauth` / `error`, with the platform's `lastError` | `status: 'unchecked'` | `enabled: false` |
 | third-party | `status: 'connected'` | `needs_config` | — | `disconnected` |
 
 `unconfigured` is deliberately **not** `disabled`: a provider with no key has never
@@ -80,11 +83,22 @@ Models panel's load semantics. A control that cannot act is not rendered, so a
 | account | Sync now — `POST /api/inbox/accounts/:id/sync` | the editor (IMAP/SMTP form) | none | none |
 | calendar | Sync now — `POST /api/calendarEvents/sync/:accountId` (account calendars only) | read-only inspector | none | none |
 | channel | Test — `POST /api/channels/:id/test` (+ Discover) | the editor | **yes** — `Channel.enabled` | `DELETE /api/channels/:id` |
+| social | Sync now — `POST /api/social/accounts/:id/sync` | read-only inspector | **yes** — `SocialAccount.enabled` | none |
 | third-party | — (nothing to ping, and no importer) | the editor | **yes** — `status` | `DELETE /api/integrations/:id` |
 
-Three kinds have a stored on/off flag and therefore a switch; three do not. Removal is
-offered only where this panel owns the row's lifecycle — mail accounts and calendars
-are removed where they were created.
+Four kinds have a stored on/off flag and therefore a switch; three do not. Removal is
+offered only where this panel owns the row's lifecycle — mail accounts, calendars and
+social accounts are removed where they were created.
+
+**Social is an inspector with two live controls, and that is deliberate.** Its sync is
+the same `POST /api/social/accounts/:id/sync` the Socials panel's *Sync now* calls
+(a failed pass answers **502** with the platform's reason, so the row shows it), and its
+switch writes `enabled`, the flag `dueAccounts` reads. But its *form* stays in the
+Socials panel: which fields a social account has depends on the platform (a handle and
+an app password for Bluesky, an app id, secret and refresh token for Reddit), so a
+generic credentials tab here would be a second, worse editor. The subtitle is the
+identity — `Bluesky · @lofi.bsky.social` — and not the follower count, which belongs to
+the panel that captions its coverage.
 
 The cloud switch is real, not a label: `createCloudAdapters` reads the stored flag and
 leaves a disabled provider out of the registry entirely, so its key is kept but never
@@ -123,8 +137,8 @@ kind to it exactly as it delegates `'agent'` to `AgentLightbox`, so the Tasks bo
 buttons all land on the same surface.
 
 `drawerEntityId` is an **integration row id** — `'cloud:openai'`, `'channel:abc'`,
-`'calendar:acct-1'` — rather than a collection id, because these rows are derived from
-six sources. A `null` id opens the source picker.
+`'calendar:acct-1'`, `'social:soc-1'` — rather than a collection id, because these rows are derived from
+seven sources. A `null` id opens the source picker.
 
 ### Which tabs a kind really has
 
@@ -225,10 +239,10 @@ No new routes. The panel is a reader and a caller of what already exists:
 
 | Area | File |
 | --- | --- |
-| Rows from the six reads, status derivation per kind, the capability table, stats, attention caption, filter, sort | `.../integrations/integrationHelpers.test.ts` |
+| Rows from the seven reads, status derivation per kind (including a social account's four states), the capability table, stats, attention caption, filter, sort | `.../integrations/integrationHelpers.test.ts` |
 | Kind metadata, the capability table pinned, colours, category counts, option tables | `.../integrations/integrationCatalog.test.ts` |
 | Draft ↔ record, the patch rules (secrets!), problems, dirty, copy payload | `.../integrations/integrationEditorHelpers.test.ts` |
-| Panel wiring: every source renders, pills, search, status, layout, validate, the one real switch, ping all, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
+| Panel wiring: every source renders, pills, search, status, layout, validate, the switches, ping all, a social sync, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
 | The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
 | The drawer's delegation contract for the `'integration'` kind | `apps/web/src/components/layout/QuickDrawer.test.tsx` |
 

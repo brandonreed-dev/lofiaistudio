@@ -13,9 +13,11 @@ import { createApiRouteHelpers } from './context.js';
 import {
   socialAccountRepository,
   socialInboundRepository,
+  socialMetricsRepository,
   socialPostRepository,
 } from '../../services/repositories/index.js';
 import { asSocialApiError } from '../../services/social/errors.js';
+import { buildSocialAnalytics, parseAnalyticsWindow } from '../../services/social/socialAnalyticsService.js';
 import { publishPost, SocialPostRefused } from '../../services/social/socialPublishService.js';
 import { syncAccount, syncAll } from '../../services/social/socialSyncService.js';
 import {
@@ -155,6 +157,29 @@ export function createSocialRouter(): Router {
 
     const result = await syncAccount(account);
     respond(res, result, result.ok ? 200 : 502);
+  });
+
+  // ── Analytics ───────────────────────────────────────────────────────
+
+  /**
+   * The Analytics tab's one read.
+   *
+   * A window the catalogue does not offer falls back to thirty days rather than erroring: `?window=7`
+   * is a stale bookmark, not a client bug, and the payload says which window it actually answered for.
+   */
+  router.get('/analytics', (req, res) => {
+    respond(
+      res,
+      buildSocialAnalytics(
+        {
+          accounts: socialAccountRepository.list(),
+          posts: socialPostRepository.list(),
+          inbound: socialInboundRepository.list(),
+          snapshots: socialMetricsRepository.list(),
+        },
+        { windowDays: parseAnalyticsWindow(req.query.window) },
+      ),
+    );
   });
 
   /** The feed, newest first. Replied items stay: the record of an answer is worth keeping. */

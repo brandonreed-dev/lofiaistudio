@@ -20,7 +20,7 @@ import type {
 } from './types';
 
 /** How a kind's icon is named here; the badge component maps it to a Lucide icon. */
-export type IntegrationIcon = 'cloud' | 'cpu' | 'mail' | 'calendar' | 'send' | 'plug';
+export type IntegrationIcon = 'cloud' | 'cpu' | 'mail' | 'calendar' | 'send' | 'megaphone' | 'plug';
 
 export interface IntegrationKindMeta {
   /** The row's subtitle, e.g. `Cloud AI provider`. */
@@ -38,6 +38,7 @@ export const KIND_META: Record<IntegrationKind, IntegrationKindMeta> = {
   account: { label: 'Email account', categoryLabel: 'Inbox & Email', icon: 'mail', colour: '#ea4335' },
   calendar: { label: 'Calendar', categoryLabel: 'Calendars', icon: 'calendar', colour: '#4285f4' },
   channel: { label: 'Chat relay', categoryLabel: 'Chat & Relays', icon: 'send', colour: '#229ed9' },
+  social: { label: 'Social account', categoryLabel: 'Social Accounts', icon: 'megaphone', colour: '#8c6cff' },
   'third-party': { label: 'Integration', categoryLabel: 'Third-party Integrations', icon: 'plug', colour: '#5e6ad2' },
 };
 
@@ -81,11 +82,19 @@ export const STATUS_META: Record<IntegrationStatus, { label: string; tone: 'ok' 
  * | account | sync | yes | credentials, sync | no | no |
  * | calendar | sync (account calendars only) | no (inspector) | credentials | no | no |
  * | channel | test | yes | credentials, sync | yes | yes |
+ * | social | sync | no (inspector) | credentials | yes | no |
  * | third-party | — | yes | credentials, sync | yes | yes |
  *
  * A row with no stored flag gets no switch, and a row with no writable field gets
  * a read-only lightbox whose footer says why — rather than a form that would
  * write nothing.
+ *
+ * **Social is an inspector with two live controls.** Its sync and its switch are real
+ * (`POST /api/social/accounts/:id/sync`, `PUT …/:id`), but its *form* is not: which
+ * fields a social account has depends on the platform, and the Socials panel already
+ * owns that editor. A generic credentials form here would be a second, worse one — and
+ * removal is deliberately left out for the same reason, since disconnecting asks a
+ * question this directory cannot.
  */
 export const KIND_CAPABILITIES: Record<IntegrationKind, IntegrationCapabilities> = {
   // Cloud has a stored on/off flag now (`CloudProviderConfig.enabled`), so the base capability
@@ -95,6 +104,7 @@ export const KIND_CAPABILITIES: Record<IntegrationKind, IntegrationCapabilities>
   account: { primary: 'sync', editable: true, tabs: ['credentials', 'sync'], remove: false, toggle: false },
   calendar: { primary: 'sync', editable: false, tabs: ['credentials'], remove: false, toggle: false },
   channel: { primary: 'test', editable: true, tabs: ['credentials', 'sync'], remove: true, toggle: true },
+  social: { primary: 'sync', editable: false, tabs: ['credentials'], remove: false, toggle: true },
   'third-party': { editable: true, tabs: ['credentials', 'sync'], remove: true, toggle: true },
 };
 
@@ -112,6 +122,7 @@ export const CATEGORY_PILLS: { id: IntegrationCategory; label: string; icon: Int
   { id: 'account', label: KIND_META.account.categoryLabel, icon: 'mail' },
   { id: 'calendar', label: KIND_META.calendar.categoryLabel, icon: 'calendar' },
   { id: 'channel', label: KIND_META.channel.categoryLabel, icon: 'send' },
+  { id: 'social', label: KIND_META.social.categoryLabel, icon: 'megaphone' },
   { id: 'third-party', label: KIND_META['third-party'].categoryLabel, icon: 'plug' },
 ];
 
@@ -148,6 +159,7 @@ export function categoryCounts(rows: IntegrationRow[]): Record<IntegrationCatego
     account: 0,
     calendar: 0,
     channel: 0,
+    social: 0,
     'third-party': 0,
   };
   for (const row of rows) counts[row.kind] += 1;

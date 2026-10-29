@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type {
   SocialAccount,
+  SocialAnalytics,
   SocialInboundItem,
   SocialPlatformDef,
   SocialPost,
@@ -154,12 +155,70 @@ const INBOUND: SocialInboundItem[] = [
   },
 ];
 
+/** One account with two snapshots, one engaged post, one inbound item, and the four limits. */
+const ANALYTICS: SocialAnalytics = {
+  windowDays: 30,
+  generatedAt: '2026-10-29T12:00:00.000Z',
+  followers: {
+    series: [
+      {
+        accountId: 'a1',
+        platform: 'bluesky',
+        name: 'LoFi AI Studio',
+        points: [
+          { at: '2026-10-02T00:00:00.000Z', followers: 1200 },
+          { at: '2026-10-20T00:00:00.000Z', followers: 1300 },
+        ],
+        change: 100,
+      },
+    ],
+    current: 1300,
+    netChange: 100,
+    accountsWithHistory: 1,
+    reportingAccounts: 1,
+  },
+  engagement: {
+    rows: [
+      {
+        postId: 'p2',
+        name: 'Partial fan-out',
+        publishedAt: '2026-10-28T09:00:00.000Z',
+        likes: 10,
+        replies: 2,
+        reposts: 1,
+        total: 13,
+        reportingAccounts: 1,
+      },
+    ],
+    likes: 10,
+    replies: 2,
+    reposts: 1,
+    total: 13,
+  },
+  publishing: { byDay: [{ date: '2026-10-28', posts: 1 }], published: 1, scheduled: 1, drafts: 0 },
+  inbound: {
+    total: 3,
+    unread: 1,
+    byKind: { reply: 2, mention: 1 },
+    heatmap: [
+      { weekday: 2, hour: 9, count: 2 },
+      { weekday: 3, hour: 14, count: 1 },
+    ],
+    peak: { weekday: 2, hour: 9, count: 2 },
+  },
+  limits: [
+    'Impressions, link clicks, conversions and sentiment are not exposed by the APIs this build can reach, so no figure stands in for them.',
+    'Engagement is reported as raw counts.',
+  ],
+};
+
 installMsw(
   http.get('/api/social/accounts', () => apiOk(ACCOUNTS)),
   http.get('/api/social/summary', () => apiOk(SUMMARY)),
   http.get('/api/social/platforms', () => apiOk(PLATFORMS)),
   http.get('/api/social/posts', () => apiOk(POSTS)),
   http.get('/api/social/inbox', () => apiOk(INBOUND)),
+  http.get('/api/social/analytics', () => apiOk(ANALYTICS)),
 );
 
 beforeEach(() => {
@@ -497,6 +556,86 @@ describe('the feed tab', () => {
     });
     // The all-clear offers the sync, because the honest next action is to ask the platform.
     expect(screen.getAllByText(/Sync now/i).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the analytics tab', () => {
+  it('draws the recorded figures, each with the coverage it actually has', async () => {
+    renderPanel('/socials?tab=analytics');
+    await waitFor(() => expect(kpi('audience-now')).toContain('1.3k'));
+
+    expect(kpi('audience-now')).toContain('Latest snapshot from 1 account');
+    expect(kpi('audience-change')).toContain('+100');
+    // A count of three real numbers, and the caption says "raw counts" rather than a rate.
+    expect(kpi('engagement')).toContain('13');
+    expect(kpi('engagement')).toContain('raw counts');
+
+    expect(screen.getByText('Partial fan-out')).toBeDefined();
+    expect(screen.getByText(/Tuesday 09:00/)).toBeDefined();
+  });
+
+  it('prints the limits in full, so the figure never stands alone', async () => {
+    renderPanel('/socials?tab=analytics');
+    await waitFor(() => expect(kpi('audience-now')).toContain('1.3k'));
+
+    // The mock promised impressions, a rate, conversions and sentiment; none exist, and the tab says so.
+    expect(screen.getByText(/Impressions, link clicks, conversions and sentiment/)).toBeDefined();
+    expect(screen.getByText('Engagement is reported as raw counts.')).toBeDefined();
+  });
+
+  it('asks the server for the window it was switched to', async () => {
+    const windows: string[] = [];
+    server.use(
+      http.get('/api/social/analytics', ({ request }) => {
+        windows.push(new URL(request.url).searchParams.get('window') ?? '');
+        return apiOk({ ...ANALYTICS, windowDays: 90 });
+      }),
+    );
+
+    renderPanel('/socials?tab=analytics');
+    await waitFor(() => expect(windows).toContain('30'));
+
+    fireEvent.click(screen.getByRole('button', { name: '90d' }));
+
+    // The window is part of the cache key, so this is a distinct read rather than a stale redraw.
+    await waitFor(() => expect(windows).toContain('90'));
+    expect(kpi('audience-change')).toContain('90d');
+  });
+
+  it('shows a note instead of a line when only one snapshot exists', async () => {
+    server.use(
+      http.get('/api/social/analytics', () =>
+        apiOk({
+          ...ANALYTICS,
+          followers: {
+            ...ANALYTICS.followers,
+            series: [
+              {
+                accountId: 'a1',
+                platform: 'bluesky' as const,
+                name: 'LoFi AI Studio',
+                points: [{ at: '2026-10-20T00:00:00.000Z', followers: 1300 }],
+              },
+            ],
+            accountsWithHistory: 0,
+            netChange: 0,
+          },
+        }),
+      ),
+    );
+
+    renderPanel('/socials?tab=analytics');
+    await waitFor(() => expect(screen.getByTestId('social-analytics-single-point')).toBeDefined());
+
+    // One point is a fact, not a trend — and the net change refuses to be drawn from it.
+    expect(kpi('audience-change')).toContain('—');
+  });
+
+  it('has no violations with the analytics open', async () => {
+    renderPanel('/socials?tab=analytics');
+    await waitFor(() => expect(kpi('audience-now')).toContain('1.3k'));
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });
 

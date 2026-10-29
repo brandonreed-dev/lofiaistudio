@@ -1,15 +1,15 @@
 /**
  * Pure derivations for the Integrations panel.
  *
- * The panel is a **directory over six sources**, so this module is where six
+ * The panel is a **directory over seven sources**, so this module is where seven
  * differently-shaped reads become one list of rows. Everything here is pure and
  * unit-tested; the components only wire it to state.
  *
  * Two rules it keeps, both learned from the sibling panels:
  *
  * - **A row's state is derived, never assumed.** `status` comes from the source's
- *   own field (`RuntimeStatus.connected`, `Channel.enabled`, …), so a green chip
- *   means the same thing the Servers/Inbox/Chat panels mean by it.
+ *   own field (`RuntimeStatus.connected`, `Channel.enabled`, `SocialAccount.status`, …),
+ *   so a green chip means the same thing the Servers/Inbox/Chat/Socials panels mean by it.
  * - **`unconfigured` is not `disabled`.** A provider with no key has never been
  *   set up; a channel the user switched off was. Collapsing them would make the
  *   "needs attention" figure lie.
@@ -24,8 +24,10 @@ import type {
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
+  SocialAccount,
 } from '@lofiaistudio/shared';
 import { KIND_CAPABILITIES, KIND_META } from './integrationCatalog';
+import { platformLabel } from '../socials/socialsCatalog';
 import type {
   IntegrationCapabilities,
   IntegrationCategory,
@@ -46,6 +48,7 @@ export interface IntegrationSourcesInput {
   accounts: EmailAccountConfig[];
   calendarSync: CalendarSyncState[];
   channels: ChannelWithStatus[];
+  socialAccounts: SocialAccount[];
   integrations: Integration[];
 }
 
@@ -356,6 +359,63 @@ function channelRows(channels: ChannelWithStatus[]): IntegrationDirectory {
 }
 
 /**
+ * The social accounts — a **broadcast identity**, not a mailbox.
+ *
+ * Two of the four states map onto the directory's vocabulary and two split: a connected
+ * account is `connected`, a paused one is `disabled` (the user switched it off), and a
+ * credential the platform refused is `attention` — the red state the Socials card shows
+ * as "Needs sign-in". `unchecked` is `unconfigured`, because nothing has called it yet.
+ *
+ * The audience figure is deliberately **not** the subtitle: this directory lists what is
+ * wired up, and a follower count in a row that also shows cloud keys would read as a
+ * figure of the same kind. The handle is the identity; the audience is the panel's.
+ */
+function socialRows(accounts: SocialAccount[]): IntegrationDirectory {
+  const rows: IntegrationRow[] = [];
+  const records: Record<string, IntegrationSourceRecord> = {};
+
+  for (const account of accounts) {
+    const id = integrationRowId('social', account.id);
+    const status: IntegrationStatus = !account.enabled
+      ? 'disabled'
+      : account.status === 'connected'
+        ? 'connected'
+        : account.status === 'unchecked'
+          ? 'unconfigured'
+          : 'attention';
+    const label = !account.enabled
+      ? 'Paused'
+      : account.status === 'connected'
+        ? 'Connected'
+        : account.status === 'needs_reauth'
+          ? 'Needs sign-in'
+          : account.status === 'error'
+            ? 'Error'
+            : 'Not checked';
+
+    rows.push({
+      id,
+      kind: 'social',
+      sourceId: account.id,
+      name: account.name,
+      detail: [platformLabel(account.platform), account.target ? `r/${account.target}` : account.handle]
+        .filter(Boolean)
+        .join(' · '),
+      status,
+      statusLabel: label,
+      ...(status === 'attention' || status === 'unconfigured'
+        ? { statusReason: reasonOr(account.lastError, 'Sync it from here, or open Socials to reconnect.') }
+        : {}),
+      capabilities: KIND_CAPABILITIES.social,
+      toggle: { checked: account.enabled, label: `Enable ${account.name}` },
+    });
+    records[id] = { kind: 'social', account };
+  }
+
+  return { rows, records };
+}
+
+/**
  * The generic `integrations` collection — whatever rows exist, in whatever
  * category they were filed under.
  *
@@ -393,7 +453,7 @@ function thirdPartyRows(integrations: Integration[]): IntegrationDirectory {
   return { rows, records };
 }
 
-/** Merge all six sources into one directory. */
+/** Merge all seven sources into one directory. */
 export function buildIntegrationDirectory(sources: IntegrationSourcesInput): IntegrationDirectory {
   const parts = [
     cloudRows(sources.cloudProviders),
@@ -401,6 +461,7 @@ export function buildIntegrationDirectory(sources: IntegrationSourcesInput): Int
     accountRows(sources.accounts),
     calendarRows(sources.calendarSync, sources.accounts),
     channelRows(sources.channels),
+    socialRows(sources.socialAccounts),
     thirdPartyRows(sources.integrations),
   ];
   return {

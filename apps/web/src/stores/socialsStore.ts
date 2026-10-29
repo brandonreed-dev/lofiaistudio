@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SocialPlatform } from '@lofiaistudio/shared';
+import type { SocialAnalyticsWindow, SocialPlatform } from '@lofiaistudio/shared';
 
 /**
  * The Socials panel's view state.
@@ -42,8 +42,11 @@ interface SocialsState {
   platform: SocialPlatform | 'all';
   editor: SocialsAccountEditorState;
   composer: SocialsComposerState;
+  /** The Analytics lens. Deliberately neither persisted nor in the URL: it is not a destination. */
+  analyticsWindow: SocialAnalyticsWindow;
   setSearch: (search: string) => void;
   setPlatform: (platform: SocialPlatform | 'all') => void;
+  setAnalyticsWindow: (window: SocialAnalyticsWindow) => void;
   openEditor: (accountId?: string) => void;
   closeEditor: () => void;
   openComposer: (postId?: string) => void;
@@ -57,9 +60,11 @@ export const useSocialsStore = create<SocialsState>((set) => ({
   platform: 'all',
   editor: { open: false },
   composer: { open: false },
+  analyticsWindow: 30,
 
   setSearch: (search) => set({ search }),
   setPlatform: (platform) => set({ platform }),
+  setAnalyticsWindow: (analyticsWindow) => set({ analyticsWindow }),
   openEditor: (accountId) => set({ editor: accountId ? { open: true, accountId } : { open: true } }),
   closeEditor: () => set({ editor: { open: false } }),
   openComposer: (postId) => set({ composer: postId ? { open: true, postId } : { open: true } }),

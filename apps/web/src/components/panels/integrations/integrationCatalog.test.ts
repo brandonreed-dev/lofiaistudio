@@ -14,7 +14,7 @@ import {
 } from './integrationCatalog';
 import type { IntegrationKind, IntegrationStatus } from './types';
 
-const KINDS: IntegrationKind[] = ['cloud', 'runtime', 'account', 'calendar', 'channel', 'third-party'];
+const KINDS: IntegrationKind[] = ['cloud', 'runtime', 'account', 'calendar', 'channel', 'social', 'third-party'];
 const STATUSES: IntegrationStatus[] = ['connected', 'attention', 'disabled', 'unconfigured'];
 
 /** A row stub — only the fields the catalogue functions read. */
@@ -63,9 +63,11 @@ describe('KIND_CAPABILITIES', () => {
     expect(KIND_CAPABILITIES.runtime.tabs).toEqual(['credentials']);
   });
 
-  it('marks only runtime and calendar as inspectors', () => {
+  it('marks only runtime, calendar and social as inspectors', () => {
     const inspectors = KINDS.filter((kind) => !KIND_CAPABILITIES[kind].editable);
-    expect(new Set(inspectors)).toEqual(new Set(['runtime', 'calendar']));
+    // A social account's fields depend on its platform, so its form stays in the Socials panel —
+    // this directory reads it and can sync or pause it, but does not pretend to edit it.
+    expect(new Set(inspectors)).toEqual(new Set(['runtime', 'calendar', 'social']));
   });
 
   it('has a label for every tab it declares', () => {
@@ -103,7 +105,7 @@ describe('categoryCounts', () => {
 });
 
 describe('the panel’s option tables', () => {
-  it('gives every kind a pill, and offers the six kinds plus All', () => {
+  it('gives every kind a pill, and offers the seven kinds plus All', () => {
     const ids = CATEGORY_PILLS.map((pill) => pill.id);
     expect(ids).toEqual(['all', ...KINDS]);
   });

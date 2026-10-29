@@ -221,3 +221,106 @@ export const SOCIAL_METRICS_RETENTION_DAYS = 180;
 
 /** The queue tick's interval, in milliseconds (60 s — the task scheduler's cadence). */
 export const SOCIAL_QUEUE_TICK_MS = 60_000;
+
+// ============================================
+// Analytics
+// ============================================
+
+/**
+ * The analytics window, in days.
+ *
+ * Three, not a free-text range: every point in the chart is a **recorded snapshot**, and snapshots
+ * arrive on the sync interval. A window with one point in it has no growth to plot, so the seven-day
+ * window would usually be empty — the three offered here are the three the data can support.
+ */
+export const SOCIAL_ANALYTICS_WINDOWS = [30, 90, 180] as const;
+
+export type SocialAnalyticsWindow = (typeof SOCIAL_ANALYTICS_WINDOWS)[number];
+
+/** One recorded audience figure. The chart plots these and interpolates nothing. */
+export interface SocialFollowerPoint {
+  at: string;
+  followers: number;
+}
+
+/** One account's audience history, and its change across the window when there is enough to know it. */
+export interface SocialFollowerSeries {
+  accountId: string;
+  platform: SocialPlatform;
+  name: string;
+  points: SocialFollowerPoint[];
+  /** `last − first` over the window. **Absent with fewer than two points** — one point is not a trend. */
+  change?: number;
+}
+
+/** One published post's engagement, summed across the targets that reported it. */
+export interface SocialEngagementRow {
+  postId: string;
+  name: string;
+  publishedAt?: string;
+  likes: number;
+  replies: number;
+  reposts: number;
+  /** `likes + replies + reposts`. Raw counts only — see `limits`. */
+  total: number;
+  /** How many targets contributed a count, so the row can state its own coverage. */
+  reportingAccounts: number;
+}
+
+/** A weekday × hour cell of inbound volume, in this machine's local time. */
+export interface SocialInboundHeatmapCell {
+  /** 0 = Sunday, matching `Date.getDay()`. */
+  weekday: number;
+  /** 0–23, local. */
+  hour: number;
+  count: number;
+}
+
+/**
+ * Everything the Analytics tab draws.
+ *
+ * **Every figure is a count of something recorded.** There is no impressions series, no engagement
+ * *rate*, and no sentiment, because the two reachable APIs expose none of them — inventing a rate from
+ * `likes / followers` would look like a measurement and mean nothing. `limits` carries that statement
+ * to the panel rather than leaving it in this comment.
+ */
+export interface SocialAnalytics {
+  windowDays: number;
+  generatedAt: string;
+  followers: {
+    series: SocialFollowerSeries[];
+    /** Σ of each account's most recent snapshot in the window. */
+    current: number;
+    /** Σ of `change` over the accounts that have one. Only comparable accounts contribute. */
+    netChange: number;
+    /** How many accounts had ≥2 snapshots — the net change's coverage. */
+    accountsWithHistory: number;
+    /** Accounts that reported a follower count at all. */
+    reportingAccounts: number;
+  };
+  engagement: {
+    rows: SocialEngagementRow[];
+    likes: number;
+    replies: number;
+    reposts: number;
+    total: number;
+  };
+  publishing: {
+    /** Only days with at least one published post — a sparse series, not zero-filled. */
+    byDay: { date: string; posts: number }[];
+    published: number;
+    scheduled: number;
+    drafts: number;
+  };
+  inbound: {
+    total: number;
+    unread: number;
+    byKind: Record<string, number>;
+    /** 7 × 24 cells, local time. Empty cells are omitted. */
+    heatmap: SocialInboundHeatmapCell[];
+    /** The busiest cell, when there is one. */
+    peak?: SocialInboundHeatmapCell;
+  };
+  /** What these figures are not, in sentences the panel prints verbatim. */
+  limits: string[];
+}

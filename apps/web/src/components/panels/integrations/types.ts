@@ -1,10 +1,10 @@
 /**
  * Panel-local types for the Integrations directory.
  *
- * The panel is a **directory over six sources** rather than a list of one
+ * The panel is a **directory over seven sources** rather than a list of one
  * collection: cloud providers, local runtimes, email accounts, calendars, chat
- * relays and the generic `integrations` collection. Each source has its own
- * state shape and its own writable fields, so everything the UI branches on is
+ * relays, social accounts and the generic `integrations` collection. Each source has
+ * its own state shape and its own writable fields, so everything the UI branches on is
  * derived into the two shapes below — `IntegrationRow` for display and
  * `IntegrationCapabilities` for what a row may honestly offer.
  */
@@ -20,10 +20,11 @@ import type {
   Integration,
   Modality,
   RuntimeStatus,
+  SocialAccount,
 } from '@lofiaistudio/shared';
 
-/** The six sources the panel reads. */
-export type IntegrationKind = 'cloud' | 'runtime' | 'account' | 'calendar' | 'channel' | 'third-party';
+/** The seven sources the panel reads. */
+export type IntegrationKind = 'cloud' | 'runtime' | 'account' | 'calendar' | 'channel' | 'social' | 'third-party';
 
 /** How the rows are laid out. Persisted (see `integrationsStore`). */
 export type IntegrationViewMode = 'grid' | 'list';
@@ -126,6 +127,7 @@ export type IntegrationSourceRecord =
   /** A built-in calendar has no sync state; an account calendar may not either yet. */
   | { kind: 'calendar'; source: CalendarSource; sync?: CalendarSyncState }
   | { kind: 'channel'; channel: ChannelWithStatus }
+  | { kind: 'social'; account: SocialAccount }
   | { kind: 'third-party'; integration: Integration };
 
 /** The panel's figures. Every one is counted, never estimated. */

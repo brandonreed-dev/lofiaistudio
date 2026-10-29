@@ -7,6 +7,7 @@ import type {
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
+  SocialAccount,
 } from '@lofiaistudio/shared';
 import {
   applyValidationResults,
@@ -114,6 +115,7 @@ function sources(overrides: Partial<IntegrationSourcesInput> = {}): IntegrationS
     accounts: [],
     calendarSync: [],
     channels: [],
+    socialAccounts: [],
     integrations: [],
     ...overrides,
   };
@@ -430,5 +432,92 @@ describe('rowById', () => {
     expect(rowById(rows, 'runtime:ollama')?.sourceId).toBe('ollama');
     expect(rowById(rows, 'runtime:absent')).toBeUndefined();
     expect(rowById(rows, null)).toBeUndefined();
+  });
+});
+
+describe('social accounts as a seventh source', () => {
+  /** One social account, with the fields the directory reads. */
+  function social(overrides: Partial<SocialAccount> = {}): SocialAccount {
+    return {
+      id: 'soc-1',
+      platform: 'bluesky',
+      name: 'LoFi on Bluesky',
+      handle: '@lofi.bsky.social',
+      enabled: true,
+      status: 'connected',
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+      ...overrides,
+    } as SocialAccount;
+  }
+
+  it('lists an account as a row the directory can act on', () => {
+    const { rows, records } = buildIntegrationDirectory(sources({ socialAccounts: [social()] }));
+    // The cloud catalogue always contributes rows, so the social rows are selected by kind.
+    const row = rows.find((entry) => entry.kind === 'social')!;
+
+    expect(row).toMatchObject({
+      id: 'social:soc-1',
+      kind: 'social',
+      name: 'LoFi on Bluesky',
+      // The identity, not the audience: a follower count beside cloud keys would read as the same
+      // kind of figure, and the Socials panel is where the audience belongs.
+      detail: 'Bluesky · @lofi.bsky.social',
+      status: 'connected',
+      statusLabel: 'Connected',
+      toggle: { checked: true, label: 'Enable LoFi on Bluesky' },
+    });
+    // Sync is real, and it is the one prominent action.
+    expect(row.capabilities.primary).toBe('sync');
+    expect(records['social:soc-1']).toMatchObject({ kind: 'social' });
+  });
+
+  it('reads a Reddit destination instead of the handle', () => {
+    const { rows } = buildIntegrationDirectory(
+      sources({ socialAccounts: [social({ platform: 'reddit', handle: 'u/docs', target: 'lofi' })] }),
+    );
+
+    const row = rows.find((entry) => entry.kind === 'social');
+    expect(row?.detail).toBe('Reddit · r/lofi');
+  });
+
+  it('splits the four states across the directory\u2019s four', () => {
+    const { rows } = buildIntegrationDirectory(
+      sources({
+        socialAccounts: [
+          social({ id: 'a', status: 'connected' }),
+          social({ id: 'b', status: 'needs_reauth', lastError: 'The token was revoked' }),
+          social({ id: 'c', enabled: false }),
+          social({ id: 'd', status: 'unchecked' }),
+        ],
+      }),
+    );
+
+    const socialRows = rows.filter((row) => row.kind === 'social');
+    expect(socialRows.map((row) => [row.sourceId, row.status, row.statusLabel])).toEqual([
+      ['a', 'connected', 'Connected'],
+      // A refused credential is the red state, with the platform's own words kept.
+      ['b', 'attention', 'Needs sign-in'],
+      // Paused is *disabled*, not unconfigured: the user turned it off.
+      ['c', 'disabled', 'Paused'],
+      // Never called is *unconfigured*, which is the other end of the same axis.
+      ['d', 'unconfigured', 'Not checked'],
+    ]);
+    expect(socialRows[1]?.statusReason).toBe('The token was revoked');
+  });
+
+  it('gives a paused account no switch-on claim it cannot keep', () => {
+    const { rows } = buildIntegrationDirectory(sources({ socialAccounts: [social({ enabled: false })] }));
+
+    // The switch is real and reads the stored flag; it is not hidden, because it is what turns sync back on.
+    const row = rows.find((entry) => entry.kind === 'social');
+    expect(row?.toggle).toEqual({ checked: false, label: 'Enable LoFi on Bluesky' });
+  });
+
+  it('keeps the account on the record, so the lightbox can inspect it', () => {
+    const account = social({ lastError: 'boom' });
+    const { records } = buildIntegrationDirectory(sources({ socialAccounts: [account] }));
+
+    expect(records['social:soc-1']).toEqual({ kind: 'social', account });
   });
 });

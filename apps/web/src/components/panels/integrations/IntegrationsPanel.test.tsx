@@ -10,6 +10,7 @@ import type {
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
+  SocialAccount,
 } from '@lofiaistudio/shared';
 import { apiOk, http, installMsw } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
@@ -100,6 +101,24 @@ const integrations: Integration[] = [
   },
 ];
 
+/**
+ * One social account, in the state the Socials panel would leave it: connected, and
+ * switchable. It is here so the seventh kind has a row the panel-level tests can act on.
+ */
+const socialAccounts: SocialAccount[] = [
+  {
+    id: 'soc-1',
+    platform: 'bluesky',
+    name: 'LoFi on Bluesky',
+    handle: '@lofi.bsky.social',
+    enabled: true,
+    status: 'connected',
+    followersCount: 1240,
+    createdAt: '2026-10-01T00:00:00.000Z',
+    updatedAt: '2026-10-01T00:00:00.000Z',
+  } as SocialAccount,
+];
+
 /** Every call the panel makes, recorded so a test can assert what it sent. */
 const calls: { method: string; url: string; body: unknown }[] = [];
 
@@ -110,6 +129,7 @@ function handlers() {
     http.get('/api/inbox/accounts', () => apiOk(accounts)),
     http.get('/api/calendarEvents/sources', () => apiOk(calendarSources)),
     http.get('/api/channels', () => apiOk({ channels })),
+    http.get('/api/social/accounts', () => apiOk(socialAccounts)),
     http.get('/api/integrations', () => apiOk(integrations)),
     http.post('/api/cloud-providers/:id/validate', ({ params }) => {
       calls.push({ method: 'POST', url: `/api/cloud-providers/${String(params.id)}/validate`, body: null });
@@ -134,6 +154,18 @@ function handlers() {
         body: await request.json(),
       });
       return apiOk({ id: String(params.id) });
+    }),
+    http.post('/api/social/accounts/:id/sync', ({ params }) => {
+      calls.push({ method: 'POST', url: `/api/social/accounts/${String(params.id)}/sync`, body: null });
+      return apiOk({ accountId: String(params.id), ok: true, newInbound: 2 });
+    }),
+    http.put('/api/social/accounts/:id', async ({ params, request }) => {
+      calls.push({
+        method: 'PUT',
+        url: `/api/social/accounts/${String(params.id)}`,
+        body: await request.json(),
+      });
+      return apiOk({ ...socialAccounts[0], enabled: false });
     }),
   ];
 }
@@ -283,6 +315,34 @@ describe('IntegrationsPanel — the actions', () => {
     expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/channels/chan-1', body: { enabled: false } });
   });
 
+  it('syncs a social account and reports how much arrived', async () => {
+    renderPanel();
+    await ready();
+
+    const card = screen.getByTestId('integration-card-social:soc-1');
+    // The card's primary button is the one without an aria-label (the ⋯ menu has one).
+    fireEvent.click(card.querySelector('button:not([aria-label])')!);
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+
+    expect(calls.find((call) => call.method === 'POST')?.url).toBe('/api/social/accounts/soc-1/sync');
+    // The count comes from the payload, so the row cannot claim a sync it did not see.
+    await waitFor(() => expect(card.textContent).toContain('2 new items'));
+  });
+
+  it('writes the social switch, which is the flag the sync pass reads', async () => {
+    renderPanel();
+    await ready();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable LoFi on Bluesky' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      url: '/api/social/accounts/soc-1',
+      body: { enabled: false },
+    });
+  });
+
   it('offers a switch on a keyed cloud provider, and none on a runtime', async () => {
     renderPanel();
     await ready();
@@ -291,8 +351,10 @@ describe('IntegrationsPanel — the actions', () => {
     // Cloud gained a real switch with `CloudProviderConfig.enabled`: OpenAI has a stored key, so
     // turning it off removes it from the adapter registry.
     expect(screen.getByTestId('integration-card-cloud:openai').querySelector('[role="switch"]')).not.toBeNull();
-    // The three that have one: cloud, relay and third-party integration.
-    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    // The four that have one: cloud, relay, social account and third-party integration. A social
+    // account's `enabled` is the flag `dueAccounts` reads, so it is a real switch too.
+    expect(screen.getByTestId('integration-card-social:soc-1').querySelector('[role="switch"]')).not.toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(4);
   });
 
   it('writes the stored enabled flag when a cloud provider is switched off', async () => {

@@ -382,7 +382,7 @@ sidebar badge reads the same summary the panel's KPI row does.
 masking rule, the `encrypt()` path and the SSRF guard (a self-hosted PDS URL is user-supplied),
 and each is asserted in the service and route suites.
 
-**Status: accounts, publishing and the inbound feed shipped; analytics remains.**
+**Status: accounts, publishing, the inbound feed and analytics shipped.** All four tabs are real.
 
 - The **navigation** entry is real (Tools, between Inbox and Calendar), `/posts` redirects into the
   queue, and the sidebar badge reads `SocialSummary.unreadInbound`.
@@ -415,8 +415,17 @@ and each is asserted in the service and route suites.
   only — a Reddit score is not the same measurement.
 - **A reply is a new post.** It opens the composer seeded with the mention and that account selected,
   and the tab says plainly that it is not threaded; the platform's page is where the thread is.
-- **Not implemented:** analytics, threaded replies, push delivery, automatic retry, and the six
-  platforms that need a public endpoint. Each is stated in `docs/context/socials.md`.
+- **Analytics answers three questions and refuses four.** Follower growth from recorded snapshots (a gap
+  stays a gap, and one point is not a trend), top posts by summed engagement counts, and inbound volume
+  by local weekday and hour. Impressions, clicks, conversions, sentiment and an engagement *rate* are
+  absent from both APIs, so the payload carries `limits` and the tab prints them verbatim rather than
+  quietly omitting the mock's 1.84M figure.
+- **Not implemented:** threaded replies, push delivery, automatic retry, and the six platforms that need
+  a public endpoint. Each is stated in `docs/context/socials.md`.
+- **Socials is the seventh source in the Integrations directory** (`social:<id>` rows): its *sync* and its
+  *switch* are live there, because both are real endpoints/flags, but its *form* and its *removal* stay
+  here — the platform-specific editor and the "this deletes the credential" question belong to the panel
+  that owns them.
 
 **Bug found on the way (by the second axe scan).** The platform `<select>` rendered with no
 accessible name: `Field` owns the `<label htmlFor>`, and only the shared `Select` primitive picks
@@ -424,12 +433,18 @@ the id up through context — a raw `<select>` inside a `Field` is unlabelled, w
 `eslint-plugin-jsx-a11y` does not flag and axe's `select-name` rule does. That is the exact case
 `test/axe.ts` and `ui/field.tsx` document, found the way they said it would be.
 
-**Measured (accounts + publishing + feed).** shared **270 tests**; server **188 files / 2 953 tests**;
-web **244 files / 2 812 tests**. Web coverage is **78.52 / 69.27 / 75.78 / 78.65** against floors of
-78 / 69 / 75 / 78 — passing, and the branch figure now clears its floor by **0.27** rather than the
-**0.01** it had after the publishing phase, because the feed's empty states, the sync's three outcomes
-and `stores/socialsStore.test.ts` were added for exactly that reason. The drag is still the two new
-`lib/queries` and `stores` modules that no suite reaches directly (the I-24 gap), which is why the
-floor was not raised here either — the store now has a suite, the query module still does not.
+**Two more, by the analytics scan.** The heatmap's hour headers were empty `<th>`s
+(`empty-table-header`) and the three analytics cards used `<h3>` straight under the page's `<h1>`
+(`heading-order`). Neither is visible in a browser and neither is an eslint rule — the third and
+fourth time the `document.body` scan paid for itself.
+
+**Measured (accounts + publishing + feed + analytics + directory).** shared **270 tests**; server
+**189 files / 2 973 tests**; web **245 files / 2 839 tests**. Web coverage is
+**78.66 / 69.41 / 75.90 / 78.81** against floors of 78 / 69 / 75 / 78 — the branch figure clears its
+floor by **0.41**, up from the **0.01** it had after the publishing phase, because every new surface
+arrived with its own pure module and a test for the rules that are easy to get wrong (a one-point
+series, a zero range, an empty CSV cell, a window that is not offered, a social account's four states
+split across the directory's four). The remaining drag is `lib/queries/social.ts`, which still has no
+direct suite (the I-24 gap) — the store got one, the query module has not.
 
 

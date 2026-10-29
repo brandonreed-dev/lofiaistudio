@@ -99,10 +99,11 @@ export function integrationDraft(record: IntegrationSourceRecord): IntegrationDr
         configJson: record.integration.config ? JSON.stringify(record.integration.config, null, 2) : '',
         status: record.integration.status,
       };
-    // Runtime and calendar rows are inspectors: there is nothing to edit, so the
-    // draft is the empty one and `integrationPatch` returns nothing for them.
+    // Runtime, calendar and social rows are inspectors: there is nothing to edit here, so the draft is
+    // the empty one and `integrationPatch` returns nothing for them.
     case 'runtime':
     case 'calendar':
+    case 'social':
       return { ...EMPTY_DRAFT };
   }
 }
@@ -149,6 +150,9 @@ export function integrationRecordKey(record: IntegrationSourceRecord): string {
       return `calendar:${record.source.id}`;
     case 'channel':
       return `channel:${record.channel.id}`;
+    case 'social':
+      // The row id the Socials panel and the directory both use, so a link between them needs no map.
+      return `social:${record.account.id}`;
     case 'third-party':
       return `third-party:${record.integration.id}`;
   }
@@ -224,6 +228,9 @@ export function integrationPatch(record: IntegrationSourceRecord, draft: Integra
 
     case 'runtime':
     case 'calendar':
+    case 'social':
+      // Inspectors. A social account's fields depend on its platform, and its editor is the Socials
+      // panel's — this directory would be a second, worse one.
       return {};
   }
 }
@@ -308,6 +315,7 @@ export function integrationSecretFields(record: IntegrationSourceRecord): string
       ];
     case 'runtime':
     case 'calendar':
+    case 'social':
     case 'third-party':
       return [];
   }

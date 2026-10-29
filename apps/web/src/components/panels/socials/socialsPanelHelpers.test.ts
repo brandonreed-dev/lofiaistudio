@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SocialAccount, SocialPost } from '@lofiaistudio/shared';
 import {
+  analyticsWindowOptions,
   filterPostRows,
   parseSocialsTab,
   postRows,
@@ -46,17 +47,25 @@ function post(overrides: Partial<SocialPost> = {}): SocialPost {
 }
 
 describe('the tab contract', () => {
-  it('reads the two tabs and falls back to accounts for anything else', () => {
+  it('reads every tab and falls back to accounts for anything else', () => {
     expect(parseSocialsTab('queue')).toBe('queue');
+    expect(parseSocialsTab('feed')).toBe('feed');
+    expect(parseSocialsTab('analytics')).toBe('analytics');
     expect(parseSocialsTab('accounts')).toBe('accounts');
     // A stale or hand-typed value must land somewhere, not render nothing.
-    expect(parseSocialsTab('analytics')).toBe('accounts');
+    expect(parseSocialsTab('overview')).toBe('accounts');
     expect(parseSocialsTab(null)).toBe('accounts');
   });
 
   it('writes no search string for the default tab, so the base URL stays clean', () => {
     expect(socialsTabSearch('accounts')).toBe('');
     expect(socialsTabSearch('queue')).toBe('?tab=queue');
+    expect(socialsTabSearch('analytics')).toBe('?tab=analytics');
+  });
+
+  it('offers the three windows the recorded snapshots can support', () => {
+    expect(analyticsWindowOptions().map((option) => option.value)).toEqual([30, 90, 180]);
+    expect(analyticsWindowOptions()[0]?.label).toBe('30d');
   });
 });
 

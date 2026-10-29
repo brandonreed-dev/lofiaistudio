@@ -29,8 +29,9 @@ deliberately show none.
 the same correspondence: Inbox is mail you read, Socials is the networks you broadcast to and the
 comments and DMs that come back. It is *not* Chat — a channel there is a conversation an agent
 holds, while a social account is a broadcast identity with its own audience (see
-`docs/context/socials.md`). It has three tabs — Accounts, Queue and Feed — and `/posts` redirects
-into the Queue (`/socials?tab=queue`); the tab is URL state so that redirect is a real destination.
+`docs/context/socials.md`). It has four tabs — Accounts, Queue, Feed and Analytics — and `/posts`
+redirects into the Queue (`/socials?tab=queue`); the tab is URL state so that redirect is a real
+destination rather than a bounce.
 
 The Inbox rail's *"Add account or social feed"* row was renamed **"Add email account"**: it opens
 the mailbox dialog, and a social account is a different record with a different form in a different

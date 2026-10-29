@@ -1,4 +1,4 @@
-import { CalendarDays, Cloud, Cpu, Mail, Plug, Send, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Cloud, Cpu, Mail, Megaphone, Plug, Send, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { KIND_META, STATUS_META, type IntegrationIcon } from '../../integrationCatalog';
 import type { IntegrationKind, IntegrationRow, IntegrationStatus } from '../../types';
@@ -18,6 +18,8 @@ const ICONS: Record<IntegrationIcon, LucideIcon> = {
   mail: Mail,
   calendar: CalendarDays,
   send: Send,
+  // A social account broadcasts; `Megaphone` reads as that where `Send` already means a relay.
+  megaphone: Megaphone,
   plug: Plug,
 };
 

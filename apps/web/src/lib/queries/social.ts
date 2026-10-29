@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type {
   SocialAccount,
   SocialAccountTestResult,
+  SocialAnalytics,
   SocialInboundItem,
   SocialPlatformDef,
   SocialPost,
@@ -30,6 +31,7 @@ export const socialKeys = {
   platforms: ['social-platforms'] as const,
   posts: ['social-posts'] as const,
   inbound: ['social-inbox'] as const,
+  analytics: ['social-analytics'] as const,
 };
 
 /** Every connected account, masked. */
@@ -161,6 +163,23 @@ export async function setInboundRead(id: string, read: boolean): Promise<SocialI
   await queryClient.invalidateQueries({ queryKey: socialKeys.inbound });
   await queryClient.invalidateQueries({ queryKey: socialKeys.summary });
   return item;
+}
+
+/**
+ * The Analytics tab's one read.
+ *
+ * The window is part of the key, so switching 30 → 90 days is a separate cache entry rather than a
+ * refetch that briefly shows the old numbers under the new heading.
+ *
+ * `enabled` matters: the panel opens on Accounts, and this payload is built from four collections on
+ * every request — so it is read when the tab is actually open, not on every visit to the panel.
+ */
+export function useSocialAnalytics(windowDays: number, enabled = true) {
+  return useQuery({
+    queryKey: [...socialKeys.analytics, windowDays],
+    queryFn: () => api<SocialAnalytics>(`/api/social/analytics?window=${windowDays}`),
+    enabled,
+  });
 }
 
 /** Refresh what a post write can change: the list, and the queue depth in the summary. */

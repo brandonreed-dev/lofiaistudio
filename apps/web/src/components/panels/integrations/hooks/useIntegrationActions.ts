@@ -8,6 +8,7 @@ import { channelKeys } from '@/lib/queries/channels';
 import { inboxKeys } from '@/lib/queries/inbox';
 import { runtimeKeys } from '@/lib/queries/runtimes';
 import { deleteChannel, discoverChannel, testChannel, updateChannel } from '@/lib/services/channelsService';
+import { socialKeys, updateSocialAccount } from '@/lib/queries/social';
 import { cloudProviderKeys } from './useIntegrationSources';
 import type { CloudValidation } from '../integrationHelpers';
 import type { IntegrationActionResult, IntegrationRow } from '../types';
@@ -27,8 +28,9 @@ import type { IntegrationActionResult, IntegrationRow } from '../types';
  * | reconnect | `POST /api/runtimes/connect` (re-probes; it does not launch anything) |
  * | sync (account) | `POST /api/inbox/accounts/:id/sync` |
  * | sync (calendar) | `POST /api/calendarEvents/sync/:accountId` |
+ * | sync (social) | `POST /api/social/accounts/:id/sync` — answers **502** with the reason when the pass failed |
  * | test / discover | `POST /api/channels/:id/{test,discover}` |
- * | toggle | `PUT /api/channels/:id` · `PUT /api/integrations/:id` · `PUT /api/cloud-providers/:id` |
+ * | toggle | `PUT /api/channels/:id` · `PUT /api/integrations/:id` · `PUT /api/cloud-providers/:id` · `PUT /api/social/accounts/:id` |
  * | remove | `DELETE /api/channels/:id` · `/api/integrations/:id` · `/api/cloud-providers/:id` |
  */
 export function useIntegrationActions() {
@@ -112,12 +114,28 @@ export function useIntegrationActions() {
     async (row: IntegrationRow) => {
       setBusyId(row.id);
       try {
-        const { latencyMs } = await timed(async () => {
+        const { value, latencyMs } = await timed(async () => {
           if (row.kind === 'calendar') return syncCalendar(row.sourceId);
+          // The social route answers 502 with the reason when the pass failed, so a refusal lands in
+          // the `catch` below and the row shows the platform's own words.
+          if (row.kind === 'social')
+            return api<{ newInbound: number; error?: string }>(`/api/social/accounts/${row.sourceId}/sync`, {
+              method: 'POST',
+            });
           return api(`/api/inbox/accounts/${row.sourceId}/sync`, { method: 'POST' });
         });
         if (row.kind === 'account') void queryClient.invalidateQueries({ queryKey: inboxKeys.accounts });
-        report(row, { ok: true, latencyMs, message: `Synced ${row.name} (${latencyMs} ms)` });
+        if (row.kind === 'social') {
+          // A pass records an audience snapshot and reads engagement, so three reads move at once.
+          void queryClient.invalidateQueries({ queryKey: socialKeys.accounts });
+          void queryClient.invalidateQueries({ queryKey: socialKeys.inbound });
+          void queryClient.invalidateQueries({ queryKey: socialKeys.summary });
+        }
+        const arrived =
+          row.kind === 'social' && value && typeof value === 'object' && 'newInbound' in value
+            ? ` — ${value.newInbound} new item${value.newInbound === 1 ? '' : 's'}`
+            : '';
+        report(row, { ok: true, latencyMs, message: `Synced ${row.name}${arrived} (${latencyMs} ms)` });
       } catch (error) {
         fail(row, error, 'Sync');
       } finally {
@@ -169,6 +187,10 @@ export function useIntegrationActions() {
             body: JSON.stringify({ enabled: checked }),
           });
           void queryClient.invalidateQueries({ queryKey: cloudProviderKeys.all });
+        } else if (row.kind === 'social') {
+          // `enabled` is a stored flag the sync pass reads (`dueAccounts` skips a paused account),
+          // so this is a real switch rather than a hidden row.
+          await updateSocialAccount(row.sourceId, { enabled: checked });
         } else {
           return;
         }

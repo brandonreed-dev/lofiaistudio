@@ -110,6 +110,7 @@ installMsw(
   http.get('/api/inbox/accounts', () => apiOk(accounts)),
   http.get('/api/calendarEvents/sources', () => apiOk(calendarSources)),
   http.get('/api/channels', () => apiOk({ channels })),
+  http.get('/api/social/accounts', () => apiOk([])),
   http.get('/api/integrations', () => apiOk(integrations)),
   http.put('/api/cloud-providers/:id', async ({ params, request }) => {
     writes.push({ method: 'PUT', url: `/api/cloud-providers/${String(params.id)}`, body: await request.json() });

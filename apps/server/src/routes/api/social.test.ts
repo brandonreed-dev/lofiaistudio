@@ -415,6 +415,59 @@ describe('the inbound feed', () => {
   });
 });
 
+describe('GET /api/social/analytics', () => {
+  it('answers the whole payload, with nothing recorded, and still states its limits', async () => {
+    repos.socialAccountRepository.replace([]);
+    repos.socialPostRepository.replace([]);
+    repos.socialInboundRepository.replace([]);
+    repos.socialMetricsRepository.replace([]);
+
+    const res = await apiRequest(app).get('/api/social/analytics').expect(200);
+
+    expect(res.body.data).toMatchObject({
+      windowDays: 30,
+      followers: { series: [], current: 0, netChange: 0 },
+      engagement: { rows: [], total: 0 },
+      publishing: { byDay: [], published: 0 },
+      inbound: { total: 0, unread: 0, heatmap: [] },
+    });
+    // The limits travel with the numbers, so the panel cannot print a figure without them.
+    expect(res.body.data.limits.length).toBeGreaterThan(0);
+  });
+
+  it('answers for the window it was asked for, and falls back to thirty for one it is not', async () => {
+    expect((await apiRequest(app).get('/api/social/analytics?window=90').expect(200)).body.data.windowDays).toBe(90);
+    // A stale bookmark is not a client bug: the payload says which window it actually answered for.
+    expect((await apiRequest(app).get('/api/social/analytics?window=7').expect(200)).body.data.windowDays).toBe(30);
+  });
+
+  it('counts the snapshots and items that were recorded', async () => {
+    const now = Date.now();
+    seedAccount();
+    repos.socialMetricsRepository.replace([
+      { id: 's1', accountId: 'acc-1', capturedAt: new Date(now - 5 * 86_400_000).toISOString(), followers: 1200 },
+      { id: 's2', accountId: 'acc-1', capturedAt: new Date(now - 86_400_000).toISOString(), followers: 1300 },
+    ]);
+    repos.socialInboundRepository.replace([
+      {
+        id: 'i1',
+        accountId: 'acc-1',
+        platformMessageId: 'm1',
+        kind: 'reply',
+        author: 'Priya',
+        body: 'hi',
+        receivedAt: new Date(now - 3_600_000).toISOString(),
+        read: false,
+      },
+    ]);
+
+    const res = await apiRequest(app).get('/api/social/analytics').expect(200);
+
+    expect(res.body.data.followers).toMatchObject({ current: 1300, netChange: 100, accountsWithHistory: 1 });
+    expect(res.body.data.inbound).toMatchObject({ total: 1, unread: 1, byKind: { reply: 1 } });
+  });
+});
+
 describe('DELETE /api/social/accounts/:id', () => {
   it('404s an account that is not there', async () => {
     const res = await apiRequest(app).delete('/api/social/accounts/nope').expect(404);

@@ -4,10 +4,11 @@ import type { SocialsTab } from '../types';
 /**
  * The panel's tab strip.
  *
- * Two entries with **live counts**: the accounts that exist, and the posts the queue holds. Built on
- * `SubTab` inside a `role="group"` rather than a `tablist`, because `SubTab` carries no `role="tab"`
- * and a tablist whose children are not tabs is an axe `aria-required-children` failure — the Users
- * and Servers passes both record that.
+ * Three entries with **live counts** — the accounts that exist, the posts the queue holds, and the
+ * feed's total · unread — plus Analytics, which has no single number to show. Built on `SubTab` inside
+ * a `role="group"` rather than a `tablist`, because `SubTab` carries no `role="tab"` and a tablist whose
+ * children are not tabs is an axe `aria-required-children` failure — the Users and Servers passes both
+ * record that.
  */
 export function SocialsTabs({
   tab,
@@ -46,6 +47,11 @@ export function SocialsTabs({
           {/* The unread count is the number that decides whether to look, so it is not a subtle dot. */}
           {unreadCount > 0 && <span className="ml-1 font-semibold text-[var(--accent)]">· {unreadCount}</span>}
         </span>
+      </SubTab>
+      {/* No count on Analytics: a number beside a tab is a claim about what is inside it, and this tab
+          has three unrelated figures rather than one. */}
+      <SubTab active={tab === 'analytics'} onClick={() => onTab('analytics')}>
+        Analytics
       </SubTab>
     </div>
   );
