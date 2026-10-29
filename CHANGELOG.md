@@ -43,6 +43,65 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   disagree — including on the one that matters: an **unresolvable** placeholder is left visible rather
   than replaced with an empty string, because a prompt that quietly loses a clause means something else.
   A template is a reference, not an expression: no indexing, no arithmetic, no calls.
+- **Branches execute, and a skip now stops its own chain.** `logic.branch` compares two rendered values
+  (`left`, `operator`, `right` — ten operators, none of them JavaScript), `logic.transform` renders a
+  template into `value`, and `logic.merge` records which incoming paths were live. Skipping became
+  load-bearing: a node whose **every** incoming edge is dead does not run and records
+  `{ skipped: true, reason: 'No live upstream path' }`, which is what makes a branch mean anything.
+  **This is a behaviour change worth knowing:** a chain whose first step skipped (no model, disabled
+  skill) used to run its second step anyway, against an unresolved `{{placeholder}}`; it no longer does.
+  Branch arms are routed by edge label (`'true'` / `'false'`, with unlabelled meaning the true arm), so
+  a graph drawn before this keeps following the path it followed then.
+- **An agent can be a step in a graph.** `agent.ref` — the last silent node type but one — runs one agent
+  turn through `runAgentTask`, the same entry point the Agents panel's ▶ Run and a cron schedule use, so a
+  graph inherits the agent's own model, system prompt, and the skills and workflows it is allowed to use
+  instead of re-implementing a prompt. The prompt is rendered (`{{node.field}}`), the reply is the node
+  output, and the run is recorded as `trigger: 'workflow'` with `workflowId` / `workflowRunId` / `nodeId`
+  — the same provenance a skill run carries — so the Agents panel can say what asked. An agent that does
+  not exist, has no model, or whose model is not connected is recorded on the node; the run still
+  finishes.
+- **Branch arms are authored in the editor now.** A `logic.branch`'s arm lives on the edge that leaves
+  it, so selecting that edge gives the inspector `if true` / `if false`; the label round-trips through
+  `workflowToFlow` / `flowToWorkflow` and `isFlowDirty` counts a changed arm as an edit. That last part
+  was the bug the tests caught: without it the canvas called itself clean after an arm changed, Save
+  stayed disabled, and the label would have been lost on the way out. A graph can now be built entirely
+  in the UI instead of by hand-editing JSON.
+- **The branch and transform editors stopped promising JavaScript.** They asked for a "Condition (JS
+  expression)" and a `(input) => …` function, which the server could only honour by evaluating
+  user-supplied code in-process — the decision the Code panel's `▶ Run` is still waiting on. Both nodes
+  take declarative config now, the editor asks for exactly that, and `packages/shared/src/branch.ts`
+  holds the operator list the editor's select and the runner's switch both read.
+- **A workflow can mail its own result.** `output.email` — the last silent output node — now sends
+  through the Inbox's SMTP path, using the first **connected** account (or `config.accountId`), which
+  is the same rule password reset follows, so a workflow cannot send from an account the Inbox has not
+  verified. `to` (comma-separated), `subject` and `body` are rendered; no recipient and no connected
+  account are skips that name the gap, and a transport failure is recorded on the node rather than
+  failing the run.
+- **Two more node types execute: `utility.subworkflow` and `utility.comment`.** The subworkflow node
+  runs another workflow **and awaits it**, with `inputMapping` rendered and passed in, recording
+  `{ workflowId, runId, status }` — awaited rather than fire-and-forget like a workflow skill, because
+  composition is the point and the next node has to be able to use the child's run. That makes a cycle
+  a hang instead of an error, so depth travels in the run input under `__subworkflowDepth` and a node
+  five levels down skips with a reason that asks about the cycle. A comment node now records its
+  rendered `text`, so the Output tab shows what the author wrote and `{{c1.note}}` works downstream.
+- **Templating reaches every node that reads text, and a `utility.http` node executes.** The `{{…}}` rule
+  now renders a `skill` node's `input` (as a whole object, numbers and booleans untouched), an
+  `utility.http` node's `url`, `headers` and `body`, `output.note`, `output.file`'s filename — before
+  the name is sanitised, so a rendered name cannot slip past that step — and `output.database`'s label.
+  `utility.http` was another node type the palette drew and the runner ignored: it is now one
+  `fetch` through `safeFetch`, the same SSRF guard HTTP skills use, with a refusal recorded on the node
+  rather than failing the run.
+- **A speech-to-text node, so a workflow can transcribe what it just said.** `model.audio.stt` was one of
+  nine node types the palette offered and the runner ignored. It needed no new plumbing — the adapters
+  already transcribe for the Audio panel — so the branch reads `config.audioData` (a data URL, the same
+  shape `POST /audio/transcribe` takes), passes `language` / `translate` through, and templates the
+  audio, which is what makes a speak-then-transcribe chain expressible.
+- **`DELETE /api/models/local/:modality/:fileName` deletes the user's copy again.** The guard that
+  refuses to delete a file the Studio ships consulted the bundle *first*, so a name the panel listed
+  from the user's own models root became undeletable as soon as the bundle happened to ship the same
+  file. The order is now: does the user own it (then it is theirs to delete) → does the bundle ship it
+  (then 409 with the reason) → otherwise 404. `isSafeModelFileName` is one predicate behind the route's
+  400 and the manager's traversal guard, instead of two copies of the same check.
 - **Group chat runs on any chat-capable runtime.** A room used to be wired to the Ollama
   adapter, so llama.cpp, Unsloth and cloud providers could not take part even though single
   chats could. Each turn now resolves its own agent's model through the same registry a chat

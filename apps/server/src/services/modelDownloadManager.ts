@@ -270,6 +270,17 @@ function toError(error: unknown): string {
  * Range requests. Emits `DownloadServerEvent`s on the 'event' channel for the
  * WebSocket layer to broadcast.
  */
+/**
+ * A file name that cannot escape its modality directory.
+ *
+ * One predicate, three readers: `hasLocalModel` and `deleteLocalModel` here, and the delete route
+ * (`400` before it starts looking at roots). Duplicating it is how the traversal guard and its check
+ * drift apart.
+ */
+export function isSafeModelFileName(fileName: string): boolean {
+  return Boolean(fileName) && !fileName.includes('/') && !fileName.includes('\\') && !fileName.includes('..');
+}
+
 export class ModelDownloadManager extends EventEmitter {
   /** Explicit root override (from the `configDir` option); unset uses the resolved root. */
   private readonly modelsRootOverride: string | undefined;
@@ -313,6 +324,18 @@ export class ModelDownloadManager extends EventEmitter {
   }
 
   /** Local files on disk: { modality, fileName, size, path }. */
+  /**
+   * True when the user's own models root holds a file (or audio repo directory) by that name.
+   *
+   * The Models panel lists exactly this root, so this is the question a delete has to ask first:
+   * a name present here is the user's copy even when the bundle ships one of the same name, and
+   * deleting it is theirs to do. `false` for an unsafe name — see `isSafeModelFileName`.
+   */
+  hasLocalModel(modality: Modality, fileName: string): boolean {
+    if (!isSafeModelFileName(fileName)) return false;
+    return existsSync(join(this.modelsDir(modality), fileName));
+  }
+
   listLocalFiles(): Array<{ modality: Modality; fileName: string; size: number; path: string }> {
     const files: Array<{ modality: Modality; fileName: string; size: number; path: string }> = [];
     for (const modality of ['text', 'image', 'audio', 'video', '3d'] as Modality[]) {
@@ -335,7 +358,7 @@ export class ModelDownloadManager extends EventEmitter {
 
   /** Deletes a downloaded model file (or audio repo directory). Path traversal-safe. */
   deleteLocalModel(modality: Modality, fileName: string): boolean {
-    if (!fileName || fileName.includes('/') || fileName.includes('\\') || fileName.includes('..')) {
+    if (!isSafeModelFileName(fileName)) {
       throw new Error('Invalid file name');
     }
     const baseDir = this.modelsDir(modality);

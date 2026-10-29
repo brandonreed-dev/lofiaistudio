@@ -34,9 +34,12 @@ export interface WorkflowEditorApi {
 
   selection: EditorSelection;
   selectedNode: Node | null;
+  selectedEdge: Edge | null;
   selectNode: (id: string | null) => void;
   selectEdge: (id: string | null) => void;
   clearSelection: () => void;
+  /** Writes an arm label (`'true'` / `'false'`) onto an edge; `null` clears it. */
+  setEdgeLabel: (id: string, label: string | null) => void;
 
   addNode: (
     type: string,
@@ -125,6 +128,42 @@ export function useWorkflowEditor({
   const selectedNode = useMemo(
     () => (selection?.kind === 'node' ? (nodes.find((node) => node.id === selection.id) ?? null) : null),
     [nodes, selection],
+  );
+
+  const selectedEdge = useMemo(
+    () => (selection?.kind === 'edge' ? (edges.find((edge) => edge.id === selection.id) ?? null) : null),
+    [edges, selection],
+  );
+
+  /**
+   * Set (or clear) an edge's arm label.
+   *
+   * Small enough to look like it belongs in the canvas, but it is here because it changes what the
+   * graph *means*: the runner routes a `logic.branch` by this label, so writing it has to go through
+   * the same dirty-tracking path as any other edit.
+   */
+  const setEdgeLabel = useCallback(
+    (id: string, label: string | null) => {
+      setEdges((current) =>
+        current.map((edge) => {
+          if (edge.id !== id) return edge;
+          // `delete` rather than assigning `undefined`: ReactFlow's edge type does not accept an
+          // explicit `label: undefined`, and an absent label is what keeps `isFlowDirty` honest.
+          const next: Edge = { ...edge };
+          if (label) {
+            next.label = label;
+            next.labelStyle = { fill: 'var(--text-1)', fontSize: 11 };
+            next.labelBgStyle = { fill: 'var(--bg-1)' };
+          } else {
+            delete next.label;
+            delete next.labelStyle;
+            delete next.labelBgStyle;
+          }
+          return next;
+        }),
+      );
+    },
+    [setEdges],
   );
 
   const selectNode = useCallback((id: string | null) => {
@@ -297,9 +336,11 @@ export function useWorkflowEditor({
     onConnect,
     selection,
     selectedNode,
+    selectedEdge,
     selectNode,
     selectEdge,
     clearSelection,
+    setEdgeLabel,
     addNode,
     deleteSelection,
     renameNode,

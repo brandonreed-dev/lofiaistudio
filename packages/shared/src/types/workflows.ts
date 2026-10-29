@@ -51,6 +51,13 @@ export interface WorkflowEdge {
   id: string;
   from: string;
   to: string;
+  /**
+   * Which arm of a `logic.branch` this edge leaves on: `'true'` or `'false'`.
+   *
+   * Optional, and an unlabelled edge means the "true" arm — so a graph drawn before branches executed
+   * keeps following the same path it followed then. The runner reads it; nothing requires it.
+   */
+  label?: string;
 }
 
 export interface Workflow {

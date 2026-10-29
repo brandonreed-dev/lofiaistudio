@@ -41,11 +41,17 @@ export function InspectorPanel({ workflow, editor, onClose }: InspectorPanelProp
   const [configDraft, setConfigDraft] = useState<string | null>(null);
   const { data: skills = [] } = useCollection('skills');
   const { data: allWorkflows = [] } = useCollection('workflows');
+  const { data: agents = [] } = useCollection('agents');
 
   const node = editor.selectedNode;
+  const edge = editor.selectedEdge;
   const nodeId = node?.id ?? null;
   const nodeType = String(node?.data?.nodeType ?? '');
   const nodeConfig = (node?.data?.config as Record<string, unknown> | undefined) ?? undefined;
+
+  /** The node an edge leaves, and whether that node is what routes on labels. */
+  const edgeSource = edge ? editor.nodes.find((candidate) => candidate.id === edge.source) : undefined;
+  const edgeSourceIsBranch = String(edgeSource?.data?.nodeType ?? '') === 'logic.branch';
 
   const status = useMemo(() => {
     if (!nodeId || !editor.activeRun) return null;
@@ -67,7 +73,42 @@ export function InspectorPanel({ workflow, editor, onClose }: InspectorPanelProp
         <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--text-3)]">
           {workflow.name}
         </span>
-        <p className="text-[13px] text-[var(--text-2)]">Select a node to inspect its properties.</p>
+        {edge ? (
+          <>
+            <b className="text-[13.5px] font-semibold text-[var(--text-0)]">Connection</b>
+            <p className="text-[12.5px] text-[var(--text-2)]">
+              {String(edgeSource?.data?.label ?? edge.source)} →{' '}
+              {String(editor.nodes.find((candidate) => candidate.id === edge.target)?.data?.label ?? edge.target)}
+            </p>
+            {edgeSourceIsBranch ? (
+              <Field label="Arm (which branch result follows this edge)">
+                <div className="flex gap-1.5">
+                  {(['true', 'false'] as const).map((arm) => (
+                    <button
+                      key={arm}
+                      type="button"
+                      aria-pressed={edge.label === arm}
+                      onClick={() => editor.setEdgeLabel(edge.id, arm)}
+                      className={`flex-1 cursor-pointer rounded-md border px-2.5 py-1.5 text-[12.5px] transition-colors ${
+                        edge.label === arm
+                          ? 'border-[var(--accent)] bg-[var(--bg-3)] text-[var(--text-0)]'
+                          : 'border-[var(--border-c)] text-[var(--text-2)] hover:text-[var(--text-0)]'
+                      }`}
+                    >
+                      if {arm}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            ) : (
+              <p className="text-[11px] text-[var(--text-3)]">
+                Labels only route a <code>logic.branch</code>'s arms. This edge always carries.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-[13px] text-[var(--text-2)]">Select a node to inspect its properties.</p>
+        )}
       </aside>
     );
   }
@@ -148,6 +189,7 @@ export function InspectorPanel({ workflow, editor, onClose }: InspectorPanelProp
               onNodesChange: editor.setNodes,
               skills,
               allWorkflows,
+              agents,
             })}
           </>
         )}

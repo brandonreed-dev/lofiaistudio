@@ -144,7 +144,7 @@ directory first and the bundle's second, and `app.ts` hands both to the built-in
 | --- | --- |
 | The user's root is scanned first, and a name is listed once | a copy somebody downloaded must shadow the shipped one, or a stale default would override their choice for ever |
 | Downloads only ever write to the user's root | the bundle is repository content; a download landing there would show up as a diff |
-| `DELETE /api/models/local/:modality/:fileName` answers **409** for a bundled file | it is a real file, just not ours to remove — "File not found" would be a lie told by the panel's own list |
+| `DELETE /api/models/local/:modality/:fileName` answers **409** for a file that exists only in the bundle | the user's own copy is theirs to delete even when the bundle ships the same name — the bundle is consulted only when the primary root has nothing under that name, and then "File not found" would be a lie about a file that is real |
 | `defaults/models/*` is gitignored | weights are gigabytes; ship them with Git LFS or as a release artifact |
 
 The transformers adapter derives the bundled embeddings root the same way it derives the primary one

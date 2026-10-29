@@ -63,7 +63,7 @@ source of truth, so no counter can drift.
 ## Data model
 
 ```ts
-type AgentRunTrigger = 'chat' | 'channel' | 'room' | 'schedule' | 'manual';
+type AgentRunTrigger = 'chat' | 'channel' | 'room' | 'schedule' | 'manual' | 'workflow';
 type AgentRunStatus = 'running' | 'completed' | 'failed' | 'cancelled';
 
 interface AgentRun {
@@ -76,6 +76,8 @@ interface AgentRun {
   runtime?: string;
   toolsEnabled?: boolean;   // agent tool calling is Ollama-only; see below
   sessionId? / channelId? / roomId? / scheduleId?: string;
+  // `trigger: 'workflow'` — the `agent.ref` node that asked, so the two records point at each other
+  workflowId? / workflowRunId? / nodeId?: string;
   startedAt: string;
   completedAt?: string;
   durationMs?: number;

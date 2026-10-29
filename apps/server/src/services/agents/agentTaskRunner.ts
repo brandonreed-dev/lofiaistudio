@@ -31,8 +31,12 @@ export interface AgentTaskRequest {
   agent: Agent;
   /** What to ask it — the panel's prompt, or a schedule's task name. */
   prompt: string;
-  trigger: 'manual' | 'schedule';
+  trigger: 'manual' | 'schedule' | 'workflow';
   scheduleId?: string;
+  /** Provenance when a workflow node asked, mirroring `SkillRun`'s origin fields. */
+  workflowId?: string;
+  workflowRunId?: string;
+  nodeId?: string;
 }
 
 export interface AgentTaskResult {
@@ -98,6 +102,9 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
       runtime: match.model.runtime,
       toolsEnabled,
       ...defined('scheduleId', request.scheduleId),
+      ...defined('workflowId', request.workflowId),
+      ...defined('workflowRunId', request.workflowRunId),
+      ...defined('nodeId', request.nodeId),
       // The run row is closed from this same measurement, so it reports one
       // duration and one token count rather than a second clock.
       onRecord: (run) => {

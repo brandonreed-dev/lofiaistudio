@@ -6,7 +6,7 @@ import type { Modality, StartDownloadRequest } from '@lofiaistudio/shared';
 import type { Model } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { modelDownloadManager } from '../../services/modelDownloadManager.js';
+import { modelDownloadManager, isSafeModelFileName } from '../../services/modelDownloadManager.js';
 import { modelsRootsFor } from '../../services/modelsDir.js';
 import { createApiRouteHelpers } from './context.js';
 
@@ -167,26 +167,33 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
     try {
       const modality = req.params.modality as Modality;
       const fileName = req.params.fileName!;
-      /**
-       * A model that ships with the Studio is not ours to delete.
-       *
-       * The delete only reaches the user's models root, so without this check a bundled model would
-       * answer "File not found" — true of that root and misleading to a reader looking at a model the
-       * panel just showed them. The file is removed from `defaults/models` instead.
-       */
-      const bundled = modelsRootsFor(modality)
-        .slice(1)
-        .some((root) => existsSync(join(root, fileName)));
-      if (bundled) {
-        return fail(
-          res,
-          `${fileName} ships with the Studio (defaults/models), so it cannot be deleted here. Remove it from the bundle instead.`,
-          409,
-        );
+      if (!isSafeModelFileName(fileName)) {
+        return fail(res, 'Invalid file name', 400);
       }
-
-      const deleted = modelDownloadManager.deleteLocalModel(modality, fileName);
-      if (!deleted) {
+      /**
+       * The user's own copy is deletable even when the bundle ships a file of the same name.
+       *
+       * The order matters and is the whole point of this block: `GET /local` lists the user's root
+       * only, so a row the panel showed is the user's — a shadowed name is **their** download, not
+       * the bundle's, and refusing it (as this route first did) makes a file listed on screen
+       * undeletable. The bundle is consulted only when the primary root has nothing under that name,
+       * and then the answer is 409 rather than "File not found": the file is real, just not ours.
+       */
+      if (modelDownloadManager.hasLocalModel(modality, fileName)) {
+        if (!modelDownloadManager.deleteLocalModel(modality, fileName)) {
+          return fail(res, 'File not found', 404);
+        }
+      } else {
+        const bundled = modelsRootsFor(modality)
+          .slice(1)
+          .some((root) => existsSync(join(root, fileName)));
+        if (bundled) {
+          return fail(
+            res,
+            `${fileName} ships with the Studio (defaults/models), so it cannot be deleted here. Remove it from the bundle instead.`,
+            409,
+          );
+        }
         return fail(res, 'File not found', 404);
       }
       addActivity({

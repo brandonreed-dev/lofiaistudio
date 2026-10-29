@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTemplate } from './template.js';
+import { resolveTemplate, resolveTemplateDeep } from './template.js';
 
 describe('resolveTemplate', () => {
   it('leaves text with no placeholder exactly as it was', () => {
@@ -48,5 +48,41 @@ describe('resolveTemplate', () => {
     const context = { a: { text: 'one' } };
     expect(resolveTemplate('{{a.text.toUpperCase()}}', context)).toBe('{{a.text.toUpperCase()}}');
     expect(resolveTemplate('{{a[0]}}', context)).toBe('{{a[0]}}');
+  });
+});
+
+describe('resolveTemplateDeep', () => {
+  const context = { summary: { text: 'the summary' }, run: { id: 'r-1' } };
+
+  it('renders the strings inside an object and leaves the keys alone', () => {
+    expect(resolveTemplateDeep({ note: '{{summary.text}}', ref: '{{run.id}}' }, context)).toEqual({
+      note: 'the summary',
+      ref: 'r-1',
+    });
+  });
+
+  it('walks nested objects and arrays', () => {
+    const input = { a: { b: ['{{run.id}}', 2] }, c: 'plain' };
+    expect(resolveTemplateDeep(input, context)).toEqual({ a: { b: ['r-1', 2] }, c: 'plain' });
+  });
+
+  it('leaves numbers, booleans and null untouched', () => {
+    // A header value or a body field can be a number; stringifying it here would change the JSON
+    // the node sends.
+    expect(resolveTemplateDeep({ n: 3, flag: false, empty: null }, context)).toEqual({
+      n: 3,
+      flag: false,
+      empty: null,
+    });
+  });
+
+  it('keeps a placeholder it cannot resolve, like the single-string form', () => {
+    expect(resolveTemplateDeep({ note: '{{nope.text}}' }, context)).toEqual({ note: '{{nope.text}}' });
+  });
+
+  it('does not mutate the value it was given', () => {
+    const input = { note: '{{run.id}}' };
+    resolveTemplateDeep(input, context);
+    expect(input.note).toBe('{{run.id}}');
   });
 });

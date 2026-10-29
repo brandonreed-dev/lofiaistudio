@@ -233,6 +233,22 @@ describe('dirty tracking', () => {
     expect(isFlowDirty(workflow, nodes, edges)).toBe(false);
   });
 
+  it('treats a changed branch arm label as an edit', () => {
+    // The label decides which arm the runner follows, so a canvas that called itself clean after an
+    // arm changed would leave Save disabled and the change unsaved.
+    const workflow = makeWorkflow();
+    const nodes = [
+      flowNode('n1', 'trigger.manual', 'Manual trigger', 40, 150),
+      flowNode('n2', 'skill', 'Check Ollama health', 300, 150, { skillId: 's1' }),
+    ];
+
+    expect(isFlowDirty(workflow, nodes, [{ id: 'e1', source: 'n1', target: 'n2', label: 'false' }] as Edge[])).toBe(
+      true,
+    );
+    // The stored graph has no labels, so the same edge unlabelled is clean.
+    expect(isFlowDirty(workflow, nodes, [{ id: 'e1', source: 'n1', target: 'n2' }] as Edge[])).toBe(false);
+  });
+
   it('ignores sub-pixel drift but notices a real move', () => {
     const workflow = makeWorkflow();
     const edges: Edge[] = [{ id: 'e1', source: 'n1', target: 'n2' }];

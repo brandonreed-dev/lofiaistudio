@@ -100,4 +100,49 @@ describe('workflowHelpers — workflowToFlow / flowToWorkflow round-trip', () =>
       edges: [{ id: 'e1', from: 'n1', to: 'n1' }],
     });
   });
+
+  it('carries a branch arm label both ways', () => {
+    // The label is what the runner routes on, so losing it on save would silently flatten a branch
+    // into "always follow this edge".
+    const workflow: Workflow = {
+      id: 'wf',
+      name: 'Test',
+      description: '',
+      project: 'General',
+      category: 'General',
+      enabled: true,
+      createdAt: 'now',
+      updatedAt: 'now',
+      nodes: [
+        { id: 'b1', type: 'logic.branch', label: 'Choice', x: 0, y: 0, config: {} },
+        { id: 'n1', type: 'output.note', label: 'Then', x: 1, y: 0, config: {} },
+      ],
+      edges: [{ id: 'e1', from: 'b1', to: 'n1', label: 'false' }],
+    };
+
+    const flow = workflowToFlow(workflow);
+    expect(flow.edges[0].label).toBe('false');
+
+    const saved = flowToWorkflow(workflow, flow.nodes, flow.edges);
+    expect(saved.edges[0]).toEqual({ id: 'e1', from: 'b1', to: 'n1', label: 'false' });
+  });
+
+  it('leaves an unlabelled edge unlabelled rather than writing an empty string', () => {
+    // `label: ''` would round-trip as a label the runner then compares against 'true'.
+    const workflow: Workflow = {
+      id: 'wf',
+      name: 'Test',
+      description: '',
+      project: 'General',
+      category: 'General',
+      enabled: true,
+      createdAt: 'now',
+      updatedAt: 'now',
+      nodes: [],
+      edges: [],
+    };
+    const saved = flowToWorkflow(workflow, [], [{ id: 'e1', source: 'a', target: 'b', label: '' } as never]);
+
+    expect(saved.edges[0]).toEqual({ id: 'e1', from: 'a', to: 'b' });
+  });
 });

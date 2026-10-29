@@ -134,7 +134,9 @@ export function isFlowDirty(workflow: Workflow, nodes: Node[], edges: Edge[]): b
         config: stableStringify(node.config ?? {}),
       }))
       .sort(byId),
-    edges: workflow.edges.map((edge) => ({ id: edge.id, from: edge.from, to: edge.to })).sort(byId),
+    edges: workflow.edges
+      .map((edge) => ({ id: edge.id, from: edge.from, to: edge.to, label: edge.label ?? '' }))
+      .sort(byId),
   });
 
   const current = stableStringify({
@@ -148,7 +150,16 @@ export function isFlowDirty(workflow: Workflow, nodes: Node[], edges: Edge[]): b
         config: stableStringify(node.data?.config ?? {}),
       }))
       .sort(byId),
-    edges: edges.map((edge) => ({ id: edge.id, from: edge.source, to: edge.target })).sort(byId),
+    edges: edges
+      .map((edge) => ({
+        id: edge.id,
+        from: edge.source,
+        to: edge.target,
+        // A branch arm is part of the graph, so changing one is an edit: without this the canvas
+        // stayed "clean" and Save stayed disabled, which would have lost the label.
+        label: typeof edge.label === 'string' ? edge.label : '',
+      }))
+      .sort(byId),
   });
 
   return saved !== current;

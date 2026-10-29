@@ -1,5 +1,6 @@
 import type { Node } from '@xyflow/react';
 import type { Skill, Workflow as WorkflowType } from '@lofiaistudio/shared';
+import { BRANCH_OPERATORS, branchOperatorTakesRight } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 
@@ -12,6 +13,8 @@ interface RenderConfigFieldsProps {
   onNodesChange: React.Dispatch<React.SetStateAction<Node[]>>;
   skills: Skill[];
   allWorkflows: WorkflowType[];
+  /** For the `agent.ref` node — the roster a graph can hand work to. */
+  agents?: Array<{ id: string; name: string }>;
 }
 
 /** Type-specific config field renderers extracted from InspectorPanel. */
@@ -24,8 +27,43 @@ export function renderConfigFields({
   onNodesChange,
   skills,
   allWorkflows,
+  agents = [],
 }: RenderConfigFieldsProps) {
   if (!nodeType) return null;
+
+  if (nodeType === 'agent.ref') {
+    return (
+      <>
+        <Field label="Agent">
+          <Select
+            value={(nodeConfig?.agentId as string) ?? ''}
+            onChange={(e) => updateConfig('agentId', e.target.value)}
+          >
+            <option value="">Select agent…</option>
+            {agents.map((agent) => (
+              <option key={agent.id} value={agent.id}>
+                {agent.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Prompt">
+          <Textarea
+            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y text-[12px]"
+            rows={3}
+            value={(nodeConfig?.prompt as string) ?? ''}
+            onChange={(e) => updateConfig('prompt', e.target.value)}
+            placeholder="Summarise this for me: {{node-abc.text}}"
+          />
+        </Field>
+        <div className="text-[11px] text-[var(--text-3)]">
+          Runs one agent turn with the agent's own model, system prompt, skills and workflows, and records it in the
+          Agents panel as a <code>workflow</code> run. The reply is this node's output; an agent with no connected model
+          is recorded on the node rather than failing the run.
+        </div>
+      </>
+    );
+  }
 
   // Type-specific config editors
   if (nodeType === 'model.text') {
@@ -405,20 +443,38 @@ export function renderConfigFields({
   // ─── New node type config forms ────────────────────────────────────────
 
   if (nodeType === 'logic.branch') {
+    const operator = (nodeConfig?.operator as string) ?? 'equals';
     return (
       <>
-        <Field label="Condition (JS expression)">
-          <Textarea
-            className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
-            rows={3}
-            value={(nodeConfig?.condition as string) ?? ''}
-            onChange={(e) => updateConfig('condition', e.target.value)}
-            placeholder="e.g. output.text.length > 100"
+        <Field label="Left value">
+          <Input
+            value={(nodeConfig?.left as string) ?? ''}
+            onChange={(e) => updateConfig('left', e.target.value)}
+            placeholder="{{node-abc.text}}"
           />
         </Field>
+        <Field label="Operator">
+          <Select value={operator} onChange={(e) => updateConfig('operator', e.target.value)}>
+            {BRANCH_OPERATORS.map((entry) => (
+              <option key={entry} value={entry}>
+                {entry.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {branchOperatorTakesRight(operator) && (
+          <Field label="Right value">
+            <Input
+              value={(nodeConfig?.right as string) ?? ''}
+              onChange={(e) => updateConfig('right', e.target.value)}
+              placeholder="expected"
+            />
+          </Field>
+        )}
         <div className="text-[11px] text-[var(--text-3)]">
-          Use {'{{'}nodeId.field{'}}'} to reference upstream outputs. If true, follows the first output; otherwise the
-          second.
+          Both sides are rendered first — use {'{{'}nodeId.field{'}}'} to reference upstream output. The edges leaving
+          this node are routed by their label: <code>true</code> or <code>false</code>, with an unlabelled edge taken
+          when the comparison is true.
         </div>
       </>
     );
@@ -451,6 +507,10 @@ export function renderConfigFields({
             onChange={(e) => updateConfig('maxIterations', parseInt(e.target.value) || 10)}
           />
         </Field>
+        <div className="text-[11px] text-[var(--text-3)]">
+          Not executed yet: the runner has no iteration model, so a loop node records nothing and its downstream nodes
+          still run once. Iterating a subgraph is its own change — see <code>docs/context/workflows.md</code>.
+        </div>
       </>
     );
   }
@@ -458,17 +518,18 @@ export function renderConfigFields({
   if (nodeType === 'logic.transform') {
     return (
       <>
-        <Field label="Transform expression (JS)">
+        <Field label="Template">
           <Textarea
             className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={4}
-            value={(nodeConfig?.expression as string) ?? ''}
-            onChange={(e) => updateConfig('expression', e.target.value)}
-            placeholder="e.g. (input) => ({ result: input.toUpperCase() })"
+            value={(nodeConfig?.template as string) ?? ''}
+            onChange={(e) => updateConfig('template', e.target.value)}
+            placeholder="{{node-abc.text}} — rendered and passed on as value"
           />
         </Field>
         <div className="text-[11px] text-[var(--text-3)]">
-          Receives upstream data as `input` parameter. Return transformed data.
+          Renders once against the upstream context and records the result as <code>value</code>. No JavaScript is
+          evaluated — this is a template, not an expression.
         </div>
       </>
     );

@@ -119,6 +119,28 @@ describe('useWorkflowEditor — the canvas', () => {
     expect(api.current.edges).toHaveLength(before);
   });
 
+  it('writes and clears an edge arm label, and marks the canvas dirty', () => {
+    const { api } = setup();
+
+    act(() => api.current.setEdgeLabel('e1', 'false'));
+    expect(api.current.edges[0]).toMatchObject({ id: 'e1', label: 'false' });
+    expect(api.current.dirty).toBe(true);
+
+    act(() => api.current.setEdgeLabel('e1', null));
+    expect(api.current.edges[0].label).toBeUndefined();
+  });
+
+  it('exposes the selected edge so the inspector can describe it', () => {
+    const { api } = setup();
+
+    act(() => api.current.selectEdge('e1'));
+
+    expect(api.current.selection).toEqual({ kind: 'edge', id: 'e1' });
+    expect(api.current.selectedEdge?.id).toBe('e1');
+    // A node is not selected at the same time, which is what the inspector keys on.
+    expect(api.current.selectedNode).toBeNull();
+  });
+
   it('removes a node with its edges, and an edge on its own', () => {
     const { api } = setup();
 

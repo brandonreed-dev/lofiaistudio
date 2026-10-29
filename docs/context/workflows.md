@@ -23,7 +23,7 @@ draw. Written as the companion to `docs/context/skills.md`, because the two shar
 
 ## What actually executes
 
-The palette offers **21** node types; the runner branches on **9**. That is the most important fact
+The palette offers **21** node types; the runner branches on **19**. That is the most important fact
 about this subsystem, so it is a table rather than a sentence:
 
 | Node type | Runs? | What it does |
@@ -33,17 +33,47 @@ about this subsystem, so it is a table rather than a sentence:
 | `model.image` | **yes** | `textToImage` through the resolved image model; prompt and negative prompt templated |
 | `model.video` | **yes** | `textToVideo`; prompt and negative prompt templated |
 | `model.audio.tts` | **yes** | `synthesize`; the text is templated |
+| `model.audio.stt` | **yes** | `transcribe`; `audioData` (a data URL) is templated, so a node can transcribe what a `tts` node upstream produced |
 | `skill` | **yes** | the skill's own `executionType`: HTTP call, nested workflow, or a Studio operation |
-| `output.note` · `output.toast` · `output.file` · `output.database` | **yes** | record the run's output; `toast` is the only one of the four that is templated |
-| `model.audio.stt` · `logic.*` · `utility.http` · `utility.subworkflow` · `utility.comment` · `output.email` · `agent.ref` | **no** | declared and drawn, executed by nothing — a node of one of these types produces **no output key at all** |
+| `output.note` · `output.toast` · `output.file` · `output.database` | **yes** | record the run's output; `note`, `toast`, `file`'s filename and `database`'s label are all rendered |
+| `utility.http` | **yes** | one guarded `fetch` through `safeFetch` (the same SSRF guard HTTP skills use); `url`, `headers` and `body` are rendered, and `GET`/`POST`/`PUT`/`DELETE` send `Content-Type: application/json` with the body for the last three |
+| `utility.subworkflow` | **yes** | runs another workflow **and awaits it**, with `inputMapping` rendered and passed in; records `{ workflowId, runId, status }`, so the next node can use the child's run. Nests at most **5** deep — see the note below |
+| `utility.comment` | **yes** | records its rendered `text` as `{ note }`, so the Output tab shows it and `{{c1.note}}` works downstream |
+| `output.email` | **yes** | mails the run through the **first connected Inbox account** (or `config.accountId`); `to`, `subject` and `body` are rendered. No recipient or no connected account is a skip that names the gap; a transport failure is recorded on the node |
+| `logic.branch` | **yes** | compares two rendered values (`left` *operator* `right`) and records `{ result, operator, left, right }`; the edges leaving it are routed by label (`true` / `false`, unlabelled = the true arm), which the inspector sets when you select the edge |
+| `logic.transform` | **yes** | renders `template` once and records it as `{ value }` — a template, **not** JavaScript |
+| `logic.merge` | **yes** | the OR-join, recorded: `{ merged, strategy, sources }`, where `sources` are the incoming nodes that were live |
+| `agent.ref` | **yes** | one agent turn through `runAgentTask` — the agent's own model, system prompt, skills and workflows; the prompt is rendered, the reply is the node output, and the run is recorded with `trigger: 'workflow'` plus this node as its origin |
+| `logic.loop` | **no** | declared and drawn, executed by nothing — a node of this type produces **no output key at all** |
 
 A node type that cannot run is still offered in the picker, and the inspector's Output tab says the
 node produced nothing. That is a known gap, not a design: closing it means implementing the node in
 the runner (each is its own change) or removing it from `NODE_TYPE_META`.
 
-**Chaining is limited to the prompt.** `model.text`, `model.image` (prompt and negative prompt),
-`model.video` and `model.audio.tts` send their text through `resolveTemplate`, so one node's answer can
-be a later node's input:
+**Skip propagation is what makes branches mean anything.** A node whose every incoming edge is dead
+does **not** run; it records `{ skipped: true, reason: 'No live upstream path' }` and the graph continues.
+
+- An output is **live** unless it says `skipped: true` — which is why every skip in the runner writes
+  that flag rather than omitting an output. A node skipped for any reason (no model, disabled skill, a
+  loop that never ran) therefore stops its own chain: the alternative was a toast built from a
+  `{{placeholder}}` that never resolved, which looks like a result and is not one.
+- An edge leaving a `logic.branch` is dead when it disagrees with the decision. A labelled edge
+  (`'true'` / `'false'`) is routed by its label; an unlabelled one is the **true** arm, so a graph drawn
+  before branches executed keeps following the same path it followed then.
+- The join rule is "all incoming dead", which makes `logic.merge` an OR-join without the runner needing
+  a join algorithm: any live input is enough to run.
+- A root node (no incoming edges) always runs. **This behaviour change is the one to know about:**
+  before it, a chain whose first step skipped produced a second step anyway.
+
+**Subworkflows are bounded.** `utility.subworkflow` awaits the nested run — composition is the point,
+so its result has to be available to the next node — which would turn a cycle (A calls B, B calls A)
+into a hang rather than an error. The depth therefore travels in the run input under
+`__subworkflowDepth`, and a node at depth 5 skips with `Subworkflow limit reached (5 deep) — is there
+a cycle?`. The limit is a guard, not a design: a workflow that legitimately needs six levels is a
+signal that the graph should be one graph.
+
+**Chaining works wherever a node reads text.** Every executing node renders `{{…}}`, so today's
+`{{summary.text}}` shape is how the graph does its wiring:
 
 ```json
 { "id": "summary", "type": "model.text", "config": { "prompt": "Summarise: {{input.notes}}" } }
@@ -60,8 +90,16 @@ all of them `resolveTemplate`'s (shared with `output.toast`, so the two cannot d
 3. anything else is stringified, so `{{first.tokens}}` works too.
 
 A template is a **reference, not an expression**: no indexing, no arithmetic, no function calls
-(`{{a.text.toUpperCase()}}` is sent verbatim). A `skill` node's `input` values are **not** templated
-yet, and neither are `output.note` / `output.file`'s filename — the model nodes and the toast are.
+(`{{a.text.toUpperCase()}}` is sent verbatim).
+
+**Where it applies.** Every place a node sends or records text: the four model nodes (`prompt`,
+`negativePrompt`, `text`, `audioData`), a `skill` node's `input` (rendered as a whole object by
+`resolveTemplateDeep`, which leaves numbers and booleans alone so a body field stays a number), an
+`utility.http` node's `url`, `headers` and `body`, a `utility.subworkflow` node's `inputMapping`, a
+`utility.comment` node's `text`, `output.note`, `output.toast`, `output.file`'s filename (rendered
+*before* the name is sanitised), `output.database`'s label, `output.email`'s `to`, `subject` and `body`,
+and a `logic.branch`'s `left` / `right`, `logic.transform`'s `template` and an `agent.ref`'s `prompt`.
+`logic.loop` does not run at all, so there is nothing to render there.
 
 ## A run
 
@@ -98,6 +136,11 @@ a second `version` field.
   nothing.
 - **One node registry.** `nodeCatalog.ts` owns label, colour and category per type; the palette, the
   canvas and the inspector all read it, so a type cannot exist in one and be missing in another.
+- **A branch's arm is authored on the edge.** Selecting an edge whose source is a `logic.branch` gives
+  the inspector an `if true` / `if false` control; the label travels with the edge (`workflowToFlow` /
+  `flowToWorkflow` carry it) and `isFlowDirty` counts a changed arm as an edit — without that the canvas
+  would call itself clean and leave Save disabled, losing the change. Any other edge says it always
+  carries, because labels only route branch arms.
 - **The run is not faked.** There is no progress bar and no live tail: a run produces a record when it
   finishes, and the log says "not a live tail".
 - **Test step is absent.** The runner has no single-node endpoint, so the inspector's button reads
@@ -114,11 +157,11 @@ Export writes the native JSON, which is the same shape the bundle loader reads.
 
 ## Not implemented (deliberate)
 
-- **Nine of the 21 node types** (see the table above).
-- **Templating in a `skill` node's `input`, and in `output.note` / `output.file`'s filename.** The
-  model nodes and `output.toast` render; the rest pass their config through as written.
+- **One of the 21 node types** (see the table above): `logic.loop`. It needs an iteration model the
+  runner does not have — running a subgraph N times is not a node-sized change — and its editor now says
+  so where a user would look.
 - **`logic.*` control flow.** Nodes execute in topological order with no skip propagation, so a branch
-  or a loop has nothing to act on.
+  or a loop has nothing to act on. This is why the `logic.*` family is the hard remainder.
 - **A live progress channel.** No per-node progress, no streaming, no span timings; node output is
   recorded per node after the node finishes.
 - **A marketplace.** There is no registry; Import and the shipped `defaults/` bundle are the two ways a

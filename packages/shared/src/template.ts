@@ -30,3 +30,29 @@ export function resolveTemplate(template: string, context: Record<string, unknow
     return value != null ? String(value) : match;
   });
 }
+
+/**
+ * `resolveTemplate` through a whole config value: strings are rendered, arrays and plain objects are
+ * walked, and everything else (numbers, booleans, `null`) is returned untouched.
+ *
+ * For the node configs that are objects rather than a single string — a `skill` node's `input`, an
+ * `utility.http` node's `headers` and `body` — where the interesting value is one level down. It uses
+ * the same three rules as `resolveTemplate`, so `{"note": "{{n1.text}}"}` behaves exactly like a
+ * prompt that says the same thing.
+ *
+ * A cycle would recurse for ever, which is why this is documented as being for config values: node
+ * config arrives from JSON, which cannot contain one.
+ */
+export function resolveTemplateDeep<T>(value: T, context: Record<string, unknown>): T {
+  const walk = (input: unknown): unknown => {
+    if (typeof input === 'string') return resolveTemplate(input, context);
+    if (Array.isArray(input)) return input.map(walk);
+    if (input && typeof input === 'object') {
+      return Object.fromEntries(
+        Object.entries(input as Record<string, unknown>).map(([key, entry]) => [key, walk(entry)]),
+      );
+    }
+    return input;
+  };
+  return walk(value) as T;
+}

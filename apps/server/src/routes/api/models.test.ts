@@ -32,6 +32,7 @@ const managerMocks = vi.hoisted(() => ({
   removeDownload: vi.fn(),
   deleteJobOutput: vi.fn(),
   listLocalFiles: vi.fn(),
+  hasLocalModel: vi.fn(),
   deleteLocalModel: vi.fn(),
 }));
 
@@ -368,6 +369,7 @@ describe('downloaded model files', () => {
   });
 
   it('deletes a file and records an activity event', async () => {
+    managerMocks.hasLocalModel.mockReturnValue(true);
     managerMocks.deleteLocalModel.mockReturnValue(true);
 
     const res = await apiRequest(app([])).delete('/api/models/local/text/model.gguf').expect(200);
@@ -386,6 +388,7 @@ describe('downloaded model files', () => {
   });
 
   it('404s a file that is not there', async () => {
+    managerMocks.hasLocalModel.mockReturnValue(true);
     managerMocks.deleteLocalModel.mockReturnValue(false);
 
     const res = await apiRequest(app([])).delete('/api/models/local/text/absent.gguf').expect(404);
@@ -415,16 +418,61 @@ describe('downloaded model files', () => {
     }
   });
 
-  it('400s rather than 500s when the manager rejects the file name', async () => {
-    // `deleteLocalModel` refuses names that could escape the modality directory, and a
-    // bad name is the caller's mistake -- so it is a 400, not a 500.
+  it("deletes the user's own copy even when the bundle ships a name of the same name", async () => {
+    // The bug this pins: the guard used to consult the bundle *first*, so a name the panel listed
+    // from the user's root became undeletable as soon as the bundle happened to ship the same file.
+    // `GET /local` lists the user's root only, so a listed row is theirs.
+    const bundle = mkdtempSync(join(tmpdir(), 'lofiai-models-shadow-'));
+    writeFileSync(join(bundle, 'bundle.json'), JSON.stringify({ name: 'test', version: 1 }));
+    mkdirSync(join(bundle, 'models', 'text'), { recursive: true });
+    writeFileSync(join(bundle, 'models', 'text', 'shared.gguf'), 'BUNDLED');
+    const previous = process.env.LOFIAISTUDIO_BUNDLE_DIR;
+    process.env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+    managerMocks.hasLocalModel.mockReturnValue(true);
+    managerMocks.deleteLocalModel.mockReturnValue(true);
+
+    try {
+      const res = await apiRequest(app([])).delete('/api/models/local/text/shared.gguf').expect(200);
+
+      expect(res.body.data).toBe(true);
+      expect(managerMocks.deleteLocalModel).toHaveBeenCalledWith('text', 'shared.gguf');
+    } finally {
+      if (previous === undefined) delete process.env.LOFIAISTUDIO_BUNDLE_DIR;
+      else process.env.LOFIAISTUDIO_BUNDLE_DIR = previous;
+      rmSync(bundle, { recursive: true, force: true });
+    }
+  });
+
+  it('404s a file that exists in neither root', async () => {
+    managerMocks.hasLocalModel.mockReturnValue(false);
+
+    const res = await apiRequest(app([])).delete('/api/models/local/text/nowhere.gguf').expect(404);
+
+    expect(res.body.error).toBe('File not found');
+    expect(managerMocks.deleteLocalModel).not.toHaveBeenCalled();
+  });
+
+  it('400s when the filesystem refuses the delete', async () => {
+    // A permission error or a vanished directory: the caller's request was well formed, but the
+    // action could not be carried out, and it is not a server fault.
+    managerMocks.hasLocalModel.mockReturnValue(true);
     managerMocks.deleteLocalModel.mockImplementation(() => {
-      throw new Error('Invalid file name');
+      throw new Error('EACCES: permission denied');
     });
 
+    const res = await apiRequest(app([])).delete('/api/models/local/text/locked.gguf').expect(400);
+
+    expect(res.body.error).toContain('EACCES');
+  });
+
+  it('400s rather than 500s when the file name could escape its directory', async () => {
+    // The route asks `isSafeModelFileName` before it looks at any root, so a traversal attempt never
+    // reaches a filesystem check -- and `deleteLocalModel` keeps its own guard for its other callers.
     const res = await apiRequest(app([])).delete('/api/models/local/text/..%2Fsecrets.txt').expect(400);
 
     expect(res.body).toMatchObject({ success: false, error: 'Invalid file name' });
+    expect(managerMocks.hasLocalModel).not.toHaveBeenCalled();
+    expect(managerMocks.deleteLocalModel).not.toHaveBeenCalled();
   });
 });
 

@@ -11,7 +11,13 @@ import type { GenerationTokenUsage } from './usage.js';
  * four different surfaces and a figure like "N tasks in the last 7 days" is only
  * meaningful if you can say where they came from.
  */
-export type AgentRunTrigger = 'chat' | 'channel' | 'room' | 'schedule' | 'manual';
+/**
+ * What asked the agent to work.
+ *
+ * `'workflow'` exists because an `agent.ref` node can — see `docs/context/workflows.md`. The panel's
+ * run list shows this field, so a run that a graph started must not claim a person pressed a button.
+ */
+export type AgentRunTrigger = 'chat' | 'channel' | 'room' | 'schedule' | 'manual' | 'workflow';
 
 /**
  * How a run ended.
@@ -66,6 +72,12 @@ export interface AgentRun {
   roomId?: string;
   /** Cron schedule that fired the run (`trigger: 'schedule'`). */
   scheduleId?: string;
+  /** Workflow whose `agent.ref` node started the run (`trigger: 'workflow'`). */
+  workflowId?: string;
+  /** The workflow run the node belonged to, so the two records point at each other. */
+  workflowRunId?: string;
+  /** The node inside that graph, matching how a skill run records its origin. */
+  nodeId?: string;
   startedAt: string;
   completedAt?: string;
   /** Measured wall-clock time, exactly like `UsageEvent.durationMs`. */

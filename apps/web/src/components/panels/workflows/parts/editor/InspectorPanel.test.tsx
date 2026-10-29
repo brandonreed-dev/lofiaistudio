@@ -49,7 +49,11 @@ function makeRun(overrides: Partial<WorkflowRun> = {}): WorkflowRun {
   };
 }
 
-function makeEditor(selectedNode: Node | null, activeRun: WorkflowRun | null): WorkflowEditorApi {
+function makeEditor(
+  selectedNode: Node | null,
+  activeRun: WorkflowRun | null,
+  extra: Partial<WorkflowEditorApi> = {},
+): WorkflowEditorApi {
   return {
     nodes: selectedNode ? [selectedNode] : [],
     edges: [],
@@ -60,9 +64,11 @@ function makeEditor(selectedNode: Node | null, activeRun: WorkflowRun | null): W
     onConnect: vi.fn(),
     selection: selectedNode ? { kind: 'node', id: selectedNode.id } : null,
     selectedNode,
+    selectedEdge: null,
     selectNode: vi.fn(),
     selectEdge: vi.fn(),
     clearSelection: vi.fn(),
+    setEdgeLabel: vi.fn(),
     addNode: vi.fn(),
     deleteSelection: vi.fn(),
     renameNode: vi.fn(),
@@ -76,6 +82,7 @@ function makeEditor(selectedNode: Node | null, activeRun: WorkflowRun | null): W
     activeRun,
     nodeStatuses: new Map(),
     logLines: [],
+    ...extra,
   };
 }
 
@@ -92,6 +99,52 @@ beforeEach(() => {
 });
 
 describe('InspectorPanel', () => {
+  it('offers the arm control for an edge that leaves a branch', () => {
+    // The label is what the runner routes on, so it has to be editable somewhere; the edge is the
+    // thing that carries it, so the edge is what you select.
+    const branch = {
+      id: 'b1',
+      type: 'workflowNode',
+      position: { x: 0, y: 0 },
+      data: { label: 'Choice', nodeType: 'logic.branch', config: {} },
+    } as Node;
+    const sink = {
+      id: 'n2',
+      type: 'workflowNode',
+      position: { x: 1, y: 1 },
+      data: { label: 'Then', nodeType: 'output.note', config: {} },
+    } as Node;
+    const editor = makeEditor(null, null, {
+      nodes: [branch, sink],
+      selection: { kind: 'edge', id: 'e1' },
+      selectedEdge: { id: 'e1', source: 'b1', target: 'n2' } as never,
+    });
+    renderInspector(editor);
+
+    expect(screen.getByText('Choice → Then')).toBeTruthy();
+    fireEvent.click(screen.getByText('if false'));
+
+    expect(editor.setEdgeLabel).toHaveBeenCalledWith('e1', 'false');
+  });
+
+  it('says an ordinary edge always carries', () => {
+    const note = {
+      id: 'n1',
+      type: 'workflowNode',
+      position: { x: 0, y: 0 },
+      data: { label: 'Note', nodeType: 'output.note', config: {} },
+    } as Node;
+    const editor = makeEditor(null, null, {
+      nodes: [note],
+      selection: { kind: 'edge', id: 'e9' },
+      selectedEdge: { id: 'e9', source: 'n1', target: 'gone' } as never,
+    });
+    renderInspector(editor);
+
+    expect(screen.getByText(/Labels only route a/)).toBeTruthy();
+    expect(screen.queryByText('if true')).toBeNull();
+  });
+
   it('asks for a selection and names the open workflow when there is none', () => {
     renderInspector(makeEditor(null, null));
 

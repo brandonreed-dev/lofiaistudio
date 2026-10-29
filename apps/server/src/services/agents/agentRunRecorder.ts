@@ -39,6 +39,9 @@ export interface AgentRunInput {
   channelId?: string;
   roomId?: string;
   scheduleId?: string;
+  workflowId?: string;
+  workflowRunId?: string;
+  nodeId?: string;
 }
 
 /**
@@ -101,6 +104,9 @@ export function startAgentRun(input: AgentRunInput): StartedAgentRun {
       channelId: input.channelId,
       roomId: input.roomId,
       scheduleId: input.scheduleId,
+      workflowId: input.workflowId,
+      workflowRunId: input.workflowRunId,
+      nodeId: input.nodeId,
     }),
   };
   agentRunRepository.add(run);

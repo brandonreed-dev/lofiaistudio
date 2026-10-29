@@ -251,6 +251,15 @@ database ("database is not open"), and `dirFor` briefly inverted the meaning it 
 transformers suite failed eighteen tests within a second. Both were in the plumbing, not the feature,
 which is the point of having the plumbing tested.
 
+**Two follow-ups the gates and one question forced.** `model.audio.stt` was the cheapest of the nine
+silent node types — the adapters already transcribe — so it now runs, with `audioData` templated, which
+is what makes speak-then-transcribe expressible; writing its fixture against an adapter that lacked
+`getModels` also showed why resolution enumerates adapters when a node names no model. And asking
+"which rows does the Models panel actually list?" showed that the bundle's 409 guard had the order
+backwards: it refused to delete the user's **own** copy of a name the bundle happened to ship. The route
+now asks whether the user owns the file first, and `isSafeModelFileName` is one predicate behind the
+route's 400 and the manager's traversal guard instead of two copies of the same check.
+
 **Deviations, both deliberate and both recorded.** The four legacy seed rows (`skill-reddit-*`,
 `workflow-daily-shorts`, `workflow-runtime-check`) were **not** moved into `defaults/`: bundle ids must be
 `seed.`-prefixed and match the filename, so moving them would rename them for existing installs *and*
@@ -280,11 +289,12 @@ The numbers below were taken after the last change in that sprint (prompt templa
 
 | Check | Result |
 | --- | --- |
-| `npm test -w @lofiaistudio/server` | **195 files / 3 093 tests** — all pass (the e2e smoke is excluded from this run) |
-| `npm test -w @lofiaistudio/shared` | **27 files / 307 tests** — all pass |
-| `npm test -w @lofiaistudio/web` | **246 files / 2 856 tests** — all pass |
-| `npm run test:coverage -w @lofiaistudio/shared` | **97.32 / 87.95 / 98.42 / 98.87**, exit 0 against floors **97 / 86 / 98 / 98** |
-| `npm run test:coverage -w @lofiaistudio/server` | **93.26 / 83.37 / 94.24 / 94.70** — statements, functions and lines pass, every per-file pin passes, and the **global branch floor (84 %) is red at 83.37 %**. That floor was already red when the sprint began (83.41 %) and is I-33; it was not lowered to hide it |
+| `npm test -w @lofiaistudio/server` | **195 files / 3 130 tests** — all pass (the e2e smoke is excluded from this run) |
+| `npm test -w @lofiaistudio/shared` | **28 files / 332 tests** — all pass |
+| `npm test -w @lofiaistudio/web` | **246 files / 2 863 tests** — all pass |
+| `npm run test:coverage -w @lofiaistudio/web` | **78.78 / 69.50 / 76.00 / 78.96**, exit 0 against floors **78 / 69 / 75 / 78** |
+| `npm run test:coverage -w @lofiaistudio/shared` | **97.39 / 88.32 / 98.46 / 98.91**, exit 0 against floors **97 / 86 / 98 / 98** |
+| `npm run test:coverage -w @lofiaistudio/server` | **93.29 / 83.42 / 94.23 / 94.73** — statements, functions and lines pass, every per-file pin passes (including the pins on `models.ts` and the runner), and the **global branch floor (84 %) is red at 83.42 %**. That floor was already red when the sprint began (83.41 %) and is I-33; it was not lowered to hide it |
 | `npm run test:e2e` | **12 steps pass** — the eleven above plus a fresh boot that imports `seed.text.summarize` and `seed.workflow.runtime-health` and writes a `seed.bundle.applied` activity row |
 | `npm run typecheck` / `lint` / `format:check` | clean |
 
@@ -296,12 +306,10 @@ The numbers below were taken after the last change in that sprint (prompt templa
    install and a build, and the only gates this session could not run.
 3. **I-29** (unknown model reported as a 500) — small, self-contained, changes the API's status
    contract, so it wants its own change.
-4. **I-32** — a `bundled` flag on `Model`, so the Models panel can hide or disable Delete instead of
-   surfacing the server's 409 after the click. The server half is done and tested.
-5. **I-30** — the nine workflow node types that are drawn and executed by nothing. `model.audio.stt` is
-   the cheapest of them (the adapter path already works; only the node branch is missing) and it
-   completes the "voice memo → minutes" workflow now that prompts are templated.
-6. **I-31** — templating inside a `skill` node's `input`, and in `output.note` / `output.file`'s
-   filename. Same rule as the model nodes, three more call sites.
-7. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
+4. **I-32** — list the bundle's models in `GET /models/local` with a `bundled` flag, so the second root
+   is visible and Delete can be disabled with the reason. (Checking this turned up the real bug: the
+   409 guard used to refuse deleting the **user's own** shadowed copy. Fixed, with a regression test.)
+5. **I-30** — one node type is left: `logic.loop`, which needs an iteration model (running a subgraph N
+   times is a change to the execution loop, not a node). The other nine left the list across this pass.
+6. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
    (`test-utils` in the coverage denominator).

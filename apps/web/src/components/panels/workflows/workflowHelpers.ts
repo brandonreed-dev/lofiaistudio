@@ -52,6 +52,15 @@ export function workflowToFlow(workflow: WorkflowType): { nodes: Node[]; edges: 
     type: 'smoothstep',
     animated: false,
     style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.6 },
+    // An arm label is graph data, not decoration: the runner routes a `logic.branch` by it, so it has
+    // to survive the round-trip and be visible on the canvas.
+    ...(e.label
+      ? {
+          label: e.label,
+          labelStyle: { fill: 'var(--text-1)', fontSize: 11 },
+          labelBgStyle: { fill: 'var(--bg-1)' },
+        }
+      : {}),
   }));
   return { nodes, edges };
 }
@@ -70,6 +79,7 @@ export function flowToWorkflow(workflow: WorkflowType, flowNodes: Node[], flowEd
     id: e.id,
     from: e.source,
     to: e.target,
+    ...(typeof e.label === 'string' && e.label ? { label: e.label } : {}),
   }));
   return { ...workflow, nodes, edges };
 }

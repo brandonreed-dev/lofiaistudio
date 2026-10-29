@@ -6,6 +6,7 @@ export * from './skillExecution.js';
 export * from './studioOperations.js';
 export * from './workflowNodes.js';
 export * from './template.js';
+export * from './branch.js';
 export * from './runtimeServices.js';
 export * from './dashboardRange.js';
 export * from './cron.js';
