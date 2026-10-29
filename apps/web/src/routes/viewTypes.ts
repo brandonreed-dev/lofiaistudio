@@ -27,6 +27,7 @@ export type View =
   | 'settings'
   | 'code'
   | 'inbox'
+  | 'socials'
   | 'reports'
   | 'plugins'
   | 'chat'
@@ -62,6 +63,7 @@ export const VIEW_LABELS: Record<View, string> = {
   settings: 'Settings',
   code: 'Code',
   inbox: 'Inbox',
+  socials: 'Socials',
   reports: 'Reports',
   plugins: 'Plugins',
   posts: 'Posts',

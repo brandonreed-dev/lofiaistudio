@@ -3,6 +3,8 @@ import { createApp } from './app.js';
 import { createWebSocketServer } from './websocket/index.js';
 import { startTaskScheduler } from './scheduler/index.js';
 import { startEmailScheduler } from './scheduler/emailScheduler.js';
+import { startSocialScheduler } from './scheduler/socialScheduler.js';
+import { startSocialSyncScheduler } from './scheduler/socialSyncScheduler.js';
 import { getCloudAdapterRegistry } from './services/cloudProviderRegistry.js';
 import { startAllAccountSync, stopAllAccountSync } from './services/email/index.js';
 import { startAllChannelRelays, stopAllChannelRelays } from './services/channels/index.js';
@@ -40,6 +42,12 @@ createWebSocketServer(server, adapterRegistry, PORT, getCloudAdapterRegistry());
 const stopScheduler = startTaskScheduler(PORT);
 // Send "Send later" email when its time comes.
 const stopEmailScheduler = startEmailScheduler();
+// The Socials queue: publishes what has come due. Its own timer, for the same reason the email
+// one has one — a stuck publish must not delay a workflow tick.
+const stopSocialScheduler = startSocialScheduler();
+// The inbound pass: every fifteen minutes, for the accounts that are due. Its own interval because
+// reading a feed is not a deadline, and a slow platform must not delay a post.
+const stopSocialSyncScheduler = startSocialSyncScheduler();
 // Trims the append-only usage log to the retention window (180 days by default).
 const stopUsageRetention = startUsageRetention();
 // Trims the append-only agent-run log (90 days by default) and closes any run the
@@ -111,6 +119,8 @@ function shutdown(signal: string) {
   stopAllChannelRelays();
   stopScheduler();
   stopEmailScheduler();
+  stopSocialScheduler();
+  stopSocialSyncScheduler();
   stopUsageRetention();
   stopAgentRunRetention();
   stopSkillRunRetention();

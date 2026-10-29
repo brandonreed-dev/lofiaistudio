@@ -14,6 +14,7 @@ export * from './skillVersions.js';
 export * from './responseConverters.js';
 export * from './groupChatLimits.js';
 export * from './emailProviders.js';
+export * from './socialPlatforms.js';
 export * from './emailThreadParser.js';
 export * from './authPolicy.js';
 export * from './securityPolicy.js';

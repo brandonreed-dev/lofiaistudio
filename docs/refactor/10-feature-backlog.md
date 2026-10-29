@@ -335,4 +335,101 @@ Small, but part of the release: remove the Inbox's "connected social account pul
 (0.3), and make every `docs/context/*.md` "Not implemented" list match the panel's own copy. A
 reader who arrives from a mock must find the reason, not a missing control.
 
+---
+
+## F9 — Socials panel
+
+**Gap.** The roadmap promised "basic Socials functionality" (v0.3) and the sidebar had once
+carried a stale `socials` breadcrumb, but no panel existed: `/posts` was a ComingSoon
+placeholder and the Inbox rail's *"Add account or social feed"* opened the **email** account
+modal — a promise nothing could keep. `SOCIAL_INBOX_PROVIDERS` sat in `emailProviders.ts`
+declared and read by nothing.
+
+**Design.** A panel under Inbox in the navigation, with the audience surface of the same
+correspondence: connect a network, see its real state, and (in later phases) publish, read the
+inbound feed and measure the audience.
+
+The hard part is not the panel — it is **which platforms a loopback-only build can honestly
+support**. The mock draws eight and offers one generic "OAuth token" field; both are wrong:
+
+| Platform | Outcome | Why |
+| --- | --- | --- |
+| Bluesky | **implemented** | handle + app password: no OAuth app, no redirect URI, no review |
+| Reddit | listed, no client | script-app sign-in not implemented here yet |
+| X | listed, no client | posting needs a paid API tier |
+| YouTube | listed, no client | `youtube.upload` needs Google's verification |
+| Meta / Instagram / LinkedIn / TikTok | not possible | public HTTPS redirect URI, and Instagram needs a public media URL |
+
+So `packages/shared/src/socialPlatforms.ts` carries the eight with `implemented` + `blocker` +
+a **per-platform credential spec**, and the panel renders the server's copy. A tile that cannot
+act states why, which is the `IMPLEMENTED_CHANNEL_PLATFORMS` / `CLOUD_PROVIDERS[].implemented`
+shape.
+
+**Files.** `packages/shared/src/socialPlatforms.ts` + test, `types/social.ts`,
+`schemas/entities.ts` (`socialPosts`), `db/index.ts` (`CollectionName` ×4),
+`services/repositories/index.ts` ×4, `services/social/{blueskyClient,socialAccountService,errors}.ts`
++ tests, `routes/api/social.ts` + test, `services/backgroundTask.ts` (see below), and the panel
+folder (`SocialsPanel`, `types`, `socialsCatalog`, `socialsHelpers`, `socialAccountEditorHelpers`,
+three hooks, six parts), `stores/socialsStore.ts`, `lib/queries/social.ts`, plus the nav / route /
+badge / Layout wiring.
+
+**Acceptance.** An account connects only after the platform has accepted it; the secret is
+encrypted at rest, masked on read and absent from every activity row; a blank secret leaves the
+stored one alone; an unimplemented platform states its reason instead of offering a form; the
+sidebar badge reads the same summary the panel's KPI row does.
+
+**Risk.** Medium — a third-party credential is a real security surface. It reuses the channels
+masking rule, the `encrypt()` path and the SSRF guard (a self-hosted PDS URL is user-supplied),
+and each is asserted in the service and route suites.
+
+**Status: accounts, publishing and the inbound feed shipped; analytics remains.**
+
+- The **navigation** entry is real (Tools, between Inbox and Calendar), `/posts` redirects into the
+  queue, and the sidebar badge reads `SocialSummary.unreadInbound`.
+- **Two platforms connect and publish: Bluesky and Reddit.** Bluesky's sign-in is a handle and an
+  app password. Reddit's is a *script* app — client id/secret plus the account's credentials, and no
+  redirect URI — which is what makes it reachable from loopback. Its password is used once and never
+  stored; the refresh token is.
+- **A post fans out per target.** Each network gets its own outcome and the status is derived from
+  them, so `partial` exists as a real state rather than being rounded into a success or a failure. A
+  post is **claimed** before it is sent, so two triggers cannot double-post, and a failure is
+  recorded rather than silently retried.
+- **The queue tick** runs every minute on `startBackgroundTask`, with a pure, fail-closed due-rule.
+- **`services/backgroundTask.ts`** was extracted here. It is the sixth copy of "interval, `unref()`,
+  run once immediately, log a failure and survive it" that `docs/refactor/05-duplication.md` §8
+  predicted, so the helper landed with the panel that would have been the sixth copy, and
+  `emailScheduler` moved onto it with its tests unchanged.
+- **The composer saves before it publishes**, so the row and the network agree about the copy. It
+  shows the length limit **per network**, because 300 characters reaches Bluesky and overflows a
+  Reddit title at the same time.
+- **Three tabs, and the tab is the URL** (`?tab=accounts|queue|feed`), so `/posts` deep-links into
+  the queue.
+- **The inbound feed is real and deduped.** `socialSyncScheduler` pulls on a fifteen-minute tick for
+  the accounts that are **due** (`dueAccounts`: enabled, and not synced within the interval — a paused
+  account is never polled), *Sync now* runs the same pass immediately, and items are deduped on
+  `(accountId, platformMessageId)` so a re-delivered notification cannot appear twice. Bluesky
+  supplies replies and mentions and a follower count; Reddit supplies comments and private messages
+  and **no** follower count, so that panel keeps printing `—` rather than inventing a figure.
+- **Engagement is re-read from the platforms, not estimated.** Publishing keeps the platform's own
+  id (`externalId`) beside the URL, and each sync asks for up to 25 recent posts in one call. Bluesky
+  only — a Reddit score is not the same measurement.
+- **A reply is a new post.** It opens the composer seeded with the mention and that account selected,
+  and the tab says plainly that it is not threaded; the platform's page is where the thread is.
+- **Not implemented:** analytics, threaded replies, push delivery, automatic retry, and the six
+  platforms that need a public endpoint. Each is stated in `docs/context/socials.md`.
+
+**Bug found on the way (by the second axe scan).** The platform `<select>` rendered with no
+accessible name: `Field` owns the `<label htmlFor>`, and only the shared `Select` primitive picks
+the id up through context — a raw `<select>` inside a `Field` is unlabelled, which
+`eslint-plugin-jsx-a11y` does not flag and axe's `select-name` rule does. That is the exact case
+`test/axe.ts` and `ui/field.tsx` document, found the way they said it would be.
+
+**Measured (accounts + publishing + feed).** shared **270 tests**; server **188 files / 2 953 tests**;
+web **244 files / 2 812 tests**. Web coverage is **78.52 / 69.27 / 75.78 / 78.65** against floors of
+78 / 69 / 75 / 78 — passing, and the branch figure now clears its floor by **0.27** rather than the
+**0.01** it had after the publishing phase, because the feed's empty states, the sync's three outcomes
+and `stores/socialsStore.test.ts` were added for exactly that reason. The drag is still the two new
+`lib/queries` and `stores` modules that no suite reaches directly (the I-24 gap), which is why the
+floor was not raised here either — the store now has a suite, the query module still does not.
+
 

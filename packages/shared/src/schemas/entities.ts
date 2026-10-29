@@ -23,6 +23,11 @@ export type CrudCollection =
   | 'tasks'
   | 'taskSchedules'
   | 'calendarEvents'
+  /**
+   * Posts the Socials panel publishes or queues. A post's `name` is its title, so the
+   * create payload always carries one.
+   */
+  | 'socialPosts'
   | 'projects'
   | 'integrations'
   | 'webhooks'
@@ -40,6 +45,8 @@ const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
   'taskSchedules',
   // A calendar event's `name` is its title, so the create payload always carries one.
   'calendarEvents',
+  // A post's `name` is its title, so the create payload always carries one.
+  'socialPosts',
   'projects',
   'integrations',
   'users',

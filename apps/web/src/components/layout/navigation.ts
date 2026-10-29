@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { View } from '@/stores';
 import {
   Activity,
+  AtSign,
   Boxes,
   Box,
   CalendarDays,
@@ -48,6 +49,11 @@ export const NAV: NavGroup[] = [
     title: 'Tools',
     items: [
       { view: 'inbox', icon: Mail },
+      // Socials sits directly under Inbox and above Calendar: it is the audience half
+      // of the same correspondence. Inbox is mail you read; Socials is the networks you
+      // broadcast to and the comments/DMs that come back. A channel (Chat) is neither —
+      // that is a conversation an agent holds, not an audience you publish to.
+      { view: 'socials', icon: AtSign },
       { view: 'calendar', icon: CalendarDays },
       // Tasks sits directly under Calendar and above Chat: the board is a daily
       // planning surface, so it belongs with the calendar rather than the

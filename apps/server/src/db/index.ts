@@ -166,6 +166,25 @@ export type CollectionName =
   | 'channels'
   | 'channelMessages'
   | 'channelApprovals'
+  /**
+   * A connected social identity (`SocialAccount`) — the Socials panel. Distinct from
+   * `channels`: a channel is a conversation with an agent, an account is a broadcast
+   * identity with real secrets of its own. See `docs/context/socials.md`.
+   */
+  | 'socialAccounts'
+  /** Posts the Socials panel publishes or queues (`SocialPost`). */
+  | 'socialPosts'
+  /**
+   * Inbound comments, replies, mentions and DMs (`SocialInboundItem`). Append-only and
+   * deduped on `(accountId, platformMessageId)`, pruned by
+   * `services/social/socialInboxRetention`.
+   */
+  | 'socialInbox'
+  /**
+   * Audience snapshots (`SocialMetricsSnapshot`), one per account per capture — the
+   * real points the growth chart plots. Pruned by `services/social/socialMetricsRetention`.
+   */
+  | 'socialMetrics'
   | 'organizations'
   | 'organizationMembers'
   | 'roles'

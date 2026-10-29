@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio · Socials &amp; Community</title>
+<!-- Tailwind CSS for atomic utilities -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          acc: '#6d4aff',
+          accb: '#efeaff',
+          ok: '#12a36b',
+          okb: '#dcf5ea',
+          warn: '#d9822b',
+          warnb: '#fdeedd',
+          err: '#e5484d',
+          errb: '#fde2e3',
+        }
+      }
+    }
+  }
+</script>
+<style>
+:root {
+  --bg: #f7f7fa;
+  --panel: #ffffff;
+  --line: #e6e8f0;
+  --tx: #1b1d2a;
+  --mut: #767b94;
+  --acc: #6d4aff;
+  --accb: #efeaff;
+  --ok: #12a36b;
+  --okb: #dcf5ea;
+  --warn: #d9822b;
+  --warnb: #fdeedd;
+  --err: #e5484d;
+  --errb: #fde2e3;
+  --hov: #f2f3f8;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top,0px);
+  padding-bottom: env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #101117;
+    --panel: #191b24;
+    --line: #272a38;
+    --tx: #ececf8;
+    --mut: #8b90ab;
+    --accb: #2a2250;
+    --okb: #12382b;
+    --warnb: #3d2a14;
+    --errb: #40191c;
+    --hov: #202330;
+    color-scheme: dark;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #101117;
+  --panel: #191b24;
+  --line: #272a38;
+  --tx: #ececf8;
+  --mut: #8b90ab;
+  --accb: #2a2250;
+  --okb: #12382b;
+  --warnb: #3d2a14;
+  --errb: #40191c;
+  --hov: #202330;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-y: auto;
+}
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.sp { flex: 1; }
+.t { color: var(--mut); font-size: 12px; }
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 9px;
+  padding: 6px 13px;
+  font-weight: 500;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s ease;
+}
+.btn:hover { background: var(--hov); }
+.btn.on { background: var(--accb); color: var(--acc); border-color: var(--acc); }
+.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pri:hover { background: var(--acc); filter: brightness(1.1); }
+.dg { color: var(--err); border-color: var(--err); }
+.dg:hover { background: var(--errb); }
+
+.gh { border: 0; background: none; padding: 4px 8px; border-radius: 7px; color: var(--mut); font-size: 13px; }
+.gh:hover { background: var(--hov); color: var(--tx); }
+
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px 24px 60px; }
+.hd { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.hd h1 { font-size: 24px; font-weight: 700; margin: 0; }
+
+.in { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+.in:focus { outline: 0; border-color: var(--acc); }
+
+.seg { display: flex; background: var(--hov); padding: 3px; border-radius: 10px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--mut); font-weight: 500; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.seg button.on { background: var(--panel); color: var(--tx); box-shadow: 0 1px 3px #0002; }
+
+/* KPI Top Bar */
+.top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.kp { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px; padding: 14px 16px; }
+.kp .l { font-size: 12px; color: var(--mut); font-weight: 500; }
+.kp .v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.dl { font-size: 12px; font-weight: 700; }
+.up { color: var(--ok); }
+
+.pb { height: 6px; background: var(--hov); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.pb i { display: block; height: 100%; background: var(--acc); transition: width .8s linear; }
+
+/* Platform Cards Grid */
+.g { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+.ac { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: .12s; position: relative; }
+.ac:hover { border-color: var(--acc); box-shadow: 0 6px 22px #0002; }
+
+.avatar { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: justify-center; font-weight: 700; font-size: 18px; color: #fff; flex-shrink: 0; justify-content: center; }
+
+.bd { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--hov); color: var(--mut); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.bd.ok { background: var(--okb); color: var(--ok); }
+.bd.wr { background: var(--warnb); color: var(--warn); }
+.bd.er { background: var(--errb); color: var(--err); }
+.bd.ac2 { background: var(--accb); color: var(--acc); }
+
+/* Switch Toggle */
+.sw { width: 36px; height: 20px; background: var(--line); border-radius: 99px; position: relative; cursor: pointer; transition: 0.2s; display: inline-block; }
+.sw i { width: 16px; height: 16px; background: #fff; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: 0.2s; box-shadow: 0 1px 3px #0003; }
+.sw.on { background: var(--ok); }
+.sw.on i { transform: translateX(16px); }
+
+/* Feed / List Row */
+.feed-item { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.12s; }
+.feed-item:hover { border-color: var(--acc); }
+
+/* Context Menu */
+.mn { position: absolute; right: 12px; top: 46px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0004; padding: 5px; z-index: 20; min-width: 175px; }
+.mn button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 12px; border-radius: 8px; font-size: 13px; color: var(--tx); }
+.mn button:hover { background: var(--hov); }
+
+/* Modal Drawer System */
+.mod { position: fixed; inset: 0; background: #0009; display: none; place-items: center; z-index: 50; padding: 20px; backdrop-filter: blur(4px); }
+.mod.on { display: grid; }
+.lb { width: min(840px, 94vw); max-height: min(780px, 90vh); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px #0006; }
+.lh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.lt { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.lt button { border: 0; background: none; padding: 10px 16px; color: var(--mut); border-bottom: 2px solid transparent; font-weight: 500; font-size: 13.5px; }
+.lt button.on { color: var(--tx); border-color: var(--acc); font-weight: 600; }
+
+.lbd { flex: 1; min-height: 0; display: flex; overflow-y: auto; }
+.cf { flex: 1; padding: 22px 26px; scroll-behavior: smooth; }
+.pv { width: 300px; flex: none; border-left: 1px solid var(--line); padding: 20px; background: var(--bg); display: flex; flex-direction: column; gap: 14px; }
+.lf { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); background: var(--panel); }
+
+.f { margin-bottom: 14px; }
+.f label { display: flex; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+.f label span { margin-left: auto; font-weight: 500; color: var(--mut); }
+.f input[type=text], .f input[type=password], .f select, .f textarea, .f input[type=datetime-local] { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 8px 12px; font-size: 13px; }
+.f textarea { min-height: 110px; resize: vertical; }
+.f input:focus, .f textarea:focus, .f select:focus { outline: 0; border-color: var(--acc); }
+
+.r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 10px 20px; border-radius: 99px; opacity: 0; transition: .2s; pointer-events: none; z-index: 60; font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px #0004; }
+.toast.show { opacity: 1; }
+
+.platform-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); font-size: 12px; font-weight: 600; cursor: pointer; user-select: none; transition: all 0.12s; }
+.platform-chip.selected { background: var(--accb); border-color: var(--acc); color: var(--acc); }
+
+@media (max-width: 1024px) {
+  .top { grid-template-columns: repeat(2, 1fr); }
+  .pv { display: none; }
+}
+@media (max-width: 640px) {
+  .top { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- Header -->
+  <div class="hd">
+    <div>
+      <div style="font-size:12px;color:var(--mut);font-weight:600;margin-bottom:2px">Manage / Social Channels</div>
+      <h1>Socials &amp; Audience Management</h1>
+      <div class="t">Connect social networks, manage cross-platform feeds, schedule AI content, and track engagement.</div>
+    </div>
+    <span class="sp"></span>
+    <button class="btn" id="btn-theme" title="Toggle Theme">🌓 Theme</button>
+    <button class="btn" id="btn-sync-all">🔄 Sync Feeds</button>
+    <button class="btn" id="btn-connect-account">🔌 Connect Account</button>
+    <button class="btn pri" id="btn-create-post">＋ Create Post</button>
+  </div>
+
+  <!-- KPI Top Stats -->
+  <div class="top" id="kp"></div>
+
+  <!-- Main View Tabs -->
+  <div class="mb-4">
+    <div class="seg" id="workspace-tabs">
+      <button class="on" data-tab="overview">📊 Overview &amp; Accounts</button>
+      <button data-tab="feed">📥 Unified Feed &amp; Inbox</button>
+      <button data-tab="scheduler">📅 Scheduler &amp; Queue</button>
+      <button data-tab="analytics">📈 Analytics &amp; Insights</button>
+    </div>
+  </div>
+
+  <!-- Filter & Controls Toolbar -->
+  <div class="fb flex items-center gap-3 mb-4 flex-wrap" id="toolbar-area">
+    <input class="in" id="search-q" placeholder="Filter posts, comments, accounts…" style="width: 250px;">
+    <select class="in" id="platform-filter">
+      <option value="all">All Platforms</option>
+      <option value="x">X (Twitter)</option>
+      <option value="reddit">Reddit</option>
+      <option value="facebook">Meta / Facebook</option>
+      <option value="instagram">Instagram</option>
+      <option value="linkedin">LinkedIn</option>
+      <option value="youtube">YouTube</option>
+      <option value="bluesky">Bluesky</option>
+      <option value="tiktok">TikTok</option>
+    </select>
+    <select class="in" id="type-filter">
+      <option value="all">Content Type: All</option>
+      <option value="post">Posts &amp; Broadcasts</option>
+      <option value="comment">Comments &amp; Replies</option>
+      <option value="dm">Direct Messages</option>
+    </select>
+    <span class="sp"></span>
+    <span class="t font-medium" id="item-count-label">6 Accounts Connected</span>
+  </div>
+
+  <!-- Dynamic Content Container -->
+  <div id="content-area"></div>
+</div>
+
+<!-- Modal Drawer Container -->
+<div class="mod" id="mod"></div>
+
+<!-- Toast Message -->
+<div class="toast" id="toast"></div>
+
+<script>
+// --- State & Mock Data ---
+var currentTab = 'overview'; // 'overview', 'feed', 'scheduler', 'analytics'
+var currentPlatform = 'all';
+var currentType = 'all';
+var searchQuery = '';
+var activeMenu = null;
+var activeModalType = null; // 'connect', 'compose'
+
+// Connected Social Accounts Master List
+var ACCOUNTS = [
+  { id: 'acc_x', platform: 'x', name: 'X (Twitter)', handle: '@LoFiAIStudio', icon: '𝕏', color: '#000000', status: 'connected', enabled: true, followers: '42.8k', engagement: '5.2%', lastSync: '3 mins ago' },
+  { id: 'acc_reddit', platform: 'reddit', name: 'Reddit', handle: 'r/LoFiAIStudio', icon: '🤖', color: '#ff4500', status: 'connected', enabled: true, followers: '18.4k', engagement: '6.8%', lastSync: '12 mins ago' },
+  { id: 'acc_fb', platform: 'facebook', name: 'Meta / Facebook', handle: 'LoFi AI Studio Page', icon: '📘', color: '#1877f2', status: 'connected', enabled: true, followers: '29.1k', engagement: '3.1%', lastSync: '1 hour ago' },
+  { id: 'acc_insta', platform: 'instagram', name: 'Instagram', handle: '@lofi_aistudio', icon: '📷', color: '#e4405f', status: 'connected', enabled: true, followers: '34.5k', engagement: '4.9%', lastSync: '25 mins ago' },
+  { id: 'acc_linkedin', platform: 'linkedin', name: 'LinkedIn', handle: 'LoFi AI Technologies', icon: '💼', color: '#0a66c2', status: 'connected', enabled: true, followers: '12.2k', engagement: '7.4%', lastSync: '2 hours ago' },
+  { id: 'acc_yt', platform: 'youtube', name: 'YouTube', handle: 'LoFi AI Studio Official', icon: '▶️', color: '#ff0000', status: 'connected', enabled: true, followers: '58.0k', engagement: '8.2%', lastSync: '45 mins ago' },
+  { id: 'acc_bsky', platform: 'bluesky', name: 'Bluesky', handle: '@lofi.bsky.social', icon: '🦋', color: '#0085ff', status: 'needs_reauth', enabled: true, followers: '6.2k', engagement: '4.1%', lastSync: '1 day ago' },
+  { id: 'acc_tiktok', platform: 'tiktok', name: 'TikTok', handle: '@lofi_ai_clips', icon: '🎵', color: '#00f2fe', status: 'idle', enabled: false, followers: '9.4k', engagement: '2.8%', lastSync: 'Never' }
+];
+
+// Unified Feed & Messages
+var FEED = [
+  { id: 'f1', platform: 'x', author: 'Priya Sharma', handle: '@priya_ai', type: 'comment', time: '14 mins ago', content: 'Loving the new Flux.1 Schnell integration in LoFi AI Studio! Smooth execution.', likes: 24, replies: 3, avatarBg: '#6d4aff' },
+  { id: 'f2', platform: 'reddit', author: 'u/dev_guy99', handle: 'r/LoFiAIStudio', type: 'post', time: '42 mins ago', content: 'How do you run local GGUF quantizations using the new Ollama bridge? Any recommended settings for 24GB VRAM?', likes: 58, replies: 14, avatarBg: '#ff4500' },
+  { id: 'f3', platform: 'linkedin', author: 'Marcus Vance', handle: 'AI Systems Architect', type: 'dm', time: '1 hour ago', content: 'Sent a direct message regarding enterprise custom agent deployment for our engineering team.', likes: 0, replies: 0, avatarBg: '#0a66c2' },
+  { id: 'f4', platform: 'instagram', author: '@creative_synth', handle: 'Instagram Comment', type: 'comment', time: '3 hours ago', content: 'These generated cyberpunk environment renders look incredible! What sampler were you using?', likes: 112, replies: 8, avatarBg: '#e4405f' },
+  { id: 'f5', platform: 'youtube', author: 'Tech With Sam', handle: 'YouTube Subscriber', type: 'comment', time: '5 hours ago', content: 'Great tutorial on setting up ComfyUI nodes with local workflows! Looking forward to part 2.', likes: 89, replies: 5, avatarBg: '#ff0000' }
+];
+
+// Scheduled & Draft Posts
+var SCHEDULED = [
+  { id: 's1', title: 'LoFi AI Studio v2.4 Feature Release Announcement', platforms: ['x', 'reddit', 'linkedin'], status: 'scheduled', scheduledTime: 'Tomorrow at 10:00 AM', text: '🚀 Supercharged local AI workflow execution is here! Experience zero-latency local models with LoFi AI Studio v2.4. #AI #LocalFirst #OpenSource' },
+  { id: 's2', title: 'Daily Shorts Pipeline Breakdown & Benchmark', platforms: ['youtube', 'tiktok', 'instagram'], status: 'scheduled', scheduledTime: 'Oct 30 at 2:00 PM', text: 'Watch how our automated agent pipeline renders 4K AI clips directly using local ComfyUI & Wan2.1 nodes!' },
+  { id: 's3', title: 'Community Feedback Poll - Next Model Integration', platforms: ['x', 'bluesky'], status: 'draft', scheduledTime: 'Draft / Unscheduled', text: 'Which model architecture should we benchmark next for local VRAM optimization? Let us know below!' }
+];
+
+function $(id) { return document.getElementById(id); }
+
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(function() { t.classList.remove("show"); }, 2400);
+}
+
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// KPI Header Top Stats
+function renderKPIs() {
+  var connectedCount = ACCOUNTS.filter(function(a) { return a.enabled && a.status === 'connected'; }).length;
+  var totalCount = ACCOUNTS.length;
+
+  var cards = [
+    { c: "#6d4aff", title: "Connected Channels", val: connectedCount + " / " + totalCount, sub: '<span class="dl up">● 6 Active Relays</span>', pb: Math.round((connectedCount/totalCount)*100) },
+    { c: "#12a36b", title: "Aggregate Audience", val: "204.2k", sub: '<span class="dl up">▲ 8.4% this week</span>', pb: 78 },
+    { c: "#0ea5e9", title: "Avg Engagement", val: "5.4%", sub: '<span class="dl up">▲ 1.2% higher</span>', pb: 65 },
+    { c: "#e08a1e", title: "Inbound Queue", val: "12 Pending", sub: '<span class="t">Comments &amp; DMs</span>', pb: 35 }
+  ];
+
+  $("kp").innerHTML = cards.map(function(k) {
+    return '<div class="kp" style="--c:' + k.c + '">' +
+      '<div class="l">' + k.title + '</div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;margin-top:2px;">' +
+        '<div class="v">' + k.val + '</div>' + k.sub +
+      '</div>' +
+      '<div class="pb"><i style="width:' + k.pb + '%;background:' + k.c + '"></i></div>' +
+    '</div>';
+  }).join("");
+}
+
+// Render Main Tab Content
+function renderContent() {
+  renderKPIs();
+  var area = $("content-area");
+
+  if (currentTab === 'overview') {
+    renderOverviewTab(area);
+  } else if (currentTab === 'feed') {
+    renderFeedTab(area);
+  } else if (currentTab === 'scheduler') {
+    renderSchedulerTab(area);
+  } else if (currentTab === 'analytics') {
+    renderAnalyticsTab(area);
+  }
+}
+
+// Overview & Connected Accounts View
+function renderOverviewTab(container) {
+  var accountsHtml = ACCOUNTS.map(function(acc) {
+    var statusBadge = '';
+    if (!acc.enabled) {
+      statusBadge = '<span class="bd">Disabled</span>';
+    } else if (acc.status === 'connected') {
+      statusBadge = '<span class="bd ok">● Connected</span>';
+    } else if (acc.status === 'needs_reauth') {
+      statusBadge = '<span class="bd er">⚠ Needs Reauth</span>';
+    } else {
+      statusBadge = '<span class="bd">Idle</span>';
+    }
+
+    return '<div class="ac" data-id="' + acc.id + '">' +
+      '<div style="display:flex;align-items:center;gap:12px">' +
+        '<div class="avatar" style="background:' + acc.color + '">' + acc.icon + '</div>' +
+        '<div style="min-width:0;flex:1">' +
+          '<b style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(acc.name) + '</b>' +
+          '<div class="t" style="font-family:monospace">' + esc(acc.handle) + '</div>' +
+        '</div>' +
+        '<button class="gh" data-menu="' + acc.id + '">⋯</button>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--hov);padding:10px;border-radius:10px;margin:2px 0">' +
+        '<div><span class="t">Audience</span><br><b style="font-size:15px">' + acc.followers + '</b></div>' +
+        '<div><span class="t">Engagement</span><br><b style="font-size:15px">' + acc.engagement + '</b></div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px">' +
+        '<span class="t">Sync: ' + acc.lastSync + '</span>' +
+        statusBadge +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-top:auto">' +
+        '<div class="sw ' + (acc.enabled ? 'on' : '') + '" data-toggle-acc="' + acc.id + '" title="Enable/Disable">' +
+          '<i></i>' +
+        '</div>' +
+        '<button class="btn pri" style="flex:1;justify-content:center" data-config-acc="' + acc.id + '">Manage</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  container.innerHTML = '<div>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">' +
+      '<h3 style="font-size:16px;font-weight:700">Connected Social Networks</h3>' +
+      '<button class="btn" id="btn-add-net">＋ Add Network</button>' +
+    '</div>' +
+    '<div class="g">' + accountsHtml + '</div>' +
+  '</div>';
+}
+
+// Unified Feed & Inbox View
+function renderFeedTab(container) {
+  var filteredFeed = FEED.filter(function(item) {
+    if (currentPlatform !== 'all' && item.platform !== currentPlatform) return false;
+    if (currentType !== 'all' && item.type !== currentType) return false;
+    if (searchQuery) {
+      var q = searchQuery.toLowerCase();
+      return item.author.toLowerCase().indexOf(q) > -1 || item.content.toLowerCase().indexOf(q) > -1;
+    }
+    return true;
+  });
+
+  if (!filteredFeed.length) {
+    container.innerHTML = '<div style="text-align:center;padding:60px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--mut)">' +
+      '<div style="font-size:36px;margin-bottom:8px">📥</div>' +
+      '<b>No feed items found matching your filter criteria</b>' +
+    '</div>';
+    return;
+  }
+
+  var feedHtml = filteredFeed.map(function(item) {
+    var platformObj = ACCOUNTS.filter(function(a){ return a.platform === item.platform; })[0] || { icon: '💬', name: item.platform };
+    return '<div class="feed-item">' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+        '<div class="avatar" style="width:36px;height:36px;font-size:15px;background:' + item.avatarBg + '">' + item.author[0] + '</div>' +
+        '<div style="flex:1">' +
+          '<b>' + esc(item.author) + '</b> <span class="t">' + esc(item.handle) + '</span>' +
+          '<div class="t">' + item.time + '</div>' +
+        '</div>' +
+        '<span class="bd ac2" style="text-transform:uppercase">' + platformObj.icon + ' ' + item.type + '</span>' +
+      '</div>' +
+      '<div style="font-size:13.5px;line-height:1.5;margin:4px 0">' + esc(item.content) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:12px;font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px">' +
+        '<span>❤️ ' + item.likes + ' Likes</span>' +
+        '<span>💬 ' + item.replies + ' Replies</span>' +
+        '<span class="sp"></span>' +
+        '<button class="btn" data-reply="' + item.id + '">💬 Reply</button>' +
+        '<button class="btn pri" data-ai-agent-reply="' + item.id + '">✦ Auto-Reply Agent</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  container.innerHTML = '<div>' + feedHtml + '</div>';
+}
+
+// Scheduler & Queue View
+function renderSchedulerTab(container) {
+  var schedHtml = SCHEDULED.map(function(item) {
+    var platformIcons = item.platforms.map(function(p) {
+      var acc = ACCOUNTS.filter(function(a){ return a.platform === p; })[0];
+      return acc ? acc.icon : p;
+    }).join(' ');
+
+    return '<div class="feed-item">' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+        '<span class="bd ok">📅 ' + esc(item.status.toUpperCase()) + '</span>' +
+        '<b style="font-size:15px;flex:1">' + esc(item.title) + '</b>' +
+        '<span style="font-size:18px">' + platformIcons + '</span>' +
+      '</div>' +
+      '<div style="font-size:13px;color:var(--mut);background:var(--hov);padding:10px;border-radius:10px">' + esc(item.text) + '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px">' +
+        '<span class="t">Target Time: <b>' + item.scheduledTime + '</b></span>' +
+        '<div style="display:flex;gap:6px">' +
+          '<button class="btn" data-edit-post="' + item.id + '">✏️ Edit</button>' +
+          '<button class="btn pri" data-publish-now="' + item.id + '">🚀 Publish Now</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  container.innerHTML = '<div>' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">' +
+      '<h3 style="font-size:16px;font-weight:700">Scheduled Queue &amp; Content Calendar</h3>' +
+      '<button class="btn pri" id="btn-create-post-2">＋ Schedule New Post</button>' +
+    '</div>' +
+    schedHtml +
+  '</div>';
+}
+
+// Analytics & Insights View
+function renderAnalyticsTab(container) {
+  container.innerHTML = '<div style="display:flex;flex-direction:column;gap:18px">' +
+    
+    '<!-- Row 1: Main Metric Summary Bar -->' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px">' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px">' +
+        '<div class="t">30-Day Total Impressions</div>' +
+        '<b style="font-size:22px;display:block;margin:2px 0">1.84M</b>' +
+        '<span class="dl up">▲ 14.8% vs last month</span>' +
+      '</div>' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px">' +
+        '<div class="t">Net New Followers</div>' +
+        '<b style="font-size:22px;display:block;margin:2px 0">+12,840</b>' +
+        '<span class="dl up">▲ 22.1% growth rate</span>' +
+      '</div>' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px">' +
+        '<div class="t">Avg Engagement Rate</div>' +
+        '<b style="font-size:22px;display:block;margin:2px 0">5.82%</b>' +
+        '<span class="dl up">▲ 1.4% industry benchmark</span>' +
+      '</div>' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px">' +
+        '<div class="t">Link Clicks &amp; Conversions</div>' +
+        '<b style="font-size:22px;display:block;margin:2px 0">34,120</b>' +
+        '<span class="dl up">▲ 9.3% CTR</span>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Row 2: Audience Growth & Engagement Velocity Charts -->' +
+    '<div style="display:grid;grid-template-columns:1.6fr 1fr;gap:16px">' +
+      '<!-- Chart 1: Audience Growth & Net Followers Line/Area -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">' +
+          '<div>' +
+            '<h3 style="font-size:15px;font-weight:700;margin:0">Audience Growth &amp; Net Followers</h3>' +
+            '<span class="t">30-Day aggregate follower accumulation across linked channels</span>' +
+          '</div>' +
+          '<div class="seg" style="font-size:11px">' +
+            '<button class="on">30D</button><button>90D</button><button>1Y</button>' +
+          '</div>' +
+        '</div>' +
+        '<svg viewBox="0 0 500 160" width="100%" height="180" style="background:var(--hov);border-radius:12px;padding:10px 0">' +
+          '<line x1="30" y1="30" x2="480" y2="30" stroke="var(--line)" stroke-dasharray="4"/>' +
+          '<line x1="30" y1="70" x2="480" y2="70" stroke="var(--line)" stroke-dasharray="4"/>' +
+          '<line x1="30" y1="110" x2="480" y2="110" stroke="var(--line)" stroke-dasharray="4"/>' +
+          '<path d="M30,130 Q100,100 180,110 T320,50 T480,20 L480,140 L30,140 Z" fill="var(--accb)" opacity="0.4"/>' +
+          '<path d="M30,130 Q100,100 180,110 T320,50 T480,20" fill="none" stroke="var(--acc)" stroke-width="3"/>' +
+          '<circle cx="180" cy="110" r="4" fill="var(--acc)"/>' +
+          '<circle cx="320" cy="50" r="4" fill="var(--acc)"/>' +
+          '<circle cx="480" cy="20" r="4" fill="var(--acc)"/>' +
+          '<text x="30" y="152" font-size="10" fill="var(--mut)">Oct 01</text>' +
+          '<text x="140" y="152" font-size="10" fill="var(--mut)">Oct 08</text>' +
+          '<text x="250" y="152" font-size="10" fill="var(--mut)">Oct 15</text>' +
+          '<text x="360" y="152" font-size="10" fill="var(--mut)">Oct 22</text>' +
+          '<text x="450" y="152" font-size="10" fill="var(--mut)">Today</text>' +
+        '</svg>' +
+      '</div>' +
+
+      '<!-- Chart 2: Engagement Velocity & Weekly Impressions Bar Chart -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">' +
+          '<div>' +
+            '<h3 style="font-size:15px;font-weight:700;margin:0">Weekly Impressions</h3>' +
+            '<span class="t">Volume per day (k)</span>' +
+          '</div>' +
+          '<span class="bd ok">▲ High Activity</span>' +
+        '</div>' +
+        '<svg viewBox="0 0 300 160" width="100%" height="180" style="background:var(--hov);border-radius:12px;padding:10px 0">' +
+          '<rect x="25" y="70" width="22" height="60" fill="var(--acc)" opacity="0.6" rx="4"/>' +
+          '<rect x="62" y="50" width="22" height="80" fill="var(--acc)" opacity="0.7" rx="4"/>' +
+          '<rect x="99" y="30" width="22" height="100" fill="var(--acc)" rx="4"/>' +
+          '<rect x="136" y="85" width="22" height="45" fill="var(--acc)" opacity="0.5" rx="4"/>' +
+          '<rect x="173" y="40" width="22" height="90" fill="var(--acc)" opacity="0.8" rx="4"/>' +
+          '<rect x="210" y="15" width="22" height="115" fill="var(--ok)" rx="4"/>' +
+          '<rect x="247" y="60" width="22" height="70" fill="var(--acc)" opacity="0.6" rx="4"/>' +
+          '<text x="30" y="148" font-size="9" fill="var(--mut)">Mon</text>' +
+          '<text x="68" y="148" font-size="9" fill="var(--mut)">Tue</text>' +
+          '<text x="104" y="148" font-size="9" fill="var(--mut)">Wed</text>' +
+          '<text x="142" y="148" font-size="9" fill="var(--mut)">Thu</text>' +
+          '<text x="180" y="148" font-size="9" fill="var(--mut)">Fri</text>' +
+          '<text x="216" y="148" font-size="9" fill="var(--mut)">Sat</text>' +
+          '<text x="253" y="148" font-size="9" fill="var(--mut)">Sun</text>' +
+        '</svg>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Row 3: Platform Share Donut & Content Format Breakdown -->' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">' +
+      '<!-- Chart 3: Share of Voice / Platform Distribution Donut -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+        '<h3 style="font-size:15px;font-weight:700;margin-bottom:2px">Platform Share of Voice</h3>' +
+        '<span class="t" style="display:block;margin-bottom:12px">Audience distribution by channel</span>' +
+        '<div style="display:flex;align-items:center;gap:20px">' +
+          '<svg viewBox="0 0 120 120" width="130" height="130" style="flex-none">' +
+            '<circle cx="60" cy="60" r="45" fill="none" stroke="#ff0000" stroke-width="16" stroke-dasharray="80 200" stroke-dashoffset="0"/>' +
+            '<circle cx="60" cy="60" r="45" fill="none" stroke="#000000" stroke-width="16" stroke-dasharray="60 200" stroke-dashoffset="-80"/>' +
+            '<circle cx="60" cy="60" r="45" fill="none" stroke="#e4405f" stroke-width="16" stroke-dasharray="50 200" stroke-dashoffset="-140"/>' +
+            '<circle cx="60" cy="60" r="45" fill="none" stroke="#ff4500" stroke-width="16" stroke-dasharray="30 200" stroke-dashoffset="-190"/>' +
+            '<circle cx="60" cy="60" r="45" fill="none" stroke="#0a66c2" stroke-width="16" stroke-dasharray="20 200" stroke-dashoffset="-220"/>' +
+          '</svg>' +
+          '<div style="flex:1;display:flex;flex-direction:column;gap:6px;font-size:12px">' +
+            '<div style="display:flex;align-items:center;gap:8px"><span>▶️ YouTube</span><b style="margin-left:auto">28.4%</b></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><span>𝕏 X (Twitter)</span><b style="margin-left:auto">21.0%</b></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><span>📷 Instagram</span><b style="margin-left:auto">16.9%</b></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><span>🤖 Reddit</span><b style="margin-left:auto">9.0%</b></div>' +
+            '<div style="display:flex;align-items:center;gap:8px"><span>💼 LinkedIn</span><b style="margin-left:auto">6.0%</b></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- Chart 4: Content Format Performance -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+        '<h3 style="font-size:15px;font-weight:700;margin-bottom:2px">Content Format Performance</h3>' +
+        '<span class="t" style="display:block;margin-bottom:12px">Average engagement rate by asset format</span>' +
+        '<div style="display:flex;flex-direction:column;gap:10px">' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><b>🎬 Video Clips &amp; Reels</b><span>8.4% ER</span></div>' +
+            '<div class="pb"><i style="width:84%;background:var(--acc)"></i></div>' +
+          '</div>' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><b>🖼️ Single Images &amp; Renders</b><span>6.1% ER</span></div>' +
+            '<div class="pb"><i style="width:61%;background:var(--ok)"></i></div>' +
+          '</div>' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><b>📝 Code Snippets &amp; Threads</b><span>4.5% ER</span></div>' +
+            '<div class="pb"><i style="width:45%;background:var(--warn)"></i></div>' +
+          '</div>' +
+          '<div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><b>🔗 External Links &amp; Articles</b><span>2.8% ER</span></div>' +
+            '<div class="pb"><i style="width:28%;background:var(--mut)"></i></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Row 4: Peak Posting Times Heatmap & Sentiment Breakdown -->' +
+    '<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:16px">' +
+      '<!-- Chart 5: Peak Posting Times Heatmap -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+        '<h3 style="font-size:15px;font-weight:700;margin-bottom:2px">Peak Engagement Heatmap</h3>' +
+        '<span class="t" style="display:block;margin-bottom:12px">Optimal posting windows based on audience activity (UTC)</span>' +
+        '<div style="display:grid;grid-template-columns:30px repeat(6, 1fr);gap:4px;font-size:10px;text-align:center">' +
+          '<div></div><div>8 AM</div><div>11 AM</div><div>2 PM</div><div>5 PM</div><div>8 PM</div><div>11 PM</div>' +
+          
+          '<div>Mon</div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px" title="Low"></div>' +
+          '<div style="background:var(--acc);opacity:0.6;height:22px;border-radius:4px" title="Medium"></div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px" title="Peak"></div>' +
+          '<div style="background:var(--acc);opacity:0.7;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--hov);height:22px;border-radius:4px"></div>' +
+
+          '<div>Wed</div>' +
+          '<div style="background:var(--hov);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.8;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.5;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px"></div>' +
+
+          '<div>Fri</div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.5;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.9;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.8;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px"></div>' +
+
+          '<div>Sat</div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--acc);opacity:0.7;height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--accb);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--hov);height:22px;border-radius:4px"></div>' +
+          '<div style="background:var(--hov);height:22px;border-radius:4px"></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- Chart 6: Sentiment & Community Tone -->' +
+      '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px">' +
+        '<div>' +
+          '<h3 style="font-size:15px;font-weight:700">Sentiment Distribution</h3>' +
+          '<span class="t">NLP analysis on 1,420 incoming comments</span>' +
+        '</div>' +
+        '<div style="padding:10px 12px;background:var(--okb);color:var(--ok);border-radius:10px;display:flex;align-items:center;justify-content:space-between">' +
+          '<span>😊 Positive Tone</span><b>84.2%</b>' +
+        '</div>' +
+        '<div style="padding:10px 12px;background:var(--hov);border-radius:10px;display:flex;align-items:center;justify-content:space-between">' +
+          '<span>😐 Neutral Questions</span><b>12.1%</b>' +
+        '</div>' +
+        '<div style="padding:10px 12px;background:var(--errb);color:var(--err);border-radius:10px;display:flex;align-items:center;justify-content:space-between">' +
+          '<span>☹️ Critical / Bug Reports</span><b>3.7%</b>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<!-- Row 5: Top Performing Posts Table -->' +
+    '<div style="background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
+        '<h3 style="font-size:15px;font-weight:700;margin:0">Top Performing Posts (Last 30 Days)</h3>' +
+        '<button class="btn" style="font-size:12px">Export Report CSV</button>' +
+      '</div>' +
+      '<div style="overflow-x:auto">' +
+        '<table style="width:100%;text-align:left;border-collapse:collapse;font-size:13px">' +
+          '<thead>' +
+            '<tr style="border-bottom:1px solid var(--line);color:var(--mut);font-size:11px;text-transform:uppercase">' +
+              '<th style="padding:8px">Platform</th>' +
+              '<th style="padding:8px">Post Preview</th>' +
+              '<th style="padding:8px;text-align:right">Impressions</th>' +
+              '<th style="padding:8px;text-align:right">Engagement Rate</th>' +
+              '<th style="padding:8px;text-align:right">Conversions</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' +
+            '<tr style="border-bottom:1px solid var(--line)">' +
+              '<td style="padding:10px">▶️ YouTube</td>' +
+              '<td style="padding:10px"><b>LoFi AI Studio v2.4 ComfyUI Workflow Integration</b></td>' +
+              '<td style="padding:10px;text-align:right">420.4k</td>' +
+              '<td style="padding:10px;text-align:right"><span class="bd ok">9.8%</span></td>' +
+              '<td style="padding:10px;text-align:right">4,120</td>' +
+            '</tr>' +
+            '<tr style="border-bottom:1px solid var(--line)">' +
+              '<td style="padding:10px">𝕏 X (Twitter)</td>' +
+              '<td style="padding:10px"><b>Announcing zero-latency local LLM routing pipeline...</b></td>' +
+              '<td style="padding:10px;text-align:right">182.1k</td>' +
+              '<td style="padding:10px;text-align:right"><span class="bd ok">8.2%</span></td>' +
+              '<td style="padding:10px;text-align:right">2,840</td>' +
+            '</tr>' +
+            '<tr>' +
+              '<td style="padding:10px">🤖 Reddit</td>' +
+              '<td style="padding:10px"><b>How to fine-tune local models using Unsloth &amp; Studio...</b></td>' +
+              '<td style="padding:10px;text-align:right">94.8k</td>' +
+              '<td style="padding:10px;text-align:right"><span class="bd ok">7.4%</span></td>' +
+              '<td style="padding:10px;text-align:right">1,920</td>' +
+            '</tr>' +
+          '</tbody>' +
+        '</table>' +
+      '</div>' +
+    '</div>' +
+
+  '</div>';
+}
+
+// Modal Handlers (Connect & Post Composer)
+function openConnectModal() {
+  var mod = $("mod");
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh"><b style="font-size:16px">🔌 Connect Social Network Account</b><span class="sp"></span><button class="gh" id="btn-close-mod">✕</button></div>' +
+    '<div class="lbd">' +
+      '<div class="cf">' +
+        '<div class="f"><label>Select Social Platform</label>' +
+          '<select id="sel-platform">' +
+            '<option value="x">X (Twitter)</option>' +
+            '<option value="reddit">Reddit</option>' +
+            '<option value="facebook">Meta / Facebook</option>' +
+            '<option value="instagram">Instagram</option>' +
+            '<option value="linkedin">LinkedIn</option>' +
+            '<option value="youtube">YouTube</option>' +
+            '<option value="bluesky">Bluesky</option>' +
+            '<option value="tiktok">TikTok</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="f"><label>Account Handle / Username</label><input type="text" placeholder="@username or channel name"></div>' +
+        '<div class="f"><label>API Key / OAuth Secret Token</label><input type="password" placeholder="Paste OAuth Token..."></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-close-mod">Cancel</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn pri" id="btn-save-connect">Authorize &amp; Save</button>' +
+    '</div>' +
+  '</div>';
+  mod.classList.add("on");
+}
+
+function openComposerModal() {
+  var mod = $("mod");
+  mod.innerHTML = '<div class="lb">' +
+    '<div class="lh"><b style="font-size:16px">＋ Multi-Channel Content Composer</b><span class="sp"></span><button class="gh" id="btn-close-mod">✕</button></div>' +
+    '<div class="lbd">' +
+      '<div class="cf">' +
+        '<div class="f"><label>Target Platforms</label>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<span class="platform-chip selected">𝕏 X</span>' +
+            '<span class="platform-chip selected">🤖 Reddit</span>' +
+            '<span class="platform-chip">📘 Facebook</span>' +
+            '<span class="platform-chip">📷 Instagram</span>' +
+            '<span class="platform-chip">💼 LinkedIn</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="f"><label>Post Content <span>280 chars limit</span></label>' +
+          '<textarea id="post-content-area" placeholder="Write or generate post copy..."></textarea>' +
+          '<button class="btn" style="margin-top:6px" id="btn-ai-optimize">✦ AI Optimize Copy per Platform</button>' +
+        '</div>' +
+        '<div class="f"><label>Schedule Release Time</label><input type="datetime-local"></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="lf">' +
+      '<button class="btn" id="btn-close-mod">Cancel</button>' +
+      '<span class="sp"></span>' +
+      '<button class="btn pri" id="btn-submit-post">Schedule Post</button>' +
+    '</div>' +
+  '</div>';
+  mod.classList.add("on");
+}
+
+function closeModal() {
+  $("mod").classList.remove("on");
+}
+
+// Global Event Routing
+document.addEventListener("click", function(e) {
+  var x;
+
+  // Theme Switch
+  if (e.target.id === "btn-theme") {
+    var root = document.documentElement;
+    var isDark = root.getAttribute("data-theme") === "dark";
+    root.setAttribute("data-theme", isDark ? "light" : "dark");
+    toast("Switched to " + (isDark ? "Light" : "Dark") + " mode");
+    return;
+  }
+
+  // Workspace Tabs
+  if (x = e.target.closest("[data-tab]")) {
+    currentTab = x.dataset.tab;
+    [].forEach.call($("workspace-tabs").children, function(b) {
+      b.classList.toggle("on", b === x);
+    });
+    renderContent();
+    return;
+  }
+
+  // Modal Triggers
+  if (e.target.id === "btn-connect-account" || e.target.id === "btn-add-net") {
+    openConnectModal();
+    return;
+  }
+  if (e.target.id === "btn-create-post" || e.target.id === "btn-create-post-2") {
+    openComposerModal();
+    return;
+  }
+  if (e.target.id === "btn-close-mod") {
+    closeModal();
+    return;
+  }
+
+  // Platform Toggle Switch
+  if (x = e.target.closest("[data-toggle-acc]")) {
+    var accId = x.dataset.toggleAcc;
+    var acc = ACCOUNTS.filter(function(a){ return a.id === accId; })[0];
+    if (acc) {
+      acc.enabled = !acc.enabled;
+      renderContent();
+      toast(acc.name + " " + (acc.enabled ? "Enabled" : "Disabled"));
+    }
+    return;
+  }
+
+  // AI Assistant Buttons
+  if (e.target.id === "btn-ai-optimize") {
+    $("post-content-area").value = "🚀 Exciting update from LoFi AI Studio! Local workflow execution is now 2x faster with optimized VRAM memory usage. Try it out today! #AI #LocalFirst #OpenSource";
+    toast("Post content optimized for selected platforms!");
+    return;
+  }
+  if (x = e.target.closest("[data-ai-agent-reply]")) {
+    toast("Agent drafting contextual response...");
+    return;
+  }
+
+  // Actions
+  if (e.target.id === "btn-save-connect") {
+    closeModal();
+    toast("Connected new social channel successfully!");
+    return;
+  }
+  if (e.target.id === "btn-submit-post") {
+    closeModal();
+    toast("Post queued for multi-platform release!");
+    return;
+  }
+  if (e.target.id === "btn-sync-all") {
+    toast("Syncing all social feeds...");
+    return;
+  }
+});
+
+// Search & Filter Events
+$("search-q").addEventListener("input", function(e) {
+  searchQuery = e.target.value;
+  renderContent();
+});
+
+$("platform-filter").addEventListener("change", function(e) {
+  currentPlatform = e.target.value;
+  renderContent();
+});
+
+$("type-filter").addEventListener("change", function(e) {
+  currentType = e.target.value;
+  renderContent();
+});
+
+// Initial Render
+renderContent();
+</script>
+</body>
+</html>

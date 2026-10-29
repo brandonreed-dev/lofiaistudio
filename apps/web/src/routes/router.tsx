@@ -21,6 +21,9 @@ const Model3DPage = lazy(() =>
   import('@/components/panels/model3d/Model3DPanel').then((m) => ({ default: m.Model3DPanel })),
 );
 const InboxPage = lazy(() => import('@/components/panels/inbox/InboxPanel').then((m) => ({ default: m.InboxPanel })));
+const SocialsPage = lazy(() =>
+  import('@/components/panels/socials/SocialsPanel').then((m) => ({ default: m.SocialsPanel })),
+);
 const UsersPage = lazy(() => import('@/components/panels/users/UsersPanel').then((m) => ({ default: m.UsersPanel })));
 const AgentsPage = lazy(() =>
   import('@/components/panels/agents/AgentsPanel').then((m) => ({ default: m.AgentsPanel })),
@@ -80,6 +83,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   video: VideoPage,
   '3d': Model3DPage,
   inbox: InboxPage,
+  socials: SocialsPage,
   code: CodePage,
   agents: AgentsPage,
   workflows: WorkflowsPage,
@@ -99,7 +103,7 @@ const VIEW_PAGES: Partial<Record<View, ComponentType>> = {
   license: LicensePanel,
   settings: SettingsPanel,
   reports: ComingSoonPanel,
-  posts: ComingSoonPanel,
+  posts: PostsRedirect,
   issues: ComingSoonPanel,
   plugins: ComingSoonPanel,
 };
@@ -122,6 +126,17 @@ for (const def of APP_ROUTES) {
  */
 function RolesRedirect() {
   return <Navigate to="/users?tab=roles" replace />;
+}
+
+/**
+ * `/posts` folded into the Socials panel's queue.
+ *
+ * `/posts` was a ComingSoon placeholder from the first route table — the last survivor of the mock's
+ * "Posts" item. The queue is what it was pointing at, so the route lands on that tab; the entry
+ * survives so an existing bookmark keeps working, exactly as `/roles` does.
+ */
+function PostsRedirect() {
+  return <Navigate to="/socials?tab=queue" replace />;
 }
 
 /** Handle attached to each route so the topbar can read view metadata via `useMatches()`. */

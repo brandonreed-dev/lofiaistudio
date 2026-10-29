@@ -4,6 +4,7 @@ import { agendaItemCountForDay, todayKey } from '@/components/panels/calendar/ca
 import { useCollection } from '@/lib/queries/collections';
 import { useChannels } from '@/lib/queries/channels';
 import { useInboxSummary } from '@/lib/queries/inbox';
+import { useSocialSummary } from '@/lib/queries/social';
 import { useAllModels } from '@/lib/queries/models';
 import { useRuntimes } from '@/lib/queries/runtimes';
 import { navBadges } from '../navBadges';
@@ -29,6 +30,7 @@ import { navBadges } from '../navBadges';
  */
 export function useNavBadges(): Partial<Record<View, string>> {
   const { data: inbox } = useInboxSummary();
+  const { data: social } = useSocialSummary();
   const { data: calendarEvents = [] } = useCollection('calendarEvents');
   const { data: agents = [] } = useCollection('agents');
   const { data: workflows = [] } = useCollection('workflows');
@@ -48,6 +50,7 @@ export function useNavBadges(): Partial<Record<View, string>> {
     () =>
       navBadges({
         unreadMessages: inbox?.totalUnread ?? 0,
+        socialUnread: social?.unreadInbound ?? 0,
         calendarItemsToday: agendaItemCountForDay(calendarEvents, taskSchedules, today),
         agents: agents.length,
         workflows: workflows.length,
@@ -62,6 +65,7 @@ export function useNavBadges(): Partial<Record<View, string>> {
       }),
     [
       inbox,
+      social,
       calendarEvents,
       today,
       agents,

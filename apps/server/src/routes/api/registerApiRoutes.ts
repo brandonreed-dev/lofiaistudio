@@ -27,6 +27,7 @@ import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
 import { createWebhooksRouter } from './webhooks.js';
 import { createVectorsRouter } from './vectors.js';
+import { createSocialRouter } from './social.js';
 import { createLicenseRouter } from './license.js';
 import { createWorkflowsRouter, createWorkflowHistoryRouters } from './workflows.js';
 
@@ -102,9 +103,13 @@ export function registerApiRoutes(
   router.use('/workflow-results', createWorkflowHistoryRouters().resultsRouter);
   router.use('/workflow-runs', createWorkflowHistoryRouters().runsRouter);
 
-  // ── Inbox & settings ────────────────────────────────────────────────
+  // ── Inbox, socials & settings ───────────────────────────────────────
   router.use('/inbox', createInboxRouter());
   router.use('/channels', createChannelsRouter());
+  // Connected social identities and (from the publishing pass) their posts and feed.
+  // Separate from `/channels`: a channel is a conversation with an agent, a social
+  // account is a broadcast identity — see docs/context/socials.md.
+  router.use('/social', createSocialRouter());
   router.use('/settings', createSettingsRouter());
 
   // ── Legacy top-level STT/TTS (backward-compatible) ──────────────────

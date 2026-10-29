@@ -23,3 +23,4 @@ export { WorkflowsPanel } from './workflows/WorkflowsPanel';
 export { LicensePanel } from './license/LicensePanel';
 export { Model3DPanel } from './model3d/Model3DPanel';
 export { IntegrationsPanel } from './integrations/IntegrationsPanel';
+export { SocialsPanel } from './socials/SocialsPanel';

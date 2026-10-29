@@ -21,9 +21,21 @@ deliberately show none.
 | Group | Items |
 | --- | --- |
 | **Workspace** | Dashboard · Activity |
-| **Tools** | Inbox · Calendar · **Tasks** · Chat · Image · Audio · Video · 3D Models · Code |
+| **Tools** | Inbox · **Socials** · Calendar · **Tasks** · Chat · Image · Audio · Video · 3D Models · Code |
 | **Manage** | Agents · Workflows · Skills · Jobs · Projects · Servers · Models · Storage · Integrations |
 | **Admin** | Settings · Users · License |
+
+**Socials sits in Tools**, directly under Inbox and above Calendar. It is the audience half of
+the same correspondence: Inbox is mail you read, Socials is the networks you broadcast to and the
+comments and DMs that come back. It is *not* Chat — a channel there is a conversation an agent
+holds, while a social account is a broadcast identity with its own audience (see
+`docs/context/socials.md`). It has three tabs — Accounts, Queue and Feed — and `/posts` redirects
+into the Queue (`/socials?tab=queue`); the tab is URL state so that redirect is a real destination.
+
+The Inbox rail's *"Add account or social feed"* row was renamed **"Add email account"**: it opens
+the mailbox dialog, and a social account is a different record with a different form in a different
+panel. The row promised something the dialog could not deliver, and Socials already has its own
+entry one line below Inbox.
 
 **Tasks sits in Tools**, directly under Calendar and above Chat. The board is a
 daily planning surface, so it belongs with the calendar rather than the Manage
@@ -39,6 +51,7 @@ with the page it points at:
 | View | Badge | Source |
 | --- | --- | --- |
 | Inbox | unread messages | `GET /api/inbox/summary` → `totalUnread` |
+| Socials | unread inbound items | `GET /api/social/summary` → `unreadInbound` |
 | Calendar | agenda items **today** | `calendarEvents` + `taskSchedules` overlays, via `agendaItemCountForDay` |
 | Agents | total agents | `GET /api/agents` (`useCollection('agents')`) |
 | Workflows | total workflows | `GET /api/workflows` |
@@ -56,6 +69,9 @@ Five of those figures are deliberate rather than the obvious number:
   and the Dashboard's "Today across your studio" card read, so the three cannot
   disagree. Opening a message refreshes the summary immediately rather than
   leaving the badge on the pre-click number.
+- **Socials counts unread inbound items**, from `SocialSummary.unreadInbound` — the same read
+  the panel's own KPI row uses, so the badge and the page cannot disagree. It is a count of
+  rows, so `0` is a real zero.
 - **Calendar counts today's agenda items**, using the Agenda view's rule: stored
   events plus the read-only scheduled-run overlay, across every calendar. The
   rail's visibility checkboxes filter the grids, not the agenda, so the badge

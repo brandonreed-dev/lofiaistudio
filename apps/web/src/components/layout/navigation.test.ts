@@ -15,6 +15,18 @@ describe('Navigation integrity', () => {
     expect(NAV.find((group) => group.title === 'Manage')!.items.map((item) => item.view)).not.toContain('tasks');
   });
 
+  it('places Socials in Tools between Inbox and Calendar', () => {
+    const tools = NAV.find((group) => group.title === 'Tools')!;
+    const views = tools.items.map((item) => item.view);
+
+    // Socials is the audience half of the same correspondence: Inbox is mail you read,
+    // Socials is the networks you broadcast to and the comments that come back. It must
+    // sit directly between them rather than next to Chat, which is a different thing
+    // (a conversation an agent holds).
+    expect(views.indexOf('socials')).toBe(views.indexOf('inbox') + 1);
+    expect(views.indexOf('calendar')).toBe(views.indexOf('socials') + 1);
+  });
+
   it('every NAV view has a label', () => {
     const allViews = NAV.flatMap((g) => g.items.map((i) => i.view));
     const uniqueViews = new Set(allViews);

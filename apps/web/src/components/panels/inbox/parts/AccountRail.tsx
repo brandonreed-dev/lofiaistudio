@@ -224,12 +224,17 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
               </button>
             </div>
           )}
+          {/*
+            Renamed from "Add account or social feed". This dialog adds a **mailbox**, and a social
+            account is a different record with its own form in its own panel — so the label states what
+            the click actually does. Socials has its own nav entry directly beneath Inbox.
+          */}
           <button
             onClick={() => onEditAccount(null)}
             className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[13px] text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-1)]"
           >
             <Plus size={15} className="shrink-0" />
-            <span className="truncate">Add account or social feed</span>
+            <span className="truncate">Add email account</span>
           </button>
         </div>
       </div>

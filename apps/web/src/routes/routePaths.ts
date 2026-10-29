@@ -28,6 +28,11 @@ export const APP_ROUTES: AppRouteDef[] = [
   { path: 'video', view: 'video', subtitle: 'Video generation' },
   { path: '3d', view: '3d', subtitle: '3D model viewing and generation' },
   { path: 'inbox', view: 'inbox', subtitle: 'Notifications and messages' },
+  {
+    path: 'socials',
+    view: 'socials',
+    subtitle: 'Connected networks, scheduled posts and inbound audience',
+  },
   { path: 'code', view: 'code', subtitle: 'Code assistance and review' },
   { path: 'agents', view: 'agents', subtitle: 'Manage your AI agents' },
   { path: 'workflows', view: 'workflows', subtitle: 'Automate multi-step tasks' },

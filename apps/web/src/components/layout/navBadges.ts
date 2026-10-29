@@ -10,6 +10,8 @@ import type { View } from '@/stores';
 export interface NavBadgeCounts {
   /** Messages the inbox has not marked read — `InboxSummary.totalUnread`. */
   unreadMessages: number;
+  /** Inbound social items not yet read — `SocialSummary.unreadInbound`. */
+  socialUnread: number;
   /** Agenda items dated today: stored events plus scheduled-run overlays. */
   calendarItemsToday: number;
   agents: number;
@@ -36,6 +38,7 @@ export interface NavBadgeCounts {
  * | View | Counter | Source |
  * | --- | --- | --- |
  * | Inbox | unread messages | `InboxSummary.totalUnread` (`/api/inbox/summary`) |
+ * | Socials | unread inbound items | `SocialSummary.unreadInbound` (`/api/social/summary`) |
  * | Calendar | agenda items today | `calendarEvents` + `taskSchedules` overlays |
  * | Agents / Workflows / Skills | collection rows | `/api/<collection>` |
  * | Tasks | cards not in `done` | `tasks` collection |
@@ -51,6 +54,7 @@ export interface NavBadgeCounts {
 export function navBadges(counts: NavBadgeCounts): Partial<Record<View, string>> {
   return {
     inbox: String(counts.unreadMessages),
+    socials: String(counts.socialUnread),
     calendar: String(counts.calendarItemsToday),
     agents: String(counts.agents),
     workflows: String(counts.workflows),

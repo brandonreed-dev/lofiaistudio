@@ -66,12 +66,20 @@ copying the loop three times would be the cluster this pass creates. Canonical: 
 `ChannelRelay` interface (`start`/`stop`/`status`/`send`/`discover`) with one shared
 backoff/watermark loop and a per-platform transport.
 
-## 8. Idle-timer + teardown pattern (5 copies)
+## 8. Idle-timer + teardown pattern (5 copies) — **closed**
 
 `imapWatcher`, `processSupervisor`, `scheduler`, `agentRunRetention`, `usageRetention` each
-hand-roll "interval, `unref()`, clear on shutdown". They are similar enough to be worth a
-`services/backgroundTask.ts` helper (`startInterval(ms, fn)` returning a disposer registered
-for shutdown). Low risk, small payoff; do it only if F2 adds a sixth.
+hand-rolled "interval, `unref()`, clear on shutdown". They were similar enough to be worth a
+helper (`startInterval(ms, fn)` returning a disposer registered for shutdown), and this file said
+to do it "only if F2 adds a sixth".
+
+**F9 added the sixth** (the Socials queue tick would have been another copy), so
+`apps/server/src/services/backgroundTask.ts` now owns the pattern: `startBackgroundTask({ label,
+intervalMs, run, runImmediately })` returns an idempotent disposer, `unref()`s the timer, runs once
+immediately, and logs a failed tick instead of letting the rejection kill the interval.
+`emailScheduler` is its first consumer, with its six tests unchanged — which is what made it a
+refactor rather than a rewrite. The other four still hand-roll it; each is a one-line change when
+it next needs touching, and the helper is the answer from now on.
 
 ## 9. Test harness duplication
 

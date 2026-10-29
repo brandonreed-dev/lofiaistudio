@@ -63,6 +63,11 @@ const inboxState = vi.hoisted(() => ({
   summary: null as { totalUnread: number } | null,
 }));
 
+/** The Socials badge reads its own summary — one read shared with the panel's KPI row. */
+const socialState = vi.hoisted(() => ({
+  summary: null as { unreadInbound: number } | null,
+}));
+
 const modelState = vi.hoisted(() => ({
   models: { text: [], image: [], audio: [], video: [], '3d': [] } as Record<string, unknown[]>,
 }));
@@ -95,6 +100,10 @@ vi.mock('@/lib/queries/channels', () => ({
 
 vi.mock('@/lib/queries/inbox', () => ({
   useInboxSummary: () => ({ data: inboxState.summary }),
+}));
+
+vi.mock('@/lib/queries/social', () => ({
+  useSocialSummary: () => ({ data: socialState.summary }),
 }));
 
 vi.mock('@/lib/queries/models', () => ({
@@ -165,6 +174,7 @@ describe('Layout bootstrap', () => {
     collectionsState.byName = {};
     channelState.channels = [];
     inboxState.summary = null;
+    socialState.summary = null;
     modelState.models = { text: [], image: [], audio: [], video: [], '3d': [] };
     runtimeState.runtimes = [];
   });
@@ -201,6 +211,7 @@ describe('Layout bootstrap', () => {
     ];
     channelState.channels = [{ pendingApprovals: 2 }, { pendingApprovals: 1 }];
     inboxState.summary = { totalUnread: 4 };
+    socialState.summary = { unreadInbound: 3 };
     modelState.models = { text: [{}], image: [{}, {}], audio: [{}], video: [], '3d': [{}] };
 
     renderLayout();
@@ -211,6 +222,8 @@ describe('Layout bootstrap', () => {
 
     // Unread mail, from the same summary the Inbox rail and Dashboard read.
     badge(/^Inbox/, '4');
+    // Unread social inbound, from the one summary the Socials panel also reads.
+    badge(/^Socials/, '3');
     // Today's agenda: one stored event plus one scheduled run.
     badge(/^Calendar/, '2');
     badge(/^Agents/, '2');

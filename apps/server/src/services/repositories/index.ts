@@ -22,6 +22,10 @@ import type {
   RoleDefinition,
   RuntimeEvent,
   ScheduledEmail,
+  SocialAccount,
+  SocialInboundItem,
+  SocialMetricsSnapshot,
+  SocialPost,
   Skill,
   SkillRun,
   SkillVersion,
@@ -139,6 +143,22 @@ export const channelRepository = collectionRepository<Channel>('channels');
 export const channelMessageRepository = collectionRepository<ChannelMessage>('channelMessages');
 /** Drafted replies held for approval (`behavior: 'approval'`). */
 export const channelApprovalRepository = collectionRepository<ChannelApproval>('channelApprovals');
+
+// ── Socials ──
+
+/**
+ * Connected social identities. The Socials panel's accounts — **not** chat channels.
+ *
+ * Secrets on these rows are AES-256-GCM at rest, and `socialAccountService` masks them
+ * on every read: a route must never hand a row straight to the wire.
+ */
+export const socialAccountRepository = collectionRepository<SocialAccount>('socialAccounts');
+/** Posts the Socials panel publishes or queues. */
+export const socialPostRepository = collectionRepository<SocialPost>('socialPosts');
+/** Inbound audience items — the unified feed. */
+export const socialInboundRepository = collectionRepository<SocialInboundItem>('socialInbox');
+/** Audience snapshots, one per account per capture. */
+export const socialMetricsRepository = collectionRepository<SocialMetricsSnapshot>('socialMetrics');
 
 // ── Accounts ──
 
