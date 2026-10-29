@@ -227,3 +227,29 @@ export async function publishSocialPost(id: string): Promise<SocialPost> {
   await refreshPosts();
   return post;
 }
+
+/**
+ * X, step one: turn the consumer key/secret into an authorisation URL.
+ *
+ * The `pending` string is opaque and **encrypted** — it carries the request-token secret the second
+ * step needs, so the browser never holds that secret in the clear and the server keeps no state.
+ */
+export async function authorizeX(input: { clientId: string; clientSecret: string }): Promise<{
+  url: string;
+  pending: string;
+}> {
+  return api<{ url: string; pending: string }>('/api/social/x/authorize', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** X, step two: trade the PIN for a token pair. The server verifies and stores the account. */
+export async function completeX(input: { pending: string; pin: string; name?: string }): Promise<SocialAccount> {
+  const account = await api<SocialAccount>('/api/social/x/complete', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  await refreshAccounts();
+  return account;
+}

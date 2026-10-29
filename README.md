@@ -381,17 +381,19 @@ See `docs/project.roadmap.txt` for the release themes. The detail below is the v
 - Runtime process supervision with recorded transitions, and a permission-checked local transport
 
 **Socials — what it actually does.** The panel connects and publishes to **Bluesky** (a handle and an
-app password) and **Reddit** (a *script* app: client id/secret plus the account's credentials, with no
-redirect URI). Credentials are stored encrypted and masked, a post fans out per target with an honest
-`partial` state, and a per-minute queue publishes what has come due — retrying a partial re-attempts only
-the networks that did not accept it. A fifteen-minute sync pulls the inbound feed (replies, mentions,
-comments, DMs), deduped per platform message, and re-reads engagement on what went out; a reply composes
-an answer that threads on Bluesky and mentions the author elsewhere. The Analytics tab charts the recorded
-snapshots, the engagement counts and the inbound volume, and states in the payload what it cannot measure.
-`/posts` deep-links into the queue. The remaining six networks are tiles that state why they are not
-offered: three are **audit-gated** (YouTube, TikTok) or **reachable but unbuilt** (X), and three cannot
-work from a loopback-only build at all (Facebook, Instagram, LinkedIn) — `docs/context/socials.md` has
-the per-platform evidence.
+app password), **Reddit** (a *script* app: client id/secret plus the account's credentials, with no
+redirect URI) and **X** (the user's own OAuth 1.0a app, authorised with a seven-digit PIN — X's
+documented flow for apps that cannot embed a browser, so no callback URL is ever needed). Credentials are
+stored encrypted and masked, a post fans out per target with an honest `partial` state, and a per-minute
+queue publishes what has come due — retrying a partial re-attempts only the networks that did not accept
+it. A fifteen-minute sync pulls the inbound feed (replies, mentions, comments, DMs), deduped per platform
+message, and re-reads engagement on what went out; a reply composes an answer that threads on Bluesky and
+mentions the author elsewhere. The Analytics tab charts the recorded snapshots, the engagement counts and
+the inbound volume, and states in the payload what it cannot measure. `/posts` deep-links into the queue.
+The remaining five networks are tiles that state why they are not offered: YouTube and TikTok are
+**audit-gated** (their content stays restricted until the app passes a review), and Facebook, Instagram
+and LinkedIn cannot work from a loopback-only build at all — `docs/context/socials.md` has the
+per-platform evidence.
 
 **v0.2.0 (Foundation) — in progress:**
 - Stability pass: every source file reviewed, coverage floors raised (tracked in `docs/refactor/`)
@@ -404,8 +406,13 @@ the per-platform evidence.
 
 **Planned (v0.3 — community):**
 - A real Marketplace registry for skills and workflows (the placeholder tab has been removed)
-- Sharing/importing prompts, templates and workflows; an **X client** (reachable — its PIN-based OAuth
-  1.0a flow needs no public redirect — but not written), and the platforms that need a public endpoint
+- Sharing/importing prompts, templates and workflows — the community/sharing surface
+
+> **The Socials Panel is a separate feature, not part of the v0.3 community/sharing work.** The two are
+> unrelated: *community & sharing* is about moving prompts, templates and workflows between installs;
+> *Socials* is about broadcasting to audience platforms and reading what comes back. Socials is listed
+> above under what has landed.
+
 - **CookBook** — a self-evaluating panel that benchmarks your hardware and recommends which local models will actually run well on it
 
 ## Contributing

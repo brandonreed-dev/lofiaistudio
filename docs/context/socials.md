@@ -36,6 +36,7 @@ actually act on.
 | Verification, encryption, masking, the summary | `apps/server/src/services/social/socialAccountService.ts` |
 | The Bluesky client | `apps/server/src/services/social/blueskyClient.ts` |
 | The Reddit client | `apps/server/src/services/social/redditClient.ts` |
+| The X client (OAuth 1.0a, HMAC-SHA1, the PIN flow) | `apps/server/src/services/social/xClient.ts` |
 | The publisher (fan-out, claim lock, per-target outcomes) | `apps/server/src/services/social/socialPublishService.ts` |
 | The inbound pass (dedupe, audience snapshot, engagement re-read) | `apps/server/src/services/social/socialSyncService.ts` |
 | Retention for the feed and the snapshots | `apps/server/src/services/social/socialRetention.ts` |
@@ -73,17 +74,18 @@ flag. Every unimplemented entry carries a **blocker**: the reason this build can
 | --- | --- | --- |
 | **Bluesky** | **implemented** | A handle and an **app password** is the whole sign-in: no OAuth app to register, no redirect URI, no review |
 | **Reddit** | **implemented** | A "script" app needs a client id/secret and the account's own credentials — and **no redirect URI**, which is what makes it reachable from loopback |
-| X (Twitter) | **reachable, not built** | X documents a **PIN-based OAuth 1.0a** flow "for apps that cannot access or embed a web browser": `oauth_callback=oob`, and the user pastes a 7-digit PIN. Loopback is no obstacle; what is missing is an X client here and a developer account with write access |
+| **X (Twitter)** | **implemented** | OAuth 1.0a with a **PIN**: `oauth_callback=oob` makes X show a 7-digit code instead of redirecting, so no callback is ever visited. Needs the user's own app (consumer key + secret) and an X developer account with write access |
 | YouTube | **audit-gated** | Signing in works from loopback (Google's installed-app flow takes a loopback redirect). Uploads from a project that has **not passed YouTube's compliance audit** are restricted, and one upload costs ~1,600 of the 10,000 daily quota units |
 | TikTok | **audit-gated** | Login Kit needs an **HTTPS** redirect, and *"all content posted by unaudited clients will be restricted to private viewing mode"*. It posts the **local file** (`source: FILE_UPLOAD`), so no public media URL is needed |
 | Meta / Facebook | not from loopback | App review for `pages_manage_posts`, and OAuth needs a **public HTTPS redirect URI**; this build binds to loopback |
 | Instagram | not from loopback | Meta **cURLs the media** it publishes — *"the media must be hosted on a publicly accessible server at the time of the attempt"* — which a loopback build cannot serve. Plus an HTTPS redirect, Advanced Access review and Page Publishing Authorization |
 | LinkedIn | not from loopback | *"Add the redirect (callback) URL via HTTPS to your server"* — no localhost — plus an access request for the posting scope |
 
-**Three categories, not two.** "Not possible" was wrong for three of these: X is reachable today and
-unbuilt, and YouTube and TikTok work except that their content stays restricted until an audit. A tile
-that calls a merely-gated platform impossible is the same failure as an invented metric, so the
-`blocker` strings say which kind of obstacle each one has — and `socialPlatforms.test.ts` pins the
+**Three categories, not two — and X moved out of all of them.** "Not possible" was wrong for three of
+these when the table was first written: X turned out to be reachable (its PIN flow exists precisely for
+apps without a browser), and YouTube and TikTok work except that their content stays restricted until an
+audit. A tile that calls a merely-gated platform impossible is the same failure as an invented metric,
+so the `blocker` strings say which kind of obstacle each one has, and `socialPlatforms.test.ts` pins the
 distinction.
 
 The table also carries an optional **`target`**: a destination the account has to name before anything
@@ -159,6 +161,31 @@ is a secret — which is what makes rules 2 and 3 mechanical instead of per-plat
 Outbound calls go through `services/ssrfGuard.ts` via `safeFetch`, because `instanceUrl` is
 user-supplied for a self-hosted PDS (`docs/refactor/06-conventions.md` §7). Tests inject
 `fetchImpl`, so no suite touches the network.
+
+## Signing in to X: two steps, and why
+
+X is OAuth **1.0a**, so there is no bearer token to paste and no callback to receive. The dialog runs it
+as two steps (`POST /api/social/x/authorize`, then `POST /api/social/x/complete`):
+
+1. The user's **consumer key and secret** — their own app at developer.x.com — mint a request token with
+   `oauth_callback=oob`. X answers with a request token and a secret.
+2. The dialog shows **"Open X to approve"**; the user approves, reads a seven-digit PIN, and types it
+   back. That PIN is the `oauth_verifier` for `POST oauth/access_token`, which returns the permanent
+   token pair.
+
+The request-token secret has to survive between the two steps, and it must not sit in the browser as
+plaintext — so it travels back **encrypted** as an opaque `pending` handle and the server keeps no state.
+A restart between the two steps costs nothing, which an in-memory map could not promise.
+
+The stored account therefore holds four things, all but the consumer key encrypted and masked:
+`clientId` (consumer key), `appSecret` (consumer secret), `accessToken` and `tokenSecret` — OAuth 1.0a
+signs every request with all four, so a missing `tokenSecret` is an unusable account.
+
+**The signature is the part worth testing.** `signOAuth` reproduces the RFC 5849 §3.4.1 worked example
+exactly, which is how the first version's real bug surfaced: it signed a query string inside the URL
+instead of joining it to the parameter set, so `/2/users/me?user.fields=public_metrics` would have
+returned a 401 for a perfectly good token. That is the class of failure this protocol is famous for —
+a wrong secret and a mis-escaped character look identical from the outside.
 
 ## What each figure means
 
@@ -372,6 +399,8 @@ does — see *Tests*.
 | `POST /api/social/accounts/:id/sync` | pull one account; **502** with its result when the pass failed |
 | `GET /api/social/inbox` | the feed, newest first |
 | `PUT /api/social/inbox/:id` | mark one item read / unread (`read` must be a boolean) |
+| `POST /api/social/x/authorize` | X step one: mint the authorisation URL, answer `{ url, pending }` |
+| `POST /api/social/x/complete` | X step two: trade the PIN for the token pair, verify, store |
 | `GET /api/social/analytics?window=30\|90\|180` | the Analytics tab's one read |
 
 `POST /accounts/test` answers **200** with `{ success: false, error, hint }` for a platform
@@ -398,8 +427,9 @@ it did.
 - **Threading outside Bluesky.** AT Protocol is the only one of the two platforms that reports a
   thread's `root` and `parent` (with content hashes), so a Reddit answer is a comment posted through
   the inbox rather than a nested reply. The composer says which it will be.
-- **An X client.** See the table above: reachable, not built. The PIN flow plus an HMAC-SHA1 signature
-  builder and a two-step connect dialog are a feature of their own, not a paragraph of this one.
+- **An inbound reader for X.** It publishes, and a sync pass still records its audience, but the mentions
+  timeline needs a paid tier — so the pass reads nothing from it and says so in the code rather than
+  failing the account on every tick.
 - **YouTube and TikTok.** Both are audit-gated rather than impossible; their tiles say exactly what
   would have to happen before content is public.
 - **A theme button.** The shell owns theming (`Layout`), so the mock's 🌓 is not duplicated.
@@ -411,6 +441,7 @@ it did.
 | Area | File |
 | --- | --- |
 | The catalogue: every unimplemented platform carries a reason, credential and secret specs, post limits, the destination spec, the guard | `packages/shared/src/socialPlatforms.test.ts` |
+| The X client: RFC 3986 escaping, the RFC 5849 §3.4.1 signature vector, the `oob` request-token call, the PIN exchange, the identity call, JSON posting, and 403 staying `refused` | `apps/server/src/services/social/xClient.test.ts` |
 | The Bluesky client: request shapes, `@`-stripping, the refusal → code map, timeout vs unreachable, inbound filtering, **thread refs (and a half-reported one dropped)**, engagement defaults | `apps/server/src/services/social/blueskyClient.test.ts` |
 | The Reddit client: Basic on the token endpoint vs Bearer on the API, the required `User-Agent`, the refresh grant, the **soft refusal** (a 200 whose `errors` is non-empty), subreddit normalising | `apps/server/src/services/social/redditClient.test.ts` |
 | The service: verify-before-store, encrypted at rest, masked on read, blank-secret-unchanged, the summary's coverage | `apps/server/src/services/social/socialAccountService.test.ts` |

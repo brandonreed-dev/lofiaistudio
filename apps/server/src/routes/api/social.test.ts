@@ -496,3 +496,94 @@ describe('DELETE /api/social/accounts/:id', () => {
     expect(log).not.toContain('super-secret-access-token');
   });
 });
+
+describe('the X PIN flow', () => {
+  /** A fetch double for X's two token calls and the identity call. */
+  function xNetwork() {
+    const calls: string[] = [];
+    const impl = async (url: string) => {
+      calls.push(url);
+      if (url.includes('/oauth/request_token')) {
+        return new Response('oauth_token=req&oauth_token_secret=reqs&oauth_callback_confirmed=true', {
+          status: 200,
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        });
+      }
+      if (url.includes('/oauth/access_token')) {
+        return new Response(
+          'oauth_token=acctokenvalue123&oauth_token_secret=accesssecret-1234567890&screen_name=lofi&user_id=42',
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          },
+        );
+      }
+      if (url.includes('/2/users/me')) {
+        return new Response(
+          JSON.stringify({
+            data: { id: '42', name: 'LoFi', username: 'lofi', public_metrics: { followers_count: 900 } },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    };
+    return { impl: impl as unknown as typeof import('../../services/ssrfGuard.js').safeFetch, calls };
+  }
+
+  function withXRouter() {
+    const { impl, calls } = xNetwork();
+    const xApp = express();
+    xApp.use(express.json());
+    xApp.use('/api/social', createSocialRouter({ fetchImpl: impl }));
+    return { app: xApp, calls };
+  }
+
+  it('mints an authorisation URL and an opaque pending handle, keeping no server state', async () => {
+    const { app: xApp } = withXRouter();
+
+    const res = await apiRequest(xApp)
+      .post('/api/social/x/authorize')
+      .send({ clientId: 'ck', clientSecret: 'cs' })
+      .expect(200);
+
+    expect(res.body.data.url).toContain('oauth_token=req');
+    // The request-token secret travels back encrypted: the browser never sees it, and a restart
+    // between the two steps costs nothing because nothing is held in memory.
+    expect(res.body.data.pending).not.toContain('reqs');
+    expect(res.body.data.pending.length).toBeGreaterThan(20);
+  });
+
+  it('completes the flow, verifies the identity, and stores only masked secrets', async () => {
+    const { app: xApp } = withXRouter();
+    repos.socialAccountRepository.replace([]);
+
+    const started = await apiRequest(xApp)
+      .post('/api/social/x/authorize')
+      .send({ clientId: 'ck', clientSecret: 'cs' })
+      .expect(200);
+
+    const res = await apiRequest(xApp)
+      .post('/api/social/x/complete')
+      .send({ pending: started.body.data.pending, pin: '1234567', name: 'LoFi on X' });
+    expect(res.status).toBe(201);
+
+    expect(res.body.data).toMatchObject({ platform: 'x', name: 'LoFi on X', handle: '@lofi', status: 'connected' });
+    // Nothing the wire can read: the token, its secret and the consumer secret are all masked.
+    expect(JSON.stringify(res.body)).not.toContain('accesssecret-1234567890');
+    expect(res.body.data.accessToken).toContain('•••');
+    expect(res.body.data.tokenSecret).toContain('•••');
+    expect(res.body.data.appSecret).toContain('•••');
+  });
+
+  it('refuses a complete call whose pending handle it cannot read', async () => {
+    const { app: xApp } = withXRouter();
+
+    const res = await apiRequest(xApp)
+      .post('/api/social/x/complete')
+      .send({ pending: 'not-a-handle', pin: '1234567' })
+      .expect(400);
+
+    expect(res.body.error).toBeTruthy();
+  });
+});

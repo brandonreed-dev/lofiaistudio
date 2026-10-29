@@ -44,6 +44,14 @@ export interface SocialAccount {
   accessToken?: string;
   /** When the platform issues one (Reddit does); encrypted and masked like the above. */
   refreshToken?: string;
+  /**
+   * The second half of an OAuth 1.0a token pair (X).
+   *
+   * OAuth 1.0a signs every request with *both* halves, so a token without its secret is unusable —
+   * which is why this is its own field rather than being folded into `accessToken`. Encrypted and
+   * masked exactly like the others.
+   */
+  tokenSecret?: string;
   /** Bluesky's app password: a long-lived credential, encrypted and masked. */
   appSecret?: string;
   /**

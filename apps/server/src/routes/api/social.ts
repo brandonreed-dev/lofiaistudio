@@ -17,6 +17,8 @@ import {
   socialPostRepository,
 } from '../../services/repositories/index.js';
 import { asSocialApiError } from '../../services/social/errors.js';
+import { xAccessToken, xRequestToken, type XDeps } from '../../services/social/xClient.js';
+import { decrypt, encrypt } from '../../services/cloudKeys.js';
 import { buildSocialAnalytics, parseAnalyticsWindow } from '../../services/social/socialAnalyticsService.js';
 import { publishPost, SocialPostRefused } from '../../services/social/socialPublishService.js';
 import { syncAccount, syncAll } from '../../services/social/socialSyncService.js';
@@ -51,7 +53,11 @@ import {
  * request, and a 400 would make the client's toast machinery treat a normal
  * "wrong password" as a server fault.
  */
-export function createSocialRouter(): Router {
+/**
+ * The X endpoints take injected deps, so a route test can drive the two-step flow without a network —
+ * the same seam the services use. Production passes nothing and `safeFetch` is used.
+ */
+export function createSocialRouter(xDeps: XDeps = {}): Router {
   const router = Router();
   const { respond, fail, addActivity, parseBody } = createApiRouteHelpers(router);
 
@@ -157,6 +163,83 @@ export function createSocialRouter(): Router {
 
     const result = await syncAccount(account);
     respond(res, result, result.ok ? 200 : 502);
+  });
+
+  // ── X: the two-step PIN flow ────────────────────────────────────────
+
+  /**
+   * Step one: mint the authorisation URL.
+   *
+   * The request-token secret has to survive until the PIN comes back, and it must not sit in the
+   * browser as plaintext — so it travels back **encrypted** as an opaque `pending` string and the
+   * server keeps no state at all. A restart between the two steps therefore costs nothing, which is
+   * the difference between this and an in-memory map.
+   */
+  router.post('/x/authorize', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    try {
+      const request = await xRequestToken(xDeps, {
+        consumerKey: String(body.clientId ?? '').trim(),
+        consumerSecret: String(body.clientSecret ?? '').trim(),
+      });
+      respond(res, {
+        url: request.authorizeUrl,
+        pending: encrypt(
+          JSON.stringify({
+            consumerKey: String(body.clientId ?? '').trim(),
+            consumerSecret: String(body.clientSecret ?? '').trim(),
+            requestToken: request.token,
+            requestTokenSecret: request.tokenSecret,
+          }),
+        ),
+      });
+    } catch (error) {
+      fail(res, asSocialApiError(error).message, 400);
+    }
+  });
+
+  /** Step two: trade the PIN for a token pair, verify it, and store the account. */
+  router.post('/x/complete', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    try {
+      const pending = JSON.parse(decrypt(String(body.pending ?? ''))) as {
+        consumerKey: string;
+        consumerSecret: string;
+        requestToken: string;
+        requestTokenSecret: string;
+      };
+      const tokens = await xAccessToken(xDeps, {
+        app: { consumerKey: pending.consumerKey, consumerSecret: pending.consumerSecret },
+        request: { token: pending.requestToken, tokenSecret: pending.requestTokenSecret },
+        pin: String(body.pin ?? ''),
+      });
+
+      const account = await createAccount(
+        {
+          platform: 'x',
+          clientId: pending.consumerKey,
+          clientSecret: pending.consumerSecret,
+          accessToken: tokens.token,
+          tokenSecret: tokens.tokenSecret,
+          ...(typeof body.name === 'string' ? { name: body.name } : {}),
+          // The same injected network the token exchange used: verification is one more X call.
+        },
+        xDeps,
+      );
+      addActivity({
+        type: 'socialAccounts.created',
+        title: 'Social account connected',
+        message: `${account.name} was connected on X.`,
+        tone: 'purple',
+        status: 'success',
+        entityType: 'socialAccounts',
+        entityId: account.id,
+      });
+      respond(res, account, 201);
+    } catch (error) {
+      // A bad PIN and a bad app secret both arrive here as 401; the client shows the platform's words.
+      fail(res, asSocialApiError(error).message, 400);
+    }
   });
 
   // ── Analytics ───────────────────────────────────────────────────────

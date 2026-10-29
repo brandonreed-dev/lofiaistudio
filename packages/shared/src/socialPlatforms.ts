@@ -14,9 +14,6 @@
  * `blocker` text says which — a tile that claims "impossible" about something merely gated is the
  * same failure as inventing a metric:
  *
- *  - **Reachable, not built yet:** X. It documents a PIN-based OAuth 1.0a flow for apps that cannot
- *    embed a browser, so loopback is no obstacle; what remains is a developer account with write
- *    access and a client this build has not written.
  *  - **Audit-gated:** YouTube and TikTok. Signing in works from loopback (Google's installed-app flow
  *    takes a loopback redirect; TikTok's Login Kit needs an HTTPS one), but content from an unaudited
  *    client is restricted — YouTube limits uploads from an unaudited project, TikTok pins them to
@@ -24,6 +21,11 @@
  *  - **Not from loopback:** Facebook, Instagram and LinkedIn. Meta *fetches* the media it publishes
  *    ("must be hosted on a publicly accessible server"), and all three require an HTTPS redirect URI
  *    that a loopback-only build cannot receive.
+ *
+ * **X was in a category of its own and is now implemented.** It documents a PIN-based OAuth 1.0a flow
+ * *"for X apps that cannot access or embed a web browser"*, so the callback was never the obstacle:
+ * the user pastes a seven-digit PIN back into the dialog, and `services/social/xClient.ts` signs every
+ * request with HMAC-SHA1. What it needs is an X developer account with write access.
  *
  * Each row records which, in `blocker`, and `socialPlatformBlocker()` is what the panel renders
  * instead of a Connect button.
@@ -54,7 +56,7 @@ export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 
 /** A field the connect dialog asks for. */
 export type SocialCredentialField =
-  'handle' | 'appPassword' | 'clientId' | 'clientSecret' | 'username' | 'password' | 'instanceUrl';
+  'handle' | 'appPassword' | 'clientId' | 'clientSecret' | 'username' | 'password' | 'instanceUrl' | 'tokenSecret';
 
 export interface SocialCredentialSpec {
   field: SocialCredentialField;
@@ -72,8 +74,15 @@ export interface SocialCredentialSpec {
 export interface SocialPlatformDef {
   id: SocialPlatform;
   label: string;
-  /** The protocol family, which is what decides how a client talks to it. */
-  kind: 'atproto' | 'oauth-password' | 'oauth-redirect';
+  /**
+   * The protocol family, which is what decides how a client talks to it.
+   *
+   * - `atproto` — Bluesky: a session per call, no app registration.
+   * - `oauth-password` — Reddit: a script app plus the account's own password, no redirect.
+   * - `oauth-pin` — X: OAuth 1.0a with a PIN the user pastes back, so no browser callback either.
+   * - `oauth-redirect` — needs an HTTPS callback this build cannot receive.
+   */
+  kind: 'atproto' | 'oauth-password' | 'oauth-pin' | 'oauth-redirect';
   /** Longest post body the platform accepts. Absent = not documented here. */
   postLimitChars?: number;
   /** Whether the platform reports a follower count at all. */
@@ -139,6 +148,32 @@ const REDDIT_CREDENTIALS: readonly SocialCredentialSpec[] = [
 ];
 
 /**
+ * The X field set: the user's own OAuth 1.0a app, and nothing else.
+ *
+ * Only the **consumer key and secret** are asked for. The token pair cannot be typed in — OAuth 1.0a
+ * needs a request-token round trip — so `POST /api/social/x/authorize` mints the authorisation URL,
+ * the user approves on X, and the PIN they are shown comes back through
+ * `POST /api/social/x/complete`, which stores `accessToken` + `tokenSecret`. That is why the two
+ * token fields are absent here: they are produced, not entered.
+ */
+const X_CREDENTIALS: readonly SocialCredentialSpec[] = [
+  {
+    field: 'clientId',
+    label: 'Consumer key',
+    secret: false,
+    required: true,
+    hint: 'From your app at developer.x.com → Keys and tokens. Not a secret.',
+  },
+  {
+    field: 'clientSecret',
+    label: 'Consumer secret',
+    secret: true,
+    required: true,
+    hint: 'The app’s API key secret. Stored encrypted; used to sign every request.',
+  },
+];
+
+/**
  * The platform table.
  *
  * `reportsFollowers` is not cosmetic: the panel's audience figure sums only the
@@ -174,13 +209,11 @@ export const SOCIAL_PLATFORM_DEFS: readonly SocialPlatformDef[] = [
   {
     id: 'x',
     label: 'X (Twitter)',
-    kind: 'oauth-redirect',
+    kind: 'oauth-pin',
     postLimitChars: 280,
     reportsFollowers: true,
-    credentials: [],
-    implemented: false,
-    blocker:
-      'Reachable from a loopback build — X documents a PIN-based OAuth 1.0a flow for apps that cannot embed a browser — but it needs an X developer account with write access, and this build has no X client yet. That is the follow-up, not a wall.',
+    credentials: X_CREDENTIALS,
+    implemented: true,
   },
   {
     id: 'youtube',

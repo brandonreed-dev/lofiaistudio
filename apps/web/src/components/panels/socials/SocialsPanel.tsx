@@ -271,6 +271,8 @@ export function SocialsPanel() {
           onConnect={actions.connect}
           onUpdate={actions.update}
           onRemove={(account) => void handleRemove(account)}
+          onAuthorizeX={actions.authorizeX}
+          onCompleteX={actions.completeX}
           onClose={closeEditor}
         />
       )}

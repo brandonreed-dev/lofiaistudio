@@ -40,6 +40,8 @@ export function SocialAccountLightbox({
   onConnect,
   onUpdate,
   onRemove,
+  onAuthorizeX,
+  onCompleteX,
   onClose,
 }: {
   /** The account being edited; absent means "connect a new one". */
@@ -50,6 +52,13 @@ export function SocialAccountLightbox({
   onConnect: (input: Record<string, unknown>) => Promise<SocialAccount | undefined>;
   onUpdate: (account: SocialAccount, patch: Record<string, unknown>) => Promise<SocialAccount | undefined>;
   onRemove: (account: SocialAccount) => void;
+  /** X, step one: the URL to open, plus the opaque handle step two needs. */
+  onAuthorizeX: (input: {
+    clientId: string;
+    clientSecret: string;
+  }) => Promise<{ url: string; pending: string } | undefined>;
+  /** X, step two: the PIN the user was shown. */
+  onCompleteX: (input: { pending: string; pin: string; name?: string }) => Promise<SocialAccount | undefined>;
   onClose: () => void;
 }) {
   const connectable = platforms.filter((platform) => platform.implemented);
@@ -61,6 +70,9 @@ export function SocialAccountLightbox({
   );
   const [result, setResult] = useState<SocialAccountTestResult | null>(null);
   const [testing, setTesting] = useState(false);
+  /** X's two-step state: the pending handle and the URL, once step one succeeds. */
+  const [xPending, setXPending] = useState<{ url: string; pending: string } | null>(null);
+  const [pin, setPin] = useState('');
 
   const def = socialPlatformDef(platform);
   const problem = draftProblem(platform, draft);
@@ -74,7 +86,14 @@ export function SocialAccountLightbox({
    */
   const typedSecret = fields.some((spec) => spec.secret && secretForWire(draft[spec.field]));
   const mustTest = !account || typedSecret;
-  const canSave = !busy && !testing && !problem && (!mustTest || result?.success === true);
+  /**
+   * X is a **two-step** sign-in, so the generic Test-then-Save pair does not apply to it: the token
+   * pair can only come from the PIN round trip, which means the button that matters is *Authorize on
+   * X* followed by the PIN. Everything else keeps the rule that saved stays disabled until proven.
+   */
+  const isPinFlow = def?.kind === 'oauth-pin' && !account;
+  const canSave = isPinFlow ? false : !busy && !testing && !problem && (!mustTest || result?.success === true);
+  const canAuthorize = !busy && !problem;
 
   const setField = (field: string, value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -106,6 +125,22 @@ export function SocialAccountLightbox({
       return;
     }
     if (await onConnect(draftPayload(platform, draft))) onClose();
+  };
+
+  /** X step one: ask the server for the URL, and keep the handle for the PIN that follows. */
+  const handleAuthorizeX = async () => {
+    const started = await onAuthorizeX({
+      clientId: String(draft.clientId ?? '').trim(),
+      clientSecret: String(draft.clientSecret ?? '').trim(),
+    });
+    if (started) setXPending(started);
+  };
+
+  /** X step two: exchange the PIN. The server verifies the identity before it stores anything. */
+  const handleCompleteX = async () => {
+    if (!xPending) return;
+    const name = draft.name?.trim();
+    if (await onCompleteX({ pending: xPending.pending, pin, ...(name ? { name } : {}) })) onClose();
   };
 
   return (
@@ -206,6 +241,39 @@ export function SocialAccountLightbox({
                 )}
 
                 {problem && <p className="text-[11.5px] text-[var(--text-3)]">{problem}</p>}
+
+                {/* X's second step. The first step only mints a URL, so this is where the actual
+                    sign-in happens — and it is why the generic Test button is hidden for it. */}
+                {isPinFlow && (
+                  <div className="rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2.5">
+                    <p className="text-[12px] text-[var(--text-1)]">
+                      {xPending
+                        ? '2. Open X, approve the app, and paste the PIN it shows you.'
+                        : '1. Authorize this app on X. It will show a PIN — no redirect comes back here.'}
+                    </p>
+                    {xPending && (
+                      <div className="mt-2 flex flex-col gap-2">
+                        <a
+                          href={xPending.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="text-[12px] text-[var(--accent)] underline"
+                        >
+                          Open X to approve
+                        </a>
+                        <Field label="PIN" hint="The seven digits X displays. It is used once.">
+                          <Input
+                            value={pin}
+                            onChange={(event) => setPin(event.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            placeholder="1234567"
+                          />
+                        </Field>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -219,29 +287,53 @@ export function SocialAccountLightbox({
               <button type="button" className={btnSecondary} onClick={onClose}>
                 Cancel
               </button>
-              <button
-                type="button"
-                className={btnSecondary}
-                onClick={() => void handleTest()}
-                disabled={testing || busy || Boolean(problem)}
-              >
-                {testing ? 'Testing…' : 'Test connection'}
-              </button>
-              <button
-                type="button"
-                className={btnPrimary}
-                onClick={() => void handleSave()}
-                disabled={!canSave}
-                title={
-                  canSave
-                    ? undefined
-                    : mustTest && !result?.success
-                      ? 'Test the connection first — nothing is stored until the platform accepts it.'
-                      : (problem ?? 'Saving…')
-                }
-              >
-                {account ? 'Save' : 'Connect'}
-              </button>
+              {isPinFlow ? (
+                xPending ? (
+                  <button
+                    type="button"
+                    className={btnPrimary}
+                    onClick={() => void handleCompleteX()}
+                    disabled={busy || !pin.trim()}
+                  >
+                    {busy ? 'Connecting…' : 'Connect'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={btnPrimary}
+                    onClick={() => void handleAuthorizeX()}
+                    disabled={!canAuthorize}
+                  >
+                    {busy ? 'Asking X…' : 'Authorize on X'}
+                  </button>
+                )
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    onClick={() => void handleTest()}
+                    disabled={testing || busy || Boolean(problem)}
+                  >
+                    {testing ? 'Testing…' : 'Test connection'}
+                  </button>
+                  <button
+                    type="button"
+                    className={btnPrimary}
+                    onClick={() => void handleSave()}
+                    disabled={!canSave}
+                    title={
+                      canSave
+                        ? undefined
+                        : mustTest && !result?.success
+                          ? 'Test the connection first — nothing is stored until the platform accepts it.'
+                          : (problem ?? 'Saving…')
+                    }
+                  >
+                    {account ? 'Save' : 'Connect'}
+                  </button>
+                </>
+              )}
             </footer>
           </div>
         </Dialog.Content>

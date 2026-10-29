@@ -16,6 +16,7 @@ import {
   type SocialFetch,
 } from './blueskyClient.js';
 import { redditInbox, redditRefreshSession } from './redditClient.js';
+import { xIdentity } from './xClient.js';
 import { markAccountStatus, revealCredentials } from './socialAccountService.js';
 
 const log = createLogger('social');
@@ -181,6 +182,13 @@ async function fetchInbound(
     }));
   }
 
+  if (account.platform === 'x') {
+    // X has **no inbound reader here**, and that is a real limitation rather than a bug: the mentions
+    // timeline needs a paid tier this build cannot bill. Returning nothing keeps the pass useful — the
+    // audience snapshot below still runs — instead of failing the account on every tick.
+    return [];
+  }
+
   throw new SocialApiError(`${account.platform} has no inbound reader in this build.`, 'refused');
 }
 
@@ -193,11 +201,35 @@ async function fetchInbound(
  */
 async function captureAudience(
   account: SocialAccount,
-  secrets: { accessToken: string; refreshToken: string; appSecret: string },
+  secrets: { accessToken: string; refreshToken: string; tokenSecret: string; appSecret: string },
   deps: SocialSyncDeps,
 ): Promise<number | undefined> {
-  if (account.platform !== 'bluesky') return undefined;
+  const followers =
+    account.platform === 'bluesky'
+      ? await blueskyFollowers(account, secrets, deps)
+      : account.platform === 'x'
+        ? await xFollowers(account, secrets, deps)
+        : // Reddit reports karma, not followers, so it records nothing and the panel keeps printing `—`.
+          undefined;
 
+  if (typeof followers !== 'number') return undefined;
+
+  const snapshot: SocialMetricsSnapshot = {
+    id: randomUUID(),
+    accountId: account.id,
+    capturedAt: new Date().toISOString(),
+    followers,
+  };
+  socialMetricsRepository.add(snapshot);
+  return followers;
+}
+
+/** Bluesky's own follower count, from the profile the session resolves. */
+async function blueskyFollowers(
+  account: SocialAccount,
+  secrets: { appSecret: string },
+  deps: SocialSyncDeps,
+): Promise<number | undefined> {
   const session = await blueskyCreateSession(deps, {
     handle: account.handle,
     appPassword: secrets.appSecret,
@@ -207,16 +239,20 @@ async function captureAudience(
     actor: session.did,
     ...(account.instanceUrl ? { pdsUrl: account.instanceUrl } : {}),
   });
-  if (typeof profile.followersCount !== 'number') return undefined;
+  return typeof profile.followersCount === 'number' ? profile.followersCount : undefined;
+}
 
-  const snapshot: SocialMetricsSnapshot = {
-    id: randomUUID(),
-    accountId: account.id,
-    capturedAt: new Date().toISOString(),
-    followers: profile.followersCount,
-  };
-  socialMetricsRepository.add(snapshot);
-  return profile.followersCount;
+/** X's follower count, from `public_metrics` on the account it already knows. */
+async function xFollowers(
+  account: SocialAccount,
+  secrets: { accessToken: string; tokenSecret: string; appSecret: string },
+  deps: SocialSyncDeps,
+): Promise<number | undefined> {
+  const identity = await xIdentity(deps, {
+    app: { consumerKey: account.clientId ?? '', consumerSecret: secrets.appSecret },
+    token: { token: secrets.accessToken, tokenSecret: secrets.tokenSecret },
+  });
+  return typeof identity.followersCount === 'number' ? identity.followersCount : undefined;
 }
 
 /**

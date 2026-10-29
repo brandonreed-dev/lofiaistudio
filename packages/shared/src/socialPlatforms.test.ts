@@ -44,9 +44,11 @@ describe('the social platform catalogue', () => {
   it('lists exactly the platforms this build can act on', () => {
     // Both are reachable from a loopback-only build: Bluesky takes a handle and an app password, and a
     // Reddit *script* app needs no redirect URI.
-    expect([...IMPLEMENTED_SOCIAL_PLATFORMS]).toEqual(['bluesky', 'reddit']);
+    expect([...IMPLEMENTED_SOCIAL_PLATFORMS]).toEqual(['bluesky', 'reddit', 'x']);
     expect(isSocialPlatformImplemented('bluesky')).toBe(true);
     expect(isSocialPlatformImplemented('reddit')).toBe(true);
+    // X, through the PIN flow — the only one of the six that was ever reachable.
+    expect(isSocialPlatformImplemented('x')).toBe(true);
     // The six that remain each state their blocker rather than offering a form.
     expect(isSocialPlatformImplemented('instagram')).toBe(false);
     expect(socialPlatformBlocker('instagram')).toBeTruthy();
@@ -88,8 +90,8 @@ describe('the blockers', () => {
     // A tile that calls a gated platform impossible is the same failure as an invented metric, so the
     // three categories are pinned: reachable, audit-gated, and genuinely not-from-loopback.
 
-    // Reachable — X documents a PIN-based flow for apps that cannot embed a browser.
-    expect(socialPlatformBlocker('x')).toMatch(/PIN-based/);
+    // X is implemented now, so it states no blocker at all.
+    expect(socialPlatformBlocker('x')).toBeUndefined();
 
     // Audit-gated — signing in works; the review is what restricts the content.
     expect(socialPlatformBlocker('youtube')).toMatch(/audit/i);

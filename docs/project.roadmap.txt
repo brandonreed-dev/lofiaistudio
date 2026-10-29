@@ -13,7 +13,7 @@ Changing from 3rd party defaults to built in defaults (IE having local inference
 
 version 0.3.0 - Community Features **Upcoming**
 Saving, Importing/Exporting, and Sharing of Prompts, Templates, Workflows, etc.
-Socials: accounts, publishing, the inbound feed, analytics and the Integrations directory entry (shipped); an X client remains
+Socials: accounts, publishing (Bluesky, Reddit, X), the inbound feed, analytics and the Integrations directory entry (all shipped)
 
 version 0.4.0 - Business/Enterprise Features **Upcoming**
 Basic Business functionality for Reporting, Users, etc.

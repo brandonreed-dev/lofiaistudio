@@ -438,8 +438,8 @@ the id up through context — a raw `<select>` inside a `Field` is unlabelled, w
 (`heading-order`). Neither is visible in a browser and neither is an eslint rule — the third and
 fourth time the `document.body` scan paid for itself.
 
-**Measured (after the wrap-up pass).** shared **271 tests**; server **189 files / 2 980 tests**; web
-**246 files / 2 850 tests**. Web coverage is **78.73 / 69.47 / 75.98 / 78.89**, and the floors moved with
+**Measured (after the X client).** shared **271 tests**; server **190 files / 2 998 tests**; web
+**246 files / 2 852 tests**. Web coverage is **78.76 / 69.48 / 76.02 / 78.94**, and the floors moved with
 it: the global branch floor went **69 → 69.3**, and `src/components/panels/socials/**` now has its own
 per-glob ratchet (77 / 72 / 77 / 77 against a measured 77.58 / 72.02 / 77.86 / 77.81), so a regression in
 any one of the four phases fails on its own. That glob covers the subfolders, which is why it reads lower
@@ -457,8 +457,12 @@ panel test. **That is the next coverage target**, and it is stated here rather t
   `startSocialRetention()` schedules it at boot and daily.
 - **`awaitingReply` could only grow**, because nothing wrote `repliedAt`. The reply link
   (`inReplyToInboundId`) is what makes the figure real, and Bluesky now threads the answer.
-- **Three of the six blockers overstated their case.** X is *reachable and unbuilt* (it documents a
-  PIN-based OAuth 1.0a flow for apps that cannot embed a browser), YouTube and TikTok are *audit-gated*
-  rather than impossible, and only Meta/LinkedIn are genuinely out of reach from loopback.
+- **Three of the six blockers overstated their case.** YouTube and TikTok are *audit-gated* rather than
+  impossible, and only Meta/LinkedIn are genuinely out of reach from loopback. X was in a fourth
+  category — **reachable and merely unbuilt** — and is now **implemented**: OAuth 1.0a with a PIN
+  (`oauth_callback=oob`), so no callback is ever needed. `signOAuth` reproduces the RFC 5849 §3.4.1
+  vector exactly, which is how its one real bug surfaced: it signed a query string inside the URL
+  instead of joining it to the parameter set, so `/2/users/me?user.fields=public_metrics` would have
+  returned a 401 for a valid token.
 
 

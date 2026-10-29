@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import type { SocialAccount, SocialAccountTestResult } from '@lofiaistudio/shared';
 import {
+  authorizeX as authorizeXRequest,
+  completeX as completeXRequest,
   connectSocialAccount,
   removeSocialAccount,
   testSocialAccount,
@@ -33,6 +35,13 @@ export interface SocialActions {
   update: (account: SocialAccount, patch: Record<string, unknown>) => Promise<SocialAccount | undefined>;
   /** Disconnect, with the confirmation the caller obtains. */
   remove: (account: SocialAccount) => Promise<void>;
+  /** X, step one: the authorisation URL and the opaque handle the second step needs. */
+  authorizeX: (input: {
+    clientId: string;
+    clientSecret: string;
+  }) => Promise<{ url: string; pending: string } | undefined>;
+  /** X, step two: trade the PIN for a token pair. The server verifies, then stores the account. */
+  completeX: (input: { pending: string; pin: string; name?: string }) => Promise<SocialAccount | undefined>;
 }
 
 export function useSocialActions(): SocialActions {
@@ -107,5 +116,44 @@ export function useSocialActions(): SocialActions {
     [pushToast],
   );
 
-  return { busy, connect, test, setEnabled, update, remove };
+  /**
+   * The two X steps, on the same busy flag as everything else.
+   *
+   * Step one resolves `undefined` when X refuses the app credentials, so the dialog can show the
+   * platform's own sentence instead of opening a URL that will not work.
+   */
+  const authorizeX = useCallback(
+    async (input: { clientId: string; clientSecret: string }) => {
+      setBusy(true);
+      try {
+        return await authorizeXRequest(input);
+      } catch (error) {
+        pushToast(error instanceof Error ? error.message : 'X refused the app credentials');
+        return undefined;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const completeX = useCallback(
+    async (input: { pending: string; pin: string; name?: string }) => {
+      setBusy(true);
+      try {
+        const account = await completeXRequest(input);
+        pushToast(`${account.name} connected`);
+        return account;
+      } catch (error) {
+        // A wrong PIN arrives here as the platform's own 401 wording.
+        pushToast(error instanceof Error ? error.message : 'X did not accept that PIN');
+        return undefined;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  return { busy, connect, test, setEnabled, update, remove, authorizeX, completeX };
 }

@@ -12,6 +12,7 @@ import { socialAccountRepository, socialInboundRepository, socialPostRepository 
 import { asSocialApiError, SocialApiError, socialPlatformHint } from './errors.js';
 import { blueskyCreateSession, blueskyGetProfile, type BlueskyDeps } from './blueskyClient.js';
 import { redditCreateSession, redditIdentity } from './redditClient.js';
+import { xIdentity, type XAppCredentials } from './xClient.js';
 
 /**
  * Social accounts: storage, secrets, verification and the derived summary.
@@ -40,6 +41,7 @@ export interface SocialAccountInput {
   /** Stored secrets: a real value replaces, a mask or an empty string leaves alone. */
   accessToken?: string;
   refreshToken?: string;
+  tokenSecret?: string;
   appSecret?: string;
   /** Transient credentials, used to obtain a session and never stored. */
   clientId?: string;
@@ -79,6 +81,7 @@ export function toAccountSummary(account: SocialAccount): SocialAccount {
     ...account,
     ...(account.accessToken ? { accessToken: maskSecret(decrypt(account.accessToken)) } : {}),
     ...(account.refreshToken ? { refreshToken: maskSecret(decrypt(account.refreshToken)) } : {}),
+    ...(account.tokenSecret ? { tokenSecret: maskSecret(decrypt(account.tokenSecret)) } : {}),
     ...(account.appSecret ? { appSecret: maskSecret(decrypt(account.appSecret)) } : {}),
   };
 }
@@ -102,11 +105,13 @@ export function getAccount(id: string): SocialAccount | undefined {
 export function revealCredentials(account: SocialAccount): {
   accessToken: string;
   refreshToken: string;
+  tokenSecret: string;
   appSecret: string;
 } {
   return {
     accessToken: account.accessToken ? decrypt(account.accessToken) : '',
     refreshToken: account.refreshToken ? decrypt(account.refreshToken) : '',
+    tokenSecret: account.tokenSecret ? decrypt(account.tokenSecret) : '',
     appSecret: account.appSecret ? decrypt(account.appSecret) : '',
   };
 }
@@ -130,7 +135,7 @@ interface VerifiedAccount {
   /** The platform's own account id (`did:plc:…`, a Reddit username). */
   externalId?: string;
   /** Plaintext clone of the credentials to store; the caller encrypts them. */
-  secrets: { accessToken?: string; refreshToken?: string; appSecret?: string };
+  secrets: { accessToken?: string; refreshToken?: string; tokenSecret?: string; appSecret?: string };
   /** Reddit's app id — an identifier, not a secret, so it is stored in the clear. */
   clientId?: string;
 }
@@ -196,6 +201,34 @@ export async function verifyCredentials(input: SocialAccountInput, deps: Bluesky
           appSecret: clientSecret,
         },
         clientId,
+      };
+    }
+
+    if (platform === 'x') {
+      // The token pair comes from the two-step PIN flow (see `xClient.ts`), so this branch only has to
+      // prove it: one identity call decides whether the stored pair still works.
+      const consumerKey = (input.clientId ?? '').trim();
+      const consumerSecret = replacementSecret(input.clientSecret) ?? replacementSecret(input.appSecret) ?? '';
+      const token = (input.accessToken ?? '').trim();
+      const tokenSecret = (input.tokenSecret ?? '').trim();
+      if (!consumerKey) return empty('Enter the consumer key.');
+      if (!consumerSecret) return empty('Enter the consumer secret.');
+      if (!token || !tokenSecret) return empty('Authorize on X first — the dialog needs the PIN step.');
+      if (isMaskedSecret(token) || isMaskedSecret(tokenSecret)) return empty('Authorize on X again.');
+
+      const app: XAppCredentials = { consumerKey, consumerSecret };
+      const identity = await xIdentity(deps, { app, token: { token, tokenSecret } });
+      return {
+        test: {
+          success: true,
+          identity: `@${identity.handle}`,
+          ...(typeof identity.followersCount === 'number' ? { followersCount: identity.followersCount } : {}),
+        },
+        externalId: identity.id,
+        // Both halves of the token pair, plus the app credentials that sign every request: OAuth 1.0a
+        // needs all four on every call, so all four are kept.
+        secrets: { accessToken: token, tokenSecret, appSecret: consumerSecret },
+        clientId: consumerKey,
       };
     }
 
@@ -277,6 +310,7 @@ function secretsToStore(secrets: VerifiedAccount['secrets']): Partial<SocialAcco
   return {
     ...(secrets.accessToken ? { accessToken: encrypt(secrets.accessToken) } : {}),
     ...(secrets.refreshToken ? { refreshToken: encrypt(secrets.refreshToken) } : {}),
+    ...(secrets.tokenSecret ? { tokenSecret: encrypt(secrets.tokenSecret) } : {}),
     ...(secrets.appSecret ? { appSecret: encrypt(secrets.appSecret) } : {}),
   };
 }

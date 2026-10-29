@@ -5,6 +5,7 @@ import { createLogger } from '../logger.js';
 import { asSocialApiError, SocialApiError } from './errors.js';
 import { blueskyCreateSession, blueskyPublishPost, blueskyPostUrl, type SocialFetch } from './blueskyClient.js';
 import { redditRefreshSession, redditSubmit } from './redditClient.js';
+import { xPost } from './xClient.js';
 import { markAccountStatus, revealCredentials } from './socialAccountService.js';
 
 const log = createLogger('social');
@@ -216,6 +217,17 @@ async function send(
       // A Reddit submission is a title plus a body, where every other platform has one field:
       // the post's title is the title, and its body is the text.
       title: post.name,
+      text: post.body,
+    });
+    return { url: submission.url, id: submission.id };
+  }
+
+  if (account.platform === 'x') {
+    // OAuth 1.0a: the consumer pair signs the request, the token pair identifies the account, and all
+    // four are needed on every call — which is why the connect flow stores them together.
+    const submission = await xPost(deps, {
+      app: { consumerKey: account.clientId ?? '', consumerSecret: secrets.appSecret },
+      token: { token: secrets.accessToken, tokenSecret: secrets.tokenSecret },
       text: post.body,
     });
     return { url: submission.url, id: submission.id };

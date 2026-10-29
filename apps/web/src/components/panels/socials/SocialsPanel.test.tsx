@@ -708,3 +708,76 @@ describe('accessibility', () => {
     expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });
+
+describe('the X two-step connect', () => {
+  /** What the two endpoints were asked, in order. */
+  const authorized: Record<string, unknown>[] = [];
+  const completed: Record<string, unknown>[] = [];
+
+  /** X's own platform row, so the dialog renders its consumer fields and its PIN step. */
+  const X_PLATFORM: SocialPlatformDef = {
+    id: 'x',
+    label: 'X (Twitter)',
+    kind: 'oauth-pin',
+    postLimitChars: 280,
+    reportsFollowers: true,
+    credentials: [
+      { field: 'clientId', label: 'Consumer key', secret: false, required: true },
+      { field: 'clientSecret', label: 'Consumer secret', secret: true, required: true },
+    ],
+    implemented: true,
+  };
+
+  it('mints the URL, takes the PIN, and stores the account — no redirect ever comes back', async () => {
+    server.use(
+      http.get('/api/social/platforms', () => apiOk([X_PLATFORM, ...PLATFORMS])),
+      http.post('/api/social/x/authorize', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        authorized.push(body);
+        return apiOk({ url: 'https://api.x.com/oauth/authorize?oauth_token=req', pending: 'pending-handle' });
+      }),
+      http.post('/api/social/x/complete', async ({ request }) => {
+        completed.push((await request.json()) as Record<string, unknown>);
+        return apiOk({ ...ACCOUNTS[0], id: 'a9', platform: 'x', name: 'LoFi on X' }, 201);
+      }),
+    );
+
+    renderPanel();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /Connect account/ }));
+    const dialog = await screen.findByTestId('social-account-lightbox');
+
+    // Choosing X swaps the generic Test/Connect pair for its own two-step controls.
+    fireEvent.change(within(dialog).getByLabelText('Platform'), { target: { value: 'x' } });
+    fireEvent.change(within(dialog).getByLabelText('Consumer key'), { target: { value: 'ck' } });
+    fireEvent.change(within(dialog).getByLabelText('Consumer secret'), { target: { value: 'cs' } });
+    expect(within(dialog).queryByRole('button', { name: 'Test connection' })).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Authorize on X' }));
+
+    // The URL is offered as a link, because the sign-in happens in a browser the app does not own.
+    const link = await within(dialog).findByRole('link', { name: 'Open X to approve' });
+    expect(link.getAttribute('href')).toBe('https://api.x.com/oauth/authorize?oauth_token=req');
+    expect(authorized[0]).toEqual({ clientId: 'ck', clientSecret: 'cs' });
+
+    fireEvent.change(within(dialog).getByLabelText('PIN'), { target: { value: '1234567' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() => expect(completed).toHaveLength(1));
+    // The opaque handle travels back with the PIN; the token pair is minted server-side.
+    expect(completed[0]).toMatchObject({ pending: 'pending-handle', pin: '1234567' });
+  });
+
+  it('will not offer the PIN step until the app credentials are filled in', async () => {
+    server.use(http.get('/api/social/platforms', () => apiOk([X_PLATFORM, ...PLATFORMS])));
+
+    renderPanel();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /Connect account/ }));
+    const dialog = await screen.findByTestId('social-account-lightbox');
+    fireEvent.change(within(dialog).getByLabelText('Platform'), { target: { value: 'x' } });
+
+    // The required fields are the reason: a consumer key with no secret cannot sign anything.
+    expect((within(dialog).getByRole('button', { name: 'Authorize on X' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
