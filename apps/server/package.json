@@ -13,7 +13,8 @@
     "test": "node ../../scripts/vitest.mjs run",
     "test:watch": "node ../../scripts/vitest.mjs",
     "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node ../../scripts/vitest.mjs run --config vitest.e2e.config.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.0",

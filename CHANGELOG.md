@@ -57,6 +57,13 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   `GOOGLE_OAUTH_CLIENT_SECRET`) and refuses a sign-in it cannot finish before the user is sent to a
   code screen. Gmail keeps the app password as its default method and offers Google sign-in second.
 - A test suite for the Workflows triggers view (8 tests) and for the workflows view store.
+- **An opt-in end-to-end smoke** (`npm run test:e2e`, outside `npm test`): it builds the app with
+  `createApp()`, serves it on an ephemeral port with the WebSocket router attached, and walks the first
+  run in the order the guards apply — `/health` without a token, `/api` refused without the launcher
+  token, `/ws` closed 1008 without it and open with it, registering the owner, the session gate that
+  registering switches on for **both** `/api` and `/ws`, and one chat message that must come back
+  structured (a completion, or an error naming the model). It found I-29 on its first run: an unknown
+  model is reported as a 500, so a client mistake reads as a server fault.
 - **Phase 6's web-coverage tranches** — forty-nine suites where there were none (310 tests): the
   workflow editor's state machine (canvas reset keyed on the workflow, add-node cascading, the trigger
   rule, save-then-run) and its hotkeys, the canvas stage and the tab that owns its overlay, version

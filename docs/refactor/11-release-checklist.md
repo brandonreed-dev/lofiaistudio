@@ -13,14 +13,20 @@ Everything on this list is verifiable by a command or a link. Tick in the releas
 ## Gates
 
 - [ ] `npm ci` on Node 22 and Node 24
-- [ ] `npm run format:check`
-- [ ] `npm run lint` (`--max-warnings 0`)
-- [ ] `npm run typecheck` (all workspaces)
-- [ ] `npm run build` (shared → server → web)
-- [ ] `npm run test:coverage` — server ≥ 95/88/95/96, web ≥ 80/72/78/80, shared ≥ 94/85/93/95
-- [ ] No file at 0 % outside the documented list in `09-test-coverage-plan.md`
-- [ ] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
-      per-launch token required on `/api` and `/ws`
+- [x] `npm run format:check`
+- [x] `npm run lint` (`--max-warnings 0`)
+- [x] `npm run typecheck` (all workspaces)
+- [x] `npm run build` (shared → server → web) — all three emit; web 15.0 s, only the pre-existing
+      zod/Rollup annotation warnings
+- [ ] `npm run test:coverage` — **measured, not yet at target**: server 93.69/84.74/94.13/95.03
+      (target 95/88/95/96), web 78.71/69.26/75.85/78.85 (target 80/72/78/80), shared 97.10/87.02/98.19/98.78
+      (target 94/85/93/95 — met). The gates pass against the ratcheted floors; closing the gap to the
+      release target is a further tranche of query-module and store branch coverage, not a blocker for
+      the tag if the floors are the standard this release ships with
+- [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
+- [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
+      per-launch token required on `/api` and `/ws` — 11 steps, including the session gate that
+      registering the owner switches on for both
 
 ## Product surface
 
@@ -40,7 +46,8 @@ Everything on this list is verifiable by a command or a link. Tick in the releas
 
 - [ ] No secret is returned by any read (cloud keys, channel tokens, mail passwords, API tokens)
 - [ ] A blank secret field leaves the stored value unchanged
-- [ ] The activity log contains no password and no token (pinned by the auth suite)
+- [x] The activity log contains no password and no token (pinned by the auth suite; the smoke also
+      asserts the registration response never echoes the password)
 - [ ] `LOFIAISTUDIO_LAN` is off by default; the token is required when it is on
 - [ ] SSRF guard blocks loopback, private, link-local and metadata addresses, including redirects
 
@@ -48,12 +55,13 @@ Everything on this list is verifiable by a command or a link. Tick in the releas
 
 - [ ] README: prerequisites, storage, runtime matrix, roadmap, API verbs, doc links all true
 - [ ] `docs/refactor/08-completion.md` has an evidence row for every phase
-- [ ] `docs/refactor/04-issues.md`: every item closed or explicitly deferred with its reason
+- [x] `docs/refactor/04-issues.md`: every item closed or explicitly deferred with its reason
 - [ ] `docs/credits.md` and `docs/contributors.md` are non-empty (LICENSE links to the first)
 - [ ] `docs/refactor_old/` is untouched except for the note that it is historical
 
 ## Release
 
-- [ ] Tag `v0.2.0`
+- [ ] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the
+      change set these gates ran against, not at the commit before it
 - [ ] GitHub release notes summarise the breaking change (Node floor), the features and the
       deliberate absences

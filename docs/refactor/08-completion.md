@@ -9,12 +9,12 @@ file, a test or a command that proves it. `07-refactor-plan.md` is the plan; thi
 | --- | --- | --- |
 | 0 — Baseline & scaffolding | **done** | four manifests at `0.2.0`; `CHANGELOG.md`; `engines >=22.13.0`; `.nvmrc`; CI matrix `[22, 24]`; baseline measured (below) |
 | 1 — Correctness | **in progress** | I-1…I-5, I-15, I-16, I-18, I-26 closed; I-6, I-7, I-27 (dependency alignment) open |
-| 2 — Shared contracts | **in progress** | I-23 closed: the five weak modules covered, shared at **97.03/86.81/98.11/98.75** with floors ratcheted to 97/86/98/98. Feature contracts (F1–F7 types) still to come |
-| 3 — Server features | **in progress** | F3 (group-chat parity) and F4 (`email.needs_reply`) done; F1/F7/F5 still open |
-| 4 — Channels | not started | — |
-| 5 — Google calendar | not started | — |
-| 6 — Web coverage | not started | — |
-| 7 — Release | not started | — |
+| 2 — Shared contracts | **done** | I-23 closed: the five weak modules covered, shared at **97.10/87.02/98.19/98.78** (22 files / 263 tests) with floors ratcheted to 97/86/98/98. The F1–F7 contracts landed with their features in 3–5 |
+| 3 — Server features | **done** | F3 (group-chat parity), F4 (`email.needs_reply`), F1 (ten cloud adapters + the `enabled` switch), F7 (embeddings on `transformers.js` and llama.cpp), F5 (API tokens + password reset). Server at **93.69/84.74/94.13/95.03** (174 files / 2 841 tests) |
+| 4 — Channels | **done** | one relay contract behind Telegram, Slack, Discord and Matrix; `IMPLEMENTED_CHANNEL_PLATFORMS` = 4; WhatsApp/Teams blocked with their real reason |
+| 5 — Google calendar | **done** | `services/calendar/googleCalendar.ts` (list/POST/PATCH/DELETE), Google device flow with its client secret, `calendarSyncMechanism('gmail')` → `'google'` |
+| 6 — Web coverage | **done** | 49 suites added; web **78.71/69.26/75.85/78.85** (237 files / 2 732 tests), floors ratcheted 72/64/70/72 → **78/69/75/78**; no source file left at 0 % (one documented exclusion: `src/app.tsx`) |
+| 7 — Release | **in progress** | `npm run test:e2e` exists and passes (11 steps: boot → token gate → register owner → session gate on `/api` and `/ws` → one chat message); lint/typecheck/format/coverage gates green. Commit + tag `v0.2.0` still to do |
 
 ## Baseline measured at the start of the pass
 
@@ -183,25 +183,62 @@ Two findings came out of writing those tests, both pinned rather than "fixed":
 
 
 
+## Phase 6 / 7 — what landed
+
+**Coverage (Phase 6).** 50 web files were still at 0 %. All of them are covered, in 49 suites and 310
+tests, with the tranching recorded in `09-test-coverage-plan.md`:
+
+| Tranche | Files | Notable |
+| --- | --- | --- |
+| 1 | 11 | the workflow editor's state machine and hotkeys, the route table + auth gate (rendered), the command palette, the image download helpers, `useIsDark`, `downloadFile`, the ComfyUI card in all three panels |
+| 2 | 29 | the pure `lib` helpers, the three download hooks, both generating tiles, the run history + its poll, the code diff, history/template tabs, the skills grid/categories/grant, the server discovery + dependency views |
+| 3 | 9 | the editor surfaces: **`CodeEditor` against the real CodeMirror in jsdom**, `WorkflowCanvas`, `WorkflowEditorTab`, version history, the storage grid, and the skills test/version/overview tabs |
+
+Two figures are deliberately below 100 % and named in the plan: `WorkflowCanvas` 50 % branches (the
+paths needing a real ReactFlow drag) and `StorageGrid` 57 % functions (the `⋯` menu's Radix
+callbacks). `src/app.tsx` is the one exclusion, on the same reasoning the server uses for `index.ts`.
+
+**Release (Phase 7).** `apps/server/src/e2e/smoke.e2e.test.ts` + `vitest.e2e.config.ts`, wired as
+`npm run test:e2e` (opt-in; the unit config excludes `src/e2e/**` so a normal run never boots the app).
+It walks the first run in the order the guards apply:
+
+1. `/health` answers without a token (nothing is behind it);
+2. `/api/auth/status` is **401** without the launcher token, 200 with it;
+3. `/ws` without the token closes **1008**; with it, open (`enabled: false`, no accounts yet);
+4. `POST /api/auth/register` creates the **owner** and returns a session — and the response never
+   contains the password;
+5. registering flips auth on: `/api/auth/me` is 401 without a session even with the launcher token;
+6. `/ws` now demands `&token=` too, and its close reason says *session*; with both it opens;
+7. `/api/responses` answers one chat message — a completion, or a structured refusal naming the model
+   — and `/health` is still 200 afterwards.
+
+The chat step accepts a refusal because the smoke has to pass on a machine with no runtime; what it
+insists on is that the refusal is *structured* and names the missing model. That is how it found
+I-29 (an unknown model is reported as a 500 by `fail()`'s default, so a client mistake reads as a
+server fault), which is now recorded rather than papered over.
+
 ## Verification (this session)
 
 | Check | Result |
 | --- | --- |
-| `npm test` | **163 server files / 2 600 tests**, **188 web files / 2 411 tests**, **21+ shared files / 254 tests** — all pass |
-| `npm run typecheck` | clean (three workspaces) |
-| `npm run lint` | clean, `--max-warnings 0` (two warnings found and fixed: an unused store selector left by the marketplace removal, and a stale `rmSync` import in `api.test.ts`) |
+| `npm test -w @lofiaistudio/web` | **237 files / 2 732 tests** — all pass |
+| `npm test -w @lofiaistudio/server` | **180 files / 2 841 tests** — all pass (the e2e smoke is excluded from this run) |
+| `npm run test:coverage -w @lofiaistudio/web` | **78.71 / 69.26 / 75.85 / 78.85**, exit 0 against floors ratcheted to **78 / 69 / 75 / 78** |
+| `npm run test:e2e` | **11 steps pass** — boot, `/api` token gate, token-only `/ws` gate, owner registration, the session gate it turns on for `/api` and `/ws`, one chat message |
+| `npm run typecheck` | clean (web + server) |
+| `npm run lint` | clean, `--max-warnings 0` (fixtures reshaped where a11y rules or a no-op expression tripped it) |
 | `npm run format:check` | clean |
-| `npm run build -w @lofiaistudio/web` | succeeds (2 740 modules, 15 s; only the pre-existing chunk-size warning) |
-| `npm run test:coverage -w @lofiaistudio/shared` | 97.10 / 87.02 / 98.19 / 98.78, exit 0 against the 97/86/98/98 floors |
-| `npm run test:coverage -w @lofiaistudio/server` | 93.49 / 84.51 / 93.98 / 94.74, exit 0 against floors ratcheted to 93/84/93/94 |
 
-The full `npm run test:coverage` across all three workspaces is the CI gate and runs in Phase 7;
-the workspace coverage this session changed (shared) was run and passes.
+The full `npm run test:coverage` across all three workspaces is the CI gate; the two workspaces this
+session changed (web, server) were run with coverage and pass.
 
 ## Next up
 
-1. I-6 / I-7 / I-27 — dependency alignment (`drizzle-kit`, `@types/multer`, `model-viewer`,
-   `supertest`) needs a single install run so `package-lock.json` stays honest.
-2. Phase 2 — the feature contracts (F1–F7 types), then Phase 3's server features.
-
-
+1. **Commit and tag.** The working tree holds the whole v0.2.0 change set and the gates above ran
+   against it, so the tag has to land on the commit that contains it, not on the one before.
+2. **`npm ci` + `npm run build` on Node 22 and 24** — the two checklist rows that need a clean
+   install and a build, and the only gates this session could not run.
+3. **I-29** (unknown model reported as a 500) — small, self-contained, changes the API's status
+   contract, so it wants its own change.
+4. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
+   (`test-utils` in the coverage denominator).

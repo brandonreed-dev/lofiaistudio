@@ -22,6 +22,7 @@
     "test": "node scripts/test-all.mjs run",
     "test:watch": "node scripts/test-all.mjs",
     "test:coverage": "node scripts/test-all.mjs run --coverage",
+    "test:e2e": "npm run test:e2e --workspace=@lofiaistudio/server",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {

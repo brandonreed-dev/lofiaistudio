@@ -181,5 +181,5 @@ casing — without it every file fails with *"Vitest failed to find the runner"*
 | # | Decision | Default if unopposed |
 | --- | --- | --- |
 | I-19 | `src/test-utils/**` inside the server denominator? | **count it** (it is measured today) and raise the floor; the web keeps excluding `src/test/**`, with the reason written down |
-| I-25 | E2E: reinstate or drop? | **reinstate** a three-step smoke (boot → register owner → one chat), opt-in, out of `npm test` |
+| I-25 | E2E: reinstate or drop? | **done — reinstated** as `src/e2e/smoke.e2e.test.ts` (`npm run test:e2e`, out of `npm test`): eleven steps rather than three, because the guards are what needed covering — boot, the `/api` token gate, the token-only `/ws` gate, owner registration, the session gate that turns on with it for both transports, one chat message |
 

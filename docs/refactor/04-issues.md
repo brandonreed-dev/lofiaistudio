@@ -46,11 +46,12 @@ State: **closed** · **open** · **deferred** (with the reason).
 | # | Finding | Step | State |
 | --- | --- | --- | --- |
 | I-21 | **31 server source files have no sibling test** (listed in `01-file-notes.md` Tier B). | Phase 3 | **open** |
-| I-22 | **54 web files are at 0 %** (listed in `01-file-notes.md` Tier C). | Phase 6 | **open** |
+| I-22 | **54 web files were at 0 %** (listed in `01-file-notes.md` Tier C). | Phase 6 | **closed** — all 50 that remained are covered in 49 suites; web coverage 73.44/64.88/71.03/73.41 → **78.71/69.26/75.85/78.85**, floors ratcheted to 78/69/75/78 |
 | I-23 | **5 shared modules were under 80 %**, two of them (0 % and 7.1 %) because their tests stayed behind when the module moved. | Phase 2 | **closed** — all five covered and pinned; shared coverage 84.67/68.70/81.64/87.63 → **97.03/86.81/98.11/98.75**, floors ratcheted to 97/86/98/98 |
 | I-28 | **Nested quote levels are under-counted** when the markers are space-separated (`> >` reads as one level and keeps the inner `>` in the text). Found while writing the parser's tests. | Phase 2 | **open, pinned** — `emailThreadParser.test.ts` asserts the current behaviour with the reason; fixing it changes what the inbox renders, so it needs its own change |
 | I-24 | **11 query modules have no direct test**; the cache key and invalidation prefix are undocumented by any assertion. | Phase 6 | **open** |
-| I-25 | **No E2E test at all**, and the per-launch-token + Host/Origin path — the security-critical one — has no end-to-end cover. | Phase 0/7 | **open** |
+| I-25 | **No E2E test at all**, and the per-launch-token + Host/Origin path — the security-critical one — has no end-to-end cover. | Phase 0/7 | **closed** — `src/e2e/smoke.e2e.test.ts` (opt-in `npm run test:e2e`) boots the real app on a real port and asserts the transport gate on `/api` **and** `/ws`, the register-owner step, the session gate that turns on with it, and one chat message |
+| I-29 | **A missing model is reported as a server fault.** `runStudioResponse` throws a plain `Error` for an unknown model, and `fail()` defaults to **500**, so a client mistake (a model id nothing serves) reads as a server fault in the log and in the client. Found by the Phase 7 smoke, which asserts the message rather than the status. | `src/routes/api/context.ts`, `src/responses.ts` | Phase 7 | **open, pinned** — the smoke asserts the refusal names the model; mapping it to 404/400 changes the API contract, so it needs its own change |
 
 ## Deliberately out of scope for v0.2.0
 

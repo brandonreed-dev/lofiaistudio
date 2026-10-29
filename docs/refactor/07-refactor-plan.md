@@ -34,7 +34,7 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | `CHANGELOG.md`, Keep-a-Changelog format, with the Node floor as the breaking change | `[x]` |
 | `engines.node >=22.13.0`, `.nvmrc` = 24, CI matrix `[22, 24]` | `[x]` |
 | Measure the real baseline (server 93.5 / 84.49 / 93.97 / 94.75; web 72.77 / 64.17 / 70.31 / 72.66) into `09-test-coverage-plan.md` | `[x]` |
-| E2E smoke script (opt-in `test:e2e`) | `[ ]` — Phase 7; it needs the token flow frozen first |
+| E2E smoke script (opt-in `test:e2e`) | `[x]` — `src/e2e/smoke.e2e.test.ts` + `vitest.e2e.config.ts`; 11 steps from boot to one chat message, asserting both transport gates |
 
 **Exit:** versions consistent, gates green on both Node versions, baseline written down.
 
@@ -110,7 +110,7 @@ Recurrence: expand `FREQ` / `INTERVAL` / `COUNT` / `UNTIL` only, or record the d
 **Exit:** a Google account syncs once each way with the same etag/updatedAt rules as the other
 providers; a revoked token surfaces as `needs_auth` with an actionable message.
 
-## Phase 6 — Web file-by-file & coverage `[ ]`
+## Phase 6 — Web file-by-file & coverage `[x]`
 
 Two tranches, so nothing is pinned twice:
 
@@ -123,10 +123,15 @@ Two tranches, so nothing is pinned twice:
 **Exit:** web ≥ **80 / 72 / 78 / 80**; zero files at 0 % outside the documented list; a
 per-folder floor for each folder finished.
 
-## Phase 7 — Release `[ ]`
+## Phase 7 — Release `[~]`
 
 Refresh every `docs/context/*.md` Tests table, finish `08-completion.md`, run the E2E smoke
 (boot → register owner → one chat message, asserting the token path), tag `v0.2.0`.
+
+Done: the smoke exists and passes, `08-completion.md` carries the Phase 6/7 evidence, `04-issues.md`
+is updated (I-22 and I-25 closed, I-29 opened by the smoke), and the checklist's runnable gates are
+ticked. Left: commit, then tag on that commit — plus the two rows that need a clean install
+(`npm ci` and `npm run build` on Node 22 and 24).
 
 ---
 

@@ -3,6 +3,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // The end-to-end smoke matches `*.test.ts` but boots the whole app over real sockets, so it has
+    // its own opt-in config (`vitest.e2e.config.ts`, `npm run test:e2e`). Left in the unit net it
+    // would make every edit pay for a full boot.
+    exclude: ['**/node_modules/**', '**/dist/**', 'src/e2e/**'],
     environment: 'node',
     // Every suite that touches the store opens its own SQLite database (an isolated
     // `LOFIAISTUDIO_CONFIG_DIR` per file), and the biggest module graphs — `inbox.test.ts`

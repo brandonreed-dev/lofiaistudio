@@ -10,8 +10,17 @@ where the gates live. Written after the coverage ratchet was first made real (se
 | --- | --- | --- |
 | all three | `scripts/test-all.mjs` (spawns vitest per workspace) | `npm test` / `npm run test:coverage` |
 | `apps/server` | `apps/server/vitest.config.ts` (node) | `npm test -w @lofiaistudio/server` |
+| `apps/server` (end to end) | `apps/server/vitest.e2e.config.ts` — boots the real app on a real port | `npm run test:e2e` |
 | `apps/web` | `apps/web/vite.config.ts` (jsdom, `src/test/setup.ts`) | `npm test -w @lofiaistudio/web` |
 | `packages/shared` | `packages/shared/vitest.config.ts` (node) | `npm test -w @lofiaistudio/shared` |
+
+`npm run test:e2e` is **opt-in and outside `npm test`**: `apps/server/src/e2e/smoke.e2e.test.ts`
+builds the app with `createApp()`, serves it on an ephemeral port, attaches the WebSocket router, and
+walks the first run in order — health, the launcher-token gate on `/api`, the token-only `/ws` gate,
+registering the owner, the session gate that registering turns on (`/api` *and* `/ws`), and one chat
+message. It is the only suite that asserts the transport guards end to end, and it lives in its own
+config so a unit run never pays for a boot.
+
 
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
 test:coverage`). The thresholds in the three configs are **floors at the measured
@@ -113,6 +122,15 @@ Kept in the denominator rather than excluded, per `refactor/08`:
 - Barrel files (`agentChatTools.ts`, `services/email/index.ts`, `packages/shared/src/index.ts`).
 - `packages/shared/src/types/**` — type-only.
 - `src/test/**` and `test-utils/**` — test infrastructure.
+
+Excluded outright, with the reason in the config:
+
+- `apps/web/src/app.tsx` — the Vite entrypoint, the web's counterpart to `index.ts` above: it imports
+  the stylesheets and calls `ReactDOM.createRoot(...).render(...)` at module scope, so a test could
+  only assert against a mocked ReactDOM.
+- `apps/server/src/e2e/**` — the opt-in smoke, which boots the whole app; it is run by
+  `npm run test:e2e` and not by the unit net.
+
 
 
 **Rule:** when a stub disagrees with the module it replaces, fix the stub — never
