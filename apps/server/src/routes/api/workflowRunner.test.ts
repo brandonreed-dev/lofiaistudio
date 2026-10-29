@@ -1313,6 +1313,150 @@ describe('workflowRunner', () => {
     });
   });
 
+  describe('logic.loop nodes', () => {
+    /** A body that echoes what it was given, so every iteration is observable. */
+    const seedBody = (id = 'body-wf') =>
+      dbOperations.addToCollection(
+        'workflows',
+        makeWorkflow(id, [{ id: 'n1', type: 'output.note', label: 'note', config: { note: '{{item}} #{{index}}' } }]),
+      );
+
+    const runsOf = (bodyId: string) =>
+      dbOperations.getCollection('workflowRuns').filter((entry) => entry.workflowId === bodyId);
+
+    beforeEach(() => {
+      dbOperations.setCollection('workflowRuns', []);
+    });
+
+    it('runs the body once per item, passing item and index', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop', [
+        {
+          id: 'l1',
+          type: 'logic.loop',
+          label: 'loop',
+          config: { workflowId: 'body-wf', iterable: ['alpha', 'beta'] },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      const out = outputOf(run).l1 as Row;
+      expect(out).toMatchObject({ iterations: 2, truncated: false });
+      const bodyRuns = runsOf('body-wf');
+      expect(bodyRuns).toHaveLength(2);
+      // `{{item}}` and `{{index}}` are the whole contract between the loop and its body.
+      expect(bodyRuns.map((entry) => (entry.output as Row).n1)).toEqual([{ note: 'alpha #0' }, { note: 'beta #1' }]);
+    });
+
+    it('stops at maxIterations and says it truncated', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-cap', [
+        {
+          id: 'l1',
+          type: 'logic.loop',
+          label: 'loop',
+          config: { workflowId: 'body-wf', iterable: ['a', 'b', 'c'], maxIterations: 2 },
+        },
+      ]);
+
+      const out = outputOf(await services.runWorkflow(workflow as never, 'manual')).l1 as Row;
+
+      expect(out).toMatchObject({ iterations: 2, truncated: true });
+      expect(runsOf('body-wf')).toHaveLength(2);
+    });
+
+    it('iterates a JSON array rendered from an upstream node', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-loop-json',
+        [
+          { id: 'n1', type: 'output.note', label: 'note', config: { note: '["x","y"]' } },
+          {
+            id: 'l1',
+            type: 'logic.loop',
+            label: 'loop',
+            config: { workflowId: 'body-wf', iterable: '{{n1.note}}' },
+          },
+        ],
+        [{ id: 'e1', from: 'n1', to: 'l1' }],
+      );
+
+      const out = outputOf(await services.runWorkflow(workflow as never, 'manual')).l1 as Row;
+
+      expect(out).toMatchObject({ iterations: 2 });
+      expect(runsOf('body-wf').map((entry) => (entry.output as Row).n1)).toEqual([{ note: 'x #0' }, { note: 'y #1' }]);
+    });
+
+    it('splits a plain list into one item per line', async () => {
+      // A typed list, or a model's answer, is usually lines — asking for JSON would be worse.
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow(
+        'wf-loop-lines',
+        [
+          { id: 'n1', type: 'output.note', label: 'note', config: { note: '  one \n\ntwo\n  ' } },
+          {
+            id: 'l1',
+            type: 'logic.loop',
+            label: 'loop',
+            config: { workflowId: 'body-wf', iterable: '{{n1.note}}' },
+          },
+        ],
+        [{ id: 'e1', from: 'n1', to: 'l1' }],
+      );
+
+      const out = outputOf(await services.runWorkflow(workflow as never, 'manual')).l1 as Row;
+
+      expect(out).toMatchObject({ iterations: 2 });
+      expect((out.results as Row[]).map((entry) => entry.item)).toEqual(['one', 'two']);
+    });
+
+    it('refuses to loop once over an object, and says why', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-object', [
+        { id: 'l1', type: 'logic.loop', label: 'loop', config: { workflowId: 'body-wf', iterable: '{"a":1}' } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).l1).toEqual({
+        skipped: true,
+        reason: 'Iterable renders to JSON that is not an array',
+      });
+      expect(runsOf('body-wf')).toHaveLength(0);
+    });
+
+    it('records zero iterations for an empty list rather than skipping', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-empty', [
+        { id: 'l1', type: 'logic.loop', label: 'loop', config: { workflowId: 'body-wf', iterable: [] } },
+      ]);
+
+      // It ran — zero times — which is a different fact from "it did not run".
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).l1).toEqual({
+        iterations: 0,
+        truncated: false,
+        results: [],
+      });
+    });
+
+    it('skips when the node names no body workflow', async () => {
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-nobody', [
+        { id: 'l1', type: 'logic.loop', label: 'loop', config: { iterable: ['a'] } },
+      ]);
+
+      expect(outputOf(await services.runWorkflow(workflow as never, 'manual')).l1).toEqual({
+        skipped: true,
+        reason: 'Workflow not found:  — a loop needs a body workflow to run per item',
+      });
+    });
+  });
+
   describe('utility.subworkflow and utility.comment nodes', () => {
     it('runs a nested workflow and reports its run', async () => {
       dbOperations.addToCollection(

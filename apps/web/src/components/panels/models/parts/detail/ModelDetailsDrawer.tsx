@@ -135,11 +135,13 @@ export function ModelDetailsDrawer({
             <button
               type="button"
               className={`${GHOST_BUTTON} text-[var(--red)]`}
-              disabled={deleteBlocked || deleting}
+              disabled={deleteBlocked || deleting || model.bundled === true}
               title={
-                deleteBlocked
-                  ? 'Unload the model before deleting it — the runtime holds the file open.'
-                  : `Delete ${model.name} from ~/.lofiaistudio/models/${model.modality}/`
+                model.bundled
+                  ? `${model.name} ships with the Studio (defaults/models), so it cannot be deleted here. Remove it from the bundle instead.`
+                  : deleteBlocked
+                    ? 'Unload the model before deleting it — the runtime holds the file open.'
+                    : `Delete ${model.name} from ~/.lofiaistudio/models/${model.modality}/`
               }
               onClick={() => onDelete(model)}
             >

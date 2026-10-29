@@ -15,7 +15,7 @@ import type {
   StartDownloadRequest,
 } from '@lofiaistudio/shared';
 import { defined, type Patch } from '@lofiaistudio/shared';
-import { modelsRoot } from './modelsDir.js';
+import { modelsRoot, modelsRootsFor } from './modelsDir.js';
 import { downloadRepository, settingsRepository } from './repositories/index.js';
 import { createLogger } from '../services/logger.js';
 
@@ -336,20 +336,32 @@ export class ModelDownloadManager extends EventEmitter {
     return existsSync(join(this.modelsDir(modality), fileName));
   }
 
-  listLocalFiles(): Array<{ modality: Modality; fileName: string; size: number; path: string }> {
-    const files: Array<{ modality: Modality; fileName: string; size: number; path: string }> = [];
+  /**
+   * Every model file the engines can load, **primary root first**, with the bundle's own files marked.
+   *
+   * `bundled: true` is what lets the panel say where a file came from: a name present in both roots is
+   * listed once, as the user's copy (the engines shadow the bundled file with it), and a file only the
+   * bundle ships is reported as bundled so the UI does not offer to delete something it cannot.
+   */
+  listLocalFiles(): Array<{ modality: Modality; fileName: string; size: number; path: string; bundled: boolean }> {
+    const files: Array<{ modality: Modality; fileName: string; size: number; path: string; bundled: boolean }> = [];
     for (const modality of ['text', 'image', 'audio', 'video', '3d'] as Modality[]) {
-      const dir = this.modelsDir(modality);
-      if (!existsSync(dir)) continue;
-      for (const entry of readdirSync(dir)) {
-        const path = join(dir, entry);
-        try {
-          const stats = statSync(path);
-          if (stats.isFile()) {
-            files.push({ modality, fileName: entry, size: stats.size, path });
+      // The manager's own override comes first, then any bundle root beside it.
+      const roots = [this.modelsDir(modality), ...modelsRootsFor(modality).slice(1)];
+      const seen = new Set<string>();
+      for (const [index, dir] of roots.entries()) {
+        if (!existsSync(dir)) continue;
+        for (const entry of readdirSync(dir)) {
+          if (seen.has(entry)) continue;
+          const path = join(dir, entry);
+          try {
+            const stats = statSync(path);
+            if (!stats.isFile()) continue;
+            seen.add(entry);
+            files.push({ modality, fileName: entry, size: stats.size, path, bundled: index > 0 });
+          } catch {
+            // File vanished mid-scan; ignore.
           }
-        } catch {
-          // File vanished mid-scan; ignore.
         }
       }
     }

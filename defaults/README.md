@@ -85,7 +85,8 @@ the user's root **first**, so a copy you downloaded shadows a bundled one with t
 Downloads always land in the configured models directory, never here. Deleting is the user's to do: a
 file in their root is removable **even when this bundle ships the same name** (theirs is the copy the
 panel listed), and `DELETE /api/models/local/:modality/:fileName` answers **409** with the reason only
-for a name that exists *here alone* — the file is real, just not ours to remove.
+for a name that exists *here alone* — the file is real, just not ours to remove. The panel marks a
+shipped model "Bundled with Studio" and does not offer to delete it.
 
 Weights are gitignored by default — a single 4-bit 7B GGUF is several GB, which does not belong in a
 git history. Ship them with Git LFS or as a release artifact; the loader does not care which, because

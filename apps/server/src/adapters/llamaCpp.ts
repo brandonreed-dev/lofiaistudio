@@ -611,14 +611,16 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
 
   async getModels(): Promise<Model[]> {
     // Every root, primary first, so a downloaded copy shadows a bundled one of the same name.
-    const files: Array<{ file: string; localPath: string }> = [];
+    const files: Array<{ file: string; localPath: string; bundled: boolean }> = [];
     const seen = new Set<string>();
-    for (const dir of this.modelsDirs) {
+    for (const [index, dir] of this.modelsDirs.entries()) {
       if (!existsSync(dir)) continue;
       for (const file of readdirSync(dir).filter((entry) => entry.toLowerCase().endsWith('.gguf'))) {
         if (seen.has(file)) continue;
         seen.add(file);
-        files.push({ file, localPath: join(dir, file) });
+        // Past the first root is the bundle, and the panel says so rather than offering a delete the
+        // server would refuse.
+        files.push({ file, localPath: join(dir, file), bundled: index > 0 });
       }
     }
 
@@ -626,7 +628,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     // `*_assistant` MTP draft heads are attachments that cannot run on their
     // own — loading them always fails, so they must not appear in the model
     // selectors (where the panel would otherwise auto-select the first entry).
-    this._models = files.flatMap(({ file, localPath }): TextModel[] => {
+    this._models = files.flatMap(({ file, localPath, bundled }): TextModel[] => {
       if (!isStandaloneTextModel(file, ggufArchitecture(localPath))) {
         return [];
       }
@@ -647,6 +649,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
           supportsStreaming: true,
           source: 'huggingface',
           localPath,
+          ...(bundled ? { bundled: true } : {}),
           metadata: {
             fileSize: size,
             quantization: quantizationForFileName(file),

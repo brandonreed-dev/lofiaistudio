@@ -83,6 +83,13 @@ export function ModelTable({ models, selectedKey, onOpen }: ModelTableProps) {
                     {model.id !== model.name && (
                       <span className="block truncate text-[11.5px] text-[var(--text-2)]">{model.id}</span>
                     )}
+                    {/* Where the weights come from: the bundle is read-only, so the
+                        drawer will not offer to delete one. */}
+                    {model.bundled && (
+                      <span className="mt-0.5 inline-block rounded-full bg-[var(--bg-3)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--text-2)]">
+                        Bundled with Studio
+                      </span>
+                    )}
                   </button>
                 </td>
                 <td className={CELL}>

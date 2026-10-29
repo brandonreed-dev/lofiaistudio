@@ -21,6 +21,16 @@ export interface BaseModel {
   source?: import('./downloads.js').ModelSource;
   /** Absolute path on disk, when downloaded through Studio. */
   localPath?: string;
+  /**
+   * True when the weights come from the shipped bundle (`defaults/models/…`) rather than the user's own
+   * models directory.
+   *
+   * The engines scan the user's root first, so a name in both places is reported once, as **not**
+   * bundled: the copy on disk is theirs. The flag exists so a panel never offers to delete a file the
+   * Studio ships — the server refuses that with a 409, and a button that can only fail is worse than no
+   * button.
+   */
+  bundled?: boolean;
 }
 
 export interface TextModel extends BaseModel {

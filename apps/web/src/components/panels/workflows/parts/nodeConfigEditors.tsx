@@ -483,19 +483,40 @@ export function renderConfigFields({
   if (nodeType === 'logic.loop') {
     return (
       <>
-        <Field label="Iterable (JSON array)">
+        <Field label="Body workflow (run once per item)">
+          <Select
+            value={(nodeConfig?.workflowId as string) ?? ''}
+            onChange={(e) => updateConfig('workflowId', e.target.value)}
+          >
+            <option value="">Select workflow…</option>
+            {allWorkflows.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Iterable (JSON array, or one item per line)">
           <Textarea
             className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y font-mono text-[11px]"
             rows={3}
-            value={JSON.stringify((nodeConfig?.iterable as unknown[]) ?? [], null, 2)}
+            value={
+              Array.isArray(nodeConfig?.iterable)
+                ? JSON.stringify(nodeConfig.iterable, null, 2)
+                : ((nodeConfig?.iterable as string) ?? '')
+            }
             onChange={(e) => {
+              const raw = e.target.value;
+              // A JSON array is kept as an array; anything else stays text and is split into lines at
+              // run time, so a half-typed array does not throw while the user is still typing.
               try {
-                updateConfig('iterable', JSON.parse(e.target.value || '[]'));
+                const parsed: unknown = JSON.parse(raw);
+                updateConfig('iterable', Array.isArray(parsed) ? parsed : raw);
               } catch {
-                /* ignore */
+                updateConfig('iterable', raw);
               }
             }}
-            placeholder='["item1", "item2", "item3"]'
+            placeholder={'["first", "second"] — or one item per line'}
           />
         </Field>
         <Field label="Max iterations">
@@ -508,8 +529,9 @@ export function renderConfigFields({
           />
         </Field>
         <div className="text-[11px] text-[var(--text-3)]">
-          Not executed yet: the runner has no iteration model, so a loop node records nothing and its downstream nodes
-          still run once. Iterating a subgraph is its own change — see <code>docs/context/workflows.md</code>.
+          The body runs once per item with <code>{'{{item}}'}</code> and <code>{'{{index}}'}</code> in its context.
+          Items are a JSON array or one per line, and the runner caps a loop at 200 iterations whatever this field says.
+          Nodes drawn downstream of the loop run once, not per item.
         </div>
       </>
     );

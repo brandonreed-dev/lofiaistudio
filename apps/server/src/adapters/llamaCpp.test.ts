@@ -77,6 +77,20 @@ describe('LlamaCppAdapter', () => {
       expect(ids).toContain('Bundled-Default-Q4_K_M.gguf');
     });
 
+    it('marks a model that came from the bundle, and not the downloaded copy', async () => {
+      // `bundled` is what lets the panel say where the weights came from and withhold Delete: the file
+      // is real, but it is not the user's to remove.
+      const bundled = bundledRoot();
+      const adapter = new LlamaCppAdapter(dir, [bundled]);
+
+      const models = await adapter.getModels();
+      const downloaded = models.find((model) => model.id === 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
+      const shipped = models.find((model) => model.id === 'Bundled-Default-Q4_K_M.gguf');
+
+      expect(downloaded?.bundled).toBeUndefined();
+      expect(shipped?.bundled).toBe(true);
+    });
+
     it('lets the downloaded copy win when both roots hold the same file name', async () => {
       // The primary root is scanned first, and a name is listed once: a copy somebody downloaded
       // must shadow the shipped one, or a stale default would override their choice for ever.

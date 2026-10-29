@@ -52,7 +52,22 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   skill) used to run its second step anyway, against an unresolved `{{placeholder}}`; it no longer does.
   Branch arms are routed by edge label (`'true'` / `'false'`, with unlabelled meaning the true arm), so
   a graph drawn before this keeps following the path it followed then.
-- **An agent can be a step in a graph.** `agent.ref` — the last silent node type but one — runs one agent
+- **A model the Studio ships is visible, and says so.** `BaseModel.bundled` is set by both built-in engines
+  for a model they found past the first models root, `GET /models/local` now lists both roots and marks its
+  rows, the Models table shows a "Bundled with Studio" chip, and the details drawer's Delete is **disabled
+  with the reason** instead of offering a button whose only outcome was the server's 409. A name present in
+  both roots stays one row and is *not* bundled: the copy on disk is the user's, and deleting it was
+  always theirs to do.
+- **`logic.loop` executes, so every node type the palette draws now runs.** The loop is a bounded map:
+  it runs a **body workflow** the node names once per item, handing that run `{{item}}` and `{{index}}`,
+  and records `{ iterations, truncated, results }`. Iterating the nodes drawn *below* the loop would mean
+  re-running part of the graph inside its own execution loop — a second runner, not a node — so the body
+  is a separate graph and each iteration is the nested run `utility.subworkflow` already performs and
+  guards (depth included). The list is a JSON array, a rendered JSON array, or one item per line; a value
+  that renders to JSON that is not an array is a skip that says so, an empty list records
+  `iterations: 0` rather than a skip, `maxIterations` stops the loop with `truncated: true`, and the
+  runner caps any loop at 200 iterations whatever the node asks for.
+- **An agent can be a step in a graph.** `agent.ref` — silent until now — runs one agent
   turn through `runAgentTask`, the same entry point the Agents panel's ▶ Run and a cron schedule use, so a
   graph inherits the agent's own model, system prompt, and the skills and workflows it is allowed to use
   instead of re-implementing a prompt. The prompt is rendered (`{{node.field}}`), the reply is the node

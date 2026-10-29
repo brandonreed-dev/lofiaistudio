@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { EventEmitter } from 'events';
@@ -55,6 +55,9 @@ vi.mock('./repositories/index.js', () => ({
     },
   },
   settingsRepository: { get: () => ({}), update: () => undefined },
+  // `modelsRootsFor` reads the models root through the app settings, so a module that mocks the
+  // repositories has to provide it — the same shape the real repository returns for "no setting".
+  appSettingsRepository: { get: () => undefined, update: () => undefined },
 }));
 
 /**
@@ -515,6 +518,35 @@ describe('local files on disk', () => {
       'text/model.gguf',
     ]);
     expect(files.find((file) => file.fileName === 'model.gguf')?.size).toBe(5);
+  });
+
+  it('lists files from the bundle root too, marked as bundled', () => {
+    // `GET /models/local` is the filesystem view; a file the Studio ships is loadable, so leaving it out
+    // would misreport what is on disk. A name in both roots is one row, and it is the user's copy.
+    seed('text', 'mine.gguf');
+    seed('text', 'shared.gguf');
+    const bundle = mkdtempSync(join(tmpdir(), 'lofiai-mgr-bundle-'));
+    // The marker is what makes a directory a bundle — without it the path is refused by design.
+    writeFileSync(join(bundle, 'bundle.json'), JSON.stringify({ name: 'test', version: 1 }));
+    mkdirSync(join(bundle, 'models', 'text'), { recursive: true });
+    writeFileSync(join(bundle, 'models', 'text', 'shipped.gguf'), 'x');
+    writeFileSync(join(bundle, 'models', 'text', 'shared.gguf'), 'x');
+    const previous = process.env.LOFIAISTUDIO_BUNDLE_DIR;
+    process.env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+
+    try {
+      const files = idleManager(dir).listLocalFiles();
+
+      expect(files.map((file) => `${file.fileName}:${file.bundled}`).sort()).toEqual([
+        'mine.gguf:false',
+        'shared.gguf:false',
+        'shipped.gguf:true',
+      ]);
+    } finally {
+      if (previous === undefined) delete process.env.LOFIAISTUDIO_BUNDLE_DIR;
+      else process.env.LOFIAISTUDIO_BUNDLE_DIR = previous;
+      rmSync(bundle, { recursive: true, force: true });
+    }
   });
 
   it('skips modalities that have no directory at all', () => {

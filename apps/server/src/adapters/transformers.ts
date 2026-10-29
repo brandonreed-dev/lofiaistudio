@@ -417,7 +417,7 @@ export class TransformersAudioAdapter
    */
   private audioModels(): AudioModel[] {
     const models: AudioModel[] = [];
-    for (const { root, entry } of this.audioEntries()) {
+    for (const { root, entry, bundled } of this.audioEntries()) {
       const dir = join(root, entry.name);
       const configPath = join(dir, 'config.json');
       if (!existsSync(configPath)) continue;
@@ -452,6 +452,7 @@ export class TransformersAudioAdapter
         ...defined('sampleRate', family === KOKORO_FAMILY ? KOKORO_SAMPLE_RATE : undefined),
         source: 'huggingface',
         localPath: dir,
+        ...(bundled ? { bundled: true } : {}),
         metadata: { engine: 'transformers.js', ...(family ? { family } : {}) },
       });
     }
@@ -469,7 +470,7 @@ export class TransformersAudioAdapter
    */
   private embeddingModels(): TextModel[] {
     const models: TextModel[] = [];
-    for (const { root, entry } of this.embeddingEntries()) {
+    for (const { root, entry, bundled } of this.embeddingEntries()) {
       const dir = join(root, entry.name);
       if (!existsSync(join(dir, 'config.json'))) continue;
       if (!hasOnnxWeights(dir)) continue;
@@ -493,6 +494,7 @@ export class TransformersAudioAdapter
         runtime: this.type,
         source: 'huggingface',
         localPath: dir,
+        ...(bundled ? { bundled: true } : {}),
         metadata: { engine: 'transformers.js', task: 'feature-extraction', ...(family ? { family } : {}) },
       });
     }
@@ -637,25 +639,26 @@ export class TransformersAudioAdapter
   }
 
   /** Every audio repo directory across the audio roots, primary first and name-deduped. */
-  private audioEntries(): Array<{ root: string; entry: Dirent }> {
+  private audioEntries(): Array<{ root: string; entry: Dirent; bundled: boolean }> {
     return this.repoEntries(this.audioRoots);
   }
 
   /** Every embedding repo directory across the embedding roots, primary first and name-deduped. */
-  private embeddingEntries(): Array<{ root: string; entry: Dirent }> {
+  private embeddingEntries(): Array<{ root: string; entry: Dirent; bundled: boolean }> {
     return this.repoEntries(this.embeddingRoots);
   }
 
   /** Candidate repo directories: directories only, first root wins on a name, sorted by root. */
-  private repoEntries(roots: readonly string[]): Array<{ root: string; entry: Dirent }> {
-    const out: Array<{ root: string; entry: Dirent }> = [];
+  private repoEntries(roots: readonly string[]): Array<{ root: string; entry: Dirent; bundled: boolean }> {
+    const out: Array<{ root: string; entry: Dirent; bundled: boolean }> = [];
     const seen = new Set<string>();
-    for (const root of roots) {
+    for (const [index, root] of roots.entries()) {
       if (!existsSync(root)) continue;
       for (const entry of readdirSync(root, { withFileTypes: true })) {
         if (!entry.isDirectory() || seen.has(entry.name)) continue;
         seen.add(entry.name);
-        out.push({ root, entry });
+        // Past the first root is the shipped bundle — see `bundled` on `BaseModel`.
+        out.push({ root, entry, bundled: index > 0 });
       }
     }
     return out;

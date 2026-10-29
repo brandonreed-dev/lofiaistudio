@@ -201,6 +201,17 @@ describe('TransformersAudioAdapter', () => {
 
       expect(models.find((model) => model.id === 'bge-small-en')?.type).toBe('embed');
     });
+
+    it('marks the bundle-sourced models and not the downloaded ones', async () => {
+      makeModelDir('whisper-tiny', WHISPER_CONFIG);
+
+      const models = await new TransformersAudioAdapter(modelsDir, undefined, [bundledAudio]).getModels();
+
+      // The downloaded repo shadows the bundled one, so it is not bundled…
+      expect(models.find((model) => model.id === 'whisper-tiny')?.bundled).toBeUndefined();
+      // …and the encoder that only the bundle ships is.
+      expect(models.find((model) => model.id === 'bge-small-en')?.bundled).toBe(true);
+    });
   });
 
   it('lists an installed embedding encoder from models/embeddings as a text model', async () => {

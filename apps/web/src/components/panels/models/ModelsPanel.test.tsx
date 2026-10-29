@@ -411,6 +411,22 @@ describe('ModelsPanel — deleting installed models from local storage', () => {
     expect(screen.queryByRole('complementary', { name: 'Model details' })).toBeNull();
   });
 
+  it('withholds Delete for a model that ships with the Studio', async () => {
+    // `bundled` comes from the adapter's scan of the second root. The server would answer 409; a button
+    // that can only fail is worse than a disabled one with the reason.
+    storeState.models.text = textModels().map((model) =>
+      model.id.endsWith('.gguf') ? ({ ...model, bundled: true } as Model) : model,
+    );
+    renderPanel();
+    fireEvent.click(screen.getByText('Qwen2.5-0.5B-Instruct-Q4_K_M'));
+
+    const button = drawer().getByRole('button', { name: /Delete model/ }) as HTMLButtonElement;
+
+    expect(button.disabled).toBe(true);
+    expect(button.title).toContain('ships with the Studio');
+    expect(screen.getByText('Bundled with Studio')).toBeTruthy();
+  });
+
   it('aborts the delete when the confirmation is dismissed', async () => {
     dialogHarness.confirm.mockResolvedValueOnce(false);
     openGguf();

@@ -95,6 +95,12 @@ export function ModelsPanel() {
   const handleDelete = useCallback(
     async (model: Model) => {
       if (!isStudioManagedModel(model)) return;
+      // Belt and braces beside the drawer's disabled button: the server refuses a bundled file with a
+      // 409, and asking first is cheaper than a round trip that can only fail.
+      if (model.bundled) {
+        pushToast(`${model.name} ships with the Studio (defaults/models) and cannot be deleted here.`);
+        return;
+      }
       const confirmed = await dialog.confirm({
         title: 'Delete model',
         message: `Delete "${model.name}" from local storage?\n\nThis removes the weights from ~/.lofiaistudio/models/${model.modality}/ and cannot be undone.`,

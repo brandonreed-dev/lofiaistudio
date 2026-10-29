@@ -58,6 +58,49 @@ const MAX_SUBWORKFLOW_DEPTH = 5;
 const SUBWORKFLOW_DEPTH_KEY = '__subworkflowDepth';
 
 /**
+ * Hard ceiling on a `logic.loop`'s iterations, whatever the node asks for.
+ *
+ * The editor offers 10 by default and lets you type up to 1000; this is the number the *runner* will not
+ * exceed even then, because each iteration is a full nested run — with model calls in it — and a graph
+ * that says "10 000" should hit a named limit rather than a wedged server.
+ */
+const MAX_LOOP_ITERATIONS = 200;
+
+/**
+ * The list a `logic.loop` should iterate, from whatever the node carries.
+ *
+ * Three shapes, because three are natural to author:
+ *
+ * 1. an **array** in config — each entry rendered (so `["{{n1.text}}", "fixed"]` works);
+ * 2. a **template** that renders to a JSON array — the shape a previous node's output arrives in;
+ * 3. a **template** that renders to lines — because a list typed by a human, or a model's answer, is
+ *    usually one item per line and asking for JSON would be a worse experience than accepting both.
+ *
+ * A string that parses as JSON but is not an array is an **error**, not a one-item list: silently
+ * looping once over an object is the kind of quiet wrongness this runner keeps removing.
+ */
+function resolveIterable(raw: unknown, context: Record<string, unknown>): { items: unknown[]; error?: string } {
+  if (Array.isArray(raw)) {
+    return { items: raw.map((entry) => resolveTemplateDeep(entry, context)) };
+  }
+  if (typeof raw !== 'string') return { items: [] };
+  const rendered = resolveTemplate(raw, context).trim();
+  if (!rendered) return { items: [] };
+  try {
+    const parsed: unknown = JSON.parse(rendered);
+    if (Array.isArray(parsed)) return { items: parsed };
+    return { items: [], error: 'Iterable renders to JSON that is not an array' };
+  } catch {
+    return {
+      items: rendered
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+    };
+  }
+}
+
+/**
  * Does this node output say "nothing happened"?
  *
  * Every skip in this runner writes `{ skipped: true, reason }`, so one predicate answers the question

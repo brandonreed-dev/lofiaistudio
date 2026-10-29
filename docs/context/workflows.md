@@ -23,8 +23,10 @@ draw. Written as the companion to `docs/context/skills.md`, because the two shar
 
 ## What actually executes
 
-The palette offers **21** node types; the runner branches on **19**. That is the most important fact
-about this subsystem, so it is a table rather than a sentence:
+The palette offers **21** node types. The runner branches on **19** of them; the other two
+(`trigger.manual`, `trigger.schedule`) are entry markers — the trigger is recorded and nothing executes.
+Since `logic.loop` landed there is no type the palette draws and the runner ignores, so this is a table
+rather than the warning it used to be:
 
 | Node type | Runs? | What it does |
 | --- | --- | --- |
@@ -44,11 +46,18 @@ about this subsystem, so it is a table rather than a sentence:
 | `logic.transform` | **yes** | renders `template` once and records it as `{ value }` — a template, **not** JavaScript |
 | `logic.merge` | **yes** | the OR-join, recorded: `{ merged, strategy, sources }`, where `sources` are the incoming nodes that were live |
 | `agent.ref` | **yes** | one agent turn through `runAgentTask` — the agent's own model, system prompt, skills and workflows; the prompt is rendered, the reply is the node output, and the run is recorded with `trigger: 'workflow'` plus this node as its origin |
-| `logic.loop` | **no** | declared and drawn, executed by nothing — a node of this type produces **no output key at all** |
+| `logic.loop` | **yes** | a bounded map: runs a **named body workflow** once per item, handing it `{{item}}` and `{{index}}`; records `{ iterations, truncated, results }`. Capped at 200 iterations, and it reuses `utility.subworkflow`'s depth guard |
 
-A node type that cannot run is still offered in the picker, and the inspector's Output tab says the
-node produced nothing. That is a known gap, not a design: closing it means implementing the node in
-the runner (each is its own change) or removing it from `NODE_TYPE_META`.
+**Loops run a body workflow, not the nodes drawn below them.** `logic.loop` iterates a list by running a
+workflow the node names, once per item, with `{{item}}` and `{{index}}` in that run's context. Iterating
+the nodes drawn *downstream* would mean re-running part of the graph inside its own execution loop — a
+second runner rather than a node — so the body is a separate graph, and each iteration is exactly the
+nested run `utility.subworkflow` performs and guards. The list is a JSON array, a rendered JSON array, or
+one item per line; a value that renders to JSON that is not an array is a **skip that says so** rather
+than one quiet iteration over an object. A loop over an empty list records `iterations: 0` — it ran, zero
+times, which is a different fact from "it did not run" — and the runner caps any loop at **200**
+iterations whatever the node asks for, because each one is a full nested run.
+
 
 **Skip propagation is what makes branches mean anything.** A node whose every incoming edge is dead
 does **not** run; it records `{ skipped: true, reason: 'No live upstream path' }` and the graph continues.
@@ -98,8 +107,8 @@ A template is a **reference, not an expression**: no indexing, no arithmetic, no
 `utility.http` node's `url`, `headers` and `body`, a `utility.subworkflow` node's `inputMapping`, a
 `utility.comment` node's `text`, `output.note`, `output.toast`, `output.file`'s filename (rendered
 *before* the name is sanitised), `output.database`'s label, `output.email`'s `to`, `subject` and `body`,
-and a `logic.branch`'s `left` / `right`, `logic.transform`'s `template` and an `agent.ref`'s `prompt`.
-`logic.loop` does not run at all, so there is nothing to render there.
+and a `logic.branch`'s `left` / `right`, `logic.transform`'s `template`, an `agent.ref`'s `prompt` and a
+`logic.loop`'s `iterable`. Every type that runs renders; the two triggers have nothing to render.
 
 ## A run
 
@@ -157,11 +166,11 @@ Export writes the native JSON, which is the same shape the bundle loader reads.
 
 ## Not implemented (deliberate)
 
-- **One of the 21 node types** (see the table above): `logic.loop`. It needs an iteration model the
-  runner does not have — running a subgraph N times is not a node-sized change — and its editor now says
-  so where a user would look.
-- **`logic.*` control flow.** Nodes execute in topological order with no skip propagation, so a branch
-  or a loop has nothing to act on. This is why the `logic.*` family is the hard remainder.
+- **Iterating nodes drawn below a loop.** A loop's body is a named workflow (see above); the graph under
+  the loop node still runs once. Closing that gap means an execution loop that re-enters a subgraph —
+  a different runner, not another node.
+- **`logic.merge`'s `strategy`.** It is recorded, not applied: the join rule (any live input) is what
+  merges, and every arm still writes its own key in `output`.
 - **A live progress channel.** No per-node progress, no streaming, no span timings; node output is
   recorded per node after the node finishes.
 - **A marketplace.** There is no registry; Import and the shipped `defaults/` bundle are the two ways a
