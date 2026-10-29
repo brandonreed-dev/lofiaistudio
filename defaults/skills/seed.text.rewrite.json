@@ -1,0 +1,18 @@
+{
+  "name": "text.rewrite",
+  "category": "Text & language",
+  "description": "Rewrite text in a different tone, length or reading level, keeping the meaning. Put the original text and the change wanted in the prompt. Use for 'make this friendlier', 'shorter', 'more formal'.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The original text plus the change wanted" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Rewrite the text below. Change only the tone and length; keep every fact.\n\n"
+  }
+}

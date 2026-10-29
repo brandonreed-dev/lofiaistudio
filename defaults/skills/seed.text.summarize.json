@@ -1,0 +1,21 @@
+{
+  "name": "text.summarize",
+  "category": "Text & language",
+  "description": "Summarise a piece of text to a chosen length. Put the text in the prompt and say how short the answer should be. Use when the user asks for a summary, TL;DR, key points or a recap.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The instruction, containing the text to summarise and the length wanted"
+      }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Summarise the text below in five bullets, then one sentence of conclusion.\n\n"
+  }
+}

@@ -187,6 +187,26 @@ describe('skillAvailability', () => {
     // editor says and the run log records as a skip.
     expect(skillAvailability(skill({ executionType: 'internal' }), []).unavailable).toBe(false);
   });
+
+  it('reads a studio skill through its operation, not through `requires`', () => {
+    // A studio operation resolves its own model at run time, so a runtime declaration on the row
+    // would be a field nothing reads.
+    const requiresRuntimes: never[] = [];
+    expect(
+      skillAvailability(skill({ executionType: 'studio', operation: 'text.complete' }), requiresRuntimes).unavailable,
+    ).toBe(false);
+    expect(
+      skillAvailability(skill({ executionType: 'studio', operation: 'channel.post_message' }), requiresRuntimes).reason,
+    ).toContain('chat channel');
+  });
+
+  it('marks a studio skill with no operation as unavailable', () => {
+    // Nothing would run, so "ready" would be the exact opposite of the truth.
+    expect(skillAvailability(skill({ executionType: 'studio', operation: undefined }), []).unavailable).toBe(true);
+    expect(
+      skillAvailability(skill({ executionType: 'studio', operation: 'image.upscale' as never }), []).unavailable,
+    ).toBe(true);
+  });
 });
 
 describe('skillEntries and versions', () => {

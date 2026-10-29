@@ -1,0 +1,18 @@
+{
+  "name": "text.translate",
+  "category": "Text & language",
+  "description": "Translate text into another language, keeping names, numbers and formatting. Put the text and the target language in the prompt.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The text to translate, and the language to translate it into" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Translate the text below into the language named first. Keep names, numbers and formatting unchanged. Answer with the translation only.\n\n"
+  }
+}

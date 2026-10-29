@@ -2,6 +2,7 @@ import type { Skill } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { executeHttpSkillRequest } from '../httpSkillExecutor.js';
 import { measureSkillRun, recordSkillRun } from '../services/skills/skillRunRecorder.js';
+import { executeStudioSkill } from '../services/skills/studioSkillExecutor.js';
 import { agentRepository, skillRepository } from '../services/repositories/index.js';
 
 function toolFnNameForSkill(skill: Skill): string {
@@ -115,6 +116,12 @@ export async function invokeSkillForAgentChat(
       recordSkillRun({ ...runMeta, status: 'failed', error: errorMessage(error) });
       throw error;
     }
+  }
+  if (skill.executionType === 'studio') {
+    // A studio skill does its work in-process, so it is timed here — the one execution path that
+    // can report a real duration for *this* skill (`docs/skills.md`).
+    const outcome = await measureSkillRun(runMeta, () => executeStudioSkill(skill, rawArgs));
+    return { operation: outcome.operation, label: outcome.label, result: outcome.result };
   }
   // An internal skill has no executor here — the answer below says so, and the run log
   // records a **skip** rather than a completion so the panel never counts work that did

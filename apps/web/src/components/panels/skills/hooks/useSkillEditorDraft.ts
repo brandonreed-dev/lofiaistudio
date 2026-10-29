@@ -8,6 +8,7 @@ import {
   emptySkillDraft,
   skillDraftDirty,
   skillDraftIsEmpty,
+  skillRequestBody,
   skillToDraft,
   type SkillDraft,
 } from '../skillEditorHelpers';
@@ -62,7 +63,8 @@ export function useSkillEditorDraft(skill: Skill | undefined): SkillEditorDraftS
     setSaving(true);
     try {
       const payload = draftToPayload(draft);
-      const saved = skill ? await updateEntity('skills', skill.id, payload) : await createEntity('skills', payload);
+      const body = skillRequestBody(payload);
+      const saved = skill ? await updateEntity('skills', skill.id, body) : await createEntity('skills', body);
       // Re-seed from what was stored, so trimming cannot leave the form looking dirty.
       setDraft(skillToDraft(saved));
       return saved;

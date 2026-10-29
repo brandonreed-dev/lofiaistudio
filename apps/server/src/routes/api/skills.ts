@@ -6,6 +6,8 @@ import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { createApiRouteHelpers } from './context.js';
 import { skillRepository, skillVersionRepository, workflowRepository } from '../../services/repositories/index.js';
 import { measureSkillRun, recordSkillRun } from '../../services/skills/skillRunRecorder.js';
+import { executeStudioSkill } from '../../services/skills/studioSkillExecutor.js';
+import { validateSkill } from '../../services/skills/skillValidator.js';
 
 export interface SkillRouterDeps {
   /**
@@ -20,70 +22,6 @@ export interface SkillRouterDeps {
     trigger: WorkflowRun['trigger'],
     input?: Record<string, unknown>,
   ) => Promise<WorkflowRun>;
-}
-
-const EXECUTION_TYPES: Array<NonNullable<Skill['executionType']>> = ['internal', 'http', 'workflow'];
-const METHODS: Array<NonNullable<Skill['method']>> = ['GET', 'POST'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Refuse a skill the panel could not render or the executor could not act on.
- *
- * On update the stored row is merged in per field (`body.x ?? existing?.x`, the idiom
- * every other validator in this folder uses), so a partial patch is judged against the
- * record it would produce rather than against the patch alone.
- *
- * The two execution rules are the point of this validator: an `http` skill with no
- * endpoint and a `workflow` skill with no `workflowId` are rows that fail on every run —
- * and the panel could only render them as "unavailable" — so they are refused at the
- * write instead.
- */
-export function validateSkill(body: Record<string, unknown>, existing?: Skill): string | undefined {
-  const executionType = (body.executionType ?? existing?.executionType ?? 'internal') as string;
-  if (!EXECUTION_TYPES.includes(executionType as NonNullable<Skill['executionType']>)) {
-    return `executionType must be one of: ${EXECUTION_TYPES.join(', ')}`;
-  }
-
-  const method = body.method ?? existing?.method;
-  if (method !== undefined && !METHODS.includes(method as NonNullable<Skill['method']>)) {
-    return `method must be one of: ${METHODS.join(', ')}`;
-  }
-
-  const category = body.category ?? existing?.category;
-  if (category !== undefined && typeof category !== 'string') return 'category must be a string';
-
-  const enabled = body.enabled ?? existing?.enabled;
-  if (enabled !== undefined && typeof enabled !== 'boolean') {
-    // `"false"` reads as *checked* to a human and as truthy to a check — the failure the
-    // agent validator documents for capabilities.
-    return 'enabled must be a boolean';
-  }
-
-  for (const field of ['configSchema', 'runInputDefaults'] as const) {
-    const value = body[field] ?? existing?.[field];
-    if (value !== undefined && value !== null && !isRecord(value)) return `${field} must be an object`;
-  }
-
-  const endpoint = body.endpoint ?? existing?.endpoint;
-  if (endpoint !== undefined && endpoint !== null && typeof endpoint !== 'string') {
-    return 'endpoint must be a string';
-  }
-  if (executionType === 'http' && (typeof endpoint !== 'string' || endpoint.trim() === '')) {
-    return 'an http skill needs an endpoint';
-  }
-
-  const workflowId = body.workflowId ?? existing?.workflowId;
-  if (workflowId !== undefined && workflowId !== null && typeof workflowId !== 'string') {
-    return 'workflowId must be a string';
-  }
-  if (executionType === 'workflow' && (typeof workflowId !== 'string' || workflowId.trim() === '')) {
-    return 'a workflow skill needs a workflowId';
-  }
-
-  return undefined;
 }
 
 function errorMessage(error: unknown): string {
@@ -149,6 +87,18 @@ export function createSkillsRouter(deps: SkillRouterDeps): Router {
           ...(failed && run.error ? { error: run.error } : {}),
         });
         return respond(res, { kind: 'workflow', run });
+      }
+
+      if (skill.executionType === 'studio') {
+        // Timed, unlike the workflow arm above: a studio operation really does the work inside
+        // this call, so its duration is this skill's own latency rather than a second clock.
+        const outcome = await measureSkillRun(runMeta, () => executeStudioSkill(skill, input));
+        return respond(res, {
+          kind: 'studio',
+          operation: outcome.operation,
+          label: outcome.label,
+          result: outcome.result,
+        });
       }
 
       // `internal`, or a row with no `executionType` at all: there is no executor for it in

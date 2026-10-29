@@ -1,0 +1,9 @@
+{
+  "name": "studio.runtime_status",
+  "category": "Studio",
+  "description": "Report which local runtimes answer right now, at which endpoint, with how many models each serves. Takes no arguments. Use before blaming a model for a failure.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "studio.runtime_status",
+  "configSchema": { "type": "object", "properties": {} }
+}

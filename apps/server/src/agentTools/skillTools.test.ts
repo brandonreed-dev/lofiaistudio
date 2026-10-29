@@ -194,6 +194,27 @@ describe('invokeSkillForAgentChat', () => {
     expect(mocks.measureSkillRun).not.toHaveBeenCalled();
   });
 
+  it('runs a studio operation and hands back its result', async () => {
+    // The executor is late-bound, exactly as the API router installs it in a real boot.
+    const executor = await import('../services/skills/studioSkillExecutor.js');
+    executor.installStudioSkillExecutor({
+      adapterRegistry: {
+        getStatuses: async () => [{ type: 'ollama', connected: true, endpoint: 'http://x', models: [] }],
+      } as never,
+      runWorkflow: vi.fn() as never,
+    });
+    // The recorder stub is a pass-through for this call, so the tool's own code path runs.
+    mocks.measureSkillRun.mockImplementationOnce((_meta: unknown, run: () => Promise<unknown>) => run());
+
+    const result = await invokeSkillForAgentChat(
+      skill({ executionType: 'studio', operation: 'studio.runtime_status' }),
+      {},
+      '',
+    );
+
+    expect(result).toMatchObject({ operation: 'studio.runtime_status', label: 'Runtime status' });
+  });
+
   it('records the agent and session that called the skill', async () => {
     mocks.executeHttpSkillRequest.mockResolvedValue({ status: 200, result: {} });
 

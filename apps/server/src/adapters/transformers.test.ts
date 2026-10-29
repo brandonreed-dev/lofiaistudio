@@ -161,6 +161,48 @@ describe('TransformersAudioAdapter', () => {
     expect(models.map((model) => `${model.id}:${model.type}`)).toEqual(['Kokoro-82M-ONNX:tts']);
   });
 
+  describe('with a bundled root', () => {
+    beforeEach(() => {
+      // The bundle's audio root, plus the embeddings sibling the constructor derives from it.
+      const bundled = mkdtempSync(join(tmpdir(), 'lofiai-transformers-bundled-'));
+      tempDirs.push(bundled);
+      makeModelDirIn(join(bundled, 'audio'), 'whisper-tiny', WHISPER_CONFIG);
+      makeModelDirIn(
+        join(bundled, 'embeddings'),
+        'bge-small-en',
+        JSON.stringify({ architectures: ['BertModel'], model_type: 'bert' }),
+      );
+      bundledAudio = join(bundled, 'audio');
+    });
+
+    let bundledAudio: string;
+
+    it('lists an audio repo that lives only in the bundle', async () => {
+      const models = await new TransformersAudioAdapter(modelsDir, undefined, [bundledAudio]).getModels();
+
+      // Both halves come from the bundle's tree: the audio repo, and the encoder beside it.
+      expect(models.map((model) => `${model.id}:${model.type}`)).toEqual(['whisper-tiny:stt', 'bge-small-en:embed']);
+      // The listed path points into the bundle, so loading reads the shipped weights.
+      expect(models[0]?.localPath).toBe(join(bundledAudio, 'whisper-tiny'));
+    });
+
+    it('lets the downloaded copy win when both roots hold the same repo', async () => {
+      makeModelDir('whisper-tiny', WHISPER_CONFIG);
+
+      const models = await new TransformersAudioAdapter(modelsDir, undefined, [bundledAudio]).getModels();
+
+      expect(models.filter((model) => model.id === 'whisper-tiny')).toHaveLength(1);
+      expect(models[0]?.localPath).toBe(join(modelsDir, 'whisper-tiny'));
+    });
+
+    it('finds the bundled embedding repos beside the bundled audio root', async () => {
+      // `extraEmbeddingsDirs` is derived as `<root>/../embeddings`, the same rule the primary uses.
+      const models = await new TransformersAudioAdapter(modelsDir, undefined, [bundledAudio]).getModels();
+
+      expect(models.find((model) => model.id === 'bge-small-en')?.type).toBe('embed');
+    });
+  });
+
   it('lists an installed embedding encoder from models/embeddings as a text model', async () => {
     const embeddingsDir = join(modelsDir, 'embeddings');
     makeModelDirIn(

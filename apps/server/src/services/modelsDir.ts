@@ -1,5 +1,6 @@
 import { join } from 'path';
 import { defaultModelsRoot } from './paths.js';
+import { bundleSubdir } from './bundleDir.js';
 import { appSettingsRepository } from './repositories/index.js';
 
 /**
@@ -39,4 +40,23 @@ export function modelsRoot(): string {
 /** The effective directory for one modality's weights (e.g. `text`, `audio`). */
 export function modelsDirFor(modality: string): string {
   return join(modelsRoot(), modality);
+}
+
+/**
+ * Every directory a modality's weights may live in, **primary first**.
+ *
+ * The second entry is the shipped bundle's `models/<modality>` (`defaults/models/text`), when there
+ * is a bundle at all. The built-in engines scan both and let the primary win on a name collision, so
+ * a default model works on a fresh install while a copy somebody downloaded still shadows it.
+ *
+ * A second root rather than a copy or a link: weights are gigabytes, copying them doubles the disk
+ * cost on every boot, and linking them needs privileges on Windows.
+ */
+export function modelsRootsFor(modality: string): string[] {
+  const primary = modelsDirFor(modality);
+  const bundledRoot = bundleSubdir('models');
+  if (!bundledRoot) return [primary];
+  const bundled = join(bundledRoot, modality);
+  // A bundle that *is* the primary (an operator pointing both at one tree) must not be scanned twice.
+  return bundled === primary ? [primary] : [primary, bundled];
 }

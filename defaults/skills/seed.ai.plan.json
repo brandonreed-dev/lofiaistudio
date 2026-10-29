@@ -1,0 +1,19 @@
+{
+  "name": "ai.plan",
+  "category": "Orchestration",
+  "description": "Break a goal into ordered, concrete steps with a definition of done for each. Use before starting multi-step work, or when the user asks 'how would you approach this'.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The goal, and any constraints that matter" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Break the goal below into ordered steps. For each step give one line of action and one line saying how we know it is done. Do not invent tools or facts.\n\n",
+    "temperature": 0.3
+  }
+}

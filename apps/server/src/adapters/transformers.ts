@@ -1,5 +1,5 @@
 import { join, resolve, basename, dirname } from 'path';
-import { readFileSync, readdirSync, existsSync } from 'fs';
+import { readFileSync, readdirSync, existsSync, type Dirent } from 'fs';
 import type { AudioModel, AudioParams, Model, Modality, RuntimeStatus, TextModel } from '@lofiaistudio/shared';
 import { defined, KOKORO_MODEL_TYPE } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type EmbedCapableAdapter, type SttAdapter, type TtsAdapter } from './base.js';
@@ -300,6 +300,16 @@ export class TransformersAudioAdapter
    * (tokenizer + ONNX session) as an ASR model.
    */
   private readonly embeddingsDir: string;
+  /**
+   * Extra, **read-only** audio roots — the shipped `defaults/models/audio`.
+   *
+   * A second root rather than a copy: an ONNX repo is hundreds of megabytes, and linking one in
+   * would either duplicate it or depend on symlink privileges. The primary root always wins on a
+   * repo-name collision, so a downloaded copy shadows a bundled one.
+   */
+  private readonly extraModelsDirs: readonly string[];
+  /** The same second root's embedding repos (`<root>/../embeddings`), derived as the primary is. */
+  private readonly extraEmbeddingsDirs: readonly string[];
   private _activeModelId: string | null = null;
   /** Model currently being loaded (drives `status: 'loading'` in listings). */
   private _loadingModelId: string | null = null;
@@ -321,7 +331,7 @@ export class TransformersAudioAdapter
    */
   private _unusableDevices = new Set<string>();
 
-  constructor(modelsDir?: string, embeddingsDir?: string) {
+  constructor(modelsDir?: string, embeddingsDir?: string, extraModelsDirs: readonly string[] = []) {
     // No external endpoint; the model files live on this machine.
     super('built-in: transformers.js');
     this.modelsDir = modelsDir ?? defaultModelsDir('audio');
@@ -329,6 +339,19 @@ export class TransformersAudioAdapter
     // temporary root stays temporary: `models/audio` → `models/embeddings`.
     this.embeddingsDir =
       embeddingsDir ?? (modelsDir ? join(dirname(modelsDir), 'embeddings') : defaultModelsDir('embeddings'));
+    this.extraModelsDirs = extraModelsDirs;
+    // The bundled embeddings live beside the bundled audio, the same convention the primary uses.
+    this.extraEmbeddingsDirs = extraModelsDirs.map((dir) => join(dirname(dir), 'embeddings'));
+  }
+
+  /** Every audio root, primary first. */
+  private get audioRoots(): string[] {
+    return [this.modelsDir, ...this.extraModelsDirs];
+  }
+
+  /** Every embedding root, primary first, without duplicates. */
+  private get embeddingRoots(): string[] {
+    return [...new Set([this.embeddingsDir, ...this.extraEmbeddingsDirs])];
   }
 
   getSupportedModalities(): Modality[] {
@@ -393,11 +416,9 @@ export class TransformersAudioAdapter
    * only ever fail to load.
    */
   private audioModels(): AudioModel[] {
-    if (!existsSync(this.modelsDir)) return [];
     const models: AudioModel[] = [];
-    for (const entry of readdirSync(this.modelsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const dir = join(this.modelsDir, entry.name);
+    for (const { root, entry } of this.audioEntries()) {
+      const dir = join(root, entry.name);
       const configPath = join(dir, 'config.json');
       if (!existsSync(configPath)) continue;
       if (!hasOnnxWeights(dir)) continue;
@@ -447,11 +468,9 @@ export class TransformersAudioAdapter
    * no recognisable encoder architecture is skipped, exactly as for audio.
    */
   private embeddingModels(): TextModel[] {
-    if (!existsSync(this.embeddingsDir)) return [];
     const models: TextModel[] = [];
-    for (const entry of readdirSync(this.embeddingsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const dir = join(this.embeddingsDir, entry.name);
+    for (const { root, entry } of this.embeddingEntries()) {
+      const dir = join(root, entry.name);
       if (!existsSync(join(dir, 'config.json'))) continue;
       if (!hasOnnxWeights(dir)) continue;
       let config = '';
@@ -560,7 +579,7 @@ export class TransformersAudioAdapter
     const cacheKey = `${task}:${device}:${modelId}`;
     const cached = this._pipelines.get(cacheKey);
     if (cached) return cached;
-    const localPath = resolve(this.dirFor(task), modelId);
+    const localPath = resolve(this.dirFor(task, modelId));
     if (!existsSync(join(localPath, 'config.json'))) {
       throw new Error(
         task === 'feature-extraction'
@@ -611,8 +630,35 @@ export class TransformersAudioAdapter
   }
 
   /** Where a task's weights live: audio repos and embedding repos are separate directories. */
-  private dirFor(task: PipelineTask): string {
-    return task === 'feature-extraction' ? this.embeddingsDir : this.modelsDir;
+  private dirFor(task: PipelineTask, modelId: string): string {
+    const roots = task === 'feature-extraction' ? this.embeddingRoots : this.audioRoots;
+    // Whichever root actually holds the repo — the primary first, so a downloaded copy wins.
+    return roots.map((root) => join(root, modelId)).find((dir) => existsSync(dir)) ?? join(roots[0]!, modelId);
+  }
+
+  /** Every audio repo directory across the audio roots, primary first and name-deduped. */
+  private audioEntries(): Array<{ root: string; entry: Dirent }> {
+    return this.repoEntries(this.audioRoots);
+  }
+
+  /** Every embedding repo directory across the embedding roots, primary first and name-deduped. */
+  private embeddingEntries(): Array<{ root: string; entry: Dirent }> {
+    return this.repoEntries(this.embeddingRoots);
+  }
+
+  /** Candidate repo directories: directories only, first root wins on a name, sorted by root. */
+  private repoEntries(roots: readonly string[]): Array<{ root: string; entry: Dirent }> {
+    const out: Array<{ root: string; entry: Dirent }> = [];
+    const seen = new Set<string>();
+    for (const root of roots) {
+      if (!existsSync(root)) continue;
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory() || seen.has(entry.name)) continue;
+        seen.add(entry.name);
+        out.push({ root, entry });
+      }
+    }
+    return out;
   }
 
   /**
@@ -677,7 +723,7 @@ export class TransformersAudioAdapter
     const cached = this._kokoro.get(key);
     if (cached) return cached;
 
-    const dir = resolve(this.modelsDir, modelId);
+    const dir = resolve(this.dirFor('text-to-speech', modelId));
     const mod = await this.module();
     const { AutoTokenizer, StyleTextToSpeech2Model, Tensor } = mod;
     if (!AutoTokenizer || !StyleTextToSpeech2Model || !Tensor) {
@@ -810,7 +856,7 @@ export class TransformersAudioAdapter
   /** The model's `config.json` `model_type` — the family, e.g. `style_text_to_speech_2`. */
   private familyOf(modelId: string): string | undefined {
     try {
-      return modelTypeOf(readFileSync(join(resolve(this.modelsDir, modelId), 'config.json'), 'utf-8'));
+      return modelTypeOf(readFileSync(join(this.dirFor('text-to-speech', modelId), 'config.json'), 'utf-8'));
     } catch {
       return undefined;
     }

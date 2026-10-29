@@ -1,4 +1,5 @@
 import type { WorkflowNodeType } from '@lofiaistudio/shared';
+import { isWorkflowNodeType as isSharedWorkflowNodeType } from '@lofiaistudio/shared';
 
 /**
  * The node catalogue: one pure table of "what a node type looks like".
@@ -79,7 +80,9 @@ export function nodeColor(nodeType: string): string {
 
 /** True when the string is one of the executable node types. */
 export function isWorkflowNodeType(value: string): value is WorkflowNodeType {
-  return value in NODE_TYPE_META;
+  // The shared guard, so the editor and the server's bundle loader cannot disagree about which
+  // types exist. This module keeps the *labels*; `WORKFLOW_NODE_TYPES` is the list.
+  return isSharedWorkflowNodeType(value);
 }
 
 export interface PaletteEntry {

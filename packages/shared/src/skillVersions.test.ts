@@ -82,6 +82,15 @@ describe('skillSnapshot', () => {
     expect('source' in skillSnapshot(skill({ source: 'comfyui' }))).toBe(false);
   });
 
+  it('records the studio operation a skill runs', () => {
+    // `operation` is part of the editable body, so it has to be in the snapshot — a version
+    // that dropped it could not put a studio skill back.
+    const snapshot = skillSnapshot(skill({ executionType: 'studio', operation: 'text.complete' }));
+
+    expect(snapshot.executionType).toBe('studio');
+    expect(snapshot.operation).toBe('text.complete');
+  });
+
   it('projects a version the same way, so the two sides compare', () => {
     expect(skillSnapshot(version())).toEqual(skillSnapshot(skill()));
   });
@@ -168,6 +177,15 @@ describe('skillRestorePatch', () => {
     expect(patch.endpoint).toBeUndefined();
     expect('method' in patch).toBe(true);
     expect(patch.method).toBeUndefined();
+  });
+
+  it('clears the operation when the version never had one', () => {
+    // The same rule as the endpoint: a skill switched to `studio` after v1 must lose its
+    // operation when v1 is restored, or the restore leaves it half-switched.
+    const patch = skillRestorePatch(version());
+
+    expect('operation' in patch).toBe(true);
+    expect(patch.operation).toBeUndefined();
   });
 
   it('never writes provenance or the version bookkeeping', () => {

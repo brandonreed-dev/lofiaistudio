@@ -6,7 +6,7 @@ import type {
   SkillRunTrigger,
   SkillVersion,
 } from '@lofiaistudio/shared';
-import { skillDiffersFromVersion } from '@lofiaistudio/shared';
+import { isStudioOperation, skillDiffersFromVersion, studioOperationRequirement } from '@lofiaistudio/shared';
 import { formatCount, formatRunDuration, percentDelta } from '@/lib/formatMetrics';
 import { toDateKey } from '@/lib/windowRange';
 import type {
@@ -198,6 +198,28 @@ export function skillAvailability(skill: Skill, runtimes: RuntimeStatus[]): Skil
   }
   if (skill.executionType === 'workflow' && !skill.workflowId?.trim()) {
     return { unavailable: true, reason: 'No workflow linked, so there is nothing to trigger.' };
+  }
+
+  /**
+   * A studio skill's requirement comes from its **operation**, not from `requires`.
+   *
+   * `requires` names a runtime, and a studio operation is resolved through the adapter registry at
+   * run time — so a runtime declaration on a studio row is ignored here rather than matched. What
+   * this can check is that the operation exists at all: an unset or unknown one is a row whose
+   * every run would fail. Whether its model or connection is present is the run's business, and
+   * the failure it produces names it.
+   */
+  if (skill.executionType === 'studio') {
+    if (!skill.operation || !isStudioOperation(skill.operation)) {
+      return { unavailable: true, reason: 'No Studio operation picked, so there is nothing to run.' };
+    }
+    const requirement = studioOperationRequirement(skill.operation);
+    return {
+      unavailable: false,
+      reason: requirement
+        ? `Studio operation — needs ${requirement} at run time.`
+        : 'Studio operation — nothing external required.',
+    };
   }
 
   const requires = skill.requires?.trim();

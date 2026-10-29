@@ -9,6 +9,7 @@ import type {
   WorkflowRun,
 } from '@lofiaistudio/shared';
 import { defined, isCloudProvider } from '@lofiaistudio/shared';
+import { resolveTemplate } from '@lofiaistudio/shared';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
@@ -20,6 +21,7 @@ import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { estimateWorkflowCost } from '../../costEstimates.js';
 import { measureUsage } from '../../services/usage/usageRecorder.js';
 import { measureSkillRun, recordSkillRun } from '../../services/skills/skillRunRecorder.js';
+import { executeStudioSkill } from '../../services/skills/studioSkillExecutor.js';
 import { currentEventOrigin } from '../../services/jobs/eventLedger.js';
 import { createLogger } from '../../services/logger.js';
 import type { EmitJobEvent } from '../../services/jobs/jobEvents.js';
@@ -172,13 +174,30 @@ export function createWorkflowServices(
         const ctx = buildContextMap(nodeId, workflow, output, input);
         const runInput = { ...input, ...ctx };
 
+        /**
+         * The text a node is about to send, with `{{nodeId.field}}` resolved.
+         *
+         * One helper for every model node, because the alternative — five copies of the same
+         * fallback chain — is how the runner would drift. The chain itself is unchanged
+         * (`node.config[key]`, then the run's own `[key]`, then the workflow description); what
+         * is new is that the winner is *rendered against this node's upstream context*, which is
+         * what lets a second model node consume the first one's answer:
+         *
+         *     { "prompt": "Translate to French: {{summary.text}}" }
+         *
+         * `key` is `'prompt'` for the `model.text` / `model.image` / `model.video` nodes and
+         * `'text'` for `model.audio.tts`, matching the field each one has always read.
+         */
+        const promptText = (key: 'prompt' | 'text'): string =>
+          resolveTemplate(String(node.config[key] ?? runInput?.[key] ?? workflow.description), runInput);
+
         if (node.type === 'model.text') {
           const cloudProvider = isCloudProvider(node.config.cloudProvider) ? node.config.cloudProvider : undefined;
           const cloudModel = typeof node.config.cloudModel === 'string' ? node.config.cloudModel : undefined;
           if (cloudProvider && cloudModel) {
             const cloudAdapter = cloudAdapterRegistry.get(cloudProvider);
             if (cloudAdapter) {
-              const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
+              const prompt = promptText('prompt');
               try {
                 let reported: GenerationTokenUsage | undefined;
                 const text = await measureUsage(
@@ -223,7 +242,7 @@ export function createWorkflowServices(
               output[node.id] = { skipped: true, reason: 'No text model available' };
               continue;
             }
-            const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
+            const prompt = promptText('prompt');
             let reported: GenerationTokenUsage | undefined;
             const text = await measureUsage(
               {
@@ -256,7 +275,7 @@ export function createWorkflowServices(
           if (cloudProvider && cloudModel) {
             const cloudAdapter = cloudAdapterRegistry.get(cloudProvider);
             if (cloudAdapter && cloudAdapter.textToImage) {
-              const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
+              const prompt = promptText('prompt');
               try {
                 const result = await measureUsage(
                   {
@@ -295,7 +314,7 @@ export function createWorkflowServices(
               output[node.id] = { skipped: true, reason: 'No image model available' };
               continue;
             }
-            const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
+            const prompt = promptText('prompt');
             output[node.id] = await measureUsage(
               {
                 modality: 'image',
@@ -321,7 +340,7 @@ export function createWorkflowServices(
             output[node.id] = { skipped: true, reason: 'Video model unavailable' };
             continue;
           }
-          const prompt = String(node.config.prompt ?? runInput?.prompt ?? workflow.description);
+          const prompt = promptText('prompt');
           output[node.id] = await measureUsage(
             {
               modality: 'video',
@@ -343,7 +362,9 @@ export function createWorkflowServices(
                   width: Number(node.config.width ?? 768),
                   height: Number(node.config.height ?? 512),
                 },
-                typeof node.config.negativePrompt === 'string' ? node.config.negativePrompt : null,
+                typeof node.config.negativePrompt === 'string'
+                  ? resolveTemplate(node.config.negativePrompt, runInput)
+                  : null,
               ),
           );
         } else if (node.type === 'model.audio.tts') {
@@ -364,14 +385,10 @@ export function createWorkflowServices(
               units: 1,
             },
             () =>
-              match.adapter.synthesize(
-                match.model.id,
-                String(node.config.text ?? runInput?.text ?? workflow.description),
-                {
-                  outputFormat: 'wav',
-                  speed: 1,
-                },
-              ),
+              match.adapter.synthesize(match.model.id, promptText('text'), {
+                outputFormat: 'wav',
+                speed: 1,
+              }),
           );
         } else if (node.type === 'skill') {
           const skillId = String(node.config.skillId ?? '');
@@ -436,6 +453,17 @@ export function createWorkflowServices(
               recordSkillRun({ ...runOrigin, status: 'skipped' });
               output[node.id] = { skipped: true, reason: `Workflow not found: ${skill.workflowId}` };
             }
+          } else if (skill.executionType === 'studio') {
+            // In-process, so this node's skill run records a real duration — the only execution
+            // path that can (`docs/skills.md`).
+            try {
+              const outcome = await measureSkillRun(runOrigin, () =>
+                executeStudioSkill(skill, (node.config.input ?? {}) as Record<string, unknown>),
+              );
+              output[node.id] = { operation: outcome.operation, result: outcome.result };
+            } catch (error) {
+              output[node.id] = { error: error instanceof Error ? error.message : String(error) };
+            }
           } else {
             // 'internal' or default: this runner has no executor for it. Recorded as a
             // skip rather than a completion, so the Skills panel's run figures do not
@@ -446,22 +474,10 @@ export function createWorkflowServices(
         } else if (node.type === 'output.note') {
           output[node.id] = { note: node.config.note ?? workflow.description };
         } else if (node.type === 'output.toast') {
-          // Render toast message template with context data
-          let message = String(node.config.message ?? 'Workflow task completed.');
-          // Replace {{nodeId.field}} or {{field}} placeholders with context values
-          message = message.replace(/\{\{([^}]+)\}\}/g, (_match: string, path: string) => {
-            const parts = path.trim().split('.');
-            let value: unknown = ctx;
-            for (const part of parts) {
-              if (value && typeof value === 'object') {
-                value = (value as Record<string, unknown>)[part];
-              } else {
-                return _match; // preserve original {{path}} syntax if unresolvable
-              }
-            }
-            return value != null ? String(value) : _match; // preserve original {{path}} syntax if unresolvable
-          });
-          // toasts.push(node.id);
+          // `{{nodeId.field}}` or `{{field}}` placeholders, resolved against this node's context.
+          // The rule now lives in `resolveTemplate` (shared with every model node's prompt), so a
+          // toast and a prompt cannot disagree about what an unresolvable placeholder means.
+          const message = resolveTemplate(String(node.config.message ?? 'Workflow task completed.'), ctx);
           output[node.id] = { toast: message };
         } else if (node.type === 'output.file') {
           // Save output to a file on disk

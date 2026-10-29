@@ -34,7 +34,7 @@ function isMinute(value: unknown): value is number {
  * record is merged in, so a partial update is validated against the row it would
  * produce rather than the patch alone.
  */
-function validateEvent(body: Record<string, unknown>, existing?: CalendarEvent): string | undefined {
+export function validateEvent(body: Record<string, unknown>, existing?: CalendarEvent): string | undefined {
   const date = body.date ?? existing?.date;
   if (date !== undefined && (typeof date !== 'string' || !DATE_PATTERN.test(date))) {
     return 'date must be a YYYY-MM-DD string';

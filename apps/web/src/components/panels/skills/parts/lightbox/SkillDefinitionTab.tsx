@@ -1,5 +1,11 @@
 import type { Workflow } from '@lofiaistudio/shared';
-import { RUNTIME_LABELS } from '@lofiaistudio/shared';
+import {
+  RUNTIME_LABELS,
+  STUDIO_OPERATIONS,
+  STUDIO_OPERATION_ORDER,
+  studioOperationRequirement,
+  studioOperationWrites,
+} from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { SKILL_EXECUTION_META, SKILL_EXECUTION_ORDER, SKILL_NAME_HINT, skillNameHintProblem } from '../../skillCatalog';
@@ -129,21 +135,57 @@ export function SkillDefinitionTab({
           </Field>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        {draft.executionType === 'studio' && (
           <Field
-            label="Requires runtime"
-            hint="Declared, so “unavailable” is a fact about a service rather than a guess from the name."
+            label="Studio operation"
+            hint={
+              draft.operation
+                ? `${STUDIO_OPERATIONS[draft.operation].summary}${
+                    studioOperationRequirement(draft.operation)
+                      ? ` Needs ${studioOperationRequirement(draft.operation)}.`
+                      : ''
+                  }${
+                    studioOperationWrites(draft.operation)
+                      ? ' This changes something, so its runs should be confirmed.'
+                      : ''
+                  }`
+                : 'What this skill does inside the Studio. A run cannot do anything without one.'
+            }
           >
-            <Select value={draft.requires} onChange={(event) => patch({ requires: event.target.value })}>
-              <option value="">No requirement</option>
-              {runtimes.map((runtime) => (
-                <option key={runtime.type} value={runtime.type}>
-                  {RUNTIME_LABELS[runtime.type as keyof typeof RUNTIME_LABELS] ?? runtime.type}
-                  {runtime.connected ? '' : ' — offline'}
+            <Select
+              value={draft.operation}
+              onChange={(event) => patch({ operation: event.target.value as SkillDraft['operation'] })}
+            >
+              <option value="">Choose an operation…</option>
+              {STUDIO_OPERATION_ORDER.map((operation) => (
+                <option key={operation} value={operation}>
+                  {STUDIO_OPERATIONS[operation].label}
+                  {STUDIO_OPERATIONS[operation].writes ? ' — writes' : ''}
                 </option>
               ))}
             </Select>
           </Field>
+        )}
+
+        <div className={draft.executionType === 'studio' ? '' : 'grid gap-3 sm:grid-cols-2'}>
+          {/* A studio skill's requirement comes from its operation, so a runtime declaration on one
+              would be a field nothing reads. */}
+          {draft.executionType !== 'studio' && (
+            <Field
+              label="Requires runtime"
+              hint="Declared, so “unavailable” is a fact about a service rather than a guess from the name."
+            >
+              <Select value={draft.requires} onChange={(event) => patch({ requires: event.target.value })}>
+                <option value="">No requirement</option>
+                {runtimes.map((runtime) => (
+                  <option key={runtime.type} value={runtime.type}>
+                    {RUNTIME_LABELS[runtime.type as keyof typeof RUNTIME_LABELS] ?? runtime.type}
+                    {runtime.connected ? '' : ' — offline'}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Cost note" hint="Declared, not measured — this build records no per-run cost.">
             <Input value={draft.cost} onChange={(event) => patch({ cost: event.target.value })} placeholder="Free" />
           </Field>

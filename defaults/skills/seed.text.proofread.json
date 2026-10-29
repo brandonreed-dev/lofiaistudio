@@ -1,0 +1,20 @@
+{
+  "name": "text.proofread",
+  "category": "Text & language",
+  "description": "Fix grammar, spelling and punctuation, then list what changed. Put the text in the prompt. Use when the user wants a corrected copy rather than a rewrite.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The text to correct" },
+      "temperature": { "type": "number", "description": "Low keeps the corrections literal" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Correct the spelling, grammar and punctuation of the text below without changing its meaning or voice. Then list each change on its own line, as 'before -> after'.\n\n",
+    "temperature": 0.2
+  }
+}

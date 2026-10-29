@@ -121,6 +121,21 @@ describe('the first run, end to end', () => {
     expect(status).toMatchObject({ enabled: false, hasUsers: false, registrationOpen: true });
   });
 
+  it('has already applied the shipped defaults to the fresh store', async () => {
+    // The bundle is read during boot, in the same pass that seeds the store, so a brand-new install
+    // has its default skills before anybody opens a panel. Its `seed.` ids are what make the import
+    // safe to repeat: they cannot collide with a row a person makes.
+    const skills = await dataOf<Array<{ id: string }>>('/api/skills');
+    expect(skills.some((skill) => skill.id === 'seed.text.summarize')).toBe(true);
+
+    const workflows = await dataOf<Array<{ id: string }>>('/api/workflows');
+    expect(workflows.some((workflow) => workflow.id === 'seed.workflow.runtime-health')).toBe(true);
+
+    // …and it says so once in the activity log, so the change is explainable after the fact.
+    const activity = await dataOf<Array<{ type: string }>>('/api/activity?limit=50');
+    expect(activity.some((row) => row.type === 'seed.bundle.applied')).toBe(true);
+  });
+
   it('closes a socket that does not present the launcher token', async () => {
     expect(await closeCodeOn(wsBase)).toBe(1008);
   });

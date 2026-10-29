@@ -1,0 +1,9 @@
+{
+  "name": "studio.storage_report",
+  "category": "Studio",
+  "description": "Report the files and bytes held by each storage source (Studio outputs, ComfyUI, Unsloth). Takes no arguments. Use when asked what is taking up disk, or how much this Studio has produced.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "studio.storage_report",
+  "configSchema": { "type": "object", "properties": {} }
+}

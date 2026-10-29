@@ -4,6 +4,7 @@ import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
 import { registerApiRoutes } from './api/registerApiRoutes.js';
 import { createWorkflowServices } from './api/workflowRunner.js';
+import { installStudioSkillExecutor } from '../services/skills/studioSkillExecutor.js';
 import { createJobEventDispatcher } from '../services/jobs/jobEventDispatcher.js';
 import { emitJobEvent, installJobEvents } from '../services/jobs/jobEvents.js';
 import { createStorageRouter } from './api/storage.js';
@@ -73,6 +74,16 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
    * what lets the workflow runner emit from inside a run the dispatcher itself started.
    */
   installJobEvents(createJobEventDispatcher({ adapterRegistry, runWorkflow: workflowServices.runWorkflow }));
+
+  /**
+   * Install the Studio skill executor.
+   *
+   * Same seam as `installJobEvents`, for the same reason: it needs the live adapter registry and
+   * the one workflow runner, and both are built here. Late-bound means the agent tool path and a
+   * workflow's `skill` node can call it without either threading those two dependencies down
+   * through the websocket and the runner.
+   */
+  installStudioSkillExecutor({ adapterRegistry, runWorkflow: workflowServices.runWorkflow });
 
   registerApiRoutes({
     router,

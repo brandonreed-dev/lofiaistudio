@@ -2,6 +2,9 @@
 // Skill Types
 // ============================================
 
+import type { SkillExecutionType } from '../skillExecution.js';
+import type { StudioOperation } from '../studioOperations.js';
+
 /**
  * How a skill got here.
  *
@@ -30,7 +33,15 @@ export interface Skill {
    */
   cost: string;
   enabled: boolean;
-  executionType?: 'internal' | 'http' | 'workflow';
+  executionType?: SkillExecutionType;
+  /**
+   * The Studio operation a `studio` skill performs (`studioOperations.ts`).
+   *
+   * Only read when `executionType === 'studio'`. What the operation *needs* — a model, a
+   * connected mailbox, a vector collection — is declared on the operation rather than here, so
+   * a skill row cannot claim one requirement while the executor assumes another.
+   */
+  operation?: StudioOperation;
   endpoint?: string;
   method?: 'GET' | 'POST';
   workflowId?: string;

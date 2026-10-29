@@ -30,6 +30,10 @@ npm-debug.log*
 # Local config (user-specific)
 .lofiaistudio/
 
+# Bundled default weights are local content, not history (see defaults/README.md).
+defaults/models/*
+!defaults/models/.gitkeep
+
 # Cache
 .cache/
 *.tsbuildinfo

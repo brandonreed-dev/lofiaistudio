@@ -1,4 +1,5 @@
 import type { Skill, SkillRunStatus, SkillRunTrigger } from '@lofiaistudio/shared';
+import { SKILL_EXECUTION_TYPES } from '@lofiaistudio/shared';
 import type { SkillKpi, SkillSort, SkillStatusFilter, SkillTemplateId } from './types';
 
 /**
@@ -59,7 +60,9 @@ export interface SkillExecutionMeta {
  *
  * The `internal` hint is the important one: there is no executor for an internal skill in
  * either the workflow runner or the agent tool loop, so the panel says so rather than
- * implying it runs.
+ * implying it runs. `studio` is the kind that *does* run inside this app — it names an
+ * operation from `STUDIO_OPERATIONS`, and the operation is what decides whether a model or a
+ * connection is needed.
  */
 export const SKILL_EXECUTION_META: Record<SkillExecutionType, SkillExecutionMeta> = {
   http: {
@@ -72,6 +75,11 @@ export const SKILL_EXECUTION_META: Record<SkillExecutionType, SkillExecutionMeta
     colour: 'var(--amber)',
     hint: 'Triggers a workflow and records that it fired. The nested run keeps its own duration.',
   },
+  studio: {
+    label: 'Studio',
+    colour: 'var(--accent)',
+    hint: 'Runs one operation inside this Studio — a completion, a board card, a vector search.',
+  },
   internal: {
     label: 'Internal',
     colour: 'var(--text-2)',
@@ -79,8 +87,13 @@ export const SKILL_EXECUTION_META: Record<SkillExecutionType, SkillExecutionMeta
   },
 };
 
-/** The execution types, in the order the editor offers them. */
-export const SKILL_EXECUTION_ORDER: ReadonlyArray<SkillExecutionType> = ['internal', 'http', 'workflow'];
+/**
+ * The execution types, in the order the editor offers them.
+ *
+ * The shared list, not a second copy: the server's validator refuses exactly what this offers,
+ * so a kind cannot be selectable in the panel and rejected by the API.
+ */
+export const SKILL_EXECUTION_ORDER: ReadonlyArray<SkillExecutionType> = SKILL_EXECUTION_TYPES;
 
 /** The sort options. Every one is a real field or a recorded measurement. */
 export const SKILL_SORT_OPTIONS: ReadonlyArray<{ value: SkillSort; label: string }> = [

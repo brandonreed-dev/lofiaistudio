@@ -1,5 +1,5 @@
 import express from 'express';
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -391,6 +391,28 @@ describe('downloaded model files', () => {
     const res = await apiRequest(app([])).delete('/api/models/local/text/absent.gguf').expect(404);
 
     expect(res.body.error).toBe('File not found');
+  });
+
+  it('refuses to delete a model that ships with the Studio', async () => {
+    // The delete only reaches the user's models root, so without this the answer would be
+    // "File not found" for a model the panel had just listed.
+    const bundle = mkdtempSync(join(tmpdir(), 'lofiai-models-bundle-'));
+    writeFileSync(join(bundle, 'bundle.json'), JSON.stringify({ name: 'test', version: 1 }));
+    mkdirSync(join(bundle, 'models', 'text'), { recursive: true });
+    writeFileSync(join(bundle, 'models', 'text', 'bundled.gguf'), 'GGUF');
+    const previous = process.env.LOFIAISTUDIO_BUNDLE_DIR;
+    process.env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+
+    try {
+      const res = await apiRequest(app([])).delete('/api/models/local/text/bundled.gguf').expect(409);
+
+      expect(res.body.error).toContain('ships with the Studio');
+      expect(managerMocks.deleteLocalModel).not.toHaveBeenCalled();
+    } finally {
+      if (previous === undefined) delete process.env.LOFIAISTUDIO_BUNDLE_DIR;
+      else process.env.LOFIAISTUDIO_BUNDLE_DIR = previous;
+      rmSync(bundle, { recursive: true, force: true });
+    }
   });
 
   it('400s rather than 500s when the manager rejects the file name', async () => {

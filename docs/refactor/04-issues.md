@@ -28,6 +28,9 @@ State: **closed** · **open** · **deferred** (with the reason).
 | I-12 | **Auth has no API tokens and no password reset.** SMTP already exists in Inbox, so reset is cheap; tokens are what scripts/CLI need. | `docs/context/auth.md` | F5 | **open** |
 | I-13 | **No Google calendar sync** and no recurrence expansion; Microsoft device flow exists. | `docs/context/calendar.md`, `emailProviders.ts:52` | F6 | **open** |
 | I-14 | **Embeddings require an external runtime** — Ollama or an OpenAI-compatible server. No `transformers.js` / `llama.cpp` path. | `docs/context/vectors.md` | F7 | **open** |
+| I-30 | **9 of the 21 workflow node types are drawn and executed by nothing** — `model.audio.stt`, the `logic.*` family, `utility.http`, `utility.subworkflow`, `utility.comment`, `output.email`, `agent.ref`. They are still offered in the palette, and a node of one of those types produces no output key at all. | `routes/api/workflowRunner.ts` branches vs `panels/workflows/nodeCatalog.ts` | — | **open, documented** — `docs/context/workflows.md` carries the matrix so the gap is stated rather than implied; closing it is one node per change |
+| I-31 | **A `skill` node's `input` values, `output.note`'s text and `output.file`'s filename are sent untemplated.** The model nodes and `output.toast` now render `{{nodeId.field}}`, so the asymmetry is visible in the inspector. | `workflowRunner.ts`, the `promptText` helper vs the `skill` branch | — | **open** — same rule, different node; left out of the templating change so it stayed one reviewable rule |
+| I-32 | **The Models panel offers Delete for a file that ships with the Studio.** The server refuses with **409** and the reason, but the panel does not know which root a row came from, so the button cannot be hidden or disabled before the click. | `routes/api/models.ts` (the 409) vs `panels/models` | — | **open, pinned** — `models.test.ts` asserts the refusal; the fix is a `bundled` flag on `Model` |
 
 ## Code quality
 
@@ -52,6 +55,7 @@ State: **closed** · **open** · **deferred** (with the reason).
 | I-24 | **11 query modules have no direct test**; the cache key and invalidation prefix are undocumented by any assertion. | Phase 6 | **open** |
 | I-25 | **No E2E test at all**, and the per-launch-token + Host/Origin path — the security-critical one — has no end-to-end cover. | Phase 0/7 | **closed** — `src/e2e/smoke.e2e.test.ts` (opt-in `npm run test:e2e`) boots the real app on a real port and asserts the transport gate on `/api` **and** `/ws`, the register-owner step, the session gate that turns on with it, and one chat message |
 | I-29 | **A missing model is reported as a server fault.** `runStudioResponse` throws a plain `Error` for an unknown model, and `fail()` defaults to **500**, so a client mistake (a model id nothing serves) reads as a server fault in the log and in the client. Found by the Phase 7 smoke, which asserts the message rather than the status. | `src/routes/api/context.ts`, `src/responses.ts` | Phase 7 | **open, pinned** — the smoke asserts the refusal names the model; mapping it to 404/400 changes the API contract, so it needs its own change |
+| I-33 | **The server's global branch floor (84 %) is red at 83.34 %**, and was before this pass (83.41 %) — ~65 unrelated branch hits across a 9 830-branch tree, nothing to do with the default-skills work. | — | **open** — left recorded rather than fixed by lowering the floor; every per-file pin passes |
 
 ## Deliberately out of scope for v0.2.0
 

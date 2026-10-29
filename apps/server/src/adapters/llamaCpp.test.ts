@@ -56,4 +56,43 @@ describe('LlamaCppAdapter', () => {
     expect(status.type).toBe('llama-cpp');
     expect(status.models).toHaveLength(1);
   });
+
+  describe('with a bundled root', () => {
+    /** A second root holding the same GGUF header under a different name. */
+    function bundledRoot(): string {
+      const bundled = mkdtempSync(join(tmpdir(), 'llamacpp-bundled-test-'));
+      const header = Buffer.alloc(16);
+      header.write('GGUF', 0, 'ascii');
+      header.writeUInt32LE(3, 4);
+      writeFileSync(join(bundled, 'Bundled-Default-Q4_K_M.gguf'), header);
+      return bundled;
+    }
+
+    it('lists a model that lives only in the bundle', async () => {
+      const adapter = new LlamaCppAdapter(dir, [bundledRoot()]);
+
+      const ids = (await adapter.getModels()).map((model) => model.id);
+
+      expect(ids).toContain('Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
+      expect(ids).toContain('Bundled-Default-Q4_K_M.gguf');
+    });
+
+    it('lets the downloaded copy win when both roots hold the same file name', async () => {
+      // The primary root is scanned first, and a name is listed once: a copy somebody downloaded
+      // must shadow the shipped one, or a stale default would override their choice for ever.
+      const bundled = bundledRoot();
+      const header = Buffer.alloc(8);
+      header.write('GGUF', 0, 'ascii');
+      writeFileSync(join(bundled, 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'), header);
+      const adapter = new LlamaCppAdapter(dir, [bundled]);
+
+      const models = await adapter.getModels();
+      const ids = models.map((model) => model.id);
+
+      expect(ids.filter((id) => id === 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf')).toHaveLength(1);
+      // …and the one listed is the primary copy, which is the larger of the two headers.
+      const match = models.find((model) => model.id === 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
+      expect(match?.metadata?.fileSize).toBe(32);
+    });
+  });
 });

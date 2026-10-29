@@ -1,0 +1,20 @@
+{
+  "name": "text.extract",
+  "category": "Text & language",
+  "description": "Pull structured fields out of unstructured text — dates, amounts, names, addresses, order numbers. Describe the fields wanted and answer as JSON.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The text, and the fields to pull out of it" },
+      "temperature": { "type": "number", "description": "Low (0-0.3) keeps the answer literal" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Extract the fields below from the text, as a single JSON object with no commentary. Use null for a field the text does not state.\n\n",
+    "temperature": 0.1
+  }
+}

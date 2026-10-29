@@ -1,0 +1,17 @@
+{
+  "name": "voice.speak",
+  "category": "Audio & voice",
+  "description": "Speak text aloud with the local text-to-speech model and return the audio. Use for narration, a spoken summary, or reading an answer back to the user.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "voice.speak",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "text": { "type": "string", "description": "What to say" },
+      "speed": { "type": "number", "description": "1 is normal speed" }
+    },
+    "required": ["text"]
+  },
+  "runInputDefaults": { "speed": 1 }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "audio.transcribe",
+  "category": "Audio & voice",
+  "description": "Turn an audio file into text with the local speech-to-text model. Give the audio as a data URL or a path the server can read; the answer includes the duration. Use for voice memos and meeting recordings.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "audio.transcribe",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "audioData": { "type": "string", "description": "A data: URL, or a path to an audio file" },
+      "language": { "type": "string", "description": "An ISO language code, or leave out to detect" }
+    },
+    "required": ["audioData"]
+  }
+}

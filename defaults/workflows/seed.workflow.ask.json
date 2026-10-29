@@ -1,0 +1,36 @@
+{
+  "name": "Ask the local model",
+  "description": "Run this with a prompt and the local text model answers it. The prompt comes from the run input, and the whole answer is shown in the run's toast.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "Manual trigger",
+      "x": 80,
+      "y": 140,
+      "config": {}
+    },
+    {
+      "id": "answer",
+      "type": "model.text",
+      "label": "Local model",
+      "x": 380,
+      "y": 140,
+      "config": { "temperature": 0.3 }
+    },
+    {
+      "id": "show",
+      "type": "output.toast",
+      "label": "Show the answer",
+      "x": 680,
+      "y": 140,
+      "config": { "message": "{{answer.text}}" }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "answer" },
+    { "id": "e2", "from": "answer", "to": "show" }
+  ]
+}

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { cleanupIsolatedStore } from '../test-utils/cleanupStore.js';
 const configDir = mkdtempSync(join(tmpdir(), 'lofiai-models-dir-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 
-const { MODELS_DIR_ENV, modelsDirFor, modelsRoot } = await import('./modelsDir.js');
+const { MODELS_DIR_ENV, modelsDirFor, modelsRoot, modelsRootsFor } = await import('./modelsDir.js');
 const { defaultModelsRoot } = await import('./paths.js');
 const { dbOperations } = await import('../db/index.js');
 
@@ -88,5 +88,41 @@ describe('services/modelsDir', () => {
 
     setConfiguredRoot(second);
     expect(modelsRoot()).toBe(second);
+  });
+
+  describe('modelsRootsFor', () => {
+    const originalBundle = process.env.LOFIAISTUDIO_BUNDLE_DIR;
+
+    afterEach(() => {
+      if (originalBundle === undefined) delete process.env.LOFIAISTUDIO_BUNDLE_DIR;
+      else process.env.LOFIAISTUDIO_BUNDLE_DIR = originalBundle;
+      delete process.env[ENV_KEY];
+      dbOperations.setSetting('app', {});
+    });
+
+    it('is just the primary root when there is no bundle', () => {
+      process.env.LOFIAISTUDIO_BUNDLE_DIR = '';
+
+      expect(modelsRootsFor('text')).toEqual([join(configDir, 'models', 'text')]);
+    });
+
+    it('adds the bundled root second, so a downloaded copy still wins', () => {
+      const bundle = mkdtempSync(join(tmpdir(), 'lofiai-models-bundle-'));
+      writeFileSync(join(bundle, 'bundle.json'), JSON.stringify({ name: 'test', version: 1 }));
+      process.env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+
+      expect(modelsRootsFor('text')).toEqual([join(configDir, 'models', 'text'), join(bundle, 'models', 'text')]);
+      expect(modelsRootsFor('audio')).toEqual([join(configDir, 'models', 'audio'), join(bundle, 'models', 'audio')]);
+    });
+
+    it('does not scan the same directory twice when both roots agree', () => {
+      // An operator can point the models root and the bundle at one tree; one scan is enough.
+      const bundle = mkdtempSync(join(tmpdir(), 'lofiai-models-same-'));
+      writeFileSync(join(bundle, 'bundle.json'), JSON.stringify({ name: 'test', version: 1 }));
+      process.env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+      process.env[ENV_KEY] = join(bundle, 'models');
+
+      expect(modelsRootsFor('text')).toEqual([join(bundle, 'models', 'text')]);
+    });
   });
 });

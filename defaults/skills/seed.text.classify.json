@@ -1,0 +1,20 @@
+{
+  "name": "text.classify",
+  "category": "Text & language",
+  "description": "Label a piece of text with one of the categories you name. Give the categories and the text in the prompt; the answer is one category. Use for triage, routing and sorting.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The categories to choose from, then the text" },
+      "temperature": { "type": "number", "description": "0 gives the same answer every time" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": "Choose exactly one of the categories named below for the text that follows. Answer with the category only, on one line.\n\n",
+    "temperature": 0
+  }
+}

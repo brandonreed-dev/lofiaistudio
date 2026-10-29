@@ -1,0 +1,15 @@
+{
+  "name": "calendar.list",
+  "category": "Calendar",
+  "description": "Read the stored calendar events in date order. Use to answer 'what is on this week', find a gap, or check for a clash before suggesting a time.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "calendar.list",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "limit": { "type": "number", "description": "How many events to return (default 50)" }
+    }
+  },
+  "runInputDefaults": { "limit": 50 }
+}

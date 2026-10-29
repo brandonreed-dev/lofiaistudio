@@ -134,6 +134,25 @@ Three details that are not obvious:
   get a resample instead, where pitch does not. The rail's caption states which
   applies. Kokoro renders at **24 kHz** (its config carries no `sampling_rate`).
 
+## Bundled weights (`defaults/models/`)
+
+A model the repository ships lives in `defaults/models/<modality>/` and is read as a **second,
+read-only root** — `modelsRootsFor(modality)` in `services/modelsDir.ts` returns the user's
+directory first and the bundle's second, and `app.ts` hands both to the built-in engines.
+
+| Rule | Why |
+| --- | --- |
+| The user's root is scanned first, and a name is listed once | a copy somebody downloaded must shadow the shipped one, or a stale default would override their choice for ever |
+| Downloads only ever write to the user's root | the bundle is repository content; a download landing there would show up as a diff |
+| `DELETE /api/models/local/:modality/:fileName` answers **409** for a bundled file | it is a real file, just not ours to remove — "File not found" would be a lie told by the panel's own list |
+| `defaults/models/*` is gitignored | weights are gigabytes; ship them with Git LFS or as a release artifact |
+
+The transformers adapter derives the bundled embeddings root the same way it derives the primary one
+(`<root>/../embeddings`), so `models/audio` and `models/embeddings` stay siblings in both trees.
+
+**Not a copy and not a link:** copying multi-gigabyte weights on every boot doubles the disk cost, and
+symlinking them needs privileges on Windows.
+
 ## The installed tab
 
 - **Stat row** — installed, loaded in memory, on disk (Σ reported sizes), and memory

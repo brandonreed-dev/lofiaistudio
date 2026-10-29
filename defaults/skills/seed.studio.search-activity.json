@@ -1,0 +1,19 @@
+{
+  "name": "studio.search_activity",
+  "category": "Studio",
+  "description": "Search this Studio's own activity log — what ran, what failed, and when. Give a phrase such as a model name, a workflow name or 'failed'. Use to answer 'what failed yesterday?'.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "studio.search_activity",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "A phrase matched against the title, message, type and entity of each row"
+      },
+      "limit": { "type": "number", "description": "How many rows to return, newest first (default 25)" }
+    }
+  },
+  "runInputDefaults": { "query": "failed", "limit": 25 }
+}

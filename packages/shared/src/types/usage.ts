@@ -28,7 +28,7 @@ export type UsageStatus = 'completed' | 'failed';
  * coverage: streamed Chat, workflow nodes and Inbox AI are different call paths,
  * and a runtime may report tokens on one and not another.
  */
-export type UsageSource = 'api' | 'workflow' | 'chat' | 'channel' | 'inbox';
+export type UsageSource = 'api' | 'workflow' | 'chat' | 'channel' | 'inbox' | 'skill';
 
 /**
  * One generation request, recorded for the Dashboard's analytics.

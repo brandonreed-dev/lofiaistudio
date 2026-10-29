@@ -2,6 +2,10 @@
 import type { CloudProvider, Model3DFormat, RuntimeType } from './types/index.js';
 
 export * from './types/index.js';
+export * from './skillExecution.js';
+export * from './studioOperations.js';
+export * from './workflowNodes.js';
+export * from './template.js';
 export * from './runtimeServices.js';
 export * from './dashboardRange.js';
 export * from './cron.js';

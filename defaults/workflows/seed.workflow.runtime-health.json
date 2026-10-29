@@ -1,0 +1,38 @@
+{
+  "name": "Runtime health check",
+  "description": "Ask the Studio which runtimes are answering and record the answer in the run's output.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "Manual trigger",
+      "x": 80,
+      "y": 140,
+      "config": {}
+    },
+    {
+      "id": "status",
+      "type": "skill",
+      "label": "Runtime status",
+      "x": 380,
+      "y": 140,
+      "config": { "skillId": "seed.studio.runtime-status" }
+    },
+    {
+      "id": "note",
+      "type": "output.note",
+      "label": "Readiness note",
+      "x": 680,
+      "y": 140,
+      "config": {
+        "note": "Runtime status recorded. Open the Output tab for each runtime's state, endpoint and model count."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "status" },
+    { "id": "e2", "from": "status", "to": "note" }
+  ]
+}

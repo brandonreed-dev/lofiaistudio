@@ -363,6 +363,77 @@ describe('workflowRunner', () => {
     });
   });
 
+  describe('prompt templating', () => {
+    // The reason `resolveTemplate` exists in the runner: before this, `node.config.prompt` was sent
+    // verbatim, so a workflow could not use one node's answer in the next node's prompt.
+    it("feeds one model node's answer into the next node's prompt", async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (_model: string, prompt: string) => `cloud: ${prompt}`,
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow(
+        'wf-chain',
+        [
+          {
+            id: 't1',
+            type: 'model.text',
+            label: 'summarise',
+            config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'hello' },
+          },
+          {
+            id: 't2',
+            type: 'model.text',
+            label: 'translate',
+            config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'Translate: {{t1.text}}' },
+          },
+        ],
+        [{ id: 'e1', from: 't1', to: 't2' }],
+      );
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).t2).toEqual({ text: 'cloud: Translate: cloud: hello', provider: 'openai' });
+    });
+
+    it('leaves an unresolvable placeholder visible rather than sending an empty string', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (_model: string, prompt: string) => `cloud: ${prompt}`,
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-template-miss', [
+        {
+          id: 't1',
+          type: 'model.text',
+          label: 'llm',
+          config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'Hi {{nope.field}}' },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).t1).toEqual({ text: 'cloud: Hi {{nope.field}}', provider: 'openai' });
+    });
+
+    it('renders a placeholder from the run input, not only from upstream nodes', async () => {
+      const cloud = makeCloudRegistry('openai', {
+        complete: async (_model: string, prompt: string) => `cloud: ${prompt}`,
+      });
+      const { services } = makeServices(emptyRegistry(), cloud);
+      const workflow = makeWorkflow('wf-template-input', [
+        {
+          id: 't1',
+          type: 'model.text',
+          label: 'llm',
+          config: { cloudProvider: 'openai', cloudModel: 'gpt-4o', prompt: 'about {{topic}}' },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual', { topic: 'coral reefs' });
+
+      expect(outputOf(run).t1).toMatchObject({ text: 'cloud: about coral reefs' });
+    });
+  });
+
   describe('cloud provider nodes', () => {
     it('completes a model.text node through a configured cloud provider', async () => {
       const cloud = makeCloudRegistry('openai', {
@@ -546,6 +617,54 @@ describe('workflowRunner', () => {
     /** The recorded runs for one skill — what replaced the `runs7d`/`usedBy` counters. */
     const skillRunsOf = (skillId: string) =>
       dbOperations.getCollection<Row>('skillRuns').filter((run) => run.skillId === skillId);
+
+    it('runs a studio skill in-process and records a measured duration', async () => {
+      // The executor is late-bound, so a test installs the seam the API router installs in a
+      // real boot. `studio.runtime_status` needs no model, which is why it is the operation here.
+      const executor = await import('../../services/skills/studioSkillExecutor.js');
+      executor.installStudioSkillExecutor({
+        adapterRegistry: {
+          getStatuses: async () => [{ type: 'ollama', connected: true, endpoint: 'http://x', models: [] }],
+        } as never,
+        runWorkflow: vi.fn() as never,
+      });
+      seedSkill('sk-studio', { executionType: 'studio', operation: 'studio.runtime_status' });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-studio', [
+        { id: 's1', type: 'skill', label: 'skill', config: { skillId: 'sk-studio' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).s1).toMatchObject({ operation: 'studio.runtime_status' });
+      // A studio operation does the work inside the call, so unlike a workflow trigger its run
+      // carries a real duration.
+      expect(skillRunsOf('sk-studio')[0]).toMatchObject({ status: 'completed', trigger: 'workflow' });
+      expect(typeof skillRunsOf('sk-studio')[0]?.durationMs).toBe('number');
+    });
+
+    it('records a failing studio skill on the node and in the run log', async () => {
+      const executor = await import('../../services/skills/studioSkillExecutor.js');
+      executor.installStudioSkillExecutor({
+        adapterRegistry: {} as never,
+        runWorkflow: vi.fn() as never,
+      });
+      seedSkill('sk-studio-fail', { executionType: 'studio', operation: 'studio.run_workflow' });
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-skill-studio-fail', [
+        {
+          id: 's1',
+          type: 'skill',
+          label: 'skill',
+          config: { skillId: 'sk-studio-fail', input: { workflowId: 'gone' } },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      expect(outputOf(run).s1).toEqual({ error: 'No workflow with id gone.' });
+      expect(skillRunsOf('sk-studio-fail')[0]).toMatchObject({ status: 'failed' });
+    });
 
     it('runs an http skill and records the run', async () => {
       seedSkill('sk-http', { executionType: 'http', endpoint: 'https://skills.test/run' });

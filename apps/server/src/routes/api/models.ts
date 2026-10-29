@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import type { Modality, StartDownloadRequest } from '@lofiaistudio/shared';
 import type { Model } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { modelDownloadManager } from '../../services/modelDownloadManager.js';
+import { modelsRootsFor } from '../../services/modelsDir.js';
 import { createApiRouteHelpers } from './context.js';
 
 /**
@@ -162,14 +165,34 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
   // Delete a downloaded model file
   router.delete('/local/:modality/:fileName', (req: Request, res: Response) => {
     try {
-      const deleted = modelDownloadManager.deleteLocalModel(req.params.modality as Modality, req.params.fileName!);
+      const modality = req.params.modality as Modality;
+      const fileName = req.params.fileName!;
+      /**
+       * A model that ships with the Studio is not ours to delete.
+       *
+       * The delete only reaches the user's models root, so without this check a bundled model would
+       * answer "File not found" — true of that root and misleading to a reader looking at a model the
+       * panel just showed them. The file is removed from `defaults/models` instead.
+       */
+      const bundled = modelsRootsFor(modality)
+        .slice(1)
+        .some((root) => existsSync(join(root, fileName)));
+      if (bundled) {
+        return fail(
+          res,
+          `${fileName} ships with the Studio (defaults/models), so it cannot be deleted here. Remove it from the bundle instead.`,
+          409,
+        );
+      }
+
+      const deleted = modelDownloadManager.deleteLocalModel(modality, fileName);
       if (!deleted) {
         return fail(res, 'File not found', 404);
       }
       addActivity({
         type: 'models.download.deleted',
         title: 'Model file deleted',
-        message: `${req.params.fileName} was removed from disk.`,
+        message: `${fileName} was removed from disk.`,
         tone: 'amber',
         status: 'warning',
         entityType: 'downloads',

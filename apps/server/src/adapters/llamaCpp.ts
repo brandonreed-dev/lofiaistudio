@@ -403,6 +403,14 @@ const REASONING_CLOSE = '\n</think>';
 export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, EmbedCapableAdapter {
   readonly type = 'llama-cpp' as const;
   private readonly modelsDir: string;
+  /**
+   * Extra, **read-only** roots scanned after the primary one — the shipped `defaults/models/text`.
+   *
+   * A second root rather than a copy: weights are gigabytes, and linking them in would either
+   * duplicate them or depend on symlink privileges. The primary root always wins on a name
+   * collision, so a model somebody downloaded shadows the bundled one of the same name.
+   */
+  private readonly extraModelsDirs: readonly string[];
   /** Cached node-llama-cpp module (native import is expensive). */
   private _module: LlamaCppModule | null = null;
   /** Cached `Llama` instance — binary resolution is expensive and repeatable. */
@@ -444,14 +452,25 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
    */
   private _queue: Promise<unknown> = Promise.resolve();
 
-  constructor(modelsDir?: string) {
+  constructor(modelsDir?: string, extraModelsDirs: readonly string[] = []) {
     // No external endpoint; the model files live on this machine.
     super('built-in: node-llama-cpp');
     this.modelsDir = modelsDir ?? defaultModelsDir('text');
+    this.extraModelsDirs = extraModelsDirs;
     this._gpuMode = preferredGpuMode();
     if (this._gpuMode === 'cpu') {
       log.info('TEXT_LLAMA_GPU requested CPU-only inference');
     }
+  }
+
+  /** Every root scanned for `.gguf` files, primary first. */
+  private get modelsDirs(): string[] {
+    return [this.modelsDir, ...this.extraModelsDirs];
+  }
+
+  /** The on-disk path of a model id, in whichever root holds it. */
+  private modelPath(file: string): string | undefined {
+    return this.modelsDirs.map((dir) => join(dir, file)).find((path) => existsSync(path));
   }
 
   /** Runs `fn` after every previously queued lifecycle/generation step. */
@@ -591,17 +610,23 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
   }
 
   async getModels(): Promise<Model[]> {
-    if (!existsSync(this.modelsDir)) {
-      this._models = [];
-      return this._models;
+    // Every root, primary first, so a downloaded copy shadows a bundled one of the same name.
+    const files: Array<{ file: string; localPath: string }> = [];
+    const seen = new Set<string>();
+    for (const dir of this.modelsDirs) {
+      if (!existsSync(dir)) continue;
+      for (const file of readdirSync(dir).filter((entry) => entry.toLowerCase().endsWith('.gguf'))) {
+        if (seen.has(file)) continue;
+        seen.add(file);
+        files.push({ file, localPath: join(dir, file) });
+      }
     }
-    const files = readdirSync(this.modelsDir).filter((entry) => entry.toLowerCase().endsWith('.gguf'));
+
     // Only standalone chat models are listed. Projector files (`mmproj`) and
     // `*_assistant` MTP draft heads are attachments that cannot run on their
     // own — loading them always fails, so they must not appear in the model
     // selectors (where the panel would otherwise auto-select the first entry).
-    this._models = files.flatMap((file): TextModel[] => {
-      const localPath = join(this.modelsDir, file);
+    this._models = files.flatMap(({ file, localPath }): TextModel[] => {
       if (!isStandaloneTextModel(file, ggufArchitecture(localPath))) {
         return [];
       }
@@ -641,9 +666,9 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
   private async loadModelLocked(modelId: string): Promise<boolean> {
     await this.unloadModelLocked();
 
-    const target = join(this.modelsDir, modelId);
-    if (!existsSync(target) || !modelId.toLowerCase().endsWith('.gguf')) {
-      throw new Error(`Model file not found: ${modelId} (expected a .gguf in ${this.modelsDir})`);
+    const target = this.modelPath(modelId);
+    if (!target || !modelId.toLowerCase().endsWith('.gguf')) {
+      throw new Error(`Model file not found: ${modelId} (expected a .gguf in ${this.modelsDirs.join(' or ')})`);
     }
 
     this._loadingModelId = modelId;
@@ -881,9 +906,11 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     if (this._embedder?.modelId === modelId) return this._embedder.context;
     await this.disposeEmbedderLocked();
 
-    const target = join(this.modelsDir, modelId);
-    if (!existsSync(target) || !modelId.toLowerCase().endsWith('.gguf')) {
-      throw new Error(`Embedding model file not found: ${modelId} (expected a .gguf in ${this.modelsDir})`);
+    const target = this.modelPath(modelId);
+    if (!target || !modelId.toLowerCase().endsWith('.gguf')) {
+      throw new Error(
+        `Embedding model file not found: ${modelId} (expected a .gguf in ${this.modelsDirs.join(' or ')})`,
+      );
     }
 
     const llamaCpp = await this.module();

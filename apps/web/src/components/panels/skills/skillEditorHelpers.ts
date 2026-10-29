@@ -1,5 +1,18 @@
-import type { Skill } from '@lofiaistudio/shared';
+import type { Skill, StudioOperation } from '@lofiaistudio/shared';
+import { isSkillExecutionType, isStudioOperation } from '@lofiaistudio/shared';
 import type { SkillExecutionType } from './skillCatalog';
+
+/**
+ * The payload the editor sends.
+ *
+ * `operation` is a plain string here rather than `Skill['operation']`: a field this editor does
+ * not apply to the chosen kind is sent as `''` so the merge-patch really clears it, and `''` is
+ * not a member of the operation union. The server reads an empty value as "not set", which is
+ * exactly what the validator and the executor do with it.
+ */
+export interface SkillPayload extends Omit<Partial<Skill>, 'operation'> {
+  operation?: string;
+}
 
 /**
  * The editor's pure rules: the draft, the payload it produces, and the input rows both the
@@ -21,6 +34,8 @@ export interface SkillDraft {
   description: string;
   enabled: boolean;
   executionType: SkillExecutionType;
+  /** The Studio operation a `studio` skill runs; `''` when none is picked. */
+  operation: StudioOperation | '';
   endpoint: string;
   method: 'GET' | 'POST';
   workflowId: string;
@@ -47,6 +62,7 @@ export function skillToDraft(skill: Skill): SkillDraft {
     description: skill.description,
     enabled: skill.enabled,
     executionType: skill.executionType ?? 'internal',
+    operation: skill.operation ?? '',
     endpoint: skill.endpoint ?? '',
     method: skill.method ?? 'GET',
     workflowId: skill.workflowId ?? '',
@@ -65,6 +81,7 @@ export function emptySkillDraft(): SkillDraft {
     description: '',
     enabled: true,
     executionType: 'http',
+    operation: '',
     endpoint: '',
     method: 'GET',
     workflowId: '',
@@ -119,9 +136,13 @@ function safeObjectField(text: string): Record<string, unknown> {
  * Total by design: an unparseable JSON blob becomes `{}` here and is reported by
  * {@link draftProblem}.
  */
-export function draftToPayload(draft: SkillDraft): Partial<Skill> {
+export function draftToPayload(draft: SkillDraft): SkillPayload {
   const endpoint = draft.executionType === 'http' ? draft.endpoint.trim() : '';
   const workflowId = draft.executionType === 'workflow' ? draft.workflowId.trim() : '';
+  // `operation` is cleared the same way the other two are, and it is typed as a plain string in
+  // the payload because `''` is a real value: `Skill.operation` is a `StudioOperation`, so the
+  // "explicitly clear it" value cannot be written in that type without a cast.
+  const operation = draft.executionType === 'studio' ? draft.operation : '';
 
   return {
     name: draft.name.trim(),
@@ -129,6 +150,7 @@ export function draftToPayload(draft: SkillDraft): Partial<Skill> {
     description: draft.description.trim(),
     enabled: draft.enabled,
     executionType: draft.executionType,
+    operation,
     endpoint,
     method: draft.method,
     workflowId,
@@ -137,6 +159,18 @@ export function draftToPayload(draft: SkillDraft): Partial<Skill> {
     configSchema: safeObjectField(draft.configSchema),
     runInputDefaults: safeObjectField(draft.runInputDefaults),
   };
+}
+
+/**
+ * The payload as a request body.
+ *
+ * One cast, in one place, because the gap it spans is real: the server accepts `operation: ''` as
+ * "cleared" (it is a string, and the studio rule only applies to a studio skill), which
+ * `Skill['operation']` cannot express. Everything else in {@link SkillPayload} is exactly
+ * `Partial<Skill>`.
+ */
+export function skillRequestBody(payload: SkillPayload): Partial<Skill> {
+  return payload as Partial<Skill>;
 }
 
 /**
@@ -152,6 +186,9 @@ export function draftProblem(draft: SkillDraft): string | null {
   }
   if (draft.executionType === 'workflow' && !draft.workflowId.trim()) {
     return 'A workflow skill needs a workflow to trigger.';
+  }
+  if (draft.executionType === 'studio' && !draft.operation) {
+    return 'A Studio skill needs an operation — otherwise there is nothing to run.';
   }
   for (const [label, text] of [
     ['Config schema', draft.configSchema],
@@ -206,13 +243,14 @@ export function skillDraftIsEmpty(draft: SkillDraft): boolean {
  * `source: 'user'` rather than the original's: a duplicate was written by a person, and
  * inheriting `'comfyui'` would file the copy under a node class it no longer is.
  */
-export function duplicateSkillPayload(skill: Skill): Partial<Skill> {
+export function duplicateSkillPayload(skill: Skill): SkillPayload {
   return {
     name: `${skill.name}_copy`,
     category: skill.category,
     description: skill.description,
     enabled: skill.enabled,
     executionType: skill.executionType ?? 'internal',
+    operation: skill.operation ?? '',
     endpoint: skill.endpoint ?? '',
     method: skill.method ?? 'GET',
     workflowId: skill.workflowId ?? '',
@@ -251,16 +289,22 @@ export function skillImportPayload(value: unknown): Partial<Skill> | null {
       : {};
   };
   const executionType = text('executionType');
+  /**
+   * The operation, when the file names one this build can run.
+   *
+   * A studio skill that arrived without one would be refused at the write — which is the honest
+   * outcome, because the alternative is importing it as `internal` and silently turning it into a
+   * row that records a skip.
+   */
+  const operation = text('operation');
 
   return {
     name,
     category: text('category') || 'Imported',
     description: text('description'),
     enabled: record.enabled !== false,
-    executionType:
-      executionType === 'http' || executionType === 'workflow' || executionType === 'internal'
-        ? executionType
-        : 'internal',
+    executionType: isSkillExecutionType(executionType) ? executionType : 'internal',
+    ...(isStudioOperation(operation) ? { operation } : {}),
     endpoint: text('endpoint'),
     method: text('method') === 'POST' ? 'POST' : 'GET',
     workflowId: text('workflowId'),

@@ -1,0 +1,18 @@
+{
+  "name": "knowledge.search",
+  "category": "Knowledge",
+  "description": "Search an indexed folder by meaning and get the closest passages with their scores. Needs the vector collection id and a query. Use for questions about documents the user has indexed.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "knowledge.search",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "collectionId": { "type": "string", "description": "The collection id from Storage → Vector indices" },
+      "query": { "type": "string", "description": "What to look for, as a phrase or a question" },
+      "k": { "type": "number", "description": "How many passages to return (default 5)" }
+    },
+    "required": ["collectionId", "query"]
+  },
+  "runInputDefaults": { "k": 5 }
+}

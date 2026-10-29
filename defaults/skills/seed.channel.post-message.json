@@ -1,0 +1,16 @@
+{
+  "name": "channel.post_message",
+  "category": "Channels",
+  "description": "Post a message to a configured chat channel (Telegram, Slack, Discord or Matrix). Needs the channel id and the text. This sends to a real person, so use it only when asked to send or notify.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "channel.post_message",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "channelId": { "type": "string", "description": "The channel id from the Chat panel's Channels tab" },
+      "text": { "type": "string", "description": "The message to send" }
+    },
+    "required": ["channelId", "text"]
+  }
+}

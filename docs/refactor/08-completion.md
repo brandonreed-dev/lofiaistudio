@@ -217,6 +217,48 @@ insists on is that the refusal is *structured* and names the missing model. That
 I-29 (an unknown model is reported as a 500 by `fail()`'s default, so a client mistake reads as a
 server fault), which is now recorded rather than papered over.
 
+## Default skills & workflows — what landed
+
+The sprint that gave a fresh install something to run: a new executable skill kind, a file-based seed
+bundle, and the two things a default needs to be honest about (a read-only second models root, and a
+prompt that can actually be chained).
+
+**One new kind, not a new field.** `Skill.executionType` gains `'studio'`, and `Skill.operation` names
+one of sixteen in-process operations. The requirement flags live on the operation table
+(`packages/shared/src/studioOperations.ts`), not on the skill, so "does this need a runtime?" has one
+answer. `internal` keeps its old meaning — it records a *skip* — which is why the new kind had to be
+additive: existing installs that used `internal` for "documented but not executed" did not change
+behaviour. The executor's handler map is a total `Record` over the operation union, so forgetting a
+handler is a compile error rather than a runtime surprise.
+
+**Reconciled by content hash, not by time.** The bundle cannot use `updatedAt` (the repository does not
+stamp it on an update) and cannot use mtime (a checkout touches every file). It hashes the bundle's own
+bytes and stores that hash per skill in a keyed `settings.seed` record, which gives exactly four
+outcomes and no fifth: unchanged → left alone; bundle file changed → updated; local copy differs from the
+hash the bundle last wrote → `kept-local-edits`, and the bundle stops managing that row; row gone →
+`removed-locally`, and it is never resurrected. That last rule is the one a user would notice: deleting a
+default is a decision, not a gap to be filled on the next boot.
+
+**A validation pass before anything is written.** `seed/bundleLoader.ts` parses the whole bundle and
+returns issues rather than throwing on the first one: a `seed.`-prefixed id must match its filename
+(otherwise two files can claim one id), a workflow's `skill` nodes must reference a skill the bundle
+ships (otherwise a default ships broken), nodes and edges must agree, and the format must be native — a
+ComfyUI graph is an import, not a default. `bundleLoader.test.ts` asserts the *shipped* bundle parses
+with zero issues, so a typo in a default fails the suite instead of appearing as a silent skip.
+
+**Two mistakes the suites caught.** A `describe` added after the models suite's `afterAll` closed the
+database ("database is not open"), and `dirFor` briefly inverted the meaning it was added for — the
+transformers suite failed eighteen tests within a second. Both were in the plumbing, not the feature,
+which is the point of having the plumbing tested.
+
+**Deviations, both deliberate and both recorded.** The four legacy seed rows (`skill-reddit-*`,
+`workflow-daily-shorts`, `workflow-runtime-check`) were **not** moved into `defaults/`: bundle ids must be
+`seed.`-prefixed and match the filename, so moving them would rename them for existing installs *and*
+duplicate them. They stay as the frozen hand-written seed. And `fs.*` operations were left out of the
+operation table on purpose — they need the code-workspace extraction, and a second traversal guard is
+exactly the duplication this pass spent its time removing.
+
+
 ## Verification (this session)
 
 | Check | Result |
@@ -232,6 +274,20 @@ server fault), which is now recorded rather than papered over.
 The full `npm run test:coverage` across all three workspaces is the CI gate; the two workspaces this
 session changed (web, server) were run with coverage and pass.
 
+### Verification of the default-skills sprint
+
+The numbers below were taken after the last change in that sprint (prompt templating in the runner):
+
+| Check | Result |
+| --- | --- |
+| `npm test -w @lofiaistudio/server` | **195 files / 3 093 tests** — all pass (the e2e smoke is excluded from this run) |
+| `npm test -w @lofiaistudio/shared` | **27 files / 307 tests** — all pass |
+| `npm test -w @lofiaistudio/web` | **246 files / 2 856 tests** — all pass |
+| `npm run test:coverage -w @lofiaistudio/shared` | **97.32 / 87.95 / 98.42 / 98.87**, exit 0 against floors **97 / 86 / 98 / 98** |
+| `npm run test:coverage -w @lofiaistudio/server` | **93.26 / 83.37 / 94.24 / 94.70** — statements, functions and lines pass, every per-file pin passes, and the **global branch floor (84 %) is red at 83.37 %**. That floor was already red when the sprint began (83.41 %) and is I-33; it was not lowered to hide it |
+| `npm run test:e2e` | **12 steps pass** — the eleven above plus a fresh boot that imports `seed.text.summarize` and `seed.workflow.runtime-health` and writes a `seed.bundle.applied` activity row |
+| `npm run typecheck` / `lint` / `format:check` | clean |
+
 ## Next up
 
 1. **Commit and tag.** The working tree holds the whole v0.2.0 change set and the gates above ran
@@ -240,5 +296,12 @@ session changed (web, server) were run with coverage and pass.
    install and a build, and the only gates this session could not run.
 3. **I-29** (unknown model reported as a 500) — small, self-contained, changes the API's status
    contract, so it wants its own change.
-4. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
+4. **I-32** — a `bundled` flag on `Model`, so the Models panel can hide or disable Delete instead of
+   surfacing the server's 409 after the click. The server half is done and tested.
+5. **I-30** — the nine workflow node types that are drawn and executed by nothing. `model.audio.stt` is
+   the cheapest of them (the adapter path already works; only the node branch is missing) and it
+   completes the "voice memo → minutes" workflow now that prompts are templated.
+6. **I-31** — templating inside a `skill` node's `input`, and in `output.note` / `output.file`'s
+   filename. Same rule as the model nodes, three more call sites.
+7. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
    (`test-utils` in the coverage denominator).

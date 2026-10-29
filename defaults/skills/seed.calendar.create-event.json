@@ -1,0 +1,19 @@
+{
+  "name": "calendar.create_event",
+  "category": "Calendar",
+  "description": "Add an event to the local calendar. Give a title, a date (YYYY-MM-DD) and start/end minutes from local midnight. This changes things, so use it only when asked to schedule something.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "calendar.create_event",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "description": "The event title" },
+      "date": { "type": "string", "description": "YYYY-MM-DD, a local calendar day" },
+      "startMinutes": { "type": "number", "description": "Minutes from local midnight, e.g. 540 is 09:00" },
+      "endMinutes": { "type": "number", "description": "Minutes from local midnight, after the start" },
+      "notes": { "type": "string", "description": "Anything worth keeping with the event" }
+    },
+    "required": ["name", "date", "startMinutes", "endMinutes"]
+  }
+}

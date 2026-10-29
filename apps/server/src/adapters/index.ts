@@ -155,20 +155,26 @@ export function createAdapterRegistry(config: {
   openaiCompatibleEndpoint?: string;
   /** Directory containing LoFi-managed GGUF models for the built-in engine. */
   llamaCppModelsDir?: string;
+  /** Extra read-only roots for the same engine — the shipped `defaults/models/text`. */
+  llamaCppExtraModelsDirs?: readonly string[];
   /** Directory containing LoFi-managed ONNX audio repos for the built-in engine. */
   transformersModelsDir?: string;
+  /** Extra read-only roots for the same engine — the shipped `defaults/models/audio`. */
+  transformersExtraModelsDirs?: readonly string[];
 }): AdapterRegistry {
   const registry = new AdapterRegistry();
 
   // Register the built-in llama.cpp engine FIRST so it is preferred for text
   // (models downloaded through the Models panel resolve before Ollama).
-  registry.register(new LlamaCppAdapter(config.llamaCppModelsDir));
+  registry.register(new LlamaCppAdapter(config.llamaCppModelsDir, config.llamaCppExtraModelsDirs));
 
   // Register the built-in transformers.js audio engine BEFORE the external
   // Qwen3 wrappers so models downloaded through the Models panel (ONNX repos
   // under `models/audio/`) resolve locally-first; the external Qwen3 service
   // only serves models it hosts itself.
-  registry.register(new TransformersAudioAdapter(config.transformersModelsDir));
+  registry.register(
+    new TransformersAudioAdapter(config.transformersModelsDir, undefined, config.transformersExtraModelsDirs),
+  );
 
   // Register Ollama adapter (Text)
   registry.register(new OllamaAdapter(config.ollamaEndpoint));

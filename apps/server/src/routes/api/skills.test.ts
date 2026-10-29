@@ -210,6 +210,67 @@ describe('POST /api/skills/:id/execute', () => {
     expect(recordedRuns('internal-skip')[0]).toMatchObject({ status: 'skipped' });
   });
 
+  describe('studio skills', () => {
+    /** Installs the late-bound executor the API router installs in a real boot. */
+    async function installExecutor(runWorkflow = vi.fn() as never) {
+      const executor = await import('../../services/skills/studioSkillExecutor.js');
+      executor.installStudioSkillExecutor({
+        adapterRegistry: {
+          getStatuses: async () => [{ type: 'ollama', connected: true, endpoint: 'http://x', models: [] }],
+        } as never,
+        runWorkflow,
+      });
+    }
+
+    it('runs the operation and answers it with the result', async () => {
+      await installExecutor();
+      seedSkill({ id: 'studio-ok', executionType: 'studio', operation: 'studio.runtime_status' });
+
+      const res = await apiRequest(app).post('/api/skills/studio-ok/execute').send({}).expect(200);
+
+      expect(res.body.data).toMatchObject({ kind: 'studio', operation: 'studio.runtime_status' });
+      expect(res.body.data.label).toBe('Runtime status');
+      // The run is recorded with a duration: a studio operation really does the work here.
+      expect(recordedRuns('studio-ok')[0]).toMatchObject({ status: 'completed', trigger: 'panel' });
+      expect(typeof recordedRuns('studio-ok')[0]?.durationMs).toBe('number');
+    });
+
+    it('reports a refused operation as a 400 with its reason', async () => {
+      await installExecutor();
+      seedSkill({ id: 'studio-fail', executionType: 'studio', operation: 'studio.run_workflow' });
+
+      const res = await apiRequest(app)
+        .post('/api/skills/studio-fail/execute')
+        .send({ input: { workflowId: 'gone' } })
+        .expect(400);
+
+      expect(res.body.error).toContain('No workflow with id gone');
+      expect(recordedRuns('studio-fail')[0]).toMatchObject({ status: 'failed' });
+    });
+
+    it('refuses an operation that is not a string', async () => {
+      const res = await apiRequest(app)
+        .post('/api/skills')
+        .send({ name: 'bad-op', executionType: 'studio', operation: 42 })
+        .expect(400);
+
+      expect(res.body.error).toBe('operation must be a string');
+    });
+
+    it('keeps the stored operation when an update does not name one', async () => {
+      // A `PUT` merges, so the validator has to judge the record the patch would produce.
+      const created = await apiRequest(app)
+        .post('/api/skills')
+        .send({ name: 'keeps-op', executionType: 'studio', operation: 'calendar.list' })
+        .expect(201);
+      const id = created.body.data.id as string;
+
+      const res = await apiRequest(app).put(`/api/skills/${id}`).send({ description: 'Updated.' }).expect(200);
+
+      expect(res.body.data).toMatchObject({ operation: 'calendar.list', description: 'Updated.' });
+    });
+  });
+
   it('400s an HTTP skill with no endpoint', async () => {
     seedSkill({ id: 'noendpoint', endpoint: '' });
 
@@ -457,7 +518,38 @@ describe('skill CRUD', () => {
       .send({ name: 'telepathy', executionType: 'telepathy' })
       .expect(400);
 
-    expect(res.body.error).toBe('executionType must be one of: internal, http, workflow');
+    // The list is the shared table's, so it grew a member when `studio` landed — deliberately,
+    // and the message names every kind the write will accept.
+    expect(res.body.error).toBe('executionType must be one of: http, workflow, studio, internal');
+  });
+
+  it('refuses a studio skill with no operation', async () => {
+    // A studio row with nothing to run would fail on every call, so it is refused here rather
+    // than rendered by the panel as "unavailable".
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'no-operation', executionType: 'studio' })
+      .expect(400);
+
+    expect(res.body.error).toContain('a studio skill needs an operation');
+  });
+
+  it('refuses a studio skill naming an operation this build does not have', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'upscaler', executionType: 'studio', operation: 'image.upscale' })
+      .expect(400);
+
+    expect(res.body.error).toContain('a studio skill needs an operation');
+  });
+
+  it('accepts a studio skill with a real operation', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'summarise', executionType: 'studio', operation: 'text.complete' })
+      .expect(201);
+
+    expect(res.body.data).toMatchObject({ executionType: 'studio', operation: 'text.complete' });
   });
 
   it('refuses a non-boolean enabled', async () => {

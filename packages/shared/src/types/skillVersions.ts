@@ -22,7 +22,15 @@ export type SkillSnapshot = Pick<Skill, 'name' | 'category' | 'description' | 'e
   Partial<
     Pick<
       Skill,
-      'executionType' | 'endpoint' | 'method' | 'workflowId' | 'configSchema' | 'runInputDefaults' | 'requires' | 'cost'
+      | 'executionType'
+      | 'operation'
+      | 'endpoint'
+      | 'method'
+      | 'workflowId'
+      | 'configSchema'
+      | 'runInputDefaults'
+      | 'requires'
+      | 'cost'
     >
   >;
 

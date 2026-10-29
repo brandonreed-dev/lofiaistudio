@@ -1,0 +1,4 @@
+# Weights are local content, not history: a 4-bit 7B GGUF is several GB.
+# Ship them with Git LFS or as a release artifact — the loader only reads the directory.
+defaults/models/*
+!defaults/models/.gitkeep

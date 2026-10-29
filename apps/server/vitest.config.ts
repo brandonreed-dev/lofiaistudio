@@ -18,7 +18,10 @@ export default defineConfig({
     // address, and tripping a limiter would make unrelated tests fail. It is an
     // environment flag rather than a hard-coded test check so `rateLimit.test.ts`
     // can clear it and exercise the real limiter.
-    env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1' },
+    // `LOFIAISTUDIO_BUNDLE_DIR: ''` switches the shipped default bundle **off** for the suite.
+    // Without it every test that boots the app would inherit `defaults/`, and an assertion about
+    // how many skills are seeded would drift every time somebody authors a new default file.
+    env: { LOFIAISTUDIO_DISABLE_RATE_LIMIT: '1', LOFIAISTUDIO_BUNDLE_DIR: '' },
     // Regression ratchet at the measured baseline (85.2% statements / 75.1%
     // branches / 86.0% functions / 86.6% lines) — see the note in
     // `apps/web/vite.config.ts` for why these are floors rather than targets.

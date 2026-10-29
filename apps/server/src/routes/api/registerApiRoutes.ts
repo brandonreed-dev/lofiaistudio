@@ -23,6 +23,7 @@ import { createSkillVersionsRouter } from './skillVersions.js';
 import { createTaskSchedulesRouter } from './taskSchedules.js';
 import { createTasksRouter } from './tasks.js';
 import { createCalendarRouter } from './calendar.js';
+import { createSeedRouter } from './seed.js';
 import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
 import { createWebhooksRouter } from './webhooks.js';
@@ -86,6 +87,9 @@ export function registerApiRoutes(
   // The Kanban board's cards. A different domain from the schedules above.
   router.use('/tasks', createTasksRouter());
   router.use('/calendarEvents', createCalendarRouter());
+  // What the shipped default bundle did on the last boot (imported / updated / left alone /
+  // skipped). Written by the boot pass, read here — see seed/importer.ts.
+  router.use('/seed', createSeedRouter());
   router.use('/projects', createProjectsRouter());
   router.use('/integrations', createIntegrationsRouter());
   router.use('/webhooks', createWebhooksRouter({ runWorkflow, emit: emitJobEvent }));

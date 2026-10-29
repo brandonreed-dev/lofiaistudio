@@ -13,19 +13,25 @@ import { recordRuntimeTransition } from './services/runtimes/runtimeEventRecorde
 import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
-import { modelsDirFor } from './services/modelsDir.js';
+import { modelsRootsFor } from './services/modelsDir.js';
 import { transportSecurity } from './services/transportSecurity.js';
 import { httpLogger } from './services/logger.js';
 
 import { emailAIService } from './services/email/index.js';
 import { emailSyncService } from './services/email/index.js';
 import { channelService } from './services/channels/index.js';
+import { importSeedBundle } from './seed/importer.js';
 import { defined } from '@lofiaistudio/shared';
 // ... existing imports
 
 export function createApp() {
   // Initialize database
   initializeDatabase();
+
+  // Apply the shipped defaults: skills and workflows authored as files under `defaults/`. Runs
+  // after the seed so a bundle file can be reconciled against a store that already exists, and
+  // never throws — a skipped file is reported in Activity and at `GET /api/seed/status`.
+  importSeedBundle();
 
   // Resume any model downloads interrupted by a previous shutdown
   modelDownloadManager.resumeInterruptedDownloads();
@@ -75,6 +81,11 @@ export function createApp() {
   // module existed only the environment was consulted, so an endpoint edited in Settings
   // wrote a field no reader consumed.
   const endpoints = resolveRuntimeEndpoints(config.runtimeEndpoints, appSettingsRepository.get()?.runtimes);
+  // Weights are read from the user's models root **first**, then from the shipped bundle
+  // (`defaults/models/...`), so a default that ships with the repo works on a fresh install and a
+  // downloaded copy of the same file still wins.
+  const textRoots = modelsRootsFor('text');
+  const audioRoots = modelsRootsFor('audio');
   const adapterRegistry = createAdapterRegistry({
     ...(endpoints.ollama ? { ollamaEndpoint: endpoints.ollama } : {}),
     ...(endpoints.comfyui ? { comfyuiEndpoint: endpoints.comfyui } : {}),
@@ -85,8 +96,11 @@ export function createApp() {
     // Managed weights live in the configurable models root (default
     // `~/.lofiaistudio/models`); the built-in engines capture it at startup, so
     // a change takes effect on the next server start.
-    llamaCppModelsDir: modelsDirFor('text'),
-    transformersModelsDir: modelsDirFor('audio'),
+    // `textRoots` always has a primary, but the compiler cannot know that: spread only when set.
+    ...(textRoots[0] ? { llamaCppModelsDir: textRoots[0] } : {}),
+    ...(textRoots.length > 1 ? { llamaCppExtraModelsDirs: textRoots.slice(1) } : {}),
+    ...(audioRoots[0] ? { transformersModelsDir: audioRoots[0] } : {}),
+    ...(audioRoots.length > 1 ? { transformersExtraModelsDirs: audioRoots.slice(1) } : {}),
   });
 
   // Wire up AI email service to use the adapter registry

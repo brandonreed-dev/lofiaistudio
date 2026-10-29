@@ -27,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function validateTask(body: Record<string, unknown>, existing?: Task): string | undefined {
+export function validateTask(body: Record<string, unknown>, existing?: Task): string | undefined {
   const status = body.status ?? existing?.status;
   if (status !== undefined && !TASK_STATUSES.includes(status as Task['status'])) {
     return `status must be one of: ${TASK_STATUSES.join(', ')}`;

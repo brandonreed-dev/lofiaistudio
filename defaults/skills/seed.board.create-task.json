@@ -1,0 +1,22 @@
+{
+  "name": "board.create_task",
+  "category": "Board",
+  "description": "Add a card to the task board. Give a short imperative title; add a description, column, priority, labels or due date when you have them. This changes things, so use it only when asked to file work.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "board.create_task",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "name": { "type": "string", "description": "The card title, as an action ('Draft the recap')" },
+      "description": { "type": "string", "description": "What the card is about, and any context worth keeping" },
+      "status": { "type": "string", "description": "backlog | todo | in_progress | review | done (default todo)" },
+      "priority": { "type": "string", "description": "urgent | high | medium | low (default medium)" },
+      "labels": { "type": "array", "items": { "type": "string" }, "description": "Free-form labels" },
+      "assigneeId": { "type": "string", "description": "An agent or user id" },
+      "dueDate": { "type": "string", "description": "YYYY-MM-DD" },
+      "projectId": { "type": "string", "description": "A project id, when the card belongs to one" }
+    },
+    "required": ["name"]
+  }
+}

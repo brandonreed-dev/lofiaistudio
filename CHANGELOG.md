@@ -8,6 +8,41 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Added
 
+- **A `studio` skill kind, and sixteen operations behind it.** A skill could describe an HTTP call or a
+  workflow, or record a skip; it can now name an **in-process operation** — `model.text`, `ai.ask`,
+  `studio.runtime_status`, `board.create_task`, `calendar.create_event`, `knowledge.search`,
+  `audio.transcribe`, `voice.speak` and the rest — which the server executes. `Skill.executionType` gains
+  `'studio'` and `Skill.operation` names the operation; the requirements (does it need a model? a
+  runtime? does it write?) live on the operation table in `packages/shared/src/studioOperations.ts`, not
+  on the skill, so there is one place to look and no way for the two to disagree.
+  `services/skills/studioSkillExecutor.ts` is reached from the panel's Execute, an agent's tool loop and
+  a workflow's `skill` node, and every generation it performs is recorded through
+  `measureUsage({ source: 'skill' })`. Its handler map is a total `Record` over the operation union, so a
+  new operation fails to compile until a handler, a label and a requirement exist.
+- **A `defaults/` bundle that a fresh install starts with.** The repository ships nineteen skills and two
+  workflows as one readable JSON file each (`defaults/skills/<id>.json`, `defaults/workflows/<id>.json`).
+  The first boot imports them; every boot after **reconciles** by content hash, which is why a default
+  you edited stays edited (the bundle reports `kept-local-edits` and stops managing it), a default you
+  deleted stays deleted (`removed-locally`, never resurrected), and an upstream file that changed is
+  updated. `LOFIAISTUDIO_BUNDLE_DIR` points at another bundle; set it empty to load none, which is what
+  the test suite does so its assertions cannot drift with the shipped files. `GET /api/seed` reports the
+  outcome, and each boot that changes something writes a `seed.bundle.applied` activity row.
+  A bundle is validated as a whole before anything is written: a `seed.`-prefixed id must match its
+  filename, a workflow's `skill` nodes must reference skills the bundle ships, and a ComfyUI import is
+  refused as a default.
+- **Bundled model weights, read as a second models root.** `defaults/models/<modality>/` is scanned
+  beside the user's own directory, primary first — so a copy you downloaded shadows a shipped file with
+  the same name — and `DELETE /api/models/local/…` answers **409** with the reason for a bundled file
+  instead of "File not found". Downloads only ever write to the user's root; `defaults/models/*` is
+  gitignored, because multi-gigabyte weights belong in a release artifact rather than a history.
+- **Workflow prompts are templated.** A model node's prompt was sent verbatim, so no workflow could use
+  one node's answer in the next node's prompt. `model.text`, `model.image` (prompt and negative prompt),
+  `model.video` and `model.audio.tts` now render `{{nodeId.field}}` against the outputs of their own
+  upstream nodes, and `{{field}}` against the run's input. The rule moved to
+  `packages/shared/src/template.ts` and `output.toast` uses the same function, so the two cannot
+  disagree — including on the one that matters: an **unresolvable** placeholder is left visible rather
+  than replaced with an empty string, because a prompt that quietly loses a clause means something else.
+  A template is a reference, not an expression: no indexing, no arithmetic, no calls.
 - **Group chat runs on any chat-capable runtime.** A room used to be wired to the Ollama
   adapter, so llama.cpp, Unsloth and cloud providers could not take part even though single
   chats could. Each turn now resolves its own agent's model through the same registry a chat

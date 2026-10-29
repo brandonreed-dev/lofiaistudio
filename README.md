@@ -46,7 +46,8 @@ The project is under active, ongoing development. **v0.1.0** is the current rele
 ### Orchestration
 - **Agents** — personas with their own model, voice models, skills and capability flags; every piece of agent work is recorded as a run, so the roster's figures are measurements rather than counters (see `docs/context/agents.md`)
 - **Workflows** — a visual, node-based editor; import/export compatible with ComfyUI and n8n graphs
-- **Skills** — the smallest unit of capability: an HTTP call, a workflow trigger, or an internal operation (recorded as a skip, because nothing executes it)
+- **Skills** — the smallest unit of capability: an HTTP call, a workflow trigger, a Studio operation that runs in-process, or an internal note (see `docs/context/skills.md`)
+- **Defaults that need no setup** — nineteen skills and two workflows ship in `defaults/`, imported on first boot and reconciled on every boot after, so a fresh install has something to run before any model is downloaded (see `docs/context/seed-bundle.md`)
 - **Tasks** — a Kanban board: columns, priorities, labels, due dates, subtasks and comments, with agents and people as assignees (see `docs/context/tasks-board.md`)
 - **Jobs** — cron scheduling *and* event triggers (a failed run, an offline runtime, a received webhook, a newly produced output), with history and an activity heatmap
 - **Group Chat** — multiple agents in one room on any chat-capable runtime: either they all take turns (round robin) or a Judge orchestrates a jury of specialists
@@ -263,7 +264,7 @@ The Judge speaks every turn (visible in the chat) and reports each delegation in
 5. Review runs and output-node notifications
 
 ### Skills
-1. Create skills in the Skills panel — HTTP calls, workflow triggers, or internal logic
+1. Create skills in the Skills panel — HTTP calls, workflow triggers, or a Studio operation that runs in-process
 2. Organize by category and enable/disable as needed
 3. Assign skills to agents so they can call on them during a conversation or task
 

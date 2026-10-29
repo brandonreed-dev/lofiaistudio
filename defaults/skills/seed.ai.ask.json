@@ -1,0 +1,20 @@
+{
+  "name": "ai.ask",
+  "category": "Orchestration",
+  "description": "Ask the local text model a single question and get one answer. Use for a one-off question when no other skill fits; the model is whichever text runtime is available.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "The question or instruction" },
+      "temperature": { "type": "number", "description": "0.7 by default; lower for factual answers" },
+      "maxTokens": { "type": "number", "description": "Upper bound on the answer length" }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "prompt": ""
+  }
+}

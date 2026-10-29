@@ -1,0 +1,15 @@
+{
+  "name": "studio.run_workflow",
+  "category": "Studio",
+  "description": "Start a saved workflow now and report whether it completed. Give the workflow id; other fields are passed to the run as its input. This changes things, so use it only when asked to run something.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "studio.run_workflow",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "workflowId": { "type": "string", "description": "The id of the workflow to run" }
+    },
+    "required": ["workflowId"]
+  }
+}

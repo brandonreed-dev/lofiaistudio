@@ -7,12 +7,13 @@ what a workflow's `skill` node runs, and what an agent calls as a tool.
 This is the reference for the domain and for the panel; `docs/panel-refactor-pattern.md` has the
 account of the redesign itself.
 
-## The four things a skill can be
+## The five things a skill can be
 
 | `executionType` | What runs | Recorded as |
 | --- | --- | --- |
 | `http` | `executeHttpSkillRequest` — a URL with `{placeholders}` filled from the run inputs, merged with `runInputDefaults` | completed / failed, with a measured duration and the HTTP status |
 | `workflow` | The workflow named by `workflowId`, through the **one** runner | completed / failed, with **no duration** (see below) |
+| `studio` | One operation from `STUDIO_OPERATIONS`, in-process (`services/skills/studioSkillExecutor.ts`) | completed / failed, with a measured duration |
 | `internal` | Nothing. Neither the workflow runner nor the agent tool loop has an executor for one | **skipped** |
 | *(absent)* | Same as `internal` — an old row that never declared a type | **skipped** |
 
@@ -20,6 +21,37 @@ The `internal` row is the honest half of the redesign. The panel this replaced a
 skill call with `{ note: 'Skill executed' }`, toasted *"executed (logging only)"*, and the workflow
 node's own output said the same thing. Nothing executed. The run log now records a **skip**, which is
 neither a success nor a failure, and the editor's execution hint says so.
+
+### `studio` — the kind that runs *this* app
+
+A studio skill names one **operation** (`packages/shared/src/studioOperations.ts`): a completion, an
+image render, a transcription, a board card, a calendar event, a channel post, a vector search, a
+runtime status read, a workflow run. The table is the contract and has three readers — the server's
+validator (a `studio` skill naming an operation outside it is refused at the write), the executor
+registry (a total `Record`, so a new operation cannot be added without a handler), and the panel (the
+picker, and the "what does this need" caption).
+
+Three rules it keeps:
+
+- **What an operation needs lives on the operation, not on the row.** `text.complete` needs a text
+  model whatever the skill is called, so `Skill` carries `operation` and a second per-row copy of the
+  requirement would be the kind of dual field this codebase keeps removing (`Skill.usedBy`,
+  `TaskSchedule.agentId`).
+- **A handler calls the service, never a copy of it.** The two validators it needs are the routes'
+  own (`validateTask`, `validateEvent`), so a body the API refuses is refused here too.
+- **It measures usage.** A generation driven by a skill is still a generation, so the handlers go
+  through `measureUsage` with `source: 'skill'` — that is what stops the Dashboard undercounting
+  skill-driven work. The **run** is recorded by the caller (panel, agent tool, workflow node),
+  because the executor cannot know which surface asked.
+
+`fs.read_file`, `fs.list_dir`, `fs.write_file` and `fs.move` are deliberately **not** in the table
+yet: the workspace path resolution and its traversal guard live inside `routes/api/code.ts`, and a
+second copy of the code that decides whether a path escapes the workspace is exactly the duplication
+this repo keeps removing. They land with that extraction.
+
+A studio operation also records a real duration, unlike a workflow trigger: the work happens inside
+the call, so the number is this skill's own latency rather than a second clock.
+
 
 ## What the panel measures, and what it refuses to
 

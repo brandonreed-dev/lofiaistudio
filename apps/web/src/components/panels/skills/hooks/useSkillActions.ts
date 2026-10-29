@@ -6,7 +6,7 @@ import { createEntity, deleteEntity, refreshCollections, updateEntity } from '@/
 import { api } from '@/lib/api';
 import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore, type DrawerTab } from '@/stores/orchestrationStore';
-import { duplicateSkillPayload, importEntries, skillImportPayload } from '../skillEditorHelpers';
+import { duplicateSkillPayload, importEntries, skillImportPayload, skillRequestBody } from '../skillEditorHelpers';
 
 /** What the execute endpoint answers, whichever execution type ran. */
 interface ExecuteAnswer {
@@ -98,7 +98,7 @@ export function useSkillActions(): SkillActions {
   const duplicate = useCallback(
     async (skill: Skill) => {
       try {
-        await createEntity('skills', duplicateSkillPayload(skill));
+        await createEntity('skills', skillRequestBody(duplicateSkillPayload(skill)));
       } catch (error) {
         pushToast(error instanceof Error ? error.message : 'Could not duplicate the skill');
       }
