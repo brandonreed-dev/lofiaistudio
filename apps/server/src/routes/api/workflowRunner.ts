@@ -9,7 +9,7 @@ import type {
   WorkflowRun,
 } from '@lofiaistudio/shared';
 import { defined, isCloudProvider } from '@lofiaistudio/shared';
-import { evaluateBranch, resolveTemplate, resolveTemplateDeep } from '@lofiaistudio/shared';
+import { evaluateBranch, lookupTemplatePath, resolveTemplate, resolveTemplateDeep } from '@lofiaistudio/shared';
 import { safeFetch } from '../../services/ssrfGuard.js';
 import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
@@ -84,15 +84,34 @@ function resolveIterable(raw: unknown, context: Record<string, unknown>): { item
     return { items: raw.map((entry) => resolveTemplateDeep(entry, context)) };
   }
   if (typeof raw !== 'string') return { items: [] };
-  const rendered = resolveTemplate(raw, context).trim();
-  if (!rendered) return { items: [] };
+  /**
+   * A config that is **nothing but** one placeholder yields the value itself, not its string form.
+   *
+   * `iterable: '{{items}}'` is the natural way to say "the list the caller passed", and going through
+   * `resolveTemplate` would stringify an array — `String(['a','b'])` is `"a,b"` — which then splits into
+   * one item. Found by running the shipped `batch-summarise` workflow against a real array.
+   */
+  const whole = /^\{\{([^}]+)\}\}$/.exec(raw.trim());
+  if (whole) {
+    const value = lookupTemplatePath(context, whole[1] ?? '');
+    if (Array.isArray(value)) return { items: value };
+    if (value != null && typeof value !== 'string') return { items: [value] };
+    if (typeof value === 'string') return splitIterable(value);
+  }
+  return splitIterable(resolveTemplate(raw, context));
+}
+
+/** A rendered list: a JSON array if it parses as one, otherwise one item per non-empty line. */
+function splitIterable(rendered: string): { items: unknown[]; error?: string } {
+  const text = rendered.trim();
+  if (!text) return { items: [] };
   try {
-    const parsed: unknown = JSON.parse(rendered);
+    const parsed: unknown = JSON.parse(text);
     if (Array.isArray(parsed)) return { items: parsed };
     return { items: [], error: 'Iterable renders to JSON that is not an array' };
   } catch {
     return {
-      items: rendered
+      items: text
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean),

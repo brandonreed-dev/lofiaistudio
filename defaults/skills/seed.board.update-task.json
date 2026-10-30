@@ -1,0 +1,22 @@
+{
+  "name": "board.update_task",
+  "category": "Board",
+  "description": "Change one existing board card: its name, column (status), priority, assignee, labels or due date. Needs the task id, which board.create_task returns and the task's own page shows. Use to move a card, reassign it, or bump its priority rather than creating a duplicate.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "board.update_task",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "id": { "type": "string", "description": "The id of the task to change" },
+      "name": { "type": "string", "description": "A new title" },
+      "description": { "type": "string", "description": "Replacement description" },
+      "status": { "type": "string", "description": "The column to move the card to" },
+      "priority": { "type": "string", "description": "low, medium or high" },
+      "assigneeId": { "type": "string", "description": "The person or agent to assign" },
+      "dueDate": { "type": "string", "description": "An ISO date" },
+      "labels": { "type": "array", "items": { "type": "string" }, "description": "Replacement label list" }
+    },
+    "required": ["id"]
+  }
+}

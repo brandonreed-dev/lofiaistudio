@@ -1,0 +1,21 @@
+{
+  "name": "text.diff_explain",
+  "category": "Text & language",
+  "description": "Explain what changed between two versions of a file, patch or config, in plain language. Give it both versions, marked BEFORE and AFTER, or a unified diff. Use to review a diff, to write a changelog line, or to understand what somebody else changed.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The BEFORE and AFTER text, or a unified diff"
+      }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "system": "Explain what changed between the two versions the user provides, for someone who has to review it. Lead with the effect on behaviour, then list the specific edits. If a change looks risky or accidental, say so."
+  }
+}

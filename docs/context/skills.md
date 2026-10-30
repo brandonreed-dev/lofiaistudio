@@ -39,6 +39,11 @@ Three rules it keeps:
   `TaskSchedule.agentId`).
 - **A handler calls the service, never a copy of it.** The two validators it needs are the routes'
   own (`validateTask`, `validateEvent`), so a body the API refuses is refused here too.
+- **`text.complete` takes an instruction separately.** Its input is `prompt` plus an optional `system`,
+  and `system` is **prepended** because no adapter in this build has a real system channel
+  (`TextGenerationParams` has no such field, and every `complete` takes one string). That is what lets a
+  shipped skill carry *how to answer* without it landing in the user's input: every `text.*` default puts
+  its instruction in `system` and leaves `prompt` for the text to act on.
 - **It measures usage.** A generation driven by a skill is still a generation, so the handlers go
   through `measureUsage` with `source: 'skill'` — that is what stops the Dashboard undercounting
   skill-driven work. The **run** is recorded by the caller (panel, agent tool, workflow node),
@@ -173,6 +178,11 @@ textarea.
 
 ## What the panel does not draw
 
+- **No re-import button.** The Skills panel shows a **Defaults from the Studio** card when a bundle is
+  present (`panels/skills/parts/DefaultsCard.tsx`): counts by outcome, the rows the bundle is managing,
+  any file it refused to load, and the directory it read. It is a **read** of `GET /api/seed` — the
+  reconciling pass is a boot step, so a "run it now" button would need a write endpoint and a decision
+  about panels that are already open. With no bundle the card renders nothing at all.
 - **No Marketplace tab.** There is no registry, no catalogue endpoint and no install source in this
   build. The old panel's tab held a hard-coded array of three skills whose "Install" button created
   *duplicates* of the seeded rows (including a duplicate `reddit.subreddit_top`). Import is the honest

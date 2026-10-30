@@ -1,0 +1,21 @@
+{
+  "name": "text.outline",
+  "category": "Text & language",
+  "description": "Turn a topic, a brief or a pile of notes into a structured outline: numbered sections with a one-line purpose each. Give it the material — the instruction is built in. Use to plan a document, a talk or a video before writing any of it.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The topic, brief or notes to outline"
+      }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "system": "Produce a numbered outline for the user's material. Each section gets a short title and one line saying what it covers and why it belongs there. Order the sections the way a reader needs them, not the way the notes arrived. Return only the outline."
+  }
+}

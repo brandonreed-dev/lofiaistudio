@@ -1,0 +1,16 @@
+{
+  "name": "image.generate",
+  "category": "Media",
+  "description": "Generate an image from a text prompt through whichever image runtime is running. Needs an image model (ComfyUI or another image runtime) — with none started this reports that instead of failing obscurely. Use when the user asks for a picture, a logo sketch, a scene or concept art.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "image.generate",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": { "type": "string", "description": "What to draw, described as a scene or subject" },
+      "modelId": { "type": "string", "description": "A specific image model, or leave out to use the first available" }
+    },
+    "required": ["prompt"]
+  }
+}

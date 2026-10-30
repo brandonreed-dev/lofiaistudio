@@ -87,12 +87,23 @@ export function respond<T>(res: Response, data: T, status = 200): Response {
   return res.status(status).json(response);
 }
 
-export function fail(res: Response, error: unknown, status = 500): Response {
+export function fail(res: Response, error: unknown, status?: number): Response {
+  /**
+   * The status, in order of authority: what the caller passed, then what the error carries, then 500.
+   *
+   * The middle case is `StudioRequestError` (see `responses.ts`): a model nothing serves is a **404**
+   * and a runtime that is not running a **503**, and both used to arrive here as an anonymous `Error`
+   * and leave as a 500 — a client mistake reading as a server fault in the log and in the client. The
+   * read is structural rather than `instanceof` so this helper keeps no dependency on the modules that
+   * throw; anything carrying a 4xx/5xx `status` is taken at its word.
+   */
+  const carried = (error as { status?: unknown } | null)?.status;
+  const resolved = status ?? (typeof carried === 'number' && carried >= 400 && carried <= 599 ? carried : 500);
   const response: ApiResponse<null> = {
     success: false,
     error: error instanceof Error ? error.message : String(error),
   };
-  return res.status(status).json(response);
+  return res.status(resolved).json(response);
 }
 
 /**

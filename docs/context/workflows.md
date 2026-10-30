@@ -58,6 +58,12 @@ than one quiet iteration over an object. A loop over an empty list records `iter
 times, which is a different fact from "it did not run" — and the runner caps any loop at **200**
 iterations whatever the node asks for, because each one is a full nested run.
 
+**One placeholder, no stringification.** An `iterable` of exactly `{{items}}` yields the value at that
+path rather than its string form — otherwise `String(['a','b'])` (`"a,b"`) turns two items into one.
+That was a real bug, found by running the shipped `batch-summarise` workflow against an array; the
+lookup now lives in `lookupTemplatePath` (`packages/shared/src/template.ts`) so the same subtlety cannot
+reappear in a second caller.
+
 
 **Skip propagation is what makes branches mean anything.** A node whose every incoming edge is dead
 does **not** run; it records `{ skipped: true, reason: 'No live upstream path' }` and the graph continues.

@@ -13,6 +13,6 @@
     "required": ["prompt"]
   },
   "runInputDefaults": {
-    "prompt": "Rewrite the text below. Change only the tone and length; keep every fact.\n\n"
+    "system": "Rewrite the user's text. Change only the tone and length; keep every fact. Answer with the rewritten text only."
   }
 }

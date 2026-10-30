@@ -86,11 +86,11 @@ describe('POST /api/video/text-to-video', () => {
     expect(res.body.data).toEqual({ videoFile: 'data:video/mp4;base64,AA', duration: 2, frames: 16 });
   });
 
-  it('reports a model nothing serves', async () => {
+  it('reports a model nothing serves as a 404, not a server fault', async () => {
     const res = await apiRequest(app(undefined))
       .post('/api/video/text-to-video')
       .send({ modelId: 'none', prompt: 'a cat surfing' })
-      .expect(500);
+      .expect(404);
 
     expect(String(res.body.error)).toContain('Video model not found: none');
   });

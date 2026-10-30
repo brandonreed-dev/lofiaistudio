@@ -264,6 +264,101 @@ describe('syncAccount', () => {
   });
 });
 
+describe('the platforms whose answers differ', () => {
+  function redditNetwork(children: unknown[]) {
+    const impl: SocialFetch = async (url) => {
+      if (url.includes('access_token')) return json({ access_token: 'r-token', expires_in: 3600 });
+      if (url.includes('/message/inbox')) return json({ data: { children } });
+      return json({}, 404);
+    };
+    return { impl };
+  }
+
+  function redditAccount(overrides: Partial<SocialAccount> = {}): SocialAccount {
+    return {
+      id: 'rdt',
+      platform: 'reddit',
+      name: 'LoFi on Reddit',
+      handle: 'lofi',
+      clientId: 'client-id',
+      enabled: true,
+      status: 'connected',
+      appSecret: cloudKeys.encrypt('client-secret'),
+      refreshToken: cloudKeys.encrypt('refresh-token'),
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('stores a Reddit inbox and records no audience, because karma is not followers', async () => {
+    // Reddit reports karma, so a follower snapshot would be a fabricated number.
+    const account = redditAccount();
+    repo.socialAccountRepository.add(account);
+
+    const result = await service.syncAccount(account, {
+      fetchImpl: redditNetwork([
+        {
+          data: {
+            name: 't4_dm1',
+            body: 'hello there',
+            author: 'someone',
+            created_utc: 1_700_000_000,
+            permalink: '/r/x/1',
+          },
+        },
+        { data: { name: 't1_c1', body: 'nice track' } },
+      ]).impl,
+    });
+
+    expect(result).toMatchObject({ ok: true, newInbound: 2 });
+    expect(result.followersCount).toBeUndefined();
+    expect(
+      repo.socialInboundRepository
+        .list()
+        .map((item) => item.kind)
+        .sort(),
+    ).toEqual(['comment', 'dm']);
+    const dm = repo.socialInboundRepository.list().find((item) => item.platformMessageId === 't4_dm1');
+    expect(dm?.externalUrl).toBe('https://www.reddit.com/r/x/1');
+    expect(repo.socialMetricsRepository.list()).toEqual([]);
+    // The account is marked connected by the pass, and its last sync time is a real clock.
+    const updated = repo.socialAccountRepository.list().find((row) => row.id === 'rdt');
+    expect(updated?.status).toBe('connected');
+    expect(Number.isFinite(Date.parse(String(updated?.lastSyncAt)))).toBe(true);
+  });
+
+  it('records X audience without waiting for inbound, which this build cannot read', async () => {
+    const account: SocialAccount = {
+      id: 'x1',
+      platform: 'x',
+      name: 'LoFi on X',
+      handle: 'lofi',
+      clientId: 'consumer-key',
+      enabled: true,
+      status: 'connected',
+      accessToken: cloudKeys.encrypt('token'),
+      tokenSecret: cloudKeys.encrypt('token-secret'),
+      appSecret: cloudKeys.encrypt('consumer-secret'),
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+    };
+    repo.socialAccountRepository.add(account);
+
+    const impl: SocialFetch = async (url) => {
+      if (url.includes('/2/users/me')) {
+        return json({ data: { id: 'u1', username: 'lofi', public_metrics: { followers_count: 42 } } });
+      }
+      return json({}, 404);
+    };
+
+    const result = await service.syncAccount(account, { fetchImpl: impl });
+
+    expect(result).toMatchObject({ ok: true, newInbound: 0, followersCount: 42 });
+    expect(repo.socialMetricsRepository.list()).toHaveLength(1);
+  });
+});
+
 describe('syncAll', () => {
   it('visits every enabled account and reports one result each', async () => {
     repo.socialAccountRepository.replace([
@@ -276,5 +371,64 @@ describe('syncAll', () => {
 
     expect(results.map((result) => result.accountId)).toEqual(['bsky', 'b2']);
     expect(results.every((result) => result.ok)).toBe(true);
+  });
+});
+
+describe('the optional fields a notification may or may not carry', () => {
+  it('projects a mention, a missing timestamp and the optional fields', async () => {
+    const account = blueskyAccount({ instanceUrl: 'https://pds.example' });
+    repo.socialAccountRepository.add(account);
+
+    const result = await service.syncAccount(account, {
+      fetchImpl: blueskyNetwork({
+        notifications: [
+          {
+            uri: 'at://m1',
+            reason: 'mention',
+            author: { handle: 'kai.bsky.social' },
+            record: { text: 'hi' },
+            url: 'https://bsky.app/profile/x/post/1',
+            replyTo: { uri: 'at://parent' },
+          },
+        ],
+      }).impl,
+    });
+
+    expect(result).toMatchObject({ ok: true, newInbound: 1 });
+    const stored = repo.socialInboundRepository.list()[0];
+    // A mention is a mention; only a reply is a reply.
+    expect(stored?.kind).toBe('mention');
+    // The client builds the public URL from the author and the record, not from a `url` field.
+    expect(stored?.externalUrl).toContain('bsky.app/profile/kai.bsky.social');
+    // No `indexedAt` from the platform: the pass stamps its own time rather than writing nothing.
+    expect(Number.isFinite(Date.parse(String(stored?.receivedAt)))).toBe(true);
+    // The client does not carry a `replyTo` on the inbound side (it is a *publish* field), so the
+    // sync's optional spread stays absent rather than inventing a thread.
+    expect(stored?.replyTo).toBeUndefined();
+  });
+
+  it('records no audience when the platform does not report a count', async () => {
+    const account = blueskyAccount();
+    repo.socialAccountRepository.add(account);
+
+    const impl: SocialFetch = async (url) => {
+      if (url.includes('com.atproto.server.createSession')) return json({ accessJwt: 'jwt', did: 'did:plc:abc' });
+      if (url.includes('getProfile')) return json({ did: 'did:plc:abc', handle: 'lofi.bsky.social' });
+      if (url.includes('listNotifications')) return json({ notifications: [] });
+      return json({}, 404);
+    };
+
+    const result = await service.syncAccount(account, { fetchImpl: impl });
+
+    expect(result).toMatchObject({ ok: true, newInbound: 0 });
+    expect(result.followersCount).toBeUndefined();
+    expect(repo.socialMetricsRepository.list()).toEqual([]);
+  });
+
+  it('defaults its clock instead of demanding one', () => {
+    // `dueAccounts` takes a `now` with a default; omitting it must still mean "as of right now".
+    const never = blueskyAccount({ lastSyncAt: undefined });
+    expect(service.dueAccounts([never])).toEqual([never]);
+    expect(service.SOCIAL_SYNC_INTERVAL_MS).toBe(15 * 60_000);
   });
 });

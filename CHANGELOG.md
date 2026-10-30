@@ -52,6 +52,46 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   skill) used to run its second step anyway, against an unresolved `{{placeholder}}`; it no longer does.
   Branch arms are routed by edge label (`'true'` / `'false'`, with unlabelled meaning the true arm), so
   a graph drawn before this keeps following the path it followed then.
+- **The branch floor is green, and it was earned rather than lowered.** The server's global branch
+  threshold had been red since before this work (83.41 % against a 84 % floor, ~55 uncovered branches on
+  a ~10 200-branch tree). The fix was coverage, not a number: the Reddit client's **tolerant parsing**
+  (every optional field in `json`, `errors`, `data` and an inbox row — each one a `TypeError` waiting to
+  happen) and `socialSyncService`'s **platform differences** (Reddit reports karma so no follower
+  snapshot is written, X has no inbound reader at all, Bluesky's notifications carry optional fields).
+  Measured **93.51 / 84.1 / 94.43 / 94.93** with the gate at exit 0. `scripts/uncovered-branches.cjs`
+  prints the branches a run did not take, per file, which is how the two targets were chosen instead of
+  guessed.
+- **A skill's instruction is a field, not a convention.** `text.complete` accepts `system`, prepended to the
+  prompt because this build's adapters have no separate system channel — so a skill like `text.redact_pii`
+  puts *how to answer* in `system` and leaves `prompt` for the user's text. All nine shipped `text.*`
+  skills use it (the older ones used to embed the instruction in their `prompt` default and expect the
+  user to append theirs), and a skill without one behaves exactly as before.
+- **A client mistake is no longer a server fault.** `fail()` defaulted everything to 500, so an unknown
+  model id read as an outage in the log and in the client. `StudioRequestError` carries a status and
+  `fail()` honours it: unknown model → **404**, runtime not running → **503**, unsupported provider or
+  an unhandled modality → **400 / 501**. Four tests asserted the old 500 — they were the bug's own
+  documentation — and the e2e smoke now asserts the 404 as well as the message.
+- **The defaults have a surface.** `GET /api/seed` had no consumer in the app: what the bundle shipped, what
+  you edited (`kept-local-edits`), what you deleted (`removed-locally`) and any broken default file were
+  visible only in an Activity row that scrolls away. The Skills panel now carries a **Defaults from the
+  Studio** card — counts by outcome, the managed rows on demand, bundle issues in red, and the directory
+  it read — and renders **nothing** when bundling is off, which is the ordinary case for a packaged
+  install. Re-running the import mid-session stays out of scope: the pass is a boot step, and a write
+  endpoint needs a decision about what reconciling does to panels already open.
+- **The bundle covers every operation, and its workflows demonstrate the runner.** Seven more skills —
+  `image.generate`, `board.update_task`, `inbox.recent`, `knowledge.index_folder`, `text.redact_pii`,
+  `text.diff_explain`, `text.outline` — close the gaps between the sixteen operations the server
+  implements and the content it shipped, and a new test asserts the invariant directly: every operation
+  that can stand alone has a default skill, so a new one now fails a test until it has content. Four
+  workflows exercise what the runner learned in this pass: `batch-summarise` (a `logic.loop` over a body
+  workflow), `digest-if-anything` (a `logic.branch` whose false arm is skipped), `voice-memo-to-minutes`
+  (`model.audio.stt` chained into `model.text`), each run in tests from the shipped files rather than a
+  fixture.
+- **A config that is one placeholder no longer stringifies its value.** `iterable: '{{items}}'` went
+  through `resolveTemplate`, and `String(['a', 'b'])` is `"a,b"` — so a two-item batch iterated once.
+  `lookupTemplatePath` exposes the lookup without the string conversion, and the loop uses it. Found by
+  running the shipped `batch-summarise` workflow against a real array, which is the argument for testing
+  content with the runner rather than only validating its shape.
 - **A model the Studio ships is visible, and says so.** `BaseModel.bundled` is set by both built-in engines
   for a model they found past the first models root, `GET /models/local` now lists both roots and marks its
   rows, the Models table shows a "Bundled with Studio" chip, and the details drawer's Delete is **disabled

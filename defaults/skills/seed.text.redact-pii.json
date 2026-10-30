@@ -1,0 +1,22 @@
+{
+  "name": "text.redact_pii",
+  "category": "Text & language",
+  "description": "Remove personally identifying details from a piece of text: names, addresses, phone numbers, email addresses, account and card numbers. Give it just the text — the instruction is built in. Use before sharing a document, a log or a transcript outside the machine.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "text.complete",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The text to redact"
+      }
+    },
+    "required": ["prompt"]
+  },
+  "runInputDefaults": {
+    "temperature": 0,
+    "system": "Replace every personally identifying detail in the user's text with a bracketed placeholder: [NAME], [EMAIL], [PHONE], [ADDRESS], [ACCOUNT], [CARD]. Return only the redacted text, unchanged otherwise — no commentary, no summary, no reformatting."
+  }
+}

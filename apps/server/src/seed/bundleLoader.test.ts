@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, describe, expect, it } from 'vitest';
+import { STUDIO_OPERATION_ORDER } from '@lofiaistudio/shared';
 import { BUNDLE_DIR_ENV } from '../services/bundleDir.js';
 import { readBundle } from './bundleLoader.js';
 
@@ -279,5 +280,21 @@ describe('the bundle this repository ships', () => {
     for (const entity of [...content.skills, ...content.workflows]) {
       expect(entity.id.startsWith('seed.')).toBe(true);
     }
+  });
+
+  it('ships a skill for every studio operation that can stand alone', () => {
+    // The invariant the bundle exists to keep: the server's operation table and the shipped content
+    // describe the same feature set. `text.complete` is the exception because it is the raw prompt
+    // operation — it is reached through the skills built on it (`ai.ask`, `text.summarize`, …), so a
+    // skill of its own would be a skill that only says "send a prompt".
+    delete process.env[BUNDLE_DIR_ENV];
+
+    const content = readBundle(NOW);
+    const covered = new Set(content.skills.map((skill) => skill.operation).filter(Boolean));
+    const missing = STUDIO_OPERATION_ORDER.filter(
+      (operation) => operation !== 'text.complete' && !covered.has(operation),
+    );
+
+    expect(missing).toEqual([]);
   });
 });

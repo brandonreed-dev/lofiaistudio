@@ -210,7 +210,9 @@ describe('the first run, end to end', () => {
     if (body.success) {
       expect(body.data).toBeDefined();
     } else {
-      // A refusal is fine; a crash is not. The message has to name what is missing.
+      // A refusal is fine; a crash is not. The message has to name what is missing, and — since I-29 —
+      // the *status* has to say whose mistake it was: a model nothing serves is a 404, not a 500.
+      expect(response.status).toBe(404);
       expect(body.error).toContain('smoke-model-that-is-not-installed');
     }
 

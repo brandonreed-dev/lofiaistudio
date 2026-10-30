@@ -1,0 +1,48 @@
+{
+  "name": "Voice memo to minutes",
+  "description": "Turn a recording into minutes: transcribe the audio, then write decisions, actions with owners, and open questions. Pass the recording as the `audioData` run input — a data: URL, the same shape the Audio panel sends.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "Recording",
+      "x": 80,
+      "y": 140,
+      "config": {}
+    },
+    {
+      "id": "transcribe",
+      "type": "model.audio.stt",
+      "label": "Transcribe",
+      "x": 340,
+      "y": 140,
+      "config": { "audioData": "{{audioData}}" }
+    },
+    {
+      "id": "minutes",
+      "type": "model.text",
+      "label": "Write minutes",
+      "x": 620,
+      "y": 140,
+      "config": {
+        "prompt": "Turn the transcript below into meeting minutes. Sections: Decisions, Actions (each with an owner if one was named), Open questions. Leave out anything that was only small talk.\n\n{{transcribe.text}}",
+        "temperature": 0.3
+      }
+    },
+    {
+      "id": "note",
+      "type": "output.note",
+      "label": "Minutes",
+      "x": 900,
+      "y": 140,
+      "config": { "note": "{{minutes.text}}" }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "transcribe" },
+    { "id": "e2", "from": "transcribe", "to": "minutes" },
+    { "id": "e3", "from": "minutes", "to": "note" }
+  ]
+}

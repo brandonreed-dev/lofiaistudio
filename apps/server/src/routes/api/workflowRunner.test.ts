@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { fileURLToPath } from 'url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
@@ -1444,6 +1445,38 @@ describe('workflowRunner', () => {
       });
     });
 
+    it('iterates an array handed in as a whole placeholder, without stringifying it', async () => {
+      // The trap this pins: `{{items}}` went through `resolveTemplate`, and `String(['a','b'])` is
+      // `"a,b"` — two items silently became one. Found by running the shipped batch workflow.
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-whole', [
+        {
+          id: 'l1',
+          type: 'logic.loop',
+          label: 'loop',
+          config: { workflowId: 'body-wf', iterable: '{{items}}', maxIterations: 5 },
+        },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual', { items: ['one', 'two', 'three'] });
+
+      expect(outputOf(run).l1).toMatchObject({ iterations: 3, truncated: false });
+    });
+
+    it('treats a single non-list value as one item', async () => {
+      seedBody();
+      const { services } = makeServices();
+      const workflow = makeWorkflow('wf-loop-scalar', [
+        { id: 'l1', type: 'logic.loop', label: 'loop', config: { workflowId: 'body-wf', iterable: '{{count}}' } },
+      ]);
+
+      const run = await services.runWorkflow(workflow as never, 'manual', { count: 7 });
+
+      expect(outputOf(run).l1).toMatchObject({ iterations: 1 });
+      expect(((outputOf(run).l1 as Row).results as Row[])[0]?.item).toBe(7);
+    });
+
     it('skips when the node names no body workflow', async () => {
       const { services } = makeServices();
       const workflow = makeWorkflow('wf-loop-nobody', [
@@ -1844,6 +1877,81 @@ describe('workflowRunner', () => {
 
       expect(run.status).toBe('completed');
       expect(Object.keys(outputOf(run))).toEqual(['a']);
+    });
+  });
+
+  describe('the workflows this repository ships', () => {
+    /**
+     * Reads a file from `defaults/` — the shipped content, not a fixture.
+     *
+     * These two tests are the only place content and runner meet: a workflow is hand-written JSON, and
+     * the way one breaks is a template that names a key the runner never writes (`{{recent.count}}`
+     * where the node output is `{ operation, result }`). Only a real run notices that.
+     */
+    const shipped = (kind: 'skills' | 'workflows', name: string): Row =>
+      JSON.parse(
+        readFileSync(fileURLToPath(new URL(`../../../../../defaults/${kind}/${name}.json`, import.meta.url)), 'utf-8'),
+      );
+
+    const asWorkflow = (file: string, id: string) => ({
+      ...shipped('workflows', file),
+      id,
+      project: 'Internal',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    it('runs the digest only when there is mail', async () => {
+      const skill = shipped('skills', 'seed.inbox.recent');
+      dbOperations.setCollection('skills', [{ ...skill, id: 'seed.inbox.recent', enabled: true }]);
+      dbOperations.setCollection('inboxMessages', [
+        {
+          id: 'm1',
+          from: 'a@test',
+          subject: 'Hello',
+          createdAt: '2026-10-01T09:00:00.000Z',
+          read: false,
+          folder: 'inbox',
+        },
+      ]);
+      const { services } = makeServices();
+      const workflow = asWorkflow('seed.workflow.digest-if-anything', 'wf-shipped-digest');
+
+      const run = await services.runWorkflow(workflow as never, 'manual');
+
+      // The skill node's own shape: `{ operation, result }` — the input to the branch's left side.
+      expect(outputOf(run).recent).toMatchObject({ operation: 'inbox.recent', result: { count: 1 } });
+      expect(outputOf(run).any).toMatchObject({ result: true });
+      // The false arm is skipped rather than running a second note…
+      expect(outputOf(run).quiet).toMatchObject({ skipped: true, reason: 'No live upstream path' });
+      // …and the digest carries the model's answer, so `{{summary.text}}` resolved.
+      expect(outputOf(run).digest).toEqual({ note: expect.stringContaining('Summarise the messages below') });
+    });
+
+    it('runs the batch loop once per item through its shipped body', async () => {
+      const body = asWorkflow('seed.workflow.summarise-one', 'seed.workflow.summarise-one');
+      dbOperations.setCollection('workflows', [body]);
+      dbOperations.setCollection('workflowRuns', []);
+      const { services } = makeServices();
+
+      const run = await services.runWorkflow(
+        asWorkflow('seed.workflow.batch-summarise', 'wf-shipped-batch') as never,
+        'manual',
+        {
+          items: ['first item', 'second item'],
+        },
+      );
+
+      expect(outputOf(run).each).toMatchObject({ iterations: 2, truncated: false });
+      const childRuns = dbOperations
+        .getCollection('workflowRuns')
+        .filter((entry) => entry.workflowId === (body.id as string));
+      expect(childRuns).toHaveLength(2);
+      // Each item reached the body's prompt, which is what `{{item}}` is for.
+      expect(JSON.stringify(childRuns[0]?.output)).toContain('first item');
+      expect(outputOf(run).note).toMatchObject({
+        note: expect.stringContaining('Summarised 2 item(s)'),
+      });
     });
   });
 

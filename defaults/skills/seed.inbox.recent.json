@@ -1,0 +1,15 @@
+{
+  "name": "inbox.recent",
+  "category": "Inbox",
+  "description": "Read the most recent messages from the local mail cache: sender, subject, when they arrived, whether they are unread, and their folder. Reads the cache only — it does not fetch from the server. An empty mailbox returns zero messages rather than an error.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "inbox.recent",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "limit": { "type": "number", "description": "How many messages to return, newest first (default 10)" }
+    }
+  },
+  "runInputDefaults": { "limit": 10 }
+}

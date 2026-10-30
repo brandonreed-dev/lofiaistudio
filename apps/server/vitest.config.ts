@@ -225,6 +225,18 @@ export default defineConfig({
         // Ratcheted in v0.2.0 Phase 3 to the measured 93.49 / 84.5 / 93.98 / 94.74 (2 595 tests):
         // the group-chat parity work and its four new suites, plus two socket suites that pin the
         // resolver's success and error arms. A regression below these fails the gate.
+        //
+        // I-33 (the branch floor sat at 84 while the tree measured 83.41) closed by covering the
+        // branches that were *reachable and untested* rather than by lowering the number: the
+        // Reddit client's tolerant parsing (a `json`/`errors`/`data`/`toInbound` fallback for every
+        // optional field) and the two platforms whose answers differ in `socialSyncService`
+        // (Reddit's karma-is-not-followers, X's missing inbound reader, Bluesky's optional
+        // notification fields). Measured 93.51 / 84.1 / 94.43 / 94.93 (3 158 tests) — so the floor
+        // stays at 84 rather than being pushed to 84.1: a threshold equal to the measurement turns
+        // one branch of drift into a red gate.
+        //
+        // `scripts/uncovered-branches.cjs` prints the branches a coverage run did not take, per
+        // file, from `coverage/coverage-final.json`. It is how the two targets above were picked.
         statements: 93,
         branches: 84,
         functions: 93,

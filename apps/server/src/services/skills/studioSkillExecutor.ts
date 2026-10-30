@@ -136,6 +136,18 @@ const generationHandlers = {
   /** One prompt, one completion. Model resolution is the same local-first rule the routes use. */
   'text.complete': async ({ adapterRegistry }, input) => {
     const prompt = requiredText(input, 'prompt');
+    /**
+     * An instruction, prepended to the prompt.
+     *
+     * This build's adapters have no separate system channel (`TextGenerationParams` has no `system`
+     * field, and every adapter's `complete` takes one string), so a skill that wants to say *how* to
+     * answer keeps that instruction out of the user's input by putting it here. It is prepended rather
+     * than merged, and a blank `system` is ignored, so a skill without one behaves exactly as before.
+     *
+     * Before this existed, the instruction lived in `runInputDefaults.prompt` and the user was expected
+     * to append their text — a convention that worked until somebody edited the default.
+     */
+    const instruction = optionalText(input, 'system');
     const match = await resolveTextModel(adapterRegistry, requestedModel(input));
     if (!match || !match.adapter.isConnected()) {
       throw new Error('No text model is available. Install one in Models, or start a text runtime.');
@@ -153,7 +165,7 @@ const generationHandlers = {
         modelId: match.model.id,
         runtime: match.model.runtime,
       },
-      () => match.adapter.complete(match.model.id, prompt, params),
+      () => match.adapter.complete(match.model.id, instruction ? `${instruction}\n\n${prompt}` : prompt, params),
     );
     return { text, modelId: match.model.id, runtime: match.model.runtime };
   },

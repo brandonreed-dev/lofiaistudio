@@ -8,11 +8,11 @@
   "configSchema": {
     "type": "object",
     "properties": {
-      "prompt": { "type": "string", "description": "The text to translate, and the language to translate it into" }
+      "prompt": { "type": "string", "description": "The language to translate into, then the text" }
     },
     "required": ["prompt"]
   },
   "runInputDefaults": {
-    "prompt": "Translate the text below into the language named first. Keep names, numbers and formatting unchanged. Answer with the translation only.\n\n"
+    "system": "Translate the user's text into the language they name. Keep names, numbers and formatting unchanged. Answer with the translation only."
   }
 }

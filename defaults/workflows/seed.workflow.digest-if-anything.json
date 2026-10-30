@@ -1,0 +1,66 @@
+{
+  "name": "Digest if anything",
+  "description": "Summarise the mailbox only when there is mail. The branch is the point: an empty inbox takes the false arm and writes a quiet note instead of asking a model to summarise nothing.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "Manual trigger",
+      "x": 80,
+      "y": 160,
+      "config": {}
+    },
+    {
+      "id": "recent",
+      "type": "skill",
+      "label": "Recent mail",
+      "x": 340,
+      "y": 160,
+      "config": { "skillId": "seed.inbox.recent", "input": { "limit": 5 } }
+    },
+    {
+      "id": "any",
+      "type": "logic.branch",
+      "label": "Anything new?",
+      "x": 600,
+      "y": 160,
+      "config": { "left": "{{recent.result.count}}", "operator": "greater_than", "right": "0" }
+    },
+    {
+      "id": "summary",
+      "type": "model.text",
+      "label": "Summarise the mail",
+      "x": 860,
+      "y": 60,
+      "config": {
+        "prompt": "Summarise the messages below in one paragraph, then list anything that looks urgent or needs a reply today.\n\n{{recent.result.messages}}",
+        "temperature": 0.4
+      }
+    },
+    {
+      "id": "digest",
+      "type": "output.note",
+      "label": "Digest",
+      "x": 1120,
+      "y": 60,
+      "config": { "note": "{{summary.text}}" }
+    },
+    {
+      "id": "quiet",
+      "type": "output.note",
+      "label": "Nothing new",
+      "x": 860,
+      "y": 280,
+      "config": { "note": "The mailbox had nothing newer than what was already read, so no digest was written." }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "recent" },
+    { "id": "e2", "from": "recent", "to": "any" },
+    { "id": "e3", "from": "any", "to": "summary", "label": "true" },
+    { "id": "e4", "from": "summary", "to": "digest" },
+    { "id": "e5", "from": "any", "to": "quiet", "label": "false" }
+  ]
+}

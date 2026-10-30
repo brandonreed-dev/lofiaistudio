@@ -3,6 +3,7 @@ import { ErrorState, EmptyState, LoadingState } from '@/components/ui/feedback';
 import { useCollection } from '@/lib/queries/collections';
 import { useRuntimes } from '@/lib/queries/runtimes';
 import { useSkillVersions } from '@/lib/queries/skillVersions';
+import { useSeedStatus } from '@/lib/queries/seed';
 import { useSkillListPrefs } from '@/stores/listPrefsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useSkillsStore } from '@/stores/skillsStore';
@@ -11,6 +12,7 @@ import { useSkillAssociations } from './hooks/useSkillAssociations';
 import { useSkillRunsWindow } from './hooks/useSkillRunsWindow';
 import { useSkillsHotkeys } from './hooks/useSkillsHotkeys';
 import { SkillAttentionCard } from './parts/SkillAttentionCard';
+import { DefaultsCard } from './parts/DefaultsCard';
 import { SkillKpiRow } from './parts/SkillKpiRow';
 import { SkillMostUsedCard } from './parts/SkillMostUsedCard';
 import { SkillsHeader } from './parts/SkillsHeader';
@@ -56,6 +58,7 @@ export function SkillsPanel() {
   const { data: agents = [] } = useCollection('agents');
   const { data: versions = [] } = useSkillVersions();
   const { data: runtimes = [] } = useRuntimes();
+  const { data: seedStatus } = useSeedStatus();
   const runsWindow = useSkillRunsWindow();
   // Destructured so the memo dependencies are the plain arrays rather than a fresh object.
   const { current: currentRuns, previous: previousRuns, dayKeys } = runsWindow;
@@ -157,6 +160,8 @@ export function SkillsPanel() {
       ) : (
         <>
           <SkillKpiRow kpis={kpis} />
+
+          <DefaultsCard status={seedStatus} />
 
           <div className="mb-4 grid gap-3.5 lg:grid-cols-[1.1fr_1fr]">
             <SkillMostUsedCard entries={mostUsed} />

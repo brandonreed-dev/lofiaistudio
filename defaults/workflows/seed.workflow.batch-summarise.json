@@ -1,0 +1,42 @@
+{
+  "name": "Batch summarise",
+  "description": "Summarise a list of items, one run per item. Pass the list as the `items` run input — a JSON array or one item per line. This is the loop's shape: the body workflow is called once per item with {{item}} and {{index}}.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "Manual trigger",
+      "x": 80,
+      "y": 140,
+      "config": {}
+    },
+    {
+      "id": "each",
+      "type": "logic.loop",
+      "label": "Each item",
+      "x": 360,
+      "y": 140,
+      "config": {
+        "workflowId": "seed.workflow.summarise-one",
+        "iterable": "{{items}}",
+        "maxIterations": 5
+      }
+    },
+    {
+      "id": "note",
+      "type": "output.note",
+      "label": "Where the results are",
+      "x": 660,
+      "y": 140,
+      "config": {
+        "note": "Summarised {{each.iterations}} item(s); truncated: {{each.truncated}}. Each item has its own run under Runs — open the Output tab of a run to read its summary."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "each" },
+    { "id": "e2", "from": "each", "to": "note" }
+  ]
+}

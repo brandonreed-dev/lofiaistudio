@@ -11,7 +11,7 @@ How a new install gets its default skills and workflows, why they are **files** 
 | Reading and validating it | `apps/server/src/seed/bundleLoader.ts` |
 | Deciding what each file does | `apps/server/src/seed/seedReconciler.ts` |
 | The boot pass + activity rows | `apps/server/src/seed/importer.ts` |
-| The report, as a read | `apps/server/src/routes/api/seed.ts` (`GET /api/seed`) |
+| The report, as a read… and as a card | `apps/server/src/routes/api/seed.ts` (`GET /api/seed`), `panels/skills/parts/DefaultsCard.tsx` |
 | The content | `defaults/{bundle.json,README.md,skills/,workflows/,models/}` |
 | The skill rule reused | `apps/server/src/services/skills/skillValidator.ts` |
 
@@ -61,7 +61,7 @@ Two rules that catch the mistakes people actually make:
   looks wired up and does nothing.
 
 A file that fails any rule is **skipped with a reason**: an Activity row names the file, and
-`GET /api/seed/status` carries the full report. A malformed bundle never stops the boot and never
+`GET /api/seed` carries the full report. A malformed bundle never stops the boot and never
 half-loads.
 
 ## Reconciliation
@@ -81,7 +81,7 @@ The recorded hash doubles as the tombstone: it is the only way to tell "never im
 mtime because a checkout touches every file without changing any.
 
 Editing a default in the panel is therefore permanent: the bundle stops managing that row from then
-on, and `GET /api/seed/status` says so.
+on, and `GET /api/seed` says so.
 
 ## What a boot writes
 
@@ -96,14 +96,28 @@ A boot with no bundle writes nothing at all — not a log line, not a settings k
 
 ## The current content
 
-Nineteen skills and two workflows, every one of them a `studio` operation or an existing HTTP skill
-(see `packages/shared/src/studioOperations.ts`): the `text.*` family, `ai.ask` / `ai.plan`, the four
-`studio.*` reads and writes, `board.create_task`, `calendar.*`, `channel.post_message`,
-`knowledge.search`, `audio.transcribe` and `voice.speak`. Nothing here needs ffmpeg, a vision model or
-an outside account, which is what makes "zero setup" true rather than aspirational.
+Twenty-six skills and six workflows, every one of them a `studio` operation or an existing HTTP skill
+(see `packages/shared/src/studioOperations.ts`): the `text.*` family (`summarize`, `rewrite`,
+`translate`, `extract`, `classify`, `proofread`, `redact_pii`, `diff_explain`, `outline`), `ai.ask` /
+`ai.plan`, the four `studio.*` reads and writes, `board.create_task` / `board.update_task`, `calendar.*`,
+`channel.post_message`, `inbox.recent`, `knowledge.search` / `knowledge.index_folder`,
+`audio.transcribe`, `voice.speak` and `image.generate`. Nothing here needs ffmpeg, a vision model or an
+outside account, which is what makes "zero setup" true rather than aspirational — with one deliberate
+exception: **`image.generate` needs an image runtime**, and it says so in its description rather than
+failing obscurely, because a user with ComfyUI running should not have to write that skill by hand.
 
-`apps/server/src/seed/bundleLoader.test.ts` asserts the shipped bundle parses with **no issues**, so a
-typo in a hand-written default fails the suite instead of appearing as a silent skip.
+`bundleLoader.test.ts` asserts the shipped bundle parses with **no issues** *and* that it ships a skill
+for **every studio operation that can stand alone** (`text.complete` excepted, since it is the raw
+prompt operation the others are built on). That is the invariant that keeps the operation table and the
+shipped content describing the same feature set — a new operation now fails a test until it has a
+default, which is the cheapest possible reminder.
+
+The workflows are where the runner's newer capabilities get their first shipped example:
+`runtime-health` and `ask` are the originals; `batch-summarise` (+ its body `summarise-one`) is the only
+shipped use of `logic.loop`; `digest-if-anything` is the only shipped use of `logic.branch`;
+`voice-memo-to-minutes` chains `model.audio.stt` into `model.text`. `workflowRunner.test.ts` runs the
+last three from these *files* rather than from a fixture — the way hand-written content breaks is a
+template naming a key the runner never writes, and only a real run notices that.
 
 The bundle also carries **model weights** when you put them there (`models/<modality>/`). They are read
 as a second, read-only models root — see `docs/context/models.md`, *Bundled weights*.
@@ -116,8 +130,9 @@ as a second, read-only models root — see `docs/context/models.md`, *Bundled we
 - **A per-install drop zone** (`<dataDir>/skills`, `<dataDir>/workflows`). The loader supports one
   root today; a second, user-owned root needs a read-only-in-panel treatment and a "detach from file"
   action first, or one skill ends up with two editable copies.
-- **A bundle UI.** The report is a read (`GET /api/seed/status`) and an Activity row. A panel would be
-  a view of two numbers.
+- **Re-running the import from the UI.** The status is readable (`GET /api/seed`) and shown, but the
+  pass runs at boot only: a "run it now" action would need a write endpoint plus a decision about what
+  a mid-session reconcile does to the `models` and `skills` collections open in other panels.
 
 ## Tests
 

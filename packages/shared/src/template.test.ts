@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTemplate, resolveTemplateDeep } from './template.js';
+import { lookupTemplatePath, resolveTemplate, resolveTemplateDeep } from './template.js';
 
 describe('resolveTemplate', () => {
   it('leaves text with no placeholder exactly as it was', () => {
@@ -48,6 +48,19 @@ describe('resolveTemplate', () => {
     const context = { a: { text: 'one' } };
     expect(resolveTemplate('{{a.text.toUpperCase()}}', context)).toBe('{{a.text.toUpperCase()}}');
     expect(resolveTemplate('{{a[0]}}', context)).toBe('{{a[0]}}');
+  });
+});
+
+describe('lookupTemplatePath', () => {
+  it('returns the value itself, which is the point of it existing', () => {
+    // `resolveTemplate` would give `"a,b"` for this array — lossy, and the reason a loop's
+    // `{{items}}` used to iterate once.
+    expect(lookupTemplatePath({ items: ['a', 'b'] }, 'items')).toEqual(['a', 'b']);
+  });
+
+  it('returns undefined for a path that does not resolve', () => {
+    expect(lookupTemplatePath({}, 'items')).toBeUndefined();
+    expect(lookupTemplatePath({ a: 'flat' }, 'a.deeper')).toBeUndefined();
   });
 });
 

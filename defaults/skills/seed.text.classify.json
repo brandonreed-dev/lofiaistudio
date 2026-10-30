@@ -8,13 +8,13 @@
   "configSchema": {
     "type": "object",
     "properties": {
-      "prompt": { "type": "string", "description": "The categories to choose from, then the text" },
+      "prompt": { "type": "string", "description": "The categories to choose from, then the text to classify" },
       "temperature": { "type": "number", "description": "0 gives the same answer every time" }
     },
     "required": ["prompt"]
   },
   "runInputDefaults": {
-    "prompt": "Choose exactly one of the categories named below for the text that follows. Answer with the category only, on one line.\n\n",
-    "temperature": 0
+    "temperature": 0,
+    "system": "Choose exactly one of the categories the user names for their text. Answer with the category only, on one line."
   }
 }

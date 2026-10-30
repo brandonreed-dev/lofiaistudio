@@ -1,0 +1,15 @@
+{
+  "name": "knowledge.index_folder",
+  "category": "Knowledge",
+  "description": "Index a folder into a vector collection so knowledge.search can find passages in it later. Needs an existing collection id (Storage → Vector indices) and a model that can embed. Indexing runs in the background, so this returns as soon as it starts; the collection reports progress and any error.",
+  "cost": "Free",
+  "executionType": "studio",
+  "operation": "knowledge.index_folder",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "collectionId": { "type": "string", "description": "The collection id from Storage → Vector indices" }
+    },
+    "required": ["collectionId"]
+  }
+}

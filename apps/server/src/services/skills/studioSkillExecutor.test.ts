@@ -68,11 +68,16 @@ vi.mock('../usage/usageRecorder.js', () => ({
 
 const models = { text: true, image: true, audio: true, connected: true };
 
+/** The text adapter's `complete`, so a test can see exactly what reached the model. */
+const textMocks = vi.hoisted(() => ({
+  complete: vi.fn(async (_model: string, _prompt: string) => 'a summary'),
+}));
+
 vi.mock('../../routes/api/modelResolver.js', () => ({
   resolveTextModel: async () =>
     models.text
       ? {
-          adapter: { isConnected: () => models.connected, complete: async () => 'a summary' },
+          adapter: { isConnected: () => models.connected, complete: textMocks.complete },
           model: { id: 'gemma' },
         }
       : undefined,
@@ -175,6 +180,16 @@ describe('executeStudioSkill', () => {
     expect(outcome.operation).toBe('text.complete');
     expect(outcome.label).toBe('Text completion');
     expect(outcome.result).toMatchObject({ text: 'a summary', modelId: 'gemma' });
+  });
+
+  it('prepends a `system` instruction to the prompt, and leaves the prompt alone without one', async () => {
+    // Adapters have no separate system channel, so a skill's instruction is prepended. Two shipped
+    // skills (redact_pii, outline) rely on it: their user input is just the text to act on.
+    await executeStudioSkill({ operation: 'text.complete' }, { prompt: 'the text' });
+    await executeStudioSkill({ operation: 'text.complete' }, { system: 'Answer briefly.', prompt: 'the text' });
+
+    expect(textMocks.complete.mock.calls.at(-2)?.[1]).toBe('the text');
+    expect(textMocks.complete.mock.calls.at(-1)?.[1]).toBe('Answer briefly.\n\nthe text');
   });
 
   it('refuses when the model the operation needs is missing', async () => {

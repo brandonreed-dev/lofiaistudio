@@ -157,11 +157,13 @@ describe('POST /api/responses', () => {
     expect(latestUsage()).toMatchObject({ modality: 'text' });
   });
 
-  it('500s a model the registry does not have', async () => {
+  it('404s a model the registry does not have', async () => {
+    // A model id nothing serves is the caller's mistake, not a server fault: it used to read as a 500
+    // in the log and in the client, which is what made a typo look like an outage.
     const res = await apiRequest(app(textAdapter()))
       .post('/api/responses')
       .send({ model: 'nope', input: 'hi' })
-      .expect(500);
+      .expect(404);
 
     expect(res.body).toMatchObject({ success: false, error: 'Text model not found: nope' });
   });
@@ -169,7 +171,7 @@ describe('POST /api/responses', () => {
   it('records the failed attempt too, without a runtime', async () => {
     // The Dashboard's error rate needs the attempt, and a failure has no result to read a
     // runtime from, so the row omits it rather than guessing.
-    await apiRequest(app(textAdapter())).post('/api/responses').send({ model: 'nope', input: 'hi' }).expect(500);
+    await apiRequest(app(textAdapter())).post('/api/responses').send({ model: 'nope', input: 'hi' }).expect(404);
 
     const row = latestUsage();
     expect(row).toMatchObject({
@@ -181,11 +183,23 @@ describe('POST /api/responses', () => {
     expect(row?.runtime).toBeUndefined();
   });
 
-  it('500s a modality the dispatcher does not handle', async () => {
+  it('503s a runtime that is not running, rather than 500ing it', async () => {
+    // The model exists and the server is healthy; the *runtime* is not up. That is a service state a
+    // client can wait out, not a fault.
+    const res = await apiRequest(app(textAdapter({ isConnected: () => false })))
+      .post('/api/responses')
+      .send({ model: 'fake-text', input: 'hi' })
+      .expect(503);
+
+    expect(res.body).toMatchObject({ success: false, error: 'ollama adapter not connected' });
+  });
+
+  it('501s a modality the dispatcher does not handle', async () => {
+    // Not implemented is the honest code: the request is well formed and the server is healthy.
     const res = await apiRequest(app(textAdapter()))
       .post('/api/responses')
       .send({ model: 'fake-text', input: 'hi', modality: 'telepathy' })
-      .expect(500);
+      .expect(501);
 
     expect(res.body).toMatchObject({ success: false, error: 'Responses do not handle telepathy requests yet.' });
     expect(latestUsage()).toMatchObject({ modality: 'telepathy', status: 'failed' });

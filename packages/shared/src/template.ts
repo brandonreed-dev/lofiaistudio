@@ -16,17 +16,29 @@
  * A path is dot-separated and walks plain objects only: a template is a reference, not an expression
  * language, and there is no indexing, no functions and no arithmetic.
  */
+/**
+ * The value at a dotted path, or `undefined` when the path does not resolve.
+ *
+ * The lookup `resolveTemplate` performs, exposed because a caller sometimes must **not** stringify: a
+ * `logic.loop` whose iterable is `{{items}}` needs the array itself, and `String([1,2])` is `"1,2"` —
+ * a lossy round-trip that silently turns two items into one.
+ */
+export function lookupTemplatePath(context: Record<string, unknown>, path: string): unknown {
+  const parts = path.trim().split('.');
+  let value: unknown = context;
+  for (const part of parts) {
+    if (value && typeof value === 'object') {
+      value = (value as Record<string, unknown>)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return value;
+}
+
 export function resolveTemplate(template: string, context: Record<string, unknown>): string {
   return template.replace(/\{\{([^}]+)\}\}/g, (match, path: string) => {
-    const parts = path.trim().split('.');
-    let value: unknown = context;
-    for (const part of parts) {
-      if (value && typeof value === 'object') {
-        value = (value as Record<string, unknown>)[part];
-      } else {
-        return match;
-      }
-    }
+    const value = lookupTemplatePath(context, path);
     return value != null ? String(value) : match;
   });
 }

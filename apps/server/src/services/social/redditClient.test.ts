@@ -4,6 +4,7 @@ import {
   normaliseSubreddit,
   redditCreateSession,
   redditIdentity,
+  redditInbox,
   redditRefreshSession,
   redditSubmit,
 } from './redditClient.js';
@@ -214,5 +215,128 @@ describe('redditSubmit', () => {
     await expect(
       redditSubmit({ fetchImpl: impl }, { accessToken: 't', subreddit: 'x', title: 'y', text: '' }),
     ).rejects.toThrow(/returned no URL/);
+  });
+});
+
+/**
+ * Reddit's answers are shapes, not promises: `json`, `errors`, `data` and every field on them are
+ * optional, and a client that assumes otherwise throws a `TypeError` instead of the refusal the panel
+ * can render. Each case below is one of those assumptions, removed.
+ */
+describe('tolerant parsing of what Reddit actually sends', () => {
+  it('reads a post id from `name`, or from `id`, or leaves it empty', async () => {
+    const submit = (data: Record<string, unknown>) =>
+      redditSubmit(
+        { fetchImpl: stubFetch(() => json({ json: { errors: [], data } })).impl },
+        {
+          accessToken: 't',
+          subreddit: 'x',
+          title: 'y',
+          text: '',
+        },
+      );
+
+    await expect(submit({ url: 'https://redd.it/a', name: 't3_a', id: 'ignored' })).resolves.toEqual({
+      id: 't3_a',
+      url: 'https://redd.it/a',
+    });
+    await expect(submit({ url: 'https://redd.it/b', id: 't3_b' })).resolves.toEqual({
+      id: 't3_b',
+      url: 'https://redd.it/b',
+    });
+    // Neither field is a string: the URL is what matters, so the id is simply blank.
+    await expect(submit({ url: 'https://redd.it/c' })).resolves.toEqual({ id: '', url: 'https://redd.it/c' });
+  });
+
+  it('names the reason from a tuple error, a bare string, or nothing at all', async () => {
+    const refuse = (errors: unknown) =>
+      redditSubmit(
+        { fetchImpl: stubFetch(() => json({ json: { errors } })).impl },
+        {
+          accessToken: 't',
+          subreddit: 'x',
+          title: 'y',
+          text: '',
+        },
+      );
+
+    // The documented shape: `[['SUBREDDIT_NOTALLOWED', 'that subreddit …', 'sr']]`.
+    await expect(refuse([['SUBREDDIT_NOTALLOWED', 'not allowed there']])).rejects.toThrow('not allowed there');
+    // Only the code present: the code is still better than nothing.
+    await expect(refuse([['RATELIMIT']])).rejects.toThrow('RATELIMIT');
+    // A plain string entry.
+    await expect(refuse(['something went wrong'])).rejects.toThrow('something went wrong');
+    // An empty tuple, and a non-array `errors`, both fall back to the generic sentence.
+    await expect(refuse([[]])).rejects.toThrow('Reddit refused the submission.');
+    await expect(refuse('not an array')).rejects.toThrow(/returned no URL/);
+  });
+
+  it('refuses a submission answer that carries no json at all', async () => {
+    const { impl } = stubFetch(() => json({}));
+
+    // No `json` object means no `data`, so the URL is missing — a refusal, not a `TypeError`.
+    await expect(
+      redditSubmit({ fetchImpl: impl }, { accessToken: 't', subreddit: 'x', title: 'y', text: '' }),
+    ).rejects.toThrow(/returned no URL/);
+  });
+
+  it('projects an inbox listing and skips the rows that carry nothing', async () => {
+    const { impl, calls } = stubFetch(() =>
+      json({
+        data: {
+          children: [
+            {
+              data: {
+                name: 't1_comment',
+                body: 'nice track',
+                author: 'a',
+                created_utc: 1_700_000_000,
+                permalink: '/r/x/1',
+              },
+            },
+            { data: { name: 't4_dm', body: 'hello' } },
+            // No body, no name, and not an object at all — three ways a row is not a message.
+            { data: { name: 't1_empty' } },
+            { data: { body: 'no name' } },
+            null,
+            'string row',
+          ],
+        },
+      }),
+    );
+
+    const inbox = await redditInbox({ fetchImpl: impl }, { accessToken: 't' });
+
+    expect(calls[0]?.url).toContain('/message/inbox?limit=25&mark=false');
+    expect(inbox).toHaveLength(2);
+    expect(inbox[0]).toMatchObject({
+      id: 't1_comment',
+      kind: 'comment',
+      author: 'a',
+      url: 'https://www.reddit.com/r/x/1',
+    });
+    // A `t4_` fullname is the only thing that distinguishes a DM, and a row with no author or
+    // permalink still projects — with the fallbacks the panel can render.
+    expect(inbox[1]).toMatchObject({ id: 't4_dm', kind: 'dm', author: 'unknown' });
+    expect(inbox[1]?.url).toBeUndefined();
+    expect(new Date(String(inbox[1]?.receivedAt)).getTime()).toBeGreaterThan(0);
+  });
+
+  it('honours a requested inbox limit and copes with a listing that is not one', async () => {
+    const { impl, calls } = stubFetch(() => json({ data: { children: 'nope' } }));
+
+    await expect(redditInbox({ fetchImpl: impl }, { accessToken: 't', limit: 5 })).resolves.toEqual([]);
+    expect(calls[0]?.url).toContain('limit=5');
+
+    const { impl: bare } = stubFetch(() => json({}));
+    await expect(redditInbox({ fetchImpl: bare }, { accessToken: 't' })).resolves.toEqual([]);
+  });
+
+  it('keeps the default hour when a refresh answer omits its expiry', async () => {
+    const { impl } = stubFetch(() => json({ access_token: 'fresh' }));
+
+    await expect(
+      redditRefreshSession({ fetchImpl: impl }, { clientId: 'c', clientSecret: 's', refreshToken: 'r' }),
+    ).resolves.toEqual({ accessToken: 'fresh', refreshToken: 'r', expiresIn: 3600 });
   });
 });

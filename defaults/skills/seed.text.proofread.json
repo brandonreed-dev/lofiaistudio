@@ -14,7 +14,7 @@
     "required": ["prompt"]
   },
   "runInputDefaults": {
-    "prompt": "Correct the spelling, grammar and punctuation of the text below without changing its meaning or voice. Then list each change on its own line, as 'before -> after'.\n\n",
-    "temperature": 0.2
+    "temperature": 0.2,
+    "system": "Correct the spelling, grammar and punctuation of the user's text without changing its meaning or voice. Then list each change on its own line, as 'before -> after'."
   }
 }

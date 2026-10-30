@@ -289,12 +289,12 @@ The numbers below were taken after the last change in that sprint (prompt templa
 
 | Check | Result |
 | --- | --- |
-| `npm test -w @lofiaistudio/server` | **195 files / 3 140 tests** — all pass (the e2e smoke is excluded from this run) |
-| `npm test -w @lofiaistudio/shared` | **28 files / 332 tests** — all pass |
-| `npm test -w @lofiaistudio/web` | **246 files / 2 864 tests** — all pass |
-| `npm run test:coverage -w @lofiaistudio/web` | **78.78 / 69.50 / 76.00 / 78.96**, exit 0 against floors **78 / 69 / 75 / 78** |
+| `npm test -w @lofiaistudio/server` | **195 files / 3 158 tests** — all pass (the e2e smoke is excluded from this run) |
+| `npm test -w @lofiaistudio/shared` | **28 files / 334 tests** — all pass |
+| `npm test -w @lofiaistudio/web` | **246 files / 2 872 tests** — all pass |
+| `npm run test:coverage -w @lofiaistudio/web` | **78.74 / 69.51 / 75.97 / 78.90**, exit 0 against floors **78 / 69 / 75 / 78** |
 | `npm run test:coverage -w @lofiaistudio/shared` | **97.39 / 88.32 / 98.46 / 98.91**, exit 0 against floors **97 / 86 / 98 / 98** |
-| `npm run test:coverage -w @lofiaistudio/server` | **93.29 / 83.44 / 94.24 / 94.73** — statements, functions and lines pass, every per-file pin passes (including the pins on `models.ts` and the runner), and the **global branch floor (84 %) is red at 83.44 %**. That floor was already red when the sprint began (83.41 %) and is I-33; it was not lowered to hide it |
+| `npm run test:coverage -w @lofiaistudio/server` | **93.51 / 84.10 / 94.43 / 94.93**, exit **0** against floors **93 / 84 / 93 / 94** — every per-file pin passes too. This is the first green run of this gate: I-33 was closed by covering the reachable-but-untested branches (the Reddit client's tolerant parsing and the social sync's platform differences), not by lowering the floor, which stays at 84 rather than being pushed to the measurement |
 | `npm run test:e2e` | **12 steps pass** — the eleven above plus a fresh boot that imports `seed.text.summarize` and `seed.workflow.runtime-health` and writes a `seed.bundle.applied` activity row |
 | `npm run typecheck` / `lint` / `format:check` | clean |
 
@@ -304,8 +304,9 @@ The numbers below were taken after the last change in that sprint (prompt templa
    against it, so the tag has to land on the commit that contains it, not on the one before.
 2. **`npm ci` + `npm run build` on Node 22 and 24** — the two checklist rows that need a clean
    install and a build, and the only gates this session could not run.
-3. **I-29** (unknown model reported as a 500) — small, self-contained, changes the API's status
-   contract, so it wants its own change.
+3. **I-29 is closed** — `StudioRequestError` + a `fail()` that honours `error.status`: an unknown model is a
+   404, an unstarted runtime a 503, an unsupported provider or modality 400/501. Four tests that
+   asserted the old 500 were rewritten, and the e2e smoke now asserts the 404 alongside the message.
 4. **I-32 is closed** — bundled models are now visible: `BaseModel.bundled`, `listLocalFiles` scanning both roots,
    a "Bundled with Studio" chip, and a Delete button that is disabled with the reason instead of failing
    with a 409.
@@ -313,5 +314,8 @@ The numbers below were taken after the last change in that sprint (prompt templa
    bounded map over a body workflow). What remains in that subsystem is the gap the loop's design
    names: iterating the nodes *drawn below* a loop, which needs an execution loop that re-enters a
    subgraph rather than another node.
-6. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
+6. **I-33 is closed** — the server's global branch floor is green for the first time (84.10 % against 84,
+   exit 0), earned by covering the reachable-but-untested branches in `redditClient`'s optional-field
+   handling and `socialSyncService`'s platform differences. The floor was not moved.
+7. Phase 1 leftovers: I-6 / I-7 / I-27 (dependency alignment, one install run) and I-19
    (`test-utils` in the coverage denominator).

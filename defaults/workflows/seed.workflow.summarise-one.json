@@ -1,0 +1,39 @@
+{
+  "name": "Summarise one item",
+  "description": "The body a batch loop calls: summarise whatever arrives as {{item}}. Kept as its own workflow so each item gets its own run, duration and output.",
+  "category": "General",
+  "enabled": true,
+  "nodes": [
+    {
+      "id": "trigger",
+      "type": "trigger.manual",
+      "label": "One item",
+      "x": 80,
+      "y": 140,
+      "config": {}
+    },
+    {
+      "id": "summary",
+      "type": "model.text",
+      "label": "Summarise",
+      "x": 360,
+      "y": 140,
+      "config": {
+        "prompt": "Summarise the text below in three bullets, then one sentence saying what it matters for.\n\n{{item}}",
+        "temperature": 0.4
+      }
+    },
+    {
+      "id": "note",
+      "type": "output.note",
+      "label": "Summary",
+      "x": 660,
+      "y": 140,
+      "config": { "note": "{{summary.text}}" }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "trigger", "to": "summary" },
+    { "id": "e2", "from": "summary", "to": "note" }
+  ]
+}

@@ -10,12 +10,13 @@
     "properties": {
       "prompt": {
         "type": "string",
-        "description": "The instruction, containing the text to summarise and the length wanted"
+        "description": "The text to summarise, and how short the summary should be"
       }
     },
     "required": ["prompt"]
   },
   "runInputDefaults": {
-    "prompt": "Summarise the text below in five bullets, then one sentence of conclusion.\n\n"
+    "temperature": 0.4,
+    "system": "Summarise the user's text in five bullets, then one sentence of conclusion. Answer with the summary only."
   }
 }

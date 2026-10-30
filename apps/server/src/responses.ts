@@ -26,6 +26,24 @@ import { CLOUD_PROVIDERS } from '@lofiaistudio/shared';
 import { responseSpeech, responseTranscription } from '@lofiaistudio/shared';
 import { resolveSttModel, resolveTtsModel } from './routes/api/modelResolver.js';
 
+/**
+ * A request this server understood and refused, with the status it deserves.
+ *
+ * `fail()` defaults to **500**, which is right for an unexpected throw and wrong for everything the
+ * caller got wrong: an unknown model id used to read as a server fault in the log and in the client.
+ * A route that catches one of these answers with `error.status` (see `routes/api/context.ts`), which is
+ * why a model nothing serves is a `404` and a runtime that is not running is a `503`.
+ */
+export class StudioRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 501 | 503,
+  ) {
+    super(message);
+    this.name = 'StudioRequestError';
+  }
+}
+
 type RunOptions = {
   onTextDelta?: (delta: string) => void;
   /** Reported token counts, forwarded for callers that record usage themselves. */
@@ -245,8 +263,8 @@ export async function runStudioResponse(
     // Local-first: resolve through the adapter registry (built-in llama.cpp
     // preferred, then Ollama, ...) — never falls through to cloud implicitly.
     const match = await findModel(adapterRegistry, request.model, 'text', runtime);
-    if (!match) throw new Error(`Text model not found: ${request.model}`);
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+    if (!match) throw new StudioRequestError(`Text model not found: ${request.model}`, 404);
+    if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
     const adapter = match.adapter as TextAdapter;
     const operation = request.providerOptions?.localai?.operation;
@@ -313,8 +331,8 @@ export async function runStudioResponse(
     }
 
     const match = await findModel(adapterRegistry, request.model, 'image', runtime);
-    if (!match) throw new Error(`Image model not found: ${request.model}`);
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+    if (!match) throw new StudioRequestError(`Image model not found: ${request.model}`, 404);
+    if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
     const adapter = match.adapter as ImageAdapter;
     const prompt = promptFromRequest(request);
@@ -375,12 +393,12 @@ export async function runStudioResponse(
           },
         ]);
       }
-      throw new Error(`Provider '${provider}' does not support video generation`);
+      throw new StudioRequestError(`Provider '${provider}' does not support video generation`, 400);
     }
 
     const match = await findModel(adapterRegistry, request.model, 'video', runtime);
-    if (!match) throw new Error(`Video model not found: ${request.model}`);
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+    if (!match) throw new StudioRequestError(`Video model not found: ${request.model}`, 404);
+    if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
     const adapter = match.adapter as VideoAdapter;
     const prompt = promptFromRequest(request);
@@ -415,8 +433,8 @@ export async function runStudioResponse(
 
   if (modality === '3d') {
     const match = await findModel(adapterRegistry, request.model, '3d', runtime);
-    if (!match) throw new Error(`3D model not found: ${request.model}`);
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+    if (!match) throw new StudioRequestError(`3D model not found: ${request.model}`, 404);
+    if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
     const adapter = match.adapter as Model3DAdapter;
     const prompt = promptFromRequest(request);
@@ -444,7 +462,7 @@ export async function runStudioResponse(
     return runAudio(adapterRegistry, request, cloudAdapterRegistry);
   }
 
-  throw new Error(`Responses do not handle ${modality} requests yet.`);
+  throw new StudioRequestError(`Responses do not handle ${modality} requests yet.`, 501);
 }
 
 /**
@@ -492,13 +510,16 @@ async function runAudio(
       });
       return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text: result.text }]);
     }
-    throw new Error(`Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`);
+    throw new StudioRequestError(
+      `Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`,
+      400,
+    );
   }
 
   if (speech) {
     const match = await resolveTtsModel(adapterRegistry, request.model, runtime);
-    if (!match) throw new Error(`Audio TTS model not found: ${request.model}`);
-    if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+    if (!match) throw new StudioRequestError(`Audio TTS model not found: ${request.model}`, 404);
+    if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
     const audioFile = await match.adapter.synthesize(match.model.id, String(audio.text ?? ''), {
       ...defined('speed', audio.speed),
@@ -509,8 +530,8 @@ async function runAudio(
   }
 
   const match = await resolveSttModel(adapterRegistry, request.model, runtime);
-  if (!match) throw new Error(`Audio STT model not found: ${request.model}`);
-  if (!match.adapter.isConnected()) throw new Error(`${match.model.runtime} adapter not connected`);
+  if (!match) throw new StudioRequestError(`Audio STT model not found: ${request.model}`, 404);
+  if (!match.adapter.isConnected()) throw new StudioRequestError(`${match.model.runtime} adapter not connected`, 503);
 
   const text = await match.adapter.transcribe(match.model.id, String(audio.file ?? ''), {
     ...defined('language', audio.language),
