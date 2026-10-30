@@ -15,7 +15,17 @@ import { ASSISTANT_DOCK_MODES } from '../assistantCatalog';
  * conversation** button already does — the second is a duplicate control and the first is a
  * destructive action dressed as a tidy-up.
  */
-export function AssistantMenu({ onExport, hasMessages }: { onExport: () => void; hasMessages: boolean }) {
+export function AssistantMenu({
+  onExport,
+  hasMessages,
+  showSkills,
+  onToggleSkills,
+}: {
+  onExport: () => void;
+  hasMessages: boolean;
+  showSkills: boolean;
+  onToggleSkills: () => void;
+}) {
   const dockMode = useAssistantStore((s) => s.dockMode);
   const setDockMode = useAssistantStore((s) => s.setDockMode);
 
@@ -55,6 +65,21 @@ export function AssistantMenu({ onExport, hasMessages }: { onExport: () => void;
               </span>
             </DropdownMenu.Item>
           ))}
+          <DropdownMenu.Separator className="my-1 h-px bg-[var(--border-c)]" />
+          <DropdownMenu.Item
+            onSelect={onToggleSkills}
+            className="flex cursor-pointer items-start gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-[var(--bg-3)]"
+          >
+            <span className="mt-0.5 w-3.5 shrink-0 text-[var(--accent)]">
+              {showSkills ? <Check size={13} /> : null}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-medium">Show which skills were used</span>
+              <span className="block text-[11px] text-[var(--text-2)]">
+                The tool trace under a reply — recorded either way
+              </span>
+            </span>
+          </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--border-c)]" />
           <DropdownMenu.Item
             onSelect={onExport}

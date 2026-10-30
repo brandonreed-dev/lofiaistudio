@@ -9,8 +9,44 @@ export interface ToolCallInfo extends Record<string, unknown> {
   name: string;
   arguments?: Record<string, unknown>;
   result?: string;
-  status?: 'pending' | 'running' | 'completed' | 'failed';
+  status?: 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
   durationMs?: number;
+}
+
+/**
+ * One tool call's lifecycle, as the chat stream reports it.
+ *
+ * The server sends a `tool_call` frame when a call starts and a `tool_result` frame when it finishes;
+ * both arrive as this shape. It carries **no arguments** — a skill input can be a mailbox body, and
+ * these are persisted onto the message so a transcript can say which tools ran without storing what
+ * they were fed.
+ */
+export interface ChatToolEvent {
+  /** Stable per call across the two frames, so the result can find its row. */
+  callId: string;
+  name: string;
+  /** `skipped` means the policy held the call and no human let it run. */
+  status: 'started' | 'completed' | 'failed' | 'skipped';
+  /** Measured by the runner; absent on the `started` frame. */
+  durationMs?: number;
+  error?: string;
+  /** Why a call did not run. Only ever set on `skipped`. */
+  reason?: string;
+}
+
+/**
+ * A call the Studio is holding until a human decides.
+ *
+ * Mirrors the server's `AgentApprovalRequest`: the tool, its family and one sentence about what it would
+ * change. It carries no arguments, so approving is never "approve this much text" — it is "allow this
+ * action", which is the only thing a person can actually judge.
+ */
+export interface ChatApprovalRequest {
+  requestId: string;
+  callId: string;
+  name: string;
+  kind: 'skill' | 'workflow' | 'studio';
+  reason: string;
 }
 
 export interface ChatMemoryConfig {

@@ -1,21 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { JAYNE_AGENT_ID, type ChatMessage } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
+import { useProviders } from '@/lib/queries/providers';
 import { ChatInput } from '@/components/chat/ChatInput';
+import { ApprovalCard } from '@/components/chat/ApprovalCard';
 import { SubTab } from '@/components/ui/field';
 import { ModelParamsDrawer } from '@/components/panels/shared/params/ModelParamsDrawer';
-import { TextModelParams } from '@/components/panels/shared/params/TextModelParams';
+import { TextModelParams, isCloudProvider } from '@/components/panels/shared/params/TextModelParams';
 import { downloadBlob } from '@/lib/services/downloadFile';
 import { useChatStore } from '@/stores/chatStore';
 import { useAssistantStore } from '@/stores/assistantStore';
-import { useModelStore } from '@/stores';
+import { useModelStore, type View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { pathForView } from '@/routes/routePaths';
+import { useShellCounts } from '../layout/hooks/useShellCounts';
 import { ASSISTANT_SESSION_NAME, ASSISTANT_SESSION_TAG, ASSISTANT_TABS } from './assistantCatalog';
 import { assistantExportText, dockFrameClass, dockWidthStyle } from './assistantHelpers';
+import { pageContextFor, pageContextPrompt } from './pageContext';
 import { useAssistantSession } from './hooks/useAssistantSession';
 import { useChatStream } from '../panels/chat/hooks/useChatStream';
+import { AssistantContextStrip } from './parts/AssistantContextStrip';
+import { AssistantChannelsTab } from './parts/AssistantChannelsTab';
 import { AssistantHeader } from './parts/AssistantHeader';
 import { AssistantThread } from './parts/AssistantThread';
 import { AssistantRecentTab } from './parts/AssistantRecentTab';
@@ -34,7 +40,7 @@ const NO_MESSAGES: ChatMessage[] = [];
  * Not here yet, and stated rather than drawn: page context, action cards and approvals, the Channels
  * tab, and the two multi-agent modes. `docs/refactor/12-assistant-sprint.md` says when each lands.
  */
-export function AssistantDock() {
+export function AssistantDock({ view }: { view: View | null }) {
   const navigate = useNavigate();
   const open = useAssistantStore((s) => s.open);
   const dockMode = useAssistantStore((s) => s.dockMode);
@@ -65,6 +71,20 @@ export function AssistantDock() {
   const createSession = useChatStore((s) => s.createSession);
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
 
+  // Page context: the same counts the sidebar badges read, so no extra request and no figure the app
+  // has not measured. `usePageContext` decides whether the sentence is sent at all.
+  const usePageContext = useAssistantStore((s) => s.usePageContext);
+  const setUsePageContext = useAssistantStore((s) => s.setUsePageContext);
+  const showSkills = useAssistantStore((s) => s.showSkills);
+  const setShowSkills = useAssistantStore((s) => s.setShowSkills);
+  const counts = useShellCounts();
+  const context = useMemo(() => pageContextFor(view, counts), [view, counts]);
+  // Where the request goes, derived rather than claimed: a cloud provider is named on the strip.
+  const { data: providers = [] } = useProviders('text');
+  const providerId = useModelStore((s) => s.selectedProvider.text);
+  const providerDescriptor = providers.find((provider) => provider.id === providerId) ?? null;
+  const localOnly = !isCloudProvider(providerDescriptor);
+
   const { isGenerating, send, stop, retry } = useChatStream({
     sessionId,
     agent: selectedAgent,
@@ -73,6 +93,7 @@ export function AssistantDock() {
     // The selected agent's own prompt is what "Ask JAYNE" means. The Chat panel's prompt is its own
     // setting and must not leak into the dock.
     systemPrompt: selectedAgent?.systemPrompt ?? '',
+    pageContext: usePageContext ? pageContextPrompt(context) : null,
   });
 
   const newConversation = useCallback(() => {
@@ -162,6 +183,8 @@ export function AssistantDock() {
         onOpenInChat={openInChat}
         onExport={exportConversation}
         hasMessages={messages.length > 0}
+        showSkills={showSkills}
+        onToggleSkills={() => setShowSkills(!showSkills)}
         onClose={() => setOpen(false)}
       />
 
@@ -175,14 +198,25 @@ export function AssistantDock() {
 
       {tab === 'chat' ? (
         <>
+          <AssistantContextStrip
+            context={context}
+            enabled={usePageContext}
+            onToggle={() => setUsePageContext(!usePageContext)}
+            localOnly={localOnly}
+            providerLabel={providerDescriptor?.name ?? null}
+          />
           <AssistantThread
             sessionId={sessionId}
             agent={selectedAgent}
             isGenerating={isGenerating}
             streamingContent={streamingContent}
             onRetry={retry}
+            showToolCalls={showSkills}
           />
           <div className="border-t border-[var(--border-c)] p-2.5">
+            <div className="mb-2">
+              <ApprovalCard />
+            </div>
             <ChatInput
               value={draft}
               onChange={setDraft}
@@ -211,8 +245,10 @@ export function AssistantDock() {
             </p>
           </div>
         </>
-      ) : (
+      ) : tab === 'recent' ? (
         <AssistantRecentTab currentSessionId={sessionId} onResume={resume} />
+      ) : (
+        <AssistantChannelsTab />
       )}
 
       {paramsOpen && (

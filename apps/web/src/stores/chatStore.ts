@@ -4,6 +4,7 @@ import type {
   ChatSession,
   TextGenerationParams,
   ChatMemoryConfig,
+  ChatApprovalRequest,
   ToolCallInfo,
 } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
@@ -28,6 +29,7 @@ import {
   saveChatMessage,
   updateChatMessage,
   deleteChatMessage,
+  sendToolApproval,
   type ChatMessageUpdates,
 } from '@/lib/services/chatService';
 
@@ -73,7 +75,22 @@ interface ChatState extends StreamingSlice {
   removeReaction: (sessionId: string, messageId: string, emoji: string) => void;
   editMessage: (sessionId: string, messageId: string, newContent: string) => void;
 
-  setToolCalls: (sessionId: string, messageId: string, toolCalls: ToolCallInfo[]) => void;
+  setToolCalls: (
+    sessionId: string,
+    messageId: string,
+    toolCalls: ToolCallInfo[],
+    options?: { persist?: boolean },
+  ) => void;
+  /**
+   * The write the server is holding for this conversation, if any.
+   *
+   * At most one: the tool loop awaits its answer, so a second card could only be drawn for a call that
+   * is not actually waiting. Cleared when answered, when the reply ends, and when the call is skipped.
+   */
+  pendingApproval: ChatApprovalRequest | null;
+  setPendingApproval: (request: ChatApprovalRequest | null) => void;
+  /** Answer the held call. `false` when the stream is already gone. */
+  answerApproval: (approved: boolean) => boolean;
   updateToolCall: (sessionId: string, messageId: string, toolName: string, update: Partial<ToolCallInfo>) => void;
 
   serverLoaded: boolean;
@@ -122,6 +139,8 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   sessionMeta: {},
   currentSessionId: null,
   serverLoaded: false,
+  /** No tool call is held until a run holds one. */
+  pendingApproval: null,
 
   pinnedSessionIds: readJsonStorage<string[]>(STORAGE_KEYS.chat.pinnedSessions, []),
 
@@ -271,13 +290,28 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
     }),
 
-  setToolCalls: (sessionId, messageId, toolCalls) =>
+  setToolCalls: (sessionId, messageId, toolCalls, options) =>
     set((state) => {
       const messages = state.sessions[sessionId];
       if (!messages) return state;
       const updatedMessages = messages.map((msg) => (msg.id === messageId ? { ...msg, toolCalls } : msg));
+      // Live updates during a stream stay local (`persist: false`) and the finished list is written
+      // once, so a four-call reply costs one PUT rather than four.
+      if (options?.persist !== false) {
+        persistMessageUpdate(sessionId, messageId, { toolCalls });
+      }
       return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
     }),
+
+  setPendingApproval: (pendingApproval) => set({ pendingApproval }),
+
+  answerApproval: (approved) => {
+    const request = get().pendingApproval;
+    if (!request) return false;
+    // Cleared first: a second click (or a double-click) must not send a second decision for one call.
+    set({ pendingApproval: null });
+    return sendToolApproval(request.requestId, request.callId, approved);
+  },
 
   updateToolCall: (sessionId, messageId, toolName, update) =>
     set((state) => {

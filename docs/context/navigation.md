@@ -9,7 +9,7 @@ deliberately show none.
 | --- | --- |
 | Group order and items | `apps/web/src/components/layout/navigation.ts` |
 | The counter mapping (pure) | `apps/web/src/components/layout/navBadges.ts` |
-| The counter sources (queries) | `apps/web/src/components/layout/hooks/useNavBadges.ts` |
+| The counter sources (queries) | `apps/web/src/components/layout/hooks/useShellCounts.ts` |
 | Badge rendering | `apps/web/src/components/layout/Layout.tsx` |
 | Route paths | `apps/web/src/routes/routePaths.ts` |
 

@@ -1,6 +1,5 @@
 import { WebSocket } from 'ws';
-import { OllamaAdapter } from '../adapters/ollama.js';
-import type { ChatCapableAdapter } from '../adapters/base.js';
+import type { ChatCapableAdapter, ToolCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type { ChatMessage, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
@@ -8,6 +7,9 @@ import { selfOrigin } from '../services/selfOrigin.js';
 import { agentRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
 import { finishAgentRun, startAgentRun, updateAgentRunProgress } from '../services/agents/agentRunRecorder.js';
+import { recordToolApproval } from '../services/agents/toolApprovalRecorder.js';
+import { createApprovalBroker } from './toolApprovals.js';
+import type { AgentApprovalRequest } from '../agentTools/runner.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('chat');
@@ -47,8 +49,13 @@ export async function handleChatMessage(
   payload: ChatPayload,
   adapter: ChatCapableAdapter,
   port: string | number,
-  ollamaAdapter?: OllamaAdapter,
-  options?: { signal?: AbortSignal; provider?: string },
+  toolAdapter?: ToolCapableAdapter,
+  options?: {
+    signal?: AbortSignal;
+    provider?: string;
+    /** How long a held tool call waits. A test sets this; production takes the module default. */
+    approvalTimeoutMs?: number;
+  },
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
   const params = rawParams ?? {};
@@ -56,6 +63,13 @@ export async function handleChatMessage(
   let reported: GenerationTokenUsage | undefined;
   /** Model rounds the tool loop completed — a run's only real progress signal. */
   let rounds: number | undefined;
+  /**
+   * Releases every call still waiting for an answer.
+   *
+   * A box rather than a `let`: `record` is defined before the broker exists (and only an agent can hold a
+   * call), so the terminal path needs somewhere to look that is already there.
+   */
+  const heldCalls: { dispose?: (() => void) | undefined } = {};
 
   const apiBaseUrl = selfOrigin(port);
   const agentIdStr = typeof agentId === 'string' ? agentId : undefined;
@@ -82,6 +96,7 @@ export async function handleChatMessage(
 
   /** One usage row per user request, whichever path served it. */
   const record = (status: 'completed' | 'failed', error?: string) => {
+    heldCalls.dispose?.();
     recordUsage({
       modality: 'text',
       operation: 'chat',
@@ -131,7 +146,53 @@ export async function handleChatMessage(
       agent.capabilities?.skillUpdate ||
       agent.capabilities?.skillDelete);
 
-  if (ollamaAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities)) {
+  /**
+   * The approval broker for this request, when there is an agent to ask about.
+   *
+   * Its rows are written here rather than inside the runner: the runner knows the policy, this knows the
+   * agent's name and the session, and the activity log needs both. `requested` is logged when the card is
+   * sent, so a call the user never answers still has a record that it was asked.
+   */
+  const approvals = agent
+    ? createApprovalBroker(ws, {
+        requestId,
+        // The *request's* signal, not the run's: this is the one the socket layer aborts when the
+        // client stops or closes, which is exactly "nobody is left to answer".
+        ...defined('signal', options?.signal),
+        ...defined('timeoutMs', options?.approvalTimeoutMs),
+        onDecision: (request, approved, reason) => {
+          recordToolApproval({
+            outcome: approved ? 'granted' : 'skipped',
+            agentId: agent.id,
+            agentName: agent.name,
+            toolName: request.name,
+            kind: request.kind,
+            reason: approved ? request.reason : reason,
+            sessionId: run?.run.sessionId,
+          });
+        },
+      })
+    : undefined;
+  heldCalls.dispose = () => approvals?.dispose();
+
+  /** Ask, and log the request before it can be answered. */
+  const approve =
+    agent && approvals
+      ? (request: AgentApprovalRequest) => {
+          recordToolApproval({
+            outcome: 'requested',
+            agentId: agent.id,
+            agentName: agent.name,
+            toolName: request.name,
+            kind: request.kind,
+            reason: request.reason,
+            sessionId: run?.run.sessionId,
+          });
+          return approvals.approve(request);
+        }
+      : undefined;
+
+  if (toolAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities)) {
     try {
       const baseMessages = messagesWithSystem
         .filter((m) => ['system', 'user', 'assistant'].includes(m.role))
@@ -141,7 +202,7 @@ export async function handleChatMessage(
         }));
 
       const result = await runAgentToolChat({
-        adapter: ollamaAdapter,
+        adapter: toolAdapter,
         modelId,
         baseMessages,
         params,
@@ -154,6 +215,33 @@ export async function handleChatMessage(
         apiBaseUrl,
         onToken: sendToken,
         onUsage,
+        // The gate. Absent on every other surface, which is why a room or a schedule cannot mutate
+        // anything: nothing can say yes, and a question nobody answers is a no.
+        ...defined('approve', approve),
+        /**
+         * Each tool call, as a frame.
+         *
+         * This is what makes "the agent used a skill" a record rather than a claim: the web persists
+         * these onto the message, and the indicator it has always had finally has data. Arguments are
+         * not sent — a skill input can carry a mailbox body, and these are stored.
+         */
+        onTool: (event) => {
+          if (event.status === 'started') {
+            ws.send(JSON.stringify({ type: 'tool_call', requestId, callId: event.callId, name: event.name }));
+            return;
+          }
+          ws.send(
+            JSON.stringify({
+              type: 'tool_result',
+              requestId,
+              callId: event.callId,
+              name: event.name,
+              status: event.status,
+              ...defined('durationMs', event.durationMs),
+              ...defined('error', event.error),
+            }),
+          );
+        },
         // The socket's abort controller, so a Stop (or a closed tab) ends the
         // loop instead of letting it spend CPU on a reply nobody will receive.
         ...defined('signal', run?.signal),

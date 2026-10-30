@@ -38,9 +38,26 @@ vi.mock('../services/agents/agentRunRecorder.js', () => ({
 const mockedRunAgentToolChat = vi.mocked(runAgentToolChat);
 
 function makeWs() {
-  const sends: Array<{ type?: string; requestId?: string; error?: string; token?: string; content?: string }> = [];
-  const ws = { send: (raw: string) => sends.push(JSON.parse(raw)) } as never;
-  return { ws, sends };
+  const sends: Array<Record<string, unknown>> = [];
+  const listeners = new Map<string, Set<(data: unknown) => void>>();
+  const ws = {
+    send: (raw: string) => sends.push(JSON.parse(raw) as Record<string, unknown>),
+    on: (event: string, listener: (data: unknown) => void) => {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event)!.add(listener);
+    },
+    off: (event: string, listener: (data: unknown) => void) => {
+      listeners.get(event)?.delete(listener);
+    },
+  };
+  return {
+    ws: ws as never,
+    sends,
+    /** Deliver a frame the way a real socket would. */
+    emit: (event: string, data: unknown) => {
+      for (const listener of [...(listeners.get(event) ?? [])]) listener(data);
+    },
+  };
 }
 
 function makeAdapter() {
@@ -133,6 +150,48 @@ describe('handleChatMessage (tool-capable agents)', () => {
     expect(adapter.chat).not.toHaveBeenCalled();
   });
 
+  it('forwards each tool call as a frame, which is what the transcript records', async () => {
+    const { ws, sends } = makeWs();
+    const { dbOperations } = await import('../db/index.js');
+    vi.mocked(dbOperations.getCollection).mockReturnValue([
+      { id: 'agent-1', name: 'A', capabilities: { skillRead: true } },
+    ]);
+    mockedRunAgentToolChat.mockImplementation(async (options) => {
+      options.onTool?.({ callId: 'call-1', name: 's_text_summarise', status: 'started' });
+      options.onTool?.({
+        callId: 'call-1',
+        name: 's_text_summarise',
+        status: 'completed',
+        durationMs: 42,
+      });
+      return 'summarised';
+    });
+
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, makeAdapter() as never, 3001, {
+      isConnected: () => true,
+    } as never);
+
+    expect(sends).toContainEqual({
+      type: 'tool_call',
+      requestId: 'req-1',
+      callId: 'call-1',
+      name: 's_text_summarise',
+    });
+    expect(sends).toContainEqual({
+      type: 'tool_result',
+      requestId: 'req-1',
+      callId: 'call-1',
+      name: 's_text_summarise',
+      status: 'completed',
+      durationMs: 42,
+    });
+    // The reply still completes, and the frames never carry arguments.
+    expect(sends).toContainEqual({ type: 'complete', requestId: 'req-1', content: 'summarised' });
+    for (const frame of sends) {
+      expect(frame).not.toHaveProperty('arguments');
+    }
+  });
+
   it('falls back to plain chat when the tool path throws', async () => {
     const { ws } = makeWs();
     const adapter = makeAdapter();
@@ -147,6 +206,130 @@ describe('handleChatMessage (tool-capable agents)', () => {
     } as never);
 
     expect(adapter.chat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('handleChatMessage (approvals)', () => {
+  it('holds a write, asks over the socket, and runs it only on a yes', async () => {
+    const { ws, sends, emit } = makeWs();
+    mocks.agents = [{ id: 'agent-1', name: 'Scout', capabilities: { skillRead: true } }];
+    mockedRunAgentToolChat.mockImplementation(async (options) => {
+      const approved = await options.approve?.({
+        callId: 'call-1',
+        name: 's_board',
+        kind: 'studio',
+        reason: '“Board task” — Add a card to the task board.',
+      });
+      return approved ? 'Card added.' : 'Nothing added.';
+    });
+
+    const done = handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, makeAdapter() as never, 3001, {
+      isConnected: () => true,
+    } as never);
+
+    // The request goes out before anything can be decided.
+    expect(sends).toContainEqual({
+      type: 'approval_request',
+      requestId: 'req-1',
+      callId: 'call-1',
+      name: 's_board',
+      kind: 'studio',
+      reason: '“Board task” — Add a card to the task board.',
+    });
+
+    emit(
+      'message',
+      Buffer.from(JSON.stringify({ type: 'tool_approval', requestId: 'req-1', callId: 'call-1', approved: true })),
+    );
+    await done;
+
+    expect(sends).toContainEqual({ type: 'complete', requestId: 'req-1', content: 'Card added.' });
+  });
+
+  it('logs the request and the decision, and never the arguments', async () => {
+    const { ws, emit } = makeWs();
+    mocks.agents = [{ id: 'agent-1', name: 'Scout', capabilities: { skillRead: true } }];
+    const { dbOperations } = await import('../db/index.js');
+    vi.mocked(dbOperations.addToCollection).mockClear();
+    mockedRunAgentToolChat.mockImplementation(async (options) => {
+      await options.approve?.({ callId: 'call-1', name: 's_board', kind: 'studio', reason: 'Adds a card.' });
+      return 'Nothing added.';
+    });
+
+    const done = handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, makeAdapter() as never, 3001, {
+      isConnected: () => true,
+    } as never);
+    emit('message', JSON.stringify({ type: 'tool_approval', requestId: 'req-1', callId: 'call-1', approved: false }));
+    await done;
+
+    const rows = vi
+      .mocked(dbOperations.addToCollection)
+      .mock.calls.filter(([collection]) => collection === 'activity')
+      .map(([, row]) => row as Record<string, unknown>);
+
+    expect(rows.map((row) => row.type)).toEqual(['agent.approval.requested', 'agent.approval.skipped']);
+    expect(rows[1]?.message).toContain('Skipped by the user');
+    for (const row of rows) {
+      expect(row).not.toHaveProperty('arguments');
+      expect(JSON.stringify(row)).not.toContain('callId');
+    }
+  });
+
+  it('answers a held call with a no when the run is stopped', async () => {
+    const { ws, sends } = makeWs();
+    mocks.agents = [{ id: 'agent-1', name: 'Scout', capabilities: { skillRead: true } }];
+    let sawAnswer: boolean | undefined;
+    mockedRunAgentToolChat.mockImplementation(async (options) => {
+      sawAnswer = await options.approve?.({
+        callId: 'call-1',
+        name: 's_board',
+        kind: 'studio',
+        reason: 'Adds a card.',
+      });
+      return 'Nothing added.';
+    });
+
+    const controller = new AbortController();
+    const done = handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1' },
+      makeAdapter() as never,
+      3001,
+      { isConnected: () => true } as never,
+      { signal: controller.signal },
+    );
+    controller.abort();
+    await done;
+
+    // Nothing was clicked, and the run still finished: a held call cannot strand the loop.
+    expect(sawAnswer).toBe(false);
+    expect(sends.some((frame) => frame.type === 'complete')).toBe(true);
+  });
+
+  it('times a held call out into a no', async () => {
+    const { ws } = makeWs();
+    mocks.agents = [{ id: 'agent-1', name: 'Scout', capabilities: { skillRead: true } }];
+    let sawAnswer: boolean | undefined;
+    mockedRunAgentToolChat.mockImplementation(async (options) => {
+      sawAnswer = await options.approve?.({
+        callId: 'call-1',
+        name: 's_board',
+        kind: 'studio',
+        reason: 'Adds a card.',
+      });
+      return 'Nothing added.';
+    });
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1' },
+      makeAdapter() as never,
+      3001,
+      { isConnected: () => true } as never,
+      { approvalTimeoutMs: 5 },
+    );
+
+    expect(sawAnswer).toBe(false);
   });
 });
 

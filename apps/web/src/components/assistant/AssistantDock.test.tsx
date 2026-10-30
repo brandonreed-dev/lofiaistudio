@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ChatStreamCallbacks, ChatStreamRequest } from '@/lib/services/chatService';
 import { useChatStore } from '@/stores/chatStore';
@@ -21,11 +21,33 @@ installMemoryStorage();
 const h = vi.hoisted(() => ({
   agents: [] as Array<Record<string, unknown>>,
   model: { selectedModel: { text: 'gemma3' }, selectedProvider: { text: 'ollama' } },
+  providers: [] as Array<{ id: string; name: string; kind: string }>,
+  counts: {
+    unreadMessages: 4,
+    socialUnread: 2,
+    calendarItemsToday: 1,
+    agents: 3,
+    workflows: 5,
+    skills: 6,
+    taskSchedules: 3,
+    openTasks: 7,
+    pendingApprovals: 0,
+    projects: 2,
+    runningRuntimes: 3,
+    totalRuntimes: 7,
+    models: 19,
+  },
   openChatStream: vi.fn(),
   createChatSession: vi.fn(async () => {}),
   fetchChatSessions: vi.fn(async () => [] as unknown[]),
   fetchSessionMessages: vi.fn(async () => [] as unknown[]),
   pushToast: vi.fn(),
+  channels: [] as Array<Record<string, unknown>>,
+  channelMessages: [] as Array<Record<string, unknown>>,
+  approvals: [] as Array<Record<string, unknown>>,
+  sendChannelMessage: vi.fn(),
+  approve: vi.fn(),
+  reject: vi.fn(),
 }));
 
 vi.mock('@/lib/queries/collections', () => ({
@@ -34,6 +56,29 @@ vi.mock('@/lib/queries/collections', () => ({
 
 vi.mock('@/lib/queries/models', () => ({
   useModels: () => ({ data: [] }),
+}));
+
+// The shell's counts are mocked rather than re-derived: the dock must render what the sidebar measures,
+// and `pageContext.test.ts` owns the mapping from counts to sentence.
+vi.mock('@/components/layout/hooks/useShellCounts', () => ({
+  useShellCounts: () => h.counts,
+}));
+
+vi.mock('@/lib/queries/providers', () => ({
+  useProviders: () => ({ data: h.providers }),
+}));
+
+// The Channels tab reads the same queries the Chat panel's manager does; the dock renders that data and
+// calls the same mutations, so the suite pins the calls rather than a second implementation.
+vi.mock('@/lib/queries/channels', () => ({
+  useChannels: () => ({ data: h.channels }),
+  useChannelMessages: () => ({ data: h.channelMessages }),
+  useApprovals: () => ({ data: h.approvals }),
+  useSendChannelMessage: () => ({ mutate: h.sendChannelMessage, isPending: false }),
+  useResolveApproval: () => ({
+    approve: { mutate: h.approve, isPending: false },
+    reject: { mutate: h.reject, isPending: false },
+  }),
 }));
 
 vi.mock('@/lib/services/chatService', () => ({
@@ -87,10 +132,10 @@ function sessionMeta(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderDock() {
+function renderDock(view: 'jobs' | 'storage' = 'jobs') {
   return render(
     <MemoryRouter>
-      <AssistantDock />
+      <AssistantDock view={view} />
     </MemoryRouter>,
   );
 }
@@ -113,7 +158,19 @@ beforeEach(() => {
     isGenerating: false,
     streamingContent: '',
   });
-  useAssistantStore.setState({ open: true, sessionId: 's1', agentId: 'agent-jayne', tab: 'chat', dockMode: 'dock' });
+  useAssistantStore.setState({
+    open: true,
+    sessionId: 's1',
+    agentId: 'agent-jayne',
+    tab: 'chat',
+    dockMode: 'dock',
+    usePageContext: true,
+  });
+  h.providers = [];
+  h.model = { selectedModel: { text: 'gemma3' }, selectedProvider: { text: 'ollama' } };
+  h.channels = [];
+  h.channelMessages = [];
+  h.approvals = [];
 });
 
 describe('AssistantDock', () => {
@@ -150,7 +207,10 @@ describe('AssistantDock', () => {
       // The agent's own prompt is what "Ask JAYNE" means; the Chat panel's prompt is its own setting.
       systemPrompt: 'You are JAYNE.',
     });
-    expect(request.messages).toEqual([{ role: 'user', content: 'why is ComfyUI offline?' }]);
+    expect(request.messages).toHaveLength(1);
+    expect(request.messages[0]?.content).toContain('why is ComfyUI offline?');
+    // Page context is on by default, so the turn says which page it came from.
+    expect(request.messages[0]?.content).toContain('"Jobs" page');
   });
 
   it('does not clear the draft in the Chat panel', () => {
@@ -235,6 +295,138 @@ describe('AssistantDock', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(useAssistantStore.getState().open).toBe(false);
+  });
+
+  it('shows the page, its measured summary and the reads behind it', () => {
+    renderDock('jobs');
+
+    // The pill is the mockup's "Context · 📍 Jobs": the label plus a figure the shell already took.
+    const pill = screen.getByRole('button', { name: /Jobs/ });
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+    expect(pill.textContent).toContain('3 scheduled jobs');
+
+    // `<details>` keeps its content in the DOM whether or not it is open, which is why the disclosure
+    // can be asserted without simulating the toggle.
+    expect(screen.getByText(/task schedules collection/)).toBeTruthy();
+    expect(screen.getByText(/Sent with your next message only/)).toBeTruthy();
+  });
+
+  it('sends nothing from the page when the toggle is off', () => {
+    renderDock('jobs');
+
+    fireEvent.click(screen.getByRole('button', { name: /Jobs/ }));
+    expect(useAssistantStore.getState().usePageContext).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Message JAYNE…'), { target: { value: 'hello' } });
+    fireEvent.click(screen.getByTitle('Send'));
+
+    // Off means the prompt carries no page sentence at all — a behaviour change, not a greyed-out chip.
+    expect(streamCall().request.messages[0]?.content).toBe('hello');
+  });
+
+  it('says nothing rather than zero on a page the shell does not measure', () => {
+    renderDock('storage');
+
+    const pill = screen.getByRole('button', { name: /Storage/ });
+    expect(pill.textContent).toBe('Storage');
+    expect(screen.getByText(/Nothing measured on this page yet/)).toBeTruthy();
+  });
+
+  it('names a cloud provider instead of claiming the request stays local', () => {
+    h.providers = [{ id: 'openai', name: 'OpenAI', kind: 'cloud' }];
+    h.model = { selectedModel: { text: 'gpt-4o-mini' }, selectedProvider: { text: 'openai' } };
+
+    renderDock();
+
+    expect(screen.getByText(/Sent to OpenAI/)).toBeTruthy();
+    expect(screen.queryByText('Local only')).toBeNull();
+  });
+
+  it('lists channels, opens a transcript, approves a held draft and replies', () => {
+    h.channels = [
+      {
+        id: 'c1',
+        name: '#ops-alerts',
+        platform: 'slack',
+        behavior: 'approval',
+        pendingApprovals: 1,
+        relay: { phase: 'polling' },
+      },
+    ];
+    h.channelMessages = [{ id: 'm1', channelId: 'c1', direction: 'in', content: 'anyone looking at this?' }];
+    h.approvals = [
+      { id: 'a1', channelId: 'c1', inboundText: 'anyone looking at this?', draftReply: 'On it.', status: 'pending' },
+    ];
+
+    renderDock();
+    fireEvent.click(screen.getByRole('button', { name: /Channels/ }));
+
+    // The row states the platform, the behaviour and the relay's real phase.
+    expect(screen.getByText(/#ops-alerts/)).toBeTruthy();
+    expect(screen.getByText(/Ask approval · Live/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /#ops-alerts/ }));
+
+    // The transcript and the held draft both quote the inbound message.
+    expect(screen.getAllByText(/anyone looking at this\?/).length).toBeGreaterThan(0);
+    expect(screen.getByText('On it.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Approve & send/ }));
+    expect(h.approve).toHaveBeenCalledWith({ approvalId: 'a1' }, expect.anything());
+
+    fireEvent.change(screen.getByLabelText('Reply in #ops-alerts'), { target: { value: 'Looking now.' } });
+    fireEvent.click(screen.getByLabelText('Send reply'));
+    expect(h.sendChannelMessage).toHaveBeenCalledWith('Looking now.', expect.anything());
+  });
+
+  it('says where channels are managed instead of offering a second manager', () => {
+    renderDock();
+    fireEvent.click(screen.getByRole('button', { name: /Channels/ }));
+
+    expect(screen.getByText(/No channels yet\./)).toBeTruthy();
+    expect(screen.getByText(/Chat → Channels/)).toBeTruthy();
+  });
+
+  it('renders the approval card above the composer while a call is held', () => {
+    useChatStore.setState({
+      pendingApproval: {
+        requestId: 'req-1',
+        callId: 'c1',
+        name: 's_board',
+        kind: 'studio',
+        reason: '“Board task” — Add a card to the task board.',
+      },
+    });
+
+    renderDock();
+
+    // The dock is where a chat with an agent happens, so the decision has to be answerable here.
+    expect(screen.getByRole('region', { name: 'Approval needed' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+  });
+
+  it('shows the tool trace unless the dock is set to hide it', () => {
+    useChatStore.setState({
+      sessions: {
+        s1: [
+          {
+            id: 'm1',
+            role: 'assistant',
+            content: 'Here it is.',
+            timestamp: new Date(),
+            toolCalls: [{ id: 'c1', name: 's_text_summarise', status: 'completed', durationMs: 5 }],
+          },
+        ],
+      },
+      sessionMeta: { s1: sessionMeta('s1') },
+    });
+
+    renderDock();
+    expect(screen.getByText(/Tools: 1 completed/)).toBeTruthy();
+
+    // The ⋯ menu's toggle. The trace is recorded either way — this only decides whether it renders.
+    act(() => useAssistantStore.setState({ showSkills: false }));
+    expect(screen.queryByText(/Tools: 1 completed/)).toBeNull();
   });
 
   it('has no accessibility violations', async () => {

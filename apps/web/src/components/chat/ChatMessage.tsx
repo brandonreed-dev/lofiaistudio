@@ -25,6 +25,13 @@ interface ChatMessageProps {
   onBranch?: (messageId: string) => void;
   isLast?: boolean;
   ttsModelId?: string | null;
+  /**
+   * Whether the tool-call trace renders under an assistant message.
+   *
+   * Default on: a reply that used a skill *did* use it, so the trace is the honest default. The
+   * assistant dock's ⋯ menu is the one place that turns it off, for people who find it noisy.
+   */
+  showToolCalls?: boolean;
 }
 
 export function ChatMessage({
@@ -39,6 +46,7 @@ export function ChatMessage({
   onBranch,
   isLast,
   ttsModelId,
+  showToolCalls = true,
 }: ChatMessageProps) {
   const [showActions, setShowActions] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -152,7 +160,7 @@ export function ChatMessage({
               {message.edited && <span className="ml-1 text-[10px] text-[var(--text-3)]">(edited)</span>}
 
               {/* Tool calls */}
-              {isAssistant && message.toolCalls && <ToolCallIndicator toolCalls={message.toolCalls} />}
+              {isAssistant && message.toolCalls && showToolCalls && <ToolCallIndicator toolCalls={message.toolCalls} />}
 
               {/* Reactions */}
               <ReactionBar

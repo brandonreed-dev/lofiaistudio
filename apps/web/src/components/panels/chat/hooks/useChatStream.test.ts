@@ -100,6 +100,68 @@ describe('useChatStream submit flow', () => {
     );
   });
 
+  it('records tool calls on the reply and writes them once, after the message is saved', async () => {
+    const { result } = setup();
+    useChatStore.setState({ input: 'Summarise my inbox' });
+    act(() => result.current.submit());
+
+    const { callbacks, request } = streamCall();
+    const replyId = request.requestId;
+
+    act(() => callbacks.onToolCall?.({ callId: 'c1', name: 's_text_summarise', status: 'started' }));
+
+    // The row appears while the call runs, so the transcript shows it live…
+    expect(useChatStore.getState().sessions.s1?.find((m) => m.id === replyId)?.toolCalls).toEqual([
+      expect.objectContaining({ name: 's_text_summarise', status: 'running' }),
+    ]);
+    // …without a write of its own.
+    expect(mocked.updateChatMessage).not.toHaveBeenCalled();
+
+    act(() => callbacks.onToolCall?.({ callId: 'c1', name: 's_text_summarise', status: 'completed', durationMs: 7 }));
+    await act(async () => {
+      callbacks.onComplete('Here it is.');
+    });
+
+    // One PUT, carrying the finished list — the message exists by then because `updateMessage` saved it.
+    expect(mocked.updateChatMessage).toHaveBeenCalledTimes(1);
+    expect(mocked.updateChatMessage).toHaveBeenCalledWith(
+      's1',
+      replyId,
+      expect.objectContaining({
+        toolCalls: [expect.objectContaining({ name: 's_text_summarise', status: 'completed', durationMs: 7 })],
+      }),
+    );
+  });
+
+  it('surfaces a held call, and drops the card once it is skipped or the reply ends', async () => {
+    const { result } = setup();
+    useChatStore.setState({ input: 'Add a card to the board' });
+    act(() => result.current.submit());
+
+    const { callbacks } = streamCall();
+    const held = {
+      requestId: 'req-1',
+      callId: 'c1',
+      name: 's_board',
+      kind: 'studio' as const,
+      reason: 'Adds a card.',
+    };
+
+    act(() => callbacks.onApprovalRequest?.(held));
+    expect(useChatStore.getState().pendingApproval).toEqual(held);
+
+    // The server skipped it (a timeout, another surface, a gone socket) — the card must not linger.
+    act(() => callbacks.onToolCall?.({ callId: 'c1', name: 's_board', status: 'skipped', reason: 'Not approved.' }));
+    expect(useChatStore.getState().pendingApproval).toBeNull();
+
+    // And a second card is cleared when the reply itself finishes.
+    act(() => callbacks.onApprovalRequest?.(held));
+    await act(async () => {
+      callbacks.onComplete('Nothing was added.');
+    });
+    expect(useChatStore.getState().pendingApproval).toBeNull();
+  });
+
   it('removes the placeholder and toasts on a stream error', async () => {
     const { result } = setup();
     useChatStore.setState({ input: 'Hello' });

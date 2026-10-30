@@ -65,7 +65,9 @@ describe('parseAssistantView', () => {
   });
 
   it('drops a stored tab that no longer exists rather than rendering an empty dock', () => {
-    expect(parseAssistantView({ tab: 'channels' }).tab).toBe('chat');
+    expect(parseAssistantView({ tab: 'threads' }).tab).toBe('chat');
+    // …and accepts the tabs that do exist, including the one added later.
+    expect(parseAssistantView({ tab: 'channels' }).tab).toBe('channels');
   });
 
   it('keeps a valid tab, mode and agent', () => {

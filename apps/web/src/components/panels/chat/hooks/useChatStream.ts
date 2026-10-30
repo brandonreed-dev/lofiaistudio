@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
+import type { ChatMessage as ChatMessageType, ToolCallInfo } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { useModels } from '@/lib/queries/models';
@@ -7,7 +7,7 @@ import { useChatStore } from '@/stores/chatStore';
 import { useModelStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { openChatStream } from '@/lib/services/chatService';
-import { buildContextString } from '@/components/chat/chatHelpers';
+import { applyToolEvent, buildContextString } from '@/components/chat/chatHelpers';
 
 /**
  * Who is answering, when the caller has already decided.
@@ -46,6 +46,14 @@ export interface ChatStreamOptions {
   clearComposer?: boolean;
   /** Overrides the stored system prompt. The dock sends the selected agent's own prompt. */
   systemPrompt?: string | null;
+  /**
+   * A preamble prepended to the prompt for this turn, before any attached documents.
+   *
+   * The assistant's page context is the one caller: it is computed per turn (the page can change
+   * while the dock is open) and must be omitted entirely when its toggle is off, so passing it as a
+   * per-send option rather than as hook state is what keeps the switch honest.
+   */
+  pageContext?: string | null;
 }
 
 /**
@@ -60,7 +68,7 @@ export interface ChatStreamOptions {
 export function useChatStream(options: ChatStreamOptions = {}) {
   // Destructured so the callbacks below depend on values rather than on the object identity, which a
   // caller building `{}` inline would change on every render.
-  const { sessionId: sessionOverride, agent: agentOverride, clearComposer = true, systemPrompt } = options;
+  const { sessionId: sessionOverride, agent: agentOverride, clearComposer = true, systemPrompt, pageContext } = options;
   const isGenerating = useChatStore((s) => s.isGenerating);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const { data: textModels = [] } = useModels('text');
@@ -99,7 +107,8 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       if (!sessionId || !trimmed || !modelId) return;
 
       const contextStr = buildContextString(store.contextDocs);
-      const fullPrompt = contextStr + trimmed;
+      // Page context first (it says where you are), then the attached documents, then the prompt.
+      const fullPrompt = (pageContext ?? '') + contextStr + trimmed;
       // The surface that picked an agent wins; otherwise a mention in the prompt does, which is the
       // chat panel's behaviour since it has no agent picker.
       const answeringAgent = agentOverride ?? agents.find((agent) => trimmed.includes(`@${agent.name}`)) ?? null;
@@ -137,6 +146,11 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       };
       void store.addMessage(sessionId, assistantMessage, { persist: false });
 
+      // Tool calls accumulate as their frames arrive. The live list stays local; the finished list is
+      // written once, after the reply itself has been saved (a PUT for a message the server does not
+      // have yet would 404).
+      let toolCalls: ToolCallInfo[] = [];
+
       // Apply the memory window if enabled.
       let chatMessages = [...priorMessages, { ...userMessage, content: fullPrompt }];
       const { memory } = store;
@@ -161,9 +175,27 @@ export function useChatStream(options: ChatStreamOptions = {}) {
         },
         {
           onToken: (token) => useChatStore.getState().appendStreamingContent(token),
+          onApprovalRequest: (request) => {
+            // The run is stopped until this is answered; the card is the only way forward.
+            useChatStore.getState().setPendingApproval(request);
+          },
+          onToolCall: (event) => {
+            toolCalls = applyToolEvent(toolCalls, event);
+            // A skipped call means the decision already happened somewhere else (a timeout, another
+            // surface, a closed socket) — the card must not outlive it.
+            if (event.status === 'skipped') useChatStore.getState().setPendingApproval(null);
+            // Rendering only: the write happens once the reply is saved.
+            useChatStore.getState().setToolCalls(sessionId, assistantMessage.id, toolCalls, { persist: false });
+          },
           onComplete: (content) => {
             const current = useChatStore.getState();
-            void current.updateMessage(sessionId, assistantMessage.id, content);
+            void current.updateMessage(sessionId, assistantMessage.id, content).then(() => {
+              // `updateMessage` saves the message (POST); only then can its tool calls be attached.
+              if (toolCalls.length > 0) {
+                useChatStore.getState().setToolCalls(sessionId, assistantMessage.id, toolCalls);
+              }
+            });
+            current.setPendingApproval(null);
             current.setIsGenerating(false);
             current.clearStreamingContent();
             streamDisposeRef.current = null;
@@ -174,19 +206,22 @@ export function useChatStream(options: ChatStreamOptions = {}) {
             pushToast(error || 'Chat request failed');
             const current = useChatStore.getState();
             current.removeMessage(sessionId, assistantMessage.id);
+            current.setPendingApproval(null);
             current.setIsGenerating(false);
             current.clearStreamingContent();
             streamDisposeRef.current = null;
           },
           onClose: () => {
             const current = useChatStore.getState();
+            // A closed socket cannot answer a held call — the server skips it, so the card goes too.
+            current.setPendingApproval(null);
             current.setIsGenerating(false);
             current.clearStreamingContent();
           },
         },
       );
     },
-    [agents, pushToast, sessionOverride, agentOverride, clearComposer, systemPrompt],
+    [agents, pushToast, sessionOverride, agentOverride, clearComposer, systemPrompt, pageContext],
   );
 
   /**

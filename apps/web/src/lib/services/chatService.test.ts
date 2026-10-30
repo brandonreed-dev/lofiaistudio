@@ -11,6 +11,7 @@ import {
   fetchChatSessions,
   fetchSessionMessages,
   openChatStream,
+  sendToolApproval,
   renameChatSession,
   saveChatMessage,
   searchChatMessages,
@@ -39,6 +40,8 @@ class MockWebSocket {
   onclose: (() => void) | null = null;
   send = vi.fn();
   close = vi.fn();
+  /** A real socket is OPEN (1) once `onopen` has fired; `sendToolApproval` checks it. */
+  readyState = 1;
   CONNECTING = 0;
   OPEN = 1;
   CLOSED = 3;
@@ -133,6 +136,171 @@ describe('openChatStream', () => {
     expect(callbacks.onToken).toHaveBeenCalledTimes(2);
     expect(callbacks.onToken).toHaveBeenNthCalledWith(1, 'Hel');
     expect(callbacks.onToken).toHaveBeenNthCalledWith(2, 'lo ');
+  });
+
+  it('maps the two tool frames onto one event shape, and tags them with the request', () => {
+    const onToolCall = vi.fn();
+    const callbacks: ChatStreamCallbacks = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn(), onToolCall };
+    openChatStream(baseRequest, callbacks);
+    const socket = lastSocket();
+
+    socket.onmessage!({
+      data: JSON.stringify({ type: 'tool_call', requestId: 'req-1', callId: 'call-1', name: 's_text_summarise' }),
+    });
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'tool_result',
+        requestId: 'req-1',
+        callId: 'call-1',
+        name: 's_text_summarise',
+        status: 'failed',
+        durationMs: 12,
+        error: 'mailbox refused',
+      }),
+    });
+    // A frame for another request never reaches this stream's callbacks.
+    socket.onmessage!({ data: JSON.stringify({ type: 'tool_call', requestId: 'other', callId: 'x', name: 'x' }) });
+
+    expect(onToolCall).toHaveBeenCalledTimes(2);
+    expect(onToolCall).toHaveBeenNthCalledWith(1, {
+      callId: 'call-1',
+      name: 's_text_summarise',
+      status: 'started',
+    });
+    expect(onToolCall).toHaveBeenNthCalledWith(2, {
+      callId: 'call-1',
+      name: 's_text_summarise',
+      status: 'failed',
+      durationMs: 12,
+      error: 'mailbox refused',
+    });
+  });
+
+  it('defaults a malformed tool frame rather than emitting undefined fields', () => {
+    // A frame is JSON from a socket: the shape is not guaranteed. The row still has to render.
+    const onToolCall = vi.fn();
+    openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn(), onToolCall });
+    const socket = lastSocket();
+
+    socket.onmessage!({ data: JSON.stringify({ type: 'tool_result', requestId: 'req-1' }) });
+
+    expect(onToolCall).toHaveBeenCalledWith({ callId: '', name: 'tool', status: 'completed' });
+  });
+
+  it('carries a held-call request to its callback, defaulting what it cannot read', () => {
+    const onApprovalRequest = vi.fn();
+    openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn(), onApprovalRequest });
+    const socket = lastSocket();
+
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'approval_request',
+        requestId: 'req-1',
+        callId: 'c1',
+        name: 's_board',
+        kind: 'workflow',
+        reason: 'Runs a workflow.',
+      }),
+    });
+    // A malformed frame still has to produce something a card can render.
+    socket.onmessage!({ data: JSON.stringify({ type: 'approval_request', requestId: 'req-1' }) });
+
+    expect(onApprovalRequest).toHaveBeenNthCalledWith(1, {
+      requestId: 'req-1',
+      callId: 'c1',
+      name: 's_board',
+      kind: 'workflow',
+      reason: 'Runs a workflow.',
+    });
+    expect(onApprovalRequest).toHaveBeenNthCalledWith(2, {
+      requestId: 'req-1',
+      callId: '',
+      name: 'tool',
+      kind: 'studio',
+      reason: expect.any(String),
+    });
+  });
+
+  it('answers the held call on the socket that opened the stream', () => {
+    openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+    const socket = lastSocket();
+    socket.onopen!();
+
+    expect(sendToolApproval('req-1', 'c1', true)).toBe(true);
+    expect(socket.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'tool_approval', requestId: 'req-1', callId: 'c1', approved: true }),
+    );
+  });
+
+  it('refuses to answer when the stream is gone, rather than pretending it did', () => {
+    // Nothing open for this request at all.
+    expect(sendToolApproval('nobody', 'c1', true)).toBe(false);
+
+    openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+    const socket = lastSocket();
+    socket.onopen!();
+    // A closing socket cannot carry the answer either.
+    socket.readyState = 2;
+
+    expect(sendToolApproval('req-1', 'c1', true)).toBe(false);
+    // The chat frame went out on open; no decision was appended after it.
+    expect(socket.send.mock.calls.map((call) => String(call[0])).join('')).not.toContain('tool_approval');
+  });
+
+  it('forgets the stream once the request completes or is disposed', () => {
+    const dispose = openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+    lastSocket().onopen!();
+    lastSocket().onmessage!({ data: JSON.stringify({ type: 'complete', content: 'done' }) });
+    expect(sendToolApproval('req-1', 'c1', true)).toBe(false);
+
+    openChatStream(baseRequest, { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+    lastSocket().onopen!();
+    dispose();
+    expect(sendToolApproval('req-1', 'c1', false)).toBe(false);
+  });
+
+  it('carries a skill approval and a skipped tool result', () => {
+    const onApprovalRequest = vi.fn();
+    const onToolCall = vi.fn();
+    openChatStream(baseRequest, {
+      onToken: vi.fn(),
+      onComplete: vi.fn(),
+      onError: vi.fn(),
+      onApprovalRequest,
+      onToolCall,
+    });
+    const socket = lastSocket();
+
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'approval_request',
+        requestId: 'req-1',
+        callId: 'c2',
+        name: 's_mail',
+        kind: 'skill',
+      }),
+    });
+    // A held call the user (or a timeout) skipped: it reaches the trace as a skip, not a completion.
+    socket.onmessage!({
+      data: JSON.stringify({
+        type: 'tool_result',
+        requestId: 'req-1',
+        callId: 'c2',
+        name: 's_mail',
+        status: 'skipped',
+        reason: 'The call was not approved.',
+      }),
+    });
+
+    expect(onApprovalRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'skill', reason: expect.any(String) }),
+    );
+    expect(onToolCall).toHaveBeenCalledWith({
+      callId: 'c2',
+      name: 's_mail',
+      status: 'skipped',
+      reason: 'The call was not approved.',
+    });
   });
 
   it('completes the stream with the assembled content and closes the socket', () => {

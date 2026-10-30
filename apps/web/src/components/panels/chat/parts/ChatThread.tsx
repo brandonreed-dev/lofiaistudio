@@ -4,6 +4,7 @@ import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared
 import { useCollection } from '@/lib/queries/collections';
 import { ChatMessage } from '@/components/chat/ChatMessage';
 import { ChatInput } from '@/components/chat/ChatInput';
+import { ApprovalCard } from '@/components/chat/ApprovalCard';
 import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import { useChatStore } from '@/stores/chatStore';
 import { useChatStream } from '../hooks/useChatStream';
@@ -215,8 +216,11 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
         </div>
       )}
 
-      {/* Composer */}
+      {/* Composer: a held tool call is answered above it, next to the input it will unblock. */}
       <div className="mx-auto w-full px-5 pb-4 pt-3">
+        <div className="mb-2">
+          <ApprovalCard />
+        </div>
         <ChatInput
           value={input}
           onChange={setInput}

@@ -79,15 +79,26 @@ describe('assistantStore', () => {
   });
 
   it('falls back when the stored view names a tab that no longer exists', async () => {
-    // A dock that restored `channels` before that tab shipped would otherwise render nothing.
+    // A dock that restored a retired tab would otherwise render nothing.
     localStorage.setItem(
       STORAGE_KEYS.assistant.view,
-      JSON.stringify({ open: true, tab: 'channels', dockMode: 'sideways', width: 'wide', agentId: 42 }),
+      JSON.stringify({ open: true, tab: 'threads', dockMode: 'sideways', width: 'wide', agentId: 42 }),
     );
 
     const store = await loadStore();
 
     expect(store.getState()).toMatchObject({ open: true, tab: 'chat', dockMode: 'dock', width: 420, agentId: null });
+  });
+
+  it('keeps page context on unless it was explicitly turned off', async () => {
+    expect((await loadStore()).getState().usePageContext).toBe(true);
+
+    localStorage.setItem(STORAGE_KEYS.assistant.view, JSON.stringify({ usePageContext: false }));
+    expect((await loadStore()).getState().usePageContext).toBe(false);
+
+    // A string is not a stored boolean: `"false"` can neither turn the context on nor off by accident.
+    localStorage.setItem(STORAGE_KEYS.assistant.view, JSON.stringify({ usePageContext: 'false' }));
+    expect((await loadStore()).getState().usePageContext).toBe(true);
   });
 
   it('toggles open and closed', async () => {

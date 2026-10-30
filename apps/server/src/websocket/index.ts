@@ -2,9 +2,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
 import type { IncomingMessage } from 'http';
 import type { AdapterRegistry } from '../adapters/index.js';
-import { asChatCapable, type ChatCapableAdapter } from '../adapters/base.js';
+import { asChatCapable, asToolCapable, type ChatCapableAdapter, type ToolCapableAdapter } from '../adapters/base.js';
 import type { CloudAdapterRegistry } from '../adapters/cloud/index.js';
-import { OllamaAdapter } from '../adapters/ollama.js';
 import { handleChatMessage } from './chatHandler.js';
 import { handleGroupChatMessage } from './groupChatHandler.js';
 import type { CloudProvider, GroupChatServerRequest, RuntimeType } from '@lofiaistudio/shared';
@@ -37,7 +36,15 @@ interface ChatTarget {
   label: string;
   /** Provider/runtime id, recorded on the usage event. */
   provider: string;
-  /** Agent tool-calling loops only run against the Ollama adapter. */
+  /**
+   * The adapter's tool round, when it has one.
+   *
+   * A capability probe (`asToolCapable`), not a class check: a runtime that can answer a tool round
+   * gets one, and `allowTools` is exactly this value's presence. It used to be
+   * `adapter.type === 'ollama'`, which meant every studio action died on the other four runtimes.
+   */
+  toolAdapter?: ToolCapableAdapter;
+  /** Kept for the callers that read it as a flag; always `Boolean(toolAdapter)`. */
   allowTools: boolean;
 }
 
@@ -92,12 +99,14 @@ async function resolveChatTarget(
     if (!connected) {
       return { error: `Provider '${requested}' is not reachable. Start it or choose another provider.` };
     }
+    // A runtime that can answer a tool round gets one; `allowTools` is exactly that answer.
+    const toolAdapter = asToolCapable(match.adapter);
     return {
       adapter: chatCapable,
       label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
       provider: match.adapter.type,
-      // Tool calling is implemented against the Ollama adapter only.
-      allowTools: match.adapter.type === 'ollama',
+      ...defined('toolAdapter', toolAdapter),
+      allowTools: Boolean(toolAdapter),
     };
   }
 
@@ -115,11 +124,13 @@ async function resolveChatTarget(
   if (!connected) {
     return { error: missingModelError };
   }
+  const toolAdapter = asToolCapable(match.adapter);
   return {
     adapter: chatCapable,
     label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
     provider: match.adapter.type,
-    allowTools: true,
+    ...defined('toolAdapter', toolAdapter),
+    allowTools: Boolean(toolAdapter),
   };
 }
 
@@ -243,12 +254,9 @@ export function createWebSocketServer(
           const abortOnClose = () => controller.abort();
           ws.once('close', abortOnClose);
           try {
-            // Tool-calling agent loops are Ollama-only; other providers (and
-            // cloud APIs) go straight to plain streaming chat.
-            const ollamaAdapter = target.allowTools
-              ? (adapterRegistry.get('ollama') as OllamaAdapter | undefined)
-              : undefined;
-            await handleChatMessage(ws, payload, target.adapter, port, ollamaAdapter, {
+            // The tool loop runs on whatever runtime can answer a tool round; the resolver decided
+            // that, and passes the adapter's tool view with the target.
+            await handleChatMessage(ws, payload, target.adapter, port, target.toolAdapter, {
               signal: controller.signal,
               provider: target.provider,
             });

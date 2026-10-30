@@ -42,7 +42,12 @@ vi.mock('../services/repositories/index.js', () => ({
   },
 }));
 
-import { buildManagementTools, handleUserMgmtIntent, safeBuildManagementTools } from './managementTools.js';
+import {
+  buildManagementTools,
+  handleUserMgmtIntent,
+  managementIntentToolName,
+  safeBuildManagementTools,
+} from './managementTools.js';
 
 /** A skill with sensible defaults. */
 function skill(overrides: Partial<Skill> = {}): Skill {
@@ -479,5 +484,40 @@ describe('safeBuildManagementTools', () => {
 
   it('delegates once there are capabilities to read', () => {
     expect(safeBuildManagementTools(agent({ skillRead: true })).tools).toHaveLength(1);
+  });
+});
+
+describe('managementIntentToolName (the dry run the gate asks)', () => {
+  it('names the tool an interception would run, and runs nothing', () => {
+    mocks.skills = [{ id: 'skill-1', name: 'Summarise', category: 'Text', enabled: true } as Skill];
+
+    expect(managementIntentToolName('delete skill "Summarise"', agent(ALL_CAPS))).toBe(MGMT_SKILL_DELETE);
+    expect(managementIntentToolName('create skill "Digest"', agent(ALL_CAPS))).toBe(MGMT_SKILL_CREATE);
+    expect(managementIntentToolName('update skill "Summarise" description "New"', agent(ALL_CAPS))).toBe(
+      MGMT_SKILL_UPDATE,
+    );
+
+    // Nothing was touched: a dry run reports what it would do, never an outcome.
+    expect(mocks.skills).toHaveLength(1);
+    expect(mocks.added).toEqual([]);
+    expect(mocks.updated).toEqual([]);
+  });
+
+  it('reports a read, so the gate can let it through', () => {
+    mocks.skills = [{ id: 'skill-1', name: 'Summarise', category: 'Text', enabled: true } as Skill];
+
+    expect(managementIntentToolName('list skills', agent(ALL_CAPS))).toBe(MGMT_SKILL_READ);
+  });
+
+  it('reports nothing when there is no intent, no agent, or no capability', () => {
+    expect(managementIntentToolName('hello there', agent(ALL_CAPS))).toBeNull();
+    expect(managementIntentToolName('list skills', undefined)).toBeNull();
+    expect(managementIntentToolName('delete skill "x"', agent({ skillRead: true }))).toBeNull();
+  });
+
+  it('reports the intent for a delete it could not carry out, which is still a decision to hold', () => {
+    // The named skill does not exist: the interception would answer "not found", and the gate should
+    // still have asked — the call *would* have been a deletion if it had matched.
+    expect(managementIntentToolName('delete skill "Ghost"', agent(ALL_CAPS))).toBe(MGMT_SKILL_DELETE);
   });
 });

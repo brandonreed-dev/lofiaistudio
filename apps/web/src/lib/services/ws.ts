@@ -18,8 +18,8 @@ export interface StudioSocketOptions {
   errorMessage: string;
   /** Called with each parsed frame; frames that are not JSON are dropped. */
   onMessage: (frame: Record<string, unknown>) => void;
-  /** Called once the socket is open, before `frame` is sent. */
-  onOpen?: () => void;
+  /** Called once the socket is open, before `frame` is sent — with the socket, for later frames. */
+  onOpen?: (socket: WebSocket) => void;
   onError?: (message: string) => void;
   onClose?: () => void;
 }
@@ -36,7 +36,7 @@ export function openStudioSocket(options: StudioSocketOptions): StudioSocketHand
   const socket = new WebSocket(webSocketUrl());
 
   socket.onopen = () => {
-    options.onOpen?.();
+    options.onOpen?.(socket);
     if (options.frame !== undefined) socket.send(JSON.stringify(options.frame));
   };
 

@@ -15,6 +15,8 @@ interface AssistantThreadProps {
   isGenerating: boolean;
   streamingContent: string;
   onRetry: (messageId: string) => void;
+  /** The ⋯ menu's toggle: the trace is recorded either way, this only hides it. */
+  showToolCalls: boolean;
 }
 
 /**
@@ -25,7 +27,14 @@ interface AssistantThreadProps {
  * be the second implementation `docs/refactor/05-duplication.md` keeps removing — and it would drift
  * the moment tool calls land.
  */
-export function AssistantThread({ sessionId, agent, isGenerating, streamingContent, onRetry }: AssistantThreadProps) {
+export function AssistantThread({
+  sessionId,
+  agent,
+  isGenerating,
+  streamingContent,
+  onRetry,
+  showToolCalls,
+}: AssistantThreadProps) {
   const messages = useChatStore((s) => (sessionId ? (s.sessions[sessionId] ?? NO_MESSAGES) : NO_MESSAGES));
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -67,6 +76,7 @@ export function AssistantThread({ sessionId, agent, isGenerating, streamingConte
             streamingContent={streamingContent}
             isLast={index === messages.length - 1}
             onRetry={onRetry}
+            showToolCalls={showToolCalls}
           />
         ))}
         <div ref={endRef} />

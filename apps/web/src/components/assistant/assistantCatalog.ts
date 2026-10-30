@@ -12,6 +12,7 @@ import type { AssistantDockMode, AssistantTab } from './types';
 export const ASSISTANT_TABS: { id: AssistantTab; label: string }[] = [
   { id: 'chat', label: 'Assistant' },
   { id: 'recent', label: 'Recent' },
+  { id: 'channels', label: 'Channels' },
 ];
 
 /**

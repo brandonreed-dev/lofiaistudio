@@ -25,6 +25,8 @@ export const DEFAULT_ASSISTANT_VIEW: AssistantViewState = {
   width: ASSISTANT_DEFAULT_WIDTH,
   tab: 'chat',
   agentId: null,
+  usePageContext: true,
+  showSkills: true,
 };
 
 /** A persisted width, clamped. A non-numeric value falls back rather than rendering NaN. */
@@ -58,6 +60,10 @@ export function parseAssistantView(raw: unknown): AssistantViewState {
     width: record.width === undefined ? ASSISTANT_DEFAULT_WIDTH : clampDockWidth(record.width),
     tab: isAssistantTab(record.tab) ? record.tab : DEFAULT_ASSISTANT_VIEW.tab,
     agentId: typeof record.agentId === 'string' && record.agentId.trim() ? record.agentId : null,
+    // Only a stored `false` turns it off. A string like `"false"` is truthy to a checkbox and to a
+    // capability check alike, which is the bug `docs/agents.md` records for agent capabilities.
+    usePageContext: record.usePageContext !== false,
+    showSkills: record.showSkills !== false,
   };
 }
 

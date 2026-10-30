@@ -10,6 +10,9 @@ export function ToolCallIndicator({ toolCalls }: { toolCalls?: ToolCallInfo[] })
   const completed = toolCalls.filter((t) => t.status === 'completed').length;
   const failed = toolCalls.filter((t) => t.status === 'failed').length;
   const running = toolCalls.filter((t) => t.status === 'running').length;
+  // A skipped call is neither: nothing ran, and nobody was stopped by an error. It gets its own count
+  // so a reply that was held and declined cannot read as a success.
+  const skipped = toolCalls.filter((t) => t.status === 'skipped').length;
 
   return (
     <div className="mt-1.5 text-[11px] text-[var(--text-2)]">
@@ -20,6 +23,7 @@ export function ToolCallIndicator({ toolCalls }: { toolCalls?: ToolCallInfo[] })
         {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         <span>
           Tools: {completed} completed{failed > 0 ? `, ${failed} failed` : ''}
+          {skipped > 0 ? `, ${skipped} skipped` : ''}
           {running > 0 ? `, ${running} running` : ''}
         </span>
       </button>
@@ -31,10 +35,17 @@ export function ToolCallIndicator({ toolCalls }: { toolCalls?: ToolCallInfo[] })
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
                   background:
-                    tc.status === 'completed' ? 'var(--green)' : tc.status === 'failed' ? 'var(--red)' : 'var(--amber)',
+                    tc.status === 'completed'
+                      ? 'var(--green)'
+                      : tc.status === 'failed'
+                        ? 'var(--red)'
+                        : tc.status === 'skipped'
+                          ? 'var(--text-3)'
+                          : 'var(--amber)',
                 }}
               />
               <span>{tc.name}</span>
+              {tc.status === 'skipped' && <span className="text-[var(--text-3)]">skipped</span>}
               {tc.durationMs && <span className="ml-auto text-[var(--text-3)]">{tc.durationMs}ms</span>}
             </div>
           ))}

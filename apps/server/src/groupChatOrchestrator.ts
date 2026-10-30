@@ -3,9 +3,8 @@ import type { Agent, RuntimeType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { GroupChatAgentInfo, GroupChatMessage, GroupChatMode, GroupJudgeDecisionInfo } from '@lofiaistudio/shared';
 import type { UsageEvent } from '@lofiaistudio/shared';
-import type { ChatCapableAdapter } from './adapters/base.js';
+import { asToolCapable, type ChatCapableAdapter } from './adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
-import type { AgentToolChatOptions } from './agentTools/runner.js';
 import { chunkTextForStream } from './agentTools/utils.js';
 import { selfOrigin } from './services/selfOrigin.js';
 import {
@@ -53,25 +52,6 @@ export interface GroupChatTarget {
 
 /** A resolver the room calls once per turn, for the model that turn names. */
 export type GroupChatTargetResolver = (modelId: string) => Promise<GroupChatTarget | { error: string }>;
-
-/** True when an adapter exposes the one method the tool loop calls. */
-function canRunToolRounds(adapter: ChatCapableAdapter): boolean {
-  // A structural check rather than `instanceof OllamaAdapter`: the adapter may be any
-  // implementation (including a test double), and the question is only whether it can answer
-  // the tool round at all.
-  return typeof (adapter as { chatCompleteRound?: unknown }).chatCompleteRound === 'function';
-}
-
-/**
- * The tool-loop view of an adapter, or `undefined` when it cannot run one.
- *
- * The cast is the price of the check above: `ChatCapableAdapter` deliberately says nothing about
- * tool calling (only Ollama implements it), so the adapter is narrowed here — once, behind a
- * runtime test — rather than at each call site.
- */
-function asToolRoundAdapter(adapter: ChatCapableAdapter): AgentToolChatOptions['adapter'] | undefined {
-  return canRunToolRounds(adapter) ? (adapter as unknown as AgentToolChatOptions['adapter']) : undefined;
-}
 
 /**
  * Server-side group chat orchestrator.
@@ -496,7 +476,7 @@ export class GroupChatOrchestrator {
       if (!this.adapter) throw new Error(target.error);
     }
     if (!this.adapter) throw new Error('No chat runtime is available for this room.');
-    return { adapter: this.adapter, provider: this.runtime, allowTools: canRunToolRounds(this.adapter) };
+    return { adapter: this.adapter, provider: this.runtime, allowTools: Boolean(asToolCapable(this.adapter)) };
   }
 
   private async executeAgentTurn(
@@ -549,7 +529,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       // turn actually used (and a room whose model cannot be resolved fails as a turn, not as
       // an unhandled throw).
       const target = await this.targetFor(agent.model);
-      const toolAdapter = target.allowTools ? asToolRoundAdapter(target.adapter) : undefined;
+      const toolAdapter = asToolCapable(target.adapter);
       // Determine if this agent has tools (skills/workflows)
       const skills = loadEnabledAgentSkills(agent.id);
       const workflows = loadEnabledAgentWorkflows(agent.id);

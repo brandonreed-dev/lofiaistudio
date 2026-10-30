@@ -339,13 +339,13 @@ describe('OllamaAdapter completion', () => {
 });
 
 describe('OllamaAdapter tool-calling round', () => {
-  it('returns the assistant message, tool calls included', async () => {
+  it('answers in the neutral contract, translating the wire’s tool_calls', async () => {
     installFetch(() =>
       jsonResponse({
         message: {
           role: 'assistant',
           content: '',
-          tool_calls: [{ function: { name: 'search', arguments: '{"q":"x"}' } }],
+          tool_calls: [{ id: 'call-1', function: { name: 'search', arguments: '{"q":"x"}' } }],
         },
       }),
     );
@@ -356,7 +356,9 @@ describe('OllamaAdapter tool-calling round', () => {
       params(),
     );
 
-    expect(message.tool_calls?.[0]?.function.name).toBe('search');
+    // The loop reads `toolCalls`; `tool_calls` is Ollama's spelling and stops at the adapter.
+    expect(message.toolCalls).toEqual([{ id: 'call-1', name: 'search', arguments: '{"q":"x"}' }]);
+    expect(message).not.toHaveProperty('tool_calls');
   });
 
   it('passes tools through, and omits the key when there are none', async () => {
@@ -391,9 +393,10 @@ describe('OllamaAdapter tool-calling round', () => {
     expect(fetchMock.mock.calls[1]?.[1]).not.toHaveProperty('signal');
   });
 
-  it('preserves the tool-call turn fields on the way out', async () => {
-    // Assistant turns carrying tool_calls and tool results carrying tool_name have to
-    // survive the rebuild, or the model loses the conversation's structure.
+  it('translates the neutral tool turns back to Ollama’s wire spelling', async () => {
+    // Assistant turns carrying tool calls and tool results carrying a name have to survive the
+    // rebuild, or the model loses the conversation's structure. The adapter is the only place that
+    // knows the wire names.
     const fetchMock = installFetch(() => jsonResponse({ message: { role: 'assistant', content: 'ok' } }));
 
     await new OllamaAdapter(ENDPOINT).chatCompleteRound(
@@ -401,8 +404,8 @@ describe('OllamaAdapter tool-calling round', () => {
       [
         // A tool-call turn carries no content at all, so the key is left out rather
         // than sent as an empty string.
-        { role: 'assistant', tool_calls: [{ function: { name: 'search' } }] },
-        { role: 'tool', tool_name: 'search', content: 'result' },
+        { role: 'assistant', toolCalls: [{ name: 'search', arguments: '{"q":"x"}' }] },
+        { role: 'tool', name: 'search', content: 'result' },
         { role: 'user', content: 'next' },
       ],
       params(),
@@ -412,6 +415,7 @@ describe('OllamaAdapter tool-calling round', () => {
       messages: Array<Record<string, unknown>>;
     };
     expect(body.messages[0]).toHaveProperty('tool_calls');
+    expect(body.messages[0]).not.toHaveProperty('toolCalls');
     expect(body.messages[0]).not.toHaveProperty('content');
     expect(body.messages[1]).toMatchObject({ role: 'tool', tool_name: 'search', content: 'result' });
     expect(body.messages[2]).toEqual({ role: 'user', content: 'next' });
@@ -429,6 +433,56 @@ describe('OllamaAdapter tool-calling round', () => {
     );
 
     expect(usage).toEqual({ prompt: 12, completion: 4, total: 16 });
+  });
+
+  it('drops the fields the neutral shape leaves out, and defaults absent arguments', async () => {
+    // Ollama omits `content` and `arguments` on some tool-call turns. Both have to survive as
+    // something the loop can use — an empty argument object is the one that matters, because parsing
+    // `undefined` would throw inside the dispatch.
+    installFetch(() =>
+      jsonResponse({ message: { role: 'assistant', tool_calls: [{ function: { name: 'search' } }] } }),
+    );
+
+    const { message } = await new OllamaAdapter(ENDPOINT).chatCompleteRound(
+      'm',
+      [{ role: 'user', content: 'go' }],
+      params(),
+    );
+
+    expect(message.content).toBeUndefined();
+    expect(message.toolCalls?.[0]?.arguments).toBe('{}');
+    // No id came back, so none is invented.
+    expect(message.toolCalls?.[0]).not.toHaveProperty('id');
+  });
+
+  it('reads a tool-role reply’s name, and defaults a missing role to assistant', async () => {
+    installFetch(() => jsonResponse({ message: { tool_name: 'search', content: 'result' } }));
+
+    const { message } = await new OllamaAdapter(ENDPOINT).chatCompleteRound(
+      'm',
+      [{ role: 'user', content: 'go' }],
+      params(),
+    );
+
+    expect(message).toEqual({ role: 'assistant', content: 'result', name: 'search' });
+  });
+
+  it('carries a call id both ways', async () => {
+    const fetchMock = installFetch(() =>
+      jsonResponse({ message: { role: 'assistant', tool_calls: [{ id: 'call-7', function: { name: 'search' } }] } }),
+    );
+
+    const { message } = await new OllamaAdapter(ENDPOINT).chatCompleteRound(
+      'm',
+      [{ role: 'assistant', toolCalls: [{ id: 'call-7', name: 'search', arguments: '{}' }] }],
+      params(),
+    );
+
+    expect(message.toolCalls?.[0]?.id).toBe('call-7');
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      messages: Array<{ tool_calls?: Array<{ id?: string }> }>;
+    };
+    expect(body.messages[0]?.tool_calls?.[0]?.id).toBe('call-7');
   });
 
   it('includes the response body in the error, since Ollama explains refusals there', async () => {

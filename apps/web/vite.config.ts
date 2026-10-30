@@ -84,13 +84,20 @@ export default defineConfig({
         // measured 77.58 / 72.02 / 77.86 / 77.81, with the drag in `hooks/` (60.68 / 42.35 / 76.66 /
         // 59.54), which three hooks exercise only through the panel test.
         'src/components/panels/socials/**': { statements: 77, branches: 72, functions: 77, lines: 77 },
+        // The assistant dock, held at its measured baseline rather than folded into the global figure:
+        // the sprint added it in one go, so pinning it here means a later phase cannot quietly drop the
+        // context strip, the Channels tab or the session wiring out of the net. These are the **glob's**
+        // own measurements (statements 83.9 / branches 80.4 / functions 81.4 / lines 82.5), which read
+        // lower than the folder row in the table because the row groups subfolders differently.
+        'src/components/assistant/**': { statements: 82, branches: 80, functions: 81, lines: 82 },
         // Everything else: the measured app-wide figure. It was pinned at 35/31/32/36 when
         // the suite covered far less, then at 72/64/70/72 (the figure a partial net read). Phase 6
         // closed every file that was at 0 %, and the Socials work took it to
         // 78.73 / 69.47 / 75.98 / 78.89 — a ratchet, not a target: the gate fails on a regression and
-        // passes on the current state. The branch floor moved 69 → 69.3 with that margin.
+        // passes on the current state. The assistant sprint measured 78.82 / 69.61 / 76.10 / 78.98,
+        // so the branch floor moved 69.3 → 69.5 with a margin rather than being pushed to the number.
         statements: 78,
-        branches: 69.3,
+        branches: 69.5,
         functions: 75,
         lines: 78,
       },

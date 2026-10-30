@@ -27,6 +27,8 @@ interface AssistantState extends AssistantViewState {
   setTab: (tab: AssistantTab) => void;
   setAgentId: (agentId: string | null) => void;
   setSessionId: (sessionId: string | null) => void;
+  setUsePageContext: (enabled: boolean) => void;
+  setShowSkills: (show: boolean) => void;
 }
 
 /** Persist the restore-able half of the state (never the session's messages). */
@@ -37,6 +39,8 @@ function persist(state: AssistantState): void {
     width: state.width,
     tab: state.tab,
     agentId: state.agentId,
+    usePageContext: state.usePageContext,
+    showSkills: state.showSkills,
   };
   writeJsonStorage(STORAGE_KEYS.assistant.view, view);
 }
@@ -45,7 +49,10 @@ const restored = parseAssistantView(readJsonStorage<unknown>(STORAGE_KEYS.assist
 
 export const useAssistantStore = create<AssistantState>((set, get) => ({
   ...restored,
-  sessionId: readJsonStorage<string | null>(STORAGE_KEYS.assistant.sessionId, null),
+  sessionId: (() => {
+    const stored = readJsonStorage<unknown>(STORAGE_KEYS.assistant.sessionId, null);
+    return typeof stored === 'string' ? stored : null;
+  })(),
 
   setOpen: (open) => {
     set({ open });
@@ -74,5 +81,13 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   setSessionId: (sessionId) => {
     set({ sessionId });
     writeJsonStorage(STORAGE_KEYS.assistant.sessionId, sessionId);
+  },
+  setUsePageContext: (usePageContext) => {
+    set({ usePageContext });
+    persist(get());
+  },
+  setShowSkills: (showSkills) => {
+    set({ showSkills });
+    persist(get());
   },
 }));

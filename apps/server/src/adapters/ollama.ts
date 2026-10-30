@@ -8,7 +8,13 @@ import type {
   GenerationTokenUsage,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, TextAdapter, type UsageListener } from './base.js';
+import {
+  BaseRuntimeAdapter,
+  TextAdapter,
+  type UsageListener,
+  type ToolRoundMessage,
+  type ToolRoundResult,
+} from './base.js';
 import { readLines } from './sse.js';
 import { createLogger } from '../services/logger.js';
 
@@ -63,6 +69,41 @@ export interface OllamaChatApiMessage {
     type?: string;
     function: { name: string; arguments?: string };
   }>;
+}
+
+/**
+ * The tool-round contract's message → Ollama's wire shape.
+ *
+ * Ollama names the fields differently from OpenAI (`tool_calls` on the assistant turn, `tool_name` on
+ * the result), which is why the loop now speaks the neutral shape in `base.ts` and each adapter
+ * translates here rather than leaking a provider's spelling into the loop.
+ */
+function toOllamaMessage(message: ToolRoundMessage): OllamaChatApiMessage {
+  const out: OllamaChatApiMessage = { role: message.role };
+  if (message.content !== undefined) out.content = message.content;
+  if (message.name) out.tool_name = message.name;
+  if (message.toolCalls?.length) {
+    out.tool_calls = message.toolCalls.map((call) => ({
+      ...defined('id', call.id),
+      function: { name: call.name, arguments: call.arguments },
+    }));
+  }
+  return out;
+}
+
+/** Ollama's answer → the neutral shape. Arguments keep Ollama's JSON string, which is what it returns. */
+function fromOllamaMessage(message: OllamaChatApiMessage): ToolRoundMessage {
+  const out: ToolRoundMessage = { role: (message.role as ToolRoundMessage['role']) ?? 'assistant' };
+  if (message.content !== undefined) out.content = message.content;
+  if (message.tool_name) out.name = message.tool_name;
+  if (message.tool_calls?.length) {
+    out.toolCalls = message.tool_calls.map((call) => ({
+      ...defined('id', call.id),
+      name: call.function.name,
+      arguments: call.function.arguments ?? '{}',
+    }));
+  }
+  return out;
 }
 
 interface OllamaResponse {
@@ -341,24 +382,23 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
   }
 
   /**
-   * Non-streaming /api/chat round. Pass `tools` for function calling; `messages` may include assistant tool_calls and tool results.
+   * Non-streaming `/api/chat` round — the tool-calling contract (`adapters/base.ts`).
+   *
+   * Pass `tools` for function calling; `messages` may carry an assistant turn's `toolCalls` and the
+   * `tool` turns that answer them. The wire spelling (`tool_calls` / `tool_name`) stays in this
+   * adapter: the loop reads `ToolRoundMessage`, so a second runtime can implement the same contract
+   * without the loop knowing either protocol.
    */
   async chatCompleteRound(
     modelId: string,
-    messages: OllamaChatApiMessage[],
+    messages: ToolRoundMessage[],
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
-  ): Promise<{ message: OllamaChatApiMessage; usage?: GenerationTokenUsage }> {
+  ): Promise<ToolRoundResult> {
     const body: Record<string, unknown> = {
       model: modelId,
-      messages: messages.map((m) => {
-        const o: Record<string, unknown> = { role: m.role };
-        if (m.content !== undefined) o.content = m.content;
-        if (m.tool_name) o.tool_name = m.tool_name;
-        if (m.tool_calls) o.tool_calls = m.tool_calls;
-        return o;
-      }),
+      messages: messages.map(toOllamaMessage),
       stream: false,
       options: {
         temperature: params.temperature,
@@ -386,7 +426,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
       throw new Error('Ollama returned no message');
     }
     const usage = usageFromOllama(data);
-    return { message: data.message, ...(usage ? { usage } : {}) };
+    return { message: fromOllamaMessage(data.message), ...(usage ? { usage } : {}) };
   }
 
   private async streamChat(

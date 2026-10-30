@@ -306,7 +306,7 @@ export function Layout() {
         one trigger (the top bar's), one conversation model (a real `ChatSession`). See
         `docs/refactor/12-assistant-sprint.md`.
       */}
-      <AssistantDock />
+      <AssistantDock view={activeHandle?.view ?? null} />
       <div className="fixed bottom-4 right-4 z-[120] flex flex-col gap-2">
         {toasts.map((toast) => (
           <button

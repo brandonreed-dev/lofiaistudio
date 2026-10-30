@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agent, Skill } from '@lofiaistudio/shared';
-import { MGMT_SKILL_CREATE, MGMT_SKILL_READ } from './constants.js';
+import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ } from './constants.js';
 
 /**
  * Tests for the agent tool-call loop.
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   invokeSkill: vi.fn(),
   invokeWorkflow: vi.fn(),
   handleUserMgmtIntent: vi.fn(),
+  managementIntentToolName: vi.fn(),
   safeBuildManagementTools: vi.fn(),
   safeBuildProjectTools: vi.fn(),
   updateSkill: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('./workflowTools.js', () => ({
 
 vi.mock('./managementTools.js', () => ({
   handleUserMgmtIntent: mocks.handleUserMgmtIntent,
+  managementIntentToolName: mocks.managementIntentToolName,
   safeBuildManagementTools: mocks.safeBuildManagementTools,
 }));
 
@@ -74,9 +76,9 @@ function adapterReturning(...messages: unknown[]): ChatAdapter {
   return { chatCompleteRound };
 }
 
-/** A tool call as Ollama reports it. */
+/** A tool call as the neutral contract carries it (the adapter does the wire translation). */
 function toolCall(name: string, args: Record<string, unknown> = {}) {
-  return { function: { name, arguments: JSON.stringify(args) } };
+  return { name, arguments: JSON.stringify(args) };
 }
 
 /** Runs the loop with the usual options filled in. */
@@ -105,6 +107,9 @@ beforeEach(() => {
   mocks.invokeWorkflow.mockReset();
   mocks.handleUserMgmtIntent.mockReset();
   mocks.handleUserMgmtIntent.mockReturnValue(null);
+  // The dry run the gate asks first. Null unless a test says an interception would write.
+  mocks.managementIntentToolName.mockReset();
+  mocks.managementIntentToolName.mockReturnValue(null);
   mocks.safeBuildManagementTools.mockReset();
   mocks.safeBuildManagementTools.mockReturnValue({ tools: [], handlers: new Map() });
   mocks.safeBuildProjectTools.mockReset();
@@ -136,7 +141,7 @@ describe('runAgentToolChat', () => {
     const chatCompleteRound = vi
       .fn()
       .mockResolvedValueOnce({
-        message: { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+        message: { role: 'assistant', content: '', toolCalls: [toolCall('s_skill_1')] },
         usage: { prompt: 10, completion: 2, total: 12 },
       })
       .mockResolvedValueOnce({
@@ -155,7 +160,7 @@ describe('runAgentToolChat', () => {
     const chatCompleteRound = vi
       .fn()
       .mockResolvedValueOnce({
-        message: { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+        message: { role: 'assistant', content: '', toolCalls: [toolCall('s_skill_1')] },
         usage: { completion: 3, total: 3 },
       })
       .mockResolvedValueOnce({ message: { role: 'assistant', content: 'done' }, usage: { completion: 4, total: 4 } });
@@ -227,7 +232,7 @@ describe('run cancellation and progress', () => {
   it('reports each completed round, 1-based', async () => {
     mocks.invokeSkill.mockResolvedValue('tool result');
     const adapter = adapterReturning(
-      { role: 'assistant', content: '', tool_calls: [toolCall('s_skill_1')] },
+      { role: 'assistant', content: '', toolCalls: [toolCall('s_skill_1')] },
       { role: 'assistant', content: 'finished' },
     );
     const onRound = vi.fn();
@@ -282,7 +287,7 @@ describe('tool dispatch', () => {
     mocks.invokeSkill.mockResolvedValue({ answer: 42 });
     const { promise, adapter } = run({
       adapter: adapterReturning(
-        { content: '', tool_calls: [toolCall('s_skill_1', { q: 'x' })] },
+        { content: '', toolCalls: [toolCall('s_skill_1', { q: 'x' })] },
         { content: 'finished' },
       ),
     });
@@ -306,7 +311,7 @@ describe('tool dispatch', () => {
     const { promise } = run({
       agent: agent(),
       sessionId: 'sess-1',
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('s_skill_1')] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
     });
 
     await promise;
@@ -322,7 +327,7 @@ describe('tool dispatch', () => {
 
   it('reports a skill tool whose skill is no longer installed', async () => {
     const { promise, adapter } = run({
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('s_skill_1')] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
       skills: [],
     });
 
@@ -337,7 +342,9 @@ describe('tool dispatch', () => {
     const wf = { id: 'wf-1', name: 'Digest', enabled: true } as never;
     const { promise } = run({
       workflows: [wf],
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      // A workflow can do anything, so the policy holds the call; this test is about dispatch.
+      approve: async () => true,
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
     });
 
     await promise;
@@ -349,7 +356,7 @@ describe('tool dispatch', () => {
     mocks.workflowTools = { tools: [{ type: 'function' }], toolNameToWorkflowId: new Map([['w_wf_1', 'wf-1']]) };
     const { promise, adapter } = run({
       workflows: [],
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
     });
 
     await promise;
@@ -359,7 +366,7 @@ describe('tool dispatch', () => {
 
   it('reports an unknown tool name rather than failing', async () => {
     const { promise, adapter } = run({
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('nope')] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('nope')] }, { content: 'done' }),
     });
 
     await promise;
@@ -371,7 +378,7 @@ describe('tool dispatch', () => {
     mocks.invokeSkill.mockResolvedValue('ok');
     const { promise } = run({
       adapter: adapterReturning(
-        { content: '', tool_calls: [{ function: { name: 's_skill_1', arguments: '{not json' } }] },
+        { content: '', toolCalls: [{ name: 's_skill_1', arguments: '{not json' }] },
         { content: 'done' },
       ),
     });
@@ -384,7 +391,7 @@ describe('tool dispatch', () => {
   it('reports a tool that threw as an error result', async () => {
     mocks.invokeSkill.mockRejectedValue(new Error('skill blew up'));
     const { promise, adapter } = run({
-      adapter: adapterReturning({ content: '', tool_calls: [toolCall('s_skill_1')] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
     });
 
     await promise;
@@ -400,8 +407,10 @@ describe('tool dispatch', () => {
     });
     const { promise } = run({
       agent: agent(),
+      // Creating a skill is a write, so it is held until the (here permissive) approver answers.
+      approve: async () => true,
       adapter: adapterReturning(
-        { content: '', tool_calls: [toolCall(MGMT_SKILL_CREATE, { name: 'X' })] },
+        { content: '', toolCalls: [toolCall(MGMT_SKILL_CREATE, { name: 'X' })] },
         { content: 'done' },
       ),
     });
@@ -413,7 +422,7 @@ describe('tool dispatch', () => {
 
   it('skips a tool call with no function name', async () => {
     const { promise } = run({
-      adapter: adapterReturning({ content: '', tool_calls: [{ function: {} }] }, { content: 'done' }),
+      adapter: adapterReturning({ content: '', toolCalls: [{ name: '' }] }, { content: 'done' }),
     });
 
     await expect(promise).resolves.toBe('done');
@@ -494,7 +503,7 @@ describe('round limits and the final check', () => {
   /** A model that keeps calling the same tool, optionally with text each round. */
   function loopingAdapter(content = '') {
     return {
-      chatCompleteRound: vi.fn().mockResolvedValue({ message: { content, tool_calls: [toolCall('s_skill_1')] } }),
+      chatCompleteRound: vi.fn().mockResolvedValue({ message: { content, toolCalls: [toolCall('s_skill_1')] } }),
     };
   }
 
@@ -550,5 +559,266 @@ describe('round limits and the final check', () => {
     const { promise } = run({ adapter: loopingAdapter('You have three skills installed.') });
 
     await expect(promise).resolves.toBe('You have three skills installed.');
+  });
+
+  describe('the approval gate', () => {
+    /** A workflow the agent can call, so a held call has something real to name. */
+    function withWorkflow() {
+      mocks.workflowTools = { tools: [{ type: 'function' }], toolNameToWorkflowId: new Map([['w_wf_1', 'wf-1']]) };
+      return { id: 'wf-1', name: 'Digest', enabled: true } as never;
+    }
+
+    it('does not run a write when nothing can ask — the default is no', async () => {
+      const wf = withWorkflow();
+      const onTool = vi.fn();
+      const { promise } = run({
+        workflows: [wf],
+        onTool,
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(mocks.invokeWorkflow).not.toHaveBeenCalled();
+      expect(onTool.mock.calls.map((call) => call[0].status)).toEqual(['skipped']);
+      expect(String(onTool.mock.calls[0]?.[0].reason)).toContain('nothing to ask');
+    });
+
+    it('tells the model it was skipped, so the reply cannot claim the work was done', async () => {
+      withWorkflow();
+      const { promise, adapter } = run({
+        workflows: [{ id: 'wf-1', name: 'Digest', enabled: true } as never],
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      const [, messages] = adapter.chatCompleteRound.mock.calls[1] as [
+        string,
+        Array<{ role: string; content?: string }>,
+      ];
+      const tool = messages.filter((message) => message.role === 'tool').pop();
+      expect(tool?.content).toContain('"skipped":true');
+    });
+
+    it('asks with the tool, its family and a reason — and never with the arguments', async () => {
+      withWorkflow();
+      const approve = vi.fn(async () => true);
+      const { promise } = run({
+        workflows: [{ id: 'wf-1', name: 'Digest', enabled: true } as never],
+        approve,
+        adapter: adapterReturning(
+          { content: '', toolCalls: [toolCall('w_wf_1', { secret: 'body' })] },
+          { content: 'done' },
+        ),
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(approve).toHaveBeenCalledTimes(1);
+      const request = approve.mock.calls[0]?.[0] as Record<string, unknown>;
+      expect(request).toMatchObject({ name: 'w_wf_1', kind: 'workflow' });
+      expect(String(request.reason)).toContain('workflow');
+      expect(request).not.toHaveProperty('arguments');
+      expect(JSON.stringify(request)).not.toContain('body');
+    });
+
+    it('runs the call once the human says yes', async () => {
+      const wf = withWorkflow();
+      mocks.invokeWorkflow.mockResolvedValue({ ok: true });
+      const onTool = vi.fn();
+      const { promise } = run({
+        workflows: [wf],
+        approve: async () => true,
+        onTool,
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(mocks.invokeWorkflow).toHaveBeenCalledTimes(1);
+      // `started` only once it actually began: a row for a call that never ran would be a lie.
+      expect(onTool.mock.calls.map((call) => call[0].status)).toEqual(['started', 'completed']);
+    });
+
+    it('reads are not asked about, and a POST skill is', async () => {
+      mocks.invokeSkill.mockResolvedValue('ok');
+      const approve = vi.fn(async () => true);
+
+      // A GET http skill reads: nothing to decide, so the call runs.
+      const read = run({
+        approve,
+        skills: [skill({ executionType: 'http', method: 'GET', endpoint: 'https://example.test/x' })],
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
+      });
+      await expect(read.promise).resolves.toBe('done');
+      expect(approve).not.toHaveBeenCalled();
+      expect(mocks.invokeSkill).toHaveBeenCalledTimes(1);
+
+      // The same skill declared POST can change something outside the Studio, so it is held.
+      mocks.invokeSkill.mockClear();
+      const deny = vi.fn(async () => false);
+      const write = run({
+        approve: deny,
+        skills: [skill({ executionType: 'http', method: 'POST', endpoint: 'https://example.test/x' })],
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
+      });
+      await expect(write.promise).resolves.toBe('done');
+      expect(deny).toHaveBeenCalledTimes(1);
+      expect(mocks.invokeSkill).not.toHaveBeenCalled();
+    });
+
+    it('an approver that throws is a no, not a run', async () => {
+      const wf = withWorkflow();
+      const onTool = vi.fn();
+      const { promise } = run({
+        workflows: [wf],
+        approve: async () => {
+          throw new Error('socket exploded');
+        },
+        onTool,
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('w_wf_1')] }, { content: 'done' }),
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(mocks.invokeWorkflow).not.toHaveBeenCalled();
+      expect(String(onTool.mock.calls[0]?.[0].reason)).toContain('socket exploded');
+    });
+
+    it('holds an intercepted management intent, which is a write no tool call covers', async () => {
+      mocks.managementIntentToolName.mockReturnValue(MGMT_SKILL_DELETE);
+      const approve = vi.fn(async () => false);
+      const { promise, onToken } = run({
+        agent: agent(),
+        approve,
+        baseMessages: [{ role: 'user', content: 'delete skill "Fetch"' }],
+      });
+
+      const text = await promise;
+
+      // Nothing ran, the interceptor was never even asked to, and the reply says so.
+      expect(approve).toHaveBeenCalledTimes(1);
+      expect(mocks.handleUserMgmtIntent).not.toHaveBeenCalled();
+      expect(text).toContain('Nothing was changed');
+      expect(onToken.mock.calls.map((call) => call[0]).join('')).toContain('Nothing was changed');
+    });
+
+    it('lets an approved interception run, and does not ask about one that only reads', async () => {
+      mocks.managementIntentToolName.mockReturnValue(MGMT_SKILL_CREATE);
+      mocks.handleUserMgmtIntent.mockReturnValue({
+        toolName: MGMT_SKILL_CREATE,
+        toolContent: JSON.stringify({ success: true }),
+      });
+      const approved = vi.fn(async () => true);
+      const write = run({
+        agent: agent(),
+        approve: approved,
+        baseMessages: [{ role: 'user', content: 'create skill "Digest"' }],
+      });
+
+      await expect(write.promise).resolves.toBe('done');
+      expect(approved).toHaveBeenCalledTimes(1);
+      expect(mocks.handleUserMgmtIntent).toHaveBeenCalledTimes(1);
+
+      mocks.managementIntentToolName.mockReturnValue(MGMT_SKILL_READ);
+      const read = run({ agent: agent(), approve: approved, baseMessages: [{ role: 'user', content: 'list skills' }] });
+      await read.promise;
+      expect(approved).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('tool events (the skill trace)', () => {
+    it('reports a call starting and finishing, with a measured duration', async () => {
+      mocks.invokeSkill.mockResolvedValue('tool result');
+      const onTool = vi.fn();
+      const { promise } = run({
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1', { q: 'x' })] }, { content: 'done' }),
+        onTool,
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      // Two events, one call: the pair is what lets a transcript show a running row and then its result.
+      expect(onTool).toHaveBeenCalledTimes(2);
+      expect(onTool.mock.calls[0]?.[0]).toMatchObject({ name: 's_skill_1', status: 'started' });
+      expect(onTool.mock.calls[1]?.[0]).toMatchObject({ name: 's_skill_1', status: 'completed' });
+      expect(typeof onTool.mock.calls[1]?.[0].durationMs).toBe('number');
+      // Arguments are not part of the event: a skill input can carry a mailbox body, and the web
+      // persists these on the message.
+      expect(onTool.mock.calls[1]?.[0]).not.toHaveProperty('arguments');
+    });
+
+    it('gives a call an id even when the model omits one, and keeps the model’s when it does not', async () => {
+      mocks.invokeSkill.mockResolvedValue('ok');
+      const onTool = vi.fn();
+      const { promise } = run({
+        adapter: adapterReturning(
+          { content: '', toolCalls: [{ name: 's_skill_1', arguments: '{}' }] },
+          { content: '', toolCalls: [{ id: 'call-9', name: 's_skill_1', arguments: '{}' }] },
+          { content: 'done' },
+        ),
+        onTool,
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      const ids = onTool.mock.calls.filter((call) => call[0].status === 'started').map((call) => call[0].callId);
+      expect(ids[0]).toMatch(/^s_skill_1-/);
+      expect(ids[1]).toBe('call-9');
+    });
+
+    it('reports a failed call with the reason, and still returns the model’s reply', async () => {
+      mocks.invokeSkill.mockRejectedValue(new Error('mailbox refused'));
+      const onTool = vi.fn();
+      const { promise } = run({
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
+        onTool,
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(onTool.mock.calls[1]?.[0]).toMatchObject({
+        name: 's_skill_1',
+        status: 'failed',
+        error: 'mailbox refused',
+      });
+    });
+
+    it('reports an unknown tool as failed rather than as a success', async () => {
+      const onTool = vi.fn();
+      const { promise } = run({
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('nope')] }, { content: 'done' }),
+        onTool,
+      });
+
+      await expect(promise).resolves.toBe('done');
+
+      expect(onTool.mock.calls[1]?.[0]).toMatchObject({ name: 'nope', status: 'failed' });
+      expect(String(onTool.mock.calls[1]?.[0].error)).toContain('Unknown tool');
+    });
+
+    it('reports nothing when the model answers without calling a tool', async () => {
+      const onTool = vi.fn();
+      const { promise } = run({ adapter: adapterReturning({ content: 'plain answer' }), onTool });
+
+      await expect(promise).resolves.toBe('plain answer');
+
+      expect(onTool).not.toHaveBeenCalled();
+    });
+
+    it('survives a listener that throws — telemetry never fails a reply', async () => {
+      mocks.invokeSkill.mockResolvedValue('ok');
+      const onTool = vi.fn(() => {
+        throw new Error('listener exploded');
+      });
+
+      const { promise } = run({
+        adapter: adapterReturning({ content: '', toolCalls: [toolCall('s_skill_1')] }, { content: 'done' }),
+        onTool,
+      });
+
+      await expect(promise).resolves.toBe('done');
+    });
   });
 });

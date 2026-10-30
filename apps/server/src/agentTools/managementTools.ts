@@ -17,11 +17,17 @@ const CREATE_SKILL_PREFIX = /^(create|make)\s+(a\s+)?skill\s+(called|named)?\s*/
  * Returns a tool response that can be injected into the conversation,
  * or null if no management intent is detected.
  * This bypasses the model's inability to call Ollama function tools for management.
+ *
+ * `execute: false` runs the **same detection** without touching a repository: the runner asks what an
+ * interception would do, so that a mutation cannot happen on this path without an approval first
+ * (`toolPolicy.ts`). A dry run reports the tool name and no outcome.
  */
 export function handleUserMgmtIntent(
   userText: string,
   agent: Agent | undefined,
+  options?: { execute?: boolean },
 ): { toolName: string; toolContent: string } | null {
+  const execute = options?.execute !== false;
   if (!agent?.capabilities) return null;
   const text = userText.trim();
   const lower = text.toLowerCase();
@@ -31,18 +37,20 @@ export function handleUserMgmtIntent(
     const skillName = extractQuotedName(text) ?? text.replace(/^(delete|remove)\s+(the\s+)?skill\s+/i, '').trim();
     if (skillName) {
       // Try direct ID match first, then case-insensitive name
-      let result = skillRepository.remove(skillName);
-      if (!result) {
+      let result = execute ? skillRepository.remove(skillName) : undefined;
+      let found = Boolean(result);
+      if (!found) {
         const allSkills = skillRepository.list();
         const skill = allSkills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
         if (skill) {
-          result = skillRepository.remove(skill.id);
+          if (execute) result = skillRepository.remove(skill.id);
+          found = true;
         }
       }
-      if (result) {
+      if (found) {
         return {
           toolName: MGMT_SKILL_DELETE,
-          toolContent: JSON.stringify({ success: true, deleted: skillName }),
+          toolContent: execute ? JSON.stringify({ success: true, deleted: skillName }) : '',
         };
       } else {
         // Skill not found — list available skills to help the user
@@ -88,10 +96,10 @@ export function handleUserMgmtIntent(
         createdAt: stamp,
         updatedAt: stamp,
       } as Skill;
-      skillRepository.add(skill);
+      if (execute) skillRepository.add(skill);
       return {
         toolName: MGMT_SKILL_CREATE,
-        toolContent: JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name } }),
+        toolContent: execute ? JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name } }) : '',
       };
     }
   }
@@ -130,10 +138,12 @@ export function handleUserMgmtIntent(
         if (/\benabled?\b/i.test(lower) && !/disabled?\b/i.test(lower)) updates.enabled = true;
         if (/\bdisabled?\b/i.test(lower)) updates.enabled = false;
         if (Object.keys(updates).length > 0) {
-          skillRepository.update(skill.id, { ...updates, updatedAt: new Date().toISOString() });
+          if (execute) skillRepository.update(skill.id, { ...updates, updatedAt: new Date().toISOString() });
           return {
             toolName: MGMT_SKILL_UPDATE,
-            toolContent: JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name, updates } }),
+            toolContent: execute
+              ? JSON.stringify({ success: true, skill: { id: skill.id, name: skill.name, updates } })
+              : '',
           };
         }
         return {
@@ -190,6 +200,19 @@ export function handleUserMgmtIntent(
   }
   return null;
 }
+/**
+ * The management tool an interception *would* run, without running it.
+ *
+ * The interceptor above executes a mutation straight from the user's words, before the model is asked
+ * anything — a write path behind the tool loop's back. A gate the loop owns would be a fiction if this
+ * path stayed open, so the loop asks this first (a dry run of the same detector), then lets the
+ * interception run only if the answer was yes. Two passes over the same regexes beats a second copy of
+ * them drifting.
+ */
+export function managementIntentToolName(userText: string, agent: Agent | undefined): string | null {
+  return handleUserMgmtIntent(userText, agent, { execute: false })?.toolName ?? null;
+}
+
 /**
  * Build built-in management function tools based on an agent's capabilities.
  * These are injected alongside regular skill/workflow tools during agent chat.

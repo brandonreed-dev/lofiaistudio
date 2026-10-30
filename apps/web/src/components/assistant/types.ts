@@ -8,11 +8,11 @@
 /**
  * The dock's tabs.
  *
- * `channels` is deliberately absent until its view exists: a tab that renders nothing is the
- * "control that cannot act" failure `docs/refactor/06-conventions.md` §8 forbids. It lands with the
- * Channels half of Phase 1.
+ * `channels` is a **reader** for the relays: the list, one transcript, a reply, and the drafts held for
+ * a human. Connecting, editing and removing a channel stay in the Chat panel's Channels tab, and this
+ * one says so — a second manager would be a second place to keep in sync.
  */
-export type AssistantTab = 'chat' | 'recent';
+export type AssistantTab = 'chat' | 'recent' | 'channels';
 
 /**
  * How the dock sits over the page.
@@ -31,4 +31,13 @@ export interface AssistantViewState {
   tab: AssistantTab;
   /** The agent the dock talks to; `null` means "the default agent". */
   agentId: string | null;
+  /**
+   * Whether the page's name and measured summary ride along with each prompt.
+   *
+   * It lives here because it is view state the strip renders — and because persisting it with the
+   * rest means the disclosure and the behaviour can never be restored out of step.
+   */
+  usePageContext: boolean;
+  /** Whether an assistant reply shows the skills/tools it used (the ⋯ menu's toggle). */
+  showSkills: boolean;
 }

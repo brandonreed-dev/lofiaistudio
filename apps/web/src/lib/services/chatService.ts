@@ -1,4 +1,11 @@
-import type { ChatMessage, ChatSession, ChatMemoryConfig, TextGenerationParams } from '@lofiaistudio/shared';
+import type {
+  ChatMessage,
+  ChatSession,
+  ChatMemoryConfig,
+  ChatToolEvent,
+  ChatApprovalRequest,
+  TextGenerationParams,
+} from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { openStudioSocket } from '@/lib/services/ws';
@@ -230,6 +237,21 @@ export interface ChatStreamCallbacks {
   onToken: (token: string) => void;
   onComplete: (content: string) => void;
   onError: (message: string) => void;
+  /**
+   * A tool call started or finished.
+   *
+   * Only an agent whose runtime can answer a tool round produces these (`asToolCapable`), so their
+   * absence is meaningful: a runtime without the capability answers without tools rather than
+   * emitting an empty trace.
+   */
+  onToolCall?: (event: ChatToolEvent) => void;
+  /**
+   * A write is being held for a human decision.
+   *
+   * The run has stopped and will not continue until `sendToolApproval` answers this request — the server
+   * skips the call on a timeout, a closed socket or a Stop, so an unanswered card is never a write.
+   */
+  onApprovalRequest?: (request: ChatApprovalRequest) => void;
   /** Always invoked once the socket closes (after completion/error or transport drop). */
   onClose?: () => void;
 }
@@ -242,6 +264,9 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
   const handle = openStudioSocket({
     frame: { type: 'chat', payload: request },
     errorMessage: 'Unable to connect to the local chat runtime.',
+    // Kept so an approval can be answered: the card outlives the request that opened the socket, and
+    // the answer has to travel on that same socket (the server answers it per request).
+    onOpen: (socket) => liveStreams.set(request.requestId, socket),
 
     onMessage: (frame) => {
       const data = frame as {
@@ -250,6 +275,12 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
         token?: unknown;
         content?: unknown;
         error?: unknown;
+        callId?: unknown;
+        name?: unknown;
+        kind?: unknown;
+        reason?: unknown;
+        status?: unknown;
+        durationMs?: unknown;
       };
 
       // Ignore events for other in-flight requests on the shared socket.
@@ -262,14 +293,50 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
         return;
       }
 
+      // A call the Studio will not run alone. Until it is answered nothing happens, so the card is the
+      // only way forward and the callback is always given one.
+      if (data.type === 'approval_request') {
+        callbacks.onApprovalRequest?.({
+          requestId: String(data.requestId ?? request.requestId),
+          callId: String(data.callId ?? ''),
+          name: String(data.name ?? 'tool'),
+          kind: data.kind === 'workflow' || data.kind === 'skill' ? data.kind : 'studio',
+          reason: String(data.reason ?? 'This call changes something, so it needs your approval.'),
+        });
+        return;
+      }
+
+      // A tool call's two frames. `status` is only meaningful on the result frame; a `tool_call`
+      // frame is by definition the start.
+      if (data.type === 'tool_call' || data.type === 'tool_result') {
+        const started = data.type === 'tool_call';
+        callbacks.onToolCall?.({
+          callId: String(data.callId ?? ''),
+          name: String(data.name ?? 'tool'),
+          status: started
+            ? 'started'
+            : data.status === 'failed'
+              ? 'failed'
+              : data.status === 'skipped'
+                ? 'skipped'
+                : 'completed',
+          ...(typeof data.durationMs === 'number' ? { durationMs: data.durationMs } : {}),
+          ...(typeof data.error === 'string' ? { error: data.error } : {}),
+          ...(typeof data.reason === 'string' ? { reason: data.reason } : {}),
+        });
+        return;
+      }
+
       if (data.type === 'complete') {
         callbacks.onComplete(String(data.content ?? ''));
+        liveStreams.delete(request.requestId);
         handle.dispose();
         return;
       }
 
       if (data.type === 'error') {
         callbacks.onError(String(data.error ?? 'Chat request failed'));
+        liveStreams.delete(request.requestId);
         handle.dispose();
       }
     },
@@ -278,5 +345,30 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
     ...defined('onClose', callbacks.onClose),
   });
 
-  return handle.dispose;
+  return () => {
+    // A stopped or unmounted stream can no longer answer a held call; the server skips it.
+    liveStreams.delete(request.requestId);
+    handle.dispose();
+  };
+}
+
+/**
+ * Sockets with a chat request in flight, by request id.
+ *
+ * An approval is answered **after** the frame that opened the stream, so the answer needs the socket the
+ * request is running on — and that socket belongs to the request, not to the card. Returns `false` when
+ * there is no open stream: the UI then says the call was skipped instead of pretending it answered.
+ */
+const liveStreams = new Map<string, WebSocket>();
+
+/** Answer a held tool call. `false` means the stream is gone, so nothing was sent. */
+export function sendToolApproval(requestId: string, callId: string, approved: boolean): boolean {
+  const socket = liveStreams.get(requestId);
+  // 1 === OPEN; a socket that is closing cannot carry the answer either.
+  if (!socket || socket.readyState !== 1) {
+    liveStreams.delete(requestId);
+    return false;
+  }
+  socket.send(JSON.stringify({ type: 'tool_approval', requestId, callId, approved }));
+  return true;
 }

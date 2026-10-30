@@ -15,6 +15,9 @@ interface AssistantHeaderProps {
   onOpenInChat: () => void;
   onExport: () => void;
   onClose: () => void;
+  /** The ⋯ menu's skill-trace toggle, owned by the store so it survives a reload. */
+  showSkills: boolean;
+  onToggleSkills: () => void;
   /** Export is offered only once there is something to export. */
   hasMessages: boolean;
 }
@@ -39,6 +42,8 @@ export function AssistantHeader({
   onExport,
   onClose,
   hasMessages,
+  showSkills,
+  onToggleSkills,
 }: AssistantHeaderProps) {
   return (
     <div className="flex items-start gap-2.5 border-b border-[var(--border-c)] px-3 py-2.5">
@@ -98,7 +103,12 @@ export function AssistantHeader({
         >
           <MessageSquare size={15} />
         </button>
-        <AssistantMenu onExport={onExport} hasMessages={hasMessages} />
+        <AssistantMenu
+          onExport={onExport}
+          hasMessages={hasMessages}
+          showSkills={showSkills}
+          onToggleSkills={onToggleSkills}
+        />
         <button
           type="button"
           className={ICON_BUTTON}

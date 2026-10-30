@@ -1,12 +1,12 @@
 import type { Agent, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
-import type { OllamaAdapter, OllamaChatApiMessage } from '../adapters/ollama.js';
-import type { UsageListener } from '../adapters/base.js';
+import type { ToolCapableAdapter, ToolRoundMessage, UsageListener } from '../adapters/base.js';
 import { MAX_TOOL_ROUNDS, MGMT_MUTATION_TOOL_IDS, MGMT_SKILL_READ, TOOL_SYSTEM_HINT } from './constants.js';
 import { buildOllamaToolsFromSkills, invokeSkillForAgentChat } from './skillTools.js';
 import { buildOllamaToolsFromWorkflows, invokeWorkflowForAgentChat } from './workflowTools.js';
-import { handleUserMgmtIntent, safeBuildManagementTools } from './managementTools.js';
+import { handleUserMgmtIntent, managementIntentToolName, safeBuildManagementTools } from './managementTools.js';
 import { safeBuildProjectTools } from './projectTools.js';
+import { decideToolCall, type ToolApprovalKind } from './toolPolicy.js';
 import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
@@ -14,14 +14,13 @@ const log = createLogger('agent-tools');
 
 export interface AgentToolChatOptions {
   /**
-   * The Ollama adapter's tool-calling round.
+   * The adapter's tool round.
    *
-   * Narrowed from the whole `OllamaAdapter` because this loop calls exactly one method on it
-   * (`chatCompleteRound`) — and the group-chat orchestrator, which now accepts any
-   * chat-capable runtime, needs a type it can honestly say a non-Ollama adapter *does not*
-   * satisfy. The socket layer decides `allowTools`; this type is what that decision means.
+   * `ToolCapableAdapter` (in `adapters/base.ts`), not `OllamaAdapter`: the loop reads a neutral
+   * `ToolRoundMessage`, so which protocol serves it is the adapter's business. That is what lets a
+   * second runtime answer tool rounds without this file changing.
    */
-  adapter: Pick<OllamaAdapter, 'chatCompleteRound'>;
+  adapter: ToolCapableAdapter;
   modelId: string;
   baseMessages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   params: TextGenerationParams;
@@ -50,6 +49,23 @@ export interface AgentToolChatOptions {
    */
   signal?: AbortSignal;
   /**
+   * Called once per tool call, before it runs and after it finishes.
+   *
+   * This is what turns "the agent used a skill" from a claim into a record: the socket forwards each
+   * event as a `tool_call` / `tool_result` frame, and the web persists them on the message, so a
+   * transcript can say which tools ran and how long they took. The **arguments are deliberately not
+   * included** — a skill input can carry a mailbox body, and these events are persisted.
+   */
+  onTool?: (event: AgentToolEvent) => void;
+  /**
+   * Ask a human whether a held call may run. **A no is the only safe default.**
+   *
+   * The runner awaits this before anything the policy calls a write. Absent, timeout, a thrown error or
+   * a cleared answer all mean *no* — `agentTools/toolPolicy.ts` decides what needs asking, and this is
+   * the only thing that can say yes.
+   */
+  approve?: (request: AgentApprovalRequest) => Promise<boolean>;
+  /**
    * Called after each completed round, with the 1-based round number.
    *
    * This is the only honest progress signal this build has: a tool-loop reply is
@@ -58,6 +74,35 @@ export interface AgentToolChatOptions {
    * it while the run is still going.
    */
   onRound?: (round: number) => void;
+}
+
+/** One tool call's lifecycle, as a listener sees it. Mirrors the web's `ChatToolEvent`. */
+export interface AgentToolEvent {
+  /** Stable per call: the model's own id when it gives one, else a derived one. */
+  callId: string;
+  name: string;
+  /** `skipped` means the policy held the call and nothing ran. */
+  status: 'started' | 'completed' | 'failed' | 'skipped';
+  durationMs?: number;
+  error?: string;
+  /** Why a call did not run. Only ever set on `skipped`. */
+  reason?: string;
+}
+
+/**
+ * A call the policy holds until a human decides.
+ *
+ * Deliberately **not** `{ ...decision, arguments }`: the arguments never leave the server. A skill input
+ * can carry a mailbox body, the card is rendered from a frame, and the decision is recorded in the
+ * activity log — three places a private value should not reach to explain "this changes your skills".
+ */
+export interface AgentApprovalRequest {
+  callId: string;
+  /** The tool the model asked for, so the human knows what they are allowing. */
+  name: string;
+  kind: ToolApprovalKind;
+  /** What it would change, in one sentence. */
+  reason: string;
 }
 
 /** Token totals across tool rounds. `saw*` keeps "reported as 0" distinct from "not reported". */
@@ -132,48 +177,106 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
     ...defined('agentId', options.agent?.id),
     ...defined('sessionId', options.sessionId),
   };
+  /**
+   * Report a tool call's lifecycle without letting a listener break the loop.
+   *
+   * The same rule `onUsage` and `onRound` follow: telemetry must never turn a delivered reply into a
+   * failed chat.
+   */
+  const emitTool = (event: AgentToolEvent) => {
+    if (!options.onTool) return;
+    try {
+      options.onTool(event);
+    } catch (error) {
+      log.warn(`Tool listener failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  /**
+   * Ask, and read every answer but a clear yes as no.
+   *
+   * Fail-closed in one place: no approver (a room, a schedule, a test), a rejection, a timeout the
+   * approver turns into `false`, or a throw all leave the call unrun. The reason travels with the
+   * decision so the transcript can say *why* nothing happened instead of silently dropping it.
+   */
+  const askApproval = async (request: AgentApprovalRequest): Promise<{ approved: boolean; reason?: string }> => {
+    if (!options.approve) {
+      return { approved: false, reason: 'This run has nothing to ask — so the call was skipped.' };
+    }
+    try {
+      return (await options.approve(request))
+        ? { approved: true }
+        : { approved: false, reason: 'The call was not approved.' };
+    } catch (error) {
+      return {
+        approved: false,
+        reason: `The approval could not be completed, so the call was skipped: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      };
+    }
+  };
   // Snapshot of skills before any tool calls, for hallucination verification
   const skillsSnapshot = new Set(skillRepository.list().map((s) => `${s.id}:${s.name}`));
-  const ollamaMessages: OllamaChatApiMessage[] = [];
+  const messages: ToolRoundMessage[] = [];
   if (options.baseMessages[0]?.role === 'system') {
     // Remove the CRITICAL RULE part from the hint since we handle this server-side now
     const cleanHint = TOOL_SYSTEM_HINT;
-    ollamaMessages.push({
+    messages.push({
       role: 'system',
       content: `${options.baseMessages[0].content}\n\n${cleanHint}`,
     });
-    ollamaMessages.push(...options.baseMessages.slice(1).map((m) => ({ role: m.role, content: m.content })));
+    messages.push(...options.baseMessages.slice(1).map((m) => ({ role: m.role, content: m.content })));
   } else {
-    ollamaMessages.push({ role: 'system', content: TOOL_SYSTEM_HINT });
-    ollamaMessages.push(...options.baseMessages.map((m) => ({ role: m.role, content: m.content })));
+    messages.push({ role: 'system', content: TOOL_SYSTEM_HINT });
+    messages.push(...options.baseMessages.map((m) => ({ role: m.role, content: m.content })));
   }
   // â”€â”€ Pre-process user message for management intent â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Bypass the model's inability to call Ollama function tools by intercepting
   // management requests directly from the user's text.
   const lastUserMsg = [...options.baseMessages].reverse().find((m) => m.role === 'user');
   if (lastUserMsg && options.agent) {
+    // What this interception *would* run, without running it. The interceptor writes straight from
+    // the user's words; a gate the loop owns would be a fiction if that path stayed open.
+    const intentTool = managementIntentToolName(lastUserMsg.content, options.agent);
+    if (intentTool) {
+      const decision = decideToolCall({ name: intentTool, isManagementTool: true });
+      if (decision.requiresApproval) {
+        const callId = `intent-${intentTool}`;
+        const gate = await askApproval({
+          callId,
+          name: intentTool,
+          kind: decision.kind,
+          reason: decision.reason,
+        });
+        if (!gate.approved) {
+          emitTool({ callId, name: intentTool, status: 'skipped', ...defined('reason', gate.reason) });
+          // Answered here rather than by the model: a model asked to explain a skipped management call
+          // reliably describes it as done, and "nothing was changed" is the one thing to get right.
+          const text = `I have not changed anything. ${decision.reason} That needs your approval, and none was given${
+            gate.reason ? ` (${gate.reason.replace(/\.$/, '')})` : ''
+          }. Nothing was changed.`;
+          for (const chunk of chunkTextForStream(text)) {
+            options.onToken(chunk);
+          }
+          return text;
+        }
+      }
+    }
     const mgmtResult = handleUserMgmtIntent(lastUserMsg.content, options.agent);
     if (mgmtResult) {
       // Management intent detected and handled. Inject the result and let the model
       // generate a natural-language response based on the real outcome.
       log.info(`[runAgentToolChat] Intercepted management intent: ${mgmtResult.toolName}`);
       // Pre-seed the conversation with the tool call and its result
-      ollamaMessages.push({
+      messages.push({
         role: 'assistant',
         content: '',
-        tool_calls: [
-          {
-            function: {
-              name: mgmtResult.toolName,
-              arguments: '{}',
-            },
-          },
-        ],
-      } as unknown as OllamaChatApiMessage);
-      ollamaMessages.push({
+        toolCalls: [{ name: mgmtResult.toolName, arguments: '{}' }],
+      });
+      messages.push({
         role: 'tool',
         content: mgmtResult.toolContent,
-        tool_name: mgmtResult.toolName,
+        name: mgmtResult.toolName,
       });
       // Update the successfulMgmtCalls tracker for the post-loop verification
       try {
@@ -213,11 +316,11 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
     // call, and it must surface as an error: returning a text reply here would
     // record a cancelled run as a successful one.
     if (options.signal?.aborted) throw new Error('Cancelled.');
-    let resultMessage: OllamaChatApiMessage | undefined;
+    let resultMessage: ToolRoundMessage | undefined;
     try {
       const response = await options.adapter.chatCompleteRound(
         options.modelId,
-        ollamaMessages,
+        messages,
         options.params,
         allTools,
         options.signal,
@@ -237,7 +340,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
       // A cancellation is not a tool failure: it must reach the caller so the run
       // is recorded as cancelled rather than answered with an apology.
       if (options.signal?.aborted) throw err;
-      // If Ollama tool-calling fails, gracefully return the error text
+      // If the tool round itself fails, gracefully return the error text
       const errorText = `I encountered an error while processing tools: ${err instanceof Error ? err.message : String(err)}. Please try again or rephrase your request.`;
       for (const chunk of chunkTextForStream(errorText)) {
         options.onToken(chunk);
@@ -254,71 +357,114 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
       }
       return errorText;
     }
-    const toolCalls = resultMessage.tool_calls;
-    if (!toolCalls?.length) {
+    const toolCalls = resultMessage.toolCalls ?? [];
+    if (toolCalls.length === 0) {
       const text = resultMessage.content ?? '';
       for (const chunk of chunkTextForStream(text)) {
         options.onToken(chunk);
       }
       return text;
     }
-    ollamaMessages.push({
+    messages.push({
       role: 'assistant',
       content: resultMessage.content ?? '',
-      tool_calls: toolCalls as any,
+      toolCalls,
     });
-    for (const tc of toolCalls) {
-      const fn = tc.function;
-      if (!fn?.name) continue;
+    for (const call of toolCalls) {
+      if (!call.name) continue;
+      // The model's own id when it supplies one; otherwise derived from the call's position, so a
+      // runtime that omits ids still gives the transcript stable keys.
+      const callId = call.id ?? `${call.name}-${round}-${messages.length}`;
+      const skillId = toolNameToSkillId.get(call.name);
+      const skill = skillId ? allSkillsById.get(skillId) : undefined;
+      const workflowId = toolNameToWorkflowId.get(call.name);
+      const workflow = workflowId ? allWorkflowsById.get(workflowId) : undefined;
+      // What would change, before anything does. A read is not asked about; a write is not run until
+      // the answer is yes.
+      const decision = decideToolCall({
+        name: call.name,
+        skill,
+        isManagementTool: mgmtHandlers.has(call.name),
+        runsWorkflow: Boolean(workflow),
+      });
+      if (decision.requiresApproval) {
+        const gate = await askApproval({
+          callId,
+          name: call.name,
+          kind: decision.kind,
+          reason: decision.reason,
+        });
+        if (!gate.approved) {
+          // The model is told the truth and the loop continues: a skip is an answer it can work with,
+          // not a failure that ends the reply.
+          messages.push({
+            role: 'tool',
+            content: JSON.stringify({ skipped: true, reason: gate.reason ?? 'Not approved.' }),
+            name: call.name,
+            ...defined('toolCallId', call.id),
+          });
+          emitTool({ callId, name: call.name, status: 'skipped', ...defined('reason', gate.reason) });
+          continue;
+        }
+      }
+      const startedAt = Date.now();
+      emitTool({ callId, name: call.name, status: 'started' });
       let toolContent: string;
+      let failure: string | undefined;
       try {
         let args: Record<string, unknown> = {};
         try {
-          args = fn.arguments ? (JSON.parse(fn.arguments) as Record<string, unknown>) : {};
+          args = call.arguments ? (JSON.parse(call.arguments) as Record<string, unknown>) : {};
         } catch {
           args = {};
         }
         // 1. Check if this is a management tool (agent capabilities)
-        const mgmtHandler = mgmtHandlers.get(fn.name);
+        const mgmtHandler = mgmtHandlers.get(call.name);
         if (mgmtHandler) {
           const out = await mgmtHandler(args);
           toolContent = typeof out === 'string' ? out : JSON.stringify(out);
-        } else {
-          // 2. Check if this is a skill tool
-          const skillId = toolNameToSkillId.get(fn.name);
-          if (skillId) {
-            const skill = allSkillsById.get(skillId);
-            if (!skill) {
-              toolContent = JSON.stringify({ error: `Unknown skill tool: ${fn.name}` });
-            } else {
-              // The run is recorded by the invoker, from the measurement of the call
-              // itself — the old `runs7d`/`usedBy` bump here was a second, partial
-              // counter that the panel could not reconcile with the workflow runner's.
-              const out = await invokeSkillForAgentChat(skill, args, options.apiBaseUrl, skillOrigin);
-              toolContent = typeof out === 'string' ? out : JSON.stringify(out);
-            }
+        } else if (skillId) {
+          // 2. A skill tool
+          if (!skill) {
+            failure = `Unknown skill tool: ${call.name}`;
+            toolContent = JSON.stringify({ error: failure });
           } else {
-            // 3. Check if this is a workflow tool
-            const workflowId = toolNameToWorkflowId.get(fn.name);
-            if (workflowId) {
-              const workflow = allWorkflowsById.get(workflowId);
-              if (!workflow) {
-                toolContent = JSON.stringify({ error: `Unknown workflow tool: ${fn.name}` });
-              } else {
-                const out = await invokeWorkflowForAgentChat(workflow, args, options.apiBaseUrl);
-                toolContent = typeof out === 'string' ? out : JSON.stringify(out);
-              }
-            } else {
-              toolContent = JSON.stringify({ error: `Unknown tool: ${fn.name}` });
-            }
+            // The run is recorded by the invoker, from the measurement of the call
+            // itself — the old `runs7d`/`usedBy` bump here was a second, partial
+            // counter that the panel could not reconcile with the workflow runner's.
+            const out = await invokeSkillForAgentChat(skill, args, options.apiBaseUrl, skillOrigin);
+            toolContent = typeof out === 'string' ? out : JSON.stringify(out);
           }
+        } else if (workflowId) {
+          // 3. A workflow tool
+          if (!workflow) {
+            failure = `Unknown workflow tool: ${call.name}`;
+            toolContent = JSON.stringify({ error: failure });
+          } else {
+            const out = await invokeWorkflowForAgentChat(workflow, args, options.apiBaseUrl);
+            toolContent = typeof out === 'string' ? out : JSON.stringify(out);
+          }
+        } else {
+          failure = `Unknown tool: ${call.name}`;
+          toolContent = JSON.stringify({ error: failure });
         }
       } catch (err) {
-        toolContent = JSON.stringify({
-          error: err instanceof Error ? err.message : String(err),
-        });
+        failure = err instanceof Error ? err.message : String(err);
+        toolContent = JSON.stringify({ error: failure });
       }
-      ollamaMessages.push({ role: 'tool', content: toolContent, tool_name: fn.name });
+      messages.push({
+        role: 'tool',
+        content: toolContent,
+        name: call.name,
+        ...defined('toolCallId', call.id),
+      });
+      emitTool({
+        callId,
+        name: call.name,
+        status: failure ? 'failed' : 'completed',
+        durationMs: Date.now() - startedAt,
+        ...defined('error', failure),
+      });
     }
     round++;
   }
@@ -329,7 +475,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   // fire, so a model that looped for eight rounds without producing text left the
   // user with an empty reply instead of the explanation that was written for it.
   const lastText =
-    ollamaMessages
+    messages
       .filter(
         (m): m is { role: 'assistant'; content: string } => m.role === 'assistant' && typeof m.content === 'string',
       )

@@ -4,6 +4,7 @@ import {
   BaseRuntimeAdapter,
   asChatCapable,
   asEmbedCapable,
+  asToolCapable,
   type RuntimeAdapter,
   type RuntimeModelStatusEvent,
 } from './base.js';
@@ -257,5 +258,22 @@ describe('streamResponse', () => {
     installFetch(() => ({ ok: true, status: 200, statusText: 'OK' }) as unknown as Response);
 
     await expect(collect(new TestAdapter('http://x').stream('/api/chat', {}))).rejects.toThrow('No response body');
+  });
+});
+
+describe('asToolCapable', () => {
+  it('returns the adapter when it can answer a tool round', () => {
+    const adapter = { chatCompleteRound: async () => ({ message: { role: 'assistant' as const } }) };
+
+    expect(asToolCapable(adapter)).toBe(adapter);
+  });
+
+  it('returns undefined for an adapter that cannot', () => {
+    // The three shapes a caller actually holds: nothing, a chat adapter without the contract, and a
+    // `chatCompleteRound` that is not a function (a mis-shaped test double).
+    expect(asToolCapable(undefined)).toBeUndefined();
+    expect(asToolCapable(null)).toBeUndefined();
+    expect(asToolCapable({})).toBeUndefined();
+    expect(asToolCapable({ chatCompleteRound: 'nope' })).toBeUndefined();
   });
 });

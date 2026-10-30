@@ -14,13 +14,16 @@ describes what exists **now**, including what does not.
 | Panel-local types | `.../assistant/types.ts` |
 | Tabs, dock modes, the session tag | `.../assistant/assistantCatalog.ts` |
 | Pure logic (restore validation, recent list, export, frame/width) | `.../assistant/assistantHelpers.ts` |
+| Page context: what each page says, and the sentence sent | `.../assistant/pageContext.ts` |
 | The conversation resolver | `.../assistant/hooks/useAssistantSession.ts` |
-| Header · menu · thread · Recent tab | `.../assistant/parts/**` |
-| View state (open, mode, width, tab, agent, session) | `apps/web/src/stores/assistantStore.ts` |
+| Header · menu · context strip · thread · Recent · Channels | `.../assistant/parts/**` |
+| View state (open, mode, width, tab, agent, session, page context) | `apps/web/src/stores/assistantStore.ts` |
 | Streaming | `apps/web/src/components/panels/chat/hooks/useChatStream.ts` (shared) |
 | Message rendering | `apps/web/src/components/chat/ChatMessage.tsx` (shared) |
 | Composer | `apps/web/src/components/chat/ChatInput.tsx` (shared) |
+| Channel reads and approvals | `apps/web/src/lib/queries/channels.ts` (shared with Chat) |
 | Trigger + `Ctrl+J` | `apps/web/src/components/layout/Layout.tsx` |
+| The shell's counts (badges **and** page context) | `layout/hooks/useShellCounts.ts` |
 | The Chat badge's sum, shared with the trigger | `layout/navBadges.ts` (`channelPendingApprovals`), `layout/hooks/usePendingApprovals.ts` |
 
 ## One conversation model, not two
@@ -44,16 +47,19 @@ opening the dock does not swap what the panel is showing.
 
 ## The stream is shared, not copied
 
-`useChatStream({ sessionId, agent, clearComposer, systemPrompt })` drives both surfaces:
+`useChatStream({ sessionId, agent, clearComposer, systemPrompt, pageContext })` drives both surfaces:
 
 | Option | Why the dock passes it |
 | --- | --- |
 | `sessionId` | the dock's own session; the panel defaults to `currentSessionId` |
 | `agent` | the dock's header selection — the agent's **own system prompt** is what "Ask JAYNE" means, and its model/skills are what run |
 | `clearComposer: false` | the dock owns its draft; clearing `chatStore.input` would wipe a draft in the Chat panel |
+| `pageContext` | the page sentence for this turn, or `null` when the strip's toggle is off |
 
 The model, parameters and provider are the **app-wide** ones (`modelStore` + `chatStore.parameters`),
 so the chip in the dock and the picker in Chat are the same selection. The retired `ChatBox` kept a
+private copy of none of that: it sent `DEFAULT_TEXT_PARAMS`, no `provider`, and its own thread — the
+three bugs this replaced.
 
 ## The trigger
 
@@ -74,41 +80,120 @@ dragged from the left edge, clamped 340–720, and persisted with the mode, the 
 agent. Everything restored is re-validated: a stale tab or a width from an older layout falls back
 instead of rendering nothing.
 
+## Page context
+
+The strip under the tabs says which page you are on and what the assistant knows about it — and it
+decides, per turn, whether that sentence is sent:
+
+| Piece | Rule |
+| --- | --- |
+| The pill (`📍 Jobs · 3 scheduled jobs`) | a real toggle (`aria-pressed`). Off means the prompt carries **no** page sentence — a behaviour change, not a greyed-out chip |
+| The summary | built from `useShellCounts()` — the same reads the sidebar badges use, so the dock makes **no request of its own** and a figure cannot disagree with the badge beside it |
+| A page with nothing measured | says so: `null` summary, not `0`. The prompt tells the model to ask rather than assume |
+| The eye | a `<details>` disclosure listing the page, the summary **and the reads behind it** (`task schedules collection`, `runtime status`), plus what is *not* sent |
+| The right-hand caption | derived from the selected provider: `Local only` for a local runtime, `Sent to OpenAI` for a cloud one |
+
+`pageContextFor(view, counts)` is pure and tested; `pageContextPrompt(context)` is the exact string
+prepended to the user's turn, before any attached documents. `useChatStream` takes it as a per-turn
+option (`pageContext`), which is what keeps the switch honest: nothing is threaded through hook state
+that could be restored out of step with the toggle.
+
+## The Channels tab
+
+A **reader** for the relays: the list (platform, behaviour, real relay phase, pending count), one
+transcript, a reply box, and the drafts held for a human with **Approve & send** / **Discard**.
+
+It is not a second manager. Connecting, tokens, Discover and per-channel settings stay in Chat →
+Channels, and the footer says so rather than offering a form that would duplicate them. The two writes
+it does make are the ones its own badge points at — `POST /api/channels/:id/messages` and the approve /
+reject mutations — so it is a second view of one write path.
+
+## The skill trace ("Used N skills")
+
+A reply that ran tools shows them. The chain, end to end:
+
+| Leg | Where |
+| --- | --- |
+| The call starts and ends | `agentTools/runner.ts`'s `onTool` seam (`started` / `completed` / `failed`, with a measured duration and no arguments) |
+| The frames | `websocket/chatHandler.ts` → `tool_call` / `tool_result`, tagged with the request id |
+| The client | `chatService` maps both onto one `ChatToolEvent`; `useChatStream` folds them through `applyToolEvent` |
+| The record | `chatStore.setToolCalls` — live rows while it runs, **one** PUT after the reply is saved |
+| The render | `ToolCallIndicator`, under the assistant message |
+
+Two rules make it honest:
+
+- **No frame, no claim.** The trace renders what arrived, so a runtime that cannot answer a tool round
+  shows nothing rather than an empty header — and `toolsEnabled: false` on the run says why.
+- **No arguments.** A skill input can carry a mailbox body, and the rows are persisted; the event shape
+  (`ChatToolEvent`) has no field for them.
+
+The ⋯ menu's **Show which skills were used** hides the trace. It is a display toggle only: the calls are
+recorded and persisted either way, and the item says so.
+
+## Approvals: it asks before it writes
+
+The dock's claim — *"I'll ask before anything that changes data"* — is true of this build, end to end:
+
+| Leg | Where |
+| --- | --- |
+| The rule | `agentTools/toolPolicy.ts` — pure, total, and read from the declaration each family already has: `MGMT_MUTATION_TOOL_IDS`, `STUDIO_OPERATIONS[op].writes`, `Skill.method !== 'GET'` (absent = POST), **every** workflow |
+| The gate | `runner.ts` awaits `approve` before anything the rule calls a write; a missing approver, a refusal, a throw or a timeout is a no |
+| The wire | `websocket/toolApprovals.ts` → `approval_request`, answered by `tool_approval`; timeout (5 min), `close`, abort and `dispose` all settle **no** |
+| The card | `components/chat/ApprovalCard.tsx`, above the composer in the dock **and** the Chat panel; reads `chatStore.pendingApproval` |
+| The record | `agent.approval.requested` / `granted` / `skipped` in the Activity log, with the tool in `attributes` and no arguments |
+| The trace | a refused call is a `skipped` row (`Tools: 1 skipped`), never a completion |
+
+What the card can and cannot say:
+
+- It names the action in the **policy's** words ("“Board task” — Add a card to the task board…"), not the
+  model's. The model never gets to describe what it is about to do to you.
+- It offers **Allow once** and **Skip** — no Edit (a per-tool form does not exist) and no "always allow"
+  (a stored, revocable policy is more than this advance should invent).
+- It never shows arguments: they are not sent. Approving is "allow this action", not "approve this text".
+
+Two consequences worth knowing:
+
+- **A held call stops the run**, because the loop is awaiting the answer. A lost client — a closed tab, a
+  Stop, a dropped socket — skips the call rather than leaving it stranded, so nothing can be left waiting
+  forever and nothing runs unattended.
+- **Rooms and schedules have no card, so they cannot write.** Their held calls are skipped with
+  "This run has nothing to ask". Reads, workflows-that-only-read and plain chat still work there.
+
 ## Not implemented (deliberate, for now)
 
-- **Page context** ("You're on Jobs · 2 scheduled"). The page pill, the summary and the "what the
-  assistant can see" disclosure are Phase 1/2; a summary is drawn only from reads the page already
-  made, and a figure that cannot be measured is omitted rather than invented.
-- **Action cards and approvals.** No tool call is held for a human yet, so no card is drawn. The gate,
-  the frames and the audit rows are Phase 3 — until then the mockup's "I'll ask before anything that
-  changes data" is **not** true of this build, and the dock claims nothing of the sort.
-- **Skill trace ("Used N skills").** `ChatMessage.toolCalls` and `ToolCallIndicator` exist; the server
-  emits no tool frames yet, so the indicator has nothing to render (Phase 2).
-- **The Channels tab.** The list/transcript/reply surfaces are Phase 1's remainder; the full manager
-  stays in Chat → Channels.
 - **Second opinion / Room.** `groupChatService` already runs both; wiring them into the dock is Phase 5.
 - **Slash commands.** `ChatInput`'s `/` popover offers `/clear` only; `/task` and `/run` are planned as
-  deterministic client actions behind the same approval card (Phase 3/5).
+  deterministic client actions behind the same approval card (Phase 5).
+- **Edit on a held call, and a per-agent "always allow".** The first needs a form per tool; the second
+  needs a stored record, an audit trail and a revocation story.
 - **Attach.** `ChatInput` hides the button when the surface passes no file handler, and the dock passes
   none: a picker whose result no chip renders would be a control that cannot act.
 - **Clear conversation.** A dock thread is a persisted session, so "clear" would either delete history
   or duplicate the header's **New conversation**. The menu offers Export only.
-- **Multi-agent modes, `Edit` on a held call, `/short`** — see the sprint document's mockup table.
+- **A per-page selection** ("what I have highlighted"). The app has no selection contract, so the
+  disclosure promises only the page and its measured summary.
+- **Multi-agent modes, `/short`** — see the sprint document's mockup table.
 
 ## Tests
 
 | Area | File |
 | --- | --- |
 | Restore validation, recent ordering, export text, frame/width, session tag | `apps/web/src/components/assistant/assistantHelpers.test.ts` |
-| Dock over stubbed wire: session creation + tag, the stream body (model/provider/session/agent prompt), the panel draft untouched, no-model refusal, Recent + resume, close/Escape, axe on `document.body` | `.../assistant/AssistantDock.test.tsx` |
-| The view store: defaults, persistence, clamping, the retired tab | `apps/web/src/stores/assistantStore.test.ts` |
+| Page context: every measured page, the singular/plural, `null` counts, unmeasured pages, the prompt sentence | `.../assistant/pageContext.test.ts` |
+| Dock over stubbed wire: session creation + tag, the stream body (model/provider/session/agent prompt/page sentence), the toggle actually omitting it, the panel draft untouched, no-model refusal, Recent + resume, the Channels tab (list, transcript, approve, reply), the derived locality caption, close/Escape, axe on `document.body` | `.../assistant/AssistantDock.test.tsx` |
+| The view store: defaults, persistence, clamping, the retired tab, page context restored as a boolean | `apps/web/src/stores/assistantStore.test.ts` |
 | Session tags forwarded to the server and kept in metadata | `apps/web/src/stores/chatStore.test.ts` |
-| The shared controller's options (`sessionId`, `agent`, `clearComposer`) | `apps/web/src/components/panels/chat/hooks/useChatStream.test.ts` |
+| The shared controller's options (`sessionId`, `agent`, `clearComposer`, `pageContext`), and the tool frames landing on the reply with one PUT | `apps/web/src/components/panels/chat/hooks/useChatStream.test.ts` |
+| The two tool frames → one event, and a foreign request id being ignored | `apps/web/src/lib/services/chatService.test.ts` |
+| `applyToolEvent`: start/update, order, a failure's reason | `apps/web/src/components/chat/chatHelpers.test.ts` |
+| `decideToolCall`: every family, and the arms that make each *not* a write | `apps/server/src/agentTools/toolPolicy.test.ts` |
+| The broker: a no on timeout, close, abort, dispose, a lost frame and a non-boolean answer | `apps/server/src/websocket/toolApprovals.test.ts` |
+| The gate: a write with no approver does not run, an interception is held, a read is not asked about | `apps/server/src/agentTools/runner.test.ts` |
+| The whole round trip over a socket, and the two activity rows it leaves | `apps/server/src/websocket/chatHandler.test.ts` |
+| The card: the policy's words, two answers, and it clearing itself | `apps/web/src/components/chat/ApprovalCard.test.tsx` |
 | The trigger's badge and its sum | `apps/web/src/components/layout/{Layout,navBadges}.test.tsx` |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/assistant src/stores/assistantStore.test.ts
 npm test -w @lofiaistudio/web -- src/components/layout src/stores/chatStore.test.ts
 ```
-
-private copy of none of that, which is the bug this replaced.

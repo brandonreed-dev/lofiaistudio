@@ -82,6 +82,61 @@ export function asChatCapable(adapter: RuntimeAdapter): ChatCapableAdapter | und
 }
 
 /**
+ * One turn in a tool-calling conversation, in a **runtime-neutral** shape.
+ *
+ * Every protocol this build speaks (Ollama's `/api/chat`, OpenAI's `chat/completions`) carries the same
+ * three things under different names — the calls an assistant asked for, and the result of each call —
+ * so the loop reads this shape and each adapter translates to and from its own wire format. Without it
+ * the tool loop was typed to `OllamaAdapter` and its messages carried `tool_calls` / `tool_name`, which
+ * is why tool calling could only ever run on Ollama.
+ */
+export interface ToolRoundMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string;
+  /** An assistant turn: the calls the model asked for. `arguments` is the raw JSON string. */
+  toolCalls?: Array<{ id?: string; name: string; arguments: string }>;
+  /** A tool turn: which call it answers, and the tool's name. Ollama has no id, OpenAI requires one. */
+  toolCallId?: string;
+  name?: string;
+}
+
+/** What one model round answers: the message, and the token counts when the runtime reports them. */
+export interface ToolRoundResult {
+  message: ToolRoundMessage;
+  usage?: GenerationTokenUsage;
+}
+
+/**
+ * Answering one tool-calling round.
+ *
+ * This is the contract `agentTools/runner` depends on — not `OllamaAdapter` — so a runtime that can
+ * call tools is a *capability*, exactly like `asChatCapable` and `asEmbedCapable`. `asToolCapable` is
+ * how a caller asks, and `allowTools` (the socket layer's decision) is that same question.
+ */
+export interface ToolCapableAdapter {
+  chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult>;
+}
+
+/**
+ * Narrow an adapter (or an already-narrowed chat adapter) to the tool-round contract.
+ *
+ * Deliberately structural rather than `RuntimeAdapter`-typed: the group-chat orchestrator holds a
+ * `ChatCapableAdapter` and the socket layer holds a `RuntimeAdapter`, and both need to ask the same
+ * question without a cast at either call site.
+ */
+export function asToolCapable(adapter: object | null | undefined): ToolCapableAdapter | undefined {
+  return adapter && typeof (adapter as { chatCompleteRound?: unknown }).chatCompleteRound === 'function'
+    ? (adapter as unknown as ToolCapableAdapter)
+    : undefined;
+}
+
+/**
  * Producing embeddings — the vector index's one runtime requirement.
  *
  * A **capability of a text model**, not a modality: `Modality` has no `embedding`

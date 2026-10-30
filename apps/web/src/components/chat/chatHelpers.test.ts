@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractCodeBlocks } from './chatHelpers';
+import { applyToolEvent, extractCodeBlocks } from './chatHelpers';
 
 describe('extractCodeBlocks', () => {
   it('returns an empty array when there are no fenced blocks', () => {
@@ -55,5 +55,40 @@ describe('extractCodeBlocks', () => {
   it('does not capture un-fenced inline backticks', () => {
     const text = 'use `inline code` here';
     expect(extractCodeBlocks(text)).toEqual([]);
+  });
+});
+
+describe('applyToolEvent', () => {
+  it('adds a row when a call starts and updates it when the result arrives', () => {
+    const started = applyToolEvent([], { callId: 'c1', name: 's_text_summarise', status: 'started' });
+    expect(started).toEqual([{ id: 'c1', name: 's_text_summarise', status: 'running' }]);
+
+    const finished = applyToolEvent(started, {
+      callId: 'c1',
+      name: 's_text_summarise',
+      status: 'completed',
+      durationMs: 42,
+    });
+    expect(finished).toEqual([{ id: 'c1', name: 's_text_summarise', status: 'completed', durationMs: 42 }]);
+  });
+
+  it('keeps the order the model called them in', () => {
+    let calls = applyToolEvent([], { callId: 'a', name: 'first', status: 'started' });
+    calls = applyToolEvent(calls, { callId: 'b', name: 'second', status: 'started' });
+    calls = applyToolEvent(calls, { callId: 'a', name: 'first', status: 'completed', durationMs: 3 });
+
+    expect(calls.map((call) => call.name)).toEqual(['first', 'second']);
+  });
+
+  it('keeps a failure’s reason where the indicator can read it', () => {
+    const calls = applyToolEvent(applyToolEvent([], { callId: 'c1', name: 's_bad', status: 'started' }), {
+      callId: 'c1',
+      name: 's_bad',
+      status: 'failed',
+      durationMs: 1,
+      error: 'mailbox refused',
+    });
+
+    expect(calls[0]).toMatchObject({ status: 'failed', result: 'mailbox refused' });
   });
 });

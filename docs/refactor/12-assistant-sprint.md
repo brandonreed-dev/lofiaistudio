@@ -15,8 +15,8 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | ----- | -------------------------------------------------------------------- | ---- | ------ |
 | 0     | Seams: session tags, assistant store, shell wiring, retire `ChatBox` | S    | `[~]`  |
 | 1     | The dock, sessions-backed                                            | M    | `[~]`  |
-| 2     | Tool-round contract, skill trace, honest page context                | M    | `[ ]`  |
-| 3     | Actions with approval                                                | L    | `[ ]`  |
+| 2     | Tool-round contract, skill trace, honest page context                | M    | `[x]`  |
+| 3     | Actions with approval                                                | L    | `[x]`  |
 | 4     | Tool loop for every chat-capable runtime                             | L    | `[ ]`  |
 | 5     | Modes, handoffs, slash commands                                      | M    | `[ ]`  |
 | 6     | Docs, coverage ratchet, gates                                        | S    | `[ ]`  |
@@ -64,37 +64,62 @@ persisted width, and a markdown export.
 | Recent tab: real sessions, newest first, assistant sessions labelled, resume in the dock | `[x]` |
 | Dock / float / expand, resize, persistence | `[x]` |
 | Export (markdown); **clear** is the header's New conversation, not a second control | `[x]` |
+| Channels tab: list, transcript, reply, Approve & send / Discard — a reader, not a second manager | `[x]` |
+| Page-context strip: page + measured summary, the disclosure naming its reads, the toggle that really omits it, and the derived locality caption | `[x]` |
 | Context documents in the composer (Attach is hidden until its chips render) | `[ ]` |
-| Channels tab (list, transcript, reply, approvals) | `[ ]` |
-| Page-context strip + "what the assistant can see" | `[ ]` |
 
 **Exit:** a conversation in the dock is a real session that survives reload, appears in Chat
 History and streams on the app-wide model, parameters and provider. The Channels and context
 halves follow, and both are honest from the first commit: no figure the app cannot measure.
 
-## Phase 2 — Contract, trace, context `[ ]`
+## Phase 2 — Contract, trace, context `[x]`
 
-1. `ToolRoundMessage` + `ToolCapableAdapter` + `asToolCapable` in `adapters/base.ts`; `runner.ts`
-   stops depending on `Pick<OllamaAdapter, 'chatCompleteRound'>` and on `OllamaChatApiMessage`.
-   `allowTools` becomes the capability probe.
-2. An `onTool` seam in the loop → `tool_call` / `tool_result` frames on `/ws` → `ChatStreamCallbacks`
-   → `ChatMessage.toolCalls` (already typed, already rendered by `ToolCallIndicator`).
-3. `pageContext.ts`: per-view summaries from **cached reads only**, each with `sources[]` printed in
-   the disclosure. `executionMode`'s "Local only" claim becomes a derivation of the selected
-   provider.
+1. `ToolRoundMessage` + `ToolRoundResult` + `ToolCapableAdapter` + `asToolCapable` in
+   `adapters/base.ts`; `runner.ts` depends on the contract instead of `Pick<OllamaAdapter, …>`, and
+   `OllamaAdapter` translates its own wire spelling (`tool_calls` / `tool_name`) in and out. The
+   orchestrator's duck-typed `canRunToolRounds` + cast are gone: `allowTools` **is** the capability
+   probe, at both chat targets.
+2. An `onTool` seam in the loop → `tool_call` / `tool_result` frames on `/ws` → `ChatToolEvent` in
+   `chatService` → `applyToolEvent` in `useChatStream` → `chatStore.setToolCalls` → the
+   `ToolCallIndicator` that had been waiting since it was written. One PUT per reply, after the
+   message itself is saved; the frames carry **no arguments**.
+3. ~~`pageContext.ts`~~ **shipped in Phase 1** — see below for what is genuinely left.
 
-**Exit:** a skill-using reply shows the real call count and rows that survive a reload; a runtime
-that cannot run tools says so in words.
+**What remains for richer context** (not this sprint's): the page's focused entity (the project being
+edited, the run being inspected) and a text selection — both need contracts the panels do not have yet.
 
-## Phase 3 — Actions with approval `[ ]`
+**Exit met:** a skill-using reply shows the real call count, the rows survive a reload, and a runtime
+that cannot answer a tool round shows nothing rather than an empty trace.
+
+## Phase 3 — Actions with approval `[x]`
 
 A pure `toolPolicy.ts` (`STUDIO_OPERATIONS[op].writes`, `Skill.method !== 'GET'`, **all** workflow
 skills, `MGMT_MUTATION_TOOL_IDS`), an `approval_request` / `tool_approval` frame pair, **fail-closed**
 on timeout or a closed socket, activity rows (`agent.approval.requested|granted|skipped`) that never
 carry arguments, and a run recorded with the skip reason.
 
-**Exit:** a writing tool cannot run before a human decision; a skipped call is visible in the
-transcript and the run; a lost client skips rather than strands a held call.
+**Exit met:** a writing tool cannot run before a human decision (no approver ⇒ no run), a skipped call is
+visible in the transcript (`N skipped` in the trace) and in the activity log, and a lost client skips
+rather than strands a held call.
+
+Four decisions worth recording, because each narrows what the phase's one-line brief implied:
+
+1. **The interception is gated too.** `handleUserMgmtIntent` matched "create skill X" in the user's own
+   words and wrote to the repository *before the model was asked anything* — a write path behind the
+   loop's back. `managementIntentToolName` is a **dry run of the same detector** (`execute: false`), so
+   the gate asks what an interception *would* do and only then lets it run. Two passes over the same
+   regexes beats a second copy of them drifting.
+2. **Rooms and schedules cannot approve, so they cannot write.** `runAgentToolChat` takes `approve` per
+   call site; the socket supplies it, and a group room, a schedule or a task does not. A held call there
+   is skipped with "This run has nothing to ask" — which is the correct outcome, not a regression: an
+   unattended mutation is the thing the gate exists to prevent. The activity row and `toolsEnabled` still
+   tell the truth about what the turn had.
+3. **The skip reason lands on the activity row, not `AgentRun.error`.** A completed run with an `error`
+   reads as a failure in the panel, and this run *succeeded* — it answered, and declined to act. So
+   `agent.approval.skipped` carries the reason, the transcript's row says `skipped`, and the run stays
+   `completed`.
+4. **The card has no "Edit".** Editing tool arguments needs a form per tool; a button that opens one for
+   two families and not the rest is the kind of promise this build does not make. Allow once, or skip.
 
 **Deliberately absent:** a per-agent "always allow this skill" policy. It needs a stored record, an
 audit trail and a revocation story, and widening what may run unattended is not a decision this
@@ -123,9 +148,13 @@ a settings snapshot, so the label says so); Channels "Draft with agent"; `/summa
 
 ## Phase 6 — Docs and gates `[ ]`
 
-`docs/context/assistant.md` and `docs/context/chat.md` (the Chat domain currently lives only inside
-`panel-refactor-pattern.md`), a worked example there, a per-glob coverage ratchet for
-`components/assistant/**`, and every gate.
+`docs/context/chat.md` (the Chat domain currently lives only inside `panel-refactor-pattern.md`), a
+worked example there, and the remaining gates.
+
+The rest of this phase shipped early, in the Phase 0/1 changes that earned it: `docs/context/assistant.md`
+exists and describes what is built **and** what is not, and `vite.config.ts` now carries a
+`src/components/assistant/**` ratchet (82/80/81/82 against the glob's measured 83.9/80.4/81.4/82.5), so a
+later phase cannot drop the context strip, the Channels tab or the session wiring out of the net.
 
 ---
 
@@ -148,8 +177,8 @@ a settings snapshot, so the label says so); Channels "Draft with agent"; `/summa
 | A-1 | `ChatBox` was a second chat implementation: no shared model/params, no `provider` on the wire, no persistence, no tool trace.                                                       | **closed** — deleted; the dock uses `chatStore` + `useChatStream`                                |
 | A-2 | `sessionId` never travelled on the chat stream request, so an agent run's `sessionId` was never recorded for a web chat.                                                            | **closed** — `ChatStreamRequest.sessionId`                                                       |
 | A-3 | The top bar's notification dot was unconditional — a red dot backed by nothing.                                                                                                     | **closed** — removed (the bell links to Activity, which has no read state)                       |
-| A-4 | `allowTools: adapter.type === 'ollama'` makes every studio action dead on four runtimes.                                                                                            | **open** — Phase 4                                                                               |
-| A-5 | `ChatMessage.toolCalls` and `ToolCallIndicator` exist and have never been fed by a server frame.                                                                                    | **open** — Phase 2                                                                               |
+| A-4 | `allowTools: adapter.type === 'ollama'` makes every studio action dead on four runtimes.                                                                                            | **half closed** — Phase 2 made it a capability probe (`asToolCapable`); only Ollama implements the contract, so the four runtimes still answer without tools until Phase 4 |
+| A-5 | `ChatMessage.toolCalls` and `ToolCallIndicator` exist and have never been fed by a server frame.                                                                                    | **closed** — Phase 2: `onTool` → `tool_call`/`tool_result` → persisted |
 | A-7 | The Agents panel's **Chat** action opened the deleted `ChatBox` through orchestration state (`agentChatOpen` / `selectedAgentChatId`), so it did nothing once the dock replaced it. | **closed** — the action selects the agent and opens the dock; the two dead slice fields are gone |
 
 | A-6 | `createSession` could not tag a session, so an assistant conversation is indistinguishable from a chat. | **closed** — `createSession({ name, tags })` |

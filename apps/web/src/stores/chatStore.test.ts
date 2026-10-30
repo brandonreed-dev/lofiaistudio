@@ -26,6 +26,8 @@ vi.mock('@/lib/services/chatService', () => ({
   updateChatMessage: vi.fn(async () => {}),
   deleteChatMessage: vi.fn(async () => {}),
   searchChatMessages: vi.fn(async () => []),
+  // The answer to a held tool call. A boolean comes back: `false` means the stream was gone.
+  sendToolApproval: vi.fn(() => true),
 }));
 
 const mocked = vi.mocked(chatService);
@@ -739,5 +741,60 @@ describe('chatStore failure paths', () => {
     // The hydrated session is added; the untouched one is not dropped.
     expect(useChatStore.getState().sessions.existing[0].id).toBe('kept');
     expect(useChatStore.getState().sessions.a[0].id).toBe('from-server');
+  });
+
+  describe('pending approval', () => {
+    const request = {
+      requestId: 'req-1',
+      callId: 'c1',
+      name: 's_board',
+      kind: 'studio' as const,
+      reason: 'Adds a card to the board.',
+    };
+
+    it('holds exactly one call, and clears it when asked', () => {
+      useChatStore.getState().setPendingApproval(request);
+      expect(useChatStore.getState().pendingApproval).toEqual(request);
+
+      useChatStore.getState().setPendingApproval(null);
+      expect(useChatStore.getState().pendingApproval).toBeNull();
+    });
+
+    it('answers on the request’s own socket and clears the card', () => {
+      mocked.sendToolApproval.mockClear();
+      useChatStore.getState().setPendingApproval(request);
+
+      expect(useChatStore.getState().answerApproval(true)).toBe(true);
+
+      expect(mocked.sendToolApproval).toHaveBeenCalledWith('req-1', 'c1', true);
+      expect(useChatStore.getState().pendingApproval).toBeNull();
+    });
+
+    it('a second answer sends nothing, because the card is already gone', () => {
+      mocked.sendToolApproval.mockClear();
+      useChatStore.getState().setPendingApproval(request);
+
+      useChatStore.getState().answerApproval(false);
+
+      // A double click must not decide twice — the server would ignore it, but it should not be sent.
+      expect(useChatStore.getState().answerApproval(false)).toBe(false);
+      expect(mocked.sendToolApproval).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a gone stream instead of pretending it answered', () => {
+      mocked.sendToolApproval.mockReturnValueOnce(false);
+      useChatStore.getState().setPendingApproval(request);
+
+      expect(useChatStore.getState().answerApproval(true)).toBe(false);
+      expect(useChatStore.getState().pendingApproval).toBeNull();
+    });
+
+    it('answers nothing when no call is held', () => {
+      mocked.sendToolApproval.mockClear();
+      useChatStore.setState({ pendingApproval: null });
+
+      expect(useChatStore.getState().answerApproval(true)).toBe(false);
+      expect(mocked.sendToolApproval).not.toHaveBeenCalled();
+    });
   });
 });

@@ -74,7 +74,7 @@ interface AgentRun {
   status: AgentRunStatus;
   modelId: string;
   runtime?: string;
-  toolsEnabled?: boolean;   // agent tool calling is Ollama-only; see below
+  toolsEnabled?: boolean;   // whether the turn's runtime could answer a tool round; see below
   sessionId? / channelId? / roomId? / scheduleId?: string;
   // `trigger: 'workflow'` — the `agent.ref` node that asked, so the two records point at each other
   workflowId? / workflowRunId? / nodeId?: string;
@@ -111,10 +111,35 @@ ignored the agent field entirely, so "an agent on a schedule" was a setting with
 no effect. The tick's due-filter now accepts a task with **either** a workflow or
 an agent, and `POST /api/taskSchedules/:id/run` runs whichever it names.
 
-**Tools are Ollama-only.** The agent tool loop (`runAgentToolChat`) runs against
-the Ollama adapter; an agent whose model lives on llama.cpp or a cloud provider
-answers *without* its skills and workflows. That is recorded as
-`toolsEnabled: false` and the panel says so, rather than implying the tools ran.
+**Tools need a runtime that can answer a tool round — Ollama is the only one today.** The loop
+(`runAgentToolChat`) depends on `ToolCapableAdapter` (`adapters/base.ts`), and a target gets tools when
+`asToolCapable(adapter)` returns something: a capability probe, exactly like `asChatCapable` and
+`asEmbedCapable`. No adapter except `OllamaAdapter` implements it yet, so an agent whose model lives on
+llama.cpp, Unsloth or a cloud provider answers *without* its skills and workflows. That is recorded as
+`toolsEnabled: false` and the panel says so, rather than implying the tools ran. Widening it is one
+adapter at a time (the assistant sprint's Phase 4) — the loop no longer knows any protocol.
+
+The loop speaks `ToolRoundMessage` (camelCase `toolCalls` / `name`), not Ollama's `tool_calls` /
+`tool_name`: each adapter translates to and from its own wire format, which is what made a second
+runtime possible without touching the loop.
+
+**Every tool call is reported.** `runAgentToolChat` gained an `onTool` seam — `started` before a call
+runs, `completed`/`failed` with a measured duration after — which the socket forwards as
+`tool_call` / `tool_result` frames and the web persists onto the message. It carries **no arguments**: a
+skill input can be a mailbox body, and these are stored. A listener that throws cannot fail the reply.
+
+**A write is held until a human says so — and an unattended run cannot write at all.** `toolPolicy.ts`
+decides what needs asking (management mutations, `STUDIO_OPERATIONS[op].writes`, `method !== 'GET'`,
+every workflow); the socket answers through `websocket/toolApprovals.ts`, and a missing approver, a
+refusal, a timeout, a closed socket or a Stop is a **no**. That covers the natural-language interceptor
+too: `managementIntentToolName` is a dry run of `handleUserMgmtIntent`, so "create skill X" cannot write
+behind the loop's back.
+
+The consequence for this domain: a **room turn, a schedule or a task** supplies no approver, so its
+held calls are skipped ("This run has nothing to ask") and only reads run. That is the gate working, not
+a regression — an unattended mutation is exactly what it exists to prevent. The turn still records
+`toolsEnabled: true` (the tools were available) and the skip lands in the Activity log as
+`agent.approval.skipped`, because a completed run with an `error` would read as a failure.
 
 **A room is not tied to one runtime.** Each turn resolves its own agent's model
 through the same registry a chat turn uses, so a group conversation can mix
