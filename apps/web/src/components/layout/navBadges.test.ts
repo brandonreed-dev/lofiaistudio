@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { navBadges, type NavBadgeCounts } from './navBadges';
+import { channelPendingApprovals, navBadges, type NavBadgeCounts } from './navBadges';
 
 const counts: NavBadgeCounts = {
   unreadMessages: 7,
@@ -65,5 +65,14 @@ describe('navBadges', () => {
     for (const view of ['dashboard', 'image', 'storage', 'settings'] as const) {
       expect(badges[view]).toBeUndefined();
     }
+  });
+
+  describe('channelPendingApprovals', () => {
+    it('sums the channels and treats a missing count as zero', () => {
+      expect(channelPendingApprovals([{ pendingApprovals: 2 }, { pendingApprovals: 1 }])).toBe(3);
+      // A channel whose row has not been written yet contributes nothing rather than `NaN`.
+      expect(channelPendingApprovals([{}, { pendingApprovals: 2 }])).toBe(2);
+      expect(channelPendingApprovals([])).toBe(0);
+    });
   });
 });

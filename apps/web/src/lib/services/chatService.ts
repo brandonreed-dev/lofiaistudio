@@ -49,11 +49,29 @@ export async function fetchSessionMessages(sessionId: string): Promise<ChatMessa
   return api<ChatMessage[]>(`/api/chat/sessions/${sessionId}/messages`);
 }
 
-export async function createChatSession(sessionId: string): Promise<void> {
+/**
+ * Creates a session record.
+ *
+ * `name` and `tags` are optional because a session is created in two places with different intent:
+ * the Chat panel's "New chat" wants the default name, and the assistant dock wants a conversation it
+ * can identify later (`tags: ['assistant']`). The server already accepts both fields on create
+ * (`routes/api/chat.ts`), so nothing has to be written twice.
+ */
+export async function createChatSession(
+  sessionId: string,
+  options: { name?: string; tags?: string[] } = {},
+): Promise<void> {
   const now = new Date().toISOString();
   await api('/api/chat/sessions', {
     method: 'POST',
-    body: JSON.stringify({ id: sessionId, name: 'New Chat', modelId: '', createdAt: now, updatedAt: now }),
+    body: JSON.stringify({
+      id: sessionId,
+      name: options.name ?? 'New Chat',
+      modelId: '',
+      ...defined('tags', options.tags),
+      createdAt: now,
+      updatedAt: now,
+    }),
   });
 }
 
@@ -193,6 +211,14 @@ export interface ChatStreamRequest {
    */
   provider?: string;
   agentId?: string;
+  /**
+   * The chat session this turn belongs to.
+   *
+   * Recorded on the agent run the server opens for the turn, which is what lets the Agents panel and
+   * the transcript name the same conversation. The web never sent it before the assistant sprint, so
+   * a web chat's run had no session to point at.
+   */
+  sessionId?: string;
   messages: Array<{ role: string; content: string }>;
   params: TextGenerationParams & { memory?: ChatMemoryConfig };
   systemPrompt?: string;

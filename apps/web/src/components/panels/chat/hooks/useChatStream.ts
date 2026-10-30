@@ -10,13 +10,57 @@ import { openChatStream } from '@/lib/services/chatService';
 import { buildContextString } from '@/components/chat/chatHelpers';
 
 /**
+ * Who is answering, when the caller has already decided.
+ *
+ * Structural rather than the full `Agent` record, so the hook needs no agent lookup of its own — the
+ * Chat panel resolves `@mentions` and the assistant dock resolves its header selection, and both hand
+ * over the same five fields the transcript needs.
+ */
+export interface ChatStreamAgent {
+  id: string;
+  name: string;
+  avatarImageUrl?: string;
+  colorA: string;
+  colorB: string;
+}
+
+export interface ChatStreamOptions {
+  /**
+   * The session to stream into. Defaults to `chatStore.currentSessionId`.
+   *
+   * The assistant dock passes its own session so opening it never swaps the conversation the Chat
+   * panel is showing — one controller, two callers.
+   */
+  sessionId?: string | null;
+  /**
+   * The agent that answers, when the surface picked one explicitly (the dock's header).
+   *
+   * When absent the hook falls back to the panel's behaviour: an `@mention` in the prompt selects the
+   * agent.
+   */
+  agent?: ChatStreamAgent | null;
+  /**
+   * Clear `chatStore.input` after sending. The panel's composer reads that field, so it clears; the
+   * dock owns its own draft and must not wipe the panel's.
+   */
+  clearComposer?: boolean;
+  /** Overrides the stored system prompt. The dock sends the selected agent's own prompt. */
+  systemPrompt?: string | null;
+}
+
+/**
  * The chat generation controller: submit, stop, and retry.
  *
  * Lifted out of the chat tab so the composer and the per-message "Retry" action
  * drive the exact same stream, and so the streaming/error handling is testable
- * without rendering the panel.
+ * without rendering the panel. The assistant dock calls it with its own
+ * `sessionId`, which is what keeps one streaming implementation for both surfaces
+ * (`docs/refactor/12-assistant-sprint.md`, decision D1).
  */
-export function useChatStream() {
+export function useChatStream(options: ChatStreamOptions = {}) {
+  // Destructured so the callbacks below depend on values rather than on the object identity, which a
+  // caller building `{}` inline would change on every render.
+  const { sessionId: sessionOverride, agent: agentOverride, clearComposer = true, systemPrompt } = options;
   const isGenerating = useChatStore((s) => s.isGenerating);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const { data: textModels = [] } = useModels('text');
@@ -49,14 +93,16 @@ export function useChatStream() {
   const runStream = useCallback(
     (promptText: string, replyToId: string | null) => {
       const store = useChatStore.getState();
-      const sessionId = store.currentSessionId;
+      const sessionId = sessionOverride ?? store.currentSessionId;
       const modelId = useModelStore.getState().selectedModel.text;
       const trimmed = promptText.trim();
       if (!sessionId || !trimmed || !modelId) return;
 
       const contextStr = buildContextString(store.contextDocs);
       const fullPrompt = contextStr + trimmed;
-      const mentionedAgent = agents.find((agent) => trimmed.includes(`@${agent.name}`));
+      // The surface that picked an agent wins; otherwise a mention in the prompt does, which is the
+      // chat panel's behaviour since it has no agent picker.
+      const answeringAgent = agentOverride ?? agents.find((agent) => trimmed.includes(`@${agent.name}`)) ?? null;
       // Snapshot the history *before* the new pair is appended so the payload
       // never carries the empty assistant placeholder.
       const priorMessages = store.sessions[sessionId] ?? [];
@@ -69,7 +115,9 @@ export function useChatStream() {
         ...defined('replyToId', replyToId || undefined),
       };
       void store.addMessage(sessionId, userMessage);
-      store.setInput('');
+      // The dock owns its draft, so clearing the shared composer would wipe a chat the user is
+      // drafting in the panel.
+      if (clearComposer) store.setInput('');
       store.setReplyToId(null);
       store.setIsGenerating(true);
       store.clearStreamingContent();
@@ -79,12 +127,12 @@ export function useChatStream() {
         role: 'assistant',
         content: '',
         timestamp: new Date(),
-        ...defined('agentId', mentionedAgent?.id),
-        ...defined('agentName', mentionedAgent?.name),
-        ...defined('agentAvatarUrl', mentionedAgent?.avatarImageUrl),
+        ...defined('agentId', answeringAgent?.id),
+        ...defined('agentName', answeringAgent?.name),
+        ...defined('agentAvatarUrl', answeringAgent?.avatarImageUrl),
         ...defined(
           'agentColor',
-          mentionedAgent ? `linear-gradient(135deg, ${mentionedAgent.colorA}, ${mentionedAgent.colorB})` : undefined,
+          answeringAgent ? `linear-gradient(135deg, ${answeringAgent.colorA}, ${answeringAgent.colorB})` : undefined,
         ),
       };
       void store.addMessage(sessionId, assistantMessage, { persist: false });
@@ -102,10 +150,13 @@ export function useChatStream() {
           // Route to the provider the user picked in the Parameters panel, so a
           // model id shared by two runtimes can't land on the wrong one.
           ...defined('provider', useModelStore.getState().selectedProvider.text ?? undefined),
-          ...defined('agentId', mentionedAgent?.id),
+          ...defined('agentId', answeringAgent?.id),
+          // The session this turn belongs to. The server records it on the agent run, so the run
+          // and the transcript can be joined — it was never sent before this sprint.
+          ...defined('sessionId', sessionId),
           messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
           params: { ...store.parameters },
-          ...defined('systemPrompt', store.systemPrompt || undefined),
+          ...defined('systemPrompt', (systemPrompt ?? store.systemPrompt) || undefined),
           requestId: assistantMessage.id,
         },
         {
@@ -135,7 +186,19 @@ export function useChatStream() {
         },
       );
     },
-    [agents, pushToast],
+    [agents, pushToast, sessionOverride, agentOverride, clearComposer, systemPrompt],
+  );
+
+  /**
+   * Sends an explicit prompt (the assistant dock's composer owns its own draft) and clears the
+   * shared composer only when the caller asked for it.
+   */
+  const send = useCallback(
+    (promptText: string, options: { replyToId?: string | null } = {}) => {
+      if (useChatStore.getState().isGenerating) return;
+      runStream(promptText, options.replyToId ?? null);
+    },
+    [runStream],
   );
 
   /** Composer submit. While a stream is active the send button acts as stop. */
@@ -182,5 +245,5 @@ export function useChatStream() {
     ? textModels.find((model) => model.id === selectedTextModel && model.status === 'loading')
     : undefined;
 
-  return { isGenerating, loadingModel, submit, stop, retry };
+  return { isGenerating, loadingModel, submit, send, stop, retry };
 }

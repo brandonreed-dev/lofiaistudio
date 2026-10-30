@@ -1,12 +1,11 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { Agent, AgentStatus } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
 import { createEntity, deleteEntity, updateEntity } from '@/lib/queries/collections';
 import { useCancelAgentRun } from '@/lib/queries/agentRuns';
 import { runAgentTask } from '@/lib/services/agentService';
-import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useAssistantStore } from '@/stores/assistantStore';
 import { duplicateAgentPayload } from '../agentHelpers';
 
 /**
@@ -24,7 +23,7 @@ export interface AgentActions {
   duplicate: (agent: Agent) => Promise<void>;
   setStatus: (agent: Agent, status: AgentStatus) => Promise<void>;
   remove: (agent: Agent, impact: string) => Promise<void>;
-  /** Chat with the agent (the Chat panel's agent mode). */
+  /** Chat with the agent — opens the assistant dock with it selected. */
   chat: (agent: Agent) => void;
   /**
    * Open the agent editor: `agent` to change an existing one, nothing to create one.
@@ -38,12 +37,13 @@ export interface AgentActions {
 }
 
 export function useAgentActions(): AgentActions {
-  const navigate = useNavigate();
   const dialog = useAppDialog();
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const openDrawer = useOrchestrationStore((state) => state.openDrawer);
-  const setAgentChatOpen = useOrchestrationStore((state) => state.setAgentChatOpen);
-  const setSelectedAgentChatId = useOrchestrationStore((state) => state.setSelectedAgentChatId);
+  // "Chat" opens the assistant dock on this agent. It used to open the floating `ChatBox` through
+  // orchestration state; that surface is gone, so the action targets the one that exists.
+  const setAssistantAgentId = useAssistantStore((state) => state.setAgentId);
+  const setAssistantOpen = useAssistantStore((state) => state.setOpen);
   const cancelRun = useCancelAgentRun();
   const [busy, setBusy] = useState(false);
 
@@ -131,11 +131,13 @@ export function useAgentActions(): AgentActions {
 
   const chat = useCallback(
     (agent: Agent) => {
-      setSelectedAgentChatId(agent.id);
-      setAgentChatOpen(true);
-      navigate(pathForView('text'));
+      // Selecting the agent first means the dock's next turn runs on its model and prompt, which is
+      // what "Chat with this agent" means. It opens over the current page rather than navigating to
+      // the Chat panel — the dock's own "Open in Chat" is the handoff for that.
+      setAssistantAgentId(agent.id);
+      setAssistantOpen(true);
     },
-    [navigate, setAgentChatOpen, setSelectedAgentChatId],
+    [setAssistantAgentId, setAssistantOpen],
   );
 
   const edit = useCallback(

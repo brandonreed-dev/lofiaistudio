@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Layout } from './Layout';
+import { useAssistantStore } from '@/stores/assistantStore';
 import { todayKey } from '@/components/panels/calendar/calendarHelpers';
 import { axeViolations, describeViolations } from '@/test/axe';
 
@@ -35,10 +36,6 @@ const orchestrState = vi.hoisted(() => ({
   skills: [],
   tasks: [],
   setCommandOpen: vi.fn(),
-  agentChatOpen: false,
-  setAgentChatOpen: vi.fn(),
-  selectedAgentChatId: null as string | null,
-  setSelectedAgentChatId: vi.fn(),
   toasts: [],
   dismissToast: vi.fn(),
   openDrawer: vi.fn(),
@@ -142,8 +139,8 @@ vi.mock('@/stores/orchestrationStore', () => ({
   useOrchestrationStore: () => orchestrState,
 }));
 
-vi.mock('@/components/chat/ChatBox', () => ({
-  ChatBox: () => null,
+vi.mock('@/components/assistant/AssistantDock', () => ({
+  AssistantDock: () => null,
 }));
 
 vi.mock('@/components/ui/error-boundary', () => ({
@@ -177,6 +174,7 @@ describe('Layout bootstrap', () => {
     socialState.summary = null;
     modelState.models = { text: [], image: [], audio: [], video: [], '3d': [] };
     runtimeState.runtimes = [];
+    useAssistantStore.setState({ open: false });
   });
 
   it('hydrates runtime connections and orchestration data on mount', () => {
@@ -239,6 +237,19 @@ describe('Layout bootstrap', () => {
     badge(/^Servers/, '3/7');
     // Every model across the five modalities.
     badge(/^Models/, '5');
+  });
+
+  it('opens the assistant from the top bar, with its real approval count', () => {
+    channelState.channels = [{ pendingApprovals: 2 }, { pendingApprovals: 1 }];
+    renderLayout();
+
+    // The badge is channel drafts waiting for a human — the same sum the Chat nav badge shows.
+    const trigger = screen.getByRole('button', { name: /Assistant/ });
+    expect(trigger.getAttribute('aria-label')).toContain('3 waiting for approval');
+
+    fireEvent.click(trigger);
+
+    expect(useAssistantStore.getState().open).toBe(true);
   });
 
   it('has no accessibility violations', async () => {

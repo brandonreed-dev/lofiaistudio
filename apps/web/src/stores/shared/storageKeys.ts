@@ -70,6 +70,19 @@ export const STORAGE_KEYS = {
     /** The tab the Workflows panel last showed, and the workflow it was editing. */
     view: 'localai-workflows-view',
   },
+  /**
+   * The assistant dock (`docs/refactor/12-assistant-sprint.md`).
+   *
+   * The *conversation* is a real `ChatSession` (tagged `assistant`), so messages need no key here —
+   * only which session the dock is showing. Action cards get their own key when the approval work
+   * lands (Phase 3), because they are client-side by design; see `docs/context/assistant.md`.
+   */
+  assistant: {
+    /** The dock's view state: open, dock mode, width, tab, agent. */
+    view: 'localai-assistant-view',
+    /** The conversation the dock is showing (a `ChatSession` id). */
+    sessionId: 'localai-assistant-sessionId',
+  },
   projects: {
     /** The gallery layout the Projects panel last showed (grid or list). */
     view: 'localai-projects-view',

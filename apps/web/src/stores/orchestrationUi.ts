@@ -47,8 +47,6 @@ export interface OrchestrationUiSlice {
   drawerEntityId: string | null;
   drawerTab: DrawerTab;
   commandOpen: boolean;
-  agentChatOpen: boolean;
-  selectedAgentChatId: string | null;
   toasts: Toast[];
 
   /**
@@ -60,8 +58,6 @@ export interface OrchestrationUiSlice {
   closeDrawer: () => void;
   setDrawerTab: (tab: DrawerTab) => void;
   setCommandOpen: (open: boolean) => void;
-  setAgentChatOpen: (open: boolean) => void;
-  setSelectedAgentChatId: (id: string | null) => void;
   pushToast: (message: string) => void;
   dismissToast: (id: string) => void;
 }
@@ -79,8 +75,6 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
     drawerEntityId: null,
     drawerTab: DEFAULT_DRAWER_TAB,
     commandOpen: false,
-    agentChatOpen: false,
-    selectedAgentChatId: null,
     toasts: [],
 
     openDrawer: (kind, entityId = null, tab) =>
@@ -94,8 +88,6 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
       set({ drawerKind: null, drawerEntityId: null, drawerTab: DEFAULT_DRAWER_TAB } as Partial<TStore>),
     setDrawerTab: (drawerTab) => set({ drawerTab } as Partial<TStore>),
     setCommandOpen: (commandOpen) => set({ commandOpen } as Partial<TStore>),
-    setAgentChatOpen: (agentChatOpen) => set({ agentChatOpen } as Partial<TStore>),
-    setSelectedAgentChatId: (selectedAgentChatId) => set({ selectedAgentChatId } as Partial<TStore>),
 
     pushToast: (message) => {
       const id = crypto.randomUUID();

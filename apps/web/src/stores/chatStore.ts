@@ -84,7 +84,7 @@ interface ChatState extends StreamingSlice {
   splitSessionId: string | null;
   setSplitSessionId: (id: string | null) => void;
 
-  createSession: () => Promise<string>;
+  createSession: (options?: { name?: string; tags?: string[] }) => Promise<string>;
   setCurrentSession: (sessionId: string) => void;
   /** Renames a session (local metadata + server PUT). */
   renameSession: (sessionId: string, name: string) => Promise<void>;
@@ -291,15 +291,17 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
     }),
 
-  createSession: async () => {
+  createSession: async (options) => {
     const sessionId = crypto.randomUUID();
     const now = new Date().toISOString();
+    const name = options?.name?.trim() || 'New Chat';
+    const tags = options?.tags ?? [];
     const meta: ChatSession = {
       id: sessionId,
-      name: 'New Chat',
+      name,
       modelId: useModelStore.getState().selectedModel.text ?? '',
       pinnedMessageIds: [],
-      tags: [],
+      tags: [...tags],
       messageCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -310,7 +312,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       currentSessionId: sessionId,
     }));
     try {
-      await createChatSession(sessionId);
+      await createChatSession(sessionId, { name, tags });
     } catch {
       /* ignore */
     }

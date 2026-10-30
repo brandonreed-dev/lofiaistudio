@@ -25,8 +25,6 @@ const h = vi.hoisted(() => ({
   pushToast: vi.fn(),
   openDrawer: vi.fn(),
   closeDrawer: vi.fn(),
-  setAgentChatOpen: vi.fn(),
-  setSelectedAgentChatId: vi.fn(),
   prompt: vi.fn(async () => 'Summarise the inbox'),
   confirm: vi.fn(async () => true),
   writes: [] as Array<{ method: string; url: string; body: unknown }>,
@@ -40,8 +38,6 @@ vi.mock('@/stores/orchestrationStore', () => {
     // is not mounted here (the store is stubbed), so a null kind is the honest default.
     drawerKind: null as string | null,
     closeDrawer: h.closeDrawer,
-    setAgentChatOpen: h.setAgentChatOpen,
-    setSelectedAgentChatId: h.setSelectedAgentChatId,
   };
   return {
     useOrchestrationStore: Object.assign(
@@ -213,8 +209,6 @@ function nameButton(name: string): HTMLElement {
 beforeEach(() => {
   h.pushToast.mockClear();
   h.openDrawer.mockClear();
-  h.setAgentChatOpen.mockClear();
-  h.setSelectedAgentChatId.mockClear();
   h.prompt.mockClear();
   h.confirm.mockClear();
   h.writes = [];

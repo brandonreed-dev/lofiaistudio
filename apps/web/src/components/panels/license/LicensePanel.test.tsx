@@ -35,7 +35,7 @@ const FACTS: LicenseFacts = {
 
 installMsw(http.get('/api/license', () => apiOk(FACTS)));
 
-/** `scrollIntoView` is not implemented by jsdom (the repo stubs it the same way in ChatBox). */
+/** `scrollIntoView` is not implemented by jsdom (the repo stubs it the same way in the assistant dock). */
 Element.prototype.scrollIntoView = () => {};
 
 const writeText = vi.fn(() => Promise.resolve());

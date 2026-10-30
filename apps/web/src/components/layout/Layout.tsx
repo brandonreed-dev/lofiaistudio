@@ -1,14 +1,12 @@
 import { Suspense, useEffect, useState } from 'react';
-import { useCollection } from '@/lib/queries/collections';
 import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useConnectRuntimes } from '@/lib/queries/runtimes';
-import { JAYNE_AGENT_ID } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
-import { ChatBox, type ChatParticipant } from '@/components/chat/ChatBox';
+import { useAssistantStore } from '@/stores/assistantStore';
+import { AssistantDock } from '@/components/assistant/AssistantDock';
 import { cn } from '@/lib/utils';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CommandPalette } from './CommandPalette';
@@ -17,6 +15,7 @@ import { CheckMark } from './CheckMark';
 import { AccountMenu } from './AccountMenu';
 import { NAV, breadcrumbGroupFor } from './navigation';
 import { useNavBadges } from './hooks/useNavBadges';
+import { usePendingApprovals } from './hooks/usePendingApprovals';
 import { pathForView } from '@/routes/routePaths';
 import { Input } from '@/components/ui/input';
 
@@ -28,17 +27,11 @@ export function Layout() {
   const navigate = useNavigate();
   const { mutate: connectRuntimes } = useConnectRuntimes();
   const { user } = useAuthStore();
-  const {
-    setCommandOpen,
-    agentChatOpen: chatOpen,
-    setAgentChatOpen: setChatOpen,
-    selectedAgentChatId,
-    setSelectedAgentChatId,
-    toasts,
-    dismissToast,
-    openDrawer,
-  } = useOrchestrationStore();
-  const { data: agents = [] } = useCollection('agents');
+  const { setCommandOpen, toasts, dismissToast, openDrawer } = useOrchestrationStore();
+  const { open: assistantOpen, setOpen: setAssistantOpen, toggle: toggleAssistant } = useAssistantStore();
+  // The assistant trigger's badge: channel drafts waiting for a human, from the same hook the Chat
+  // nav badge reads. It replaces the notification bell's old dot, which was red unconditionally.
+  const assistantBadge = usePendingApprovals();
   // Every sidebar counter (Agents/Workflows/Skills/Tasks/Jobs/Chat/Projects/
   // Servers/Models) comes from one hook so the shell stays a thin orchestrator.
   const badges = useNavBadges();
@@ -84,49 +77,31 @@ export function Layout() {
         event.preventDefault();
         setCollapsed((value) => !value);
       }
+      // The assistant's own shortcut. It is the mockup's Ctrl+J and it toggles the dock from
+      // anywhere, including from inside a panel's text field.
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') {
+        event.preventDefault();
+        toggleAssistant();
+      }
       if (event.key === 'Escape') {
         setCommandOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setCommandOpen]);
+  }, [setCommandOpen, toggleAssistant]);
 
   // Active view is derived from the matched route (see routes/router.tsx handles).
   const matches = useMatches();
   const activeHandle = matches[matches.length - 1]?.handle as { view: View } | undefined;
   const breadcrumbGroup = activeHandle ? breadcrumbGroupFor(activeHandle.view) : '';
   const activeViewLabel = activeHandle ? VIEW_LABELS[activeHandle.view] : '';
-  const selectedChatAgent = selectedAgentChatId
-    ? (agents.find((agent) => agent.id === selectedAgentChatId) ?? null)
-    : null;
-  const defaultAgent = agents.find((agent) => agent.id === JAYNE_AGENT_ID) ?? agents[0] ?? null;
   // Admin surfaces (accounts/roles/orgs) are hidden for non-admin roles once auth is set up.
   const isAdmin = user ? user.role === 'owner' || user.role === 'admin' : true;
   const ADMIN_VIEWS = new Set<View>(['users', 'roles', 'organizations']);
   const navGroups = NAV.map((group) =>
     isAdmin ? group : { ...group, items: group.items.filter((item) => !ADMIN_VIEWS.has(item.view)) },
   ).filter((group) => group.items.length > 0);
-
-  const chatParticipant: ChatParticipant | null =
-    (selectedChatAgent ?? defaultAgent)
-      ? {
-          kind: 'agent',
-          id: (selectedChatAgent ?? defaultAgent)!.id,
-          agentId: (selectedChatAgent ?? defaultAgent)!.id,
-          name: (selectedChatAgent ?? defaultAgent)!.name,
-          role: (selectedChatAgent ?? defaultAgent)!.role,
-          avatar: (selectedChatAgent ?? defaultAgent)!.avatar,
-          ...defined('avatarImageUrl', (selectedChatAgent ?? defaultAgent)!.avatarImageUrl),
-          colorA: (selectedChatAgent ?? defaultAgent)!.colorA,
-          colorB: (selectedChatAgent ?? defaultAgent)!.colorB,
-          model: (selectedChatAgent ?? defaultAgent)!.model,
-          systemPrompt: (selectedChatAgent ?? defaultAgent)!.systemPrompt,
-          greeting:
-            (selectedChatAgent ?? defaultAgent)!.greeting ??
-            `Hi, I am ${(selectedChatAgent ?? defaultAgent)!.name}. I can help you get started with LoFi AI Studio.`,
-        }
-      : null;
 
   return (
     <div
@@ -263,20 +238,50 @@ export function Layout() {
               return effective === 'dark' ? <Sun /> : <Moon />;
             })()}
           </button>
+          {/*
+            The bell had an unconditional red dot — a notification badge backed by nothing. Activity
+            has no read state, so there is no honest count to show; the button is a link to the log and
+            says so.
+          */}
           <button
             className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4"
-            title="Notifications"
+            title="Activity log"
+            aria-label="Activity log"
             onClick={() => navigate(pathForView('activity'))}
           >
             <Bell />
-            <span className="absolute right-[7px] top-[7px] h-[7px] w-[7px] rounded-full border-2 border-[var(--bg-1)] bg-[var(--red)]" />
           </button>
           <button
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] [&>svg]:h-3.5 [&>svg]:w-3.5"
+            className={cn(
+              'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] [&>svg]:h-3.5 [&>svg]:w-3.5',
+            )}
             onClick={() => openDrawer('quick-create')}
           >
             <Plus />
             Create
+          </button>
+          {/*
+            The assistant trigger. The badge is a real count (channel drafts waiting for a human) from
+            the same read as the Chat nav badge; with nothing waiting there is no badge at all.
+          */}
+          <button
+            className={cn(
+              'relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors [&>svg]:h-4 [&>svg]:w-4',
+              assistantOpen
+                ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                : 'bg-transparent text-[var(--text-1)] hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]',
+            )}
+            title="Assistant (Ctrl+J)"
+            aria-label={assistantBadge > 0 ? `Assistant — ${assistantBadge} waiting for approval` : 'Assistant'}
+            aria-pressed={assistantOpen}
+            onClick={() => setAssistantOpen(!assistantOpen)}
+          >
+            <Bot />
+            {assistantBadge > 0 && (
+              <span className="absolute right-0.5 top-0.5 grid min-w-[15px] place-items-center rounded-full border-2 border-[var(--bg-1)] bg-[var(--red)] px-[3px] text-[9.5px] font-bold leading-[11px] text-white">
+                {assistantBadge}
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -296,24 +301,12 @@ export function Layout() {
       </main>
       <CommandPalette />
       <QuickDrawer />
-      <ChatBox isOpen={chatOpen} participant={chatParticipant} onClose={() => setChatOpen(false)} />
-      <button
-        className={cn(
-          'fixed bottom-[76px] right-[18px] z-[70] grid h-12 w-12 cursor-pointer place-items-center rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[var(--shadow-lg)] transition-transform [&>svg]:h-[21px] [&>svg]:w-[21px]',
-          chatOpen && '-translate-y-1',
-        )}
-        title="Open chat"
-        onClick={() => {
-          if (chatOpen) {
-            setChatOpen(false);
-            return;
-          }
-          setSelectedAgentChatId(null);
-          setChatOpen(true);
-        }}
-      >
-        <Bot />
-      </button>
+      {/*
+        The assistant replaces the floating chat launcher *and* the `ChatBox` it opened: one surface,
+        one trigger (the top bar's), one conversation model (a real `ChatSession`). See
+        `docs/refactor/12-assistant-sprint.md`.
+      */}
+      <AssistantDock />
       <div className="fixed bottom-4 right-4 z-[120] flex flex-col gap-2">
         {toasts.map((toast) => (
           <button

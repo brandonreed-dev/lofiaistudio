@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { JAYNE_AGENT_ID, type ChatMessage } from '@lofiaistudio/shared';
+import { useCollection } from '@/lib/queries/collections';
+import { ChatInput } from '@/components/chat/ChatInput';
+import { SubTab } from '@/components/ui/field';
+import { ModelParamsDrawer } from '@/components/panels/shared/params/ModelParamsDrawer';
+import { TextModelParams } from '@/components/panels/shared/params/TextModelParams';
+import { downloadBlob } from '@/lib/services/downloadFile';
+import { useChatStore } from '@/stores/chatStore';
+import { useAssistantStore } from '@/stores/assistantStore';
+import { useModelStore } from '@/stores';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { pathForView } from '@/routes/routePaths';
+import { ASSISTANT_SESSION_NAME, ASSISTANT_SESSION_TAG, ASSISTANT_TABS } from './assistantCatalog';
+import { assistantExportText, dockFrameClass, dockWidthStyle } from './assistantHelpers';
+import { useAssistantSession } from './hooks/useAssistantSession';
+import { useChatStream } from '../panels/chat/hooks/useChatStream';
+import { AssistantHeader } from './parts/AssistantHeader';
+import { AssistantThread } from './parts/AssistantThread';
+import { AssistantRecentTab } from './parts/AssistantRecentTab';
+
+/** A stable empty list, so the message selector does not return a new array on every render. */
+const NO_MESSAGES: ChatMessage[] = [];
+
+/**
+ * The assistant dock — the shell-owned surface `docs/redesign/lofi-assistant.html` draws.
+ *
+ * Thin on purpose (`docs/context/panel-refactor-pattern.md`): the conversation is a real
+ * `ChatSession`, the model and parameters are the app-wide selection, and the stream is the Chat
+ * panel's `useChatStream`. What the dock owns is the view state that crosses the trigger, the header
+ * and the tabs, plus the one thing neither a panel nor a store should hold: its own composer draft.
+ *
+ * Not here yet, and stated rather than drawn: page context, action cards and approvals, the Channels
+ * tab, and the two multi-agent modes. `docs/refactor/12-assistant-sprint.md` says when each lands.
+ */
+export function AssistantDock() {
+  const navigate = useNavigate();
+  const open = useAssistantStore((s) => s.open);
+  const dockMode = useAssistantStore((s) => s.dockMode);
+  const width = useAssistantStore((s) => s.width);
+  const tab = useAssistantStore((s) => s.tab);
+  const agentId = useAssistantStore((s) => s.agentId);
+  const setOpen = useAssistantStore((s) => s.setOpen);
+  const setWidth = useAssistantStore((s) => s.setWidth);
+  const setTab = useAssistantStore((s) => s.setTab);
+  const setAgentId = useAssistantStore((s) => s.setAgentId);
+  const setSessionId = useAssistantStore((s) => s.setSessionId);
+
+  const { data: agents = [] } = useCollection('agents');
+  const sessionId = useAssistantSession();
+  const [draft, setDraft] = useState('');
+  const [paramsOpen, setParamsOpen] = useState(false);
+
+  const selectedAgent = agentId
+    ? (agents.find((agent) => agent.id === agentId) ?? null)
+    : (agents.find((agent) => agent.id === JAYNE_AGENT_ID) ?? agents[0] ?? null);
+
+  const selectedModel = useModelStore((s) => s.selectedModel.text);
+  const sttModel = useChatStore((s) => s.sttModel);
+  const streamingContent = useChatStore((s) => s.streamingContent);
+  const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const sessionMeta = useChatStore((s) => (sessionId ? s.sessionMeta[sessionId] : undefined));
+  const messages = useChatStore((s) => (sessionId ? (s.sessions[sessionId] ?? NO_MESSAGES) : NO_MESSAGES));
+  const createSession = useChatStore((s) => s.createSession);
+  const setCurrentSession = useChatStore((s) => s.setCurrentSession);
+
+  const { isGenerating, send, stop, retry } = useChatStream({
+    sessionId,
+    agent: selectedAgent,
+    // The dock owns its draft; clearing the shared composer would wipe a draft in the Chat panel.
+    clearComposer: false,
+    // The selected agent's own prompt is what "Ask JAYNE" means. The Chat panel's prompt is its own
+    // setting and must not leak into the dock.
+    systemPrompt: selectedAgent?.systemPrompt ?? '',
+  });
+
+  const newConversation = useCallback(() => {
+    void createSession({ name: ASSISTANT_SESSION_NAME, tags: [ASSISTANT_SESSION_TAG] }).then((created) =>
+      setSessionId(created),
+    );
+    setDraft('');
+    setTab('chat');
+  }, [createSession, setSessionId, setTab]);
+
+  const openInChat = useCallback(() => {
+    if (!sessionId) return;
+    // The conversation *is* a chat session, so this is a real handoff rather than a copy.
+    setCurrentSession(sessionId);
+    setOpen(false);
+    navigate(pathForView('text'));
+  }, [navigate, sessionId, setCurrentSession, setOpen]);
+
+  const exportConversation = useCallback(() => {
+    if (messages.length === 0) return;
+    downloadBlob(assistantExportText(sessionMeta ?? null, messages), 'text/markdown', 'assistant-conversation.md');
+  }, [messages, sessionMeta]);
+
+  // Escape closes the parameters overlay first, then the dock. `defaultPrevented` lets a Radix menu
+  // that already handled the key keep it (the Code panel's rule).
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (paramsOpen) {
+        setParamsOpen(false);
+        return;
+      }
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, paramsOpen, setOpen]);
+
+  // Drag the left edge to resize. Only the two modes that have a width of their own.
+  const startResize = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = width;
+      const move = (moveEvent: PointerEvent) => setWidth(startWidth + (startX - moveEvent.clientX));
+      const finish = () => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', finish);
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', finish);
+    },
+    [setWidth, width],
+  );
+
+  if (!open) return null;
+
+  const resume = (id: string) => {
+    setSessionId(id);
+    setTab('chat');
+    setDraft('');
+  };
+
+  return (
+    <aside
+      aria-label="Assistant"
+      className={`${dockFrameClass(dockMode)} max-[800px]:!w-full`}
+      style={dockWidthStyle(dockMode, width)}
+    >
+      {dockMode !== 'full' && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize assistant"
+          onPointerDown={startResize}
+          className="absolute bottom-0 left-0 top-0 z-10 w-[7px] cursor-col-resize hover:bg-[var(--accent)]/30"
+        />
+      )}
+
+      <AssistantHeader
+        agents={agents}
+        agent={selectedAgent}
+        onAgentChange={setAgentId}
+        onOpenParams={() => setParamsOpen(true)}
+        onNewConversation={newConversation}
+        onOpenInChat={openInChat}
+        onExport={exportConversation}
+        hasMessages={messages.length > 0}
+        onClose={() => setOpen(false)}
+      />
+
+      <div className="flex shrink-0 gap-0.5 border-b border-[var(--border-c)] px-2">
+        {ASSISTANT_TABS.map((entry) => (
+          <SubTab key={entry.id} active={tab === entry.id} onClick={() => setTab(entry.id)}>
+            {entry.label}
+          </SubTab>
+        ))}
+      </div>
+
+      {tab === 'chat' ? (
+        <>
+          <AssistantThread
+            sessionId={sessionId}
+            agent={selectedAgent}
+            isGenerating={isGenerating}
+            streamingContent={streamingContent}
+            onRetry={retry}
+          />
+          <div className="border-t border-[var(--border-c)] p-2.5">
+            <ChatInput
+              value={draft}
+              onChange={setDraft}
+              onSubmit={() => {
+                if (isGenerating) {
+                  stop();
+                  return;
+                }
+                if (!selectedModel) {
+                  pushToast('Select a text model first — the chip above opens the picker.');
+                  return;
+                }
+                const text = draft;
+                setDraft('');
+                send(text);
+              }}
+              onClearConversation={newConversation}
+              isGenerating={isGenerating}
+              placeholder={selectedAgent ? `Message ${selectedAgent.name}…` : 'Pick an agent to start'}
+              agents={agents}
+              onAgentMention={(agent) => setAgentId(agent.id)}
+              sttModelId={sttModel}
+            />
+            <p className="mt-1.5 text-center text-[11px] text-[var(--text-3)]">
+              Enter to send · Shift+Enter for a newline · Ctrl+J to close
+            </p>
+          </div>
+        </>
+      ) : (
+        <AssistantRecentTab currentSessionId={sessionId} onResume={resume} />
+      )}
+
+      {paramsOpen && (
+        <ModelParamsDrawer label="Model and parameters" onClose={() => setParamsOpen(false)}>
+          <TextModelParams />
+        </ModelParamsDrawer>
+      )}
+    </aside>
+  );
+}

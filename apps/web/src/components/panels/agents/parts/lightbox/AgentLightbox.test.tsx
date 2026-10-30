@@ -24,8 +24,6 @@ const h = vi.hoisted(() => ({
   confirm: vi.fn(async () => true),
   openDrawer: vi.fn(),
   closeDrawer: vi.fn(),
-  setAgentChatOpen: vi.fn(),
-  setSelectedAgentChatId: vi.fn(),
   writes: [] as Array<{ method: string; url: string; body: unknown }>,
 }));
 
@@ -34,8 +32,6 @@ vi.mock('@/stores/orchestrationStore', () => {
     pushToast: h.pushToast,
     openDrawer: h.openDrawer,
     closeDrawer: h.closeDrawer,
-    setAgentChatOpen: h.setAgentChatOpen,
-    setSelectedAgentChatId: h.setSelectedAgentChatId,
     drawerKind: 'agent' as string | null,
     drawerEntityId: null as string | null,
     drawerTab: 'configure' as const,

@@ -305,14 +305,21 @@ export function ChatInput({
       {/* Bottom toolbar */}
       <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-2)]">
         <div className="flex items-center gap-1">
-          <button
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={disabled}
-          >
-            <Upload size={12} />
-            Attach
-          </button>
+          {/*
+            Attach renders only when the owning surface can act on a file. A composer that shows the
+            button and drops the file is the "control that cannot act" failure the conventions forbid
+            — the assistant dock, for instance, has no file context until it renders the chips.
+          */}
+          {onFileUpload && (
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={disabled}
+            >
+              <Upload size={12} />
+              Attach
+            </button>
+          )}
           {agents.length > 0 && (
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"

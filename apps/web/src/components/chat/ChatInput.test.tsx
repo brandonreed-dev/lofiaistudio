@@ -284,9 +284,26 @@ describe('ChatInput', () => {
   });
 
   it('disables the attach control when the input is disabled', () => {
-    render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} disabled />);
+    render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        disabled
+        onFileUpload={() => {}}
+      />,
+    );
 
     expect((screen.getByRole('button', { name: 'Attach' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('hides the attach control when the surface cannot accept a file', () => {
+    // The assistant dock renders no context chips yet, so it passes no handler — and a button that
+    // opened a file picker whose result nothing reads would be a control that cannot act.
+    render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
+
+    expect(screen.queryByRole('button', { name: 'Attach' })).toBeNull();
   });
 
   it('appends a voice transcription to the current value', () => {

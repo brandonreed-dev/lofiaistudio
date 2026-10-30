@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import type { View } from '@/stores';
 import { agendaItemCountForDay, todayKey } from '@/components/panels/calendar/calendarHelpers';
 import { useCollection } from '@/lib/queries/collections';
-import { useChannels } from '@/lib/queries/channels';
 import { useInboxSummary } from '@/lib/queries/inbox';
 import { useSocialSummary } from '@/lib/queries/social';
 import { useAllModels } from '@/lib/queries/models';
 import { useRuntimes } from '@/lib/queries/runtimes';
 import { navBadges } from '../navBadges';
+import { usePendingApprovals } from './usePendingApprovals';
 
 /**
  * The sidebar's live counters.
@@ -38,7 +38,8 @@ export function useNavBadges(): Partial<Record<View, string>> {
   const { data: taskSchedules = [] } = useCollection('taskSchedules');
   const { data: boardTasks = [] } = useCollection('tasks');
   const { data: projects = [] } = useCollection('projects');
-  const { data: channels = [] } = useChannels();
+  // Channel drafts: one hook, so the Chat badge and the assistant trigger read the same sum.
+  const pendingApprovals = usePendingApprovals();
   const { data: runtimes = [] } = useRuntimes();
   const models = useAllModels();
   // Read once per render rather than inside the memo: the string only changes at
@@ -57,7 +58,7 @@ export function useNavBadges(): Partial<Record<View, string>> {
         skills: skills.length,
         taskSchedules: taskSchedules.length,
         openTasks: boardTasks.filter((task) => task.status !== 'done').length,
-        pendingApprovals: channels.reduce((total, channel) => total + channel.pendingApprovals, 0),
+        pendingApprovals,
         projects: projects.length,
         runningRuntimes: runtimes.filter((runtime) => runtime.connected).length,
         totalRuntimes: runtimes.length,
@@ -74,7 +75,7 @@ export function useNavBadges(): Partial<Record<View, string>> {
       taskSchedules,
       boardTasks,
       projects,
-      channels,
+      pendingApprovals,
       runtimes,
       models,
     ],

@@ -67,3 +67,14 @@ export function navBadges(counts: NavBadgeCounts): Partial<Record<View, string>>
     models: String(counts.models),
   };
 }
+
+/**
+ * Channel drafts waiting for a human.
+ *
+ * One sum, two readers: the sidebar's **Chat** badge and the assistant dock's top-bar trigger. Both
+ * read the same `GET /api/channels` list, so "something needs me" cannot mean two different numbers
+ * depending on where you look.
+ */
+export function channelPendingApprovals(channels: ReadonlyArray<{ pendingApprovals?: number }>): number {
+  return channels.reduce((total, channel) => total + (channel.pendingApprovals ?? 0), 0);
+}

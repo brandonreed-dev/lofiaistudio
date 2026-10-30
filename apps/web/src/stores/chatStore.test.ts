@@ -491,7 +491,21 @@ describe('chatStore tool calls and sessions', () => {
     expect(sessionId).toBeTruthy();
     expect(useChatStore.getState().currentSessionId).toBe(sessionId);
     expect(useChatStore.getState().sessions[sessionId]).toEqual([]);
-    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId);
+    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId, { name: 'New Chat', tags: [] });
+  });
+
+  it('createSession forwards a name and tags, so the assistant dock can find its own thread', async () => {
+    const sessionId = await useChatStore.getState().createSession({ name: 'Assistant', tags: ['assistant'] });
+
+    expect(useChatStore.getState().sessionMeta[sessionId]).toMatchObject({
+      name: 'Assistant',
+      tags: ['assistant'],
+    });
+    // The tag has to reach the server too, or a reload loses it and History cannot label the row.
+    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId, {
+      name: 'Assistant',
+      tags: ['assistant'],
+    });
   });
 
   it('createSession still hands back the id when the server call fails', async () => {
