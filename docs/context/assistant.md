@@ -159,20 +159,45 @@ Two consequences worth knowing:
 - **Rooms and schedules have no card, so they cannot write.** Their held calls are skipped with
   "This run has nothing to ask". Reads, workflows-that-only-read and plain chat still work there.
 
+## Handoffs: leaving the dock
+
+A dock that traps a conversation is worse than no dock, so three exits are wired:
+
+| Handoff | Where | What it really does |
+| --- | --- | --- |
+| **Continue in Chat** | header | `setCurrentSession(sessionId)` + navigate to the Chat view — the conversation *is* a `ChatSession`, so this is the same thread, not a copy |
+| **Save settings as a template** | ⋯ menu | `chatStore.saveTemplate` — a provider/model/parameters/system-prompt snapshot (`TextTemplate`), which is why the label says *settings*; Export, directly below it, is what saves the conversation |
+| **`/summarize`** | composer | `POST /api/chat/sessions/:id/summarize` and the summary goes **into the composer**, not out to the model — the reader edits or sends it |
+
+`/summarize` follows the composer's rule: it is listed in the `/` popover **only** on a surface that
+passes a handler, so the Chat panel (which does not) never shows it. `/clear` is the other entry.
+
 ## Not implemented (deliberate, for now)
 
-- **Second opinion / Room.** `groupChatService` already runs both; wiring them into the dock is Phase 5.
-- **Slash commands.** `ChatInput`'s `/` popover offers `/clear` only; `/task` and `/run` are planned as
-  deterministic client actions behind the same approval card (Phase 5).
+Each of these is a Phase 5 item that shipped **not at all** rather than half: a control that produces
+nothing is the failure this project keeps writing down.
+
+- **Second opinion (`/second`) and Room.** Both need something the dock does not have. A second opinion
+  would have to say *which model* answered, and `ChatMessage` carries no model attribution — the honest
+  version needs that field, a second-model picker and a transcript that can show two answers to one
+  prompt. Room needs the room store and roster in the dock; today rooms are their own panel with their
+  own state, and a second implementation inside the dock would drift from it.
+- **`/run` and `/task`.** The approval card exists and the gate honours it, but both commands need a
+  picker (which workflow, which column) and a way to show what will run before it runs. A `/run` that
+  guesses the workflow is worse than typing the panel's name.
+- **Create draft workflow.** A workflow is a graph of typed nodes; "a draft from the last reply" has no
+  contract to write into, and inventing one would produce a row the Workflows panel cannot edit.
+- **Channels "Draft with agent".** The Channels tab's reply box is a real send; drafting means an agent
+  run whose output is *not* posted, which is a different endpoint from the one the tab uses.
+- **`/short`.** No such workflow ships — stated rather than offered.
 - **Edit on a held call, and a per-agent "always allow".** The first needs a form per tool; the second
   needs a stored record, an audit trail and a revocation story.
 - **Attach.** `ChatInput` hides the button when the surface passes no file handler, and the dock passes
   none: a picker whose result no chip renders would be a control that cannot act.
 - **Clear conversation.** A dock thread is a persisted session, so "clear" would either delete history
-  or duplicate the header's **New conversation**. The menu offers Export only.
+  or duplicate the header's **New conversation**. The menu offers Export and the template snapshot.
 - **A per-page selection** ("what I have highlighted"). The app has no selection contract, so the
   disclosure promises only the page and its measured summary.
-- **Multi-agent modes, `/short`** — see the sprint document's mockup table.
 
 ## Tests
 

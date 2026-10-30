@@ -7,7 +7,15 @@ import type {
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
-import { fetchOpenAiModels, openAiChat, openAiChatBody, type OpenAiTarget } from '../openaiChat.js';
+import type { ToolRoundMessage, ToolRoundResult } from '../base.js';
+import {
+  fetchOpenAiModels,
+  openAiChat,
+  openAiChatBody,
+  openAiToolBody,
+  openAiToolRound,
+  type OpenAiTarget,
+} from '../openaiChat.js';
 
 /**
  * Shared implementation for OpenAI-compatible chat providers.
@@ -131,5 +139,24 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
       onToken,
       onUsage,
     );
+  }
+
+  /**
+   * One tool round, on the same `/chat/completions` surface as `chat`.
+   *
+   * On the base class rather than on each provider, for the reason the chat loop is on the base class:
+   * `openai`, `deepseek`, `openrouter`, `cline`, `opencode` and `together` are one protocol, and a tool
+   * round is the same request with `tools` in it. A provider that genuinely differs (Anthropic) does not
+   * extend this class, so it is not tool-capable — which `asToolCapable` reports as "no", not as an empty
+   * trace.
+   */
+  async chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult> {
+    return openAiToolRound(this.target(), openAiToolBody(modelId, messages, params, tools), signal);
   }
 }

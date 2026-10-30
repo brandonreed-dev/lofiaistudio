@@ -65,6 +65,33 @@ afterEach(() => {
 
 const MESSAGES = [{ id: 'u1', role: 'user', content: 'hi' } as ChatMessage];
 
+describe('OpenAIAdapter tool rounds', () => {
+  function installFetch(body: unknown) {
+    const mock = vi.fn(async () => jsonResponse(body));
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  it('inherits the tool round from the shared base, on this provider’s own endpoint', async () => {
+    // The point of step 3: six providers, one implementation. A provider-specific test would only prove
+    // that this adapter can be constructed — so what is asserted is the URL, the key, and the answer shape.
+    const mock = installFetch({
+      choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 's_board', arguments: '{}' } }] } }],
+    });
+
+    const { message } = await new OpenAIAdapter(API_KEY).chatCompleteRound(
+      'gpt-4o-mini',
+      [{ role: 'user', content: 'add a card' }],
+      { temperature: 0 },
+      [{ type: 'function', function: { name: 's_board' } }],
+    );
+
+    expect(String(mock.mock.calls[0]?.[0])).toBe('https://api.openai.com/v1/chat/completions');
+    expect((mock.mock.calls[0]?.[1]?.headers as Record<string, string>).Authorization).toBe(`Bearer ${API_KEY}`);
+    expect(message.toolCalls).toEqual([{ id: 'c1', name: 's_board', arguments: '{}' }]);
+  });
+});
+
 describe('OpenAIAdapter chat', () => {
   it('sends the bearer token and the JSON content type', async () => {
     const fetchMock = installFetch(() => jsonResponse({ choices: [{ message: { content: 'hello' } }] }));

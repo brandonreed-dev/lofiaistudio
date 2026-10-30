@@ -9,6 +9,7 @@ import { SubTab } from '@/components/ui/field';
 import { ModelParamsDrawer } from '@/components/panels/shared/params/ModelParamsDrawer';
 import { TextModelParams, isCloudProvider } from '@/components/panels/shared/params/TextModelParams';
 import { downloadBlob } from '@/lib/services/downloadFile';
+import { summarizeChatSession } from '@/lib/services/chatService';
 import { useChatStore } from '@/stores/chatStore';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { useModelStore, type View } from '@/stores';
@@ -69,6 +70,7 @@ export function AssistantDock({ view }: { view: View | null }) {
   const sessionMeta = useChatStore((s) => (sessionId ? s.sessionMeta[sessionId] : undefined));
   const messages = useChatStore((s) => (sessionId ? (s.sessions[sessionId] ?? NO_MESSAGES) : NO_MESSAGES));
   const createSession = useChatStore((s) => s.createSession);
+  const saveTemplate = useChatStore((s) => s.saveTemplate);
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
 
   // Page context: the same counts the sidebar badges read, so no extra request and no figure the app
@@ -111,6 +113,41 @@ export function AssistantDock({ view }: { view: View | null }) {
     setOpen(false);
     navigate(pathForView('text'));
   }, [navigate, sessionId, setCurrentSession, setOpen]);
+
+  /**
+   * Snapshot the settings into a template.
+   *
+   * `TextTemplate` is a provider/model/parameters/system-prompt snapshot (`chatStore.saveTemplate`), so the
+   * menu item is worded that way — "save as template" would read as saving the conversation, which is
+   * what Export above it does.
+   */
+  const saveSettingsAsTemplate = useCallback(() => {
+    saveTemplate('Assistant dock settings');
+    pushToast('Saved as a template — apply it with the composer’s Template button.');
+  }, [pushToast, saveTemplate]);
+
+  /**
+   * `/summarize`: the session's summary, placed in the composer rather than sent.
+   *
+   * The server endpoint writes the summary onto the session (`POST …/summarize`); putting the text in the
+   * composer lets the reader edit it or send it on, which is the only thing a summary is for here. Nothing
+   * is sent on their behalf.
+   */
+  const summarizeConversation = useCallback(() => {
+    if (!sessionId) return;
+    void summarizeChatSession(sessionId)
+      .then((summary) => {
+        if (!summary) {
+          pushToast('The model returned no summary.');
+          return;
+        }
+        // Replaced, not appended: the `/` popover only opens on an empty composer or a lone `/`, so the
+        // only thing here to overwrite is the trigger itself.
+        setDraft(summary);
+        pushToast('Summary ready in the composer.');
+      })
+      .catch(() => pushToast('Could not summarise this conversation.'));
+  }, [pushToast, sessionId]);
 
   const exportConversation = useCallback(() => {
     if (messages.length === 0) return;
@@ -182,6 +219,8 @@ export function AssistantDock({ view }: { view: View | null }) {
         onNewConversation={newConversation}
         onOpenInChat={openInChat}
         onExport={exportConversation}
+        onSaveTemplate={saveSettingsAsTemplate}
+        canSaveTemplate={Boolean(selectedModel)}
         hasMessages={messages.length > 0}
         showSkills={showSkills}
         onToggleSkills={() => setShowSkills(!showSkills)}
@@ -220,6 +259,8 @@ export function AssistantDock({ view }: { view: View | null }) {
             <ChatInput
               value={draft}
               onChange={setDraft}
+              // Listed in the `/` popover only because it is wired: the composer's rule.
+              onSummarize={summarizeConversation}
               onSubmit={() => {
                 if (isGenerating) {
                   stop();

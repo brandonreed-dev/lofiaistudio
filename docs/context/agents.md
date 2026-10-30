@@ -111,17 +111,34 @@ ignored the agent field entirely, so "an agent on a schedule" was a setting with
 no effect. The tick's due-filter now accepts a task with **either** a workflow or
 an agent, and `POST /api/taskSchedules/:id/run` runs whichever it names.
 
-**Tools need a runtime that can answer a tool round — Ollama is the only one today.** The loop
-(`runAgentToolChat`) depends on `ToolCapableAdapter` (`adapters/base.ts`), and a target gets tools when
-`asToolCapable(adapter)` returns something: a capability probe, exactly like `asChatCapable` and
-`asEmbedCapable`. No adapter except `OllamaAdapter` implements it yet, so an agent whose model lives on
-llama.cpp, Unsloth or a cloud provider answers *without* its skills and workflows. That is recorded as
-`toolsEnabled: false` and the panel says so, rather than implying the tools ran. Widening it is one
-adapter at a time (the assistant sprint's Phase 4) — the loop no longer knows any protocol.
+**Tools need a runtime that can answer a tool round.** The loop (`runAgentToolChat`) depends on
+`ToolCapableAdapter` (`adapters/base.ts`), and a target gets tools when `asToolCapable(adapter)` returns
+something: a capability probe, exactly like `asChatCapable` and `asEmbedCapable`. There is no
+`allowTools` flag any more — the flag could claim a capability the object beside it did not have, and a
+resolver (the room's) could say yes about a runtime that says no.
 
-The loop speaks `ToolRoundMessage` (camelCase `toolCalls` / `name`), not Ollama's `tool_calls` /
-`tool_name`: each adapter translates to and from its own wire format, which is what made a second
-runtime possible without touching the loop.
+The table, and `adapters/toolCapability.test.ts` pins it:
+
+| Adapter | Tools |
+| --- | --- |
+| `OllamaAdapter` | yes |
+| `OpenAICompatibleAdapter` (LM Studio, `llama.cpp --server`, vLLM) | yes |
+| `UnslothAdapter` | yes (its surface is OpenAI-shaped, with its own sampling knobs kept) |
+| `openai`, `deepseek`, `openrouter`, `cline`, `opencode`, `together` | yes — inherited from the shared cloud base |
+| `AnthropicAdapter` | **no**: `ContentBlock` messages, not `tool_calls` |
+| `LlamaCppAdapter` (in-process) | **no**: a tool round there is a JSON-schema grammar and a parser for what the model emits |
+
+An agent whose model lives on a runtime in the last two rows answers *without* its skills and workflows,
+recorded as `toolsEnabled: false` so the panel says so rather than implying the tools ran.
+
+The loop speaks `ToolRoundMessage` (camelCase `toolCalls` / `name`), not a provider's spelling: each
+adapter translates to and from its own wire format (`toOllamaMessage`, `openAiToolMessages`), which is
+what lets seven runtimes share one loop.
+
+**A cloud tool round carries more than the conversation.** The provider receives the agent's skill and
+workflow *definitions* — names, descriptions and argument schemas — on every round, because that is what
+a function-calling request is. The dock's context strip already names the provider it sends to
+("Sent to OpenAI"); this is the part of that disclosure the agents domain adds.
 
 **Every tool call is reported.** `runAgentToolChat` gained an `onTool` seam — `started` before a call
 runs, `completed`/`failed` with a measured duration after — which the socket forwards as

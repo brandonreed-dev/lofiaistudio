@@ -63,6 +63,57 @@ describe('UnslothAdapter', () => {
     expect(new UnslothAdapter().getSupportedModalities()).toEqual(['text', 'image', 'video', 'audio']);
   });
 
+  it('answers a tool round on its own chat surface, keeping its sampling knobs', async () => {
+    // Step 4 of the sprint was conditional on Unsloth's surface being OpenAI-shaped; this is the check.
+    const mock = vi.fn(async () =>
+      jsonResponse({
+        choices: [{ message: { tool_calls: [{ id: 'c1', function: { name: 's_mail', arguments: '{"q":"x"}' } }] } }],
+        usage: { prompt_tokens: 5, completion_tokens: 1 },
+      }),
+    );
+    vi.stubGlobal('fetch', mock);
+
+    const { message, usage } = await new UnslothAdapter().chatCompleteRound(
+      'unsloth/Qwen3-4B-GGUF',
+      [
+        { role: 'user', content: 'check my mail' },
+        { role: 'assistant', toolCalls: [{ id: 'c1', name: 's_mail', arguments: '{}' }] },
+        { role: 'tool', toolCallId: 'c1', name: 's_mail', content: 'nothing' },
+      ],
+      { temperature: 0.1, topK: 20, minP: 0.05, repeatPenalty: 1.1 },
+      [{ type: 'function', function: { name: 's_mail' } }],
+    );
+
+    expect(String(mock.mock.calls[0]?.[0])).toBe('http://localhost:8888/v1/chat/completions');
+    const body = JSON.parse(String(mock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    // The panel's Unsloth-specific controls reach a tool round too, or a skill would run at other settings.
+    expect(body).toMatchObject({ top_k: 20, min_p: 0.05, repetition_penalty: 1.1, stream: false });
+    expect(body.tools).toEqual([{ type: 'function', function: { name: 's_mail' } }]);
+    // Translated to this protocol: an id on the assistant call, `tool_call_id` on the result.
+    expect(body.messages).toEqual([
+      { role: 'user', content: 'check my mail' },
+      {
+        role: 'assistant',
+        tool_calls: [{ id: 'c1', type: 'function', function: { name: 's_mail', arguments: '{}' } }],
+      },
+      { role: 'tool', content: 'nothing', tool_call_id: 'c1' },
+    ]);
+    expect(message.toolCalls).toEqual([{ id: 'c1', name: 's_mail', arguments: '{"q":"x"}' }]);
+    expect(usage).toEqual({ prompt: 5, completion: 1, total: 6 });
+  });
+
+  it('omits tools when there are none, so a tool-free round is still one request', async () => {
+    const mock = vi.fn(async () => jsonResponse({ choices: [{ message: { content: 'plain answer' } }] }));
+    vi.stubGlobal('fetch', mock);
+
+    const { message } = await new UnslothAdapter().chatCompleteRound('m', [{ role: 'user', content: 'hi' }], {});
+
+    const body = JSON.parse(String(mock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('tools');
+    expect(body.stream).toBe(false);
+    expect(message).toEqual({ role: 'assistant', content: 'plain answer' });
+  });
+
   it('connects through the OpenAI-compatible model list and maps every model kind', async () => {
     vi.stubGlobal(
       'fetch',

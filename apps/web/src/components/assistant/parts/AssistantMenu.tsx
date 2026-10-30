@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Check, Download, MoreHorizontal } from 'lucide-react';
+import { Bookmark, Check, Download, MoreHorizontal } from 'lucide-react';
 import { useAssistantStore } from '@/stores/assistantStore';
 import { ASSISTANT_DOCK_MODES } from '../assistantCatalog';
 
@@ -17,11 +17,17 @@ import { ASSISTANT_DOCK_MODES } from '../assistantCatalog';
  */
 export function AssistantMenu({
   onExport,
+  onSaveTemplate,
+  canSaveTemplate,
   hasMessages,
   showSkills,
   onToggleSkills,
 }: {
   onExport: () => void;
+  /** Snapshot the provider, model, parameters and prompt into a reusable template. */
+  onSaveTemplate: () => void;
+  /** False while no text model is selected: a snapshot of nothing is not a template. */
+  canSaveTemplate: boolean;
   hasMessages: boolean;
   showSkills: boolean;
   onToggleSkills: () => void;
@@ -81,6 +87,21 @@ export function AssistantMenu({
             </span>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-[var(--border-c)]" />
+          <DropdownMenu.Item
+            onSelect={onSaveTemplate}
+            disabled={!canSaveTemplate}
+            className="flex cursor-pointer items-start gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-[var(--bg-3)]"
+          >
+            <Bookmark size={13} className="mt-0.5 shrink-0" />
+            <span className="min-w-0">
+              <span className="block font-medium">Save settings as a template</span>
+              {/*
+                Not "save as template": a `TextTemplate` is a provider/model/parameters/system-prompt
+                snapshot, so the label says settings rather than implying the conversation is saved.
+              */}
+              <span className="block text-[11px] text-[var(--text-2)]">Provider, model, parameters, prompt</span>
+            </span>
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={onExport}
             disabled={!hasMessages}

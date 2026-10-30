@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   createChatSession: vi.fn(async () => {}),
   fetchChatSessions: vi.fn(async () => [] as unknown[]),
   fetchSessionMessages: vi.fn(async () => [] as unknown[]),
+  summarize: vi.fn(async (): Promise<string | null> => 'They asked about the weather and settled on umbrellas.'),
   pushToast: vi.fn(),
   channels: [] as Array<Record<string, unknown>>,
   channelMessages: [] as Array<Record<string, unknown>>,
@@ -86,6 +87,7 @@ vi.mock('@/lib/services/chatService', () => ({
   createChatSession: h.createChatSession,
   fetchChatSessions: h.fetchChatSessions,
   fetchSessionMessages: h.fetchSessionMessages,
+  summarizeChatSession: h.summarize,
   saveChatMessage: vi.fn(async () => {}),
   updateChatMessage: vi.fn(async () => {}),
   deleteChatMessage: vi.fn(async () => {}),
@@ -385,6 +387,57 @@ describe('AssistantDock', () => {
 
     expect(screen.getByText(/No channels yet\./)).toBeTruthy();
     expect(screen.getByText(/Chat → Channels/)).toBeTruthy();
+  });
+
+  it('puts a /summarize summary in the composer rather than sending it', async () => {
+    renderDock();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+    fireEvent.click(screen.getByText('/summarize'));
+
+    await waitFor(() => {
+      expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
+        'They asked about the weather and settled on umbrellas.',
+      );
+    });
+    // Nothing was sent on the reader's behalf — the text is theirs to edit or send.
+    expect(h.openChatStream).not.toHaveBeenCalled();
+    expect(h.pushToast).toHaveBeenCalledWith('Summary ready in the composer.');
+  });
+
+  it('says so when there is no summary, and leaves the composer alone', async () => {
+    h.summarize.mockResolvedValueOnce(null);
+    renderDock();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+    fireEvent.click(screen.getByText('/summarize'));
+
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith('The model returned no summary.'));
+    // Nothing was invented to fill the gap.
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('/');
+  });
+
+  it('says so when the summary request fails', async () => {
+    h.summarize.mockRejectedValueOnce(new Error('offline'));
+    renderDock();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+    fireEvent.click(screen.getByText('/summarize'));
+
+    await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith('Could not summarise this conversation.'));
+  });
+
+  it('saves the settings as a template from the ⋯ menu, and says where to apply it', async () => {
+    renderDock();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More assistant options' }), { button: 0 });
+    const item = await screen.findByText('Save settings as a template');
+    fireEvent.click(item);
+
+    // `TextTemplate` is a settings snapshot, so the toast names the place it can be applied.
+    await waitFor(() => {
+      expect(h.pushToast).toHaveBeenCalledWith('Saved as a template — apply it with the composer’s Template button.');
+    });
   });
 
   it('renders the approval card above the composer while a call is held', () => {

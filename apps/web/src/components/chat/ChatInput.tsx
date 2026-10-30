@@ -22,6 +22,11 @@ interface ChatInputProps {
   onAgentMention?: (agent: Agent) => void;
   /** Opens the template picker (the composer's Template button). */
   onOpenTemplates?: () => void;
+  /**
+   * `/summarize`. Listed only when the surface supplies it — a command that renders and does nothing is
+   * exactly what this popover's earlier stubs were removed for.
+   */
+  onSummarize?: () => void;
   sttModelId?: string | null;
 }
 
@@ -45,6 +50,7 @@ export function ChatInput({
   agents = [],
   onAgentMention,
   onOpenTemplates,
+  onSummarize,
   sttModelId,
 }: ChatInputProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -171,6 +177,16 @@ export function ChatInput({
         onClearConversation?.();
       },
     },
+    ...(onSummarize
+      ? [
+          {
+            id: 'summarize',
+            name: 'summarize',
+            description: 'Put a summary of this conversation in the composer',
+            action: onSummarize,
+          },
+        ]
+      : []),
   ];
 
   const selectCommand = useCallback((cmd: SlashCommand) => {

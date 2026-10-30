@@ -6,8 +6,21 @@ import type {
   TextGenerationParams,
   TextModel,
 } from '@lofiaistudio/shared';
-import { BaseRuntimeAdapter, type TextAdapter, type UsageListener } from './base.js';
-import { fetchOpenAiModels, openAiChat, openAiChatBody, type OpenAiTarget } from './openaiChat.js';
+import {
+  BaseRuntimeAdapter,
+  type TextAdapter,
+  type ToolRoundMessage,
+  type ToolRoundResult,
+  type UsageListener,
+} from './base.js';
+import {
+  fetchOpenAiModels,
+  openAiChat,
+  openAiChatBody,
+  openAiToolBody,
+  openAiToolRound,
+  type OpenAiTarget,
+} from './openaiChat.js';
 import { embedViaOpenAi } from './openaiEmbed.js';
 import { createLogger } from '../services/logger.js';
 
@@ -180,5 +193,25 @@ export class OpenAICompatibleAdapter extends BaseRuntimeAdapter implements TextA
       onToken,
       onUsage,
     );
+  }
+
+  /**
+   * One tool round, on the very same `/chat/completions` surface as `chat`.
+   *
+   * This is the line that makes "an agent on LM Studio, `llama.cpp --server` or vLLM runs its skills"
+   * true rather than aspirational: the loop depends on `ToolCapableAdapter`, and the capability is the
+   * method. Nothing above had to change — the neutral message shape is translated by `openAiToolMessages`.
+   */
+  async chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult> {
+    if (!this.configured) {
+      throw new Error('No OpenAI-compatible server is configured. Set its endpoint in Servers → Configure.');
+    }
+    return openAiToolRound(this.target(), openAiToolBody(modelId, messages, params, tools), signal);
   }
 }

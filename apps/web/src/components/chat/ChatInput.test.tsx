@@ -253,6 +253,33 @@ describe('ChatInput', () => {
     expect(screen.queryByText('/clear')).toBeNull();
   });
 
+  it('lists /summarize only when the surface supplies a handler', () => {
+    const { rerender } = render(
+      <ChatInput value="" onChange={vi.fn()} onSubmit={vi.fn()} onClearConversation={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+    // The popover's rule: a command renders only where it does something.
+    expect(screen.queryByText('/summarize')).toBeNull();
+
+    rerender(
+      <ChatInput value="/" onChange={vi.fn()} onSubmit={vi.fn()} onClearConversation={vi.fn()} onSummarize={vi.fn()} />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+
+    expect(screen.getByText('/summarize')).toBeTruthy();
+  });
+
+  it('runs /summarize', () => {
+    const onChange = vi.fn();
+    const onSummarize = vi.fn();
+
+    render(<ChatInput value="" onChange={onChange} onSubmit={vi.fn()} onSummarize={onSummarize} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '/' } });
+    fireEvent.click(screen.getByText('/summarize'));
+
+    expect(onSummarize).toHaveBeenCalledTimes(1);
+  });
+
   it('runs the highlighted command on Enter', () => {
     const onClearConversation = vi.fn();
     render(

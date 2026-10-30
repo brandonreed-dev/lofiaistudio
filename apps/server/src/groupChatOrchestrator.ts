@@ -39,15 +39,14 @@ type TurnPhase = 'judge' | 'jury';
  * from, and whether that runtime can run the tool loop.
  *
  * A room is not tied to one runtime any more — each agent's own model is resolved when its turn
- * starts, exactly as a chat turn is. `allowTools` is part of the target rather than inferred from
- * the adapter's class because it is a *decision* the resolver makes (the agent tool loop needs
- * Ollama's `chatCompleteRound`), and the Agents panel reports the same flag on the run.
+ * starts, exactly as a chat turn is. There is no `allowTools` on the target: whether a turn can run
+ * tools is the adapter's own answer (`asToolCapable`), so a resolver cannot claim a capability the
+ * runtime does not have — the flag existed and could disagree with the object beside it.
  */
 export interface GroupChatTarget {
   adapter: ChatCapableAdapter;
   /** Runtime/provider id recorded on the usage event and the agent run. */
   provider: string;
-  allowTools: boolean;
 }
 
 /** A resolver the room calls once per turn, for the model that turn names. */
@@ -476,7 +475,7 @@ export class GroupChatOrchestrator {
       if (!this.adapter) throw new Error(target.error);
     }
     if (!this.adapter) throw new Error('No chat runtime is available for this room.');
-    return { adapter: this.adapter, provider: this.runtime, allowTools: Boolean(asToolCapable(this.adapter)) };
+    return { adapter: this.adapter, provider: this.runtime };
   }
 
   private async executeAgentTurn(

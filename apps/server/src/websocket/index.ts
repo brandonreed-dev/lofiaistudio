@@ -44,8 +44,6 @@ interface ChatTarget {
    * `adapter.type === 'ollama'`, which meant every studio action died on the other four runtimes.
    */
   toolAdapter?: ToolCapableAdapter;
-  /** Kept for the callers that read it as a flag; always `Boolean(toolAdapter)`. */
-  allowTools: boolean;
 }
 
 /**
@@ -78,7 +76,15 @@ async function resolveChatTarget(
       if (!cloud.supportedModalities.includes('text')) {
         return { error: `Provider '${requested}' does not support text generation.` };
       }
-      return { adapter: cloud, label: cloud.name, provider: cloud.provider, allowTools: false };
+      // A cloud provider is tool-capable only if it implements the contract: the OpenAI-compatible ones
+      // do (they extend the shared base), Anthropic's own wire format does not — yet.
+      const cloudTools = asToolCapable(cloud);
+      return {
+        adapter: cloud,
+        label: cloud.name,
+        provider: cloud.provider,
+        ...defined('toolAdapter', cloudTools),
+      };
     }
     if (isCloudProviderId(requested)) {
       return {
@@ -106,7 +112,6 @@ async function resolveChatTarget(
       label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
       provider: match.adapter.type,
       ...defined('toolAdapter', toolAdapter),
-      allowTools: Boolean(toolAdapter),
     };
   }
 
@@ -130,7 +135,6 @@ async function resolveChatTarget(
     label: RUNTIME_LABELS[match.adapter.type] ?? match.adapter.type,
     provider: match.adapter.type,
     ...defined('toolAdapter', toolAdapter),
-    allowTools: Boolean(toolAdapter),
   };
 }
 
@@ -284,9 +288,7 @@ export function createWebSocketServer(
           const fallback = ollama && ollama.isConnected() ? asChatCapable(ollama) : undefined;
           const resolveTarget = (modelId: string) =>
             resolveChatTarget(adapterRegistry, cloudAdapterRegistry, { modelId }).then((target) =>
-              'error' in target
-                ? target
-                : { adapter: target.adapter, provider: target.provider, allowTools: target.allowTools },
+              'error' in target ? target : { adapter: target.adapter, provider: target.provider },
             );
 
           // Closing the socket (Stop button / navigation) ends the group loop

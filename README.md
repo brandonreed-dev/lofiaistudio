@@ -15,12 +15,13 @@ The project is under active, ongoing development. **v0.1.0** is the current rele
 ## Features
 
 ### Text
-- Streaming chat via WebSocket, with a parameter panel for temperature, top-p, and max tokens
+- Streaming chat via WebSocket, with a parameter panel for temperature, top-p, and max tokens (see `docs/context/chat.md`)
 - System prompts and uploaded context documents (TXT, MD, PDF)
 - Prompt templates with variable substitution
 - Message editing, reactions, and replies
 - @-mention agent invocation mid-conversation
 - Chat memory (window, summary, or hybrid modes)
+- A per-reply tool trace, and a card that holds any writing tool call until you approve it (see `docs/context/assistant.md`)
 - Voice input/output integration
 - Output export — copy to clipboard or download as TXT/MD
 

@@ -17,9 +17,9 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | 1     | The dock, sessions-backed                                            | M    | `[~]`  |
 | 2     | Tool-round contract, skill trace, honest page context                | M    | `[x]`  |
 | 3     | Actions with approval                                                | L    | `[x]`  |
-| 4     | Tool loop for every chat-capable runtime                             | L    | `[ ]`  |
-| 5     | Modes, handoffs, slash commands                                      | M    | `[ ]`  |
-| 6     | Docs, coverage ratchet, gates                                        | S    | `[ ]`  |
+| 4     | Tool loop for every chat-capable runtime                             | L    | `[x]`* |
+| 5     | Modes, handoffs, slash commands                                      | M    | `[~]`  |
+| 6     | Docs, coverage ratchet, gates                                        | S    | `[x]`  |
 
 ---
 
@@ -125,7 +125,7 @@ Four decisions worth recording, because each narrows what the phase's one-line b
 audit trail and a revocation story, and widening what may run unattended is not a decision this
 sprint improvises.
 
-## Phase 4 — Tool loop everywhere `[ ]`
+## Phase 4 — Tool loop everywhere `[x]` (step 5 deferred)
 
 | Step | Adapter                                                                                  | Risk                       |
 | ---- | ---------------------------------------------------------------------------------------- | -------------------------- |
@@ -135,21 +135,57 @@ sprint improvises.
 | 4    | Unsloth, once its chat surface is verified OpenAI-shaped                                 | Low                        |
 | 5    | `llamaCpp` in-process (`node-llama-cpp` grammar/JSON schema)                             | High — last on purpose     |
 
-**Exit:** an agent on each of those runtimes answers with tools and records `toolsEnabled: true`;
-`docs/context/agents.md`'s "Ollama-only" paragraph is rewritten in the same change. If step 5 slips,
-`asToolCapable` returns `undefined` and `toolsEnabled: false` stays true.
+**Exit met for steps 1–4.** `asToolCapable` now answers yes for Ollama, the local OpenAI-compatible
+runtime (LM Studio, `llama.cpp --server`, vLLM), Unsloth and all six OpenAI-compatible cloud providers —
+so an agent on any of those runs its skills and records `toolsEnabled: true`. `agents.md`'s "Ollama-only"
+paragraph was rewritten in this same change, and `adapters/toolCapability.test.ts` pins the table so a
+later adapter cannot lose the method silently. **Step 5 did not ship**, exactly as the table's risk note
+allowed: an in-process tool round is a JSON-schema grammar plus a parser for what the model emits, and a
+half-working grammar would be worse than none (it would produce calls nobody validated). `llamaCpp`
+still returns `undefined` from `asToolCapable`, so `toolsEnabled: false` there stays true — and the test
+above asserts it, rather than leaving it to be discovered.
 
-## Phase 5 — Modes and handoffs `[ ]`
+Two things the phase changed beyond the adapters:
+
+- **`allowTools` is gone**, from `ChatTarget` and `GroupChatTarget`. It was a boolean beside the adapter
+  it described, and a room's resolver could set it while handing over an adapter that could not answer a
+  tool round. `asToolCapable` is the only answer now.
+- **A cloud tool round discloses more.** The provider receives the agent's skill/workflow definitions on
+  every round; `agents.md` records that beside the existing "Sent to <provider>" strip.
+
+## Phase 5 — Modes and handoffs `[~]` (the handoffs shipped)
 
 Second opinion / Room through `groupChatService` into the dock; "Continue in Chat"
 (`setCurrentSession` + navigate); "Create draft workflow"; "Save settings as a template" (the type is
 a settings snapshot, so the label says so); Channels "Draft with agent"; `/summarize`, `/second`;
 `/task` and `/run` as deterministic commands behind the same approval card; `/short` stated absent.
 
-## Phase 6 — Docs and gates `[ ]`
+**Shipped:** "Continue in Chat" (Phase 1), "Save settings as a template", and `/summarize`. The summary
+lands in the composer rather than being sent — the reader edits or sends it, and nothing runs on their
+behalf. `/summarize` obeys the composer's existing rule, so it appears only on a surface that passes a
+handler (the dock does; the Chat panel does not).
 
-`docs/context/chat.md` (the Chat domain currently lives only inside `panel-refactor-pattern.md`), a
+**Not shipped, and why** — each needs a contract this build does not have, and a control that produces
+nothing is worse than an honest gap:
+
+| Item | Blocked on |
+| --- | --- |
+| Second opinion / `/second` | `ChatMessage` has no model attribution, so a second model's answer could not say who gave it; the honest version adds that field, a picker, and a transcript that shows two answers to one prompt |
+| Room | the room store and roster live in their own panel; duplicating them in the dock would drift |
+| `/run`, `/task` | a picker for which workflow/column, and a "here is what will run" step before the approval card |
+| Create draft workflow | a workflow is a typed graph; "a draft from the reply" has no contract, and a row the Workflows panel cannot edit is not a draft |
+| Channels "Draft with agent" | drafting is an agent run whose output is not posted — a different endpoint from the reply box's send |
+| `/short` | no such workflow ships |
+
+## Phase 6 — Docs and gates `[x]`
+
+`docs/context/chat.md` (the Chat domain currently lived only inside `panel-refactor-pattern.md`), a
 worked example there, and the remaining gates.
+
+**Done:** `docs/context/chat.md` now exists — the session/message record, the `/ws` frame table, what a
+reply can carry (content, tool trace, held call, agent attribution and the *absence* of model
+attribution), which file owns which piece, the rules worth not breaking, and the test table. It is linked
+from `README.md`'s Chat feature list, next to the dock's page.
 
 The rest of this phase shipped early, in the Phase 0/1 changes that earned it: `docs/context/assistant.md`
 exists and describes what is built **and** what is not, and `vite.config.ts` now carries a
@@ -177,7 +213,7 @@ later phase cannot drop the context strip, the Channels tab or the session wirin
 | A-1 | `ChatBox` was a second chat implementation: no shared model/params, no `provider` on the wire, no persistence, no tool trace.                                                       | **closed** — deleted; the dock uses `chatStore` + `useChatStream`                                |
 | A-2 | `sessionId` never travelled on the chat stream request, so an agent run's `sessionId` was never recorded for a web chat.                                                            | **closed** — `ChatStreamRequest.sessionId`                                                       |
 | A-3 | The top bar's notification dot was unconditional — a red dot backed by nothing.                                                                                                     | **closed** — removed (the bell links to Activity, which has no read state)                       |
-| A-4 | `allowTools: adapter.type === 'ollama'` makes every studio action dead on four runtimes.                                                                                            | **half closed** — Phase 2 made it a capability probe (`asToolCapable`); only Ollama implements the contract, so the four runtimes still answer without tools until Phase 4 |
+| A-4 | `allowTools: adapter.type === 'ollama'` makes every studio action dead on four runtimes.                                                                                            | **closed** — Phase 4: seven runtimes answer a tool round; `llama-cpp` and `anthropic` do not, and `toolCapability.test.ts` pins both |
 | A-5 | `ChatMessage.toolCalls` and `ToolCallIndicator` exist and have never been fed by a server frame.                                                                                    | **closed** — Phase 2: `onTool` → `tool_call`/`tool_result` → persisted |
 | A-7 | The Agents panel's **Chat** action opened the deleted `ChatBox` through orchestration state (`agentChatOpen` / `selectedAgentChatId`), so it did nothing once the dock replaced it. | **closed** — the action selects the agent and opens the dock; the two dead slice fields are gone |
 

@@ -43,6 +43,120 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('OpenAICompatibleAdapter tool rounds', () => {
+  /** A fetch double that records the request body and answers with `body`. */
+  function installFetch(body: unknown) {
+    const mock = vi.fn(async () => jsonResponse(body));
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  const adapter = () => new OpenAICompatibleAdapter('http://localhost:1234');
+
+  function bodyOf(mock: ReturnType<typeof installFetch>): Record<string, unknown> {
+    return JSON.parse(String(mock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+  }
+
+  it('sends the neutral turns in OpenAI’s spelling, and the tools', async () => {
+    const mock = installFetch({ choices: [{ message: { content: 'ok' } }] });
+
+    await adapter().chatCompleteRound(
+      'qwen2.5-7b-instruct',
+      [
+        { role: 'system', content: 'be brief' },
+        { role: 'user', content: 'summarise' },
+        { role: 'assistant', toolCalls: [{ id: 'call-1', name: 's_mail', arguments: '{"q":"x"}' }] },
+        { role: 'tool', toolCallId: 'call-1', name: 's_mail', content: 'result' },
+      ],
+      { temperature: 0.2 },
+      [{ type: 'function', function: { name: 's_mail' } }],
+    );
+
+    const body = bodyOf(mock);
+    expect(body.tools).toEqual([{ type: 'function', function: { name: 's_mail' } }]);
+    expect(body.stream).toBe(false);
+    expect(body.messages).toEqual([
+      { role: 'system', content: 'be brief' },
+      { role: 'user', content: 'summarise' },
+      // `type: 'function'` and an id, which this protocol requires on every call.
+      {
+        role: 'assistant',
+        tool_calls: [{ id: 'call-1', type: 'function', function: { name: 's_mail', arguments: '{"q":"x"}' } }],
+      },
+      // A tool result is identified by `tool_call_id`; there is no `name` field here.
+      { role: 'tool', content: 'result', tool_call_id: 'call-1' },
+    ]);
+  });
+
+  it('answers in the neutral contract, translating tool_calls', async () => {
+    installFetch({
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              { id: 'call-7', type: 'function', function: { name: 's_board', arguments: '{"title":"x"}' } },
+              // A call with no name is not a call; it is dropped rather than dispatched.
+              { id: 'call-8', type: 'function', function: {} },
+            ],
+          },
+        },
+      ],
+      usage: { prompt_tokens: 11, completion_tokens: 3, total_tokens: 14 },
+    });
+
+    const { message, usage } = await adapter().chatCompleteRound('m', [{ role: 'user', content: 'go' }], {});
+
+    expect(message.toolCalls).toEqual([{ id: 'call-7', name: 's_board', arguments: '{"title":"x"}' }]);
+    // `content: null` on a tool-call turn is not the empty string.
+    expect(message).not.toHaveProperty('content');
+    expect(usage).toEqual({ prompt: 11, completion: 3, total: 14 });
+  });
+
+  it('omits tools rather than sending an empty list', async () => {
+    const mock = installFetch({ choices: [{ message: { content: 'ok' } }] });
+
+    await adapter().chatCompleteRound('m', [{ role: 'user', content: 'go' }], {}, []);
+
+    expect(bodyOf(mock)).not.toHaveProperty('tools');
+  });
+
+  it('defaults a call’s missing arguments to an empty object', async () => {
+    installFetch({ choices: [{ message: { tool_calls: [{ function: { name: 's_x' } }] } }] });
+
+    const { message } = await adapter().chatCompleteRound('m', [{ role: 'user', content: 'go' }], {});
+
+    expect(message.toolCalls?.[0]?.arguments).toBe('{}');
+  });
+
+  it('carries the abort signal, and surfaces the API error', async () => {
+    const mock = installFetch({ choices: [{ message: { content: 'ok' } }] });
+    const controller = new AbortController();
+
+    await adapter().chatCompleteRound('m', [{ role: 'user', content: 'go' }], {}, undefined, controller.signal);
+    expect(mock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'no such model' }, 404)),
+    );
+    await expect(adapter().chatCompleteRound('m', [{ role: 'user', content: 'go' }], {})).rejects.toThrow(
+      'no such model',
+    );
+  });
+
+  it('refuses while no endpoint is configured, like every other call in this adapter', async () => {
+    const mock = vi.fn();
+    vi.stubGlobal('fetch', mock);
+
+    await expect(new OpenAICompatibleAdapter('').chatCompleteRound('m', [], {})).rejects.toThrow(
+      'No OpenAI-compatible server is configured',
+    );
+    expect(mock).not.toHaveBeenCalled();
+  });
+});
+
 describe('OpenAICompatibleAdapter', () => {
   it('makes no request while no endpoint is configured', async () => {
     const fetchMock = vi.fn();

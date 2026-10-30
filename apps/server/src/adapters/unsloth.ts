@@ -20,8 +20,11 @@ import {
   type ImageAdapter,
   type TextAdapter,
   type VideoAdapter,
+  type ToolRoundMessage,
+  type ToolRoundResult,
   type UsageListener,
 } from './base.js';
+import { openAiToolMessages, openAiToolRound } from './openaiChat.js';
 import { persistOutputBytes, persistOutputs } from '../services/outputs.js';
 import { createLogger } from '../services/logger.js';
 
@@ -539,6 +542,54 @@ export class UnslothAdapter
     onUsage?: UsageListener,
   ): Promise<string> {
     return this.chatCompletion(modelId, [{ role: 'user', content: prompt }], params, onToken, onUsage);
+  }
+
+  /**
+   * One tool round against Unsloth's `/v1/chat/completions`.
+   *
+   * Its chat surface *is* OpenAI-shaped (`/v1/models`, `/v1/chat/completions`, `choices[0].message`), which
+   * is why this adapter could join the loop without a protocol of its own — the sprint made this step
+   * conditional on verifying that, and `unsloth.test.ts` is where the verification lives.
+   *
+   * The body keeps this adapter's sampling knobs (`top_k`, `min_p`, `repetition_penalty`), because the
+   * panel's Unsloth-specific controls have to reach the model on a tool round too — otherwise a skill would
+   * run at different settings from the chat that asked for it.
+   */
+  async chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult> {
+    const body: Record<string, unknown> = {
+      model: modelId,
+      messages: openAiToolMessages(messages),
+      stream: false,
+      temperature: params.temperature,
+      top_p: params.topP,
+      top_k: params.topK,
+      min_p: params.minP,
+      repetition_penalty: params.repeatPenalty,
+      max_tokens: params.maxTokens,
+      seed: params.seed,
+      stop: params.stop,
+    };
+    if (tools && tools.length > 0) body.tools = tools;
+
+    return openAiToolRound(
+      {
+        // `_endpoint` is the bare host; every path this adapter speaks is under `/v1`.
+        baseUrl: `${this._endpoint}/v1`,
+        label: 'Unsloth',
+        headers: (json = true) => ({
+          ...(json ? { 'Content-Type': 'application/json' } : {}),
+          ...this.authHeaders(),
+        }),
+      },
+      body,
+      signal,
+    );
   }
 
   /**
