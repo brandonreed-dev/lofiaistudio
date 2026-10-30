@@ -300,8 +300,10 @@ The numbers below were taken after the last change in that sprint (prompt templa
 
 ## Next up
 
-1. **Commit and tag.** The working tree holds the whole v0.2.0 change set and the gates above ran
-   against it, so the tag has to land on the commit that contains it, not on the one before.
+1. **Commit and tag — deferred by choice.** The working tree holds the whole v0.2.0 change set and the
+   gates above ran against it, so whenever the tag lands it has to be on the commit that contains it.
+   A few more features are being added first, so this moves to the end of that work rather than being
+   the next step.
 2. **`npm ci` + `npm run build` on Node 22 and 24** — the two checklist rows that need a clean
    install and a build, and the only gates this session could not run.
 3. **I-29 is closed** — `StudioRequestError` + a `fail()` that honours `error.status`: an unknown model is a

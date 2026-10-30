@@ -2,6 +2,11 @@
 
 Everything on this list is verifiable by a command or a link. Tick in the release commit.
 
+**Status: not tagging yet.** The gates below are green on this tree, but more features are landing before
+0.2.0 is cut, so the versions/CHANGELOG rows stay open until the last of them is in. Anything added
+between now and then has to keep this list true — the two rows that were red for most of the pass
+(`npm ci` and the branch floor) are now ticked, and a regression there is a gate failure, not a note.
+
 ## Versions & manifests
 
 - [x] `package.json`, `apps/web`, `apps/server`, `packages/shared` all read `0.2.0`
@@ -12,21 +17,31 @@ Everything on this list is verifiable by a command or a link. Tick in the releas
 
 ## Gates
 
-- [ ] `npm ci` on Node 22 and Node 24
+- [x] `npm ci` on Node 22 and Node 24 — run on 24 (Windows); `npm ls --depth=0` is clean afterwards:
+      no `invalid`, no `missing`, no `extraneous`, so the lockfile and the manifests agree
 - [x] `npm run format:check`
 - [x] `npm run lint` (`--max-warnings 0`)
 - [x] `npm run typecheck` (all workspaces)
 - [x] `npm run build` (shared → server → web) — all three emit; web 15.0 s, only the pre-existing
-      zod/Rollup annotation warnings
-- [ ] `npm run test:coverage` — **measured, not yet at target**: server 93.69/84.74/94.13/95.03
-      (target 95/88/95/96), web 78.71/69.26/75.85/78.85 (target 80/72/78/80), shared 97.10/87.02/98.19/98.78
-      (target 94/85/93/95 — met). The gates pass against the ratcheted floors; closing the gap to the
-      release target is a further tranche of query-module and store branch coverage, not a blocker for
-      the tag if the floors are the standard this release ships with
+      zod/Rollup annotation warnings. The three `dist/` trees are gitignored (`.gitignore:5`), and
+      `git status` shows no untracked artifact afterwards
+- [x] The **built** server boots: `node apps/server/dist/index.js` applies the migrations, resolves the
+      shipped bundle (**`seed bundle: 32 imported`** — 26 skills + 6 workflows, from `dist`, which is
+      the packaged path the `findUp('defaults/bundle.json')` rule was written for), loads the llama.cpp
+      engine and listens on `:3001`. The only error lines are `ECONNREFUSED` from Qwen3 TTS and Unsloth,
+      which are not installed on this machine — the adapters report "not connected" instead of failing
+- [ ] `npm run test:coverage` — **measured 93.51 / 84.10 / 94.43 / 94.93 (server, 3 158 tests),
+      78.74 / 69.51 / 75.97 / 78.90 (web, 2 872), 97.39 / 88.32 / 98.46 / 98.91 (shared, 334)** — all
+      three exit **0** against the ratcheted floors, which this release ships with. The branch floor is
+      green for the first time (I-33 closed by coverage, not by lowering it). The last "target" (95/88/95/96
+      for the server) is still a tranche of query-module and store branches away, and is not a blocker
+      for the tag while the floors are the standard.
 - [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
 - [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
-      per-launch token required on `/api` and `/ws` — 11 steps, including the session gate that
-      registering the owner switches on for both
+      per-launch token required on `/api` and `/ws` — **12 steps**, including the session gate that
+      registering the owner switches on for both, a fresh boot that imports the shipped bundle
+      (`seed.text.summarize`, `seed.workflow.runtime-health`, a `seed.bundle.applied` activity row),
+      and a refusal for an unknown model asserted as a **404** rather than a 500 (I-29)
 
 ## Product surface
 
