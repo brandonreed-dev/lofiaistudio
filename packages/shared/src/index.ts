@@ -26,6 +26,7 @@ export * from './securityPolicy.js';
 export * from './roles.js';
 export * from './workflowFormat.js';
 export * from './modelMetadata.js';
+export * from './modelRole.js';
 export * from './projectInfo.js';
 export * from './inboxRules.js';
 export * from './seed.js';

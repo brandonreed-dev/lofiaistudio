@@ -396,6 +396,12 @@ export async function embeddingModels(adapterRegistry: AdapterRegistry): Promise
     try {
       for (const model of await adapter.getModels()) {
         if (model.modality !== 'text') continue;
+        // A runtime that classifies its files (`llama-cpp` reads each GGUF's architecture) says `chat` on
+        // the ones that cannot embed. Before this check the picker offered every chat model in the
+        // folder — an embedder's job is a different model, and a 9B chat model produces nothing usable.
+        // Runtimes that do not classify (Ollama, an OpenAI-compatible server) report no `type` and keep
+        // being listed exactly as before.
+        if (model.type === 'chat') continue;
         models.push({ modelId: model.id, name: model.name, runtime: adapter.type });
       }
     } catch (error) {

@@ -197,6 +197,42 @@ Four candidates share one service, which is what makes the generic runtime worth
   status is `unloaded` — and `loadSemantics` classifies the runtime as *bookkeeping*, so the
   Models panel offers no load control for it.
 
+## Running a newer llama.cpp: the server route
+
+The in-process engine (`llama-cpp`, node-llama-cpp) ships its own llama.cpp build, so a GGUF whose
+architecture landed upstream afterwards cannot load there — `docs/context/models.md` covers what the panel
+says. A standalone `llama-server` built from current llama.cpp runs those files today, and Studio reaches it
+through the `openai-compatible` runtime, which is **tool-capable** (`chatCompleteRound`), so an agent on it
+runs its skills and the approval gate applies as usual.
+
+**One server at a time.** The registry keys this runtime by type, so switching models means stopping one
+server and starting the other on the same port; the stored endpoint never has to change.
+
+```bat
+:: A model the bundled engine cannot load (LFM3-1.7B), for chat, agents and code.
+:: --jinja makes llama-server use the model's own chat template, which is what turns its
+::         <tool_call><function=…><parameter=…> output into structured tool_calls.
+:: --alias is the model id Studio shows; without it the id is the file path.
+llama-server -m LFM3-1.7B-Q8_0.gguf --jinja -c 32768 --alias lfm3-1.7b --host 127.0.0.1 --port 8080
+
+:: A multimodal model with its projector (vision/audio input), LFM3-Omni-2B.
+:: The mmproj-*.gguf beside the weights is the projector — Studio lists it as an attachment, never as a model.
+llama-server -m LFM3-Omni-2B-Q4_K_M.gguf --mmproj mmproj-LFM3-Omni-2B-Q8_0.gguf ^
+  --jinja -c 16384 --alias lfm3-omni-2b --host 127.0.0.1 --port 8080
+
+:: An embedding model, for the vector index (one model per server, so this takes the slot).
+llama-server -m embeddinggemma-2-Q8_0.gguf --embeddings --host 127.0.0.1 --port 8080
+```
+
+Then **Servers → Add server** → `http://127.0.0.1:8080`, and select the model. Two things worth knowing
+before trusting it:
+
+- **Check tool calls first.** One request with a `tools` array should come back with
+  `choices[0].message.tool_calls` — not the same markup inside `content`. If it is text, the template/parser
+  pair does not agree on the dialect and agents should stay on the in-process engine.
+- **A projector is per-request input, not a model.** Studio lists `mmproj-*.gguf` under the model it belongs
+  to; sending an image or audio clip to it is not wired yet (`docs/refactor/13-llamacpp-lfm3.md`).
+
 ## API
 
 | Route | Purpose |

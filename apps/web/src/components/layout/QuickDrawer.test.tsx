@@ -67,6 +67,7 @@ vi.mock('@/stores/orchestrationStore', () => ({
 vi.mock('@/lib/queries/models', () => ({
   useAllModels: () => ({ text: [], image: [], audio: [], video: [], '3d': [] }),
   useModels: () => ({ data: [] }),
+  useChatModels: () => ({ data: [] }),
 }));
 
 vi.mock('@/stores', () => ({

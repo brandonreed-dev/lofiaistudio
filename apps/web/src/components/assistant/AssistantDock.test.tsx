@@ -57,6 +57,7 @@ vi.mock('@/lib/queries/collections', () => ({
 
 vi.mock('@/lib/queries/models', () => ({
   useModels: () => ({ data: [] }),
+  useChatModels: () => ({ data: [] }),
 }));
 
 // The shell's counts are mocked rather than re-derived: the dock must render what the sidebar measures,

@@ -60,6 +60,43 @@ describe('GET /api/settings', () => {
     expect(settings.outputDir).toBeTruthy();
   });
 
+  it('serves only the runtime keys its own write path accepts', async () => {
+    // A store written by an older build can hold a runtime key this version does not know (the report that
+    // produced this test: `runtimes.whisper`). Serving it is what made every save fail, because the Servers
+    // panel spreads this object back into a PUT — so the read has to reduce it to the write schema.
+    const { appSettingsRepository } = await import('../../services/repositories/index.js');
+    const current = appSettingsRepository.get()!;
+    appSettingsRepository.save({
+      ...current,
+      runtimes: {
+        ...current.runtimes,
+        // The keys a *store* can hold that this build does not serve.
+        ...({ whisper: 'http://localhost:9000', openaiCompatible: 'http://127.0.0.1:8080' } as Record<string, string>),
+      } as AppSettings['runtimes'],
+    });
+
+    const settings = await getSettings();
+
+    expect(settings.runtimes.openaiCompatible).toBe('http://127.0.0.1:8080');
+    expect(settings.runtimes).not.toHaveProperty('whisper');
+    // The same rule for a supervised service id this build no longer knows.
+    const withRetiredService = appSettingsRepository.get()!;
+    appSettingsRepository.save({
+      ...withRetiredService,
+      runtimeProcesses: {
+        ...(withRetiredService.runtimeProcesses ?? {}),
+        ...({ 'retired-service': { command: 'x', cwd: '', autoStart: false, restartOnCrash: false } } as Record<
+          string,
+          unknown
+        >),
+      } as AppSettings['runtimeProcesses'],
+    });
+    expect(Object.keys((await getSettings()).runtimeProcesses ?? {})).not.toContain('retired-service');
+
+    // …and the reduced object is accepted again, which is the round trip that broke.
+    await apiRequest(app).put('/api/settings').send({ runtimes: settings.runtimes }).expect(200);
+  });
+
   it('does not carry the retired defaultParams block', async () => {
     const settings = await getSettings();
 

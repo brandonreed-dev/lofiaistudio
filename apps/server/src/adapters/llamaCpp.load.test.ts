@@ -48,13 +48,54 @@ vi.mock('node-llama-cpp', () => ({
   LlamaChatSession: mocks.LlamaChatSession,
 }));
 
+/** A minimal but real GGUF header for a chat model. */
+function chatHeader(arch = 'qwen2'): Buffer {
+  const parts: Buffer[] = [];
+  const head = Buffer.alloc(24);
+  head.write('GGUF', 0, 'ascii');
+  head.writeUInt32LE(3, 4);
+  head.writeBigUInt64LE(0n, 8);
+  head.writeBigUInt64LE(3n, 16);
+  parts.push(head);
+  const entries: Array<[string, string | number]> = [
+    ['general.architecture', arch],
+    [`${arch}.context_length`, 4096],
+    [`${arch}.block_count`, 24],
+  ];
+  for (const [key, value] of entries) {
+    const k = Buffer.from(key, 'utf8');
+    const keyLen = Buffer.alloc(8);
+    keyLen.writeBigUInt64LE(BigInt(k.length));
+    parts.push(keyLen, k);
+    if (typeof value === 'string') {
+      const v = Buffer.from(value, 'utf8');
+      const type = Buffer.alloc(4);
+      type.writeUInt32LE(8);
+      const len = Buffer.alloc(8);
+      len.writeBigUInt64LE(BigInt(v.length));
+      parts.push(type, len, v);
+    } else {
+      const type = Buffer.alloc(4);
+      type.writeUInt32LE(4);
+      const num = Buffer.alloc(4);
+      num.writeUInt32LE(value);
+      parts.push(type, num);
+    }
+  }
+  return Buffer.concat(parts);
+}
+
 describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   let dir: string;
   const FILE = 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf';
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'llamacpp-load-test-'));
-    writeFileSync(join(dir, FILE), 'GGUF');
+    // A real GGUF header, not the four-byte magic: the scan reads `general.architecture` and the
+    // `<arch>.context_length` / `.block_count` pair to recognise a language model at all.
+    writeFileSync(join(dir, FILE), chatHeader());
+    // A model newer than the engine: `lfm3` (LFM3-1.7B / LFM3-Omni in the wild).
+    writeFileSync(join(dir, 'LFM3-1.7B-Q8_0.gguf'), chatHeader('lfm3'));
   });
 
   afterAll(() => {
@@ -68,6 +109,52 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     void mocks.mockSession.prompt.mockResolvedValue('mock reply');
+  });
+
+  it('turns an architecture the engine does not know into a sentence, not a native string', async () => {
+    // What a model newer than the bundled llama.cpp actually does: `lfm3` files (LFM3-1.7B, LFM3-Omni)
+    // land on `unknown model architecture`. The answer is another runtime, so the error says so.
+    mocks.getLlama.mockResolvedValueOnce({
+      loadModel: vi.fn(async () => {
+        throw new Error("unknown model architecture: 'lfm3'");
+      }),
+    } as never);
+    const adapter = new LlamaCppAdapter(dir);
+
+    await expect(adapter.loadModel(FILE)).rejects.toThrow(/node-llama-cpp .*cannot load/);
+    await expect(adapter.loadModel(FILE)).rejects.toThrow(/lfm3/);
+    await expect(adapter.loadModel(FILE)).rejects.toThrow(/local llama\.cpp server/);
+  });
+
+  it('remembers the rejection on the listing, so the panel can name the remedy', async () => {
+    mocks.getLlama.mockResolvedValueOnce({
+      loadModel: vi.fn(async () => {
+        throw new Error("unknown model architecture: 'lfm3'");
+      }),
+    } as never);
+    const adapter = new LlamaCppAdapter(dir);
+
+    await expect(adapter.loadModel('LFM3-1.7B-Q8_0.gguf')).rejects.toThrow();
+
+    // Learned from the engine, not guessed from a name: the next listing carries it, and a later
+    // successful load would clear it again.
+    const models = await adapter.getModels();
+    expect(models.find((model) => model.id === 'LFM3-1.7B-Q8_0.gguf')?.metadata?.unsupportedArchitecture).toBe('lfm3');
+    expect(models.find((model) => model.id === FILE)?.metadata?.unsupportedArchitecture).toBeUndefined();
+  });
+
+  it('leaves every other load failure to speak for itself', async () => {
+    mocks.getLlama.mockResolvedValueOnce({
+      loadModel: vi.fn(async () => {
+        throw new Error('Failed to create context');
+      }),
+    } as never);
+    const adapter = new LlamaCppAdapter(dir);
+
+    // No architecture in the message, so the generic wrap (which names the model) applies unchanged.
+    await expect(adapter.loadModel(FILE)).rejects.toThrow(
+      /Failed to load '.*' on llama\.cpp: Failed to create context/,
+    );
   });
 
   it('loadModel initializes the runtime session and marks the model loaded', async () => {
@@ -724,8 +811,8 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
     beforeAll(() => {
       filterDir = mkdtempSync(join(tmpdir(), 'llamacpp-filter-test-'));
-      // Normal model: truncated header (unreadable) but a clean name.
-      writeFileSync(join(filterDir, 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'), 'GGUF');
+      // A real chat model: an architecture plus the two keys every decoder describes.
+      writeFileSync(join(filterDir, 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'), chatHeader());
       // Projector: excluded by name (header unreadable).
       writeFileSync(join(filterDir, 'mmproj-test-9B-BF16.gguf'), 'GGUF');
       // MTP draft head: excluded via the parsed GGUF header arch.
@@ -734,8 +821,10 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
       writeFileSync(join(filterDir, 'mtp-head-dash.gguf'), ggufWithArchitecture('gemma4-assistant'));
       // Multimodal projector arch, as some converters write it.
       writeFileSync(join(filterDir, 'projector.gguf'), ggufWithArchitecture('clip'));
-      // Garbage content with a suspicious name: still excluded (name fallback).
+      // Garbage with a suspicious name: excluded by the name, and its header cannot be read either.
       writeFileSync(join(filterDir, 'assistant-head-broken.gguf'), 'not a gguf');
+      // A file that is not a GGUF at all, under an innocent name: reported, not loaded.
+      writeFileSync(join(filterDir, 'Half-Downloaded.gguf'), 'GGUF   partial');
     });
 
     afterAll(() => {
@@ -762,7 +851,9 @@ describe('LlamaCppAdapter — completion', () => {
 
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), 'llamacpp-complete-test-'));
-    writeFileSync(join(dir, FILE), 'GGUF');
+    // A real GGUF header, not the four-byte magic: the scan reads `general.architecture` and the
+    // `<arch>.context_length` / `.block_count` pair to recognise a language model at all.
+    writeFileSync(join(dir, FILE), chatHeader());
   });
 
   afterAll(() => {

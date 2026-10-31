@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useModels } from '@/lib/queries/models';
+import { useChatModels } from '@/lib/queries/models';
 import { Field } from '@/components/ui/field';
 import { useModelStore } from '@/stores';
 import { useProviders } from '@/lib/queries/providers';
@@ -84,7 +84,8 @@ export function ProviderSelect({ modality, value, onChange, label = 'Provider', 
 export function usePanelProvider(modality: Modality) {
   const selectedProvider = useModelStore((s) => s.selectedProvider[modality]);
   const setSelectedProvider = useModelStore((s) => s.setSelectedProvider);
-  const { data: models = [] } = useModels(modality);
+  // A text list holds embedders too; a picker must not offer one.
+  const { data: models = [] } = useChatModels(modality);
   const selectedModel = useModelStore((s) => s.selectedModel[modality]);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
 

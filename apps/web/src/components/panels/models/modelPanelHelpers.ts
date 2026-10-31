@@ -1,5 +1,6 @@
 import {
   RUNTIME_LABELS,
+  isEmbeddingModel,
   modelSizeBytes,
   type Model,
   type ModelDownloadJob,
@@ -127,6 +128,9 @@ export function loadSemantics(model: Model): LoadSemantics {
 export function loadActionLabel(model: Model): string | null {
   const semantics = loadSemantics(model);
   if (semantics === 'bookkeeping') return null;
+  // An embedder has no chat session to load into this runtime's text pipeline, and a file whose
+  // architecture the engine rejected will fail the same way again — neither gets a button.
+  if (isEmbeddingModel(model) || unsupportedArchitecture(model)) return null;
   if (model.status === 'loaded') return 'Unload from memory';
   return semantics === 'pull' ? 'Pull model' : 'Load into memory';
 }
@@ -134,11 +138,26 @@ export function loadActionLabel(model: Model): string | null {
 /** Which endpoint the button calls: `load`, `unload`, or none. */
 export function loadActionKind(model: Model): 'load' | 'unload' | null {
   if (loadSemantics(model) === 'bookkeeping') return null;
+  if (isEmbeddingModel(model) || unsupportedArchitecture(model)) return null;
   return model.status === 'loaded' ? 'unload' : 'load';
 }
 
 /** Why the button says what it says. */
 export function loadActionHint(model: Model): string {
+  const arch = unsupportedArchitecture(model);
+  if (arch) {
+    return (
+      `This file's architecture (${arch}) is newer than the engine bundled with Studio, so it cannot be ` +
+      'loaded here. Run it through a local llama.cpp server (Servers → Add server) and select the model it ' +
+      'reports, or use an engine that supports it.'
+    );
+  }
+  if (isEmbeddingModel(model)) {
+    return (
+      'An embedding model: the vector index uses it, chat does not. Its load is per-request, so there ' +
+      'is nothing to keep in memory here.'
+    );
+  }
   const semantics = loadSemantics(model);
   if (semantics === 'pull') {
     return 'Ollama loads models on demand — pulling fetches the weights into its own store.';
@@ -147,6 +166,43 @@ export function loadActionHint(model: Model): string {
     return 'Loads the weights now; the runtime reports the state over /ws, so this row updates live.';
   }
   return `${runtimeLabel(model.runtime)} loads models on demand and does not report a memory state, so Studio cannot load or unload this one.`;
+}
+
+/**
+ * The role chip a model earns, or `undefined` for the default (a chat model, which needs no chip).
+ *
+ * The runtime classifies files from their own GGUF header (`ggufRoles.ts`): an encoder family is an
+ * **embedding** model, and offering it to a conversation would produce nothing.
+ */
+export function modelRoleLabel(model: Model): string | undefined {
+  return isEmbeddingModel(model) ? 'embedding' : undefined;
+}
+
+/**
+ * The projector and/or draft head the runtime found beside this file.
+ *
+ * They are not models (they cannot be loaded alone), so they are reported on the model they belong to —
+ * which is also what makes "this model has a vision projector, use the server command" sayable.
+ */
+export function modelAttachments(model: Model): Array<{ label: string; file: string }> {
+  const metadata = model.metadata ?? {};
+  const projector = metadata.mmprojFile;
+  const draft = metadata.draftFile;
+  return [
+    ...(typeof projector === 'string' ? [{ label: 'vision/audio projector', file: projector }] : []),
+    ...(typeof draft === 'string' ? [{ label: 'draft head', file: draft }] : []),
+  ];
+}
+
+/**
+ * Why this file cannot be loaded by its runtime, when the engine said so.
+ *
+ * Learned from an actual load attempt rather than guessed from a name: `llama-cpp` records the architecture
+ * when `llama.cpp` rejects it, so the panel can name the remedy instead of showing a raw native string.
+ */
+export function unsupportedArchitecture(model: Model): string | undefined {
+  const value = (model.metadata ?? {}).unsupportedArchitecture;
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** Search + the three filters, as one pure derivation. */
@@ -201,6 +257,13 @@ export function describeModel(model: Model): Array<{ label: string; value: strin
   }
   if (model.source) rows.push({ label: 'Source', value: model.source });
   if (model.localPath) rows.push({ label: 'On disk', value: model.localPath });
+  // What the runtime read from the file's own header: an encoder is a different kind of model, and the
+  // projector/draft head beside it is the reason a server command would need an extra flag.
+  const role = modelRoleLabel(model);
+  if (role) rows.push({ label: 'Role', value: role });
+  for (const attachment of modelAttachments(model)) {
+    rows.push({ label: attachment.label, value: attachment.file });
+  }
   return rows;
 }
 

@@ -21,13 +21,14 @@ import type {
 
 const THEMES: readonly AppSettings['theme'][] = ['light', 'dark', 'system'];
 
-/** The five endpoints with nothing in them, for a record that has never been read. */
+/** Every endpoint blank, for a record that has never been read. */
 const BLANK_ENDPOINTS: RuntimeEndpoints = {
   ollama: '',
   comfyui: '',
   unsloth: '',
   unslothApiKey: '',
   qwen3Audio: '',
+  openaiCompatible: '',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -60,6 +61,9 @@ export function draftFromSettings(settings?: AppSettings): SettingsDraft {
       unsloth: stringOr(stored?.unsloth, DEFAULT_RUNTIME_ENDPOINTS.unsloth),
       unslothApiKey: stringOr(stored?.unslothApiKey, ''),
       qwen3Audio: stringOr(stored?.qwen3Audio, DEFAULT_RUNTIME_ENDPOINTS.qwen3Audio),
+      // No default on purpose: empty means "not configured", and the adapter then makes no network call
+      // rather than probing a guessed address (`docs/context/servers.md`).
+      openaiCompatible: stringOr(stored?.openaiCompatible, ''),
     },
     modelsDir: stringOr(settings?.modelsDir, ''),
   };
@@ -81,6 +85,7 @@ export function defaultsDraft(): SettingsDraft {
       unsloth: DEFAULT_RUNTIME_ENDPOINTS.unsloth,
       unslothApiKey: '',
       qwen3Audio: DEFAULT_RUNTIME_ENDPOINTS.qwen3Audio,
+      openaiCompatible: '',
     },
     modelsDir: '',
   };

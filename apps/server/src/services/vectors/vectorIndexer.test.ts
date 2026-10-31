@@ -690,6 +690,26 @@ describe('embeddingModels', () => {
     ]);
   });
 
+  it('leaves a runtime’s own chat models out, and keeps its embedders', async () => {
+    // `llama-cpp` reads each GGUF's architecture, so it can say which files are encoders. Before this the
+    // picker listed every text model in the folder — including a 9B chat model, which cannot embed at all.
+    const models = await indexer.embeddingModels(
+      registry([
+        candidate('llama-cpp', [
+          { id: 'Qwen3.5-9b.gguf', name: 'Qwen3.5-9b', modality: 'text', type: 'chat' },
+          { id: 'embeddinggemma-2-Q8_0.gguf', name: 'embeddinggemma-2-Q8_0', modality: 'text', type: 'embedding' },
+        ]),
+        // A runtime that does not classify reports no `type`, and keeps being listed as before.
+        candidate('ollama', [{ id: 'nomic-embed-text', name: 'Nomic Embed Text', modality: 'text' }]),
+      ]),
+    );
+
+    expect(models).toEqual([
+      { modelId: 'embeddinggemma-2-Q8_0.gguf', name: 'embeddinggemma-2-Q8_0', runtime: 'llama-cpp' },
+      { modelId: 'nomic-embed-text', name: 'Nomic Embed Text', runtime: 'ollama' },
+    ]);
+  });
+
   it('keeps the other runtimes when one cannot list its models', async () => {
     const broken = {
       type: 'lmstudio',

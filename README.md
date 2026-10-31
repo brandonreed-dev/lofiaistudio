@@ -22,6 +22,7 @@ The project is under active, ongoing development. **v0.1.0** is the current rele
 - @-mention agent invocation mid-conversation
 - Chat memory (window, summary, or hybrid modes)
 - A per-reply tool trace, and a card that holds any writing tool call until you approve it (see `docs/context/assistant.md`)
+- Local GGUFs are classified from their own header — chat model, embedding model, projector, draft head — so a picker never offers a file that cannot answer, and a model newer than the bundled engine says so instead of failing obscurely (see `docs/context/models.md`)
 - Voice input/output integration
 - Output export — copy to clipboard or download as TXT/MD
 

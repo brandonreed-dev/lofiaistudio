@@ -1,18 +1,49 @@
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'fs';
+import { closeSync, existsSync, openSync, readFileSync, readdirSync, readSync, statSync } from 'fs';
 import { join } from 'path';
+import { fileURLToPath } from 'url';
 import type {
   ChatMessage,
+  ExcludedModelFile,
   Model,
   Modality,
   RuntimeStatus,
   TextGenerationParams,
   TextModel,
 } from '@lofiaistudio/shared';
+import { classifyGguf, matchesParent } from './ggufRoles.js';
 import { BaseRuntimeAdapter, TextAdapter, type EmbedCapableAdapter, type UsageListener } from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('llama-cpp');
+
+/**
+ * The bundled engine's version, read from its own manifest the first time it is needed.
+ *
+ * Not imported eagerly: `node-llama-cpp` ships native addons and is loaded lazily, and a version string is
+ * not worth pulling that in at boot. `import.meta.resolve` + the package manifest is the published path —
+ * `require('node-llama-cpp/package.json')` is refused by its `exports` map, which is why this does not
+ * simply require it. Falls back to the word "bundled" when the manifest cannot be found, because a wrong
+ * version is worse than none.
+ */
+let engineVersionCache: string | undefined;
+function engineVersion(): string {
+  if (engineVersionCache !== undefined) return engineVersionCache;
+  try {
+    const resolve = (import.meta as { resolve?: (id: string) => string }).resolve;
+    const resolved = resolve?.('node-llama-cpp');
+    if (resolved) {
+      const manifest = fileURLToPath(new URL('../package.json', resolved));
+      const version = (JSON.parse(readFileSync(manifest, 'utf8')) as { version?: string }).version;
+      engineVersionCache = version ?? 'bundled';
+      return engineVersionCache;
+    }
+  } catch {
+    // Manifest not on disk (a packaged build); the message says "this build" instead.
+  }
+  engineVersionCache = 'bundled';
+  return engineVersionCache;
+}
 
 /**
  * The built-in, LoFi-managed local text engine.
@@ -187,7 +218,7 @@ const GGUF_TYPE_STRING = 8;
 const GGUF_TYPE_ARRAY = 9;
 
 /** Upper bound on how many header bytes we scan for `general.architecture`. */
-const GGUF_HEADER_SCAN_LIMIT = 1 << 20; // 1 MiB
+const GGUF_HEADER_SCAN_LIMIT = 8 << 20; // 8 MiB
 
 /** Minimal cursor over a GGUF header buffer. Throws past the end. */
 class GgufCursor {
@@ -251,59 +282,93 @@ class GgufCursor {
  * absent) — callers must then fall back to file-name heuristics.
  */
 export function parseGgufArchitecture(buf: Buffer): string | undefined {
+  return parseGgufFacts(buf).architecture;
+}
+
+/**
+ * The two header facts that identify what a GGUF is (`ggufRoles.ts` decides the role).
+ *
+ * `hasLanguageModelKeys` is the one that separates a language model from a file that only borrowed the
+ * GGUF container: a decoder describes `<arch>.context_length` and `<arch>.block_count`, a diffusion model
+ * exported by another tool describes neither. Measured on a real folder, a Wan video model carried three
+ * metadata keys in total and a Qwen-Image file carried none — both were being listed as chat models.
+ */
+export function parseGgufFacts(buf: Buffer): { architecture?: string; hasLanguageModelKeys: boolean; parsed: boolean } {
   try {
     if (buf.length < 24 || !buf.subarray(0, 4).equals(Buffer.from('GGUF', 'ascii'))) {
-      return undefined;
+      return { hasLanguageModelKeys: false, parsed: false };
     }
     const cursor = new GgufCursor(buf, 4);
     cursor.u32(); // version
     cursor.u64(); // tensor count
     const kvCount = cursor.u64();
-    for (let i = 0; i < kvCount; i++) {
-      const key = cursor.string();
-      const type = cursor.u32();
-      if (key === 'general.architecture') {
-        return type === GGUF_TYPE_STRING ? cursor.string() : undefined;
+    let architecture: string | undefined;
+    let hasLanguageModelKeys = false;
+    try {
+      for (let i = 0; i < kvCount; i++) {
+        const key = cursor.string();
+        const type = cursor.u32();
+        // The architecture is a *value* we read, so it must not also be skipped — a second read would eat
+        // the next key's length prefix and desynchronise the whole header.
+        if (key === 'general.architecture' && type === GGUF_TYPE_STRING) {
+          architecture = cursor.string();
+          continue;
+        }
+        if (key.endsWith('.context_length') || key.endsWith('.block_count')) {
+          hasLanguageModelKeys = true;
+        }
+        cursor.skipValue(type);
       }
-      cursor.skipValue(type);
+    } catch {
+      // The key/value block can dwarf the bytes we scanned: `tokenizer.ggml.tokens` and `…merges` are
+      // hundreds of thousands of strings, and they come *after* the two keys that identify a model. So a
+      // scan that runs out mid-block is a **partial** read, not an unreadable file — keeping what was
+      // already read is the difference between a 5 GB GGUF being classified and being reported as broken.
     }
+    const parsed = architecture !== undefined || hasLanguageModelKeys;
+    return { ...(architecture !== undefined ? { architecture } : {}), hasLanguageModelKeys, parsed };
   } catch {
-    return undefined;
+    return { hasLanguageModelKeys: false, parsed: false };
   }
-  return undefined;
 }
 
-function ggufArchitecture(filePath: string): string | undefined {
+function ggufFacts(filePath: string): { architecture?: string; hasLanguageModelKeys: boolean; parsed: boolean } {
   let fd: number | undefined;
   try {
     fd = openSync(filePath, 'r');
     const buf = Buffer.alloc(GGUF_HEADER_SCAN_LIMIT);
     const read = readSync(fd, buf, 0, buf.length, 0);
-    return parseGgufArchitecture(buf.subarray(0, read));
+    return parseGgufFacts(buf.subarray(0, read));
   } catch {
-    return undefined;
+    return { hasLanguageModelKeys: false, parsed: false };
   } finally {
     if (fd !== undefined) closeSync(fd);
   }
 }
 
 /**
- * True when the GGUF *can* be served as a standalone chat model.
+ * The engine's own rejection of an architecture it was never built with, made legible.
  *
- * Excluded (with evidence-based reasons):
- *  - arch `clip` / `mmproj` files: multimodal projector attachments, not
- *    language models — they fail to load immediately.
- *  - arch `*_assistant` (e.g. `gemma4_assistant`, `gemma4-assistant`): MTP
- *    draft heads. llama.cpp requires a main-model context (`ctx_other`) for
- *    them, which node-llama-cpp v3 does not expose, so they can never load.
- * When the header cannot be parsed, fall back to file-name conventions.
+ * `llama.cpp` says `unknown model architecture: 'lfm3'` (or `unsupported model architecture: ...`), and
+ * without this the panel showed a raw native string for a file that is perfectly valid — it is simply
+ * newer than the bundled engine. The answer is not "unsupported", it is "this engine", so the message
+ * names the engine version and the two ways forward.
  */
-function isStandaloneTextModel(fileName: string, architecture: string | undefined): boolean {
-  if (architecture) {
-    return architecture !== 'clip' && !/assistant$/i.test(architecture);
-  }
-  const name = fileName.toLowerCase();
-  return !/mmproj|(^|[-_.])(mtp|assistant)([-_.]|$)/.test(name);
+function unsupportedArchitectureError(
+  modelId: string,
+  message: string,
+  engineVersion: string,
+): { architecture: string; error: Error } | undefined {
+  const match = /(?:unknown|unsupported) model architecture:\s*'?([a-z0-9_.-]+)'?/i.exec(message);
+  if (!match) return undefined;
+  const arch = match[1] ?? 'unknown';
+  const error = new Error(
+    `'${modelId}' is a \`${arch}\` model, which this build of node-llama-cpp (${engineVersion}) cannot load. ` +
+      'Run it through a local llama.cpp server instead (Servers → Add server, then point the app at ' +
+      'its endpoint), or install an engine that supports the architecture. ' +
+      `Underlying error: ${message}`,
+  );
+  return { architecture: arch, error };
 }
 
 /** Human-readable message for an unknown error value. */
@@ -427,6 +492,20 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
    */
   private _gpuMode: 'auto' | 'cpu' = 'auto';
   private _activeModelId: string | null = null;
+  /**
+   * Files in the folder that are not models, with the reason (`ggufRoles.ts`).
+   *
+   * Reported by `getStatus` so the panel can say why a projector or a diffusion model is not in the list
+   * instead of the file vanishing without explanation.
+   */
+  private _excluded: ExcludedModelFile[] = [];
+  /**
+   * Model ids whose engine rejected their architecture, with the architecture.
+   *
+   * A field rather than something derived at scan time: `getModels()` rebuilds the list from disk on every
+   * poll, so a fact learned at load has to live outside it — and a later successful load clears it.
+   */
+  private readonly _unsupported = new Map<string, string>();
   /** Model currently being loaded (drives `status: 'loading'` in listings). */
   private _loadingModelId: string | null = null;
   private _session: LlamaSession | null = null;
@@ -605,7 +684,12 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       type: this.type,
       connected: this._connected,
       endpoint: 'Built-in (node-llama-cpp)',
+      // The engine version, so the panel can name what is too old when a model needs more.
+      version: engineVersion(),
       models,
+      // What else is in the folder, and why it is not a model. Scanned by `getModels` above, so this
+      // costs nothing extra: the panel shows the answer instead of the file silently disappearing.
+      ...(this._excluded.length > 0 ? { excluded: [...this._excluded] } : {}),
     };
   }
 
@@ -624,29 +708,68 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       }
     }
 
-    // Only standalone chat models are listed. Projector files (`mmproj`) and
-    // `*_assistant` MTP draft heads are attachments that cannot run on their
-    // own — loading them always fails, so they must not appear in the model
-    // selectors (where the panel would otherwise auto-select the first entry).
-    this._models = files.flatMap(({ file, localPath, bundled }): TextModel[] => {
-      if (!isStandaloneTextModel(file, ggufArchitecture(localPath))) {
-        return [];
-      }
+    // Every file gets a role from its own header (`ggufRoles.ts`): a chat model, an embedding model, or
+    // an attachment that must not be listed as either. This folder proves why — it holds a BERT-family
+    // embedder, a Wan video model, a Qwen-Image file with no architecture at all, one projector and three
+    // MTP draft heads beside eighteen chat models.
+    const scanned = files.map(({ file, localPath, bundled }) => {
+      const facts = ggufFacts(localPath);
+      const verdict = classifyGguf({
+        fileName: file,
+        ...(facts.architecture !== undefined ? { architecture: facts.architecture } : {}),
+        hasLanguageModelKeys: facts.hasLanguageModelKeys,
+        parsed: facts.parsed,
+      });
+      return { file, localPath, bundled, facts, verdict };
+    });
+
+    const chats = scanned.filter((entry) => entry.verdict.role === 'chat');
+    this._excluded = scanned.flatMap((entry): ExcludedModelFile[] => {
+      const { role } = entry.verdict;
+      if (role === 'chat' || role === 'embedding') return [];
+      // A projector or draft head that names a model installed here belongs to it, and the panel shows it
+      // on that model ("vision projector: mmproj-…"). An orphan is reported as an orphan rather than
+      // silently dropped — the install that prompted this had a projector for a model it did not have.
+      const parent = entry.verdict.parentHint
+        ? chats.find((chat) => matchesParent(entry.verdict.parentHint ?? '', chat.file))
+        : undefined;
+      return [
+        {
+          file: entry.file,
+          role,
+          reason: entry.verdict.reason,
+          ...(parent ? { parentId: parent.file } : {}),
+        },
+      ];
+    });
+
+    this._models = scanned.flatMap(({ file, localPath, bundled, facts, verdict }): TextModel[] => {
+      if (verdict.role !== 'chat' && verdict.role !== 'embedding') return [];
       let size = 0;
       try {
         size = statSync(localPath).size;
       } catch {
         // File vanished mid-scan.
       }
+      const attachments = this._excluded.filter((entry) => entry.parentId === file);
+      // Shorter name first: a duplicate download (`…-Q4_0-2.gguf`) loses to its canonical twin, so the
+      // attachment reported on the model is the one a person would name.
+      const canonical = (role: 'projector' | 'draft') =>
+        attachments.filter((entry) => entry.role === role).sort((a, b) => a.file.length - b.file.length)[0];
+      const projector = canonical('projector');
+      const draft = canonical('draft');
       const status = this._activeModelId === file ? 'loaded' : this._loadingModelId === file ? 'loading' : 'unloaded';
       return [
         {
           id: file,
           name: file.replace(/\.gguf$/i, ''),
           modality: 'text',
+          // `embedding` is what keeps a BERT-family file out of the chat pickers while the vector index
+          // still offers it. The role comes from the architecture, never from the file name.
+          type: verdict.role === 'embedding' ? 'embedding' : 'chat',
           status,
           runtime: this.type,
-          supportsStreaming: true,
+          ...(verdict.role === 'embedding' ? {} : { supportsStreaming: true }),
           source: 'huggingface',
           localPath,
           ...(bundled ? { bundled: true } : {}),
@@ -654,6 +777,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
             fileSize: size,
             quantization: quantizationForFileName(file),
             engine: 'node-llama-cpp',
+            ...(facts.architecture !== undefined ? { architecture: facts.architecture } : {}),
+            ...(this._unsupported.has(file) ? { unsupportedArchitecture: this._unsupported.get(file) } : {}),
+            ...(projector ? { mmprojFile: projector.file } : {}),
+            ...(draft ? { draftFile: draft.file } : {}),
           },
         },
       ];
@@ -698,16 +825,23 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       log.info(
         `loaded '${modelId}' in ${Date.now() - loadStartedAt}ms ` + `(${this._gpuMode === 'cpu' ? 'CPU-only' : 'GPU'})`,
       );
+      this._unsupported.delete(modelId);
       this.emitModelStatus({ runtime: this.type, modelId, state: 'loaded' });
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // An architecture this build was never compiled with is not a corrupt file: it is newer than the
+      // engine, and the answer is a different runtime rather than a retry. Distinguished here so the
+      // panel (and the API) can say exactly that. Every other failure keeps its own message.
+      const unsupported = unsupportedArchitectureError(modelId, message, engineVersion());
+      if (unsupported) this._unsupported.set(modelId, unsupported.architecture);
       this.emitModelStatus({
         runtime: this.type,
         modelId,
         state: 'error',
-        message,
+        message: unsupported ? unsupported.error.message : message,
       });
+      if (unsupported) throw unsupported.error;
       // Give the propagated error model context: raw native messages like
       // "Failed to create context" are meaningless to the client otherwise.
       throw error instanceof Error ? new Error(`Failed to load '${modelId}' on llama.cpp: ${message}`) : error;
@@ -889,6 +1023,17 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
   async embedTexts(modelId: string, texts: string[], signal?: AbortSignal): Promise<number[][]> {
     if (texts.length === 0) return [];
     signal?.throwIfAborted();
+
+    // A chat model has no pooling head, so `createEmbeddingContext` would either fail deep in the native
+    // code or return vectors that mean nothing. Say which file is wrong instead — the classifier already
+    // knows, and the answer is usually "you picked the 9B chat model in the vector dialog".
+    const listed = this._models.find((model) => model.id === modelId);
+    if (listed?.type === 'chat') {
+      throw new Error(
+        `'${modelId}' is a chat model, not an embedding model. Choose a file whose architecture is an ` +
+          'encoder (for example an embeddinggemma GGUF) in the vector index settings.',
+      );
+    }
 
     const context = await this.runExclusive(() => this.embedderLocked(modelId));
     const vectors: number[][] = [];

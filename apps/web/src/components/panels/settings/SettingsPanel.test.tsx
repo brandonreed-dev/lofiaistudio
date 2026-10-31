@@ -241,6 +241,8 @@ describe('SettingsPanel', () => {
       unsloth: 'http://localhost:8888',
       unslothApiKey: '',
       qwen3Audio: 'http://localhost:8001',
+      // Sent through even when untouched: the server replaces the object, so omitting a key deletes it.
+      openaiCompatible: '',
     });
     // Everything else is somebody else's field: a full-body write would clobber it.
     expect(body).not.toHaveProperty('outputDir');

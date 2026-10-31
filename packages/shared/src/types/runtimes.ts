@@ -6,6 +6,23 @@ import type { Model } from './models.js';
 import type { RuntimeType } from './modality.js';
 import type { RuntimeServiceId, RuntimeServiceKind } from '../runtimeServices.js';
 
+/**
+ * A file in a runtime's models directory that is not a model.
+ *
+ * Multimodal projectors, MTP draft heads and diffusion models land in the same folder as chat models, and
+ * the two bugs that follow from hiding them are worse than the clutter: an embedding model offered to the
+ * chat picker, or a video model loading into a text session. So the scan reports them with the reason it
+ * read from their own header, and the panel shows that instead of nothing.
+ */
+export interface ExcludedModelFile {
+  file: string;
+  role: 'projector' | 'draft' | 'unknown';
+  /** One sentence: what the file is and why this runtime does not list it as a model. */
+  reason: string;
+  /** For a projector or draft head that names a model installed here: that model's id. */
+  parentId?: string;
+}
+
 export interface RuntimeStatus {
   type: RuntimeType;
   connected: boolean;
@@ -14,6 +31,8 @@ export interface RuntimeStatus {
   vramUsage?: number;
   vramTotal?: number;
   models: Model[];
+  /** Files that are not models, with the reason. Absent when the folder holds only models. */
+  excluded?: ExcludedModelFile[];
 }
 
 // ============================================

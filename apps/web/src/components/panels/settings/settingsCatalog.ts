@@ -113,6 +113,13 @@ export const RUNTIME_ENDPOINT_FIELDS: readonly RuntimeEndpointFieldDef[] = [
     description: 'Speech-to-text and text-to-speech service.',
     placeholder: 'http://localhost:8001',
   },
+  {
+    key: 'openaiCompatible',
+    label: 'OpenAI-compatible server',
+    description:
+      'LM Studio, llama.cpp --server or vLLM. Empty means not configured; one at a time, since the runtime is keyed by type.',
+    placeholder: 'http://127.0.0.1:8080',
+  },
 ];
 
 /** The row id for one endpoint field. Shared by the section and the search table. */

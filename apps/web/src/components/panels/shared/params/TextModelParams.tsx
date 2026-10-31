@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo } from 'react';
-import { useModels } from '@/lib/queries/models';
+import { useChatModels } from '@/lib/queries/models';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { useChatStore } from '@/stores/chatStore';
@@ -110,7 +110,8 @@ export function TextModelParams() {
   const setParameters = useChatStore((s) => s.setParameters);
   const selectedTextModel = useModelStore((s) => s.selectedModel.text);
   const setSelectedModel = useModelStore((s) => s.setSelectedModel);
-  const { data: textModels = [] } = useModels('text');
+  // Chat models only: an embedding GGUF shares the modality but cannot answer.
+  const { data: textModels = [] } = useChatModels('text');
 
   // Provider directory + selection (chosen before the model).
   const { data: providers = [], isLoading: providersLoading } = useProviders('text');

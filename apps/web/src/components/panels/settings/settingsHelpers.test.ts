@@ -13,7 +13,7 @@ import {
   settingsPatchFromDraft,
   visibleSettingsRowIds,
 } from './settingsHelpers';
-import { SETTINGS_ROWS } from './settingsCatalog';
+import { RUNTIME_ENDPOINT_FIELDS, SETTINGS_ROWS } from './settingsCatalog';
 import type { SettingsDraft } from './types';
 
 /**
@@ -168,7 +168,35 @@ describe('settingsPatchFromDraft', () => {
       unsloth: saved.runtimes.unsloth,
       unslothApiKey: saved.runtimes.unslothApiKey,
       qwen3Audio: saved.runtimes.qwen3Audio,
+      // Carried through untouched: the server *replaces* `runtimes`, so a key this page forgot would be
+      // deleted by saving a theme. That is exactly what happened to a configured OpenAI-compatible
+      // endpoint before the key list was derived from `AppSettings`.
+      openaiCompatible: saved.runtimes.openaiCompatible,
     });
+  });
+
+  it('preserves an endpoint this page never edited', () => {
+    const configured: SettingsDraft = {
+      ...draftFromSettings({
+        theme: 'system',
+        runtimes: { openaiCompatible: 'http://127.0.0.1:8080' },
+        modelsDir: '',
+        outputDir: '',
+      }),
+    };
+
+    const patch = settingsPatchFromDraft({ ...configured, theme: 'dark' }, configured);
+
+    // A theme-only save must not touch the endpoint at all…
+    expect(patch.runtimes).toBeUndefined();
+  });
+
+  it('describes every runtime key the record can hold, so a save cannot drop one', () => {
+    // Derived from the draft, so a key added to `AppSettings.runtimes` fails here until the panel can
+    // render it — the failure that silently cleared `openaiCompatible`.
+    const keys = Object.keys(draftFromSettings(undefined).runtimes).sort();
+
+    expect(RUNTIME_ENDPOINT_FIELDS.map((field) => field.key).sort()).toEqual(keys);
   });
 
   it('trims the values it writes', () => {
@@ -407,7 +435,7 @@ describe('settingsDiagnostics', () => {
 
     const record = rows.find((row) => row.id === 'settings-record');
     expect(record?.status).toBe('warn');
-    expect(record?.detail).toMatch(/1 of 5 endpoints blank \(Unsloth\)/);
+    expect(record?.detail).toMatch(/2 of 6 endpoints blank \(Unsloth, OpenAI-compatible server\)/);
   });
 
   it('flags a moved models directory', () => {

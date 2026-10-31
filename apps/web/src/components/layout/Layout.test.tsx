@@ -105,6 +105,7 @@ vi.mock('@/lib/queries/social', () => ({
 
 vi.mock('@/lib/queries/models', () => ({
   useAllModels: () => modelState.models,
+  useChatModels: () => ({ data: [] }),
 }));
 
 vi.mock('@/stores/authStore', () => ({

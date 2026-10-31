@@ -45,6 +45,29 @@ A runtime that reports nothing gets `—`, never a guess. The **On disk** stat c
 sums only the sizes that were reported and says how many models it covers
 (*"3 of 7 reported a size"*).
 
+### One unreachable runtime must not empty the list
+
+`GET /api/models/:modality` asks each adapter that serves the modality and **skips one that throws**,
+logging which and why. It used to let the error escape: the OpenAI-compatible adapter fetches `/v1/models`
+over HTTP, so a configured-but-offline LM Studio turned the whole read into a 500 — and because every picker
+and the Models page read that one endpoint, the app looked like it had **lost every text model** while they
+sat on disk. Audio models still appeared, because that adapter does not serve audio.
+
+An empty answer is a state, not an error: `GET /api/runtimes` is what reports a runtime as offline, and the
+panel shows that next to the provider.
+
+### A selection that cannot work is repaired, not rendered
+
+`selectedProvider` / `selectedModel` are persisted in the browser; the models behind them are not. So a
+selection outlives the models it was made for — pick `openai-compatible` while its server is up, stop the
+server, and every picker scopes itself to a provider with nothing to offer while eighteen local models sit
+unused.
+
+`useModels` therefore **repairs** that state: when the selected provider is *absent from the list* and other
+models exist, it moves the selection to a live runtime (preferring a loaded model) and replaces an id that
+belongs to the vanished runtime. A provider that is *present* with zero models is left alone — that is a real
+state the panel shows, not a broken one.
+
 ## Load state: what each runtime really does
 
 This is the panel's central honesty rule. `loadSemantics(model)` classifies every
@@ -154,6 +177,57 @@ The transformers adapter derives the bundled embeddings root the same way it der
 
 **Not a copy and not a link:** copying multi-gigabyte weights on every boot doubles the disk cost, and
 symlinking them needs privileges on Windows.
+
+## What each file in the folder is
+
+A models directory is a person's folder, not a schema. The one that produced this section held eighteen
+chat models, an embedding model, a multimodal projector, three MTP draft heads **and two diffusion models
+saved by another tool** — and before the roles existed, all of the last three kinds were offered as chat
+models (an embedder that cannot answer, a Wan video model, a Qwen-Image file with no architecture in its
+header at all).
+
+So `apps/server/src/adapters/ggufRoles.ts` reads two facts from each file's own header:
+
+| Fact | Separates |
+| --- | --- |
+| `general.architecture` | the model family (`gemma4`, `qwen35`, `lfm3`, `gemma-embedding2`, `clip`, `gemma4-assistant`, …) |
+| `<arch>.context_length` / `<arch>.block_count` | a **language model** from a file that only borrowed the GGUF container |
+
+| Role | Listed as | Where it goes |
+| --- | --- | --- |
+| `chat` | a text model (`type: 'chat'`) | Chat, Agents, Code, Rooms |
+| `embedding` | a text model with `type: 'embedding'` | the vector index's model picker; **never** a chat picker |
+| `projector` | *not* a model — reported on the model it belongs to (`metadata.mmprojFile`) | `llama-server --mmproj` |
+| `draft` | *not* a model — reported as `metadata.draftFile` | needs a runtime that supports MTP |
+| `unknown` | *not* a model — reported with the reason | a diffusion model belongs to the image/video panels |
+
+A projector or draft head is paired with its model by name (`mmproj-<model>`, `mtp-<model>`, quantisation
+and separators aside). One whose model is not installed is reported as an orphan rather than silently
+dropped — that is a real state, not an error.
+
+`getStatus()` carries the non-models as `excluded: [{ file, role, reason, parentId? }]`, which is what lets
+the panel say *why* a file is missing from the list.
+
+## Newer than the bundled engine
+
+The in-process engine is node-llama-cpp, pinned in `apps/server/package.json` (3.22.x at the time of
+writing), and it ships its own llama.cpp build. A GGUF whose architecture was added upstream **after** that
+build fails with `unknown model architecture: 'lfm3'` — the file is valid, the engine is older.
+
+The adapter turns that into a sentence instead of a native string:
+
+> `'LFM3-1.7B-Q8_0.gguf' is a `lfm3` model, which this build of node-llama-cpp (3.22.1) cannot load. Run it
+> through a local llama.cpp server instead (Servers → Add server …), or install an engine that supports the
+> architecture.`
+
+and records `metadata.unsupportedArchitecture` on the model, so the drawer says the same thing and the
+Load button disappears (a button that can only fail is worse than no button). The fact is **learned from a
+load attempt**, never guessed from a file name — a model that works is never labelled broken. A later
+successful load clears it.
+
+At the time of writing this affects `lfm3` (LFM3-1.7B, LFM3-Omni-2B) and `gemma-embedding2`
+(`embeddinggemma-2`); `docs/context/servers.md` has the server route that runs them today, and
+`docs/refactor/13-llamacpp-lfm3.md` records the in-process rebuild that would remove the exception.
 
 ## The installed tab
 

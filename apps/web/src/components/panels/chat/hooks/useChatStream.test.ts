@@ -15,6 +15,7 @@ vi.mock('@/lib/services/chatService', () => ({
 
 vi.mock('@/lib/queries/models', () => ({
   useModels: () => ({ data: [] }),
+  useChatModels: () => ({ data: [] }),
 }));
 
 vi.mock('@/lib/queries/collections', () => ({

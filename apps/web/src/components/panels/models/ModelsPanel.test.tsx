@@ -59,6 +59,7 @@ const toastHarness = vi.hoisted(() => ({ pushToast: vi.fn() }));
 vi.mock('@/lib/queries/models', () => ({
   useAllModels: () => storeState.models,
   useModels: () => ({ data: [] }),
+  useChatModels: () => ({ data: [] }),
   useLoadModel: () => modelActions.load,
   useUnloadModel: () => modelActions.unload,
   applyModelStatusEvent: vi.fn(),

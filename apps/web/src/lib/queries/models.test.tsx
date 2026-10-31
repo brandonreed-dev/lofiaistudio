@@ -54,6 +54,54 @@ describe('useModels — the auto-select that five panels relied on', () => {
     await waitFor(() => expect(useModelStore.getState().selectedModel.text).toBe('big.gguf'));
   });
 
+  it('moves to a runtime that still has models when the selected one offers none', async () => {
+    // The reported failure: `openai-compatible` was chosen while its server was up, the server went away,
+    // and every picker scoped to a provider with no models — the app looked like it had lost them.
+    mockApi.mockResolvedValue([model('a.gguf', 'available', 'llama-cpp'), model('b.gguf', 'available', 'ollama')]);
+    useModelStore.setState({
+      selectedModel: { text: 'was-on-the-offline-server', image: null, audio: null, video: null, '3d': null },
+      selectedProvider: { text: 'openai-compatible', image: null, audio: null, video: null, '3d': null },
+    });
+    const { Wrapper } = makeWrapper();
+
+    renderHook(() => useModels('text'), { wrapper: Wrapper });
+
+    await waitFor(() => expect(useModelStore.getState().selectedProvider.text).toBe('llama-cpp'));
+    // The stale id is replaced: it belonged to the runtime that no longer offers models.
+    expect(useModelStore.getState().selectedModel.text).toBe('a.gguf');
+  });
+
+  it('never repairs a cloud provider out of the selection', async () => {
+    // Cloud models arrive from `/api/models/cloud`, not from this list, so their absence here is expected.
+    mockApi.mockResolvedValue([model('a.gguf', 'available', 'llama-cpp')]);
+    useModelStore.setState({
+      selectedModel: { text: 'gpt-4o-mini', image: null, audio: null, video: null, '3d': null },
+      selectedProvider: { text: 'openai', image: null, audio: null, video: null, '3d': null },
+    });
+    const { Wrapper } = makeWrapper();
+
+    renderHook(() => useModels('text'), { wrapper: Wrapper });
+
+    await waitFor(() => expect(mockApi).toHaveBeenCalled());
+    expect(useModelStore.getState().selectedProvider.text).toBe('openai');
+    expect(useModelStore.getState().selectedModel.text).toBe('gpt-4o-mini');
+  });
+
+  it('leaves a healthy selection exactly where it is', async () => {
+    // Absent means "nothing to select"; present means the provider is answering.
+    mockApi.mockResolvedValue([model('a.gguf', 'available', 'llama-cpp')]);
+    useModelStore.setState({
+      selectedModel: { text: 'a.gguf', image: null, audio: null, video: null, '3d': null },
+      selectedProvider: { text: 'llama-cpp', image: null, audio: null, video: null, '3d': null },
+    });
+    const { Wrapper } = makeWrapper();
+
+    renderHook(() => useModels('text'), { wrapper: Wrapper });
+
+    await waitFor(() => expect(useModelStore.getState().selectedModel.text).toBe('a.gguf'));
+    expect(useModelStore.getState().selectedProvider.text).toBe('llama-cpp');
+  });
+
   it('prefers a model from the selected provider', async () => {
     mockApi.mockResolvedValue([model('a.gguf'), model('b.gguf', 'available', 'ollama')]);
     useModelStore.setState({ selectedProvider: { text: 'ollama', image: null, audio: null, video: null, '3d': null } });

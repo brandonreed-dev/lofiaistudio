@@ -545,7 +545,45 @@ describe('GET /api/models/:modality', () => {
     expect(res.body.data).toEqual([]);
   });
 
-  it('reports a throwing adapter as a 500', async () => {
+  it('skips a runtime that cannot list its models, instead of emptying the list', async () => {
+    // This used to be a 500, and that expectation was the bug: a configured-but-offline
+    // OpenAI-compatible server (whose `getModels()` fetches over HTTP) took the whole read down, so
+    // every picker in the app showed *no text models* while they were sitting on disk. The list now
+    // answers with what it could reach; the runtime's own status says why.
+    const offline = {
+      ...adapter('openai-compatible', ['text']),
+      getModels: async () => {
+        throw new Error('fetch failed');
+      },
+    };
+
+    const res = await apiRequest(app([OLLAMA, offline]))
+      .get('/api/models/text')
+      .expect(200);
+
+    expect((res.body.data as Model[]).map((model) => model.id)).toEqual(['gemma3']);
+  });
+
+  it('copes with a runtime that throws something that is not an Error', async () => {
+    // A rejected non-Error (a string from a native callback, for instance) must not turn the warning into a
+    // second failure while the route is already handling one.
+    const odd = {
+      ...adapter('openai-compatible', ['text']),
+      getModels: async () => {
+        throw 'offline';
+      },
+    };
+
+    const res = await apiRequest(app([OLLAMA, odd]))
+      .get('/api/models/text')
+      .expect(200);
+
+    expect((res.body.data as Model[]).map((model) => model.id)).toEqual(['gemma3']);
+  });
+
+  it('still answers when every runtime that serves the modality is down', async () => {
+    // An empty list rather than an error: "nothing answered" is a state the panels can explain with
+    // `GET /api/runtimes`, and an error here blanks the Models page instead.
     const broken = {
       ...adapter('ollama', ['text']),
       getModels: async () => {
@@ -555,9 +593,9 @@ describe('GET /api/models/:modality', () => {
 
     const res = await apiRequest(app([broken]))
       .get('/api/models/text')
-      .expect(500);
+      .expect(200);
 
-    expect(res.body).toMatchObject({ success: false, error: 'runtime offline' });
+    expect(res.body.data).toEqual([]);
   });
 });
 

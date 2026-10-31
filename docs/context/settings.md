@@ -129,6 +129,21 @@ through an edit and would reject values already in an existing store, because th
 `runtimes` wholesale. A scheme-less endpoint cannot be fetched anyway, and **Test** is what
 reports that.
 
+### The read has to obey the write
+
+`GET` serves the stored record reduced to the keys `PUT` accepts (`servedSettings` in
+`routes/api/settings.ts`), for `runtimes` and for `runtimeProcesses`.
+
+Without that rule the two halves disagree, and the disagreement is a lockout: a page that edits one
+endpoint has to send the whole `runtimes` object back (the `PUT` merges shallowly, so sending one key would
+drop its siblings), so a store holding a key this version does not know — `runtimes.whisper`, from an older
+build — was echoed into every save and refused with `runtimes has no field "whisper"`, whatever the user had
+actually edited. Reducing on **read** keeps the write strict (a typo is still refused rather than silently
+dropped) while making the round trip closed; the stale key stays in the store, where nothing reads it.
+
+The regression test seeds exactly that store and asserts the served record can be saved again
+(`routes/api/settings.test.ts`).
+
 ## Search
 
 One box, client-side, over a static table. Every whitespace-separated term must appear in the

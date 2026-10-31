@@ -9,6 +9,9 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import { modelDownloadManager, isSafeModelFileName } from '../../services/modelDownloadManager.js';
 import { modelsRootsFor } from '../../services/modelsDir.js';
 import { createApiRouteHelpers } from './context.js';
+import { createLogger } from '../../services/logger.js';
+
+const log = createLogger('models');
 
 /**
  * Model management & catalog routes.
@@ -214,28 +217,37 @@ export function createModelsRouter(deps: ModelsRouterDeps): Router {
   // NOTE: registered AFTER the literal /catalog, /repo-files, /downloads and
   // /local routes so it does not shadow them (Express matches in order).
   router.get('/:modality', async (req: Request, res: Response) => {
-    try {
-      const modality = req.params.modality as Modality;
-      // `provider` is the UI-facing name; `runtime` is kept as a legacy alias
-      // (several callers already send it).
-      const provider =
-        (typeof req.query.provider === 'string' && req.query.provider) ||
-        (typeof req.query.runtime === 'string' && req.query.runtime) ||
-        undefined;
-      const models: Model[] = [];
+    const modality = req.params.modality as Modality;
+    // `provider` is the UI-facing name; `runtime` is kept as a legacy alias
+    // (several callers already send it).
+    const provider =
+      (typeof req.query.provider === 'string' && req.query.provider) ||
+      (typeof req.query.runtime === 'string' && req.query.runtime) ||
+      undefined;
+    const models: Model[] = [];
 
-      for (const adapter of adapterRegistry.getAll()) {
-        if (provider && adapter.type !== provider) continue;
-        if (adapter.getSupportedModalities().includes(modality)) {
-          const adapterModels = await adapter.getModels();
-          models.push(...adapterModels.filter((model) => model.modality === modality));
-        }
+    for (const adapter of adapterRegistry.getAll()) {
+      if (provider && adapter.type !== provider) continue;
+      try {
+        if (!adapter.getSupportedModalities().includes(modality)) continue;
+        const adapterModels = await adapter.getModels();
+        models.push(...adapterModels.filter((model) => model.modality === modality));
+      } catch (error) {
+        // One unreachable runtime must not empty the whole list. `getModels()` genuinely throws for a
+        // server that is down (the OpenAI-compatible adapter fetches over HTTP), and this loop used to
+        // let that escape: a configured-but-offline LM Studio turned `/api/models/text` into a 500, so
+        // every picker in the app showed no text models at all while the models were on disk.
+        // The runtime's own status (`GET /api/runtimes`) is what reports it as offline; this read
+        // answers with what it could reach.
+        log.warn(
+          `Could not list ${modality} models for '${adapter.type}': ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
-
-      respond(res, models);
-    } catch (error) {
-      fail(res, error);
     }
+
+    // No route-level `catch` left: every call that can fail (a runtime's supported modalities, its model
+    // list) is inside the per-adapter guard above, so this read always answers with a list.
+    respond(res, models);
   });
 
   return router;

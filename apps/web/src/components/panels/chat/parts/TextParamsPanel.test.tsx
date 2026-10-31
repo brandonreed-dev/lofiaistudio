@@ -49,6 +49,10 @@ vi.mock('@/lib/queries/models', () => ({
   useModels: (modality: 'text' | 'audio') => ({
     data: modality === 'text' ? stores.queries.textModels : stores.queries.audioModels,
   }),
+  // The pickers use the chat-safe list; the fixtures hold no embedder, so it is the same data.
+  useChatModels: (modality: 'text' | 'audio') => ({
+    data: modality === 'text' ? stores.queries.textModels : stores.queries.audioModels,
+  }),
 }));
 vi.mock('@/lib/queries/providers', () => ({
   useProviders: () => ({

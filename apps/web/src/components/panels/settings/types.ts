@@ -20,13 +20,18 @@ import type { AppSettings, Model, RuntimeStatus, SystemResources } from '@lofiai
 export type SettingsCategoryId = 'appearance' | 'runtimes' | 'storage' | 'cloud' | 'about';
 
 /**
- * The five endpoint fields of `AppSettings.runtimes`.
+ * The editable fields of `AppSettings.runtimes` — **derived from the type**, not a second list.
  *
- * `unslothApiKey` is a credential rather than an endpoint, but it travels with them: the
- * server replaces the whole `runtimes` object on a write, so the panel always sends all
- * five together.
+ * `unslothApiKey` is a credential rather than an endpoint, but it travels with them: the server replaces
+ * the whole `runtimes` object on a write, so the panel always sends every key together.
+ *
+ * Derived on purpose. As a hand-written union this was `'ollama' | 'comfyui' | 'unsloth' | 'unslothApiKey' |
+ * 'qwen3Audio'`, and the panel rebuilt `runtimes` from that list — so saving anything from Settings
+ * **deleted** a configured `openaiCompatible` endpoint, because the server replaces the object rather than
+ * merging into it. A key added to the server can no longer be silently dropped here: this falls out of
+ * `AppSettings`, and `RUNTIME_ENDPOINT_FIELDS` is a total `Record` over it.
  */
-export type RuntimeEndpointKey = 'ollama' | 'comfyui' | 'unsloth' | 'unslothApiKey' | 'qwen3Audio';
+export type RuntimeEndpointKey = keyof AppSettings['runtimes'];
 
 /** The endpoints as the panel holds them: every key present, possibly blank. */
 export type RuntimeEndpoints = Record<RuntimeEndpointKey, string>;

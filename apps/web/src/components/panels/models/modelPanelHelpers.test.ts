@@ -14,9 +14,11 @@ import {
   loadActionKind,
   loadActionLabel,
   loadSemantics,
+  modelAttachments,
   modelFamily,
   modelKey,
   modelQuantization,
+  modelRoleLabel,
   modelSizeBytes,
   modelStats,
   modelStatusLabel,
@@ -354,5 +356,59 @@ describe('runtimeMemory', () => {
   it('reports nothing when no runtime advertises it, rather than guessing', () => {
     expect(runtimeMemory([status({}), status({ type: 'comfyui', vramUsage: 6_000 })])).toBeNull();
     expect(runtimeMemory([])).toBeNull();
+  });
+});
+
+/**
+ * The role a runtime classified, and what it costs to ignore it.
+ *
+ * `llama-cpp` reads each GGUF's header, so the panel can finally say "this is an embedder" and "this one's
+ * architecture is newer than the engine" instead of offering the same Load button to all of them.
+ */
+describe('model roles and attachments', () => {
+  it('chips an embedder and leaves a chat model unlabelled', () => {
+    expect(modelRoleLabel(gguf({ type: 'embedding' }))).toBe('embedding');
+    expect(modelRoleLabel(gguf({ type: 'chat' }))).toBeUndefined();
+    // A runtime that does not classify reports nothing, and the panel says nothing.
+    expect(modelRoleLabel(gguf({}))).toBeUndefined();
+  });
+
+  it('lists the projector and draft head the runtime found beside the model', () => {
+    const attachments = modelAttachments(
+      gguf({ metadata: { mmprojFile: 'mmproj-gemma-4-E4B-it-BF16.gguf', draftFile: 'mtp-gemma-4-E4B-it-Q4_0.gguf' } }),
+    );
+
+    expect(attachments).toEqual([
+      { label: 'vision/audio projector', file: 'mmproj-gemma-4-E4B-it-BF16.gguf' },
+      { label: 'draft head', file: 'mtp-gemma-4-E4B-it-Q4_0.gguf' },
+    ]);
+    expect(modelAttachments(gguf({}))).toEqual([]);
+  });
+
+  it('offers no Load for an embedder, and says why', () => {
+    const embedder = gguf({ type: 'embedding', status: 'unloaded' });
+
+    expect(loadActionLabel(embedder)).toBeNull();
+    expect(loadActionKind(embedder)).toBeNull();
+    expect(loadActionHint(embedder)).toContain('vector index');
+  });
+
+  it('offers no Load for an architecture the engine rejected, and names the remedy', () => {
+    // Learned from a real load attempt by `llama-cpp`, not guessed from the file name.
+    const newer = gguf({ status: 'error', metadata: { unsupportedArchitecture: 'lfm3' } });
+
+    expect(loadActionLabel(newer)).toBeNull();
+    expect(loadActionKind(newer)).toBeNull();
+    expect(loadActionHint(newer)).toContain('lfm3');
+    expect(loadActionHint(newer)).toContain('Servers');
+  });
+
+  it('shows the role and the attachments as drawer rows', () => {
+    const rows = describeModel(
+      gguf({ type: 'embedding', metadata: { architecture: 'gemma-embedding2', mmprojFile: 'mmproj-x.gguf' } }),
+    );
+
+    expect(rows).toContainEqual({ label: 'Role', value: 'embedding' });
+    expect(rows).toContainEqual({ label: 'vision/audio projector', value: 'mmproj-x.gguf' });
   });
 });

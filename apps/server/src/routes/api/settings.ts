@@ -50,6 +50,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * The stored record, reduced to the keys the **write** path accepts.
+ *
+ * Both halves of this route have to agree: a body `PUT` would refuse must never be served by `GET`. They
+ * did not, and the two together could lock a user out of saving at all — the Servers panel spreads the
+ * `runtimes` object it read (it must: `PUT` merges shallowly, so sending one key would drop the others),
+ * so a store holding a runtime key from an older build echoed it back on **every** save and the validator
+ * answered `runtimes has no field "whisper"` no matter what the user edited.
+ *
+ * Reducing on read rather than on write keeps the write path strict (a typo is still refused instead of
+ * being silently dropped) while making the round trip closed. The stale key stays in the store, where it
+ * costs nothing and nothing reads it.
+ */
+function servedSettings(settings: AppSettings): AppSettings {
+  const known = new Set<string>(RUNTIME_KEYS);
+  const runtimes = Object.fromEntries(
+    Object.entries(settings.runtimes ?? {}).filter(([key, value]) => known.has(key) && typeof value === 'string'),
+  );
+
+  // Same rule for the supervised services: a service id Studio no longer knows cannot be re-saved either,
+  // and the Settings panel writes that block the same way.
+  let runtimeProcesses = settings.runtimeProcesses;
+  if (runtimeProcesses) {
+    const services = new Set<string>(SUPERVISABLE_IDS);
+    runtimeProcesses = Object.fromEntries(
+      Object.entries(runtimeProcesses).filter(([service]) => services.has(service)),
+    ) as AppSettings['runtimeProcesses'];
+  }
+
+  return {
+    ...settings,
+    runtimes: runtimes as AppSettings['runtimes'],
+    ...(runtimeProcesses ? { runtimeProcesses } : {}),
+  };
+}
+
+/**
  * Validate a settings patch.
  *
  * Two rules are deliberately **not** enforced:
@@ -136,7 +172,9 @@ export function createSettingsRouter(): Router {
   // Get settings
   router.get('/', async (_req: Request, res: Response) => {
     try {
-      respond(res, appSettingsRepository.get()!);
+      // Reduced on the way out, so the panel can spread this object back into a PUT (see
+      // `servedSettings`).
+      respond(res, servedSettings(appSettingsRepository.get()!));
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error');
     }
@@ -200,7 +238,7 @@ export function createSettingsRouter(): Router {
       // `exactOptionalPropertyTypes` rules out the `modelsDir: undefined` form.
       if (clearsModelsDir) delete settings.modelsDir;
       appSettingsRepository.save(settings);
-      respond(res, settings);
+      respond(res, servedSettings(settings));
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error');
     }
