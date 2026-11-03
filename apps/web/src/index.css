@@ -125,10 +125,14 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* System font stack, no webfont download — see index.html. */
     font-family:
-      'Inter',
+      system-ui,
       -apple-system,
-      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      Arial,
       sans-serif;
     font-size: 14px;
     line-height: 1.5;

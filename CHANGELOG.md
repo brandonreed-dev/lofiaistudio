@@ -4,10 +4,19 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — v0.2.0 (Foundation)
+## [Unreleased] — v0.2.0 (the first desktop release)
 
 ### Added
 
+- **A desktop app (Electron), folded into this release.** A new `apps/desktop` workspace wraps the
+  existing server + web UI: the main process launches the server as a `utilityProcess` child, opens a
+  hardened, sandboxed window on the server's own origin (`http://127.0.0.1:<port>`), and injects the
+  per-launch transport token through a `contextBridge` preload — no web-code change and no
+  Electron-only security path. The server now serves the built web app (`services/serveWeb.ts`) with
+  a strict Content-Security-Policy, and the window denies external navigation and all permissions.
+- **First paint makes zero outbound requests.** The Google Fonts CDN was removed from `index.html`;
+  UI text uses a system font stack and code uses the system mono stack, so the License panel's
+  "Outbound traffic: None" claim holds, and a strict CSP is now attached to the served document.
 - **A `studio` skill kind, and sixteen operations behind it.** A skill could describe an HTTP call or a
   workflow, or record a skip; it can now name an **in-process operation** — `model.text`, `ai.ask`,
   `studio.runtime_status`, `board.create_task`, `calendar.create_event`, `knowledge.search`,

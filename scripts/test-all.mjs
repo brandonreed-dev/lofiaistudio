@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { normalizeDriveLetter } from './win-paths.mjs';
 
 const repoRoot = normalizeDriveLetter(dirname(dirname(fileURLToPath(import.meta.url))));
-const workspaces = ['apps/server', 'apps/web', 'packages/shared'];
+const workspaces = ['apps/server', 'apps/web', 'apps/desktop', 'packages/shared'];
 /** vitest args passed through unchanged (`run`, `--coverage`, …). */
 const vitestArgs = process.argv.slice(2);
 

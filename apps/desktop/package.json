@@ -1,0 +1,22 @@
+{
+  "name": "@lofiaistudio/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://lofiaistudio.com",
+  "description": "Electron desktop shell for LoFi AI Studio: wraps the local server + web UI behind one window.",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "electron .",
+    "dev": "npm run build -w @lofiaistudio/shared && npm run build -w @lofiaistudio/server && npm run build -w @lofiaistudio/web && npm run build && electron .",
+    "test": "node ../../scripts/vitest.mjs run",
+    "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^35.0.0",
+    "typescript": "^5.3.3"
+  }
+}

@@ -6,6 +6,33 @@ stated absence), never with a switch that writes nothing.
 
 ---
 
+## F10 — Desktop (Electron) — **in progress (v0.2.0)**
+
+**Gap.** The Studio is a localhost web dashboard; there is no desktop app. Electron was a v0.1
+roadmap item, deliberately deferred.
+
+**Design.** A thin Electron shell (`apps/desktop`): the main process launches the **existing
+server as a `utilityProcess` child**, waits on `/health`, and opens a hardened window on the
+server's own origin. The server gains static serving of the built web app with a strict CSP
+(`services/serveWeb.ts`); the per-launch token reaches the page through a `contextBridge`
+preload. No telemetry, no auto-update, and `safeStorage` is not introduced (the OS keychain
+already works).
+
+**Files.** `apps/desktop/**`, `apps/server/src/services/serveWeb.ts`, `apps/web/index.html`
+(fonts), `scripts/test-all.mjs`, root `tsconfig.json`.
+
+**Acceptance.** `npm run dev -w @lofiaistudio/desktop` boots the server and opens a sandboxed,
+isolated window; a packaged smoke asserts the token gate; first paint makes zero outbound
+requests.
+
+**Risk.** Medium — the native-module ABI under Electron's Node (`node-llama-cpp`,
+`@napi-rs/keyring`, `onnxruntime-node`) is the one unverified step (E-3).
+
+**Status: scaffold + privacy fixes shipped; the runtime launch and packaging are pending the
+Electron binary download.** See `docs/refactor/14-electron-sprint.md`.
+
+---
+
 ## F3 — Group-chat provider parity — **done (v0.2.0)**
 
 **Gap (closed).** `groupChatOrchestrator` was typed to `OllamaAdapter`, so a room only worked when

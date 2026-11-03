@@ -208,6 +208,17 @@ Relevant variables (all optional; see `.env.example`):
   the token as the only boundary. Only on a network you trust.
 - `LOFIAISTUDIO_ALLOWED_HOSTS` — extra hostnames accepted in `Host`, comma separated
 
+### Desktop app (Electron)
+
+The same app ships as a desktop build (`apps/desktop`): the Electron main process launches the
+server as a child process, waits for `/health`, and opens a hardened window on
+`http://127.0.0.1:<port>`. The per-launch token is injected by a sandboxed preload, the window is
+isolated (`contextIsolation`/`sandbox`, no Node integration), external navigation and permissions
+are denied, and the server serves the web app with a strict CSP. There is no telemetry, no crash
+reporter and no auto-updater, and first paint makes zero outbound requests (the Google Fonts CDN
+was removed in favour of system fonts). Packaging and code signing are not wired yet — see
+`docs/context/electron.md`.
+
 ## Usage
 
 ### Text Chat

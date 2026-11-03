@@ -34,6 +34,7 @@ lofiaistudio/
 │   │       ├── websocket/         # /ws streaming, chat + group chat dispatch
 │   │       ├── app.ts / index.ts  # app factory / process entrypoint
 │   │       └── responses.ts       # the Studio dispatch surface (modality routing)
+│   ├── desktop/               # Electron shell (main + preload) wrapping server + web
 │   └── web/                   # React 18 + Vite + Zustand + TanStack Query + Tailwind
 │       └── src/
 │           ├── components/        # panels/, layout/, ui/ primitives

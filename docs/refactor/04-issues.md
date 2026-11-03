@@ -58,6 +58,18 @@ State: **closed** · **open** · **deferred** (with the reason).
 | I-29 | **A missing model is reported as a server fault.** `runStudioResponse` threw a plain `Error` for an unknown model, and `fail()` defaulted to **500**, so a client mistake (a model id nothing serves) read as a server fault in the log and in the client. Found by the Phase 7 smoke, which asserted the message rather than the status. | `src/routes/api/context.ts`, `src/responses.ts` | Phase 7 | **closed** — `StudioRequestError` carries a status and `fail()` honours it: an unknown model is a **404**, a runtime that is not running a **503**, an unsupported provider or modality a **400 / 501**. Four tests that asserted the old 500 were the bug's own documentation; the smoke now asserts the 404 as well as the message |
 | I-33 | **The server's global branch floor (84 %) was red at 83.41 %** — ~55 uncovered branches on a ~10 200-branch tree, unrelated to any one feature. | `apps/server/vitest.config.ts` | — | **closed** — covered the branches that were reachable and untested rather than lowering the number: `redditClient`'s tolerant parsing (a fallback for every optional field in `json`/`errors`/`data`/`toInbound`) and `socialSyncService`'s platform differences (Reddit's karma-is-not-followers, X's missing inbound reader, Bluesky's optional notification fields). Measured **93.51 / 84.1 / 94.43 / 94.93**, gate exit **0**; the floor stays at 84 rather than being pushed to the measurement, and `scripts/uncovered-branches.cjs` now prints what a run did not take |
 
+## Electron / desktop (the 0.2.0 desktop shell)
+
+| # | Finding | State |
+| --- | --- | --- |
+| E-1 | `apps/web/index.html` loaded Google Fonts from a CDN — an unconditional outbound request that contradicted the License panel's "Outbound traffic: None". | **closed** — system font stacks |
+| E-2 | No CSP anywhere, despite `app.ts`'s comment claiming the web app owns one. | **closed** — strict CSP on the served document |
+| E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22 (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`). | **open** — the empirical spike, blocked on the Electron binary download |
+| E-4 | Port `3001` collision between instances. | **closed** — the single-instance lock owns the port |
+| E-5 | node-llama-cpp's event-loop freeze ⇒ the server must never run in the main process. | **closed** — the server runs as a separate `utilityProcess` child |
+| E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **open** — `LOFIAISTUDIO_WEB_DIR`/`LOFIAISTUDIO_BUNDLE_DIR` overrides cover web/bundle; `LICENSE` still needs one |
+| E-7 | `model-viewer` loads its Draco/KTX2 decoders from a CDN by default. | **open** — the strict CSP now fails it closed; self-hosting the decoders is the real fix |
+
 ## Deliberately out of scope for v0.2.0
 
 - SSO/SAML/OIDC, 2FA, social inbox pulls, per-org permission matrices (roadmap 0.3/0.4).

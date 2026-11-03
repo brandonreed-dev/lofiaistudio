@@ -19,6 +19,11 @@
       "@lofiaistudio/shared/*": ["packages/shared/src/*"]
     }
   },
-  "references": [{ "path": "./apps/web" }, { "path": "./apps/server" }, { "path": "./packages/shared" }],
+  "references": [
+    { "path": "./apps/web" },
+    { "path": "./apps/server" },
+    { "path": "./apps/desktop" },
+    { "path": "./packages/shared" }
+  ],
   "exclude": ["node_modules", "dist"]
 }

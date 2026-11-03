@@ -74,6 +74,22 @@ between now and then has to keep this list true — the two rows that were red f
 - [ ] `docs/credits.md` and `docs/contributors.md` are non-empty (LICENSE links to the first)
 - [ ] `docs/refactor_old/` is untouched except for the note that it is historical
 
+## Desktop (Electron)
+
+Folded into this release (`docs/context/electron.md`, `docs/refactor/14-electron-sprint.md`).
+
+- [ ] `npm ci` then `npm run dev -w @lofiaistudio/desktop` boots the server and opens the window —
+      the empirical spike E-3 needs a networked machine (the Electron binary fetches from `github.com`)
+- [ ] The `utilityProcess` child loads the server's native modules (`node-llama-cpp`,
+      `@napi-rs/keyring`, `onnxruntime-node`) under Electron's Node 22 — or the bundled-Node fallback is
+      adopted and recorded
+- [ ] The window is sandboxed/isolated (`contextIsolation`/`sandbox`, no Node integration), denies
+      external navigation and permissions, and loads only `http://127.0.0.1:<port>`
+- [ ] The server serves the web app with the strict CSP (`script-src 'self'`), and first paint makes
+      zero outbound requests (Google Fonts removed)
+- [ ] `electron-builder` produces unsigned artifacts in CI plus a packaged smoke; signed/notarized
+      distribution is a follow-up once certificates exist (Phase 3)
+
 ## Release
 
 - [ ] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the

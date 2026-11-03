@@ -22,7 +22,7 @@ const chrome = EditorView.theme({
     fontSize: '13px',
   },
   '.cm-scroller': {
-    fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontFamily: "ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, monospace",
     lineHeight: '1.5',
   },
   '.cm-content': { caretColor: 'var(--accent)' },

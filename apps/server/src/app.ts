@@ -22,6 +22,7 @@ import { emailSyncService } from './services/email/index.js';
 import { channelService } from './services/channels/index.js';
 import { importSeedBundle } from './seed/importer.js';
 import { defined } from '@lofiaistudio/shared';
+import { serveWeb } from './services/serveWeb.js';
 // ... existing imports
 
 export function createApp() {
@@ -148,6 +149,11 @@ export function createApp() {
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
   });
+
+  // Serve the built web app (if a build exists) as the document origin. Mounted
+  // last so the SPA fallback can never shadow an `/api` route; the document and
+  // assets are token-exempt but still pass the app-wide Host/Origin guard.
+  serveWeb(app);
 
   return { app, adapterRegistry };
 }
