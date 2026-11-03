@@ -15,9 +15,9 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | --- | --- | --- | --- |
 | 0 | Privacy fixes — fonts + CSP (done before the shell) | S | `[x]` |
 | 1 | Server serves the built web app (same origin + strict CSP) | M | `[x]` |
-| 2 | Hardened Electron shell — scaffold + pure orchestration | L | `[~]` |
-| 3 | Packaging, signing, release artifacts | L | `[ ]` |
-| 4 | Docs, coverage ratchet, release checklist | S | `[~]` |
+| 2 | Hardened Electron shell — scaffold + pure orchestration | L | `[x]` |
+| 3 | Packaging, signing, release artifacts | L | `[~]` |
+| 4 | Docs, coverage ratchet, release checklist | S | `[x]` |
 
 ---
 
@@ -86,20 +86,20 @@ Sixteen unit tests pass; `tsc --noEmit` is clean against Electron 35's types. Th
 loads `http://127.0.0.1:<port>/`, denies external navigation and all permissions, and forwards
 `utilityProcess.kill()` on quit so the server's graceful shutdown runs.
 
-**The one unverified step:** the Electron *binary* could not be downloaded in this environment
-(its postinstall fetches from `github.com`, which is unreachable here). The runtime launch, the
-`utilityProcess` native-module ABI question and packaging are not yet exercised end to end. The
-empirical spike is `npm install && npm run dev -w @lofiaistudio/desktop` on a networked machine;
-`--ignore-scripts` was used to install Electron's *types* so typecheck and the unit tests run
-regardless.
+**Resolved.** The binary downloads through the machine's proxy (`ELECTRON_GET_USE_PROXY=1`), the
+four native modules load under Electron's Node 22.14 (`node:sqlite`, `@napi-rs/keyring`,
+`onnxruntime-node`, `node-llama-cpp` — verified headlessly), and the full
+`npm run dev -w @lofiaistudio/desktop` launch was confirmed by the owner.
 
-## Phase 3 — Packaging & signing `[ ]`
+## Phase 3 — Packaging & signing `[~]`
 
-Not started. The intended layout is already expressed in `paths.ts` (`server/`, `web/`,
-`defaults/` under the resources directory, set into `LOFIAISTUDIO_WEB_DIR` /
-`LOFIAISTUDIO_BUNDLE_DIR` by the launcher when packaged). First target: **unsigned artifacts +
-a packaged smoke in CI**, with signed/notarized distribution as a checklist follow-up once
-certificates exist. `electron-builder` is not yet a dependency.
+`apps/desktop/electron-builder.yml` and a `package` script (`electron-builder@26.18.0`) landed.
+The config ships the shell in `app.asar` and the server/web/content as resources —
+`server/dist`, `web/dist`, `defaults`, `LICENSE`, the root `package.json`, the hoisted root
+`node_modules` (so the server resolves its deps) and `packages/shared` (so the workspace symlink
+survives). **Unverified:** the actual `electron-builder` run — it downloads its own code-signing
+tools from `github.com`, which is still the one networked step — and pruning the oversized
+`node_modules` to the production closure. Signed/notarized distribution is a follow-up.
 
 ## Phase 4 — Docs, coverage ratchet, release checklist `[~]`
 
@@ -114,7 +114,7 @@ release checklist, README and CHANGELOG are updated in the same change.
 | --- | --- | --- |
 | E-1 | Google Fonts CDN is an unconditional outbound request that contradicts the License panel's "Outbound traffic: None". | **closed** — system font stacks |
 | E-2 | No CSP anywhere, despite `app.ts`'s comment claiming the web app owns one. | **closed** — strict CSP on the served document |
-| E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22. | **open** — the empirical spike (blocked on the binary download) |
+| E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22. | **closed** — all four load under Electron 35's Node 22.14, and the full desktop launch was confirmed |
 | E-4 | Port `3001` collision between instances. | **closed** — single-instance lock owns the port |
 | E-5 | node-llama-cpp's event-loop freeze ⇒ the server must never run in the main process. | **closed** — D1 |
 | E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **open** — `LOFIAISTUDIO_WEB_DIR`/`LOFIAISTUDIO_BUNDLE_DIR` overrides cover web/bundle; `LICENSE` still needs one |
@@ -132,6 +132,9 @@ release checklist, README and CHANGELOG are updated in the same change.
 | `prettier --check` (new/changed files) | clean after `--write` |
 | `npm run typecheck -w @lofiaistudio/{server,web}` | clean |
 
-The Electron runtime, native-ABI spike and packaging are **not** in that table because the
-binary could not be downloaded here — they are the explicit next run.
+Added since the first pass: the native modules load under Electron's Node 22.14 (headless
+`ELECTRON_RUN_AS_NODE=1` import check, all four OK), the desktop launch was confirmed by the
+owner, `electron-builder@26.18.0` is installed, and the desktop coverage floor is 100/100/100/100
+(exit 0). The only networked step left is the `electron-builder` packaging run itself (its code
+signing tools fetch from `github.com`).
 

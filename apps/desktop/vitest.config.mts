@@ -17,6 +17,15 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/main.ts', 'src/preload.ts'],
+      // The four pure modules are fully covered (measured 100/100/100/100), so
+      // the floor is a "keep it there" ratchet: a new untested module fails here
+      // rather than hiding inside a weak aggregate.
+      thresholds: {
+        statements: 100,
+        branches: 100,
+        functions: 100,
+        lines: 100,
+      },
     },
   },
 });

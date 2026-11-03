@@ -64,7 +64,7 @@ State: **closed** · **open** · **deferred** (with the reason).
 | --- | --- | --- |
 | E-1 | `apps/web/index.html` loaded Google Fonts from a CDN — an unconditional outbound request that contradicted the License panel's "Outbound traffic: None". | **closed** — system font stacks |
 | E-2 | No CSP anywhere, despite `app.ts`'s comment claiming the web app owns one. | **closed** — strict CSP on the served document |
-| E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22 (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`). | **open** — the empirical spike, blocked on the Electron binary download |
+| E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22 (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`). | **closed** — all four load under Electron 35's Node 22.14 (`ELECTRON_RUN_AS_NODE=1`), verified headlessly |
 | E-4 | Port `3001` collision between instances. | **closed** — the single-instance lock owns the port |
 | E-5 | node-llama-cpp's event-loop freeze ⇒ the server must never run in the main process. | **closed** — the server runs as a separate `utilityProcess` child |
 | E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **open** — `LOFIAISTUDIO_WEB_DIR`/`LOFIAISTUDIO_BUNDLE_DIR` overrides cover web/bundle; `LICENSE` still needs one |

@@ -1,0 +1,48 @@
+# electron-builder configuration for LoFi AI Studio.
+#
+# The desktop app is a thin shell: Electron's main process (`dist/main.js`) launches the existing
+# server as a `utilityProcess` child, so the server's compiled output, its dependencies, the web
+# build and the default-content bundle all ship beside it under `resources/`. This layout mirrors
+# `apps/desktop/src/paths.ts` (`serverEntry`, `webDir`, `bundleDir`).
+
+appId: com.lofiaistudio.app
+productName: LoFi AI Studio
+directories:
+  output: release
+
+# The Electron shell itself — main, preload and the pure orchestration modules.
+files:
+  - dist/**/*
+
+# The server, web app and content ship as *resources*, not inside app.asar, so the server's native
+# modules (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`) load from real files. npm
+# workspaces hoist the server's dependencies to the repository root, so the root `node_modules` is
+# shipped to `<resources>/node_modules` where the server (walking up from `server/dist`) resolves
+# them. Oversized for now — pruning to the production closure is the follow-up.
+extraResources:
+  - from: ../server/dist
+    to: server/dist
+  - from: ../web/dist
+    to: web/dist
+  - from: ../../defaults
+    to: defaults
+  - from: ../../LICENSE
+    to: LICENSE
+  - from: ../../package.json
+    to: package.json
+  # `@lofiaistudio/shared` is a workspace symlink inside node_modules; ship its target so the
+  # relative link (`node_modules/@lofiaistudio/shared` -> `../../packages/shared`) still resolves.
+  - from: ../../packages/shared
+    to: packages/shared
+  - from: ../../node_modules
+    to: node_modules
+
+win:
+  target:
+    - nsis
+mac:
+  target:
+    - dmg
+linux:
+  target:
+    - AppImage

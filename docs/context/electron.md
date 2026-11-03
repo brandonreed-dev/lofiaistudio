@@ -94,11 +94,12 @@ npm package. On a machine that reaches the npm registry only through a proxy, th
 needs `ELECTRON_GET_USE_PROXY=1` — `@electron/get` does not honour `HTTP_PROXY`/`HTTPS_PROXY`
 unless told to, so the postinstall otherwise fails with `ENOTFOUND github.com`.
 
-## The one unverified step
+## What remains to verify
 
-The runtime launch and the `utilityProcess` native-module ABI question (`node-llama-cpp`,
-`@napi-rs/keyring`, `onnxruntime-node` under Electron's Node 22) are **not yet exercised end to
-end**. The pure orchestration is typechecked and unit tested; the empirical spike is
+The native-module ABI question is **resolved**: `node:sqlite`, `@napi-rs/keyring`,
+`onnxruntime-node` and `node-llama-cpp` all load under Electron 35's Node 22.14
+(`ELECTRON_RUN_AS_NODE=1`, verified headlessly). What remains is the GUI launch itself — open
+the window and confirm a chat streams — which needs a display:
 `npm run build && npm run dev -w @lofiaistudio/desktop`.
 
 ## Tests

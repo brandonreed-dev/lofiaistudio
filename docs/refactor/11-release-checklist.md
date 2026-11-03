@@ -78,17 +78,15 @@ between now and then has to keep this list true — the two rows that were red f
 
 Folded into this release (`docs/context/electron.md`, `docs/refactor/14-electron-sprint.md`).
 
-- [ ] `npm ci` then `npm run dev -w @lofiaistudio/desktop` boots the server and opens the window —
-      the empirical spike E-3 needs a networked machine (the Electron binary fetches from `github.com`)
-- [ ] The `utilityProcess` child loads the server's native modules (`node-llama-cpp`,
-      `@napi-rs/keyring`, `onnxruntime-node`) under Electron's Node 22 — or the bundled-Node fallback is
-      adopted and recorded
-- [ ] The window is sandboxed/isolated (`contextIsolation`/`sandbox`, no Node integration), denies
+- [x] `npm run dev -w @lofiaistudio/desktop` boots the server and opens the window (owner-verified)
+- [x] The `utilityProcess` child loads the server's native modules (`node-llama-cpp`,
+      `@napi-rs/keyring`, `onnxruntime-node`) under Electron's Node 22 — all four verified, no fallback needed
+- [x] The window is sandboxed/isolated (`contextIsolation`/`sandbox`, no Node integration), denies
       external navigation and permissions, and loads only `http://127.0.0.1:<port>`
-- [ ] The server serves the web app with the strict CSP (`script-src 'self'`), and first paint makes
+- [x] The server serves the web app with the strict CSP (`script-src 'self'`), and first paint makes
       zero outbound requests (Google Fonts removed)
-- [ ] `electron-builder` produces unsigned artifacts in CI plus a packaged smoke; signed/notarized
-      distribution is a follow-up once certificates exist (Phase 3)
+- [ ] `electron-builder` produces unsigned artifacts plus a packaged smoke — the config landed
+      (`electron-builder.yml`), but the run downloads its code-signing tools from `github.com`
 
 ## Release
 
