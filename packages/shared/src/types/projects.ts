@@ -122,6 +122,16 @@ export interface Project {
   environment: 'local' | 'staging' | 'production';
   members: ProjectMember[];
   retentionDays: number;
+  /**
+   * True for the two rows the Studio guarantees (`Internal` and the `LoFi AI Studio` reference
+   * project).
+   *
+   * Set by `ensureBuiltInProjects` (`projects.ts`) rather than by the seed alone, because the scope
+   * picker and the storage/code source tables name those ids directly: an install whose seed ran
+   * before they existed must still have them. The gallery keeps the flag from being deleted into an
+   * inconsistency, and nothing else reads it.
+   */
+  builtIn?: boolean;
   defaultWorkspaceId?: string;
   nodes: ProjectNode[];
   edges: ProjectEdge[];

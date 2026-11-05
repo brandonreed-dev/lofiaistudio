@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, projectAttributionProblem } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import {
   workflowRepository,
@@ -37,7 +37,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
   const { runWorkflow } = deps;
 
   // CRUD for /workflows (GET/POST/PUT/:id/DELETE/:id)
-  createCrudRoutes<Workflow>('/', 'workflows');
+  createCrudRoutes<Workflow>('/', 'workflows', (body) => projectAttributionProblem(body));
 
   // ComfyUI-native view of a workflow: the API-format graph to queue, plus a manifest
   // of the inputs a client may tune (the panel renders one control per entry).

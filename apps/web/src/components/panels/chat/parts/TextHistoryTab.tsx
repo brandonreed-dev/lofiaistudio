@@ -5,6 +5,7 @@ import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { ChatFolderManager } from '../ChatFolderManager';
 import { Input } from '@/components/ui/input';
 import { createChatSessionRecord } from '@/lib/services/chatService';
+import { useProjectScope } from '../../shared/useProjectScope';
 import { sessionPreview, sessionTitle, sortSessionsByRecency } from '../chatSessionHelpers';
 
 interface TextHistoryTabProps {
@@ -28,6 +29,7 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
   const deleteSession = useChatStore((s) => s.deleteSession);
   const branchSession = useChatStore((s) => s.branchSession);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const { isVisible, label, effectiveScopeId } = useProjectScope();
 
   const [query, setQuery] = useState('');
   const [showFolderManager, setShowFolderManager] = useState(false);
@@ -36,15 +38,24 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
 
   const allSessions = useMemo(() => sortSessionsByRecency(Object.values(sessionMeta)), [sessionMeta]);
 
+  /**
+   * The sessions the scope allows.
+   *
+   * History is the panel's "everything" view, which is exactly why the scope has to apply here too: the
+   * tab saying "search across every conversation" while the rail hides the out-of-scope ones would be
+   * two different answers to the same question.
+   */
+  const scopedSessions = useMemo(() => allSessions.filter((session) => isVisible(session)), [allSessions, isVisible]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allSessions;
-    return allSessions.filter((session) => {
+    if (!q) return scopedSessions;
+    return scopedSessions.filter((session) => {
       const messages = sessions[session.id] ?? [];
       const haystack = [session.id, session.name, ...messages.map((m) => m.content)].join(' ').toLowerCase();
       return haystack.includes(q);
     });
-  }, [allSessions, query, sessions]);
+  }, [scopedSessions, query, sessions]);
 
   const handleResume = useCallback(
     (sessionId: string) => {
@@ -152,8 +163,8 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
           </label>
         </div>
         <p className="mb-3 mt-0.5 text-[13.5px] text-[var(--text-2)]">
-          {allSessions.length} session{allSessions.length !== 1 ? 's' : ''} · search across every conversation, all
-          stored locally
+          {scopedSessions.length} session{scopedSessions.length !== 1 ? 's' : ''}
+          {effectiveScopeId ? ` in ${label}` : ''} · search across every conversation, all stored locally
         </p>
 
         <div className="mb-3.5">
@@ -179,7 +190,11 @@ export function TextHistoryTab({ onOpenChat }: TextHistoryTabProps) {
         >
           {visible.length === 0 ? (
             <div className="p-8 text-center text-sm text-[var(--text-2)]">
-              {allSessions.length === 0 ? 'No chat sessions yet. Start a new chat to begin.' : 'No matches.'}
+              {allSessions.length === 0
+                ? 'No chat sessions yet. Start a new chat to begin.'
+                : scopedSessions.length === 0
+                  ? `No conversations in ${label}. Switch to All projects, or to Internal, to see the rest.`
+                  : 'No matches.'}
             </div>
           ) : (
             visible.map((session) => {

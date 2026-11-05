@@ -7,6 +7,7 @@ import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useAgentsStore } from '@/stores/agentsStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { AgentsPanel } from './AgentsPanel';
 
@@ -212,7 +213,8 @@ beforeEach(() => {
   h.prompt.mockClear();
   h.confirm.mockClear();
   h.writes = [];
-  useAgentsStore.setState({ status: 'all', search: '', sort: 'name', project: '', starredOnly: false, view: 'grid' });
+  useAgentsStore.setState({ status: 'all', search: '', sort: 'name', starredOnly: false, view: 'grid' });
+  useProjectScopeStore.setState({ scopeId: '' });
 });
 
 describe('AgentsPanel', () => {

@@ -56,7 +56,7 @@ export function isImportableWorkflowJson(text: string): boolean {
  * Creates a ComfyUI skill row per node class the graph references, reusing any that
  * already exist, and returns class type → skill id.
  */
-async function ensureComfySkills(classTypes: string[]): Promise<Map<string, string>> {
+async function ensureComfySkills(classTypes: string[], projectId: string): Promise<Map<string, string>> {
   const byClass = new Map<string, string>();
   if (classTypes.length === 0) return byClass;
 
@@ -94,6 +94,9 @@ async function ensureComfySkills(classTypes: string[]): Promise<Map<string, stri
          */
         source: 'comfyui' as const,
         requires: 'comfyui',
+        // The materialised node-class skills belong where the graph belongs: they are implementation
+        // details of this import, not studio-wide abilities.
+        projectId,
         configSchema: {
           type: 'object',
           properties: {
@@ -114,6 +117,7 @@ async function convertExternal(
   data: Record<string, unknown>,
   format: ExternalFormat,
   name: string,
+  projectId: string,
 ): Promise<{ nodes: WorkflowNode[]; edges: WorkflowEdge[] } | null> {
   if (format === 'n8n') return convertN8N(data, name);
   if (format !== 'comfyui') return null;
@@ -121,7 +125,7 @@ async function convertExternal(
   const converted = convertComfyUI(data, name);
   if (!converted || converted.nodes.length === 0) return converted;
 
-  const skillIds = await ensureComfySkills(extractComfyClassTypes(data));
+  const skillIds = await ensureComfySkills(extractComfyClassTypes(data), projectId);
   return {
     ...converted,
     nodes: converted.nodes.map((node) => {
@@ -137,7 +141,12 @@ async function convertExternal(
  * Imports workflow JSON — a native workflow, or a ComfyUI/n8n graph converted to one —
  * and refreshes the collections so the Workflows panel shows it.
  */
-export async function importWorkflowJson(text: string, fileName: string): Promise<WorkflowImportOutcome> {
+export async function importWorkflowJson(
+  text: string,
+  fileName: string,
+  /** The project the import belongs to (the Studio-wide scope's project). */
+  projectId: string,
+): Promise<WorkflowImportOutcome> {
   const data = parseJson(text);
   if (data === null) return { kind: 'failed', reason: `Could not parse ${fileName}` };
 
@@ -147,7 +156,7 @@ export async function importWorkflowJson(text: string, fileName: string): Promis
     const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...payload } = data as WorkflowType;
     const name = payload.name ?? fileName;
     try {
-      await createEntity('workflows', { ...payload, category: workflowCategory(payload) });
+      await createEntity('workflows', { ...payload, projectId, category: workflowCategory(payload) });
       refreshCollections();
       return { kind: 'orchestration', name };
     } catch {
@@ -157,7 +166,7 @@ export async function importWorkflowJson(text: string, fileName: string): Promis
 
   const format = detectFormat(data);
   const name = fileName.replace(/\.json$/i, '');
-  const converted = await convertExternal(data as Record<string, unknown>, format, name);
+  const converted = await convertExternal(data as Record<string, unknown>, format, name, projectId);
   if (!converted || converted.nodes.length === 0) {
     return { kind: 'failed', reason: `Failed to convert ${fileName}; read-only JSON imports are discarded` };
   }
@@ -167,6 +176,8 @@ export async function importWorkflowJson(text: string, fileName: string): Promis
       name,
       description: `Converted from ${EXT_FORMAT_LABEL[format]}`,
       project: format === 'comfyui' ? 'ComfyUI' : '',
+      // The scope's project is the record; `project` above stays the legacy display label.
+      projectId,
       category: format === 'comfyui' ? 'ComfyUI' : 'Imported',
       enabled: true,
       nodes: converted.nodes,

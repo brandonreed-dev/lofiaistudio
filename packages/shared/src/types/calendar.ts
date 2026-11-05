@@ -34,6 +34,8 @@ export interface CalendarEvent {
   calendarId: string;
   /** Free-form notes shown in the detail panel. */
   notes?: string;
+  /** The project the event belongs to, stamped on create. */
+  projectId?: string;
   /** The inbox message this event was created from, when there is one. */
   linkedMessageId?: string;
   linkedMessageSubject?: string;

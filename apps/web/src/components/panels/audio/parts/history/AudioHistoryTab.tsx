@@ -6,6 +6,7 @@ import type { AudioActions } from '../../hooks/useAudioActions';
 import { HistoryToolbar } from './HistoryToolbar';
 import { HistoryRow } from './HistoryRow';
 import { ResultDetail } from './ResultDetail';
+import { useProjectScope } from '../../../shared/useProjectScope';
 
 interface AudioHistoryTabProps {
   /** Everything a row can do to a result. */
@@ -41,10 +42,19 @@ export function AudioHistoryTab({ actions }: AudioHistoryTabProps) {
   const selectedResult = useAudioStore((s) => s.selectedResult);
   const setSelectedResult = useAudioStore((s) => s.setSelectedResult);
   const [kind, setKind] = useState<HistoryKindFilter>('all');
+  const { isVisible, effectiveScopeId, label } = useProjectScope();
+
+  /**
+   * The results the scope allows.
+   *
+   * A history row wraps a `SynthesisResult`/`TranscriptionResult`, both stamped at creation, so the
+   * filter reads `data.projectId` — the row itself has no project of its own.
+   */
+  const scoped = useMemo(() => history.filter((row) => isVisible(row.data)), [history, isVisible]);
 
   const results = useMemo(
-    () => filterAndSortAudioHistory(history, { searchQuery, sortBy, showStarsOnly, kind, isStarred, getTags }),
-    [history, searchQuery, sortBy, showStarsOnly, kind, isStarred, getTags],
+    () => filterAndSortAudioHistory(scoped, { searchQuery, sortBy, showStarsOnly, kind, isStarred, getTags }),
+    [scoped, searchQuery, sortBy, showStarsOnly, kind, isStarred, getTags],
   );
 
   const filtered = Boolean(searchQuery.trim()) || showStarsOnly || kind !== 'all';
@@ -80,7 +90,9 @@ export function AudioHistoryTab({ actions }: AudioHistoryTabProps) {
             <div className="p-8 text-center text-[var(--text-2)]">
               {filtered
                 ? 'Nothing matches these filters.'
-                : 'No audio history yet. Go to the Generator tab to create some.'}
+                : effectiveScopeId && scoped.length === 0 && history.length > 0
+                  ? `No audio in ${label}. A result belongs to the project it was produced in; the rest are in Internal.`
+                  : 'No audio history yet. Go to the Generator tab to create some.'}
             </div>
           ) : (
             results.map((result) => (

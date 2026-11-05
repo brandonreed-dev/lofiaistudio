@@ -1,6 +1,8 @@
 import { RefreshCw, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useImageStore } from '@/stores/imageStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { ImagePanelTab } from '../types';
 import { useImageRuntime } from '../hooks/useImageRuntime';
 
@@ -23,9 +25,13 @@ interface ImageHeaderProps {
  * claim the endpoint cannot keep.
  */
 export function ImageHeader({ tab, onTab, showParams, onToggleParams }: ImageHeaderProps) {
-  const imageCount = useImageStore((s) => s.images.length);
+  const images = useImageStore((s) => s.images);
   const templateCount = useImageStore((s) => s.savedConfigs.length);
   const runtime = useImageRuntime();
+  const { isVisible } = useProjectScope();
+  // The tab count is the scoped count: a badge that outnumbers the grid below it is the one thing a
+  // filter must never do.
+  const imageCount = images.filter((image) => isVisible(image)).length;
 
   return (
     <>
@@ -37,6 +43,7 @@ export function ImageHeader({ tab, onTab, showParams, onToggleParams }: ImageHea
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ProjectScopeSelect id="image-scope" />
           <span
             className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-xs font-semibold text-[var(--text-1)]"
             title={`Runtime status from /api/runtimes — ${runtime.label}`}

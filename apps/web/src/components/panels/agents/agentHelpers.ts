@@ -58,22 +58,21 @@ export function agentStatusTabs(agents: Agent[]): Array<{ value: 'all' | AgentSt
   return AGENT_STATUS_ORDER.map((value) => ({ value, count: counts[value] }));
 }
 
-/** The real projects this roster names — the filter's options. */
-export function agentProjects(agents: Agent[]): string[] {
-  return [...new Set(agents.map((agent) => agent.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-}
-
 export interface AgentSearchPrefs {
   isStarred: (id: string) => boolean;
   getTags: (id: string) => string[];
 }
 
-/** Apply the four filter axes. Pure, so the counts beside it cannot disagree. */
+/**
+ * Apply the filter bar's axes. Pure, so the counts beside it cannot disagree.
+ *
+ * The **project is not one of them**: it is the Studio-wide scope (`projectScopeStore`), applied by
+ * the panel before this runs, so the roster cannot end up narrowed by two independent project rules.
+ */
 export function filterAgents(agents: Agent[], filters: AgentFilters, prefs: AgentSearchPrefs): Agent[] {
   const query = filters.search.trim().toLowerCase();
   return agents.filter((agent) => {
     if (filters.status !== 'all' && agent.status !== filters.status) return false;
-    if (filters.project && agent.project !== filters.project) return false;
     if (filters.starredOnly && !prefs.isStarred(agent.id)) return false;
     if (!query) return true;
     // `?? ''` on every text field: a partial row must simply not match, rather than

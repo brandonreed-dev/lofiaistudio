@@ -92,9 +92,9 @@ describe('filterAgents', () => {
     isStarred: (id: string) => id === 'starred',
     getTags: (id: string) => (id === 'tagged' ? ['research'] : []),
   };
-  const filters = { status: 'all' as const, search: '', sort: 'name' as const, project: '', starredOnly: false };
+  const filters = { status: 'all' as const, search: '', sort: 'name' as const, starredOnly: false };
 
-  it('filters by status, project, stars and search together', () => {
+  it('filters by status, stars and search together', () => {
     const roster = [
       agent({ id: 'a', name: 'Alpha', status: 'idle', project: 'Internal' }),
       agent({ id: 'starred', name: 'Beta', status: 'active', project: 'Clips' }),
@@ -105,7 +105,9 @@ describe('filterAgents', () => {
       'starred',
       'tagged',
     ]);
-    expect(filterAgents(roster, { ...filters, project: 'Internal' }, prefs).map((a) => a.id)).toEqual(['a']);
+    // The project is the Studio-wide scope now (`projectScopeStore`), applied by the panel before
+    // this runs — so a roster spanning two projects is not narrowed here.
+    expect(filterAgents(roster, filters, prefs)).toHaveLength(3);
     expect(filterAgents(roster, { ...filters, starredOnly: true }, prefs).map((a) => a.id)).toEqual(['starred']);
     // Search covers the model and the tags, not just the name.
     expect(filterAgents(roster, { ...filters, search: 'qwen' }, prefs).map((a) => a.id)).toEqual(['tagged']);

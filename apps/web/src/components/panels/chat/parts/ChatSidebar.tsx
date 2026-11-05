@@ -1,6 +1,7 @@
 import { MessageSquare, Pin, Plus } from 'lucide-react';
 import type { ChatSession } from '@lofiaistudio/shared';
 import { useChatStore } from '@/stores/chatStore';
+import { useProjectScope } from '../../shared/useProjectScope';
 import { groupSessionsByRecency, sessionTitle, sortSessionsByRecency } from '../chatSessionHelpers';
 
 interface ChatSidebarProps {
@@ -12,6 +13,11 @@ interface ChatSidebarProps {
  * The chat tab's left rail: a New-chat button, then the session list split into
  * Pinned / Today / Earlier. Reads the store directly; the only prop is the
  * history jump.
+ *
+ * The list is **scoped**: a conversation carries the project it was started in, so the rail shows the
+ * ones inside the current scope. When the scope hides everything the rail says *why* — a bare "No
+ * conversations yet." would read as an empty install, and that is the reading that makes someone
+ * think their history is gone.
  */
 export function ChatSidebar({ onViewAll }: ChatSidebarProps) {
   const sessionMeta = useChatStore((s) => s.sessionMeta);
@@ -21,8 +27,10 @@ export function ChatSidebar({ onViewAll }: ChatSidebarProps) {
   const setCurrentSession = useChatStore((s) => s.setCurrentSession);
   const togglePinnedSession = useChatStore((s) => s.togglePinnedSession);
   const createSession = useChatStore((s) => s.createSession);
+  const { isVisible, label, effectiveScopeId } = useProjectScope();
 
-  const all = sortSessionsByRecency(Object.values(sessionMeta));
+  const everything = Object.values(sessionMeta);
+  const all = sortSessionsByRecency(everything.filter((session) => isVisible(session)));
   const { pinned, today, earlier } = groupSessionsByRecency(all, pinnedSessionIds);
 
   const renderGroup = (label: string, list: ChatSession[]) => {
@@ -89,7 +97,11 @@ export function ChatSidebar({ onViewAll }: ChatSidebarProps) {
       {renderGroup('Earlier', earlier)}
 
       {all.length === 0 && (
-        <p className="px-2.5 py-3 text-center text-xs text-[var(--text-3)]">No conversations yet.</p>
+        <p className="px-2.5 py-3 text-center text-xs text-[var(--text-3)]">
+          {effectiveScopeId
+            ? `No conversations in ${label}. Conversations live in the project they were started in.`
+            : 'No conversations yet.'}
+        </p>
       )}
 
       {all.length > 0 && (

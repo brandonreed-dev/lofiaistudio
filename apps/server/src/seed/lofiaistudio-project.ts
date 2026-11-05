@@ -1,10 +1,15 @@
 import type { Project, ProjectNode, ProjectEdge } from '@lofiaistudio/shared';
+import { LOFIAISTUDIO_PROJECT_ID, LOFIAISTUDIO_PROJECT_NAME } from '@lofiaistudio/shared';
 
 /**
  * Self-referential "LoFi AI Studio" project.
  * Models LoFi AI Studio's own architecture for reference and dogfooding.
+ *
+ * The id is the shared constant (`projects.ts`) rather than a local literal: the scope rules, the
+ * built-in reconciliation and the Code panel's repository workspace all name it, and a second copy
+ * is how two of them start to disagree. Re-exported so the existing importers keep working.
  */
-export const LOFIAISTUDIO_PROJECT_ID = 'project-lofiaistudio';
+export { LOFIAISTUDIO_PROJECT_ID };
 
 const nodes: ProjectNode[] = [
   // ── Environments ──
@@ -201,7 +206,7 @@ const edges: ProjectEdge[] = [
 export function createLoFiAIStudioProject(createdAt: string): Project {
   return {
     id: LOFIAISTUDIO_PROJECT_ID,
-    name: 'LoFi AI Studio',
+    name: LOFIAISTUDIO_PROJECT_NAME,
     description:
       "Self-referential reference project that models Lofi AI Studio's own architecture. Use this as a starting point to understand how the application works and how to structure your own projects.",
     status: 'active',
@@ -210,6 +215,7 @@ export function createLoFiAIStudioProject(createdAt: string): Project {
     retentionDays: 90,
     nodes,
     edges,
+    builtIn: true,
     createdAt,
     updatedAt: createdAt,
   };

@@ -12,6 +12,7 @@ import { createChatRouter, createFolderRouter } from './api/chat.js';
 import { createCloudProvidersRouter } from './api/cloudProviders.js';
 import { createAuthRouter } from './api/auth.js';
 import { createCodeRouter } from './api/code.js';
+import { codeWorkspaces } from '../services/codeWorkspaces.js';
 import { createOrganizationsRouter } from './api/organizations.js';
 import { createOrganizationMembersRouter } from './api/organizationMembers.js';
 import { createUserSessionsRouter } from './api/userSessions.js';
@@ -96,11 +97,11 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // Accounts & auth routes (status / register / login / logout / me / password)
   router.use('/auth', createAuthRouter());
 
-  // Code editor workspace routes (self-contained module, own root resolution).
-  // The workspace *is* the outputs directory, which the `/files/lofiaistudio`
-  // static mount below serves — that is what lets each entry carry a real
-  // `mediaUrl` for the panel's previews.
-  router.use('/code', createCodeRouter({ root: outputsDir() }));
+  // Code editor workspace routes. The **first** workspace is the outputs directory, which the
+  // `/files/lofiaistudio` static mount serves — that is what lets its entries carry a real
+  // `mediaUrl`. The rest are the other storage sources and this repository, each attributed to a
+  // project; a root before the mount (the repo) serves no media and says so.
+  router.use('/code', createCodeRouter({ root: outputsDir(), workspaces: codeWorkspaces() }));
 
   // Users, organizations, roles and the security policy — admin-only when auth is
   // enforced. The policy is gated because it can *lower the password floor*, which

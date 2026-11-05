@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { ChatMessage, ChatSession } from '@lofiaistudio/shared';
 import { ChatSidebar } from './ChatSidebar';
@@ -36,6 +36,30 @@ function session(overrides: Partial<ChatSession> = {}): ChatSession {
 function message(content: string): ChatMessage {
   return { id: 'm1', role: 'user', content, timestamp: new Date() };
 }
+
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * These are presentation tests: they render one part with a hand-built store, so the ambient scope is
+ * supplied here instead of behind a QueryClientProvider. `h.scope` is mutable, which is how the
+ * scoping tests flip the scope without re-mounting.
+ */
+const h = vi.hoisted(() => ({
+  scope: { scopeId: '', label: 'All projects', visible: (_record: unknown) => true },
+}));
+
+vi.mock('../../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: h.scope.scopeId,
+    effectiveScopeId: h.scope.scopeId,
+    project: undefined,
+    label: h.scope.label,
+    setScopeId: () => {},
+    isVisible: h.scope.visible,
+    createProjectId: 'project-internal',
+  }),
+}));
 
 describe('ChatSidebar', () => {
   beforeEach(() => {
@@ -118,5 +142,42 @@ describe('ChatSidebar', () => {
     render(<ChatSidebar onViewAll={vi.fn()} />);
 
     expect(screen.getByRole('button', { name: /s1/ }).getAttribute('aria-current')).toBe('true');
+  });
+
+  describe('project scope', () => {
+    beforeEach(() => {
+      // Scoped to one project: the fake resolver admits the sessions that belong to it.
+      h.scope.scopeId = 'project-lofiaistudio';
+      h.scope.label = 'LoFi AI Studio';
+      h.scope.visible = (record) => (record as { projectId?: string } | null)?.projectId === 'project-lofiaistudio';
+    });
+
+    afterEach(() => {
+      h.scope.scopeId = '';
+      h.scope.label = 'All projects';
+      h.scope.visible = () => true;
+    });
+
+    it('lists only the sessions the scope allows, and counts only those', () => {
+      chat.sessionMeta = {
+        mine: session({ id: 'mine', projectId: 'project-lofiaistudio' }),
+        other: session({ id: 'other', projectId: 'project-aiclip' }),
+      };
+      render(<ChatSidebar onViewAll={vi.fn()} />);
+
+      expect(screen.getByRole('button', { name: /mine/ })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /other/ })).toBeNull();
+      // The count follows the rows: "View all 2" over one listed session would be a lie.
+      expect(screen.getByRole('button', { name: /View all 1/ })).toBeTruthy();
+    });
+
+    it('says the scope hid everything rather than that nothing exists', () => {
+      chat.sessionMeta = { other: session({ id: 'other', projectId: 'project-aiclip' }) };
+      render(<ChatSidebar onViewAll={vi.fn()} />);
+
+      // "No conversations yet." would read as an empty install, and that is the wrong conclusion.
+      expect(screen.queryByText('No conversations yet.')).toBeNull();
+      expect(screen.getByText(/No conversations in LoFi AI Studio/)).toBeTruthy();
+    });
   });
 });

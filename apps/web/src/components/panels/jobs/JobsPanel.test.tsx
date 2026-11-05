@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { apiOk, http, installMsw } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { JobsPanel } from './JobsPanel';
 import { JOB_TRIGGER_LABELS } from './jobCatalog';
@@ -113,7 +114,12 @@ installMsw(
   // `QuickDrawer` subscribes to every collection it can edit, so the shell asks for these three
   // even though the Jobs panel itself does not read them.
   http.get('/api/skills', () => apiOk([])),
-  http.get('/api/projects', () => apiOk([])),
+  http.get('/api/projects', () =>
+    apiOk([
+      { id: 'project-internal', name: 'Internal', description: '', status: 'active' },
+      { id: 'project-lofiaistudio', name: 'LoFi AI Studio', description: '', status: 'active' },
+    ]),
+  ),
   http.get('/api/integrations', () => apiOk([])),
   http.get('/api/workflow-runs', () => apiOk(workflowRuns)),
   http.get('/api/agentRuns', () => apiOk(agentRuns)),
@@ -299,6 +305,23 @@ describe('JobsPanel', () => {
     const { container } = renderPanel();
     await ready();
 
+    expect(describeViolations(await axeViolations(container))).toBe('');
+  });
+});
+
+describe('the Studio-wide project scope', () => {
+  it('renders the picker and narrows the scheduled jobs to the chosen project', async () => {
+    const { container } = renderPanel();
+    await ready();
+
+    expect(await screen.findByRole('option', { name: 'LoFi AI Studio' })).toBeTruthy();
+    // The job's name appears on its card and in the upcoming timeline, so count rather than get.
+    expect(screen.getAllByText('Daily Shorts Pipeline').length).toBeGreaterThan(0);
+
+    // The fixture jobs carry no projectId, so they resolve to Internal — and another project has none.
+    act(() => useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' }));
+
+    await waitFor(() => expect(screen.queryAllByText('Daily Shorts Pipeline')).toHaveLength(0));
     expect(describeViolations(await axeViolations(container))).toBe('');
   });
 });

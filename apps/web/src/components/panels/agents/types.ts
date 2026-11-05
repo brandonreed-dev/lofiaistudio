@@ -14,7 +14,6 @@ export interface AgentFilters {
   status: AgentStatusFilter;
   search: string;
   sort: AgentSort;
-  project: string;
   starredOnly: boolean;
 }
 

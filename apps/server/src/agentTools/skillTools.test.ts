@@ -20,6 +20,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../services/repositories/index.js', () => ({
   agentRepository: { list: () => mocks.agents },
   skillRepository: { list: () => mocks.skills },
+  // The attribution lookup: with no projects stored, every agent resolves to Internal, which is
+  // exactly what this suite's fixtures are (they carry no project field).
+  projectRepository: { list: () => [] },
 }));
 
 vi.mock('../httpSkillExecutor.js', () => ({

@@ -12,7 +12,7 @@ import {
 } from 'fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'path';
 import { defined } from '@lofiaistudio/shared';
-import type { CodeFileEntry, CodeTreeEntry, CodeTreeResponse } from '@lofiaistudio/shared';
+import type { CodeFileEntry, CodeTreeEntry, CodeTreeResponse, CodeWorkspaceList } from '@lofiaistudio/shared';
 import { getFileCategory } from '../../services/outputMimeTypes.js';
 import { STUDIO_OUTPUT_URL_PREFIX } from '../../services/outputs.js';
 import { SKIPPED_DIR_NAMES } from '../../services/directoryWalk.js';
@@ -49,8 +49,32 @@ const MAX_CODE_FILE_BYTES = 512 * 1024;
 const DEFAULT_MAX_TREE_DEPTH = 6;
 const DEFAULT_MAX_TREE_ENTRIES = 2000;
 
+/**
+ * One root the Code panel can browse.
+ *
+ * A workspace is **project-attributed**: the Studio's output directories are studio-wide (Internal),
+ * and the `LoFi AI Studio` project models this repository, so its checkout is its own workspace.
+ * `servesMedia` is the difference that matters to the UI — a storage root sits under the
+ * `/api/files/:sourceId` mount, so its entries carry a `mediaUrl`; a repository does not, and the
+ * panel says so instead of pointing an `<img>` at a URL that would 404.
+ */
+export interface CodeWorkspaceDefinition {
+  id: string;
+  label: string;
+  kind: 'storage' | 'repo';
+  projectId: string;
+  root: string;
+  /** Root of the static media mount for this workspace. Defaults to the workspace root. */
+  mediaRoot?: string;
+  /** URL prefix the media root is served at. Defaults to the Studio outputs mount. */
+  mediaPrefix?: string;
+  /** False for a root whose files are not served as media (a repository). */
+  servesMedia?: boolean;
+  note?: string;
+}
+
 export interface CodeRouterOptions {
-  /** Absolute path the workspace is rooted at. */
+  /** Absolute path the default workspace is rooted at. */
   root: string;
   /** Root of the static media mount. Defaults to the workspace root. */
   mediaRoot?: string;
@@ -60,7 +84,17 @@ export interface CodeRouterOptions {
   maxDepth?: number;
   /** Entries `GET /tree` returns before it stops. */
   maxEntries?: number;
+  /**
+   * Every root the panel may open.
+   *
+   * Optional so a bare router (a test, a single-root deployment) behaves exactly as before; `root`
+   * then becomes the one workspace, under {@link DEFAULT_CODE_WORKSPACE_ID}.
+   */
+  workspaces?: CodeWorkspaceDefinition[];
 }
+
+/** The id the one-workspace form answers to, and the panel's default. */
+export const DEFAULT_CODE_WORKSPACE_ID = 'storage:lofiaistudio';
 
 interface WalkState {
   count: number;
@@ -73,16 +107,40 @@ export function createCodeRouter({
   mediaPrefix,
   maxDepth = DEFAULT_MAX_TREE_DEPTH,
   maxEntries = DEFAULT_MAX_TREE_ENTRIES,
+  workspaces,
 }: CodeRouterOptions): Router {
   const router = Router();
 
-  const codeRoot = () => root;
-  const servedRoot = mediaRoot ?? root;
-  const servedPrefix = mediaPrefix ?? STUDIO_OUTPUT_URL_PREFIX;
+  /** The roots this router serves. One, when the caller named no list. */
+  const workspaceList = (): CodeWorkspaceDefinition[] =>
+    workspaces && workspaces.length > 0
+      ? workspaces
+      : [{ id: DEFAULT_CODE_WORKSPACE_ID, label: 'LoFi AI Studio Outputs', kind: 'storage', projectId: '', root }];
 
-  const safeCodePath = (rel: string): string | null => {
-    const abs = resolve(codeRoot(), rel || '.');
-    const relCheck = relative(codeRoot(), abs);
+  /**
+   * The workspace a request names, or the first one.
+   *
+   * `null` means the caller named a workspace that does not exist — a 400, not a silent fall back to
+   * the default, because editing a file in a root the user did not pick is exactly the mistake a
+   * fall back would hide.
+   */
+  const workspaceFor = (req: Request): CodeWorkspaceDefinition | null => {
+    const list = workspaceList();
+    const requested =
+      typeof req.query.workspace === 'string'
+        ? req.query.workspace
+        : typeof (req.body as { workspace?: unknown } | undefined)?.workspace === 'string'
+          ? (req.body as { workspace: string }).workspace
+          : '';
+    if (!requested) return list[0] ?? null;
+    return list.find((candidate) => candidate.id === requested) ?? null;
+  };
+
+  const rootOf = (ws: CodeWorkspaceDefinition) => ws.root;
+
+  const safeCodePath = (ws: CodeWorkspaceDefinition, rel: string): string | null => {
+    const abs = resolve(rootOf(ws), rel || '.');
+    const relCheck = relative(rootOf(ws), abs);
     if (relCheck.startsWith('..') || isAbsolute(relCheck)) return null;
     return abs;
   };
@@ -90,17 +148,27 @@ export function createCodeRouter({
   /**
    * The URL this file is served at, or `undefined` when it is not servable.
    *
-   * `relative` settles the case question on Windows too, so a mount whose
-   * configured spelling differs from the workspace path still matches.
+   * A workspace that does not serve media (a repository) answers `undefined` for everything, so the
+   * panel shows "not served" rather than a broken element. `relative` settles the case question on
+   * Windows too, so a mount whose configured spelling differs from the workspace path still matches.
    */
-  const mediaUrlFor = (abs: string): string | undefined => {
+  const mediaUrlFor = (ws: CodeWorkspaceDefinition, abs: string): string | undefined => {
+    if (ws.servesMedia === false) return undefined;
+    const servedRoot = ws.mediaRoot ?? mediaRoot ?? rootOf(ws);
+    const servedPrefix = ws.mediaPrefix ?? mediaPrefix ?? STUDIO_OUTPUT_URL_PREFIX;
     const rel = relative(servedRoot, abs);
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) return undefined;
     return `${servedPrefix}/${rel.split(sep).map(encodeURIComponent).join('/')}`;
   };
 
   /** The metadata every listing shares; the tree adds `children` on top. */
-  const describe = (abs: string, name: string, path: string, isDir: boolean): CodeFileEntry => {
+  const describe = (
+    ws: CodeWorkspaceDefinition,
+    abs: string,
+    name: string,
+    path: string,
+    isDir: boolean,
+  ): CodeFileEntry => {
     let size: number | undefined;
     let modifiedAt: string | undefined;
     try {
@@ -117,7 +185,7 @@ export function createCodeRouter({
       category: isDir ? 'other' : getFileCategory(extname(name)),
       ...defined('size', size),
       ...defined('modifiedAt', modifiedAt),
-      ...defined('mediaUrl', isDir ? undefined : mediaUrlFor(abs)),
+      ...defined('mediaUrl', isDir ? undefined : mediaUrlFor(ws, abs)),
     };
   };
 
@@ -146,7 +214,13 @@ export function createCodeRouter({
       return a.name.localeCompare(b.name);
     });
 
-  const listDir = (absDir: string, relDir: string, depth: number, state: WalkState): CodeTreeEntry[] => {
+  const listDir = (
+    ws: CodeWorkspaceDefinition,
+    absDir: string,
+    relDir: string,
+    depth: number,
+    state: WalkState,
+  ): CodeTreeEntry[] => {
     if (depth > maxDepth) {
       state.truncated = true;
       return [];
@@ -161,15 +235,38 @@ export function createCodeRouter({
       const abs = join(absDir, entry.name);
       const path = relDir ? `${relDir}/${entry.name}` : entry.name;
       const isDir = entry.isDirectory();
-      const described = describe(abs, entry.name, path, isDir);
-      entries.push(isDir ? { ...described, children: listDir(abs, path, depth + 1, state) } : described);
+      const described = describe(ws, abs, entry.name, path, isDir);
+      entries.push(isDir ? { ...described, children: listDir(ws, abs, path, depth + 1, state) } : described);
     }
     return sortEntries(entries);
   };
 
-  router.get('/root', (_req: Request, res: Response) => {
+  router.get('/workspaces', (_req: Request, res: Response) => {
     try {
-      respond(res, { root: codeRoot() });
+      const list = workspaceList();
+      const body: CodeWorkspaceList = {
+        workspaces: list.map((ws) => ({
+          id: ws.id,
+          label: ws.label,
+          kind: ws.kind,
+          projectId: ws.projectId,
+          root: ws.root,
+          servesMedia: ws.servesMedia !== false,
+          ...defined('note', ws.note),
+        })),
+        defaultWorkspaceId: list[0]?.id ?? DEFAULT_CODE_WORKSPACE_ID,
+      };
+      respond(res, body);
+    } catch (error) {
+      fail(res, error instanceof Error ? error.message : String(error));
+    }
+  });
+
+  router.get('/root', (req: Request, res: Response) => {
+    try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
+      respond(res, { root: rootOf(ws), workspace: ws.id });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : String(error));
     }
@@ -179,12 +276,14 @@ export function createCodeRouter({
    * The whole workspace in one request, so the explorer (and Quick open) can see
    * every file rather than only the folders the user has already expanded.
    */
-  router.get('/tree', (_req: Request, res: Response) => {
+  router.get('/tree', (req: Request, res: Response) => {
     try {
-      if (!existsSync(codeRoot())) return fail(res, 'Workspace directory not found', 404);
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
+      if (!existsSync(rootOf(ws))) return fail(res, 'Workspace directory not found', 404);
       const state: WalkState = { count: 0, truncated: false };
-      const entries = listDir(codeRoot(), '', 0, state);
-      const body: CodeTreeResponse = { root: codeRoot(), entries, truncated: state.truncated };
+      const entries = listDir(ws, rootOf(ws), '', 0, state);
+      const body: CodeTreeResponse = { root: rootOf(ws), entries, truncated: state.truncated };
       respond(res, body);
     } catch (error) {
       fail(res, error instanceof Error ? error.message : String(error));
@@ -193,13 +292,21 @@ export function createCodeRouter({
 
   router.get('/files', (req: Request, res: Response) => {
     try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
       const rel = String(req.query.path ?? '');
-      const dir = safeCodePath(rel);
+      const dir = safeCodePath(ws, rel);
       if (!dir) return fail(res, 'Invalid path', 400);
       if (!existsSync(dir)) return fail(res, 'Directory not found', 404);
       const entries = sortEntries(
         visibleEntries(dir).map((entry) =>
-          describe(join(dir, entry.name), entry.name, rel ? `${rel}/${entry.name}` : entry.name, entry.isDirectory()),
+          describe(
+            ws,
+            join(dir, entry.name),
+            entry.name,
+            rel ? `${rel}/${entry.name}` : entry.name,
+            entry.isDirectory(),
+          ),
         ),
       );
       respond(res, entries);
@@ -210,8 +317,10 @@ export function createCodeRouter({
 
   router.get('/file', (req: Request, res: Response) => {
     try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
       const rel = String(req.query.path ?? '');
-      const file = safeCodePath(rel);
+      const file = safeCodePath(ws, rel);
       if (!file || !rel) return fail(res, 'Invalid path', 400);
       if (!existsSync(file)) return fail(res, 'File not found', 404);
       const st = statSync(file);
@@ -226,7 +335,7 @@ export function createCodeRouter({
         size: st.size,
         modifiedAt: st.mtime.toISOString(),
         category: getFileCategory(extname(file)),
-        ...defined('mediaUrl', mediaUrlFor(file)),
+        ...defined('mediaUrl', mediaUrlFor(ws, file)),
       });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : String(error));
@@ -235,10 +344,12 @@ export function createCodeRouter({
 
   router.post('/file', (req: Request, res: Response) => {
     try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
       const { path: rel, content } = (req.body ?? {}) as { path?: unknown; content?: unknown };
       if (typeof rel !== 'string' || !rel.trim()) return fail(res, 'Missing path', 400);
       if (typeof content !== 'string') return fail(res, 'Missing content', 400);
-      const file = safeCodePath(rel);
+      const file = safeCodePath(ws, rel);
       if (!file) return fail(res, 'Invalid path', 400);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content, 'utf8');
@@ -250,8 +361,10 @@ export function createCodeRouter({
 
   router.delete('/file', (req: Request, res: Response) => {
     try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
       const rel = String(req.query.path ?? '');
-      const file = safeCodePath(rel);
+      const file = safeCodePath(ws, rel);
       if (!file || !rel) return fail(res, 'Invalid path', 400);
       if (!existsSync(file)) return fail(res, 'File not found', 404);
       if (statSync(file).isDirectory()) return fail(res, 'Cannot delete a directory', 400);
@@ -264,12 +377,14 @@ export function createCodeRouter({
 
   router.post('/rename', (req: Request, res: Response) => {
     try {
+      const ws = workspaceFor(req);
+      if (!ws) return fail(res, 'Unknown workspace', 400);
       const { oldPath, newPath } = (req.body ?? {}) as { oldPath?: unknown; newPath?: unknown };
       if (typeof oldPath !== 'string' || typeof newPath !== 'string' || !oldPath.trim() || !newPath.trim()) {
         return fail(res, 'Missing oldPath or newPath', 400);
       }
-      const oldAbs = safeCodePath(oldPath);
-      const newAbs = safeCodePath(newPath);
+      const oldAbs = safeCodePath(ws, oldPath);
+      const newAbs = safeCodePath(ws, newPath);
       if (!oldAbs || !newAbs) return fail(res, 'Invalid path', 400);
       if (!existsSync(oldAbs)) return fail(res, 'Source not found', 404);
       if (existsSync(newAbs)) return fail(res, 'Destination already exists', 409);

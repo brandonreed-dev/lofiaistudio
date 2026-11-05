@@ -5,8 +5,10 @@ import { useCollection, createEntity, updateEntity, deleteEntity } from '@/lib/q
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useInboxStore } from '@/stores/inboxStore';
 import { useCalendarStore } from '@/stores/calendarStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 import { ModelParamsDrawer } from '../shared/params/ModelParamsDrawer';
 import { TextModelParams } from '../shared/params/TextModelParams';
+import { useProjectScope } from '../shared/useProjectScope';
 import { useCalendarSources, syncCalendars } from '@/lib/queries/calendar';
 import { LOCAL_CALENDAR_ID, calendarSources } from './calendarCatalog';
 import {
@@ -42,6 +44,10 @@ import type { CalendarEventView, EventDraft, InboxSuggestion } from './types';
  * Stored events come from the `calendarEvents` collection; the "Agents &
  * workflows" overlay is derived from the real scheduled tasks (read-only). No
  * email-account calendar carries events, because no calendar sync exists yet.
+ *
+ * **Both** collections are read through the project scope, because both carry attribution: an event is
+ * stamped with the project it was created in, and so is a schedule. Filtering one and not the other
+ * would show a team's scheduled agents on another project's calendar.
  */
 export function CalendarPanel() {
   const navigate = useNavigate();
@@ -51,6 +57,10 @@ export function CalendarPanel() {
   const { data: storedEvents = [] } = useCollection('calendarEvents');
   const { data: tasks = [] } = useCollection('taskSchedules');
   const { data: calendarStates = [] } = useCalendarSources();
+  const { isVisible } = useProjectScope();
+
+  const scopedEvents = useMemo(() => storedEvents.filter((event) => isVisible(event)), [storedEvents, isVisible]);
+  const scopedTasks = useMemo(() => tasks.filter((task) => isVisible(task)), [tasks, isVisible]);
 
   const emailAccounts = useInboxStore((state) => state.emailAccounts);
   const messages = useInboxStore((state) => state.messages);
@@ -90,7 +100,10 @@ export function CalendarPanel() {
     [sources],
   );
 
-  const views = useMemo<CalendarEventView[]>(() => calendarViews(storedEvents, tasks), [storedEvents, tasks]);
+  const views = useMemo<CalendarEventView[]>(
+    () => calendarViews(scopedEvents, scopedTasks),
+    [scopedEvents, scopedTasks],
+  );
 
   const suggestions = useMemo(
     () => suggestionsFromInbox(messages['all'] ?? [], aiSummaries, aiTags, dismissedSuggestionIds),
@@ -153,7 +166,9 @@ export function CalendarPanel() {
         calendarId: draft.calendarId,
       };
       if (draft.id) await updateEntity('calendarEvents', draft.id, payload);
-      else await createEntity('calendarEvents', payload);
+      // A new event belongs to the Studio-wide scope (All projects → Internal); an edit leaves the
+      // attribution alone, because `PUT` merges and an edit is not a re-scope.
+      else await createEntity('calendarEvents', { ...payload, projectId: projectIdForCreate() });
       closeEventModal();
     },
     [closeEventModal],
@@ -197,6 +212,7 @@ export function CalendarPanel() {
         calendarId: LOCAL_CALENDAR_ID,
         linkedMessageId: suggestion.id,
         linkedMessageSubject: suggestion.sourceSubject,
+        projectId: projectIdForCreate(),
       });
       pushToast('Added · linked to the email');
     },

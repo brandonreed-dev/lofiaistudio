@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -9,6 +9,7 @@ import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useChatStore } from '@/stores/chatStore';
 import { useTasksStore } from '@/stores/tasksStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { TasksPanel } from './TasksPanel';
 
@@ -80,6 +81,14 @@ const project: Project = {
   members: [],
   createdAt: '2026-10-01T00:00:00.000Z',
   updatedAt: '2026-10-01T00:00:00.000Z',
+};
+
+/** A second project, so the scope picker has something to narrow to. */
+const lofiProject: Project = {
+  ...project,
+  id: 'project-lofiaistudio',
+  name: 'LoFi AI Studio',
+  description: 'The reference project.',
 };
 
 const workflow: Workflow = {
@@ -158,7 +167,7 @@ installMsw(
   }),
   http.get('/api/agents', () => apiOk([agent])),
   http.get('/api/users', () => apiOk([])),
-  http.get('/api/projects', () => apiOk([project])),
+  http.get('/api/projects', () => apiOk([project, lofiProject])),
   http.get('/api/workflows', () => apiOk([workflow])),
   http.get('/api/integrations', () => apiOk([integration])),
   http.put('/api/integrations/:id', async ({ request, params }) => {
@@ -203,7 +212,6 @@ beforeEach(() => {
   useChatStore.setState({ input: '' });
   useTasksStore.setState({
     view: 'board',
-    projectId: '',
     query: '',
     assigneeId: '',
     priority: 'all',
@@ -211,6 +219,9 @@ beforeEach(() => {
     selectedTaskId: null,
     quickAddColumn: null,
   });
+  // The project scope is a separate, Studio-wide store now: reset it so one test's project cannot
+  // hide the next test's cards.
+  useProjectScopeStore.setState({ scopeId: '' });
 });
 
 describe('TasksPanel', () => {
@@ -250,6 +261,9 @@ describe('TasksPanel', () => {
           subtasks: [],
           comments: [],
           order: 1,
+          // Stamped from the Studio-wide scope: under All projects a new card lands in Internal,
+          // so a card can never be created with no project at all.
+          projectId: 'project-internal',
         },
       }),
     );
@@ -420,5 +434,33 @@ describe('TasksPanel, overlays and the agent hand-off', () => {
     await screen.findByText('Record narrative demo');
 
     expect(describeViolations(await axeViolations(container))).toBe('');
+  });
+});
+
+describe('the Studio-wide project scope', () => {
+  it('narrows the board, and All projects brings every card back', async () => {
+    renderPanel();
+    await screen.findByText('Record narrative demo');
+
+    // Every fixture card is in Internal, so a project with no cards empties the board — including
+    // the cards that carry no projectId at all (they resolve to Internal, which is the locked rule).
+    act(() => useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' }));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('0 tasks'));
+    expect(screen.queryByText('Record narrative demo')).toBeNull();
+
+    act(() => useProjectScopeStore.setState({ scopeId: '' }));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('3 tasks'));
+    expect(await screen.findByText('Record narrative demo')).toBeTruthy();
+  });
+
+  it('renders one picker, labelled, with the real projects', async () => {
+    renderPanel();
+    await screen.findByText('Record narrative demo');
+
+    const picker = screen.getByLabelText('Project scope');
+    expect(within(picker).getByRole('option', { name: 'All projects' })).toBeTruthy();
+    expect(within(picker).getByRole('option', { name: 'LoFi AI Studio' })).toBeTruthy();
   });
 });

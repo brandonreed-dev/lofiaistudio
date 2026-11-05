@@ -1,6 +1,8 @@
 import { RefreshCw, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useModel3DStore } from '@/stores/model3dStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { Model3DPanelTab } from '../types';
 import { useModel3DRuntime } from '../hooks/useModel3DRuntime';
 
@@ -23,7 +25,11 @@ interface Model3DHeaderProps {
  * would be a claim the endpoint cannot keep.
  */
 export function Model3DHeader({ tab, onTab, showParams, onToggleParams }: Model3DHeaderProps) {
-  const historyCount = useModel3DStore((s) => s.models.length);
+  const rows = useModel3DStore((s) => s.models);
+  const { isVisible } = useProjectScope();
+  // The tab badge is the **scoped** count: a number that outnumbers the gallery below it is the
+  // one thing a filter must never do.
+  const historyCount = rows.filter((row) => isVisible(row)).length;
   const templateCount = useModel3DStore((s) => s.savedConfigs.length);
   const runtime = useModel3DRuntime();
 
@@ -37,6 +43,7 @@ export function Model3DHeader({ tab, onTab, showParams, onToggleParams }: Model3
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ProjectScopeSelect id="model3d-scope" />
           <span
             className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-xs font-semibold text-[var(--text-1)]"
             title={`Runtime status from /api/runtimes — ${runtime.label}`}

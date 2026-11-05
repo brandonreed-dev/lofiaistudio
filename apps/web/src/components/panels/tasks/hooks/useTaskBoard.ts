@@ -4,6 +4,7 @@ import { createEntity, deleteEntity, updateEntity } from '@/lib/queries/collecti
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useTasksStore } from '@/stores/tasksStore';
+import { useProjectScope } from '../../shared/useProjectScope';
 import { TASK_COLUMNS } from '../taskCatalog';
 import { nextTaskKey, planDrop, tasksByColumn } from '../taskBoardHelpers';
 
@@ -40,8 +41,10 @@ export function useTaskBoard(tasks: Task[]): TaskBoardActions {
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const selectedTaskId = useTasksStore((state) => state.selectedTaskId);
   const selectTask = useTasksStore((state) => state.selectTask);
-  const projectId = useTasksStore((state) => state.projectId);
   const user = useAuthStore((state) => state.user);
+  // The scope's stamp for a newly created card: under All projects that is Internal, so there is no
+  // "no project" state (see `useProjectScope`).
+  const { createProjectId } = useProjectScope();
 
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
@@ -65,12 +68,12 @@ export function useTaskBoard(tasks: Task[]): TaskBoardActions {
         subtasks: [],
         comments: [],
         order,
+        projectId: createProjectId,
       };
-      if (projectId) task.projectId = projectId;
       const created = await createEntity('tasks', task);
       selectTask(created.id);
     },
-    [projectId, selectTask, tasks],
+    [createProjectId, selectTask, tasks],
   );
 
   const moveTask = useCallback(

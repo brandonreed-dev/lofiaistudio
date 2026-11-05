@@ -2,6 +2,7 @@ import type { Skill } from '@lofiaistudio/shared';
 import {
   isSkillExecutionType,
   isStudioOperation,
+  projectAttributionProblem,
   SKILL_EXECUTION_TYPES,
   STUDIO_OPERATION_ORDER,
 } from '@lofiaistudio/shared';
@@ -30,6 +31,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function validateSkill(body: Record<string, unknown>, existing?: Skill): string | undefined {
+  const attribution = projectAttributionProblem(body);
+  if (attribution) return attribution;
+
   const executionType = body.executionType ?? existing?.executionType ?? 'internal';
   if (!isSkillExecutionType(executionType)) {
     return `executionType must be one of: ${SKILL_EXECUTION_TYPES.join(', ')}`;

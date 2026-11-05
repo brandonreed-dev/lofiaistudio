@@ -98,6 +98,9 @@ function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountC
     ...defined('oauthTokenExpiry', usesOAuth ? text(config.oauthTokenExpiry) : undefined),
     syncEnabled: config.syncEnabled !== false,
     syncIntervalMinutes: (config.syncIntervalMinutes as number) || 5,
+    // Set once, when the account is connected under a project scope. An edit passes it back unchanged
+    // and `PUT /accounts/:id` pins it to the stored value, so this can never re-scope an account.
+    ...defined('projectId', text(config.projectId)),
     status: 'disconnected' as const,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -362,6 +365,9 @@ export function createInboxRouter(): Router {
         ...existing,
         ...updates,
         id: req.params.id,
+        // An edit can change credentials, ports and sync settings — never which project the mailbox
+        // belongs to. Pinned after the spread, so a stale client cannot re-scope it either.
+        projectId: existing.projectId,
       } as EmailAccountConfig);
       const reconciled: EmailAccountConfig = reconcileAuthMethod({
         ...merged,

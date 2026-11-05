@@ -1,6 +1,8 @@
 import { RefreshCw, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useAudioStore } from '@/stores/audioStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { AudioPanelTab } from '../types';
 import { useAudioRuntime } from '../hooks/useAudioRuntime';
 
@@ -26,7 +28,11 @@ const GHOST_BUTTON =
  * launch a server process, so "Start runtime" would be a claim it cannot keep.
  */
 export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHeaderProps) {
-  const historyCount = useAudioStore((s) => s.history.length);
+  const rows = useAudioStore((s) => s.history);
+  const { isVisible } = useProjectScope();
+  // The tab badge is the **scoped** count: a number that outnumbers the gallery below it is the
+  // one thing a filter must never do. A history row wraps its result, so the attribution is `data`'s.
+  const historyCount = rows.filter((row) => isVisible(row.data)).length;
   const templateCount = useAudioStore((s) => s.savedConfigs.length);
   const runtime = useAudioRuntime();
 
@@ -40,6 +46,7 @@ export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHea
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ProjectScopeSelect id="audio-scope" />
           <span
             className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-xs font-semibold text-[var(--text-1)]"
             title={`${runtime.providerLabel} — status from /api/runtimes`}

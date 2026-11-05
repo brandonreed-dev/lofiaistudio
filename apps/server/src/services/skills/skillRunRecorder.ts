@@ -65,6 +65,14 @@ export interface SkillRunInput {
   nodeId?: string;
   agentId?: string;
   sessionId?: string;
+  /**
+   * The project the skill was used in, resolved by the caller.
+   *
+   * The recorder cannot work it out: the same skill runs from a panel, an agent and a workflow, and
+   * only the caller knows which project that surface was in. Absent means the run predates project
+   * scoping (or the caller had nothing to resolve), which reads as `Internal`.
+   */
+  projectId?: string;
 }
 
 /**
@@ -106,6 +114,7 @@ export function recordSkillRun(input: SkillRunRecord): SkillRun {
       nodeId: input.nodeId,
       agentId: input.agentId,
       sessionId: input.sessionId,
+      projectId: input.projectId,
     }),
   };
 
@@ -126,6 +135,8 @@ export interface MeasuredSkillRun<T> {
   nodeId?: string;
   agentId?: string;
   sessionId?: string;
+  /** The project the caller resolved (see `SkillRunInput.projectId`). */
+  projectId?: string;
   /**
    * Called once with the recorded row — completed **or** failed. The Activity log uses
    * this so a skill's event carries the same `durationMs`/`status` this row does,

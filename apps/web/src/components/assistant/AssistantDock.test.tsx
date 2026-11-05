@@ -280,8 +280,13 @@ describe('AssistantDock', () => {
     // Hydrated first, then created — the order that stops an empty session shadowing history.
     expect(h.fetchChatSessions).toHaveBeenCalled();
     expect(useChatStore.getState().sessionMeta[created]?.tags).toEqual(['assistant']);
-    // The tag reaches the server too, or a reload cannot label the row in History.
-    expect(h.createChatSession).toHaveBeenCalledWith(created, { name: 'Assistant', tags: ['assistant'] });
+    // The tag reaches the server too, or a reload cannot label the row in History — and so does the
+    // Studio-wide scope (All projects → Internal), so the dock's thread is attributable like any other.
+    expect(h.createChatSession).toHaveBeenCalledWith(created, {
+      name: 'Assistant',
+      tags: ['assistant'],
+      projectId: 'project-internal',
+    });
   });
 
   it('closes from the header button', () => {

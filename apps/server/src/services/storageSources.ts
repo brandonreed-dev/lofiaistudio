@@ -1,5 +1,6 @@
 import { existsSync } from 'fs';
 import { join, resolve } from 'path';
+import { INTERNAL_PROJECT_ID } from '@lofiaistudio/shared';
 import { resolveComfyUIOutputDir } from './comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from './unslothPaths.js';
 import { outputsDir } from './paths.js';
@@ -29,6 +30,14 @@ export interface StorageSourceDefinition {
   /** Absolute path on disk. */
   path: string;
   exists: boolean;
+  /**
+   * The project the source belongs to.
+   *
+   * All three sources are **studio-wide** output directories — written by the built-in runtimes, by
+   * ComfyUI and by Unsloth — so they are attributed to `Internal`, which is what makes the Storage
+   * panel's project picker narrow them honestly instead of claiming a runtime writes per project.
+   */
+  projectId: string;
 }
 
 /** Human-readable labels for the Storage panel's source picker. */
@@ -64,6 +73,7 @@ export function storageSources(): StorageSourceDefinition[] {
     label: SOURCE_LABELS[id] ?? id,
     path,
     exists: existsSync(path),
+    projectId: INTERNAL_PROJECT_ID,
   }));
 }
 
@@ -72,7 +82,13 @@ export function storageSource(id: string): StorageSourceDefinition | undefined {
   const roots = sourceRoots();
   const path = roots[id];
   if (!path) return undefined;
-  return { id, label: SOURCE_LABELS[id] ?? id, path, exists: existsSync(path) };
+  return {
+    id,
+    label: SOURCE_LABELS[id] ?? id,
+    path,
+    exists: existsSync(path),
+    projectId: INTERNAL_PROJECT_ID,
+  };
 }
 
 /**

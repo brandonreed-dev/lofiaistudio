@@ -87,6 +87,15 @@ export const STORAGE_KEYS = {
     /** The gallery layout the Projects panel last showed (grid or list). */
     view: 'localai-projects-view',
   },
+  /**
+   * The **global** project scope — one value read by every panel's scope picker.
+   *
+   * It lives beside the panel keys rather than inside one of them because it is deliberately not a
+   * per-panel filter: choosing a project in Dashboard and then opening Agents must show the same
+   * project. `tasks.projectId` below is the retired per-panel key and is read exactly once, as the
+   * migration source (see `projectScopeStore.ts`).
+   */
+  projectScope: 'localai-project-scope',
   models: {
     /** The Models panel's layout for the Installed tab (list or grid). */
     view: 'localai-models-view',
@@ -104,8 +113,15 @@ export const STORAGE_KEYS = {
     view: 'localai-dashboard-view',
   },
   tasks: {
-    /** The Tasks board's layout (board or list) and the project it was filtered to. */
+    /** The Tasks board's layout (board or list). */
     view: 'localai-tasks-view',
+    /**
+     * @deprecated The board's own project filter, superseded by the global scope.
+     *
+     * Read **once** by `projectScopeStore` as the migration source so an existing board reopens on
+     * the project it was filtered to, then never written again. Removing the key would silently
+     * reset that for anybody who had a project selected.
+     */
     projectId: 'localai-tasks-project',
   },
   jobs: {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { model3dModeFor, useModel3DStore } from './model3dStore';
 import { installMemoryStorage } from './shared/testStorage';
+import { useProjectScopeStore } from './projectScopeStore';
 
 installMemoryStorage();
 
@@ -182,5 +183,17 @@ describe('useModel3DStore', () => {
       store.getState().setSelectedWorkflowId('');
       expect(localStorage.getItem('lofiaistudio.model3d.workflowId')).toBe('');
     });
+  });
+});
+
+describe('project attribution', () => {
+  it('stamps a generated model with the project in scope, keeping an existing stamp', () => {
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+    useModel3DStore.getState().addModels([makeModel('a')]);
+    expect(useModel3DStore.getState().models[0]!.projectId).toBe('project-aiclip');
+
+    useModel3DStore.getState().addModels([{ ...makeModel('b'), projectId: 'project-internal' }]);
+    expect(useModel3DStore.getState().models[0]!.projectId).toBe('project-internal');
+    useProjectScopeStore.setState({ scopeId: '' });
   });
 });

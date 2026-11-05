@@ -12,6 +12,8 @@ import { ModelParamsChip } from '../shared/params/ModelParamsChip';
 import { ModelParamsDrawer } from '../shared/params/ModelParamsDrawer';
 import { TextModelParams } from '../shared/params/TextModelParams';
 import { useInboxHotkeys } from './hooks/useInboxHotkeys';
+import { useScopedAccounts } from './hooks/useScopedAccounts';
+import { ProjectScopeSelect } from '../shared/ProjectScopeSelect';
 import { AccountRail } from './parts/AccountRail';
 import { MessageDetail } from './parts/MessageDetail';
 import { MessageList } from './parts/MessageList';
@@ -60,6 +62,9 @@ export function InboxPanel() {
   const syncing = useInboxStore((state) => Object.values(state.syncStatus).some((s) => s.syncing));
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const dialog = useAppDialog();
+  // The mailboxes the scope allows: the rail, the list, the detail pane and the hotkeys' reachable set
+  // all narrow to these, so no two surfaces can disagree about what this project holds.
+  const { accounts: scopedAccounts, ids: accountIds } = useScopedAccounts();
   // The board's cards, so a task created from a message lands where the board puts one.
   const { data: boardTasks = [] } = useCollection('tasks');
 
@@ -131,9 +136,24 @@ export function InboxPanel() {
 
   const visibleMessages = useMemo(() => {
     const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
-    const scoped = filterBySmartView(loaded, smartView, aiTags);
+    // Narrowed to the mailboxes the scope allows, before any view/search filtering — the same rule the
+    // rail and the list apply, so the detail pane can never show a message the list would not.
+    const inScope = loaded.filter((message) => accountIds.has(message.accountId));
+    const scoped = filterBySmartView(inScope, smartView, aiTags);
     return filterByListTab(filterMessages(scoped, searchQuery), listTab, aiTags);
-  }, [aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
+  }, [accountIds, aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
+
+  /**
+   * A mailbox the scope excludes must not stay selected.
+   *
+   * Its messages are filtered out, so leaving it selected would show an empty list under a rail row that
+   * is no longer listed — the contradiction the Storage panel's source strip avoids the same way.
+   */
+  useEffect(() => {
+    if (selectedAccountId && !scopedAccounts.some((account) => account.id === selectedAccountId)) {
+      setSelectedAccount(null);
+    }
+  }, [scopedAccounts, selectedAccountId, setSelectedAccount]);
 
   const selectedMessage = useMemo(
     () => visibleMessages.find((message) => message.id === selectedMessageId) ?? null,
@@ -264,6 +284,7 @@ export function InboxPanel() {
     <div className="mx-auto flex h-full flex-col px-7 pb-12 pt-6">
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
         <h1 className="text-[22px] font-bold tracking-[-0.015em]">Inbox</h1>
+        <ProjectScopeSelect id="inbox-scope" />
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-[7px] sm:max-w-[520px]">
           <Search size={14} className="shrink-0 text-[var(--text-3)]" />
           <input

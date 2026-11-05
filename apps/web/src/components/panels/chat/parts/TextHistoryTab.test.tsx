@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ChatMessage, ChatSession } from '@lofiaistudio/shared';
 import { createChatSessionRecord } from '@/lib/services/chatService';
@@ -46,6 +46,30 @@ function session(overrides: Partial<ChatSession> = {}): ChatSession {
 function message(content: string): ChatMessage {
   return { id: 'm1', role: 'user', content, timestamp: new Date() };
 }
+
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * These are presentation tests: they render one part with a hand-built store, so the ambient scope is
+ * supplied here instead of behind a QueryClientProvider. `h.scope` is mutable, which is how the
+ * scoping tests flip the scope without re-mounting.
+ */
+const h = vi.hoisted(() => ({
+  scope: { scopeId: '', label: 'All projects', visible: (_record: unknown) => true },
+}));
+
+vi.mock('../../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: h.scope.scopeId,
+    effectiveScopeId: h.scope.scopeId,
+    project: undefined,
+    label: h.scope.label,
+    setScopeId: () => {},
+    isVisible: h.scope.visible,
+    createProjectId: 'project-internal',
+  }),
+}));
 
 describe('TextHistoryTab', () => {
   beforeEach(() => {
@@ -152,6 +176,41 @@ describe('TextHistoryTab', () => {
     fireEvent.change(screen.getByLabelText('Search history'), { target: { value: 'zzz' } });
 
     expect(screen.getByText('No matches.')).toBeTruthy();
+  });
+
+  describe('project scope', () => {
+    beforeEach(() => {
+      h.scope.scopeId = 'project-lofiaistudio';
+      h.scope.label = 'LoFi AI Studio';
+      h.scope.visible = (record) => (record as { projectId?: string } | null)?.projectId === 'project-lofiaistudio';
+    });
+
+    afterEach(() => {
+      h.scope.scopeId = '';
+      h.scope.label = 'All projects';
+      h.scope.visible = () => true;
+    });
+
+    it('lists and counts only the sessions in scope', () => {
+      chat.sessionMeta = {
+        mine: session({ id: 'mine', name: 'Mine', projectId: 'project-lofiaistudio' }),
+        other: session({ id: 'other', name: 'Other', projectId: 'project-aiclip' }),
+      };
+      render(<TextHistoryTab onOpenChat={vi.fn()} />);
+
+      expect(screen.getByText(/1 session in LoFi AI Studio/)).toBeTruthy();
+      expect(screen.getByText('Mine')).toBeTruthy();
+      expect(screen.queryByText('Other')).toBeNull();
+    });
+
+    it('names the scope when it hides every session', () => {
+      chat.sessionMeta = { other: session({ id: 'other', projectId: 'project-aiclip' }) };
+      render(<TextHistoryTab onOpenChat={vi.fn()} />);
+
+      // The install is not empty; the *scope* is. The caption says which, so nobody reads data loss.
+      expect(screen.queryByText('No chat sessions yet. Start a new chat to begin.')).toBeNull();
+      expect(screen.getByText(/No conversations in LoFi AI Studio/)).toBeTruthy();
+    });
   });
 
   it('imports sessions from a JSON file', async () => {

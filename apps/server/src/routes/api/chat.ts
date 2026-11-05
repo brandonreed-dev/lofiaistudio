@@ -72,6 +72,9 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       tags: body.tags ?? [],
       ...defined('branchParentId', body.branchParentId ?? undefined),
       ...defined('branchRootId', body.branchRootId ?? undefined),
+      // Stamped by the client from the Studio-wide scope; read-time resolution treats an absent value
+      // as `Internal`, which is why an older client still produces a correctly scoped session.
+      ...defined('projectId', body.projectId ?? undefined),
       messageCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -105,6 +108,9 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       'pinnedMessageIds',
       'tags',
       'summary',
+      // Re-scoping a conversation is a deliberate edit from the drawer; without this an update that
+      // carried `projectId` would be silently dropped.
+      'projectId',
     ];
 
     const filtered: Record<string, unknown> = { updatedAt: now };

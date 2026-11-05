@@ -44,6 +44,8 @@ describe('isImportableWorkflowJson', () => {
 });
 
 describe('importWorkflowJson', () => {
+  const PROJECT = 'project-lofiaistudio';
+
   it('imports a native workflow, dropping the server-owned fields', async () => {
     const outcome = await importWorkflowJson(
       JSON.stringify({
@@ -55,16 +57,19 @@ describe('importWorkflowJson', () => {
         updatedAt: '2026-01-01T00:00:00.000Z',
       }),
       'from-a-file.json',
+      PROJECT,
     );
 
     expect(outcome).toEqual({ kind: 'orchestration', name: 'From a file' });
     const { createEntity } = await import('@/lib/queries/collections');
     expect(vi.mocked(createEntity).mock.calls[0]?.[0]).toBe('workflows');
     expect(vi.mocked(createEntity).mock.calls[0]?.[1]).not.toHaveProperty('id');
+    // Stamped with the scope it was imported into, so the Workflows panel can filter by it.
+    expect(vi.mocked(createEntity).mock.calls[0]?.[1]).toMatchObject({ projectId: PROJECT });
   });
 
   it('converts a ComfyUI graph and materialises its node classes as skills', async () => {
-    const outcome = await importWorkflowJson(JSON.stringify(COMFY_GRAPH), 'workflow-512.json');
+    const outcome = await importWorkflowJson(JSON.stringify(COMFY_GRAPH), 'workflow-512.json', PROJECT);
 
     expect(outcome).toEqual({ kind: 'converted', name: 'workflow-512', format: 'comfyui' });
 
@@ -72,18 +77,21 @@ describe('importWorkflowJson', () => {
     const collections = vi.mocked(createEntity).mock.calls.map((call) => call[0]);
     expect(collections).toContain('skills');
     expect(collections).toContain('workflows');
+    // The materialised node-class skills belong where the graph does, not to Internal.
+    const materialised = vi.mocked(createEntity).mock.calls.find((call) => call[0] === 'skills');
+    expect(materialised?.[1]).toMatchObject({ projectId: PROJECT });
     // The conversion is the shared one, so the imported graph matches what the panel
     // would produce from the same file.
     expect(convertComfyUI(COMFY_GRAPH, 'workflow-512').nodes.length).toBeGreaterThan(0);
   });
 
   it('reports what it could not do rather than throwing', async () => {
-    await expect(importWorkflowJson('{oops', 'broken.json')).resolves.toEqual({
+    await expect(importWorkflowJson('{oops', 'broken.json', PROJECT)).resolves.toEqual({
       kind: 'failed',
       reason: 'Could not parse broken.json',
     });
 
-    await expect(importWorkflowJson(JSON.stringify({ hello: 'world' }), 'plain.json')).resolves.toMatchObject({
+    await expect(importWorkflowJson(JSON.stringify({ hello: 'world' }), 'plain.json', PROJECT)).resolves.toMatchObject({
       kind: 'failed',
     });
   });

@@ -67,4 +67,9 @@ export interface SkillRun {
   agentId?: string;
   /** Chat session the agent call came from, when it came from one. */
   sessionId?: string;
+  /**
+   * The project the skill was used in, copied at run time (see `WorkflowRun.projectId` for why it
+   * is copied rather than joined).
+   */
+  projectId?: string;
 }

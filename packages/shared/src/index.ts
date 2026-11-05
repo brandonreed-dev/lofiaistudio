@@ -25,6 +25,7 @@ export * from './authPolicy.js';
 export * from './securityPolicy.js';
 export * from './roles.js';
 export * from './workflowFormat.js';
+export * from './projects.js';
 export * from './modelMetadata.js';
 export * from './modelRole.js';
 export * from './projectInfo.js';

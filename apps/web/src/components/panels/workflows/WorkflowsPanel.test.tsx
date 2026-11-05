@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import { apiOk, http, installMsw } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { useWorkflowsStore } from '@/stores/workflowsStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
@@ -72,6 +73,14 @@ installMsw(
   http.get('/api/workflows', () => apiOk(WORKFLOWS)),
   http.get('/api/skills', () => apiOk([])),
   http.get('/api/agents', () => apiOk([])),
+  // The scope picker's options. Both fixtures below name a project that is not a row ("General",
+  // "Inbox"), so they resolve to Internal — which is what the scope test relies on.
+  http.get('/api/projects', () =>
+    apiOk([
+      { id: 'project-internal', name: 'Internal', description: '', status: 'active' },
+      { id: 'project-lofiaistudio', name: 'LoFi AI Studio', description: '', status: 'active' },
+    ]),
+  ),
   http.get('/api/workflow-runs', () => apiOk(RUNS)),
   // The import path writes a workflow; without this handler the request would be an
   // unhandled error and the "imported" assertion below would pass for the wrong reason.
@@ -91,6 +100,7 @@ beforeEach(() => {
   localStorage.clear();
   useWorkflowsStore.setState({ tab: 'editor', selectedWorkflowId: null, categoryFilter: 'All categories' });
   useOrchestrationStore.setState({ drawerKind: null, drawerEntityId: null, toasts: [] });
+  useProjectScopeStore.setState({ scopeId: '' });
 });
 
 describe('WorkflowsPanel — a workflow handed over by the Code panel', () => {
@@ -226,5 +236,23 @@ describe('WorkflowsPanel', () => {
     await waitFor(() => expect(screen.getByText('EDITOR_STUB:Runtime Health Check')).toBeTruthy());
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('the Studio-wide project scope', () => {
+  it('narrows the list and the editor by the project the workflows resolve to', async () => {
+    renderPanel();
+    await waitFor(() => expect(screen.getByText('EDITOR_STUB:Runtime Health Check')).toBeTruthy());
+
+    // Both fixtures name a project that is not a row, so they resolve to Internal — and the Internal
+    // option is the scope that shows them.
+    await waitFor(() => expect(screen.getByRole('option', { name: 'LoFi AI Studio' })).toBeTruthy());
+
+    act(() => useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' }));
+
+    // Nothing in that project: the editor has no workflow to show, and it says so rather than
+    // editing a workflow the scope excludes.
+    await waitFor(() => expect(screen.getByText(/No workflow selected/)).toBeTruthy());
+    expect(screen.queryByText('EDITOR_STUB:Runtime Health Check')).toBeNull();
   });
 });

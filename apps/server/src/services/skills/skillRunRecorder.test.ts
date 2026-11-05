@@ -92,6 +92,22 @@ describe('recordSkillRun', () => {
     expect('durationMs' in (mocks.activity[0] ?? {})).toBe(false);
   });
 
+  it('records the project the caller resolved, and leaves it absent when it did not', () => {
+    // The recorder cannot know the project: the same skill runs from a panel, an agent and a
+    // workflow, and only the caller knows which one. Absent reads as Internal at panel time.
+    recordSkillRun({
+      skillId: 's3',
+      skillName: 'text.summarize',
+      trigger: 'panel',
+      status: 'completed',
+      projectId: 'project-lofiaistudio',
+    });
+    expect(last().projectId).toBe('project-lofiaistudio');
+
+    recordSkillRun({ skillId: 's4', skillName: 'text.rewrite', trigger: 'panel', status: 'completed' });
+    expect('projectId' in last()).toBe(false);
+  });
+
   it('records a failure with its message', () => {
     recordSkillRun({
       skillId: 's3',

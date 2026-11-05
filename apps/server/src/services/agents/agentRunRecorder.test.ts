@@ -32,6 +32,9 @@ vi.mock('../repositories/index.js', () => ({
     },
   },
   agentRepository: { list: () => mocks.agents, update: mocks.updateAgent },
+  // The run's project is resolved from the agent; no stored projects means every fixture resolves
+  // to Internal, which is what these tests assumed before attribution existed.
+  projectRepository: { list: () => [] },
   activityRepository: {
     add: (event: Record<string, unknown>) => {
       mocks.activity.push(event);
@@ -87,6 +90,9 @@ describe('startAgentRun', () => {
       status: 'running',
       modelId: 'gemma4:e4b',
       runtime: 'ollama',
+      // Resolved from the agent at start time (the fixture carries no project → Internal), so the
+      // run is attributable even though the caller named no project.
+      projectId: 'project-internal',
       toolsEnabled: true,
     });
     expect(run.startedAt).toBeTruthy();

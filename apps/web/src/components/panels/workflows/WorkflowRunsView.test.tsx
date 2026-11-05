@@ -13,7 +13,13 @@ import { RunListWithPolling } from './WorkflowRunsView';
  */
 const useWorkflowRuns = vi.hoisted(() => vi.fn());
 const refreshCollections = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@/lib/queries/collections', () => ({ useWorkflowRuns, refreshCollections }));
+vi.mock('@/lib/queries/collections', () => ({
+  useWorkflowRuns,
+  refreshCollections,
+  // The run list now reads the Studio-wide scope, which asks for the projects collection. An empty
+  // list is "no projects yet", so nothing is narrowed and the suite stays about the run rows.
+  useCollection: () => ({ data: [] }),
+}));
 
 function run(overrides: Partial<WorkflowRun> = {}): WorkflowRun {
   return {

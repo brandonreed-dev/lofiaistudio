@@ -3,6 +3,7 @@
 // ============================================
 
 import type { AgentRunStatus } from './agentRuns.js';
+import type { ProjectScope } from '../projects.js';
 
 export type AgentStatus = 'active' | 'idle' | 'busy' | 'disabled';
 
@@ -22,7 +23,18 @@ export interface Agent {
   model: string;
   systemPrompt: string;
   status: AgentStatus;
+  /**
+   * The legacy project label — a **name** on seeded rows (`'Internal'`) and on anything the
+   * quick-create drawer wrote.
+   *
+   * Kept because rows carry it and the group-chat payload sends it; the scope filter reads
+   * `projectId` first and only falls back to this (see `resolveProjectId` in `projects.ts`).
+   */
   project: string;
+  /** The `projects` row this agent belongs to. Written by every create/import from v0.3 on. */
+  projectId?: string;
+  /** `global` = usable from every project. Absent means project-bound (the default). */
+  scope?: ProjectScope;
   avatar: string;
   avatarImageUrl?: string;
   colorA: string;

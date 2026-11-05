@@ -99,10 +99,11 @@ describe('filterTasks', () => {
     expect(filterTasks(cards, { ...base, label: 'Bug' }).map((c) => c.id)).toEqual(['b']);
   });
 
-  it('scopes to a project, and shows every project when none is chosen', () => {
+  it('leaves the project to the Studio-wide scope, not the filter bar', () => {
+    // The board used to filter by a project of its own; that is `projectScopeStore` now (one rule
+    // for every panel), so a card in another project is not narrowed here.
     const base = { query: '', assigneeId: '', priority: 'all' as const, label: 'all' as const };
-    expect(filterTasks(cards, { ...base, projectId: 'p1' }).map((c) => c.id)).toEqual(['a']);
-    expect(filterTasks(cards, { ...base, projectId: '' })).toHaveLength(3);
+    expect(filterTasks(cards, base)).toHaveLength(3);
   });
 });
 

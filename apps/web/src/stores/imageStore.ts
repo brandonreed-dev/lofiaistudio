@@ -16,6 +16,7 @@ import {
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
+import { projectIdForCreate } from './projectScopeStore';
 
 export interface GeneratedImage {
   id: string;
@@ -33,6 +34,15 @@ export interface GeneratedImage {
    * a parameter that has a default.
    */
   usedReference?: boolean;
+  /**
+   * The project this image was produced in — stamped when the run finished, from the Studio-wide scope
+   * (`projectIdForCreate()`), so a gallery can be narrowed by what produced it.
+   *
+   * `undefined` means it predates scoping (or was opened from Storage rather than generated), and
+   * resolves to `Internal` at read time — which is what the panel's picker filters by. Never rewritten
+   * afterwards: an image belongs to the project that made it.
+   */
+  projectId?: string;
 }
 
 export interface SavedImageConfig {
@@ -193,7 +203,13 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   images: [],
   addImages: (newImages) =>
     set((state) => ({
-      images: [...newImages, ...state.images],
+      // Stamped here, at the one place a generated image enters history, so every caller — the panel,
+      // a batch run, a restored queue — attributes it the same way. An entry that already carries a
+      // project (re-imported history) keeps it.
+      images: [
+        ...newImages.map((image) => (image.projectId ? image : { ...image, projectId: projectIdForCreate() })),
+        ...state.images,
+      ],
     })),
   addExternalImage: (url, name) =>
     set((state) => {

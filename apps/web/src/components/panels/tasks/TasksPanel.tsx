@@ -17,6 +17,7 @@ import { TaskDetailDrawer } from './parts/TaskDetailDrawer';
 import { TaskFilterBar } from './parts/TaskFilterBar';
 import { TaskIntegrationsDialog } from './parts/TaskIntegrationsDialog';
 import { TaskListView } from './parts/TaskListView';
+import { useProjectScope } from '../shared/useProjectScope';
 
 /**
  * The Tasks panel: a Kanban board over the real `tasks` collection.
@@ -44,7 +45,6 @@ export function TasksPanel() {
 
   const view = useTasksStore((state) => state.view);
   const setView = useTasksStore((state) => state.setView);
-  const projectId = useTasksStore((state) => state.projectId);
   const query = useTasksStore((state) => state.query);
   const assigneeId = useTasksStore((state) => state.assigneeId);
   const priority = useTasksStore((state) => state.priority);
@@ -59,16 +59,13 @@ export function TasksPanel() {
 
   const actions = useTaskBoard(tasks);
   const assignees = useMemo(() => assigneeOptions(agents, users), [agents, users]);
+  const { isVisible } = useProjectScope();
 
-  const filters = useMemo(
-    () => ({ query, assigneeId, priority, label, projectId }),
-    [assigneeId, label, priority, projectId, query],
-  );
-  const scoped = useMemo(
-    () => (projectId ? tasks.filter((task) => task.projectId === projectId) : tasks),
-    [projectId, tasks],
-  );
-  const visible = useMemo(() => filterTasks(tasks, filters), [filters, tasks]);
+  const filters = useMemo(() => ({ query, assigneeId, priority, label }), [assigneeId, label, priority, query]);
+  // Scope first, then the filter bar: the scope is the board's project (the global one every panel
+  // follows), and the counts beside the filters state what is left of it.
+  const scoped = useMemo(() => tasks.filter((task) => isVisible(task)), [isVisible, tasks]);
+  const visible = useMemo(() => filterTasks(scoped, filters), [filters, scoped]);
   const columns = useMemo(() => tasksByColumn(visible), [visible]);
 
   const selected = useMemo(() => tasks.find((task) => task.id === selectedTaskId) ?? null, [selectedTaskId, tasks]);
@@ -135,7 +132,6 @@ export function TasksPanel() {
 
       <div>
         <TaskBoardHeader
-          projects={projects}
           connectedIntegrations={connectedIntegrations}
           onNewTask={onNewTask}
           onOpenIntegrations={() => setIntegrationsOpen(true)}

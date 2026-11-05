@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useVideoStore, videoModeFor } from './videoStore';
 import { installMemoryStorage } from './shared/testStorage';
+import { useProjectScopeStore } from './projectScopeStore';
 
 installMemoryStorage();
 
@@ -75,5 +76,27 @@ describe('useVideoStore (video parity)', () => {
       expect(state.params).toMatchObject({ steps: 30, workflowId: 'studio:video_wan' });
       expect(state.selectedWorkflowId).toBe('studio:video_wan');
     });
+  });
+});
+
+describe('project attribution', () => {
+  it('stamps a generated clip with the project in scope', () => {
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+
+    useVideoStore.getState().addVideo({
+      id: 'v1',
+      url: 'blob:v1',
+      prompt: 'a slow pan',
+      params: {},
+      modelId: 'wan',
+      timestamp: new Date(),
+      duration: 4,
+      frames: 96,
+    });
+
+    // The gallery filters by this, so it has to be on the stored row (and in the persisted history).
+    expect(useVideoStore.getState().videos[0]!.projectId).toBe('project-aiclip');
+    expect(useVideoStore.getState().history[0]!.projectId).toBe('project-aiclip');
+    useProjectScopeStore.setState({ scopeId: '' });
   });
 });

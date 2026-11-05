@@ -209,9 +209,12 @@ cost, so it could only be invented (`docs/dashboard.md` made the same call).
 - **Sort** offers only real fields (name, recently active, status, model). The
   mock's "most tasks" and "success rate" sorts are absent: a run count is a
   per-window measurement, not a stored field to sort a roster by.
-- **Search** covers name, role, model, system prompt and tags; **starred** and
-  **project** filter as the mock's did, and the project list is built from the
-  projects the roster actually names.
+- **Search** covers name, role, model, system prompt and tags; **starred** filters as the mock's did.
+- **The project is not a roster filter any more.** It is the Studio-wide scope
+  (`projectScopeStore`, rendered by the shared `ProjectScopeSelect`), so choosing a project here
+  narrows the roster, its status tabs, the working-now list, the chart and the KPIs — and switches the
+  same project for every other panel. An agent with no project attribution resolves to **Internal**
+  (strict isolation), which is where JAYNE and anything the quick-create drawer made appear.
 - **Cards** show the model, project, voice models and one chip per attached skill
   category — the tool set the runner will actually expose. The mock's 🧠 *memory*
   chip is gone: an agent has no memory field, so the chip would have been a claim.

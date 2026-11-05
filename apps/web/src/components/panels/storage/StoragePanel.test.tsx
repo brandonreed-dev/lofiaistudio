@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -14,6 +14,7 @@ import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useOrchestrationStore, useStorageStore } from '@/stores';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { StoragePanel } from './StoragePanel';
 
@@ -29,8 +30,21 @@ installMemoryStorage();
  */
 
 const sources: StorageSource[] = [
-  { id: 'lofiaistudio', label: 'LoFi AI Studio Outputs', path: '/home/.lofiaistudio/outputs', exists: true },
-  { id: 'comfyui', label: 'ComfyUI Outputs', path: '/comfy/output', exists: false },
+  {
+    id: 'lofiaistudio',
+    label: 'LoFi AI Studio Outputs',
+    path: '/home/.lofiaistudio/outputs',
+    exists: true,
+    // Every Studio output directory is studio-wide, so it belongs to Internal.
+    projectId: 'project-internal',
+  },
+  {
+    id: 'comfyui',
+    label: 'ComfyUI Outputs',
+    path: '/comfy/output',
+    exists: false,
+    projectId: 'project-internal',
+  },
 ];
 
 const stats: StorageSourceStats[] = [
@@ -146,6 +160,13 @@ const vectorFileStates: VectorFileState[] = [
 function handlers() {
   return [
     http.get('/api/storage/sources', () => apiOk(sources)),
+    // The scope picker's options: Internal owns the Studio output directories.
+    http.get('/api/projects', () =>
+      apiOk([
+        { id: 'project-internal', name: 'Internal', description: '', status: 'active' },
+        { id: 'project-lofiaistudio', name: 'LoFi AI Studio', description: '', status: 'active' },
+      ]),
+    ),
     http.get('/api/storage/stats', () => apiOk(stats)),
     http.get('/api/storage/list/:sourceId', ({ params, request }) => {
       const path = new URL(request.url).searchParams.get('path') ?? '';
@@ -245,6 +266,7 @@ beforeEach(() => {
     selectedPaths: [],
   });
   useOrchestrationStore.setState({ toasts: [] });
+  useProjectScopeStore.setState({ scopeId: '' });
 });
 
 /** Wait until the listing has landed. */
@@ -462,5 +484,25 @@ describe('StoragePanel', () => {
     await ready();
 
     expect(describeViolations(await axeViolations(container))).toBe('');
+  });
+});
+
+describe('the project scope', () => {
+  it('narrows the source strip to Internal, where the Studio output directories live', async () => {
+    renderPanel();
+    await ready();
+
+    // The picker's options are the real projects; the sources are Internal's.
+    expect(await screen.findByRole('option', { name: 'LoFi AI Studio' })).toBeTruthy();
+    expect(screen.getAllByText('LoFi AI Studio Outputs').length).toBeGreaterThan(0);
+
+    act(() => useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' }));
+
+    // No storage is attributed to that project, and the panel says so rather than showing the
+    // studio-wide directories as if a runtime wrote them per project.
+    expect(await screen.findByText(/No storage is attributed to this project/)).toBeTruthy();
+    expect(screen.queryByText('LoFi AI Studio Outputs')).toBeNull();
+    // The vector indices are studio-wide too, so the tab is not offered under another project.
+    expect(screen.queryByText('Vector indices')).toBeNull();
   });
 });

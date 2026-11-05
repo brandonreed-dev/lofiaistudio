@@ -717,6 +717,38 @@ describe('account lifecycle', () => {
     expect(emailMocks.oauth.releaseSession).not.toHaveBeenCalled();
   });
 
+  it('stamps a new mailbox with the project it was connected in', async () => {
+    const res = await apiRequest(app)
+      .post('/api/inbox/accounts')
+      .send({ email: 'me@test', projectId: 'project-aiclip' })
+      .expect(201);
+
+    // The panel filters by this, so it has to reach the stored row — the response is the same object
+    // that was saved.
+    expect(res.body.data).toMatchObject({ email: 'me@test', projectId: 'project-aiclip' });
+    expect(emailMocks.sync.saveEmailAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 'project-aiclip' }),
+    );
+  });
+
+  it('cannot re-scope a mailbox on edit, even when the payload names another project', async () => {
+    emailMocks.sync.getEmailAccount.mockReturnValue({
+      id: 'acc-1',
+      label: 'Work',
+      provider: 'gmail',
+      projectId: 'project-aiclip',
+    });
+
+    // Editing from a window scoped to another project must not move the mailbox: `PUT` merges, so the
+    // stored value is pinned after the spread rather than trusted from the body.
+    const res = await apiRequest(app)
+      .put('/api/inbox/accounts/acc-1')
+      .send({ label: 'Renamed', projectId: 'project-lofiaistudio' })
+      .expect(200);
+
+    expect(res.body.data).toMatchObject({ label: 'Renamed', projectId: 'project-aiclip' });
+  });
+
   it('attaches a calendar sign-in on update and releases that session too', async () => {
     // The calendar consent can be granted after the mailbox is already connected, so the
     // update path has to apply *and* spend that session exactly as the create path does.

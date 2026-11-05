@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Skill } from '@lofiaistudio/shared';
 import { createEntity, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 import {
   draftProblem,
   draftToPayload,
@@ -64,6 +65,10 @@ export function useSkillEditorDraft(skill: Skill | undefined): SkillEditorDraftS
     try {
       const payload = draftToPayload(draft);
       const body = skillRequestBody(payload);
+      // A new skill belongs to the project the Studio is scoped to (All projects → Internal). An
+      // update deliberately leaves `projectId` out: `PUT` merges, so the stored attribution survives
+      // an edit that did not mean to re-scope the skill.
+      if (!skill) body.projectId = projectIdForCreate();
       const saved = skill ? await updateEntity('skills', skill.id, body) : await createEntity('skills', body);
       // Re-seed from what was stored, so trimming cannot leave the form looking dirty.
       setDraft(skillToDraft(saved));

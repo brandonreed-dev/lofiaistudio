@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { InboxPanel } from './InboxPanel';
 import { axeViolations, describeViolations } from '@/test/axe';
 import type {
@@ -584,5 +585,41 @@ describe('create task from a message', () => {
     );
     // The panel says where the card went, rather than claiming a job was scheduled.
     await waitFor(() => expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('Task created in Tasks')));
+  });
+});
+
+describe('the project scope', () => {
+  afterEach(() => useProjectScopeStore.setState({ scopeId: '' }));
+
+  /** The mailbox in the fixture belongs to `project-aiclip`; the others do not. */
+  function ownTheMailbox() {
+    h.store.emailAccounts = [outlookAccount({ projectId: 'project-aiclip' })];
+  }
+
+  it('keeps the mailbox, its messages and its row when the scope matches', () => {
+    ownTheMailbox();
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+
+    render(<InboxPanel />);
+
+    expect(within(sidebar()).getByText('Work Mail')).toBeTruthy();
+    expect(screen.getByText('Quarterly report')).toBeTruthy();
+  });
+
+  it('hides another project’s mailbox and says the scope is why, not that nothing exists', () => {
+    ownTheMailbox();
+    useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' });
+
+    render(<InboxPanel />);
+
+    // The rail: the mailbox is gone, and the caption names the reason rather than "connect one".
+    expect(within(sidebar()).queryByText('Work Mail')).toBeNull();
+    expect(within(sidebar()).getByText(/No mailboxes in/)).toBeTruthy();
+    expect(within(sidebar()).queryByText('No email accounts connected.')).toBeNull();
+
+    // The list: a message inherits its mailbox's project, so it goes with it — and the list says so
+    // instead of "You're all caught up", which would claim the inbox had been read.
+    expect(screen.queryByText('Quarterly report')).toBeNull();
+    expect(screen.getByText(/No messages in/)).toBeTruthy();
   });
 });

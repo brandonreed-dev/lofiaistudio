@@ -11,6 +11,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { queryClient } from '@/lib/queryClient';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 
 /**
  * The Socials panel's server state.
@@ -87,7 +88,9 @@ export async function testSocialAccount(input: Record<string, unknown>): Promise
 export async function connectSocialAccount(input: Record<string, unknown>): Promise<SocialAccount> {
   const account = await api<SocialAccount>('/api/social/accounts', {
     method: 'POST',
-    body: JSON.stringify(input),
+    // Stamped here, at the one creator, so every caller gets the same rule: the account belongs to the
+    // project that was in scope when it was connected. `updateSocialAccount` never sends it.
+    body: JSON.stringify({ projectId: projectIdForCreate(), ...input }),
   });
   await refreshAccounts();
   return account;

@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { CalendarEvent } from '@lofiaistudio/shared';
-import { CALENDAR_DAY_END_MINUTES, crudCreateSchema, crudUpdateSchema } from '@lofiaistudio/shared';
+import {
+  CALENDAR_DAY_END_MINUTES,
+  crudCreateSchema,
+  crudUpdateSchema,
+  projectAttributionProblem,
+} from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { calendarEventRepository } from '../../services/repositories/index.js';
 import { calendarSyncService } from '../../services/calendar/calendarSyncService.js';
@@ -35,6 +40,9 @@ function isMinute(value: unknown): value is number {
  * produce rather than the patch alone.
  */
 export function validateEvent(body: Record<string, unknown>, existing?: CalendarEvent): string | undefined {
+  const attribution = projectAttributionProblem(body);
+  if (attribution) return attribution;
+
   const date = body.date ?? existing?.date;
   if (date !== undefined && (typeof date !== 'string' || !DATE_PATTERN.test(date))) {
     return 'date must be a YYYY-MM-DD string';

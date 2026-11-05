@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Plus, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/ui/feedback';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 
 /**
  * The panel's top bar.
@@ -25,6 +26,7 @@ export function SkillsHeader({
       subtitle="Reusable, versioned abilities. Use them in workflows or grant them to agents."
       actions={
         <>
+          <ProjectScopeSelect id="skills-scope" />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}

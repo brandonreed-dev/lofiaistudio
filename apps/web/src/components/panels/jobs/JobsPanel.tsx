@@ -6,6 +6,7 @@ import { useAgentRuns } from '@/lib/queries/agentRuns';
 import { useCollection, useWorkflowRuns } from '@/lib/queries/collections';
 import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useProjectScope } from '../shared/useProjectScope';
 import { useJobActions } from './hooks/useJobActions';
 import { useJobClock } from './hooks/useJobClock';
 import { useJobHotkeys } from './hooks/useJobHotkeys';
@@ -66,13 +67,26 @@ export function JobsPanel() {
   const actions = useJobActions();
   const now = useJobClock();
 
-  const { data: schedules = [], isLoading, isError } = useCollection('taskSchedules');
+  const { data: allSchedules = [], isLoading, isError } = useCollection('taskSchedules');
   const { data: workflows = [] } = useCollection('workflows');
   const { data: agents = [] } = useCollection('agents');
-  const { data: workflowRuns = [] } = useWorkflowRuns();
+  const { data: allWorkflowRuns = [] } = useWorkflowRuns();
   // Only schedule-triggered agent runs are job runs: `agentRuns` also holds chat, channel and
   // room work that no job produced.
-  const { data: agentRuns = [] } = useAgentRuns({ trigger: 'schedule', limit: 500 });
+  const { data: allAgentRuns = [] } = useAgentRuns({ trigger: 'schedule', limit: 500 });
+  const { isVisible } = useProjectScope();
+
+  /**
+   * The scope, applied once, before anything derives from it.
+   *
+   * A job carries its own project (stamped when it is created), and the two run sources are filtered
+   * by theirs — so the cards, the upcoming timeline, the heatmap, the reliability table and the
+   * history all describe the same project. A job whose workflow was later re-scoped keeps its own
+   * attribution: the job is the record.
+   */
+  const schedules = useMemo(() => allSchedules.filter((schedule) => isVisible(schedule)), [allSchedules, isVisible]);
+  const workflowRuns = useMemo(() => allWorkflowRuns.filter((run) => isVisible(run)), [allWorkflowRuns, isVisible]);
+  const agentRuns = useMemo(() => allAgentRuns.filter((run) => isVisible(run)), [allAgentRuns, isVisible]);
 
   const tab = useJobsStore((state) => state.tab);
   const setTab = useJobsStore((state) => state.setTab);

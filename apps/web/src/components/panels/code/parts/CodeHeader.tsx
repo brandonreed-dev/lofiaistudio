@@ -1,5 +1,8 @@
 import { FileSearch, ListTree, Sparkles } from 'lucide-react';
+import { Select } from '@/components/ui/input';
 import { useCodeStore } from '@/stores/codeStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import { useProblemCount } from '../hooks/useCodeDiagnostics';
 
 interface CodeHeaderProps {
@@ -7,15 +10,25 @@ interface CodeHeaderProps {
 }
 
 /**
- * The panel's top bar: the title, the workspace path, and the three toggles the design
- * puts there.
+ * The panel's top bar: the title, the workspace it is browsing, and the three toggles the design puts
+ * there.
  *
- * The path is the real workspace root (`GET /api/code/root`, carried on the tree
- * response), and the Problems button carries a live count — the mock's `· 1` is the
- * same idea, computed from the buffer instead of written into the markup.
+ * **Two controls, and they do different jobs.** The project scope is the Studio-wide filter every
+ * panel shares; the workspace select lists the roots that scope allows (`storage:<id>` for the Studio
+ * output directories, `repo:<projectId>` for this checkout). Choosing a project narrows the workspace
+ * list, and choosing a workspace switches the tree — the path beside the title is the real root the
+ * server returned, so the two can never disagree.
+ *
+ * The Problems button carries a live count — the mock's `· 1` is the same idea, computed from the
+ * buffer instead of written into the markup.
  */
 export function CodeHeader({ onQuickOpen }: CodeHeaderProps) {
   const root = useCodeStore((s) => s.root);
+  const workspaces = useCodeStore((s) => s.workspaces);
+  const workspaceId = useCodeStore((s) => s.workspaceId);
+  const setWorkspace = useCodeStore((s) => s.setWorkspace);
+  const { isVisible } = useProjectScope();
+  const scopedWorkspaces = workspaces.filter((workspace) => isVisible(workspace));
   const rightPanel = useCodeStore((s) => s.rightPanel);
   const setRightPanel = useCodeStore((s) => s.setRightPanel);
   const problemsOpen = useCodeStore((s) => s.problemsOpen);
@@ -41,6 +54,28 @@ export function CodeHeader({ onQuickOpen }: CodeHeaderProps) {
         </span>
       )}
       <span className="flex-1" />
+      <ProjectScopeSelect id="code-scope" />
+      {scopedWorkspaces.length > 0 && (
+        <>
+          <label className="sr-only" htmlFor="code-workspace">
+            Workspace
+          </label>
+          <Select
+            id="code-workspace"
+            className="h-8 w-auto cursor-pointer py-0 text-[12.5px]"
+            value={scopedWorkspaces.some((workspace) => workspace.id === workspaceId) ? workspaceId : ''}
+            onChange={(event) => setWorkspace(event.target.value)}
+            title="Which root the explorer browses"
+          >
+            {scopedWorkspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.label}
+                {workspace.kind === 'repo' ? ' (repository)' : ''}
+              </option>
+            ))}
+          </Select>
+        </>
+      )}
       <button type="button" className={toggleClass(false)} onClick={onQuickOpen} title="Go to file — Ctrl+P">
         <FileSearch size={14} />
         Quick open

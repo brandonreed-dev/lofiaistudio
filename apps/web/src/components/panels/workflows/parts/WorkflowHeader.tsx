@@ -2,6 +2,8 @@ import { Download, Plus, Upload } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useCollection, useWorkflowRuns } from '@/lib/queries/collections';
 import { useWorkflowsStore } from '@/stores/workflowsStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { WorkflowTab } from '../types';
 
 interface WorkflowHeaderProps {
@@ -34,10 +36,16 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
   const setTab = useWorkflowsStore((s) => s.setTab);
   const { data: workflows = [] } = useCollection('workflows');
   const { data: runs = [] } = useWorkflowRuns();
+  const { isVisible } = useProjectScope();
+
+  // The counts are the scope's: a tab that said "12" while twelve workflows were filtered out would
+  // contradict the list beside it (the Jobs panel's old bug, applied to this panel).
+  const scopedWorkflows = workflows.filter((workflow) => isVisible(workflow));
+  const scopedRuns = runs.filter((run) => isVisible(run));
 
   const counts: Partial<Record<WorkflowTab, number>> = {
-    all: workflows.length,
-    runs: runs.length,
+    all: scopedWorkflows.length,
+    runs: scopedRuns.length,
   };
 
   return (
@@ -50,6 +58,7 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <ProjectScopeSelect id="workflows-scope" />
           {canExport && tab === 'editor' && (
             <button
               type="button"

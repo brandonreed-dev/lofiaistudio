@@ -83,6 +83,30 @@ async function exportedText(): Promise<string> {
   return blob.text();
 }
 
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * These are presentation tests: they render one part with a hand-built store, so the ambient scope is
+ * supplied here instead of behind a QueryClientProvider. `h.scope` is mutable, which is how the
+ * scoping tests flip the scope without re-mounting.
+ */
+const h = vi.hoisted(() => ({
+  scope: { scopeId: '', label: 'All projects', visible: (_record: unknown) => true },
+}));
+
+vi.mock('../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: h.scope.scopeId,
+    effectiveScopeId: h.scope.scopeId,
+    project: undefined,
+    label: h.scope.label,
+    setScopeId: () => {},
+    isVisible: h.scope.visible,
+    createProjectId: 'project-internal',
+  }),
+}));
+
 describe('ChatPanel', () => {
   let createObjectURL: ReturnType<typeof vi.fn>;
 
@@ -145,6 +169,8 @@ describe('ChatPanel', () => {
 
   it('shows the session, template and channel counts on the tabs', () => {
     chat.sessions = { s1: [], s2: [] };
+    // The History badge counts session *metadata*, scoped — not the hydrated message map.
+    chat.sessionMeta = { s1: { id: 's1' }, s2: { id: 's2' } };
     chat.templates = [{}, {}];
     channels.channels = [{}];
     render(<ChatPanel />);

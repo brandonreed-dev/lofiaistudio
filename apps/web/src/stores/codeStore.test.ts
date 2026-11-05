@@ -24,6 +24,22 @@ const TREE: CodeTreeEntry[] = [
 ];
 
 installMsw(
+  // The panel asks for its roots first: that list is what tells it which one it is showing.
+  http.get('/api/code/workspaces', () =>
+    apiOk({
+      workspaces: [
+        {
+          id: 'storage:lofiaistudio',
+          label: 'LoFi AI Studio Outputs',
+          kind: 'storage',
+          projectId: 'project-internal',
+          root: '/tmp/workspace',
+          servesMedia: true,
+        },
+      ],
+      defaultWorkspaceId: 'storage:lofiaistudio',
+    }),
+  ),
   http.get('/api/code/tree', () => apiOk({ root: '/tmp/workspace', entries: TREE, truncated: false })),
   http.get('/api/code/files', ({ request }) => {
     requests.push(new URL(request.url).search);
@@ -117,7 +133,8 @@ describe('useCodeStore (code)', () => {
     expect(tree[0]?.children?.map((entry) => entry.name)).toEqual(['fresh.ts']);
     // The sibling that was not re-read is the same object.
     expect(tree[1]).toBe(untouched);
-    expect(requests[0]).toBe('?path=images');
+    // The refresh is scoped to the workspace being browsed, so it re-reads the right root.
+    expect(requests[0]).toBe('?path=images&workspace=storage%3Alofiaistudio');
   });
 
   it('deleteFile removes the buffer and refreshes its folder', async () => {
@@ -129,7 +146,8 @@ describe('useCodeStore (code)', () => {
 
     expect(useCodeStore.getState().buffers).toHaveLength(0);
     expect(useCodeStore.getState().activeBufferId).toBeNull();
-    expect(requests).toContain('?path=');
+    // The root's own folder is re-read (an empty path), and the request stays inside the workspace.
+    expect(requests.some((request) => request.startsWith('?path=&workspace='))).toBe(true);
   });
 
   it('keeps the expanded folders in the store, without duplicates', () => {

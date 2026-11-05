@@ -4,6 +4,25 @@ How a message becomes a reply, where its state lives, and which file owns which 
 this domain — the **Chat panel** and the **assistant dock** (`docs/context/assistant.md`) — and they share
 every piece below, which is why neither has its own copy.
 
+## The project scope
+
+A conversation is stamped with the project it was **created** in (`projectId`, from the Studio-wide scope
+at creation). The Chat panel then reads that through the scope picker in its header:
+
+| Surface | Scoped |
+| --- | --- |
+| The session rail (Pinned / Today / Earlier) | yes — and its "View all N" count |
+| The History tab's list, its caption and its in-place search | yes |
+| The History badge on the tab strip | yes |
+| The session auto-selected after a reload | yes (`hydrateFromServer` skips to the first in-scope session) |
+
+The empty states are three different sentences on purpose: *"No conversations yet."* (nothing exists),
+*"No matches."* (the search found nothing) and *"No conversations in {project}."* (the scope hid them) —
+each answered by a different action, and only the middle one by typing.
+
+One known gap (`P-4` in `docs/refactor/15-projects-sprint.md`): an already-open session stays open when
+the scope changes, because closing a conversation mid-sentence is the worse outcome.
+
 ## One conversation, one record
 
 A conversation is a `ChatSession` with `ChatMessage`s, stored server-side in the `chatSessions` /

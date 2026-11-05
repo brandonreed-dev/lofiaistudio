@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ImageHistoryTab } from './ImageHistoryTab';
 import { useImageStore } from '@/stores/imageStore';
@@ -61,6 +61,27 @@ beforeEach(() => {
   useImageStore.setState({ images: [], showStarsOnly: false, searchQuery: '', sortBy: 'newest' });
 });
 
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * This suite renders the tab with the real stores, so the ambient scope is supplied here instead of
+ * behind a QueryClientProvider. `scope.visible` is mutable, which is how the scoping test flips it.
+ */
+const scope = vi.hoisted(() => ({ visible: (_record: unknown) => true, label: 'All projects', scopeId: '' }));
+
+vi.mock('../../../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: scope.scopeId,
+    effectiveScopeId: scope.scopeId,
+    project: undefined,
+    label: scope.label,
+    setScopeId: () => {},
+    isVisible: scope.visible,
+    createProjectId: 'project-internal',
+  }),
+}));
+
 describe('ImageHistoryTab', () => {
   it('renders one card per image, captioned with its prompt', () => {
     setup();
@@ -96,5 +117,38 @@ describe('ImageHistoryTab', () => {
     // The lightbox may be open on an image that no longer exists.
     expect(setSelectedImage).toHaveBeenCalledWith(null);
     expect(pushToast).toHaveBeenCalledWith('Image history cleared');
+  });
+
+  describe('the project scope', () => {
+    afterEach(() => {
+      scope.visible = () => true;
+      scope.label = 'All projects';
+      scope.scopeId = '';
+    });
+
+    it('draws only the images the scope allows, and names the scope when it hides them all', () => {
+      scope.scopeId = 'project-aiclip';
+      scope.label = 'AI Clips';
+      scope.visible = (record) => (record as { projectId?: string } | null)?.projectId === 'project-aiclip';
+      useImageStore.setState({ images: [image('mine', { projectId: 'project-aiclip' }), image('other')] });
+
+      render(<ImageHistoryTab actions={actions()} />);
+
+      expect(screen.getByText(/prompt mine/)).toBeTruthy();
+      expect(screen.queryByText(/prompt other/)).toBeNull();
+    });
+
+    it('says the scope hid the gallery rather than that nothing was generated', () => {
+      scope.scopeId = 'project-aiclip';
+      scope.label = 'AI Clips';
+      scope.visible = () => false;
+      useImageStore.setState({ images: [image('other')] });
+
+      render(<ImageHistoryTab actions={actions()} />);
+
+      // "No images yet" would claim nothing has been generated, which is false.
+      expect(screen.queryByText(/No images yet/)).toBeNull();
+      expect(screen.getByText(/No images in AI Clips/)).toBeTruthy();
+    });
   });
 });

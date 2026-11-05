@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { AgentRun, AgentRunStatus, AgentRunTrigger, GenerationTokenUsage } from '@lofiaistudio/shared';
-import { activityRepository, agentRepository, agentRunRepository } from '../repositories/index.js';
+import { resolveProjectId } from '@lofiaistudio/shared';
+import { activityRepository, agentRepository, agentRunRepository, projectRepository } from '../repositories/index.js';
 import { agentRunActivityEvent } from '../activity/agentRunActivity.js';
 import { createLogger } from '../logger.js';
 
@@ -42,6 +43,13 @@ export interface AgentRunInput {
   workflowId?: string;
   workflowRunId?: string;
   nodeId?: string;
+  /**
+   * The project the run belongs to.
+   *
+   * Optional: when the caller does not name one, `startAgentRun` resolves it from the agent — which
+   * is the only place that knows the agent's attribution at the moment the run starts.
+   */
+  projectId?: string;
 }
 
 /**
@@ -89,6 +97,10 @@ function errorMessage(error: unknown): string {
 /** Start a run: one `running` row, plus the signal that can cancel it. */
 export function startAgentRun(input: AgentRunInput): StartedAgentRun {
   const controller = new AbortController();
+  // Resolved here rather than at each caller: the agent's attribution at the moment the run starts is
+  // what the run belongs to, and an agent later moved to another project must not re-scope its history.
+  const agent = agentRepository.list().find((row) => row.id === input.agentId);
+  const projectId = input.projectId ?? resolveProjectId(agent ?? {}, projectRepository.list());
   const run: AgentRun = {
     id: uuidv4(),
     agentId: input.agentId,
@@ -97,6 +109,7 @@ export function startAgentRun(input: AgentRunInput): StartedAgentRun {
     status: 'running',
     modelId: input.modelId,
     startedAt: new Date().toISOString(),
+    projectId,
     ...optional({
       runtime: input.runtime,
       toolsEnabled: input.toolsEnabled,

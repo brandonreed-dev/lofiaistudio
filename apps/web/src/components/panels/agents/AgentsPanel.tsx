@@ -4,6 +4,7 @@ import { useCollection } from '@/lib/queries/collections';
 import { useAgentListPrefs } from '@/stores/listPrefsStore';
 import { useAgentsStore } from '@/stores/agentsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useProjectScope } from '../shared/useProjectScope';
 import { agentKpis, EMPTY_ASSOCIATIONS, filterAgents, sortAgents, statsForAgents, workingAgents } from './agentHelpers';
 import { useAgentActions } from './hooks/useAgentActions';
 import { useAgentAssociations } from './hooks/useAgentAssociations';
@@ -51,24 +52,34 @@ export function AgentsPanel() {
   const status = useAgentsStore((state) => state.status);
   const search = useAgentsStore((state) => state.search);
   const sort = useAgentsStore((state) => state.sort);
-  const project = useAgentsStore((state) => state.project);
   const starredOnly = useAgentsStore((state) => state.starredOnly);
   const view = useAgentsStore((state) => state.view);
   const clearFilters = useAgentsStore((state) => state.clearFilters);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const { isVisible } = useProjectScope();
+
+  /**
+   * The roster under the Studio-wide project scope.
+   *
+   * Applied **first**, and read by everything the panel draws — the grid, the status tabs, the
+   * working-now list, the chart and the KPIs — because a scope that narrowed the cards but not the
+   * figures would make the two disagree. An agent with no project attribution resolves to Internal
+   * (strict isolation), which is why JAYNE and anything created by the quick-create drawer are
+   * visible there.
+   */
+  const scopedAgents = useMemo(() => agents.filter((agent) => isVisible(agent)), [agents, isVisible]);
 
   const visible = useMemo(
-    () =>
-      sortAgents(filterAgents(agents, { status, search, sort, project, starredOnly }, { isStarred, getTags }), sort),
-    [agents, getTags, isStarred, project, search, sort, starredOnly, status],
+    () => sortAgents(filterAgents(scopedAgents, { status, search, sort, starredOnly }, { isStarred, getTags }), sort),
+    [getTags, isStarred, scopedAgents, search, sort, starredOnly, status],
   );
 
   const stats = useMemo(() => statsForAgents(currentRuns, dayKeys), [currentRuns, dayKeys]);
-  const working = useMemo(() => workingAgents(allRuns, agents), [allRuns, agents]);
+  const working = useMemo(() => workingAgents(allRuns, scopedAgents), [allRuns, scopedAgents]);
   const kpis = useMemo(
-    () => agentKpis({ agents, runs: currentRuns, previousRuns, schedules, working: working.length }),
-    [agents, currentRuns, previousRuns, schedules, working.length],
+    () => agentKpis({ agents: scopedAgents, runs: currentRuns, previousRuns, schedules, working: working.length }),
+    [currentRuns, previousRuns, schedules, scopedAgents, working.length],
   );
 
   useAgentHotkeys({
@@ -95,7 +106,9 @@ export function AgentsPanel() {
     [actions, associations, isStarred, openDrawer, stats, toggleStar, visible],
   );
 
-  const filtered = status !== 'all' || Boolean(search) || Boolean(project) || starredOnly;
+  // "Filtered" describes the filter bar's own axes; the project scope is a separate control now, so
+  // it is deliberately not part of this flag.
+  const filtered = status !== 'all' || Boolean(search) || starredOnly;
 
   return (
     <div className="relative mx-auto px-7 pb-12 pt-6">
@@ -115,10 +128,10 @@ export function AgentsPanel() {
 
           <div className="mb-4 grid gap-3.5 lg:grid-cols-[1.15fr_1fr]">
             <AgentWorkingNow working={working} onStop={(runId) => void actions.cancel(runId)} />
-            <AgentScheduleChart agents={agents} stats={stats} dayKeys={dayKeys} schedules={schedules} />
+            <AgentScheduleChart agents={scopedAgents} stats={stats} dayKeys={dayKeys} schedules={schedules} />
           </div>
 
-          <AgentFilterBar agents={agents} searchRef={searchRef} />
+          <AgentFilterBar agents={scopedAgents} searchRef={searchRef} />
 
           {/* The grid also renders the two empty states, so it handles the no-rows case
               whichever layout is selected — an empty list has nothing to lay out. */}
@@ -129,7 +142,7 @@ export function AgentsPanel() {
               items={items}
               actions={actions}
               onNewAgent={() => openDrawer('agent')}
-              filtered={filtered && agents.length > 0}
+              filtered={filtered && scopedAgents.length > 0}
             />
           )}
 

@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/feedback';
 import { SubTab } from '@/components/ui/field';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { JOB_TABS } from '../jobCatalog';
@@ -28,14 +29,17 @@ export function JobsHeader({ counts }: { counts: Record<JobsTab, number> }) {
         title="Jobs"
         subtitle="When agents wake up and what they do. Cron, event triggers, and on-demand runs."
         actions={
-          <button
-            type="button"
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            onClick={() => openDrawer('job')}
-          >
-            <Plus size={14} />
-            New job
-          </button>
+          <>
+            <ProjectScopeSelect id="jobs-scope" />
+            <button
+              type="button"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+              onClick={() => openDrawer('job')}
+            >
+              <Plus size={14} />
+              New job
+            </button>
+          </>
         }
       />
 

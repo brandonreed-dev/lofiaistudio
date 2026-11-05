@@ -20,6 +20,8 @@ import { useStorageKpis } from './hooks/useStorageKpis';
 import { useStorageVectorStates } from './hooks/useStorageVectorStates';
 import { categoryLabel } from './storageHelpers';
 import type { StorageEntryHandlers, StoragePanelTab } from './types';
+import { INTERNAL_PROJECT_ID } from '@lofiaistudio/shared';
+import { useProjectScope } from '../shared/useProjectScope';
 
 /**
  * Storage & Vectors.
@@ -36,6 +38,7 @@ import type { StorageEntryHandlers, StoragePanelTab } from './types';
 export function StoragePanel() {
   const sources = useStorageStore((state) => state.sources);
   const activeSourceId = useStorageStore((state) => state.activeSourceId);
+  const setActiveSource = useStorageStore((state) => state.setActiveSource);
   const loadSources = useStorageStore((state) => state.loadSources);
   const viewMode = useStorageStore((state) => state.viewMode);
   const filter = useStorageStore((state) => state.filter);
@@ -57,7 +60,31 @@ export function StoragePanel() {
     void loadSources();
   }, [loadSources]);
 
+  const { isVisible, effectiveScopeId } = useProjectScope();
+  /**
+   * The source strip under the current scope.
+   *
+   * All three output directories are attributed to `Internal` (they are written by the runtimes, not
+   * by a project), so a project with no storage of its own shows an empty strip and an explanation
+   * instead of the studio-wide directories pretending to belong to it.
+   */
+  const scopedSources = useMemo(() => sources.filter((source) => isVisible(source)), [sources, isVisible]);
+
+  // Keep the panel browsing something it may show: when the scope excludes the open source, move to
+  // the first one it allows (the same auto-selection `loadSources` does on first load).
+  useEffect(() => {
+    if (scopedSources.length === 0) return;
+    if (activeSourceId && scopedSources.some((source) => source.id === activeSourceId)) return;
+    const first = scopedSources.find((source) => source.exists) ?? scopedSources[0];
+    if (first) setActiveSource(first.id);
+  }, [activeSourceId, scopedSources, setActiveSource]);
+
   const activeSource = sources.find((source) => source.id === activeSourceId);
+  /** The vector index is a studio-wide store, so it follows the same attribution as the sources. */
+  const vectorsInScope = effectiveScopeId === '' || effectiveScopeId === INTERNAL_PROJECT_ID;
+  /** The tab actually rendered: a scope change away from Internal cannot leave the vector view open. */
+  const effectiveTab: StoragePanelTab = tab === 'vectors' && !vectorsInScope ? 'files' : tab;
+  const hasSources = scopedSources.length > 0;
 
   const handlers: StorageEntryHandlers = useMemo(
     () => ({
@@ -89,13 +116,25 @@ export function StoragePanel() {
     <div className="mx-auto px-7 pb-12 pt-6">
       <StorageHeader onUpload={(files) => void actions.upload(files)} />
       <StorageKpiRow kpis={kpis} />
-      <StorageSourceTabs tab={tab} onTabChange={setTab} vectorCollections={vectorStates.collectionCount} />
+      <StorageSourceTabs
+        tab={effectiveTab}
+        onTabChange={setTab}
+        sources={scopedSources}
+        vectorCollections={vectorStates.collectionCount}
+        showVectors={vectorsInScope}
+        {...(effectiveScopeId
+          ? {
+              emptyMessage:
+                'No storage is attributed to this project. The Studio output directories belong to Internal.',
+            }
+          : {})}
+      />
 
-      {tab === 'vectors' ? (
+      {effectiveTab === 'vectors' ? (
         <VectorIndicesTab />
       ) : (
         <>
-          {activeSource && (
+          {hasSources && activeSource && (
             <StorageBreadcrumbs
               sourceLabel={activeSource.label}
               stats={view.stats}
@@ -120,7 +159,7 @@ export function StoragePanel() {
         </>
       )}
 
-      {tab === 'files' && (
+      {effectiveTab === 'files' && hasSources && (
         <div className="flex min-h-0 flex-1 gap-3.5 overflow-hidden">
           <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
             <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3">

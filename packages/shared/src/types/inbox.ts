@@ -97,6 +97,13 @@ export interface EmailAccountConfig {
   provider: InboxProvider;
   label: string;
   email: string;
+  /**
+   * The project this mailbox belongs to.
+   *
+   * Mail itself is external and cannot be attributed — the account is what a user can file, so the
+   * Inbox panel's scope narrows the account rail and every message inherits its account's project.
+   */
+  projectId?: string;
   // IMAP settings
   imapHost: string;
   imapPort: number;

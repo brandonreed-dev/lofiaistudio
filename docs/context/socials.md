@@ -200,6 +200,28 @@ instead of joining it to the parameter set, so `/2/users/me?user.fields=public_m
 returned a 401 for a perfectly good token. That is the class of failure this protocol is famous for —
 a wrong secret and a mis-escaped character look identical from the outside.
 
+## The project scope
+
+An **account** carries the project it was connected in (`projectId`, stamped by
+`connectSocialAccount` from the Studio-wide scope). An account's project is set once: `updateAccount`
+never reads the field, so renaming a handle or replacing a token cannot move it between projects.
+
+The panel applies the scope **where `useSocialDirectory` builds its three lists**, because that is where
+the three shapes differ:
+
+| List | Scoped by | Why |
+| --- | --- | --- |
+| Accounts | the account's own `projectId` | it is the unit of attribution |
+| Posts | **any** target account in scope | a post to two projects' accounts is a real thing; hiding it from one would make its status unreadable in the project that queued it |
+| Inbound | the item's account | a reply belongs to the mailbox that received it |
+
+`postRows`/`inboundRows` still receive the **full** account list for their labels, because a target
+outside the scope has not been removed — calling it "Removed account" would be a different, false story.
+
+One figure is still studio-wide: the **Audience** card reads the server's `summary`, whose caption
+("Reported by 1 of 3 accounts") names its source honestly but whose denominator is not scoped. Scoping it
+needs a per-account sum in `socialSummary()` (`docs/refactor/15-projects-sprint.md`, Phase 5).
+
 ## What each figure means
 
 | Figure | Definition | Coverage rule |

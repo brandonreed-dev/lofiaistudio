@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { InboxMessage } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
 import { LoadingState } from '@/components/ui/feedback';
+import { useScopedAccounts } from '../hooks/useScopedAccounts';
 import {
   LIST_TAB_META,
   LIST_TAB_ORDER,
@@ -35,6 +36,7 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
   const aiTags = useInboxStore((state) => state.aiTags);
   const aiSummaries = useInboxStore((state) => state.aiSummaries);
   const loadMessages = useInboxStore((state) => state.loadMessages);
+  const { ids: accountIds, hiddenByScope, label } = useScopedAccounts();
 
   useEffect(() => {
     void loadMessages();
@@ -42,9 +44,12 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
 
   const visible = useMemo(() => {
     const loaded = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
-    const scoped = filterBySmartView(loaded, smartView, aiTags);
+    // A message has no project of its own — it inherits its mailbox's, so this is the same filter the
+    // rail applies, from the same hook.
+    const inScope = loaded.filter((message) => accountIds.has(message.accountId));
+    const scoped = filterBySmartView(inScope, smartView, aiTags);
     return filterByListTab(filterMessages(scoped, searchQuery), listTab, aiTags);
-  }, [aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
+  }, [accountIds, aiTags, listTab, messages, searchQuery, selectedAccountId, smartView]);
 
   return (
     <div
@@ -75,7 +80,14 @@ export function MessageList({ selectedMessageId, onSelect }: MessageListProps) {
           <LoadingState />
         ) : visible.length === 0 ? (
           <div className="p-12 text-center text-[var(--text-3)]">
-            <div className="text-sm">Nothing here. You’re all caught up ✨</div>
+            {hiddenByScope ? (
+              <div className="text-sm">
+                No messages in {label} — no mailbox here belongs to it. Switch the scope, or connect a mailbox while it
+                is selected.
+              </div>
+            ) : (
+              <div className="text-sm">Nothing here. You’re all caught up ✨</div>
+            )}
           </div>
         ) : (
           visible.map((message) => {

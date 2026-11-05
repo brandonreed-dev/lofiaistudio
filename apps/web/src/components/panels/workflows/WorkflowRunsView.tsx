@@ -5,11 +5,16 @@ import { useEffect, useState } from 'react';
 import type { WorkflowRun } from '@lofiaistudio/shared';
 import { Play } from 'lucide-react';
 import { Input, Textarea } from '@/components/ui/input';
+import { useProjectScope } from '../shared/useProjectScope';
 
 /** Run-history list with auto-refresh polling and a selectable detail pane. */
 export function RunListWithPolling() {
   const { data: workflowRuns = [] } = useWorkflowRuns();
+  const { isVisible } = useProjectScope();
   const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(null);
+
+  // The panel's scope narrows the history too: a run carries the project it started in.
+  const visibleRuns = workflowRuns.filter((run) => isVisible(run));
 
   // Poll every 5 seconds while the runs tab is active
   useEffect(() => {
@@ -22,15 +27,15 @@ export function RunListWithPolling() {
       <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors">
         <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
           <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Run history</div>
-          <span className="text-xs text-[var(--text-2)]">{workflowRuns.length} total · auto-refreshing</span>
+          <span className="text-xs text-[var(--text-2)]">{visibleRuns.length} total · auto-refreshing</span>
         </div>
         <div className="flex flex-col">
-          {workflowRuns.length === 0 && (
+          {visibleRuns.length === 0 && (
             <div className="p-8 text-center text-[var(--text-2)]">
               No runs yet. Click "Run" in the editor to start one.
             </div>
           )}
-          {workflowRuns.map((run) => (
+          {visibleRuns.map((run) => (
             <button
               type="button"
               className="flex w-full cursor-pointer items-center gap-3 border-b border-[var(--border-c)] px-4 py-3 text-left transition-colors hover:bg-[var(--bg-2)] last:border-b-0"

@@ -94,4 +94,11 @@ export interface AgentRun {
   tokens?: GenerationTokenUsage;
   /** Why it failed, or why it was cancelled. */
   error?: string;
+  /**
+   * The project the run belongs to, resolved from the agent (or the surface that started it).
+   *
+   * Optional because a run recorded before project scoping has none, and because an agent created
+   * without a project resolves to Internal at read time rather than being rewritten here.
+   */
+  projectId?: string;
 }

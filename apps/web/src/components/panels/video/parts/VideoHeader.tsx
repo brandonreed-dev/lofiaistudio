@@ -1,6 +1,8 @@
 import { RefreshCw, Settings } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useVideoStore } from '@/stores/videoStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { VideoPanelTab } from '../types';
 import { useVideoRuntime } from '../hooks/useVideoRuntime';
 
@@ -23,7 +25,11 @@ interface VideoHeaderProps {
  * claim the endpoint cannot keep.
  */
 export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHeaderProps) {
-  const historyCount = useVideoStore((s) => s.history.length);
+  const rows = useVideoStore((s) => s.history);
+  const { isVisible } = useProjectScope();
+  // The tab badge is the **scoped** count: a number that outnumbers the gallery below it is the
+  // one thing a filter must never do.
+  const historyCount = rows.filter((row) => isVisible(row)).length;
   const templateCount = useVideoStore((s) => s.savedConfigs.length);
   const runtime = useVideoRuntime();
 
@@ -37,6 +43,7 @@ export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHea
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ProjectScopeSelect id="video-scope" />
           <span
             className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-xs font-semibold text-[var(--text-1)]"
             title={`Runtime status from /api/runtimes — ${runtime.label}`}

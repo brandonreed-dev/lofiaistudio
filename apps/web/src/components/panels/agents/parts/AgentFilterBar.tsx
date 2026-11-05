@@ -4,8 +4,9 @@ import type { Agent } from '@lofiaistudio/shared';
 import { SubTab } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { useAgentsStore } from '@/stores/agentsStore';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { AGENT_SORT_OPTIONS, AGENT_STATUS_META } from '../agentCatalog';
-import { agentProjects, agentStatusTabs } from '../agentHelpers';
+import { agentStatusTabs } from '../agentHelpers';
 
 /**
  * The roster's filter bar.
@@ -20,18 +21,15 @@ export function AgentFilterBar({ agents, searchRef }: { agents: Agent[]; searchR
   const status = useAgentsStore((state) => state.status);
   const search = useAgentsStore((state) => state.search);
   const sort = useAgentsStore((state) => state.sort);
-  const project = useAgentsStore((state) => state.project);
   const starredOnly = useAgentsStore((state) => state.starredOnly);
   const view = useAgentsStore((state) => state.view);
   const setStatus = useAgentsStore((state) => state.setStatus);
   const setSearch = useAgentsStore((state) => state.setSearch);
   const setSort = useAgentsStore((state) => state.setSort);
-  const setProject = useAgentsStore((state) => state.setProject);
   const setStarredOnly = useAgentsStore((state) => state.setStarredOnly);
   const setView = useAgentsStore((state) => state.setView);
 
   const tabs = agentStatusTabs(agents);
-  const projects = agentProjects(agents);
 
   return (
     <>
@@ -67,21 +65,7 @@ export function AgentFilterBar({ agents, searchRef }: { agents: Agent[]; searchR
             </option>
           ))}
         </Select>
-        {projects.length > 0 && (
-          <Select
-            className="h-8 w-auto"
-            aria-label="Filter by project"
-            value={project}
-            onChange={(event) => setProject(event.target.value)}
-          >
-            <option value="">All projects</option>
-            {projects.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        )}
+        <ProjectScopeSelect id="agents-scope" />
         <button
           type="button"
           aria-pressed={starredOnly}

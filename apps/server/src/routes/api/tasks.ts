@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Task } from '@lofiaistudio/shared';
-import { TASK_PRIORITIES, TASK_STATUSES } from '@lofiaistudio/shared';
+import { TASK_PRIORITIES, TASK_STATUSES, projectAttributionProblem } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { agentRepository } from '../../services/repositories/index.js';
 import { emitJobEvent } from '../../services/jobs/jobEvents.js';
@@ -28,6 +28,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function validateTask(body: Record<string, unknown>, existing?: Task): string | undefined {
+  // The project attribution is judged like any other field: a non-string id or a scope outside
+  // `'global' | 'project'` would silently isolate the card in Internal with no way to see why.
+  const attribution = projectAttributionProblem(body);
+  if (attribution) return attribution;
+
   const status = body.status ?? existing?.status;
   if (status !== undefined && !TASK_STATUSES.includes(status as Task['status'])) {
     return `status must be one of: ${TASK_STATUSES.join(', ')}`;

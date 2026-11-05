@@ -3,6 +3,7 @@ import { RefreshCw, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/ui/feedback';
 import { useStorageStats } from '@/lib/queries/storage';
 import { useStorageStore } from '@/stores';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 
 /**
  * The panel's top bar: title, Refresh and Upload.
@@ -31,6 +32,7 @@ export function StorageHeader({ onUpload }: { onUpload: (files: File[]) => void 
         subtitle="Browse generated outputs, workflow results and files from the connected runtimes."
         actions={
           <>
+            <ProjectScopeSelect id="storage-scope" />
             <button
               type="button"
               className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-2)]"

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CodePanel } from './CodePanel';
 import { axeViolations, describeViolations } from '@/test/axe';
@@ -60,6 +60,27 @@ const h = vi.hoisted(() => {
     fontSize: 13,
     assistantMessages: [],
     lastError: null,
+    // Two roots, and the one being browsed: the header renders a workspace select from these.
+    workspaces: [
+      {
+        id: 'storage:lofiaistudio',
+        label: 'LoFi AI Studio Outputs',
+        kind: 'storage',
+        projectId: 'project-internal',
+        root: 'C:/outputs',
+        servesMedia: true,
+      },
+      {
+        id: 'repo:project-lofiaistudio',
+        label: 'LoFi AI Studio (repository)',
+        kind: 'repo',
+        projectId: 'project-lofiaistudio',
+        root: 'C:/repo',
+        servesMedia: false,
+      },
+    ],
+    workspaceId: 'storage:lofiaistudio',
+    setWorkspace: vi.fn(),
     loadWorkspace: vi.fn(async () => {}),
     refreshDir: vi.fn(async () => {}),
     toggleDir: vi.fn(),
@@ -120,6 +141,26 @@ vi.mock('@/components/ui/dialog', () => ({
 }));
 
 vi.mock('@/lib/editor/useIsDark', () => ({ useIsDark: () => true }));
+
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * The panel's own suite is about what it asks the *store* to do; the picker and its filtering are
+ * covered once, in `ProjectScopeSelect.test.tsx` and the panels that read it. `projects: []` renders
+ * no picker, and `isVisible` says yes to everything, so the workspace fixtures stay visible.
+ */
+vi.mock('../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: '',
+    effectiveScopeId: '',
+    project: undefined,
+    label: 'All projects',
+    setScopeId: () => {},
+    isVisible: () => true,
+    createProjectId: 'project-internal',
+  }),
+}));
 
 vi.mock('@/lib/editor/languages', () => ({
   languageLabelForPath: (path: string) => (path.endsWith('.ts') ? 'typescript' : 'plain text'),
@@ -450,6 +491,23 @@ describe('the accessibility of the panel', () => {
     renderPanel();
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('the workspace switcher', () => {
+  it('lists the roots the scope allows and switches the one being browsed', async () => {
+    renderPanel();
+
+    const picker = screen.getByLabelText('Workspace');
+    expect(within(picker).getByRole('option', { name: 'LoFi AI Studio Outputs' })).toBeTruthy();
+    // The repository is labelled as one, so a root whose files are not served as media is obvious.
+    expect(within(picker).getByRole('option', { name: /repository/ })).toBeTruthy();
+
+    fireEvent.change(picker, { target: { value: 'repo:project-lofiaistudio' } });
+
+    // Switching roots is the store's job: the tree, the buffers and the expanded set belong to the
+    // root being left, so the panel must not carry them over itself.
+    expect(h.store.setWorkspace).toHaveBeenCalledWith('repo:project-lofiaistudio');
   });
 });
 

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { defined } from '@lofiaistudio/shared';
-import type { CodeTreeEntry, FileCategory } from '@lofiaistudio/shared';
+import type { CodeTreeEntry, CodeWorkspace, CodeWorkspaceList, FileCategory } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { STORAGE_KEYS } from './shared';
@@ -61,6 +61,8 @@ function persistOpenPaths(buffers: CodeBuffer[]) {
 /** The slice of the panel's view state that survives a reload. */
 interface PersistedView {
   expanded: string[];
+  /** The workspace root the panel was showing, e.g. `storage:comfyui` or `repo:project-lofiaistudio`. */
+  workspaceId: string;
   rightPanel: CodeRightTab | null;
   problemsOpen: boolean;
   fontSize: number;
@@ -80,6 +82,7 @@ function readPersistedView(): PersistedView {
         : 'assistant',
     problemsOpen: stored.problemsOpen === true,
     fontSize: clampFontSize(stored.fontSize),
+    workspaceId: typeof stored.workspaceId === 'string' ? stored.workspaceId : '',
   };
 }
 
@@ -92,6 +95,10 @@ export function clampFontSize(size: unknown): number {
 export interface CodeStore {
   connected: boolean;
   root: string | null;
+  /** Every root the server offers, with the project each belongs to. */
+  workspaces: CodeWorkspace[];
+  /** The root being browsed (`storage:<id>` or `repo:<projectId>`). */
+  workspaceId: string;
   tree: CodeFileNode[];
   /** True when the server's walk hit a cap — surfaced, never hidden. */
   treeTruncated: boolean;
@@ -107,6 +114,8 @@ export interface CodeStore {
   lastError: string | null;
 
   loadWorkspace: () => Promise<void>;
+  /** Switch roots: the tree, the buffers and the expanded set belong to the one being left. */
+  setWorkspace: (workspaceId: string) => void;
   /** Re-read one directory (after a create, delete or rename). */
   refreshDir: (dir: string) => Promise<void>;
   toggleDir: (path: string) => void;
@@ -136,18 +145,34 @@ export interface CodeStore {
 
 const view = readPersistedView();
 
+/**
+ * A code route, scoped to the workspace being browsed.
+ *
+ * The workspace travels on every call — read, write, delete and rename — so a file can never be
+ * edited in a root the panel is not showing. An empty id means "the server's default", which is the
+ * outputs root, so an install that has never picked one behaves exactly as it did before.
+ */
+function withWorkspace(path: string, workspaceId: string): string {
+  if (!workspaceId) return path;
+  const separator = path.includes('?') ? '&' : '?';
+  return `${path}${separator}workspace=${encodeURIComponent(workspaceId)}`;
+}
+
 function persistView(state: CodeStore) {
   writeJsonStorage(STORAGE_KEYS.code.view, {
     expanded: state.expanded,
     rightPanel: state.rightPanel,
     problemsOpen: state.problemsOpen,
     fontSize: state.fontSize,
+    workspaceId: state.workspaceId,
   } satisfies PersistedView);
 }
 
 export const useCodeStore = create<CodeStore>((set, get) => ({
   connected: false,
   root: null,
+  workspaces: [],
+  workspaceId: view.workspaceId,
   tree: [],
   treeTruncated: false,
   expanded: view.expanded,
@@ -163,9 +188,25 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
 
   loadWorkspace: async () => {
     try {
-      const body = await api<{ root: string; entries: CodeFileNode[]; truncated: boolean }>('/api/code/tree');
+      // The list first: it is what tells the panel which root it is showing, and a stored id that
+      // names a workspace the server no longer offers falls back to the default rather than
+      // rendering an empty explorer with no explanation.
+      let workspaces = get().workspaces;
+      let workspaceId = get().workspaceId;
+      if (workspaces.length === 0) {
+        const list = await api<CodeWorkspaceList>('/api/code/workspaces');
+        workspaces = list.workspaces;
+        if (!workspaces.some((workspace) => workspace.id === workspaceId)) {
+          workspaceId = list.defaultWorkspaceId || workspaces[0]?.id || '';
+        }
+      }
+      const body = await api<{ root: string; entries: CodeFileNode[]; truncated: boolean }>(
+        withWorkspace('/api/code/tree', workspaceId),
+      );
       set({
         connected: true,
+        workspaces,
+        workspaceId,
         root: body.root,
         tree: body.entries,
         treeTruncated: body.truncated === true,
@@ -176,9 +217,34 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     }
   },
 
+  setWorkspace: (workspaceId) => {
+    if (workspaceId === get().workspaceId) return;
+    // The tree, the open buffers and the expanded folders all belong to the root being left: carrying
+    // them over would show files under paths that do not exist in the new one.
+    set({
+      workspaceId,
+      tree: [],
+      expanded: [],
+      buffers: [],
+      activeBufferId: null,
+      root: null,
+      lastError: null,
+    });
+    writeJsonStorage(STORAGE_KEYS.code.view, {
+      expanded: [],
+      rightPanel: get().rightPanel,
+      problemsOpen: get().problemsOpen,
+      fontSize: get().fontSize,
+      workspaceId,
+    } satisfies PersistedView);
+    void get().loadWorkspace();
+  },
+
   refreshDir: async (dir) => {
     try {
-      const children = await api<CodeFileNode[]>(`/api/code/files?path=${encodeURIComponent(dir)}`);
+      const children = await api<CodeFileNode[]>(
+        withWorkspace(`/api/code/files?path=${encodeURIComponent(dir)}`, get().workspaceId),
+      );
       set((state) => ({ tree: replaceDirChildren(state.tree, dir, children), lastError: null }));
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Failed to refresh folder' });
@@ -239,7 +305,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         category?: FileCategory;
         mediaUrl?: string;
         size?: number;
-      }>(`/api/code/file?path=${encodeURIComponent(path)}`);
+      }>(withWorkspace(`/api/code/file?path=${encodeURIComponent(path)}`, get().workspaceId));
       const buffer: CodeBuffer = {
         id: crypto.randomUUID(),
         name: data.name || basename(path),
@@ -263,7 +329,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     try {
       await api('/api/code/file', {
         method: 'POST',
-        body: JSON.stringify({ path, content: '' }),
+        body: JSON.stringify({ path, content: '', workspace: get().workspaceId }),
       });
       await get().refreshDir(parentDir(path));
       await get().openFile(path);
@@ -283,7 +349,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     try {
       await api('/api/code/file', {
         method: 'POST',
-        body: JSON.stringify({ path: buffer.path, content: buffer.content }),
+        body: JSON.stringify({ path: buffer.path, content: buffer.content, workspace: get().workspaceId }),
       });
       set((state) => ({
         buffers: state.buffers.map((b) => (b.id === id ? { ...b, savedContent: buffer.content, modified: false } : b)),
@@ -300,7 +366,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
       for (const buffer of dirty) {
         await api('/api/code/file', {
           method: 'POST',
-          body: JSON.stringify({ path: buffer.path, content: buffer.content }),
+          body: JSON.stringify({ path: buffer.path, content: buffer.content, workspace: get().workspaceId }),
         });
       }
       set((state) => ({
@@ -322,7 +388,9 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
 
   deleteFile: async (path) => {
     try {
-      await api(`/api/code/file?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+      await api(withWorkspace(`/api/code/file?path=${encodeURIComponent(path)}`, get().workspaceId), {
+        method: 'DELETE',
+      });
       const prevActive = get().activeBufferId;
       const buffers = get().buffers.filter((b) => b.path !== path);
       set({
@@ -340,7 +408,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     try {
       await api('/api/code/rename', {
         method: 'POST',
-        body: JSON.stringify({ oldPath, newPath }),
+        body: JSON.stringify({ oldPath, newPath, workspace: get().workspaceId }),
       });
       const buffers = get().buffers.map((b) =>
         b.path === oldPath ? { ...b, path: newPath, name: basename(newPath) } : b,

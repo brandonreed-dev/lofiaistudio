@@ -1,6 +1,7 @@
 import { Mail, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { EmailAccountConfig } from '@lofiaistudio/shared';
 import { useInboxStore } from '@/stores/inboxStore';
+import { useScopedAccounts } from '../hooks/useScopedAccounts';
 import {
   FOLDER_META,
   FOLDER_ORDER,
@@ -27,7 +28,6 @@ interface AccountRailProps {
  * sign-in was refused, which is the same modal opened in edit mode.
  */
 export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps) {
-  const emailAccounts = useInboxStore((state) => state.emailAccounts);
   const selectedAccountId = useInboxStore((state) => state.selectedAccountId);
   const summary = useInboxStore((state) => state.summary);
   const syncStatus = useInboxStore((state) => state.syncStatus);
@@ -40,11 +40,17 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
   const setFolder = useInboxStore((state) => state.setFolder);
   const setSmartView = useInboxStore((state) => state.setSmartView);
   const syncAccount = useInboxStore((state) => state.syncAccount);
+  const { accounts, ids: accountsInScope, hiddenByScope, label } = useScopedAccounts();
 
-  const loadedMessages = selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? []);
-  // The server summary is authoritative; the loaded page is the fallback while
-  // it is still in flight.
-  const allUnread = summary ? summary.totalUnread : unreadCount(loadedMessages);
+  const loadedMessages = (selectedAccountId ? (messages[selectedAccountId] ?? []) : (messages['all'] ?? [])).filter(
+    (message) => accountsInScope.has(message.accountId),
+  );
+  // The server summary is authoritative; the loaded page is the fallback while it is still in flight.
+  // Under a scope only the visible accounts' unread counts, because `totalUnread` is Studio-wide and
+  // would contradict the column right below it.
+  const allUnread = summary
+    ? accounts.reduce((total, account) => total + unreadForAccount(summary, account.id), 0)
+    : unreadCount(loadedMessages);
   const inboxUnread = unreadForAccount(summary, selectedAccountId);
   const needsReplyCount = filterBySmartView(loadedMessages, 'needs-reply', aiTags).length;
 
@@ -138,7 +144,7 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
               </span>
             )}
           </button>
-          {emailAccounts.map((account) => {
+          {accounts.map((account) => {
             const status = syncStatus[account.id];
             const statusMeta = accountStatusMeta(account, status);
             const unread = unreadForAccount(summary, account.id);
@@ -215,13 +221,22 @@ export function AccountRail({ onEditAccount, onDeleteAccount }: AccountRailProps
               </div>
             );
           })}
-          {emailAccounts.length === 0 && (
+          {accounts.length === 0 && (
             <div className="p-3 text-center text-xs text-[var(--text-3)]">
-              No email accounts connected.
-              <br />
-              <button onClick={() => onEditAccount(null)} className="text-[var(--accent)] underline mt-1">
-                Connect one to get started
-              </button>
+              {hiddenByScope ? (
+                <>
+                  No mailboxes in {label}.
+                  <br />A mailbox belongs to the project it was connected in; the rest are in Internal.
+                </>
+              ) : (
+                <>
+                  No email accounts connected.
+                  <br />
+                  <button onClick={() => onEditAccount(null)} className="text-[var(--accent)] underline mt-1">
+                    Connect one to get started
+                  </button>
+                </>
+              )}
             </div>
           )}
           {/*

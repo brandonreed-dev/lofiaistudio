@@ -4,7 +4,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-sqlite';
 import { createLoFiAIStudioProject, LOFIAISTUDIO_PROJECT_ID } from '../seed/lofiaistudio-project.js';
-import { JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_NAME, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
+import {
+  AI_CLIPS_PROJECT_ID,
+  INTERNAL_PROJECT_ID,
+  INTERNAL_PROJECT_NAME,
+  JAYNE_AGENT_ID,
+  JAYNE_AGENT_MODEL,
+  JAYNE_AGENT_NAME,
+  JAYNE_AGENT_PROMPT,
+} from '@lofiaistudio/shared';
 import { dbPath, ensureDir, legacyStorePath, outputsDir } from '../services/paths.js';
 import { migrateLegacyStore } from '../services/storeMigration.js';
 import { collections, runtimeConnections, settings } from './schema.js';
@@ -342,6 +350,9 @@ function createJayneAgent(createdAt: string, overrides: Record<string, unknown> 
     systemPrompt: JAYNE_AGENT_PROMPT,
     status: 'active',
     project: 'Internal',
+    // The id beside the legacy name: the scope filter reads `projectId` first, and a seeded row
+    // that says both is what makes the name→id resolver a fallback rather than the only path.
+    projectId: INTERNAL_PROJECT_ID,
     avatar: 'J',
     colorA: '#00d4ff',
     colorB: '#7c5cff',
@@ -423,6 +434,7 @@ function createDefaults() {
       name: 'Daily Shorts Pipeline',
       description: 'Drafts a short concept, generates thumbnail art, and prepares voiceover copy.',
       project: 'AI Clips',
+      projectId: AI_CLIPS_PROJECT_ID,
       category: 'Image',
       enabled: true,
       nodes: [
@@ -472,6 +484,7 @@ function createDefaults() {
       name: 'Runtime Health Check',
       description: 'Records a lightweight local runtime readiness check.',
       project: 'Internal',
+      projectId: INTERNAL_PROJECT_ID,
       category: 'General',
       enabled: true,
       nodes: [
@@ -519,7 +532,7 @@ function createDefaults() {
 
   const projects = [
     {
-      id: 'project-ai-clips',
+      id: AI_CLIPS_PROJECT_ID,
       name: 'AI Clips',
       description: 'Short-form content powered by local models.',
       status: 'active',
@@ -527,10 +540,13 @@ function createDefaults() {
       updatedAt: createdAt,
     },
     {
-      id: 'project-internal',
-      name: 'Internal',
+      id: INTERNAL_PROJECT_ID,
+      name: INTERNAL_PROJECT_NAME,
       description: 'Workspace automation and runtime checks.',
       status: 'active',
+      // The two ids the shared scope rules and the storage/code source tables name are the Studio's
+      // built-ins; `ensureBuiltInProjects` guarantees them on an install that predates this seed.
+      builtIn: true,
       createdAt,
       updatedAt: createdAt,
     },

@@ -16,6 +16,7 @@ import { DefaultsCard } from './parts/DefaultsCard';
 import { SkillKpiRow } from './parts/SkillKpiRow';
 import { SkillMostUsedCard } from './parts/SkillMostUsedCard';
 import { SkillsHeader } from './parts/SkillsHeader';
+import { useProjectScope } from '../shared/useProjectScope';
 import { SkillTabs } from './parts/SkillTabs';
 import { SkillBulkBar } from './parts/installed/SkillBulkBar';
 import { SkillFilterBar } from './parts/installed/SkillFilterBar';
@@ -54,7 +55,17 @@ import type { SkillAttentionRow, SkillEntry } from './types';
  * same surface by asking the store for it.
  */
 export function SkillsPanel() {
-  const { data: skills = [], isLoading, isError } = useCollection('skills');
+  const { data: allSkills = [], isLoading, isError } = useCollection('skills');
+  const { isVisible } = useProjectScope();
+  /**
+   * The scope, applied once, before anything derives from it.
+   *
+   * `skillEntries` (the rows with their measured run stats), the KPI row, the tab counts, the
+   * category counts and the filter bar all read this list, so a filtered table cannot sit beside a
+   * figure that counts every project. A `global` skill is visible in every project — that is the flag
+   * the shipped bundle's universal defaults carry.
+   */
+  const skills = useMemo(() => allSkills.filter((skill) => isVisible(skill)), [allSkills, isVisible]);
   const { data: agents = [] } = useCollection('agents');
   const { data: versions = [] } = useSkillVersions();
   const { data: runtimes = [] } = useRuntimes();
@@ -184,11 +195,22 @@ export function SkillsPanel() {
 
               {visible.length === 0 ? (
                 <EmptyState
-                  title={skills.length === 0 ? 'No skills installed yet.' : 'No skills match these filters.'}
+                  title={
+                    skills.length > 0
+                      ? 'No skills match these filters.'
+                      : // Distinguish "this project has none" from "the Studio has none": with the
+                        // scope on, a filtered-out list is not an empty install, and saying so is
+                        // what stops a user thinking their skills were deleted.
+                        allSkills.length > 0
+                        ? 'No skills in this project.'
+                        : 'No skills installed yet.'
+                  }
                   subtitle={
-                    skills.length === 0
-                      ? 'Create one, or import a definition from another Studio.'
-                      : 'Clear the filters to see the whole list.'
+                    skills.length > 0
+                      ? 'Clear the filters to see the whole list.'
+                      : allSkills.length > 0
+                        ? 'Studio-wide skills and anything created before scoping live in Internal.'
+                        : 'Create one, or import a definition from another Studio.'
                   }
                 />
               ) : view === 'grid' ? (

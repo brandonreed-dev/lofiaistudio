@@ -12,6 +12,7 @@ import {
   type SortFilterSlice,
   type StarredSlice,
 } from './shared';
+import { projectIdForCreate } from './projectScopeStore';
 
 /**
  * Best-effort output format from a filename, used when a 3D file arrives from
@@ -42,6 +43,8 @@ export interface GeneratedModel3D {
    * existed.
    */
   usedReference?: boolean;
+  /** The project this model was produced in — stamped at generation time (see `GeneratedImage.projectId`). */
+  projectId?: string;
 }
 
 /**
@@ -188,7 +191,11 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   models: [],
   addModels: (newModels) =>
     set((state) => ({
-      models: [...newModels, ...state.models],
+      // Stamped here, at the one entry point (see `GeneratedImage.projectId`).
+      models: [
+        ...newModels.map((model) => (model.projectId ? model : { ...model, projectId: projectIdForCreate() })),
+        ...state.models,
+      ],
     })),
   addExternalModel: (url, name) =>
     set((state) => {

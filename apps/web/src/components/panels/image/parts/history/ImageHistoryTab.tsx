@@ -6,6 +6,7 @@ import { filterAndSortImages } from '../../imageHistoryFilter';
 import { formatSize } from '../../imageParamsHelpers';
 import { ImageCard } from '../shared/ImageCard';
 import { HistoryToolbar } from './HistoryToolbar';
+import { useProjectScope } from '../../../shared/useProjectScope';
 
 /**
  * History tab: the same toolbar as before (search, sort, starred filter, batch
@@ -24,10 +25,19 @@ export function ImageHistoryTab({ actions }: { actions: ImageActions }) {
   const clearImages = useImageStore((s) => s.clearImages);
   const setSelectedImage = useImageStore((s) => s.setSelectedImage);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const { isVisible, effectiveScopeId, label } = useProjectScope();
+
+  /**
+   * The gallery the scope allows.
+   *
+   * An image is stamped with the project that produced it, so this is what makes the picker mean
+   * something; the count in the toolbar and the grid both read the same list.
+   */
+  const scoped = useMemo(() => images.filter((image) => isVisible(image)), [images, isVisible]);
 
   const results = useMemo(
-    () => filterAndSortImages(images, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
-    [images, searchQuery, sortBy, showStarsOnly, isStarred, getTags],
+    () => filterAndSortImages(scoped, { searchQuery, sortBy, showStarsOnly, isStarred, getTags }),
+    [scoped, searchQuery, sortBy, showStarsOnly, isStarred, getTags],
   );
 
   const handleClearAll = () => {
@@ -46,9 +56,11 @@ export function ImageHistoryTab({ actions }: { actions: ImageActions }) {
         <p className="py-10 text-center text-[13px] text-[var(--text-2)]">
           {searchQuery
             ? 'No images match your search.'
-            : images.length > 0
-              ? 'No images match the starred filter.'
-              : 'No images yet — generate one in the Generator tab.'}
+            : effectiveScopeId && scoped.length === 0 && images.length > 0
+              ? `No images in ${label}. An image belongs to the project it was generated in; the rest are in Internal.`
+              : images.length > 0
+                ? 'No images match the starred filter.'
+                : 'No images yet — generate one in the Generator tab.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] items-start gap-3">

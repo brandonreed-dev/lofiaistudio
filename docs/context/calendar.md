@@ -37,6 +37,14 @@ browser form.
 | Sidebar counter | `apps/web/src/components/layout/hooks/useNavBadges.ts` (`agendaItemCountForDay`) |
 | Route | `/calendar` (`routes/routePaths.ts`), nav group **Tools** |
 
+## The project scope
+
+Both collections the panel reads carry `projectId` — the stored events in `calendarEvents` and the
+`taskSchedules` that draw the read-only "Agents & workflows" overlay. Both are filtered by the scope
+picker in the top bar, because filtering one and not the other would put another project's scheduled
+agents on this project's calendar. An event created under a scope is stamped with that project
+(`projectIdForCreate()`), and an edit never rewrites the stamp — `PUT` merges.
+
 ## Data model
 
 `CalendarEvent` (in `@lofiaistudio/shared`) is the stored shape:

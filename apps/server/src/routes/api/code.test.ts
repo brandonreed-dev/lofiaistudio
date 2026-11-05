@@ -26,6 +26,9 @@ let workspace: string;
 let app: Express;
 let unservedApp: Express;
 let cappedApp: Express;
+/** A second root, so the multi-workspace form can be exercised (`storage:*` + `repo:*`). */
+let otherRoot: string;
+let multiApp: Express;
 
 /** Files this suite writes, by workspace-relative path. */
 const TEXT = '# notes\n';
@@ -63,10 +66,46 @@ beforeAll(() => {
   cappedApp = express();
   cappedApp.use(express.json());
   cappedApp.use('/api/code', createCodeRouter({ root: workspace, maxDepth: 1, maxEntries: 2 }));
+
+  // Two roots, the second of which is a repository: it serves no media by design.
+  otherRoot = mkdtempSync(join(tmpdir(), 'lofi-code-repo-'));
+  mkdirSync(join(otherRoot, 'src'), { recursive: true });
+  writeFileSync(join(otherRoot, 'src', 'index.ts'), 'export const repo = true;\n');
+
+  multiApp = express();
+  multiApp.use(express.json());
+  multiApp.use(
+    '/api/code',
+    createCodeRouter({
+      root: workspace,
+      mediaRoot: workspace,
+      mediaPrefix: '/api/files/test',
+      workspaces: [
+        {
+          id: 'storage:lofiaistudio',
+          label: 'LoFi AI Studio Outputs',
+          kind: 'storage',
+          projectId: 'project-internal',
+          root: workspace,
+          servesMedia: true,
+        },
+        {
+          id: 'repo:project-lofiaistudio',
+          label: 'LoFi AI Studio (repository)',
+          kind: 'repo',
+          projectId: 'project-lofiaistudio',
+          root: otherRoot,
+          servesMedia: false,
+          note: 'Repository files are not served by the media mount.',
+        },
+      ],
+    }),
+  );
 });
 
 afterAll(() => {
   rmSync(workspace, { recursive: true, force: true });
+  rmSync(otherRoot, { recursive: true, force: true });
 });
 
 /** The tree as `GET /tree` returns it. */
@@ -200,7 +239,11 @@ describe('the code routes’ defaults and failures', () => {
   it('answers the workspace root', async () => {
     const res = await apiRequest(app).get('/api/code/root').expect(200);
 
-    expect(res.body).toEqual({ success: true, data: { root: workspace } });
+    // The workspace id travels beside the root, so the panel can label what it is showing.
+    expect(res.body).toEqual({
+      success: true,
+      data: { root: workspace, workspace: 'storage:lofiaistudio' },
+    });
   });
 
   it('lists the workspace root when no path is asked for', async () => {
@@ -405,5 +448,47 @@ describe('POST /api/code/rename', () => {
   it('refuses a path that escapes the workspace, and a missing source', async () => {
     await apiRequest(app).post('/api/code/rename').send({ oldPath: 'keep-a.txt', newPath: '../out.txt' }).expect(400);
     await apiRequest(app).post('/api/code/rename').send({ oldPath: 'gone.txt', newPath: 'here.txt' }).expect(404);
+  });
+});
+
+describe('multiple workspaces', () => {
+  it('lists every root with the project it belongs to', async () => {
+    const res = await apiRequest(multiApp).get('/api/code/workspaces').expect(200);
+
+    const body = res.body.data as {
+      workspaces: Array<{ id: string; projectId: string; servesMedia: boolean }>;
+      defaultWorkspaceId: string;
+    };
+    expect(body.workspaces.map((entry) => entry.id)).toEqual(['storage:lofiaistudio', 'repo:project-lofiaistudio']);
+    // The attribution is what the panel filters by; `servesMedia` is what it renders a preview from.
+    expect(body.workspaces[0]).toMatchObject({ projectId: 'project-internal', servesMedia: true });
+    expect(body.workspaces[1]).toMatchObject({ projectId: 'project-lofiaistudio', servesMedia: false });
+    expect(body.defaultWorkspaceId).toBe('storage:lofiaistudio');
+  });
+
+  it('walks the root the request names, not the default one', async () => {
+    const res = await apiRequest(multiApp).get('/api/code/tree?workspace=repo:project-lofiaistudio').expect(200);
+
+    const body = res.body.data as CodeTreeResponse;
+    expect(body.root).toBe(otherRoot);
+    expect(body.entries.map((entry) => entry.name)).toContain('src');
+  });
+
+  it('hands out no mediaUrl from a root that is not served as media', async () => {
+    // A repository file is real and editable, but the media mount does not serve it: a URL here
+    // would be a broken preview the panel could not detect.
+    const res = await apiRequest(multiApp)
+      .get('/api/code/file?workspace=repo:project-lofiaistudio&path=src/index.ts')
+      .expect(200);
+
+    expect(res.body.data).toMatchObject({ path: 'src/index.ts' });
+    expect(res.body.data).not.toHaveProperty('mediaUrl');
+  });
+
+  it('refuses a workspace that does not exist instead of falling back to the default', async () => {
+    // Falling back would edit a file in a root the user did not pick.
+    const res = await apiRequest(multiApp).get('/api/code/tree?workspace=repo:nope').expect(400);
+
+    expect(res.body.error).toBe('Unknown workspace');
   });
 });

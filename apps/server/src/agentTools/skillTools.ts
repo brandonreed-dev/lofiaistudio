@@ -1,9 +1,9 @@
 import type { Skill } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, resolveProjectId } from '@lofiaistudio/shared';
 import { executeHttpSkillRequest } from '../httpSkillExecutor.js';
 import { measureSkillRun, recordSkillRun } from '../services/skills/skillRunRecorder.js';
 import { executeStudioSkill } from '../services/skills/studioSkillExecutor.js';
-import { agentRepository, skillRepository } from '../services/repositories/index.js';
+import { agentRepository, projectRepository, skillRepository } from '../services/repositories/index.js';
 
 function toolFnNameForSkill(skill: Skill): string {
   return `s_${skill.id.replace(/[^a-zA-Z0-9]/g, '_')}`;
@@ -60,6 +60,8 @@ export function buildOllamaToolsFromSkills(skills: Skill[]): {
 export interface SkillRunOrigin {
   agentId?: string;
   sessionId?: string;
+  /** The project the run belongs to; resolved from the agent when the caller omits it. */
+  projectId?: string;
 }
 
 /**
@@ -84,6 +86,13 @@ export async function invokeSkillForAgentChat(
     trigger: 'agent' as const,
     ...defined('agentId', origin.agentId),
     ...defined('sessionId', origin.sessionId),
+    // The agent's project at call time, so a skills panel filtered to a project can see its own runs.
+    projectId:
+      origin.projectId ??
+      resolveProjectId(
+        agentRepository.list().find((agent) => agent.id === origin.agentId) ?? {},
+        projectRepository.list(),
+      ),
   };
 
   if (skill.executionType === 'http' && skill.endpoint) {

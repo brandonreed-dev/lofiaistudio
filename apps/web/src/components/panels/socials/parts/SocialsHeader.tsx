@@ -1,4 +1,5 @@
 import { Plus, Send } from 'lucide-react';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { btnPrimary, btnSecondary } from './shared/buttons';
 import type { SocialsTab } from '../types';
 
@@ -32,6 +33,7 @@ export function SocialsHeader({
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <ProjectScopeSelect id="socials-scope" />
         <button type="button" className={btnSecondary} onClick={onConnect} disabled={busy}>
           <Plus size={14} /> Connect account
         </button>

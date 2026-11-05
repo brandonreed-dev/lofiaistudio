@@ -25,6 +25,13 @@ export interface SocialAccount {
   name: string;
   /** The platform-side identity, e.g. `@lofi.bsky.social`. */
   handle: string;
+  /**
+   * The project this account broadcasts for.
+   *
+   * The scope filter narrows accounts, posts and the inbound feed by it; a post copies its account's
+   * project when it is saved, and a reply copies the item's account's.
+   */
+  projectId?: string;
   /** A stored on/off flag, which is what makes the card's switch real. */
   enabled: boolean;
   status: SocialAccountStatus;

@@ -8,7 +8,7 @@ import type {
   WorkflowResult,
   WorkflowRun,
 } from '@lofiaistudio/shared';
-import { defined, isCloudProvider } from '@lofiaistudio/shared';
+import { defined, isCloudProvider, resolveProjectId } from '@lofiaistudio/shared';
 import { evaluateBranch, lookupTemplatePath, resolveTemplate, resolveTemplateDeep } from '@lofiaistudio/shared';
 import { safeFetch } from '../../services/ssrfGuard.js';
 import { v4 as uuidv4 } from 'uuid';
@@ -36,6 +36,7 @@ import {
   agentRepository,
   appSettingsRepository,
   inboxAccountRepository,
+  projectRepository,
   skillRepository,
   workflowRepository,
   workflowResultRepository,
@@ -239,6 +240,8 @@ export function createWorkflowServices(
       id: uuidv4(),
       workflowId: workflow.id,
       workflowName: workflow.name,
+      // Copied at start, so history stays attributable after the workflow is re-scoped or deleted.
+      projectId: resolveProjectId(workflow, projectRepository.list()),
       status: 'running',
       trigger,
       startedAt: now(),
@@ -565,6 +568,8 @@ export function createWorkflowServices(
             workflowId: workflow.id,
             workflowRunId: run.id,
             nodeId: node.id,
+            // The run's own project, so a skill run and the workflow run that caused it agree.
+            projectId: run.projectId ?? resolveProjectId(workflow, projectRepository.list()),
           };
           if (!skill || !skill.enabled) {
             // A skip, not a failure: nothing was attempted, so this must not count as a

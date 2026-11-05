@@ -5,6 +5,7 @@ import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Express } from 'express';
 import type { Project } from '@lofiaistudio/shared';
+import { INTERNAL_PROJECT_ID, LOFIAISTUDIO_PROJECT_ID, LOFIAISTUDIO_PROJECT_NAME } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
 
@@ -221,5 +222,42 @@ describe('GET /api/projects/:projectId/summary', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('built-in projects (the middleware)', () => {
+  it('adds the two the scope rules name, and flags the rows that predate the flag', async () => {
+    // An install seeded before project scoping existed: Internal is there (renamed, and without the
+    // flag) and the reference project was never created. The middleware is what makes the scope
+    // picker's two named options real on such an install.
+    repos.projectRepository.replace([
+      {
+        id: INTERNAL_PROJECT_ID,
+        name: 'Renamed internal',
+        description: '',
+        status: 'active',
+        environment: 'local',
+        members: [],
+        retentionDays: 90,
+        nodes: [],
+        edges: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    const res = await apiRequest(app).get('/api/projects').expect(200);
+    const rows = res.body.data as Project[];
+
+    expect(rows.map((row) => row.id)).toEqual([INTERNAL_PROJECT_ID, LOFIAISTUDIO_PROJECT_ID]);
+    // Add-only: the user's row keeps its name, and only gains the flag.
+    expect(rows.find((row) => row.id === INTERNAL_PROJECT_ID)).toMatchObject({
+      builtIn: true,
+      name: 'Renamed internal',
+    });
+    expect(rows.find((row) => row.id === LOFIAISTUDIO_PROJECT_ID)).toMatchObject({
+      builtIn: true,
+      name: LOFIAISTUDIO_PROJECT_NAME,
+    });
   });
 });

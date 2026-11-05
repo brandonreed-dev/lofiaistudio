@@ -93,7 +93,7 @@ cosmetic field.
 
 | Mock | Here |
 | --- | --- |
-| Project switcher with three literal options | The real **`projects`** collection, plus "All projects" |
+| Project switcher with three literal options | The real **`projects`** collection, plus "All projects" — rendered by the **shared scope picker**, which is the same control every panel uses. Choosing a project here filters every other panel too (`docs/refactor/15-projects-sprint.md`), and a new card is stamped with the selected project (under All projects that is **Internal**, so a card can never be created with no project at all). A card whose `projectId` resolves to another project is not on this board. |
 | Assignees `Brandon / JAYNE / Qwen / LFM` with hard-coded colours | The real **`agents`** (+ **`users`** when accounts exist); an agent's colour is its own `colorA`, a person's is derived from their id. Agent vs person is **derived** from which collection holds the id, never stored twice |
 | "Connect Linear, Jira…" and a *Connect & import* that invents three issues | The dialog lists the real **`integrations`** collection: a tracker reads as connected only when a row says `status: 'connected'`, *Connect* goes to the Integrations panel, and *Disconnect* is a real write. There is no importer |
 | "▶ Run agent" → a 2.2 s timer appends two canned comments and moves the card to *In review* | **"Ask @JAYNE"** — prefills the Chat composer with the card's brief and an `@name` mention, which is what routes a Chat message to that agent's model and prompt (`useChatStream`). Nothing is sent, and the card's status stays the user's to change |

@@ -27,7 +27,6 @@ interface AgentsState extends AgentFilters {
   setStatus: (status: AgentFilters['status']) => void;
   setSearch: (search: string) => void;
   setSort: (sort: AgentFilters['sort']) => void;
-  setProject: (project: string) => void;
   setStarredOnly: (starredOnly: boolean) => void;
   clearFilters: () => void;
 }
@@ -36,7 +35,6 @@ const EMPTY_FILTERS: AgentFilters = {
   status: 'all',
   search: '',
   sort: 'name',
-  project: '',
   starredOnly: false,
 };
 
@@ -57,7 +55,6 @@ export const useAgentsStore = create<AgentsState>((set) => ({
   setStatus: (status) => set({ status }),
   setSearch: (search) => set({ search }),
   setSort: (sort) => set({ sort }),
-  setProject: (project) => set({ project }),
   setStarredOnly: (starredOnly) => set({ starredOnly }),
   clearFilters: () => set({ ...EMPTY_FILTERS }),
 }));

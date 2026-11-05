@@ -79,6 +79,14 @@ export interface ChatSession {
   parameters?: TextGenerationParams;
   memory?: ChatMemoryConfig;
   folderId?: string;
+  /**
+   * The project the conversation belongs to, stamped when it is created.
+   *
+   * A session is a real record (the assistant dock's thread is one too), so it is scopeable like any
+   * other: History lists this project's conversations, and "Continue in Chat" keeps the one it was
+   * opened with.
+   */
+  projectId?: string;
   pinnedMessageIds?: string[];
   tags?: string[];
   branchParentId?: string;

@@ -58,6 +58,14 @@ export interface SocialAccountInput {
   password?: string;
   /** Where the account publishes, when the platform needs a destination (Reddit's subreddit). */
   target?: string;
+  /**
+   * The project the account belongs to, **read only on create**.
+   *
+   * An account is created by someone working inside a project, so the panel stamps it. `updateAccount`
+   * deliberately never reads this: an edit (a renamed handle, a replaced token) must not move the
+   * account between projects, which is the sprint's "updates never write `projectId`" rule.
+   */
+  projectId?: string;
 }
 
 /** Replace a secret with a recognisable stub. The head is kept so a user can tell two apart. */
@@ -296,6 +304,8 @@ export async function createAccount(input: SocialAccountInput, deps: BlueskyDeps
     ...(verified.externalId ? { externalId: verified.externalId } : {}),
     ...(verified.clientId ? { clientId: verified.clientId } : {}),
     ...(target ? { target } : {}),
+    // Stamped once, at creation. The account's project is not an editable field anywhere.
+    ...(input.projectId?.trim() ? { projectId: input.projectId.trim() } : {}),
     ...secretsToStore(verified.secrets),
     ...(typeof verified.test.followersCount === 'number'
       ? { followersCount: verified.test.followersCount, followersReportedAt: now }
@@ -338,6 +348,9 @@ export function updateAccount(id: string, patch: SocialAccountInput): SocialAcco
 
   // `Patch`, not `Partial`: clearing an instance URL needs an explicit `undefined`, which
   // `Partial` cannot express under `exactOptionalPropertyTypes` (`docs/refactor/06-conventions.md` §4).
+  //
+  // `projectId` is absent from this list on purpose: an account's project is set once, at creation, and
+  // an edit — a renamed handle, a replaced token — must never move it between projects.
   const updates: Patch<SocialAccount> = { updatedAt: new Date().toISOString() };
   if (typeof patch.name === 'string' && patch.name.trim()) updates.name = patch.name.trim();
   if (typeof patch.handle === 'string' && patch.handle.trim()) updates.handle = patch.handle.trim();

@@ -101,6 +101,16 @@ describe('POST /api/tasks', () => {
     expect(res.body.error).toContain('priority must be one of');
   });
 
+  it('refuses a project attribution the scope filter could not read', async () => {
+    // A non-string id or a scope outside `'global' | 'project'` would isolate the card in Internal
+    // with no visible cause, so the write is refused rather than stored.
+    const badScope = await apiRequest(app).post('/api/tasks').send({ name: 'X', scope: 'everywhere' }).expect(400);
+    expect(badScope.body.error).toContain("scope must be 'global' or 'project'");
+
+    const badId = await apiRequest(app).post('/api/tasks').send({ name: 'X', projectId: 7 }).expect(400);
+    expect(badId.body.error).toContain('projectId must be a string');
+  });
+
   it('refuses labels that are not strings', async () => {
     const res = await apiRequest(app)
       .post('/api/tasks')

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { cn } from '@/lib/utils';
 import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import {
   addDays,
   formatDayLabel,
@@ -116,6 +117,8 @@ export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent, onOpenParams 
       </div>
 
       <span className="flex-1" />
+
+      <ProjectScopeSelect id="calendar-scope" />
 
       <label className="flex w-[360px] max-w-full items-center gap-2 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-1.5 focus-within:border-[var(--accent)]">
         <Sparkles size={14} className="shrink-0 text-[var(--text-3)]" />

@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import type { TaskSchedule, Workflow, WorkflowRun } from '@lofiaistudio/shared';
-import { isJobEventType, isTaskScheduleTrigger, scheduleTrigger, TASK_SCHEDULE_TRIGGERS } from '@lofiaistudio/shared';
+import {
+  isJobEventType,
+  isTaskScheduleTrigger,
+  projectAttributionProblem,
+  scheduleTrigger,
+  TASK_SCHEDULE_TRIGGERS,
+} from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import { createApiRouteHelpers } from './context.js';
 import { parseCron } from '../../scheduler/cronParser.js';
@@ -52,6 +58,9 @@ export function createTaskSchedulesRouter(deps: TaskSchedulesRouterDeps): Router
    * `event` only when the trigger is `'event'`.
    */
   createCrudRoutes<TaskSchedule>('/', 'taskSchedules', (body, existing) => {
+    const attribution = projectAttributionProblem(body);
+    if (attribution) return attribution;
+
     // The row this write would produce, so a partial patch is judged against the record
     // it would create rather than against the payload alone.
     const merged = { ...existing, ...body } as Partial<TaskSchedule>;

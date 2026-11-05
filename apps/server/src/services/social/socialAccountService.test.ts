@@ -170,6 +170,21 @@ describe('createAccount', () => {
       /Enter the account handle/,
     );
   });
+
+  it('stamps the project the account was connected in, once', async () => {
+    const { impl } = blueskyFetch();
+
+    const account = await service.createAccount({ ...BLUESKY_INPUT, projectId: 'project-aiclip' }, { fetchImpl: impl });
+
+    // The account's project is what the Socials panel filters by, so it has to survive the round trip
+    // through storage rather than living only on the response.
+    expect(account.projectId).toBe('project-aiclip');
+    expect(repo.socialAccountRepository.list()[0]?.projectId).toBe('project-aiclip');
+    // Nothing to attribute when the caller had no scope, rather than an empty string to resolve later.
+    expect(await service.createAccount({ ...BLUESKY_INPUT, projectId: '  ' }, { fetchImpl: impl })).not.toHaveProperty(
+      'projectId',
+    );
+  });
 });
 
 describe('updateAccount', () => {
@@ -196,6 +211,17 @@ describe('updateAccount', () => {
     const after = repo.socialAccountRepository.list()[0]!;
     expect(after.appSecret).not.toBe(before);
     expect(service.revealCredentials(after).appSecret).toBe('new-app-password');
+  });
+
+  it('cannot re-scope an account, however the patch spells it', async () => {
+    const { impl } = blueskyFetch();
+    const created = await service.createAccount({ ...BLUESKY_INPUT, projectId: 'project-aiclip' }, { fetchImpl: impl });
+
+    // A rename is the moment a stale payload would move the account to whatever project the editor
+    // happened to be scoped to, which is exactly what must not happen.
+    service.updateAccount(created.id, { name: 'Renamed', projectId: 'project-lofiaistudio' });
+
+    expect(repo.socialAccountRepository.list()[0]!.projectId).toBe('project-aiclip');
   });
 
   it('writes the switch, clears an instance URL, and answers undefined for an unknown id', async () => {

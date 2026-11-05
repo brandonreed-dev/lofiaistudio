@@ -21,6 +21,7 @@ import {
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
+import { projectIdForCreate } from './projectScopeStore';
 
 export interface GeneratedVideo {
   id: string;
@@ -39,6 +40,8 @@ export interface GeneratedVideo {
    * Absent on clips stored before image-to-video existed.
    */
   usedReference?: boolean;
+  /** The project this clip was produced in — stamped at generation time (see `GeneratedImage.projectId`). */
+  projectId?: string;
 }
 
 /** Text-to-video vs image-to-video. */
@@ -174,10 +177,12 @@ export const useVideoStore = create<VideoState>()((set, get, api) => ({
   // Current results
   videos: [],
   addVideo: (video) => {
-    const history = [video, ...get().history].slice(0, VIDEO_HISTORY_LIMIT);
+    // Stamped at the one entry point, like `addImages`: the clip belongs to the project it was made in.
+    const stamped = video.projectId ? video : { ...video, projectId: projectIdForCreate() };
+    const history = [stamped, ...get().history].slice(0, VIDEO_HISTORY_LIMIT);
     writeJsonStorage(STORAGE_KEYS.video.history, history);
     set({
-      videos: [video, ...get().videos],
+      videos: [stamped, ...get().videos],
       history,
     });
   },

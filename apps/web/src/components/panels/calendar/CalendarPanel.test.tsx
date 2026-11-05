@@ -306,6 +306,8 @@ describe('CalendarPanel', () => {
           startMinutes: 540,
           endMinutes: 600,
           calendarId: 'local',
+          // Stamped from the Studio-wide scope (All projects → Internal).
+          projectId: 'project-internal',
         },
       }),
     );
@@ -386,6 +388,7 @@ describe('CalendarPanel', () => {
           calendarId: 'local',
           linkedMessageId: 'm1',
           linkedMessageSubject: 'Quote for the dashboard rebuild?',
+          projectId: 'project-internal',
         },
       }),
     );

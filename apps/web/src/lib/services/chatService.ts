@@ -66,7 +66,7 @@ export async function fetchSessionMessages(sessionId: string): Promise<ChatMessa
  */
 export async function createChatSession(
   sessionId: string,
-  options: { name?: string; tags?: string[] } = {},
+  options: { name?: string; tags?: string[]; projectId?: string } = {},
 ): Promise<void> {
   const now = new Date().toISOString();
   await api('/api/chat/sessions', {
@@ -76,6 +76,8 @@ export async function createChatSession(
       name: options.name ?? 'New Chat',
       modelId: '',
       ...defined('tags', options.tags),
+      // The project the conversation belongs to, so History can be scoped like every other list.
+      ...defined('projectId', options.projectId),
       createdAt: now,
       updatedAt: now,
     }),
@@ -145,6 +147,8 @@ export interface ChatSessionRecordPayload {
   modelId: string;
   branchParentId?: string;
   branchRootId?: string;
+  /** The project the session belongs to (a branch copies its parent's). */
+  projectId?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -160,6 +164,7 @@ export async function createChatSessionRecord(payload: ChatSessionRecordPayload)
       modelId: payload.modelId,
       branchParentId: payload.branchParentId,
       branchRootId: payload.branchRootId,
+      ...defined('projectId', payload.projectId),
       createdAt: payload.createdAt ?? now,
       updatedAt: payload.updatedAt ?? now,
     }),

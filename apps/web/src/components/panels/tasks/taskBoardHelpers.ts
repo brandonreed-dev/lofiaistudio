@@ -28,18 +28,17 @@ function matchesQuery(task: Task, query: string): boolean {
 /**
  * The cards a filter bar state leaves visible.
  *
- * `projectId` is optional and lives outside `TaskFilters` because the project is a
- * board scope, not one of the filter bar's axes — but it narrows the same list, so it
- * is applied here rather than by a second pass at the call site.
+ * The project is **not** one of these axes: it is the Studio-wide scope (`projectScopeStore`), which
+ * the panel applies before calling this — so there is one project rule rather than two that can
+ * disagree. The remaining four axes are the filter bar's own.
  */
-export function filterTasks(tasks: Task[], filters: TaskFilters & { projectId?: string }): Task[] {
+export function filterTasks(tasks: Task[], filters: TaskFilters): Task[] {
   return tasks.filter(
     (task) =>
       matchesQuery(task, filters.query) &&
       (!filters.assigneeId || task.assigneeId === filters.assigneeId) &&
       (filters.priority === 'all' || task.priority === filters.priority) &&
-      (filters.label === 'all' || task.labels.includes(filters.label)) &&
-      (!filters.projectId || task.projectId === filters.projectId),
+      (filters.label === 'all' || task.labels.includes(filters.label)),
   );
 }
 

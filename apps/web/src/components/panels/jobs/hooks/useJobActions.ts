@@ -3,6 +3,7 @@ import type { TaskSchedule } from '@lofiaistudio/shared';
 import { createEntity, deleteEntity, runJob, updateEntity } from '@/lib/queries/collections';
 import { useJobsStore } from '@/stores/jobsStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 import { schedulePayload } from '../jobEditorHelpers';
 import type { JobDraft } from '../types';
 
@@ -74,6 +75,8 @@ export function useJobActions(): JobActions {
         ...rest
       } = schedule;
       try {
+        // A copy keeps the original's project, so duplicating a job does not quietly re-home it
+        // (the payload spreads `rest`, which now carries `projectId`).
         await createEntity('taskSchedules', { ...rest, name: `${schedule.name} copy`, enabled: false });
       } catch (error) {
         pushToast(describeError(error, `Could not duplicate ${schedule.name}.`));
@@ -114,7 +117,9 @@ export function useJobActions(): JobActions {
       const payload = schedulePayload(draft);
       try {
         if (draft.id) await updateEntity('taskSchedules', draft.id, payload);
-        else await createEntity('taskSchedules', payload);
+        // A new job belongs to the scope that created it (All projects → Internal). An edit leaves
+        // `projectId` out, so a saved job keeps the attribution it already had.
+        else await createEntity('taskSchedules', { ...payload, projectId: projectIdForCreate() });
       } catch (error) {
         pushToast(describeError(error, `Could not save ${payload.name ?? 'the job'}.`));
       }

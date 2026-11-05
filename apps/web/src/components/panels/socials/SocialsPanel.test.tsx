@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -13,6 +13,7 @@ import type {
 } from '@lofiaistudio/shared';
 import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { useSocialsStore } from '@/stores/socialsStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { SocialsPanel } from './SocialsPanel';
@@ -835,5 +836,44 @@ describe('the X two-step connect', () => {
 
     // The required fields are the reason: a consumer key with no secret cannot sign anything.
     expect((within(dialog).getByRole('button', { name: 'Authorize on X' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('the project scope', () => {
+  afterEach(() => useProjectScopeStore.setState({ scopeId: '' }));
+
+  /** One account in `project-aiclip`, the other studio-wide. */
+  function scopeAccounts() {
+    server.use(
+      http.get('/api/social/accounts', () =>
+        apiOk([
+          { ...ACCOUNTS[0]!, projectId: 'project-aiclip' },
+          { ...ACCOUNTS[1]!, projectId: 'project-internal' },
+        ]),
+      ),
+    );
+  }
+
+  it('keeps the account in scope and drops the one that is not', async () => {
+    scopeAccounts();
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+
+    renderPanel();
+    await waitFor(() => expect(screen.getByText('LoFi AI Studio')).toBeDefined());
+
+    expect(screen.queryByText('Docs bot')).toBeNull();
+    // The KPI row reads the same list: `1/1` connected, not `1/2` over a single card.
+    expect(kpi('connected')).toContain('1/1');
+  });
+
+  it('narrows the queue by their account, not by a project of their own', async () => {
+    scopeAccounts();
+    // `a2` is the account in this project; the post that targets `a1` is not queued here.
+    useProjectScopeStore.setState({ scopeId: 'project-internal' });
+
+    renderPanel('/socials?tab=queue');
+    await screen.findByText('Partial fan-out');
+
+    expect(screen.queryByText('Release notes')).toBeNull();
   });
 });

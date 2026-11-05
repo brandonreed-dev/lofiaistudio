@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { Skill, SkillRun } from '@lofiaistudio/shared';
@@ -7,6 +7,7 @@ import { apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useSkillsStore } from '@/stores/skillsStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { SkillsPanel } from './SkillsPanel';
 
 installMemoryStorage();
@@ -114,6 +115,14 @@ const RUNS: SkillRun[] = [
 
 installMsw(
   http.get('/api/skills', () => apiOk(SKILLS)),
+  // The scope picker's options; the fixtures carry no project, so they resolve to Internal — the
+  // scope that shows them.
+  http.get('/api/projects', () =>
+    apiOk([
+      { id: 'project-internal', name: 'Internal', description: '', status: 'active' },
+      { id: 'project-lofiaistudio', name: 'LoFi AI Studio', description: '', status: 'active' },
+    ]),
+  ),
   http.get('/api/skillRuns', () => apiOk(RUNS)),
   http.get('/api/skillVersions', () => apiOk([])),
   http.get('/api/agents', () => apiOk([{ id: 'a1', name: 'JAYNE', skillIds: ['s1'] }])),
@@ -147,6 +156,7 @@ function table() {
 beforeEach(() => {
   h.pushToast.mockReset();
   h.openDrawer.mockReset();
+  useProjectScopeStore.setState({ scopeId: '' });
   useSkillsStore.setState({
     view: 'table',
     tab: 'installed',
@@ -245,5 +255,19 @@ describe('SkillsPanel', () => {
     renderPanel();
 
     await waitFor(() => expect(screen.getByText('No skills installed yet.')).toBeTruthy());
+  });
+});
+
+describe('the Studio-wide project scope', () => {
+  it('says a project has no skills rather than reporting an empty install', async () => {
+    await renderReady();
+
+    // Every fixture carries no project, so they resolve to Internal; another project sees none.
+    act(() => useProjectScopeStore.setState({ scopeId: 'project-lofiaistudio' }));
+
+    await waitFor(() => expect(screen.getByText('No skills in this project.')).toBeTruthy());
+    // The distinction matters: "installed yet" would read as data loss.
+    expect(screen.queryByText('No skills installed yet.')).toBeNull();
+    expect(screen.getByText(/live in Internal/)).toBeTruthy();
   });
 });

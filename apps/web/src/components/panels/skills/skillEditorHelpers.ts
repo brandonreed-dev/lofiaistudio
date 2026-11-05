@@ -259,6 +259,10 @@ export function duplicateSkillPayload(skill: Skill): SkillPayload {
     configSchema: skill.configSchema ?? {},
     runInputDefaults: skill.runInputDefaults ?? {},
     source: 'user',
+    // A copy belongs where the original does — including "global", which a copy of a universal
+    // skill must keep or it would silently vanish from every project but one.
+    projectId: skill.projectId ?? '',
+    scope: skill.scope ?? 'project',
   };
 }
 

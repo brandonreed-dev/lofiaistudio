@@ -4,6 +4,7 @@
 
 import type { SkillExecutionType } from '../skillExecution.js';
 import type { StudioOperation } from '../studioOperations.js';
+import type { ProjectScope } from '../projects.js';
 
 /**
  * How a skill got here.
@@ -57,6 +58,16 @@ export interface Skill {
   requires?: string;
   /** Provenance — what the panel's "Custom" tab filters on. */
   source?: SkillSource;
+  /**
+   * The `projects` row this skill belongs to.
+   *
+   * Absent is **not** "global": an unattributed skill resolves to `Internal` (strict isolation —
+   * `docs/refactor/15-projects-sprint.md`). A skill everyone should see says `scope: 'global'`,
+   * which is what the shipped bundle's universal defaults do.
+   */
+  projectId?: string;
+  /** `global` = available in every project. Absent means project-bound. */
+  scope?: ProjectScope;
   createdAt: string;
   updatedAt: string;
 }

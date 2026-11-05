@@ -6,6 +6,7 @@ import { createEntity, deleteEntity, refreshCollections, updateEntity } from '@/
 import { api } from '@/lib/api';
 import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore, type DrawerTab } from '@/stores/orchestrationStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 import { duplicateSkillPayload, importEntries, skillImportPayload, skillRequestBody } from '../skillEditorHelpers';
 
 /** What the execute endpoint answers, whichever execution type ran. */
@@ -98,6 +99,7 @@ export function useSkillActions(): SkillActions {
   const duplicate = useCallback(
     async (skill: Skill) => {
       try {
+        // A copy stays where the original lives, not where the Studio happens to be scoped.
         await createEntity('skills', skillRequestBody(duplicateSkillPayload(skill)));
       } catch (error) {
         pushToast(error instanceof Error ? error.message : 'Could not duplicate the skill');
@@ -151,7 +153,9 @@ export function useSkillActions(): SkillActions {
       let created = 0;
       for (const payload of payloads) {
         try {
-          await createEntity('skills', payload);
+          // An imported skill belongs to the scope that imported it; a bundle default says
+          // `scope: 'global'` instead, which is what keeps the shipped content everywhere.
+          await createEntity('skills', { ...payload, projectId: projectIdForCreate() });
           created += 1;
         } catch (error) {
           // Per entry, and reported at the end: a batch that half-succeeds must not claim to

@@ -18,6 +18,7 @@ import {
 } from './shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { useModelStore } from './modelStore';
+import { projectIdForCreate, isInCurrentScope } from './projectScopeStore';
 import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
 import {
   fetchChatSessions,
@@ -182,7 +183,10 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
         }
         // Select the most recent hydrated session so the chat tab has
         // content after reload instead of spawning an empty session.
-        const firstId = sessions[0]?.id;
+        //
+        // "Most recent **in scope**": auto-selecting a conversation the scope excludes would open a
+        // thread that the sidebar does not list, and the panel would contradict itself on first paint.
+        const firstId = sessions.find((session) => isInCurrentScope(session))?.id;
         return {
           sessions: nextSessions,
           sessionMeta,
@@ -330,6 +334,8 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     const now = new Date().toISOString();
     const name = options?.name?.trim() || 'New Chat';
     const tags = options?.tags ?? [];
+    // Read at creation time, not render time: the scope may have changed since the panel mounted.
+    const projectId = projectIdForCreate();
     const meta: ChatSession = {
       id: sessionId,
       name,
@@ -339,6 +345,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       messageCount: 0,
       createdAt: now,
       updatedAt: now,
+      projectId,
     };
     set((state) => ({
       sessions: { ...state.sessions, [sessionId]: [] },
@@ -346,7 +353,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       currentSessionId: sessionId,
     }));
     try {
-      await createChatSession(sessionId, { name, tags });
+      await createChatSession(sessionId, { name, tags, projectId });
     } catch {
       /* ignore */
     }
@@ -412,6 +419,10 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       messageCount: branchMessages.length,
       createdAt: now,
       updatedAt: now,
+      // A branch belongs where its parent does, not where the Studio happens to be scoped.
+      ...(get().sessionMeta[sessionId]?.projectId
+        ? { projectId: get().sessionMeta[sessionId]!.projectId as string }
+        : {}),
     };
     set((state) => ({
       sessions: { ...state.sessions, [branchId]: branchMessages },
@@ -425,6 +436,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
         modelId: meta.modelId,
         branchParentId: sessionId,
         ...defined('branchRootId', meta.branchRootId),
+        ...defined('projectId', meta.projectId),
       });
       for (const message of branchMessages) {
         await saveChatMessage(branchId, message);

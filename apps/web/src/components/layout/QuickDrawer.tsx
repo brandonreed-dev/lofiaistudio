@@ -3,6 +3,7 @@ import { createEntity, updateEntity } from '@/lib/queries/collections';
 import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
 import type {
   Agent,
   Integration,
@@ -155,7 +156,7 @@ export function QuickDrawer() {
     const collection = collections[kind];
     let payload: unknown;
     try {
-      payload = buildDrawerPayload(kind, name, description, form);
+      payload = buildDrawerPayload(kind, name, description, form, projectIdForCreate());
     } catch (e) {
       if (e instanceof SyntaxError) {
         store.pushToast('Invalid JSON in skill fields');
@@ -242,7 +243,11 @@ export function QuickDrawer() {
                     <span>Project</span>
                     <Input
                       name="project"
-                      defaultValue={(entity as { project?: string } | null)?.project ?? 'Internal'}
+                      defaultValue={
+                        (entity as { project?: string } | null)?.project ??
+                        projects.find((candidate) => candidate.id === projectIdForCreate())?.name ??
+                        'Internal'
+                      }
                     />
                   </label>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
@@ -279,12 +284,21 @@ export function QuickDrawer() {
   );
 }
 
-function buildDrawerPayload(kind: DrawerPayloadKind, name: string, description: string, form: FormData) {
+function buildDrawerPayload(
+  kind: DrawerPayloadKind,
+  name: string,
+  description: string,
+  form: FormData,
+  /** The Studio-wide scope's project, stamped on a create so the row is attributable. */
+  projectId: string,
+) {
   if (kind === 'workflow') {
     return {
       name,
       description,
       project: String(form.get('project') || 'Internal'),
+      // The id is the record; `project` above stays the legacy display label the Agents lightbox shows.
+      projectId,
       category: String(form.get('category') || 'General'),
       enabled: true,
       nodes: [
@@ -307,7 +321,6 @@ function buildDrawerPayload(kind: DrawerPayloadKind, name: string, description: 
   if (kind === 'project') return { name, description, status: 'active' };
   return { name, category: 'Custom', status: 'needs_config' };
 }
-
 function capitalize(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

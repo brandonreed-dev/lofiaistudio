@@ -2,6 +2,8 @@ import { Download, FileText, MessageSquare, Plus, Radio, Search, Users } from 'l
 import { SubTab } from '@/components/ui/field';
 import { useChatStore } from '@/stores/chatStore';
 import { useChannels } from '@/lib/queries/channels';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { ChatPanelTab } from '../types';
 
 interface ChatHeaderProps {
@@ -20,7 +22,11 @@ interface ChatHeaderProps {
  * the root stays a thin orchestrator.
  */
 export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExport }: ChatHeaderProps) {
-  const sessionCount = useChatStore((s) => Object.keys(s.sessions).length);
+  const sessionMeta = useChatStore((s) => s.sessionMeta);
+  const { isVisible } = useProjectScope();
+  // The History count is the **scoped** count: a badge that outnumbers the rows below it is the one
+  // thing a scope filter must never do.
+  const sessionCount = Object.values(sessionMeta).filter((session) => isVisible(session)).length;
   const templateCount = useChatStore((s) => s.templates.length);
   // The tab polls; the header only needs the count, so it reads the cache.
   const { data: channels = [] } = useChannels({ poll: false });
@@ -32,7 +38,9 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
     <>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="text-[22px] font-bold tracking-[-0.015em]">Chat</h1>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="flex-1" />
+        <ProjectScopeSelect id="chat-scope" />
+        <div className="flex shrink-0 items-center gap-2">
           {onChatTab && (
             <button
               type="button"

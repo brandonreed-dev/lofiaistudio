@@ -1,30 +1,27 @@
-import type { Project } from '@lofiaistudio/shared';
 import { PageHeader } from '@/components/ui/feedback';
 import { cn } from '@/lib/utils';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { useTasksStore } from '@/stores/tasksStore';
 
 /**
  * The board's header: which project, which layout, what is synced, and how to add a card.
  *
- * The project list is the real `projects` collection (the mock's three options were
- * literals) and the sync pill states the real integration status — it is not a
- * decorative "connected" badge.
+ * The project picker is the **shared** scope control, not a board-local select: switching project
+ * here switches it for every panel (the Projects page is the operational hub), and the board no
+ * longer keeps a second copy of the value in `tasksStore`. The sync pill states the real integration
+ * status — it is not a decorative "connected" badge.
  */
 export function TaskBoardHeader({
-  projects,
   connectedIntegrations,
   onNewTask,
   onOpenIntegrations,
 }: {
-  projects: Project[];
   connectedIntegrations: string[];
   onNewTask: () => void;
   onOpenIntegrations: () => void;
 }) {
   const view = useTasksStore((state) => state.view);
   const setView = useTasksStore((state) => state.setView);
-  const projectId = useTasksStore((state) => state.projectId);
-  const setProjectId = useTasksStore((state) => state.setProjectId);
 
   const synced = connectedIntegrations.length > 0;
 
@@ -34,22 +31,7 @@ export function TaskBoardHeader({
       subtitle="Everything in flight, from idea to done. Cards move across the board; agents and people can both own one."
       actions={
         <>
-          <label className="sr-only" htmlFor="tasks-project">
-            Project
-          </label>
-          <select
-            id="tasks-project"
-            className="h-8 cursor-pointer rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2 text-[12.5px] text-[var(--text-0)]"
-            value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-          >
-            <option value="">All projects</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
+          <ProjectScopeSelect id="tasks-scope" />
 
           <div
             className="inline-flex rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] p-0.5"

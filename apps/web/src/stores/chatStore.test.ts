@@ -493,7 +493,13 @@ describe('chatStore tool calls and sessions', () => {
     expect(sessionId).toBeTruthy();
     expect(useChatStore.getState().currentSessionId).toBe(sessionId);
     expect(useChatStore.getState().sessions[sessionId]).toEqual([]);
-    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId, { name: 'New Chat', tags: [] });
+    // The session is stamped with the Studio-wide scope: under All projects that is Internal.
+    expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId, {
+      name: 'New Chat',
+      tags: [],
+      projectId: 'project-internal',
+    });
+    expect(useChatStore.getState().sessionMeta[sessionId]?.projectId).toBe('project-internal');
   });
 
   it('createSession forwards a name and tags, so the assistant dock can find its own thread', async () => {
@@ -507,6 +513,7 @@ describe('chatStore tool calls and sessions', () => {
     expect(mocked.createChatSession).toHaveBeenCalledWith(sessionId, {
       name: 'Assistant',
       tags: ['assistant'],
+      projectId: 'project-internal',
     });
   });
 

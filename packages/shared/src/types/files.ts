@@ -55,6 +55,38 @@ export interface CodeTreeResponse {
   truncated: boolean;
 }
 
+/**
+ * Body of `GET /api/code/workspaces`.
+ *
+ * A workspace is a root the Code panel can browse. They are **project-attributed**: the three
+ * storage sources belong to `Internal` (they are Studio-wide outputs), and a project that models a
+ * checkout (the `LoFi AI Studio` reference project) has its repository as a second kind of root.
+ *
+ * `servesMedia` is the difference that matters in the UI: storage roots sit under the
+ * `/api/files/:sourceId` mount, so their entries carry a `mediaUrl` and preview inline; repository
+ * files do not, so the panel says so instead of pointing an `<img>` at a URL that would 404.
+ */
+export interface CodeWorkspace {
+  /** `storage:<sourceId>` or `repo:<projectId>`. */
+  id: string;
+  label: string;
+  kind: 'storage' | 'repo';
+  /** The `projects` row the workspace belongs to. */
+  projectId: string;
+  /** Absolute path on disk. */
+  root: string;
+  servesMedia: boolean;
+  /** Why a workspace is listed but limited (a repo with no media mount, a missing checkout). */
+  note?: string;
+}
+
+/** What `GET /api/code/workspaces` answers. */
+export interface CodeWorkspaceList {
+  workspaces: CodeWorkspace[];
+  /** The id `GET /api/code/tree` uses when the caller names none. */
+  defaultWorkspaceId: string;
+}
+
 // ============================================
 // Storage (the Storage panel's browsing contract)
 // ============================================
@@ -74,6 +106,14 @@ export interface StorageSource {
   /** Absolute path on disk. */
   path: string;
   exists: boolean;
+  /**
+   * The `projects` row the source belongs to.
+   *
+   * The three Studio output directories are attributed to `Internal` — they are written by the
+   * runtimes, not by a project — so the Storage panel's scope picker narrows the source strip by a
+   * real field rather than by a guess.
+   */
+  projectId: string;
 }
 
 /**

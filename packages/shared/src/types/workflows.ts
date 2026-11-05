@@ -3,6 +3,7 @@
 // ============================================
 
 import type { JobStatus } from './jobs.js';
+import type { ProjectScope } from '../projects.js';
 
 export type WorkflowNodeType =
   | 'trigger.schedule'
@@ -64,7 +65,15 @@ export interface Workflow {
   id: string;
   name: string;
   description: string;
+  /**
+   * The legacy project label (a name on seeded rows). Read only as a fallback by
+   * `resolveProjectId`; `projectId` is the field the scope filter uses.
+   */
   project: string;
+  /** The `projects` row this workflow belongs to. */
+  projectId?: string;
+  /** `global` = listed in every project. Absent means project-bound. */
+  scope?: ProjectScope;
   category: string;
   enabled: boolean;
   nodes: WorkflowNode[];
@@ -77,6 +86,14 @@ export interface WorkflowRun {
   id: string;
   workflowId: string;
   workflowName: string;
+  /**
+   * The project the run belongs to, copied from the workflow at run time.
+   *
+   * Copied rather than looked up because a run outlives the workflow's project assignment — a
+   * workflow moved to another project must not retroactively re-scope its history, and a deleted
+   * workflow's runs still have to be attributable.
+   */
+  projectId?: string;
   status: JobStatus;
   trigger: 'manual' | 'schedule' | 'task';
   startedAt: string;

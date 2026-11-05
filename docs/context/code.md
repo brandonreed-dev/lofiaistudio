@@ -21,11 +21,25 @@ How the Code panel reads a workspace, what it will and will not do to a file, an
 | Import service (shared with Workflows) | `apps/web/src/lib/services/workflowImport.ts` |
 | Route | `/code` (`routes/routePaths.ts`), nav group **Tools** |
 
-## The workspace
+## The workspaces
 
-The workspace **is** the Studio's outputs directory (`outputsDir()`), which is also the
-root of the `/api/files/lofiaistudio` static mount. That is not a coincidence to rely on
-silently: it is what makes the previews real.
+The panel browses **roots**, not one hard-coded directory. `GET /api/code/workspaces` enumerates them,
+each with the project it belongs to, and the picker's list is narrowed by the Studio-wide scope:
+
+| Workspace | Project | Serves media |
+| --- | --- | --- |
+| `storage:lofiaistudio`, `storage:comfyui`, `storage:unsloth` — the Storage sources' directories | `Internal`: a runtime writes them, not a project | yes, under `/api/files/:sourceId` |
+| `repo:<LoFi AI Studio>` — this checkout, rooted at `dirname(bundleDir())` | the project that models the repository | **no** |
+
+The first workspace **is** the Studio's outputs directory (`outputsDir()`), which is also the root of the
+`/api/files/lofiaistudio` static mount. That is not a coincidence to rely on silently: it is what makes
+the previews real, and why the other storage roots carry a `mediaUrl` while the repository does not.
+
+`workspace` travels as a query parameter (`/tree`, `/files`, `/file`, `DELETE /file`) or a body field
+(`POST /file`, `/rename`) on **every** call, so a save can never land in a root the panel is not showing.
+No parameter means the first workspace, so an older client behaves exactly as it did before. A workspace
+id the server does not know is a **400**, never a fall back to the default — a silent default is how a
+file ends up in the wrong directory.
 
 `GET /api/code/tree` returns the whole workspace in one request — the explorer renders the
 full tree like the design does, and Quick open has to be able to find a file the user has
@@ -47,7 +61,8 @@ Each entry carries three things the panel branches on:
 - **`mediaUrl`** — present **only when the server can actually serve the file**, i.e. it
   sits under the static outputs mount. The panel renders an image or a media player from
   it, and says the file is not served when it is absent, instead of pointing an `<img>` at
-  a URL that 404s. A workspace configured elsewhere simply omits it.
+  a URL that 404s. A repository workspace omits it for every entry, because the media mount
+  does not serve that root.
 - `size` / `modifiedAt`, on files only.
 
 ## The three surfaces

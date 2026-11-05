@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useImageStore } from './imageStore';
 import { installMemoryStorage } from './shared/testStorage';
+import { useProjectScopeStore } from './projectScopeStore';
 
 installMemoryStorage();
 
@@ -174,5 +175,30 @@ describe('useImageStore (ComfyUI parity)', () => {
       });
       expect(useImageStore.getState().selectedWorkflowId).toBe('studio:keep');
     });
+  });
+});
+
+describe('project attribution', () => {
+  beforeEach(() => {
+    useImageStore.setState({ images: [] });
+    useProjectScopeStore.setState({ scopeId: '' });
+  });
+
+  it('stamps a generated image with the project in scope, and leaves an existing stamp alone', () => {
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+
+    useImageStore.getState().addImages([makeImage('a')]);
+    expect(useImageStore.getState().images[0]!.projectId).toBe('project-aiclip');
+
+    // Re-imported history keeps the project it was generated in rather than being re-attributed.
+    useImageStore.getState().addImages([{ ...makeImage('b'), projectId: 'project-internal' }]);
+    expect(useImageStore.getState().images[0]!.projectId).toBe('project-internal');
+  });
+
+  it('falls back to Internal when nothing is scoped', () => {
+    useImageStore.getState().addImages([makeImage('c')]);
+
+    // There is no "no project" state: a studio-wide generation belongs to Internal.
+    expect(useImageStore.getState().images[0]!.projectId).toBe('project-internal');
   });
 });

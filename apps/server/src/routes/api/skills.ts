@@ -1,10 +1,21 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import type { Skill, SkillVersion, Workflow, WorkflowRun } from '@lofiaistudio/shared';
-import { defined, nextSkillVersionNumber, skillRestorePatch, skillSnapshot } from '@lofiaistudio/shared';
+import {
+  defined,
+  nextSkillVersionNumber,
+  resolveProjectId,
+  skillRestorePatch,
+  skillSnapshot,
+} from '@lofiaistudio/shared';
 import { executeHttpSkillRequest } from '../../httpSkillExecutor.js';
 import { createApiRouteHelpers } from './context.js';
-import { skillRepository, skillVersionRepository, workflowRepository } from '../../services/repositories/index.js';
+import {
+  projectRepository,
+  skillRepository,
+  skillVersionRepository,
+  workflowRepository,
+} from '../../services/repositories/index.js';
 import { measureSkillRun, recordSkillRun } from '../../services/skills/skillRunRecorder.js';
 import { executeStudioSkill } from '../../services/skills/studioSkillExecutor.js';
 import { validateSkill } from '../../services/skills/skillValidator.js';
@@ -55,7 +66,13 @@ export function createSkillsRouter(deps: SkillRouterDeps): Router {
       }
 
       const input = (req.body?.input ?? {}) as Record<string, unknown>;
-      const runMeta = { skillId: skill.id, skillName: skill.name, trigger: 'panel' as const };
+      const runMeta = {
+        skillId: skill.id,
+        skillName: skill.name,
+        trigger: 'panel' as const,
+        // The skill's own project: a Test run from the Skills panel belongs to the project the skill is in.
+        projectId: resolveProjectId(skill, projectRepository.list()),
+      };
 
       if (skill.executionType === 'http') {
         if (!skill.endpoint?.trim()) return fail(res, 'Not an HTTP skill or missing endpoint', 400);

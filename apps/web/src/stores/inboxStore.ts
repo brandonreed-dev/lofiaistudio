@@ -26,6 +26,7 @@ import { queryClient } from '@/lib/queryClient';
 import { inboxKeys } from '@/lib/queries/inbox';
 import { useChatStore } from './chatStore';
 import { useModelStore } from './modelStore';
+import { projectIdForCreate } from './projectScopeStore';
 
 type InboxMessageMap = Record<string, InboxMessage[]>;
 
@@ -278,6 +279,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       method: 'POST',
       body: JSON.stringify({
         ...config,
+        // Only a **new** account is stamped: the modal reuses this call to save an edit, and an edit
+        // must never move a mailbox into the project the user happens to be looking at.
+        ...(config.id ? {} : { projectId: projectIdForCreate() }),
         ...(oauthSessionId ? { oauthSessionId } : {}),
         ...(calendarOAuthSessionId ? { calendarOAuthSessionId } : {}),
       }),

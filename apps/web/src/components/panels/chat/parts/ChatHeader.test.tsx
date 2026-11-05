@@ -4,7 +4,10 @@ import { ChatHeader } from './ChatHeader';
 import type { ChatPanelTab } from '../types';
 
 const { chat, channels } = vi.hoisted(() => ({
-  chat: { sessions: {} as Record<string, unknown[]>, templates: [] as unknown[] },
+  chat: {
+    sessionMeta: {} as Record<string, { id: string; projectId?: string }>,
+    templates: [] as unknown[],
+  },
   channels: { channels: [] as unknown[] },
 }));
 
@@ -29,9 +32,33 @@ function renderHeader(overrides: Partial<Parameters<typeof ChatHeader>[0]> = {})
   return props;
 }
 
+/**
+ * The Studio-wide scope, stubbed rather than fetched.
+ *
+ * These are presentation tests: they render one part with a hand-built store, so the ambient scope is
+ * supplied here instead of behind a QueryClientProvider. `h.scope` is mutable, which is how the
+ * scoping tests flip the scope without re-mounting.
+ */
+const h = vi.hoisted(() => ({
+  scope: { scopeId: '', label: 'All projects', visible: (_record: unknown) => true },
+}));
+
+vi.mock('../../shared/useProjectScope', () => ({
+  useProjectScope: () => ({
+    projects: [],
+    scopeId: h.scope.scopeId,
+    effectiveScopeId: h.scope.scopeId,
+    project: undefined,
+    label: h.scope.label,
+    setScopeId: () => {},
+    isVisible: h.scope.visible,
+    createProjectId: 'project-internal',
+  }),
+}));
+
 describe('ChatHeader', () => {
   beforeEach(() => {
-    chat.sessions = {};
+    chat.sessionMeta = {};
     chat.templates = [];
     channels.channels = [];
   });
@@ -43,7 +70,7 @@ describe('ChatHeader', () => {
   });
 
   it('shows live counts on the History, Templates and Channels tabs', () => {
-    chat.sessions = { s1: [], s2: [], s3: [] };
+    chat.sessionMeta = { s1: { id: 's1' }, s2: { id: 's2' }, s3: { id: 's3' } };
     chat.templates = [{}];
     channels.channels = [{}, {}];
     renderHeader();

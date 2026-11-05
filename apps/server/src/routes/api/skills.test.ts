@@ -543,6 +543,28 @@ describe('skill CRUD', () => {
     expect(res.body.error).toContain('a studio skill needs an operation');
   });
 
+  it('refuses a project attribution the scope filter could not read', async () => {
+    // A skill whose `scope` was a typo would be silently project-bound and vanish from every other
+    // project, which is invisible from the panel — so the write names the field instead.
+    const badScope = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'scoped', scope: 'everywhere' })
+      .expect(400);
+    expect(badScope.body.error).toBe("scope must be 'global' or 'project'");
+
+    const badId = await apiRequest(app).post('/api/skills').send({ name: 'scoped', projectId: 7 }).expect(400);
+    expect(badId.body.error).toBe('projectId must be a string');
+  });
+
+  it('stores the attribution a create names', async () => {
+    const res = await apiRequest(app)
+      .post('/api/skills')
+      .send({ name: 'Scoped skill', projectId: 'project-lofiaistudio', scope: 'project' })
+      .expect(201);
+
+    expect(res.body.data).toMatchObject({ projectId: 'project-lofiaistudio', scope: 'project' });
+  });
+
   it('accepts a studio skill with a real operation', async () => {
     const res = await apiRequest(app)
       .post('/api/skills')

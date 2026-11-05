@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useCollection, useWorkflowRuns, runWorkflow, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useWorkflowsStore, type PendingWorkflowImport } from '@/stores/workflowsStore';
+import { projectIdForCreate } from '@/stores/projectScopeStore';
+import { useProjectScope } from '../shared/useProjectScope';
 import type { Workflow as WorkflowType } from '@lofiaistudio/shared';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { Node, Edge } from '@xyflow/react';
@@ -36,9 +38,21 @@ export function WorkflowsPanel() {
   const categoryFilter = useWorkflowsStore((state) => state.categoryFilter);
   const setCategoryFilter = useWorkflowsStore((state) => state.setCategoryFilter);
 
-  const { data: workflows = [] } = useCollection('workflows');
-  const { data: workflowRuns = [] } = useWorkflowRuns();
+  const { data: allWorkflows = [] } = useCollection('workflows');
+  const { data: allWorkflowRuns = [] } = useWorkflowRuns();
+  const { isVisible } = useProjectScope();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * The scope, applied once, before anything derives from it.
+   *
+   * Workflows **and their runs** are filtered: a run carries the project it started in (stamped by
+   * `runWorkflow`), so a run made in another project must not appear in this project's history. A run
+   * recorded before attribution existed resolves to Internal, which is the locked rule rather than an
+   * oversight — the Dashboard's coverage caption is what explains those rows.
+   */
+  const workflows = useMemo(() => allWorkflows.filter((workflow) => isVisible(workflow)), [allWorkflows, isVisible]);
+  const workflowRuns = useMemo(() => allWorkflowRuns.filter((run) => isVisible(run)), [allWorkflowRuns, isVisible]);
 
   const selected = workflows.find((workflow) => workflow.id === selectedWorkflowId) ?? workflows[0] ?? null;
   const latestRuns = useMemo(() => lastRunByWorkflow(workflowRuns), [workflowRuns]);
@@ -85,7 +99,8 @@ export function WorkflowsPanel() {
   // "Import to Workflows" action runs the identical path.
   const importText = useCallback(
     async (text: string, name: string) => {
-      const outcome = await importWorkflowJson(text, name);
+      // Read at import time, so the workflow lands in the project the Studio is showing.
+      const outcome = await importWorkflowJson(text, name, projectIdForCreate());
       pushToast(importOutcomeMessage(outcome));
       if (outcome.kind !== 'failed') setTab('editor');
     },

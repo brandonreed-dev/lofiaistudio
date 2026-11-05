@@ -62,4 +62,12 @@ export interface UsageEvent {
   /** Cloud only, USD, from `costEstimates.ts`. Local inference is free. */
   estimatedCost?: number;
   error?: string;
+  /**
+   * The project the request was made in, when the caller named one.
+   *
+   * Absent on rows recorded before projects scoped records — the Dashboard's coverage caption counts
+   * them rather than pretending they belong to the selected project (docs/context/dashboard.md: a
+   * figure with no measurement is not a zero, and an unattributed row is not this project's).
+   */
+  projectId?: string;
 }

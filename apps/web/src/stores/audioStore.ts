@@ -17,6 +17,7 @@ import {
   type StarredSlice,
   type TaggingSlice,
 } from './shared';
+import { projectIdForCreate } from './projectScopeStore';
 
 export type AudioMode = 'stt' | 'tts';
 export type AudioSortOption = 'newest' | 'oldest' | 'duration-asc' | 'duration-desc';
@@ -47,6 +48,8 @@ export interface TranscriptionResult {
    * exist, and exports `.srt` instead of `.txt` for the same reason.
    */
   segments?: TranscriptSegment[];
+  /** The project this transcript was produced in — stamped at the entry point (see `GeneratedImage.projectId`). */
+  projectId?: string;
 }
 
 export interface SynthesisResult {
@@ -61,6 +64,8 @@ export interface SynthesisResult {
   modelName?: string;
   /** Speed actually requested, so "Reuse" restores it and the card can show it. */
   speed?: number;
+  /** The project this clip was produced in — stamped at the entry point (see `GeneratedImage.projectId`). */
+  projectId?: string;
 }
 
 export type AudioResult =
@@ -223,15 +228,19 @@ export const useAudioStore = create<AudioState>()((set, get, api) => ({
   // Results (current session; each addition also lands in shared history)
   transcriptions: [],
   addTranscription: (result) => {
-    set((state) => ({ transcriptions: [result, ...state.transcriptions] }));
-    get().addToHistory({ type: 'transcription', data: result });
+    // Stamped at the entry point: a transcript belongs to the project it was produced in. The history
+    // row and the live list share the one object, so they cannot disagree.
+    const stamped = result.projectId ? result : { ...result, projectId: projectIdForCreate() };
+    set((state) => ({ transcriptions: [stamped, ...state.transcriptions] }));
+    get().addToHistory({ type: 'transcription', data: stamped });
   },
   clearTranscriptions: () => set({ transcriptions: [] }),
 
   syntheses: [],
   addSynthesis: (result) => {
-    set((state) => ({ syntheses: [result, ...state.syntheses] }));
-    get().addToHistory({ type: 'synthesis', data: result });
+    const stamped = result.projectId ? result : { ...result, projectId: projectIdForCreate() };
+    set((state) => ({ syntheses: [stamped, ...state.syntheses] }));
+    get().addToHistory({ type: 'synthesis', data: stamped });
   },
   clearSyntheses: () => set({ syntheses: [] }),
 

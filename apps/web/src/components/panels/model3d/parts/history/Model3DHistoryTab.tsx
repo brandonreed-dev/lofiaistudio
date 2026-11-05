@@ -5,6 +5,7 @@ import type { Model3DActions } from '../../hooks/useModel3DActions';
 import { filterAndSortModel3DHistory } from '../../model3dHistoryFilter';
 import { Model3DCard } from '../shared/Model3DCard';
 import { HistoryToolbar } from './HistoryToolbar';
+import { useProjectScope } from '../../../shared/useProjectScope';
 
 /**
  * History tab: the toolbar (search, sort, starred filter, batch download, clear
@@ -23,10 +24,15 @@ export function Model3DHistoryTab({ actions }: { actions: Model3DActions }) {
   const sortBy = useModel3DStore((s) => s.sortBy);
   const clearModels = useModel3DStore((s) => s.clearModels);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
+  const { isVisible, effectiveScopeId, label } = useProjectScope();
+
+  // Stamped with the project that produced it (see `GeneratedImage.projectId`), so the grid and its
+  // empty state narrow to the same list.
+  const scoped = useMemo(() => models.filter((model) => isVisible(model)), [models, isVisible]);
 
   const results = useMemo(
-    () => filterAndSortModel3DHistory(models, { searchQuery, sortBy, showStarsOnly, isStarred }),
-    [models, searchQuery, sortBy, showStarsOnly, isStarred],
+    () => filterAndSortModel3DHistory(scoped, { searchQuery, sortBy, showStarsOnly, isStarred }),
+    [scoped, searchQuery, sortBy, showStarsOnly, isStarred],
   );
 
   const handleClearAll = () => {
@@ -44,9 +50,11 @@ export function Model3DHistoryTab({ actions }: { actions: Model3DActions }) {
         <p className="py-10 text-center text-[13px] text-[var(--text-2)]">
           {searchQuery
             ? 'No models match your search.'
-            : models.length > 0
-              ? 'No models match the starred filter.'
-              : 'Nothing generated yet — your models will appear here.'}
+            : effectiveScopeId && scoped.length === 0 && models.length > 0
+              ? `No models in ${label}. A model belongs to the project it was generated in; the rest are in Internal.`
+              : models.length > 0
+                ? 'No models match the starred filter.'
+                : 'Nothing generated yet — your models will appear here.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] items-start gap-3">

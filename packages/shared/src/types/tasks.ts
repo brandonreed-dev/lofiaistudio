@@ -29,6 +29,14 @@ export interface TaskSchedule {
   trigger?: TaskScheduleTrigger;
   /** The event this job listens for; only meaningful when `trigger === 'event'`. */
   event?: JobEventType;
+  /**
+   * The `projects` row this job belongs to.
+   *
+   * A job usually runs something that already has one (a workflow or an agent), but the job is its
+   * own record: the same workflow can be scheduled from two projects, and a job whose target is
+   * later re-scoped must not silently move with it.
+   */
+  projectId?: string;
   enabled: boolean;
   nextRunAt?: string;
   lastRunAt?: string;
