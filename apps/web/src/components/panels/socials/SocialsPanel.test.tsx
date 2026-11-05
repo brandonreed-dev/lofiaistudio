@@ -112,7 +112,7 @@ const PLATFORMS: SocialPlatformDef[] = [
     reportsFollowers: true,
     credentials: [
       { field: 'handle', label: 'Handle', secret: false, required: true, placeholder: '@lofi.bsky.social' },
-      { field: 'appPassword', label: 'App password', secret: true, required: true, hint: 'Bluesky → Settings.' },
+      { field: 'appSecret', label: 'App password', secret: true, required: true, hint: 'Bluesky → Settings.' },
     ],
     implemented: true,
   },
@@ -377,15 +377,71 @@ describe('the connect dialog', () => {
     fireEvent.change(within(dialog).getByLabelText('App password'), { target: { value: 'abcd-efgh' } });
     fireEvent.click(within(dialog).getByRole('button', { name: /Test connection/ }));
 
-    // The draft's own fields travel — nothing is invented, and nothing is stored by a test.
+    // The draft's own fields travel, under the names the server reads — `appSecret` is the field a
+    // Bluesky account stores, so a payload that said `appPassword` arrived as no password at all.
     await waitFor(() =>
-      expect(tested).toEqual([{ platform: 'bluesky', handle: '@lofi.bsky.social', appPassword: 'abcd-efgh' }]),
+      expect(tested).toEqual([{ platform: 'bluesky', handle: '@lofi.bsky.social', appSecret: 'abcd-efgh' }]),
     );
     expect(await within(dialog).findByRole('status')).toHaveProperty(
       'textContent',
       expect.stringContaining('Signed in as @lofi.bsky.social'),
     );
     await waitFor(() => expect(connect.disabled).toBe(false));
+  });
+});
+
+describe('the account editor', () => {
+  it('opens a stored account with its handle, and saves a proven replacement secret', async () => {
+    const tested: unknown[] = [];
+    const puts: unknown[] = [];
+    server.use(
+      http.post('/api/social/accounts/test', async ({ request }) => {
+        tested.push(await request.json());
+        return apiOk({ success: true, identity: '@lofi.bsky.social' });
+      }),
+      http.put('/api/social/accounts/:id', async ({ request }) => {
+        puts.push(await request.json());
+        return apiOk({ ...ACCOUNTS[0] });
+      }),
+    );
+
+    renderPanel();
+    await ready();
+
+    // The card's name opens the editor — the same surface “Manage” does.
+    fireEvent.click(screen.getByRole('button', { name: 'LoFi AI Studio' }));
+    const dialog = await screen.findByTestId('social-account-lightbox');
+
+    // Regression: the draft carried the label only, so the required handle read blank and Save was
+    // disabled on every stored account — no rename, and no replacement password either.
+    expect((within(dialog).getByLabelText('Handle') as HTMLInputElement).value).toBe('@lofi.bsky.social');
+    expect(within(dialog).queryByText('Enter the handle.')).toBeNull();
+
+    const save = within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+
+    // A replacement password is a credential change, so it is proven before it is stored — and the
+    // proof carries the handle, because the platform cannot sign in with the password alone.
+    fireEvent.change(within(dialog).getByLabelText('App password'), { target: { value: 'new-app-password' } });
+    expect(save.disabled).toBe(true);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Test connection/ }));
+    await waitFor(() =>
+      expect(tested).toEqual([
+        {
+          platform: 'bluesky',
+          name: 'LoFi AI Studio',
+          handle: '@lofi.bsky.social',
+          appSecret: 'new-app-password',
+        },
+      ]),
+    );
+    await waitFor(() => expect(save.disabled).toBe(false));
+
+    fireEvent.click(save);
+
+    // The secret travels under the key the service reads, and an unchanged handle is not re-sent.
+    await waitFor(() => expect(puts).toEqual([{ appSecret: 'new-app-password' }]));
   });
 });
 

@@ -78,7 +78,7 @@ describe('GET /api/social/platforms', () => {
     const bluesky = platforms.find((platform) => platform.id === 'bluesky')!;
     expect(bluesky.implemented).toBe(true);
     expect(bluesky.blocker).toBeUndefined();
-    expect(bluesky.credentials.map((spec) => spec.field)).toEqual(['handle', 'appPassword']);
+    expect(bluesky.credentials.map((spec) => spec.field)).toEqual(['handle', 'appSecret']);
 
     // Every unimplemented platform carries its reason, which is what the tile renders.
     for (const platform of platforms.filter((entry) => !entry.implemented)) {

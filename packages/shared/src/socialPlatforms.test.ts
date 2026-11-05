@@ -57,8 +57,12 @@ describe('the social platform catalogue', () => {
   it('asks Bluesky for a handle and an app password, and marks only the password secret', () => {
     const fields = socialCredentialFields('bluesky');
 
-    expect(fields.map((spec) => spec.field)).toEqual(['handle', 'appPassword']);
-    expect(socialSecretFields('bluesky')).toEqual(['appPassword']);
+    // `appSecret` is the name the service reads and the account stores; “App password” is the label
+    // the user reads. Declaring `appPassword` as the *field* once made the dialog post a key nothing
+    // consumed, so a correct app password came back as “Enter the app password.”.
+    expect(fields.map((spec) => spec.field)).toEqual(['handle', 'appSecret']);
+    expect(fields.find((spec) => spec.field === 'appSecret')?.label).toBe('App password');
+    expect(socialSecretFields('bluesky')).toEqual(['appSecret']);
     expect(fields.every((spec) => spec.required)).toBe(true);
   });
 

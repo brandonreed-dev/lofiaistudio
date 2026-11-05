@@ -158,6 +158,19 @@ The form asks for **the fields the platform needs**, not one generic "OAuth toke
 mock's). `socialCredentialFields(platform)` drives the inputs, and each spec declares whether it
 is a secret — which is what makes rules 2 and 3 mechanical instead of per-platform judgement.
 
+**A spec's `field` is the wire name, not a display name.** `draftPayload` posts `spec.field`
+verbatim and `SocialAccountInput` reads exactly those keys, so `label` is the only half a user
+ever reads ("App password") while `field` is the half a service can act on (Bluesky's is
+`appSecret` — the name the account stores it under). A field declared under one name and read
+under another is a credential the service never receives, which is how a correct Bluesky app
+password once came back as *"Enter the app password."*.
+
+**Opening a stored account prefills the identifiers it kept and never a secret.** The handle (and
+a Reddit app's `clientId`) are stored in the clear, so they come back; the secrets do not, and the
+field says a blank one keeps the stored value. Without the handle a required field reads blank —
+which left Save disabled on every stored account, and made a replacement app password impossible
+to re-prove.
+
 Outbound calls go through `services/ssrfGuard.ts` via `safeFetch`, because `instanceUrl` is
 user-supplied for a self-hosted PDS (`docs/refactor/06-conventions.md` §7). Tests inject
 `fetchImpl`, so no suite touches the network.

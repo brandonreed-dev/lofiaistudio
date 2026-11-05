@@ -54,9 +54,17 @@ export const SOCIAL_PLATFORMS = [
 
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 
-/** A field the connect dialog asks for. */
+/**
+ * A field the connect dialog asks for — and the **name it travels under**.
+ *
+ * `draftPayload` posts `spec.field` verbatim and the server reads exactly these keys
+ * (`SocialAccountInput`), so this union is a wire contract rather than a display vocabulary: `label`
+ * is the half a user reads, and `field` is the half a service can act on. Bluesky's secret used to
+ * be declared here as `appPassword` while the service read `appSecret`, so a correct app password
+ * arrived under a key nothing consumed and was refused as blank.
+ */
 export type SocialCredentialField =
-  'handle' | 'appPassword' | 'clientId' | 'clientSecret' | 'username' | 'password' | 'instanceUrl' | 'tokenSecret';
+  'handle' | 'appSecret' | 'clientId' | 'clientSecret' | 'username' | 'password' | 'instanceUrl' | 'tokenSecret';
 
 export interface SocialCredentialSpec {
   field: SocialCredentialField;
@@ -112,7 +120,10 @@ const BLUESKY_CREDENTIALS: readonly SocialCredentialSpec[] = [
     hint: 'Your Bluesky handle, including the leading @.',
   },
   {
-    field: 'appPassword',
+    // The field name is the one the account stores and the service reads (`appSecret`); the label is
+    // Bluesky's own word for it. Declaring a different name here is how the dialog once posted a key
+    // no reader consumed.
+    field: 'appSecret',
     label: 'App password',
     secret: true,
     required: true,

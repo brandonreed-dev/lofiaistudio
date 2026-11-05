@@ -42,6 +42,14 @@ export interface SocialAccountInput {
   accessToken?: string;
   refreshToken?: string;
   tokenSecret?: string;
+  /**
+   * The platform's long-lived secret, under the name the catalogue declares for it.
+   *
+   * One field serves three meanings — Bluesky's **app password**, Reddit's client secret and X's
+   * consumer secret — because every one of them is "the credential that renews the session". The
+   * name is the contract: `socialCredentialFields(platform)` posts this key, so a platform whose
+   * spec spelled it differently would send a credential this interface never reads.
+   */
   appSecret?: string;
   /** Transient credentials, used to obtain a session and never stored. */
   clientId?: string;
@@ -159,7 +167,10 @@ export async function verifyCredentials(input: SocialAccountInput, deps: Bluesky
   try {
     if (platform === 'bluesky') {
       const handle = (input.handle ?? '').trim().replace(/^@/, '');
-      const appPassword = replacementSecret(input.appSecret) ?? (input.password ?? '').trim();
+      // One name for one credential: `appSecret` is the field the catalogue declares, the dialog
+      // posts and the account stores. Accepting an alias beside it is what let the two vocabularies
+      // drift apart — the dialog spoke `appPassword` and this service heard nothing.
+      const appPassword = replacementSecret(input.appSecret);
       if (!handle) return empty('Enter the account handle.');
       if (!appPassword) return empty('Enter the app password.');
 

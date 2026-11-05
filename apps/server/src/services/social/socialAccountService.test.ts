@@ -2,7 +2,7 @@ import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { socialPlatformBlocker } from '@lofiaistudio/shared';
+import { socialCredentialFields, socialPlatformBlocker } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import type { SocialFetch } from './blueskyClient.js';
 
@@ -96,6 +96,26 @@ describe('testCredentials', () => {
       identity: '@lofi.bsky.social',
       followersCount: 1240,
     });
+  });
+
+  it('reads the credential names the connect dialog posts', async () => {
+    /**
+     * The dialog builds its body from the catalogue — one key per `spec.field` — so a credential
+     * declared under one name and read under another is one the service never sees. That is exactly
+     * how a correct Bluesky app password came back as “Enter the app password.”.
+     */
+    const draft: Record<string, string> = {};
+    for (const spec of socialCredentialFields('bluesky')) {
+      draft[spec.field] = spec.secret ? 'abcd-efgh' : '@lofi.bsky.social';
+    }
+    const { impl, calls } = blueskyFetch();
+
+    expect(await service.testCredentials({ platform: 'bluesky', ...draft }, { fetchImpl: impl })).toMatchObject({
+      success: true,
+      identity: '@lofi.bsky.social',
+    });
+    // The platform was actually asked, which is what proves the password survived the round trip.
+    expect(calls[0]).toContain('createSession');
   });
 
   it('reports the platform refusal with a hint that says what to fix', async () => {

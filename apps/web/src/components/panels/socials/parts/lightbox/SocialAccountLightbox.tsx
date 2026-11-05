@@ -6,6 +6,7 @@ import { socialCredentialFields, socialPlatformDef } from '@lofiaistudio/shared'
 import { Field, Input, Select } from '@/components/ui';
 import { btnDanger, btnPrimary, btnSecondary } from '../shared/buttons';
 import {
+  draftFromAccount,
   draftPayload,
   draftProblem,
   emptyDraft,
@@ -66,7 +67,7 @@ export function SocialAccountLightbox({
 
   const [platform, setPlatform] = useState<SocialPlatform>(initialPlatform);
   const [draft, setDraft] = useState<SocialAccountDraft>(() =>
-    account ? { name: account.name } : emptyDraft(initialPlatform),
+    account ? draftFromAccount(account) : emptyDraft(initialPlatform),
   );
   const [result, setResult] = useState<SocialAccountTestResult | null>(null);
   const [testing, setTesting] = useState(false);
@@ -75,7 +76,7 @@ export function SocialAccountLightbox({
   const [pin, setPin] = useState('');
 
   const def = socialPlatformDef(platform);
-  const problem = draftProblem(platform, draft);
+  const problem = draftProblem(platform, draft, account);
   const fields = socialCredentialFields(platform);
   const platformHint = def && !def.implemented ? def.blocker : undefined;
 
@@ -116,6 +117,11 @@ export function SocialAccountLightbox({
     if (account) {
       const patch: Record<string, unknown> = {};
       if (draft.name?.trim() && draft.name.trim() !== account.name) patch.name = draft.name.trim();
+      // The handle is the one identifier `PUT` writes — the server stores it in the clear and every
+      // platform call signs in with it — so a correction travels with the secret rather than being
+      // dropped by a patch that carried only the credential.
+      const handle = (draft.handle ?? '').trim();
+      if (handle && handle !== account.handle) patch.handle = handle;
       for (const spec of fields) {
         if (!spec.secret) continue;
         const value = secretForWire(draft[spec.field]);
