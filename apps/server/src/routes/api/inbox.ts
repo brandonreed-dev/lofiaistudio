@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
-import { defined, oauthProviderForEmailProvider } from '@lofiaistudio/shared';
+import { defined, oauthProviderForEmailProvider, newId } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailClassification,
@@ -70,7 +69,7 @@ function normalizeAccountPayload(config: Record<string, unknown>): EmailAccountC
   const usesOAuth = authMethod === 'oauth2';
 
   return {
-    id: text(config.id) ?? uuidv4(),
+    id: text(config.id) ?? newId(),
     provider,
     label: (config.label as string) || 'Email Account',
     email: (config.email as string) || '',

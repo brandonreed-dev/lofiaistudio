@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
 import { FileText } from 'lucide-react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
@@ -113,10 +114,10 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
         const extension = file.name.split('.').pop()?.toLowerCase();
         if (extension === 'txt' || extension === 'md') {
           const content = await file.text();
-          addContextDoc({ id: crypto.randomUUID(), name: file.name, content, type: extension as 'txt' | 'md' });
+          addContextDoc({ id: newId(), name: file.name, content, type: extension as 'txt' | 'md' });
         } else if (extension === 'pdf') {
           addContextDoc({
-            id: crypto.randomUUID(),
+            id: newId(),
             name: file.name,
             content: `[PDF file: ${file.name} - Content extraction requires server-side processing]`,
             type: 'pdf',

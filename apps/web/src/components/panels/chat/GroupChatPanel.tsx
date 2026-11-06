@@ -4,7 +4,7 @@ import { useGroupChatStore } from '@/stores';
 import { openGroupChatStream } from '@/lib/services/groupChatService';
 import { Plus, Trash2, Settings, MessageSquare, Users, Send, Square, Bot, X, Gavel, Scale } from 'lucide-react';
 import type { GroupChatMessage } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import { formatTime } from '@/lib/format';
 import {
   buildOrchestrationRequest,
@@ -121,7 +121,7 @@ export function GroupChatPanel() {
     if (!input.trim() || !currentRoomId || isGenerating) return;
 
     const userMessage: GroupChatMessage = {
-      id: crypto.randomUUID(),
+      id: newId(),
       roomId: currentRoomId,
       role: 'user',
       content: input.trim(),

@@ -26,7 +26,7 @@ export const storageKeys = {
   sources: ['storage-sources'] as const,
   stats: ['storage-stats'] as const,
   directory: (sourceId: string, path: string) => ['storage-directory', sourceId, path] as const,
-  content: (path: string) => ['storage-content', path] as const,
+  content: (sourceId: string, path: string) => ['storage-content', sourceId, path] as const,
 };
 
 /** Every directory query. What a delete or an upload invalidates. */
@@ -79,27 +79,43 @@ export function useStorageDirectory(sourceId: string | null, path: string) {
  * Only enabled for the two categories the route can answer for: a non-textual
  * file is never fetched, because `GET /api/storage/read` would read a binary as
  * UTF-8 and hand back mojibake. Those preview from their media URL instead.
+ *
+ * The request names the **source** and the path *inside* it. It used to send an
+ * absolute path, which the server acted on verbatim — an arbitrary-file-read
+ * primitive (S-1 in `docs/refactor/16-security-audit.md`). `StorageFileInfo`
+ * already carries both pieces, so nothing else had to change.
  */
-export function useStorageFileContent(file: StorageFileInfo | null) {
+export function useStorageFileContent(sourceId: string | null, file: StorageFileInfo | null) {
   const readable = file?.type === 'file' && (file.mimeCategory === 'json' || file.mimeCategory === 'text');
 
   return useQuery({
-    queryKey: storageKeys.content(file?.path ?? ''),
-    queryFn: () => api<{ content: unknown }>(`/api/storage/read?path=${encodeURIComponent(file!.path)}`),
-    enabled: readable,
+    queryKey: storageKeys.content(sourceId ?? '', file?.relativePath ?? ''),
+    queryFn: () =>
+      api<{ content: unknown }>(
+        `/api/storage/read?sourceId=${encodeURIComponent(sourceId!)}&path=${encodeURIComponent(file!.relativePath)}`,
+      ),
+    enabled: readable && Boolean(sourceId),
     retry: false,
   });
 }
 
-/** Delete one or more files, then refresh every directory listing. */
-export function useDeleteStorageFiles() {
+/**
+ * Delete one or more files, then refresh every directory listing.
+ *
+ * `relativePath` + the source id, for the same reason as the read: the delete route
+ * no longer accepts an absolute path (S-2 in `docs/refactor/16-security-audit.md`).
+ */
+export function useDeleteStorageFiles(sourceId: string | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (files: StorageFileInfo[]) => {
       await Promise.all(
         files.map((file) =>
-          api<boolean>(`/api/storage/delete?path=${encodeURIComponent(file.path)}`, { method: 'DELETE' }),
+          api<boolean>(
+            `/api/storage/delete?sourceId=${encodeURIComponent(sourceId ?? '')}&path=${encodeURIComponent(file.relativePath)}`,
+            { method: 'DELETE' },
+          ),
         ),
       );
       return files.length;

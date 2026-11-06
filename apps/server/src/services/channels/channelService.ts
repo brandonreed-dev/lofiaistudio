@@ -11,8 +11,7 @@
  * half never leaves the server.
  */
 
-import { v4 as uuidv4 } from 'uuid';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import type { Channel, ChannelApproval, ChannelMessage, ChannelTestResult } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import {
@@ -147,7 +146,7 @@ export class ChannelService {
     const appCandidate = input.appToken?.trim() ?? '';
     const appToken = appCandidate && !isMaskedToken(appCandidate) ? appCandidate : '';
     const channel: Channel = {
-      id: uuidv4(),
+      id: newId(),
       platform: input.platform ?? 'telegram',
       name: input.name?.trim() || 'New channel',
       workspace: 'Not connected',
@@ -213,7 +212,7 @@ export class ChannelService {
   appendMessage(input: Omit<ChannelMessage, 'id' | 'timestamp'> & { timestamp?: string }): ChannelMessage {
     return channelMessageRepository.add({
       ...input,
-      id: uuidv4(),
+      id: newId(),
       timestamp: input.timestamp ?? new Date().toISOString(),
     });
   }
@@ -350,7 +349,7 @@ export class ChannelService {
         updateChannel: (channelId, patch) => this.patch(channelId, patch),
         addApproval: (approval) => void channelApprovalRepository.add(approval),
         now: () => new Date().toISOString(),
-        newId: () => uuidv4(),
+        newId: () => newId(),
         runAgent: (target, prompt) => {
           // The transcript already ends with the inbound message, so the prompt
           // is only used if that row somehow is not there.

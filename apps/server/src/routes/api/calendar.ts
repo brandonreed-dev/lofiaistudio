@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { CalendarEvent } from '@lofiaistudio/shared';
 import {
   CALENDAR_DAY_END_MINUTES,
@@ -107,7 +107,7 @@ export function createCalendarRouter(): Router {
     const stamp = now();
     const event: CalendarEvent = {
       ...(record as unknown as CalendarEvent),
-      id: typeof record.id === 'string' && record.id ? record.id : uuidv4(),
+      id: typeof record.id === 'string' && record.id ? record.id : newId(),
       createdAt: (record.createdAt as string | undefined) ?? stamp,
       updatedAt: stamp,
     };

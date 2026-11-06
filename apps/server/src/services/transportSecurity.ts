@@ -37,6 +37,42 @@ export const TRANSPORT_TOKEN_QUERY = 'launchToken';
 /** Paths that never require the launch token. */
 export const TOKEN_EXEMPT_PATHS = ['/health'];
 
+/**
+ * Where the externally-callable webhook trigger is mounted.
+ *
+ * Named here because this module owns the *exemption*, and `app.ts` owns the **body cap**
+ * that goes with it — the two facts belong together, and a second literal in the app would
+ * be the usual way they drift apart.
+ */
+export const WEBHOOK_TRIGGER_PATH = '/api/webhooks/trigger';
+
+/**
+ * Body cap for that route (1 MB), against the API's 50 MB.
+ *
+ * A webhook body becomes a stored workflow-run `input` and is rendered in the Jobs drawer,
+ * so it is the last place that should accept a 50 MB document.
+ */
+export const WEBHOOK_BODY_LIMIT = '1mb';
+
+/**
+ * Prefixes that never require the launch token, each ending in `/` so a prefix cannot
+ * match a longer sibling path.
+ *
+ * One entry, and it is deliberate: `POST /api/webhooks/trigger/:token` is called by other
+ * tools (a CI job, a form service, `curl`), which cannot know a secret that is minted per
+ * launch and never leaves this machine's browser. Its **own** per-webhook token is the
+ * credential (S-11 in `docs/refactor/16-security-audit.md`).
+ *
+ * What still protects it:
+ * - the **Host** allowlist (a rebinding page cannot address the API);
+ * - the **Origin** allowlist — a browser cross-site request always sends `Origin` and is
+ *   refused, while a server-to-server caller sends none, which is exactly the split this
+ *   endpoint needs;
+ * - the per-webhook token, compared in constant time, and a 404 for unknown or disabled;
+ * - a 1 MB body cap and a per-IP rate limit.
+ */
+export const TOKEN_EXEMPT_PREFIXES = [`${WEBHOOK_TRIGGER_PATH}/`];
+
 /** Hostnames that always name this machine. */
 const LOOPBACK_HOSTNAMES = ['127.0.0.1', 'localhost', '::1', '[::1]'];
 
@@ -63,15 +99,28 @@ export function launchTokenIsConfigured(): boolean {
 }
 
 /**
- * Constant-time comparison. Length differences return early: the expected length
- * is a constant of this build, so nothing secret is revealed by that branch.
+ * Constant-time comparison of two arbitrary strings.
+ *
+ * `timingSafeEqual` throws on a length mismatch, so the length gate comes first: the
+ * *presented* length is not secret (the caller sent it), and every comparison in this app
+ * compares against a value whose length is fixed by its format.
+ */
+export function constantTimeEquals(expected: string, presented: string): boolean {
+  const left = Buffer.from(expected, 'utf8');
+  const right = Buffer.from(presented, 'utf8');
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+/**
+ * Constant-time comparison against the launcher token.
+ *
+ * Length differences return early: the expected length is a constant of this build, so
+ * nothing secret is revealed by that branch.
  */
 export function tokenMatches(candidate: string | undefined | null): boolean {
   if (!candidate) return false;
-  const expected = Buffer.from(launchToken(), 'utf8');
-  const actual = Buffer.from(candidate, 'utf8');
-  if (expected.length !== actual.length) return false;
-  return timingSafeEqual(expected, actual);
+  return constantTimeEquals(launchToken(), candidate);
 }
 
 /**
@@ -155,7 +204,9 @@ export function isOriginAllowed(origin: string | undefined): boolean {
 
 /** Media under `/api/files/**`, which `<img>`/`<video>` fetch without headers. */
 export function isStaticMediaRequest(req: Request): boolean {
-  const path = (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
+  // Normalised for the same reason the exemptions are: `/api/files/../users` must not be
+  // read as a media request.
+  const path = normalisedRequestPath(req);
   return path.startsWith('/api/files/') || path.startsWith('/files/');
 }
 
@@ -232,10 +283,40 @@ export function transportSecurity(options: TransportSecurityOptions = {}): Reque
   };
 }
 
-/** True for paths that are exempt from the token (`/health`). */
+/**
+ * The request path, decoded and with `.`/`..` segments collapsed.
+ *
+ * Every token decision runs on this rather than on the raw URL, because an exemption is a
+ * *prefix* and `/api/webhooks/trigger/../users` (or its `%2e%2e%2f` spelling) must not be
+ * able to borrow one. Normalising first makes the prefix check mean "this path is inside
+ * that route" instead of "this string starts with these characters".
+ */
+export function normalisedRequestPath(req: Request): string {
+  const raw = ((req.originalUrl ?? req.url ?? '') as string).split('?')[0] ?? '';
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // A malformed escape stays raw; it will fail the allowlists below rather than throw.
+  }
+
+  const segments: string[] = [];
+  for (const segment of decoded.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return `/${segments.join('/')}`;
+}
+
+/** True for paths that are exempt from the token (`/health`, and the webhook trigger). */
 function isTokenExemptPath(req: Request): boolean {
-  const path = (req.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
-  return TOKEN_EXEMPT_PATHS.includes(path) || path === '/api/health';
+  const path = normalisedRequestPath(req);
+  if (TOKEN_EXEMPT_PATHS.includes(path) || path === '/api/health') return true;
+  return TOKEN_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
 export function bindHost(): string {

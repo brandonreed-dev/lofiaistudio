@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import type {
   AudioParams,
   CalendarEvent,
@@ -17,7 +18,6 @@ import {
   STUDIO_OPERATION_ORDER,
   studioOperationLabel,
 } from '@lofiaistudio/shared';
-import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import {
   resolveImageModel,
@@ -254,7 +254,7 @@ const resourceHandlers = {
     const stamp = new Date().toISOString();
 
     const task: Task = {
-      id: uuidv4(),
+      id: newId(),
       name,
       status,
       priority,
@@ -316,7 +316,7 @@ const resourceHandlers = {
 
     const stamp = new Date().toISOString();
     const event = calendarEventRepository.add({
-      id: uuidv4(),
+      id: newId(),
       ...body,
       createdAt: stamp,
       updatedAt: stamp,

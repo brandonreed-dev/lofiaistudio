@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import type { Agent, Skill } from '@lofiaistudio/shared';
-import { v4 as uuidv4 } from 'uuid';
 import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ, MGMT_SKILL_UPDATE } from './constants.js';
 import { extractQuotedName, findSkillByIdOrName, normalizeQuery } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
@@ -83,7 +83,7 @@ export function handleUserMgmtIntent(
       else if (/\bworkflow\b/i.test(lower)) executionType = 'workflow';
       const stamp = new Date().toISOString();
       const skill = {
-        id: `skill-${uuidv4()}`,
+        id: `skill-${newId()}`,
         name: skillName,
         category: 'Custom',
         description: description || '',
@@ -301,7 +301,7 @@ export function buildManagementTools(agent: Agent): {
       }
       const stamp = new Date().toISOString();
       const skill = {
-        id: `skill-${uuidv4()}`,
+        id: `skill-${newId()}`,
         name: String(args.name).trim(),
         category: String(args.category ?? 'Custom').trim(),
         description: String(args.description ?? ''),

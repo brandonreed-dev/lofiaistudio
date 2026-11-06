@@ -18,9 +18,8 @@ import type {
   Workflow,
   WorkflowRun,
 } from '@lofiaistudio/shared';
-import { crudCreateSchema, crudUpdateSchema, defined, formatIssues } from '@lofiaistudio/shared';
+import { crudCreateSchema, crudUpdateSchema, defined, formatIssues, newId } from '@lofiaistudio/shared';
 import type { z } from 'zod';
-import { v4 as uuidv4 } from 'uuid';
 import type { AdapterRegistry } from '../../adapters/index.js';
 import type { TtsAdapter, VideoAdapter } from '../../adapters/base.js';
 import type { ResolvedModel } from './modelResolver.js';
@@ -143,7 +142,7 @@ export function createApiRouteHelpers(router: Router) {
     // for what may be stored; `id`/`createdAt` are the only fields we stamp.
     const activity: ActivityEvent = {
       ...event,
-      id: event.id ?? uuidv4(),
+      id: event.id ?? newId(),
       createdAt: event.createdAt ?? now(),
     };
     activityRepository.add(activity);
@@ -252,7 +251,7 @@ export function createApiRouteHelpers(router: Router) {
 
       const entity = {
         ...record,
-        id: typeof record.id === 'string' && record.id ? record.id : uuidv4(),
+        id: typeof record.id === 'string' && record.id ? record.id : newId(),
         createdAt: record.createdAt ?? stamp,
         updatedAt: stamp,
       } as T;

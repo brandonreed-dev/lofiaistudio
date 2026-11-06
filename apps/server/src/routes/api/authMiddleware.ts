@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { ApiTokenScope, Role } from '@lofiaistudio/shared';
 import { getSessionByToken, touchSession } from '../../services/auth/sessions.js';
 import { getApiTokenByToken, scopeAllows, touchApiToken } from '../../services/auth/apiTokens.js';
+import { isAuthEnabled } from '../../services/auth/state.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { fail } from './context.js';
 
@@ -83,4 +84,30 @@ export function requireRole(...allowed: Role[]) {
     }
     next();
   };
+}
+
+/**
+ * The admin gate for the account/role/policy surfaces, which only applies once
+ * accounts exist.
+ *
+ * Auth is opt-in (`docs/context/auth.md`): a single-user install runs open, and the
+ * first `POST /api/auth/register` flips `settings.auth.enabled` on. That flip is a
+ * **runtime** state change, so the gate has to be read per request — mounting
+ * `requireAuth` at boot only when the flag happened to be set meant a fresh install
+ * kept `/users`, `/organizations`, `/roles` and `/security` open for the rest of the
+ * process, which is S-4 in `docs/refactor/16-security-audit.md`.
+ *
+ * Order matters: `requireRole` reads what `requireAuth` attaches, so the two run in
+ * sequence and the role check is passed as `requireAuth`'s continuation.
+ */
+export function requireAdminWhenEnforced(req: Request, res: Response, next: NextFunction): void {
+  if (!isAuthEnabled()) {
+    next();
+    return;
+  }
+  // `requireAuth` writes its own 401 and never calls through on failure, so a successful
+  // continuation means the caller holds a valid session — no error arm to carry.
+  requireAuth(req, res, () => {
+    requireRole('owner', 'admin')(req, res, next);
+  });
 }

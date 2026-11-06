@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { ChatSession, ChatMessage, ChatFolder } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import {
   chatFolderRepository,
   chatMessageRepository,
@@ -61,7 +60,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const now = new Date().toISOString();
     const body = req.body || {};
     const session: ChatSession = {
-      id: body.id ?? uuidv4(),
+      id: body.id ?? newId(),
       name: body.name ?? 'New Chat',
       modelId: body.modelId ?? '',
       systemPrompt: body.systemPrompt ?? '',
@@ -160,7 +159,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const body = req.body || {};
 
     const message: ChatMessage & { sessionId: string } = {
-      id: body.id ?? uuidv4(),
+      id: body.id ?? newId(),
       sessionId,
       role: body.role ?? 'user',
       content: body.content ?? '',
@@ -362,7 +361,7 @@ export function createFolderRouter(): Router {
     const now = new Date().toISOString();
     const body = req.body || {};
     const folder: ChatFolder = {
-      id: body.id ?? uuidv4(),
+      id: body.id ?? newId(),
       name: body.name ?? 'Untitled Folder',
       color: body.color ?? undefined,
       sessionIds: body.sessionIds ?? [],

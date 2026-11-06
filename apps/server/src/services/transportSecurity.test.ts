@@ -13,6 +13,7 @@ import {
   lanModeEnabled,
   launchToken,
   launchTokenIsConfigured,
+  normalisedRequestPath,
   tokenMatches,
   transportSecurity,
   TRANSPORT_TOKEN_HEADER,
@@ -189,5 +190,55 @@ describe('isStaticMediaRequest', () => {
     expect(isStaticMediaRequest({ originalUrl: '/api/files/comfyui/a.png' } as never)).toBe(true);
     expect(isStaticMediaRequest({ url: '/files/unsloth/a.mp4' } as never)).toBe(true);
     expect(isStaticMediaRequest({ originalUrl: '/api/settings' } as never)).toBe(false);
+  });
+});
+
+describe('the webhook trigger exemption is one path, and nothing else', () => {
+  /**
+   * An app with the real guard and the two routes that matter.
+   *
+   * The trigger is the only externally-callable endpoint (S-11), so the property to pin is
+   * that the exemption is *narrow*: closing it must break the trigger, and widening it by a
+   * character must open something else.
+   */
+  function webhookApp() {
+    const app = express();
+    app.use(express.json());
+    app.use(transportSecurity());
+    app.post('/api/webhooks/trigger/:token', (_req, res) => res.json({ success: true }));
+    app.get('/api/users', (_req, res) => res.json({ success: true }));
+    return app;
+  }
+
+  it('lets an external caller fire a webhook with no launch token at all', async () => {
+    // A third-party tool cannot know a secret minted per launch; the webhook's own token is
+    // the credential, and the Host/Origin allowlists still apply.
+    const res = await request(webhookApp()).post('/api/webhooks/trigger/abc123').send({ a: 1 });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true });
+  });
+
+  it('still requires the token for the rest of the API', async () => {
+    await request(webhookApp()).get('/api/users').expect(401);
+    // The mount itself is not exempt — only a path **inside** it is.
+    await request(webhookApp()).post('/api/webhooks/trigger').send({}).expect(401);
+  });
+
+  it('refuses a traversal and an encoded traversal that would borrow the prefix', async () => {
+    // The exemption is a prefix, so the check runs on a normalised path. Without that,
+    // `/api/webhooks/trigger/../users` would read as "inside the trigger route".
+    await request(webhookApp()).get('/api/webhooks/trigger/../users').expect(401);
+    await request(webhookApp()).get('/api/webhooks/trigger/%2e%2e%2fusers').expect(401);
+  });
+
+  it('normalises a path before deciding (unit)', () => {
+    const fake = (url: string) => normalisedRequestPath({ originalUrl: url } as never);
+
+    expect(fake('/api/webhooks/trigger/abc')).toBe('/api/webhooks/trigger/abc');
+    expect(fake('/api/./webhooks/../webhooks/trigger/abc?x=1')).toBe('/api/webhooks/trigger/abc');
+    expect(fake('/api/webhooks/trigger/a%20b')).toBe('/api/webhooks/trigger/a b');
+    // A malformed escape is left alone rather than throwing.
+    expect(fake('/api/files/%E0%A4%A')).toBe('/api/files/%E0%A4%A');
   });
 });

@@ -1,5 +1,5 @@
-import { Router } from 'express';
-import { join, relative, extname, sep } from 'path';
+import { Router, type RequestHandler, type Response } from 'express';
+import { isAbsolute, join, relative, extname, sep } from 'path';
 import { readdirSync, statSync, readFileSync, existsSync, unlinkSync, mkdirSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import type { FileCategory, StorageFileInfo, StorageSourceStats } from '@lofiaistudio/shared';
@@ -11,6 +11,16 @@ import { mediaUrlFor, resolveInsideSource, storageSource, storageSources } from 
 import { createApiRouteHelpers } from './context.js';
 
 export type { StorageFileInfo };
+
+/**
+ * The largest file an upload may carry.
+ *
+ * 512 MB: enough for a model or a short render, far below "fill the disk with one request".
+ * It is declared on the parser rather than checked afterwards, because `multer` streams to a
+ * scratch file *before* the handler runs — a post-hoc check would already have taken the disk
+ * space it was meant to prevent (S-5).
+ */
+export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 
 /**
  * Storage routes: browse, read, upload and delete across the Studio's output sources.
@@ -65,6 +75,23 @@ function scanDirectory(dirPath: string, basePath: string, sourceId: string): Sto
   } catch {
     return [];
   }
+}
+
+/**
+ * Map a multer failure to the status a client can act on.
+ *
+ * Exported and pure so the two refusals are testable: a 413 needs a body larger than the cap,
+ * which a suite cannot carry, so covering it through the route would mean either a 512 MB
+ * fixture or no coverage at all.
+ */
+export function uploadRefusal(error: unknown): { status: number; message: string } {
+  if ((error as { code?: string }).code === 'LIMIT_FILE_SIZE') {
+    return {
+      status: 413,
+      message: `File is larger than the ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB upload limit`,
+    };
+  }
+  return { status: 400, message: error instanceof Error ? error.message : 'Upload failed' };
 }
 
 export function createStorageRouter(): Router {
@@ -127,17 +154,76 @@ export function createStorageRouter(): Router {
     }
   });
 
-  /** Get file content (for text/json files). */
+  /**
+   * Resolve a request's `sourceId` + `path` to a file inside that source.
+   *
+   * `path` is **relative to the source root** — never absolute. That is the whole point of
+   * this signature: `read` and `delete` used to take an absolute path and act on it
+   * verbatim, so a caller could name any file the server user could reach
+   * (`encryption.key`, `.env`, the SQLite store). S-1 and S-2 in
+   * `docs/refactor/16-security-audit.md` are that finding; the fix is that a caller names
+   * *which* source and *where inside it*, and the one shared guard decides.
+   *
+   * Writes the refusal itself and returns `undefined`, so each caller reads as a straight
+   * line and the status ladder (400 / 403 / 404 / 409) exists once.
+   */
+  function resolveFileTarget(
+    res: Response,
+    rawSourceId: unknown,
+    rawPath: unknown,
+  ): { target: string; isDirectory: boolean } | undefined {
+    // A repeated query parameter arrives as an array; treat anything that is not one
+    // string as absent rather than coercing it (`join(root, ['a','b'])` would silently
+    // become `a,b`).
+    const sourceId = typeof rawSourceId === 'string' ? rawSourceId.trim() : '';
+    const subPath = typeof rawPath === 'string' ? rawPath : '';
+
+    if (!sourceId) {
+      fail(res, 'sourceId query parameter required', 400);
+      return undefined;
+    }
+    if (!subPath) {
+      fail(res, 'path query parameter required', 400);
+      return undefined;
+    }
+    // This route's contract is `sourceId` + a path **inside** it. An absolute path is
+    // refused rather than quietly re-rooted (`join(root, '/etc/passwd')` would become
+    // `<root>/etc/passwd` on POSIX, which answers a different question than the caller
+    // asked — and on Windows the drive letter makes the intent even less predictable).
+    if (isAbsolute(subPath)) {
+      fail(res, 'Path must be relative to the source, not absolute', 403);
+      return undefined;
+    }
+    if (!storageSource(sourceId)) {
+      fail(res, `Unknown source: ${sourceId}`, 400);
+      return undefined;
+    }
+
+    const resolved = resolveInsideSource(sourceId, subPath);
+    if (!resolved) {
+      fail(res, 'Path traversal denied', 403);
+      return undefined;
+    }
+    if (!existsSync(resolved.target)) {
+      fail(res, 'File not found', 404);
+      return undefined;
+    }
+
+    return { target: resolved.target, isDirectory: statSync(resolved.target).isDirectory() };
+  }
+
+  /** Get a text/JSON file's content. `path` is relative to `sourceId`. */
   router.get('/read', (req, res) => {
     try {
-      const filePath = req.query.path as string;
-      if (!filePath) {
-        return fail(res, 'path query parameter required', 400);
+      const target = resolveFileTarget(res, req.query.sourceId, req.query.path);
+      if (!target) return;
+
+      // A folder has no text to answer with; the panel previews one by listing it.
+      if (target.isDirectory) {
+        return fail(res, 'That path is a directory, not a file', 409);
       }
-      if (!existsSync(filePath)) {
-        return fail(res, 'File not found', 404);
-      }
-      const content = readFileSync(filePath, 'utf-8');
+
+      const content = readFileSync(target.target, 'utf-8');
       let parsed: unknown = content;
       try {
         parsed = JSON.parse(content);
@@ -150,26 +236,52 @@ export function createStorageRouter(): Router {
     }
   });
 
-  /** Delete a file. */
+  /** Delete a file. `path` is relative to `sourceId`. */
   router.delete('/delete', (req, res) => {
     try {
-      const filePath = req.query.path as string;
-      if (!filePath) {
-        return fail(res, 'path query parameter required', 400);
+      const target = resolveFileTarget(res, req.query.sourceId, req.query.path);
+      if (!target) return;
+
+      // One file at a time: deleting a tree is a different action (and a different
+      // confirmation) than the panel offers, so it is refused rather than guessed at.
+      if (target.isDirectory) {
+        return fail(res, 'Directories cannot be deleted from this panel', 409);
       }
-      if (!existsSync(filePath)) {
-        return fail(res, 'File not found', 404);
-      }
-      unlinkSync(filePath);
+
+      unlinkSync(target.target);
       respond(res, true);
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     }
   });
 
-  /** Upload a file. */
-  const upload = multer({ dest: join(homedir(), '.lofiaistudio', 'uploads') });
-  router.post('/upload/:sourceId', upload.single('file'), (req, res) => {
+  /**
+   * Uploads: one file, bounded, and the scratch copy always removed.
+   *
+   * Two findings live here (S-5 in `docs/refactor/16-security-audit.md`): there was **no
+   * size limit** at all, and the multer temp file leaked whenever the handler returned early
+   * (an unknown source, a refused path) — multer has already written the bytes by the time
+   * the handler runs, so every exit has to clean up.
+   */
+  const upload = multer({
+    dest: join(homedir(), '.lofiaistudio', 'uploads'),
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  });
+
+  /** `upload.single`, with multer's limit errors mapped through `uploadRefusal`. */
+  const uploadOne: RequestHandler = (req, res, next) => {
+    upload.single('file')(req, res, (error?: unknown) => {
+      if (!error) {
+        next();
+        return;
+      }
+      const { status, message } = uploadRefusal(error);
+      fail(res, message, status);
+    });
+  };
+
+  router.post('/upload/:sourceId', uploadOne, (req, res) => {
+    const uploaded = req.file;
     try {
       const sourceId = req.params.sourceId ?? '';
       const subPath = (req.query.path as string) || '';
@@ -178,7 +290,7 @@ export function createStorageRouter(): Router {
         return fail(res, `Unknown source: ${sourceId}`, 400);
       }
 
-      if (!req.file) {
+      if (!uploaded) {
         return fail(res, 'No file provided', 400);
       }
 
@@ -191,13 +303,15 @@ export function createStorageRouter(): Router {
         mkdirSync(resolved.target, { recursive: true });
       }
 
-      const destPath = join(resolved.target, req.file.originalname);
-      writeFileSync(destPath, readFileSync(req.file.path));
-      unlinkSync(req.file.path); // Clean up temp file
+      const destPath = join(resolved.target, uploaded.originalname);
+      writeFileSync(destPath, readFileSync(uploaded.path));
 
-      respond(res, { path: destPath, name: req.file.originalname });
+      respond(res, { path: destPath, name: uploaded.originalname });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
+    } finally {
+      // Every path above, including the refusals, leaves multer's scratch file behind.
+      if (uploaded && existsSync(uploaded.path)) unlinkSync(uploaded.path);
     }
   });
 

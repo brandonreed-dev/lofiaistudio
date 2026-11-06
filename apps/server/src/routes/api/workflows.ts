@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { Workflow, WorkflowRun, WorkflowVersion } from '@lofiaistudio/shared';
-import { defined, projectAttributionProblem } from '@lofiaistudio/shared';
+import { defined, projectAttributionProblem, newId } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import {
   workflowRepository,
@@ -74,7 +73,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
       const maxVer = existing.reduce((max, v) => Math.max(max, Number(v.versionNumber)), 0);
 
       const version: WorkflowVersion = {
-        id: uuidv4(),
+        id: newId(),
         workflowId: workflow.id,
         versionNumber: maxVer + 1,
         name: workflow.name,

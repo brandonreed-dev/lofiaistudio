@@ -9,13 +9,12 @@ import type {
   VideoGenerationParams,
   VideoModel,
 } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import { BaseRuntimeAdapter, type ImageAdapter, type VideoAdapter, type Model3DAdapter } from './base.js';
 import { applyWorkflowOverrides, comfyWorkflowLibrary } from '../services/comfyWorkflowLibrary.js';
 import { DEFAULT_COMFY_WORKFLOWS } from '../services/comfyDefaultWorkflows.js';
 import { persistOutputs } from '../services/outputs.js';
 import { classifyComfyOutputs } from '../services/comfyOutputs.js';
-import { v4 as uuidv4 } from 'uuid';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('comfyui');
@@ -132,7 +131,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
 
   constructor(endpoint: string = 'http://localhost:8188') {
     super(endpoint);
-    this._clientId = uuidv4();
+    this._clientId = newId();
   }
 
   getSupportedModalities(): Modality[] {
@@ -1202,7 +1201,7 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
   }
 
   private async uploadImageToComfyUI(imageData: string): Promise<string> {
-    const filename = `input_${uuidv4()}.png`;
+    const filename = `input_${newId()}.png`;
     let imageBuffer: Buffer;
 
     if (imageData.startsWith('data:')) {

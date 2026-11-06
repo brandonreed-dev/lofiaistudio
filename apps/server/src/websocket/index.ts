@@ -12,7 +12,13 @@ import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
 import { getSessionByToken } from '../services/auth/index.js';
-import { tokenMatches, TRANSPORT_TOKEN_HEADER, TRANSPORT_TOKEN_QUERY } from '../services/transportSecurity.js';
+import {
+  isHostAllowed,
+  isOriginAllowed,
+  tokenMatches,
+  TRANSPORT_TOKEN_HEADER,
+  TRANSPORT_TOKEN_QUERY,
+} from '../services/transportSecurity.js';
 import { createLogger } from '../services/logger.js';
 
 const log = createLogger('websocket');
@@ -196,6 +202,18 @@ export function createWebSocketServer(
   }
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
+    // Origin + Host allowlists. A WebSocket is **exempt from CORS**: the browser sends no
+    // preflight and never asks the server's permission, so without this check any page on
+    // any origin could hold a socket open to this server if it ever learned the token —
+    // which is why the token must not be the only control (S-8 in
+    // `docs/refactor/16-security-audit.md`). `isOriginAllowed` treats a missing `Origin`
+    // as fine, so non-browser clients are unaffected.
+    const origin = req.headers.origin;
+    if (!isHostAllowed(req.headers.host) || !isOriginAllowed(typeof origin === 'string' ? origin : undefined)) {
+      ws.close(1008, 'Unauthorized: origin not allowed');
+      return;
+    }
+
     // Transport guard (Step 6): the launcher's per-launch token, which is what
     // keeps any web page that knows the port from opening a socket. Independent of
     // the user session below — one is the process's secret, the other the user's.

@@ -19,12 +19,17 @@ const log = createLogger('web');
  * mounted, not here.
  *
  * A strict Content-Security-Policy is attached to the **document** response only.
- * The production bundle has no inline scripts, so `script-src 'self'` holds, and
- * the two relaxations are deliberate:
+ * The production bundle has no inline scripts, so `script-src 'self'` holds, and the
+ * two relaxations are deliberate:
  *   - `'wasm-unsafe-eval'` for shiki's Oniguruma WASM highlighter — that permits
  *     WebAssembly compilation, not `eval()` of JavaScript;
  *   - `'unsafe-inline'` in `style-src` for the inline *style attributes* that
  *     ReactFlow, CodeMirror and model-viewer set on their nodes.
+ *
+ * `connect-src 'self'` covers the app's own WebSocket: under CSP3 a `ws://` URL on the
+ * document's own host and port matches `'self'`. It deliberately does **not** carry bare
+ * `ws:`/`wss:`, which would permit a socket to any host and contradict the License panel's
+ * "Outbound traffic: None" claim (S-9 in `docs/refactor/16-security-audit.md`).
  *
  * Resolution: `LOFIAISTUDIO_WEB_DIR` (the packaged build points this at the
  * directory it unpacked), else the monorepo layout `apps/web/dist`. A miss is
@@ -41,7 +46,7 @@ export const WEB_CSP = [
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "font-src 'self'",
-  "connect-src 'self' ws: wss:",
+  "connect-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

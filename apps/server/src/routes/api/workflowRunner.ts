@@ -8,10 +8,9 @@ import type {
   WorkflowResult,
   WorkflowRun,
 } from '@lofiaistudio/shared';
-import { defined, isCloudProvider, resolveProjectId } from '@lofiaistudio/shared';
+import { defined, isCloudProvider, resolveProjectId, newId } from '@lofiaistudio/shared';
 import { evaluateBranch, lookupTemplatePath, resolveTemplate, resolveTemplateDeep } from '@lofiaistudio/shared';
 import { safeFetch } from '../../services/ssrfGuard.js';
-import { v4 as uuidv4 } from 'uuid';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import type { AdapterRegistry } from '../../adapters/index.js';
@@ -237,7 +236,7 @@ export function createWorkflowServices(
     input?: Record<string, unknown>,
   ): Promise<WorkflowRun> => {
     const run: WorkflowRun = {
-      id: uuidv4(),
+      id: newId(),
       workflowId: workflow.id,
       workflowName: workflow.name,
       // Copied at start, so history stays attributable after the workflow is re-scoped or deleted.
@@ -940,7 +939,7 @@ export function createWorkflowServices(
             : { runId: run.id, workflow: workflow.name, output, timestamp: now() };
 
           const result: WorkflowResult = {
-            id: uuidv4(),
+            id: newId(),
             workflowId: workflow.id,
             workflowName: workflow.name,
             runId: run.id,

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { applyPatch, defined } from '@lofiaistudio/shared';
+import { applyPatch, defined, newId } from '@lofiaistudio/shared';
 import { ApiError } from '@/lib/api';
 import { generateImage } from '@/lib/services/imageService';
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
@@ -56,7 +56,7 @@ export function useImageGeneration() {
         const seeds = result.seeds ?? [];
 
         const newImages: GeneratedImage[] = urls.map((url, index) => ({
-          id: crypto.randomUUID(),
+          id: newId(),
           url,
           prompt: effectivePrompt,
           negativePrompt,

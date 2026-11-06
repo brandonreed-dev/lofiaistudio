@@ -7,8 +7,7 @@
  */
 
 import { simpleParser } from 'mailparser';
-import { v4 as uuidv4 } from 'uuid';
-import { defined, isEmailProvider } from '@lofiaistudio/shared';
+import { defined, isEmailProvider, newId } from '@lofiaistudio/shared';
 import type {
   EmailAccountConfig,
   EmailConnectionTestResult,
@@ -384,7 +383,7 @@ export class EmailSyncService {
     return {
       uid: String(message.uid),
       folderPath,
-      messageId: parsed.messageId || uuidv4(),
+      messageId: parsed.messageId || newId(),
       from: this.formatAddress(parsed.from),
       to: this.formatAddress(parsed.to),
       ...defined('cc', parsed.cc ? this.formatAddress(parsed.cc) : undefined),
@@ -496,7 +495,7 @@ export class EmailSyncService {
       const keepsFolder = seenInThisPass && existing?.providerFolder !== folderPath;
 
       const inboxMsg: InboxMessage = {
-        id: existing?.id ?? uuidv4(),
+        id: existing?.id ?? newId(),
         accountId,
         provider,
         folder: keepsFolder ? (existing as InboxMessage).folder : folder,

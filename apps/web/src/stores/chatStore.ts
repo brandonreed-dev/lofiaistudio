@@ -7,7 +7,7 @@ import type {
   ChatApprovalRequest,
   ToolCallInfo,
 } from '@lofiaistudio/shared';
-import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG } from '@lofiaistudio/shared';
+import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG, newId } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import {
   createStreamingSlice,
@@ -222,7 +222,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   saveTemplate: (name, description) => {
     const modelState = useModelStore.getState();
     const template: TextTemplate = {
-      id: crypto.randomUUID(),
+      id: newId(),
       name,
       ...defined('description', description?.trim() || undefined),
       createdAt: new Date().toISOString(),
@@ -330,7 +330,7 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     }),
 
   createSession: async (options) => {
-    const sessionId = crypto.randomUUID();
+    const sessionId = newId();
     const now = new Date().toISOString();
     const name = options?.name?.trim() || 'New Chat';
     const tags = options?.tags ?? [];
@@ -404,9 +404,9 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     const cutIndex = upToMessageId ? source.findIndex((m) => m.id === upToMessageId) : source.length - 1;
     const messages = cutIndex >= 0 ? source.slice(0, cutIndex + 1) : source;
     // Give the copy its own message ids once, and persist exactly those.
-    const branchMessages = messages.map((message) => ({ ...message, id: crypto.randomUUID() }));
+    const branchMessages = messages.map((message) => ({ ...message, id: newId() }));
 
-    const branchId = crypto.randomUUID();
+    const branchId = newId();
     const now = new Date().toISOString();
     const meta: ChatSession = {
       id: branchId,

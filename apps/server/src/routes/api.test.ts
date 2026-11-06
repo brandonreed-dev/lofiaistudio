@@ -148,8 +148,10 @@ describe('the media mounts', () => {
     }
   });
 
-  it('serves the Studio outputs, and the legacy spelling of that mount', async () => {
-    // The alias exists so a previously bookmarked URL (or a cached preview) keeps working.
+  it('serves the Studio outputs at exactly one mount', async () => {
+    // B-6: a second mount spelling the source id `lofoaistudio` (a typo) used to sit beside
+    // this one. One directory, one URL — the alias is gone, and this pins its absence so
+    // nothing can quietly reintroduce a second path to the same files.
     paths.comfyui = join(root, 'no-comfyui-here');
     paths.unsloth = join(root, 'no-unsloth-here');
     const outputs = join(root, 'outputs');
@@ -158,6 +160,6 @@ describe('the media mounts', () => {
     const instance = app();
 
     await apiRequest(instance).get('/api/files/lofiaistudio/render.glb').expect(200);
-    await apiRequest(instance).get('/api/files/lofoaistudio/render.glb').expect(200);
+    await apiRequest(instance).get('/api/files/lofoaistudio/render.glb').expect(404);
   });
 });

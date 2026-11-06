@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { Skill, SkillVersion, Workflow, WorkflowRun } from '@lofiaistudio/shared';
 import {
   defined,
@@ -144,7 +144,7 @@ export function createSkillsRouter(deps: SkillRouterDeps): Router {
 
       const existing = skillVersionRepository.list().filter((version) => version.skillId === skill.id);
       const version: SkillVersion = {
-        id: uuidv4(),
+        id: newId(),
         skillId: skill.id,
         versionNumber: nextSkillVersionNumber(existing),
         // The whole editable body, projected by one shared rule so a field cannot stop

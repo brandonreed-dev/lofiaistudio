@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writ
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { v4 as uuidv4 } from 'uuid';
+import { newId } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
@@ -106,7 +106,7 @@ function onDisk(relativePath: string) {
 /** Inserts a collection row pointed at a folder of the `lofiaistudio` source. */
 function collection(name: string, path: string, overrides: Record<string, unknown> = {}) {
   return repository.insertCollection({
-    id: uuidv4(),
+    id: newId(),
     name,
     sourceId: 'lofiaistudio',
     path,

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { applyPatch, defined } from '@lofiaistudio/shared';
+import { applyPatch, defined, newId } from '@lofiaistudio/shared';
 import { generateModel3D } from '@/lib/services/model3dService';
 import { ApiError } from '@/lib/api';
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
@@ -55,7 +55,7 @@ export function useModel3DGeneration() {
           provider: selectedProvider,
         });
         const newModels: GeneratedModel3D[] = result.modelFiles.map((url, index) => ({
-          id: crypto.randomUUID(),
+          id: newId(),
           url,
           prompt: effectivePrompt,
           ...defined('negativePrompt', negativePrompt || undefined),

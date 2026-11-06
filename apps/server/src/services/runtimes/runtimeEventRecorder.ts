@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
 import type {
   ActivityEvent,
   RuntimeEvent,
@@ -6,7 +5,7 @@ import type {
   RuntimeServiceId,
   RuntimeType,
 } from '@lofiaistudio/shared';
-import { defined, serviceById, serviceForRuntime } from '@lofiaistudio/shared';
+import { defined, serviceById, serviceForRuntime, newId } from '@lofiaistudio/shared';
 import { activityRepository, runtimeEventRepository } from '../repositories/index.js';
 import { createLogger } from '../logger.js';
 import type { RuntimeLifecycleEvent } from './processSupervisor.js';
@@ -54,7 +53,7 @@ export interface RuntimeEventInput {
 /** Record one transition, and the activity row that goes with it. */
 export function recordRuntimeEvent(input: RuntimeEventInput): RuntimeEvent {
   const event: RuntimeEvent = {
-    id: uuidv4(),
+    id: newId(),
     service: input.service,
     type: input.type,
     at: input.at ?? new Date().toISOString(),
@@ -135,7 +134,7 @@ function writeActivity(event: RuntimeEvent): void {
   const label = serviceById(event.service)?.label ?? event.service;
   const meta = ACTIVITY_META[event.type];
   const activity: ActivityEvent = {
-    id: uuidv4(),
+    id: newId(),
     type: `runtime.${event.type}`,
     title: meta.title,
     message: event.detail ? `${label} ${meta.verb} — ${event.detail}` : `${label} ${meta.verb}.`,

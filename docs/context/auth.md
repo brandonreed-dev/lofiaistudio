@@ -31,8 +31,10 @@ The Studio runs **fully open** until the first account exists. Creating that
 first account sets `settings.auth.enabled`, which:
 
 - makes `RequireAuth` bounce an unauthenticated visit to `/login`;
-- puts `requireAuth` + `requireRole('owner', 'admin')` in front of `/users`,
-  `/organizations` and `/roles`;
+- puts `requireAdminWhenEnforced` in front of `/users`, `/organizations`,
+  `/organizationMembers`, `/userSessions`, `/roles` and `/security` — the gate reads the stored
+  flag **per request**, so registering the owner closes those surfaces immediately rather than
+  at the next restart (S-4 in `docs/refactor/16-security-audit.md`);
 - hides the Users/Roles/Organizations entries from the sidebar for non-admins.
 
 A single-user install therefore never sees a sign-in screen, and nothing about

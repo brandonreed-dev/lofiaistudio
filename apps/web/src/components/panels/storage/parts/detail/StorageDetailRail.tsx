@@ -4,6 +4,7 @@ import { Field } from '@/components/ui/field';
 import { formatBytes } from '@/components/ui/feedback';
 import { Model3DViewer, isViewable3DFormat } from '@/components/panels/model3d/Model3DViewer';
 import { useStorageFileContent } from '@/lib/queries/storage';
+import { useStorageStore } from '@/stores/storageStore';
 import { STORAGE_CATEGORY_META } from '../../storageCatalog';
 import { capabilitiesFor, formatCount, formatFileDate, storageFileUrl } from '../../storageHelpers';
 import { EntryIconLarge, VectorBadge } from '../shared/StorageBadges';
@@ -42,7 +43,10 @@ export function StorageDetailRail({
 }) {
   const url = storageFileUrl(file);
   const capabilities = capabilitiesFor(file);
-  const content = useStorageFileContent(file);
+  // The rail reads the source from the store rather than taking it as a prop: `file` came
+  // from that source's listing, and the read route names the source explicitly now.
+  const sourceId = useStorageStore((state) => state.activeSourceId);
+  const content = useStorageFileContent(sourceId, file);
   const readable = file.mimeCategory === 'json' || file.mimeCategory === 'text';
 
   return (

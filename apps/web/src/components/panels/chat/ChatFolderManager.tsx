@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import { useState } from 'react';
 import { FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -49,7 +50,7 @@ export function ChatFolderManager({ isOpen, onClose, onRefresh }: ChatFolderMana
           className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2 text-xs font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           onClick={async () => {
             if (!name.trim()) return;
-            await createChatFolder({ id: crypto.randomUUID(), name: name.trim(), sessionIds: [] });
+            await createChatFolder({ id: newId(), name: name.trim(), sessionIds: [] });
             setName('');
             loadFolders();
             onRefresh();

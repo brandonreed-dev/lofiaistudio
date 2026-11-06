@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type {
   AuthResponse,
   AuthStatus,
@@ -10,7 +9,7 @@ import type {
   RequestPasswordResetRequest,
   User,
 } from '@lofiaistudio/shared';
-import { emailDomainAllowed, inviteExpired, passwordProblem } from '@lofiaistudio/shared';
+import { emailDomainAllowed, inviteExpired, passwordProblem, newId } from '@lofiaistudio/shared';
 import { hashPassword, verifyPassword } from '../../services/auth/index.js';
 import { createSession, getSessionByToken, revokeAllSessions, revokeSession } from '../../services/auth/index.js';
 import { getSecurityPolicy, isAuthEnabled, setAuthEnabled } from '../../services/auth/index.js';
@@ -143,7 +142,7 @@ export function createAuthRouter(): Router {
 
       const isFirstAccount = users.length === 0;
       const user: StoredUser = {
-        id: uuidv4(),
+        id: newId(),
         email: normalizedEmail,
         name: displayName,
         role: isFirstAccount ? 'owner' : 'member',

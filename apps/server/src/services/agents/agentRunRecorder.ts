@@ -1,6 +1,5 @@
-import { v4 as uuidv4 } from 'uuid';
 import type { AgentRun, AgentRunStatus, AgentRunTrigger, GenerationTokenUsage } from '@lofiaistudio/shared';
-import { resolveProjectId } from '@lofiaistudio/shared';
+import { resolveProjectId, newId } from '@lofiaistudio/shared';
 import { activityRepository, agentRepository, agentRunRepository, projectRepository } from '../repositories/index.js';
 import { agentRunActivityEvent } from '../activity/agentRunActivity.js';
 import { createLogger } from '../logger.js';
@@ -102,7 +101,7 @@ export function startAgentRun(input: AgentRunInput): StartedAgentRun {
   const agent = agentRepository.list().find((row) => row.id === input.agentId);
   const projectId = input.projectId ?? resolveProjectId(agent ?? {}, projectRepository.list());
   const run: AgentRun = {
-    id: uuidv4(),
+    id: newId(),
     agentId: input.agentId,
     label: input.label,
     trigger: input.trigger,
@@ -218,7 +217,7 @@ function recordActivity(run: AgentRun): void {
     const agent = agentRepository.list().find((entry) => entry.id === run.agentId);
     activityRepository.add({
       ...agentRunActivityEvent(run, agent?.name ?? run.agentId),
-      id: uuidv4(),
+      id: newId(),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {

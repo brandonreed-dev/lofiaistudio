@@ -10,7 +10,7 @@ import type {
   VectorCollection,
   VectorFileState,
 } from '@lofiaistudio/shared';
-import { apiOk, http, installMsw, server } from '@/test/msw';
+import { apiFail, apiOk, http, installMsw, server } from '@/test/msw';
 import { queryDefaults } from '@/lib/queryClient';
 import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { useOrchestrationStore, useStorageStore } from '@/stores';
@@ -175,7 +175,18 @@ function handlers() {
       }
       return apiOk(path === '' ? ROOT : { source: 'lofiaistudio', path, files: [] });
     }),
-    http.get('/api/storage/read', () => apiOk({ content: 'hello from disk' })),
+    http.get('/api/storage/read', ({ request }) => {
+      const url = new URL(request.url);
+      const sourceId = url.searchParams.get('sourceId');
+      const path = url.searchParams.get('path') ?? '';
+      // The contract S-1 introduced: a source **and** a path inside it. An absolute path
+      // (POSIX `/…` or a Windows `C:\…`) is what the old client sent and what the old route
+      // honoured, so answering it with a 400 is what makes this handler a regression test.
+      if (!sourceId || path.startsWith('/') || /^[a-zA-Z]:/.test(path)) {
+        return apiFail('sourceId and a relative path are required', 400);
+      }
+      return apiOk({ content: 'hello from disk' });
+    }),
     // The vector half: a listing of nothing indexed by default, so the panel draws no badge
     // unless a test says otherwise.
     http.get('/api/vectors/collections', () => apiOk(vectorCollections)),
@@ -427,7 +438,7 @@ describe('StoragePanel', () => {
     });
   });
 
-  it('deletes a file after a confirmation, sending the absolute path', async () => {
+  it('deletes a file after a confirmation, sending the source and the relative path', async () => {
     renderPanel();
     await ready();
 
@@ -439,7 +450,14 @@ describe('StoragePanel', () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.method).toBe('DELETE');
-    expect(decodeURIComponent(calls[0]?.url ?? '')).toContain('/home/.lofiaistudio/outputs/notes.txt');
+
+    // S-2: the delete names the source and the path *inside* it. The absolute path the
+    // client used to send is now refused by the server, so sending it would be a regression
+    // that only shows up as a failed delete in the panel.
+    const sent = new URL(decodeURIComponent(calls[0]?.url ?? ''), 'http://localhost');
+    expect(sent.pathname).toBe('/api/storage/delete');
+    expect(sent.searchParams.get('sourceId')).toBe('lofiaistudio');
+    expect(sent.searchParams.get('path')).toBe('notes.txt');
   });
 
   it('uploads into the open source and folder', async () => {

@@ -1,5 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Skill } from '@lofiaistudio/shared';
+
+/**
+ * Point the store at a throwaway directory **before** the module graph loads.
+ *
+ * This suite stubs every repository, but `.js`/`db` sit on the import path of the modules
+ * under test, so the real store opened — the user's own database, from a test. That is both a
+ * write hazard and a lock race with any other process using it, which is how it first showed
+ * up here (`disk I/O error` on a run where the store was busy). Same fix, same reason as
+ * P-1 in `docs/refactor/15-projects-sprint.md`: the env var has to be set before the dynamic
+ * import, because a static import is hoisted above every statement in the file.
+ */
+const configDir = mkdtempSync(join(tmpdir(), 'lofiai-skill-tools-'));
+process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
+
+const { cleanupIsolatedStore } = await import('../test-utils/cleanupStore.js');
 
 /**
  * Tests for the skill-backed agent tools.
@@ -39,7 +57,11 @@ vi.mock('../services/skills/skillRunRecorder.js', () => ({
   recordSkillRun: mocks.recordSkillRun,
 }));
 
-import { buildOllamaToolsFromSkills, invokeSkillForAgentChat, loadEnabledAgentSkills } from './skillTools.js';
+const { buildOllamaToolsFromSkills, invokeSkillForAgentChat, loadEnabledAgentSkills } = await import('./skillTools.js');
+
+afterAll(async () => {
+  await cleanupIsolatedStore(configDir);
+});
 
 /** A skill with sensible defaults. Extra keys are for the paths under test. */
 function skill(overrides: Record<string, unknown> = {}): Skill {

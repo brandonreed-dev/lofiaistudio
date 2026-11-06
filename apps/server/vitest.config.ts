@@ -94,7 +94,10 @@ export default defineConfig({
         'src/routes/api/skills.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // Same shape as `organizations.ts`: five structurally identical `catch` blocks
         // whose `instanceof Error` false-branch is proven once rather than five times.
-        'src/routes/api/storage.ts': { statements: 100, branches: 88, functions: 100, lines: 100 },
+        // The 500 arms are `read`/`delete`'s defensive catch: every filesystem failure those
+        // two routes can actually produce is now a 4xx (404 missing, 409 directory, 403
+        // escape), so no reachable input reaches the catch — named here rather than excluded.
+        'src/routes/api/storage.ts': { statements: 97, branches: 88, functions: 100, lines: 97 },
         'src/routes/api/taskSchedules.ts': { statements: 100, branches: 94, functions: 100, lines: 100 },
         // The board-card validator: every branch is a card the board could not place,
         // so it is held at full coverage.
@@ -179,7 +182,10 @@ export default defineConfig({
         // check compares string prefixes with no separator, so a sibling named `<root>-x` is
         // accepted. Recorded as a finding in the suite rather than "fixed", because narrowing
         // the guard changes what the listing routes accept.
-        'src/services/storageSources.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // `isInsideRoot` compares with `path.relative` + a `..` segment check. Its
+        // `isAbsolute(rel)` arm is the *different drive* case (Windows), which cannot be
+        // produced on a single-drive CI runner — named here rather than excluded.
+        'src/services/storageSources.ts': { statements: 96, branches: 94, functions: 100, lines: 100 },
         // The three mappers behind the "one measurement, two records" guarantee, each with its
         // own suite now: the fields copied from the usage/run row, the outcome tables, the
         // trigger vocabulary, and that an absent field stays absent rather than becoming zero.

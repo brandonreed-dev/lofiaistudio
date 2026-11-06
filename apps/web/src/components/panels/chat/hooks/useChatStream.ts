@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { ChatMessage as ChatMessageType, ToolCallInfo } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { useModels } from '@/lib/queries/models';
 import { useChatStore } from '@/stores/chatStore';
@@ -117,7 +117,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       const priorMessages = store.sessions[sessionId] ?? [];
 
       const userMessage: ChatMessageType = {
-        id: crypto.randomUUID(),
+        id: newId(),
         role: 'user',
         content: trimmed,
         timestamp: new Date(),
@@ -132,7 +132,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       store.clearStreamingContent();
 
       const assistantMessage: ChatMessageType = {
-        id: crypto.randomUUID(),
+        id: newId(),
         role: 'assistant',
         content: '',
         timestamp: new Date(),

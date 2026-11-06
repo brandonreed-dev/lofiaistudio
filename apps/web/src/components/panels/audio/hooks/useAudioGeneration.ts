@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import { useModels } from '@/lib/queries/models';
 import { transcribeAudio, synthesizeSpeech } from '@/lib/services/audioService';
 import { useAudioStore } from '@/stores/audioStore';
@@ -65,7 +65,7 @@ export function useAudioGeneration() {
         runtime,
       });
       addTranscription({
-        id: crypto.randomUUID(),
+        id: newId(),
         text: result.text,
         duration: result.duration ?? 0,
         ...defined('language', result.language),
@@ -126,7 +126,7 @@ export function useAudioGeneration() {
         runtime,
       });
       addSynthesis({
-        id: crypto.randomUUID(),
+        id: newId(),
         text,
         voice: result.voice || 'default',
         duration: result.duration ?? 0,

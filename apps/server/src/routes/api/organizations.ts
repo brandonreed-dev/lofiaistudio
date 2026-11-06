@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import { Router } from 'express';
-import { v4 as uuidv4 } from 'uuid';
 import type { OrganizationMember } from '@lofiaistudio/shared';
 import { organizationMemberRepository, organizationRepository } from '../../services/repositories/index.js';
 import { fail, respond } from './context.js';
@@ -41,7 +41,7 @@ export function createOrganizationsRouter(): Router {
   router.post('/', async (req, res) => {
     try {
       const organization = organizationRepository.add({
-        id: uuidv4(),
+        id: newId(),
         ...req.body,
         createdAt: now(),
         updatedAt: now(),
@@ -87,7 +87,7 @@ export function createOrganizationsRouter(): Router {
   router.post('/:orgId/members', async (req, res) => {
     try {
       const member = organizationMemberRepository.add({
-        id: uuidv4(),
+        id: newId(),
         orgId: req.params.orgId,
         ...req.body,
         joinedAt: now(),

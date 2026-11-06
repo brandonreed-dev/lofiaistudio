@@ -128,24 +128,26 @@ describe('resolveInsideSource', () => {
     expect(sources.resolveInsideSource('lofiaistudio', 'docs/../../..')).toBeUndefined();
   });
 
-  it('accepts a sibling whose name merely starts with the root’s — a finding, not a rule', () => {
-    // `target.startsWith(resolve(root))` compares string prefixes with no separator, so a
-    // sibling of the root is "inside" it: `<config>/outputs-evil` passes for
-    // `<config>/outputs`. That is the classic missing-separator check.
+  it('refuses a sibling whose name merely starts with the root’s — S-3, closed', () => {
+    // `resolveInsideSource` used to compare string prefixes with no separator, so a sibling
+    // of the root was "inside" it: `<config>/outputs-evil` passed for `<config>/outputs`.
+    // That is the classic missing-separator check, and it reached every path-taking route
+    // plus the vector indexer's walk.
     //
-    // Reachability, measured: the static `/api/files/:sourceId` mount uses `express.static`,
-    // whose own resolution *is* separator-aware, so no file is served through this hole. The
-    // listing routes (`storage`, `vectors`) do go through this guard, so the effect there is a
-    // listing of a sibling directory inside the same parent — and only for a sibling whose name
-    // starts with the root's basename, which nothing in the Studio creates.
-    //
-    // Pinned rather than "fixed" because narrowing the guard changes what those routes accept,
-    // which is a review of its own. The one-line fix is to compare against `root + sep` (with
-    // the root itself still allowed).
-    expect(sources.resolveInsideSource('lofiaistudio', '../outputs-evil')).toEqual({
-      root: outputsRoot,
-      target: join(configRoot, 'outputs-evil'),
-    });
+    // The guard is `path.relative` + a `..` check now — the rule the Code panel's workspace
+    // guard always used — so a sibling is refused. `docs/refactor/16-security-audit.md`
+    // records the finding; this assertion is what stops it coming back.
+    expect(sources.resolveInsideSource('lofiaistudio', '../outputs-evil')).toBeUndefined();
+    expect(sources.resolveInsideSource('lofiaistudio', '../outputs-evil/secret.txt')).toBeUndefined();
+  });
+
+  it('still accepts the root itself, and a `..`-prefixed *name* inside it', () => {
+    // The two cases a naive `startsWith('..')` would have broken: the root has no relative
+    // path at all, and `..notes.txt` is an ordinary filename, not a traversal.
+    expect(sources.resolveInsideSource('lofiaistudio', '')?.target).toBe(outputsRoot);
+    expect(sources.resolveInsideSource('lofiaistudio', '..notes.txt')?.target).toBe(
+      resolve(outputsRoot, '..notes.txt'),
+    );
   });
 
   it('allows a path that stays inside, even with redundant segments', () => {

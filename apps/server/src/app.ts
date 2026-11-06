@@ -14,7 +14,7 @@ import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
 import { modelsRootsFor } from './services/modelsDir.js';
-import { transportSecurity } from './services/transportSecurity.js';
+import { transportSecurity, WEBHOOK_BODY_LIMIT, WEBHOOK_TRIGGER_PATH } from './services/transportSecurity.js';
 import { httpLogger } from './services/logger.js';
 
 import { emailAIService } from './services/email/index.js';
@@ -48,10 +48,16 @@ export function createApp() {
   // query string, where the launch and session tokens travel.
   app.use(httpLogger());
 
-  // Host + Origin allowlists for every route, before anything else can run. The
-  // launch token is enforced where the API is mounted (`routes/api.ts`), which is
-  // also where the integration tests mount it — see services/transportSecurity.ts.
+  // Host + Origin allowlists for every route, before anything else can run.
   app.use(transportSecurity({ requireToken: false }));
+
+  // **The API's token gate runs before any body is parsed.**
+  //
+  // It is mounted again inside `routes/api.ts` (where the integration tests mount it), but
+  // this earlier copy is what stops an unauthenticated caller making the server buffer a
+  // 50 MB body before answering 401 — S-6 in `docs/refactor/16-security-audit.md`. The
+  // overlap is a handful of string comparisons and a `timingSafeEqual`.
+  app.use('/api', transportSecurity());
 
   // Security headers. Two departures from the defaults, both because this process
   // serves JSON and media rather than documents:
@@ -68,12 +74,25 @@ export function createApp() {
     }),
   );
 
+  // CORS is for the **dev server** on another port only; a packaged build is same-origin and
+  // never needs it. `credentials` is deliberately off: this app authenticates with bearer
+  // headers (`Authorization`) and never a cookie, so allowing credentialed cross-origin
+  // requests would grant nothing and widen what a mis-set `FRONTEND_URL` would permit.
   app.use(
     cors({
       origin: config.frontendUrl,
-      credentials: true,
     }),
   );
+
+  /**
+   * The webhook trigger takes a **smaller** body than the rest of the API.
+   *
+   * It is mounted before the global parser so it parses first: `express.json` skips a request
+   * whose body it has already seen, so a 1 MB limit declared on the route would never run
+   * behind a 50 MB one. The body becomes a stored run `input` and is rendered in the Jobs
+   * drawer, which is why it gets its own bound (S-11).
+   */
+  app.use(WEBHOOK_TRIGGER_PATH, express.json({ limit: WEBHOOK_BODY_LIMIT }));
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 

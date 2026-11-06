@@ -263,6 +263,72 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
   A Stability AI key would validate and then generate nothing. The image branch now takes the
   same opt-in, and both the dispatch and the route are tested.
 
+### Security
+
+A full boundary audit landed with this release (`docs/refactor/16-security-audit.md`). Twelve
+findings, all closed, each with the test that fails on the pre-fix code:
+
+- **The Storage read and delete routes could address any file the server user could.**
+  `GET /api/storage/read?path=` and `DELETE /api/storage/delete?path=` took an **absolute** path
+  and acted on it verbatim, so `~/.lofiaistudio/encryption.key`, `.env` or the SQLite store was
+  one query parameter away from being read or deleted. Both now take `sourceId` + a path **inside**
+  that source and resolve it through the shared traversal guard. *This is a breaking API change —
+  see Changed.*
+- **The traversal guard compared string prefixes.** `resolveInsideSource` accepted a *sibling* of
+  the root (`<config>/outputs-evil` passed for `<config>/outputs`). It now uses `path.relative` + a
+  `..` segment check, the rule the Code panel's workspace guard already used.
+- **The admin gate was decided at boot.** `settings.auth.enabled` was read once, when the API
+  router was built, so an install that registered its owner afterwards kept `/users`, `/roles`,
+  `/security`, `/userSessions` and the organization routes **open until the process restarted**.
+  `requireAdminWhenEnforced` reads the flag per request.
+- **The webhook trigger could not work as documented.** `POST /api/webhooks/trigger/:token` is the
+  one endpoint meant for external callers, but it sat behind the per-launch token, which such a
+  caller cannot know. It is now the one **narrow** exemption (normalised, segment-exact prefix),
+  with Host + Origin still enforced, a constant-time token compare, one 404 for unknown-or-disabled,
+  and a 1 MB body cap of its own.
+- **An unauthenticated caller could make the server buffer 50 MB.** `express.json({ limit: '50mb' })`
+  ran before the `/api` token gate; the gate now runs first.
+- **Uploads had no size limit and leaked their scratch file** whenever the handler refused the
+  request. Both fixed (512 MB cap, 413 on overflow, cleanup on every exit).
+- **The cloud-key "mask" was a slice of the ciphertext**, so every provider read
+  `enc:v1:...xxxx` — useless to a user, twelve characters of ciphertext disclosed, and a client
+  that echoed it would have had the mask encrypted over the real key. Reads now return a constant
+  mask plus `hasKey`, and a mask sent back is ignored.
+- **The `/ws` upgrade never checked `Origin`.** A WebSocket bypasses CORS entirely, so the launch
+  token — travelling in a query parameter — was the only control. The upgrade now applies the same
+  Host/Origin allowlists as the HTTP surface.
+- **`connect-src` allowed any WebSocket host** (`ws: wss:`), contradicting the "Outbound traffic:
+  None" claim on the License page. It is `'self'` now.
+- **CORS carried `credentials: true`** although the app authenticates with bearer headers and never
+  a cookie. Dropped.
+- **A typo'd second media mount** (`/api/files/lofoaistudio`) served the outputs directory under a
+  second path. Removed; one directory, one URL.
+
+**Dependencies: 10 advisories → 1, all criticals and highs cleared.** `node-llama-cpp` 3.22.1 →
+3.22.3 (which carries `simple-git` 4.0.2 and `@simple-git/argv-parser` 2.x, closing both **critical**
+advisories), `zod` 4.6.5 → 4.6.7 (the boundary validator's memory-exhaustion advisory), `nodemailer`
+9 → 10.3.1 (a process-global DNS cache reusing TLS `servername` across transports — this app runs
+two mailboxes in one process), `mailparser` 3.14.2, `body-parser` 1.20.9, `ip-address` 10.7.6. The
+residue is a **moderate** `qs` advisory (`stringify` with `arrayFormat: 'comma'`, which nothing in
+this tree calls) held by express's `~6.16.0` pin; an `overrides` entry is in place for the version
+that allows it. `npm audit --omit=dev --audit-level=high` is now a **CI gate**, and the end-to-end
+smoke runs in CI too.
+
+### Changed
+
+- **`GET /api/storage/read` and `DELETE /api/storage/delete` take `sourceId` + a relative path.**
+  An absolute path is a `403`. Anything calling these two routes directly must send
+  `?sourceId=<source>&path=<relative>`; the web client ships with the server, so the panel is
+  unchanged for users.
+- **Ids are UUIDv7** (`newId()` in `packages/shared`), so new rows sort by creation time. Rows
+  written before this release keep their v4 ids; nothing sorts by `id`.
+
+### Removed
+
+- **The `uuid` dependency** (and `@types/uuid`), replaced by `newId()` — one factory, no advisory,
+  and the two hand-rolled generators it duplicated are gone with it.
+- **`@types/nodemailer`**, because `nodemailer` 10 ships its own types.
+
 ## [0.1.0] — MVP
 
 Initial public MVP: text, image, audio, video and 3D panels; the orchestration

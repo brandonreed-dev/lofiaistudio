@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import type { SliceCreator, SliceImplementation } from './starredItems';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 
@@ -23,7 +24,7 @@ export function createSavedConfigsSlice<TStore extends object, TConfig extends S
     savedConfigs: readJsonStorage<TConfig[]>(options.storageKey, []),
 
     addSavedConfig: (config) => {
-      const created = { ...config, id: crypto.randomUUID(), createdAt: new Date().toISOString() } as TConfig;
+      const created = { ...config, id: newId(), createdAt: new Date().toISOString() } as TConfig;
       set((state) => ({
         savedConfigs: options.prepend ? [created, ...state.savedConfigs] : [...state.savedConfigs, created],
       }));

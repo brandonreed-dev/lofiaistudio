@@ -1,7 +1,8 @@
-import { mkdtempSync } from 'fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
 
 const configDir = mkdtempSync(join(tmpdir(), 'lofi-studio-test-'));
 process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
@@ -65,5 +66,52 @@ describe('createApp', () => {
     expect(res.body.data.memory.usedBytes).toBeLessThanOrEqual(res.body.data.memory.totalBytes);
     expect(res.body.data.cpu.cores).toBeGreaterThan(0);
     expect(typeof res.body.data.sampledAt).toBe('string');
+  });
+
+  describe('the composition root: token gate before parsing, and one exempt path', () => {
+    it('rejects an unauthenticated request before reading its body', async () => {
+      // S-6: `express.json({ limit: '50mb' })` used to run before the `/api` token gate, so an
+      // anonymous caller could make the server buffer 50 MB per request. A **malformed** body
+      // is the cheap proof of the ordering: if the parser ran first this would be a 400 from
+      // `express.json`, and the gate is what turns it into a 401.
+      const { app } = createApp();
+
+      const res = await request(app).post('/api/tasks').set('Content-Type', 'application/json').send('{ not json');
+
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Missing or invalid launch token');
+    });
+
+    it('lets the webhook trigger through without the launch token, and bounds its body', async () => {
+      // S-11, end to end in the real app: the trigger is the one externally-callable path, so
+      // an unknown token reaches the route (404) instead of being stopped by the transport
+      // guard (401). The launch token is *not* sent here.
+      const { app } = createApp();
+
+      const reached = await request(app).post('/api/webhooks/trigger/unknown-token').send({});
+      expect(reached.status).toBe(404);
+      expect(reached.body.error).toBe('Webhook not found or disabled');
+
+      // …and its body cap is 1 MB, not the API's 50 MB (the body is stored as a run input).
+      const oversized = await request(app)
+        .post('/api/webhooks/trigger/unknown-token')
+        .set('Content-Type', 'application/json')
+        .send(JSON.stringify({ padding: 'x'.repeat(1_200_000) }));
+
+      expect(oversized.status).toBe(413);
+    });
+
+    it('serves the outputs directory at exactly one path', async () => {
+      // B-6: there used to be a second mount under a typo'd source id. One directory, one
+      // URL — the typo path is a 404 now, so nothing can come to depend on it.
+      const outputs = join(configDir, 'outputs');
+      mkdirSync(outputs, { recursive: true });
+      writeFileSync(join(outputs, 'probe.txt'), 'served');
+
+      const { app } = createApp();
+
+      await apiRequest(app).get('/api/files/lofiaistudio/probe.txt').expect(200);
+      await apiRequest(app).get('/api/files/lofoaistudio/probe.txt').expect(404);
+    });
   });
 });

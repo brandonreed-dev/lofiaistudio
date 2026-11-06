@@ -5,9 +5,9 @@
  * Composes and sends emails via SMTP with SSL/STARTTLS support.
  */
 
+import { newId } from '@lofiaistudio/shared';
 import nodemailer from 'nodemailer';
 import type { EmailAccountConfig, ComposeEmailRequest, ScheduledEmail } from '@lofiaistudio/shared';
-import { v4 as uuidv4 } from 'uuid';
 import { buildSmtpTransportConfig } from './emailAuth.js';
 import { scheduledEmailRepository } from '../repositories/index.js';
 
@@ -57,7 +57,7 @@ class EmailSendService {
    */
   async scheduleEmail(accountId: string, request: ComposeEmailRequest, scheduledAt: string): Promise<ScheduledEmail> {
     const scheduled: ScheduledEmail = {
-      id: uuidv4(),
+      id: newId(),
       accountId,
       composeRequest: request,
       scheduledAt,

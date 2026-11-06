@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import { useCallback, useMemo } from 'react';
 import type { Task, TaskStatus } from '@lofiaistudio/shared';
 import { createEntity, deleteEntity, updateEntity } from '@/lib/queries/collections';
@@ -107,7 +108,7 @@ export function useTaskBoard(tasks: Task[]): TaskBoardActions {
       const trimmed = title.trim();
       if (!card || !trimmed) return;
       await updateEntity('tasks', id, {
-        subtasks: [...card.subtasks, { id: crypto.randomUUID(), title: trimmed, done: false }],
+        subtasks: [...card.subtasks, { id: newId(), title: trimmed, done: false }],
       });
     },
     [byId],
@@ -137,7 +138,7 @@ export function useTaskBoard(tasks: Task[]): TaskBoardActions {
         comments: [
           ...card.comments,
           {
-            id: crypto.randomUUID(),
+            id: newId(),
             ...(user ? { authorId: user.id } : {}),
             authorName,
             kind: 'user',

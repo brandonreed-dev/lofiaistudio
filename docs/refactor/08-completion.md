@@ -8,13 +8,39 @@ file, a test or a command that proves it. `07-refactor-plan.md` is the plan; thi
 | Phase | State | Evidence |
 | --- | --- | --- |
 | 0 — Baseline & scaffolding | **done** | four manifests at `0.2.0`; `CHANGELOG.md`; `engines >=22.13.0`; `.nvmrc`; CI matrix `[22, 24]`; baseline measured (below) |
-| 1 — Correctness | **in progress** | I-1…I-5, I-15, I-16, I-18, I-26 closed; I-6, I-7, I-27 (dependency alignment) open |
-| 2 — Shared contracts | **done** | I-23 closed: the five weak modules covered, shared at **97.10/87.02/98.19/98.78** (22 files / 263 tests) with floors ratcheted to 97/86/98/98. The F1–F7 contracts landed with their features in 3–5 |
-| 3 — Server features | **done** | F3 (group-chat parity), F4 (`email.needs_reply`), F1 (ten cloud adapters + the `enabled` switch), F7 (embeddings on `transformers.js` and llama.cpp), F5 (API tokens + password reset). Server at **93.69/84.74/94.13/95.03** (174 files / 2 841 tests) |
+| 1 — Correctness | **done** | I-1…I-5, I-15, I-16, I-18, I-26 closed; **I-6 / I-7 / I-27 / I-40 closed by the security pass** (three were already true in the tree; the fourth is an npm CLI limitation, recorded) |
+| 2 — Shared contracts | **done** | I-23 closed: the five weak modules covered and pinned. The F1–F7 contracts landed with their features in 3–5; `newId()` (UUIDv7) joined the shared surface in S3 of the security pass |
+| 3 — Server features | **done** | F3 (group-chat parity), F4 (`email.needs_reply`), F1 (ten cloud adapters + the `enabled` switch), F7 (embeddings on `transformers.js` and llama.cpp), F5 (API tokens + password reset) |
 | 4 — Channels | **done** | one relay contract behind Telegram, Slack, Discord and Matrix; `IMPLEMENTED_CHANNEL_PLATFORMS` = 4; WhatsApp/Teams blocked with their real reason |
 | 5 — Google calendar | **done** | `services/calendar/googleCalendar.ts` (list/POST/PATCH/DELETE), Google device flow with its client secret, `calendarSyncMechanism('gmail')` → `'google'` |
-| 6 — Web coverage | **done** | 49 suites added; web **78.71/69.26/75.85/78.85** (237 files / 2 732 tests), floors ratcheted 72/64/70/72 → **78/69/75/78**; no source file left at 0 % (one documented exclusion: `src/app.tsx`) |
-| 7 — Release | **in progress** | `npm run test:e2e` exists and passes (11 steps: boot → token gate → register owner → session gate on `/api` and `/ws` → one chat message); lint/typecheck/format/coverage gates green. Commit + tag `v0.2.0` still to do |
+| 6 — Web coverage | **done** | 49 suites added; no source file left at 0 % (one documented exclusion: `src/app.tsx`) |
+| 7 — Release | **in progress** | `npm run test:e2e` passes (12 steps). Lint/typecheck/format/coverage/build green. Commit + tag `v0.2.0` still to do |
+| **S — Security & bug-fix pass** | **done** | see *The security pass* below — twelve findings closed, the dependency closure cleared to one moderate, and the boundary test net that `docs/context/security.md` documents |
+
+## The security pass (v0.2.0, before the tag)
+
+A full boundary audit was run before the release was cut: transport, identity, filesystem, outbound,
+secrets, supply chain and client HTML, each read rather than assumed. The plan and its record are
+`docs/refactor/16-security-audit.md`; this is the evidence row.
+
+| What | Result |
+| --- | --- |
+| Findings | **12** (2 critical, 2 high, 6 medium, 2 low) — **all closed**, each with the test that fails on the pre-fix code |
+| Two most serious | `GET /api/storage/read` and `DELETE /api/storage/delete` took an **absolute** path and acted on it verbatim — an arbitrary file read and an arbitrary file delete (`encryption.key`, `.env`, the SQLite store) |
+| The one that contradicted its own docs | the admin gate was decided **at boot**, so registering the owner left `/users`, `/roles`, `/security` open until a restart — while `docs/context/auth.md` said it closed immediately |
+| The guard | `resolveInsideSource` compared string prefixes, so a **sibling** directory (`outputs-evil` beside `outputs`) was "inside"; the Code panel's guard had always used `path.relative` + a `..` check |
+| Dependencies | `npm audit --omit=dev`: **10 advisories → 1** (moderate `qs`, unreachable here). Both criticals came from `node-llama-cpp`; `nodemailer` 9 → 10, `zod` → 4.6.7, `uuid` **removed** |
+| New suites | `src/security/{adminGate,filesystemBoundary,secretBoundary}.test.ts` (41 tests) — the filesystem sweep alone is 36 cases (12 endpoints × 3 escape spellings) |
+| Tier B | `services/auth/state.ts`, `services/repositories/collection.ts` now have sibling suites (11 tests); `services/auth/securityPolicy.ts` is covered through `state.test.ts` |
+| New CI gates | `npm audit --omit=dev --audit-level=high`, and the e2e smoke as its own job |
+
+Two tests were **proved to fail before the fix** (`expected 401, got 200` on the admin gate; a
+malformed anonymous body answering 400 from the parser instead of 401 from the gate), because a test
+that cannot fail is not evidence.
+
+One bug was found by the audit rather than by a reader: `agentTools/skillTools.test.ts` opened the
+**user's real SQLite store** (a write hazard and a lock race), which surfaced as `disk I/O error` on
+a run where another process held it. It is isolated now, the P-1 way.
 
 ## Baseline measured at the start of the pass
 

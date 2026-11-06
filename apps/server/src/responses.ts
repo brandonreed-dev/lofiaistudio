@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from 'uuid';
 import type {
   AudioParams,
   ChatMessage,
@@ -17,7 +16,7 @@ import type {
   TextGenerationParams,
   VideoGenerationParams,
 } from '@lofiaistudio/shared';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from './adapters/index.js';
 import type { ImageAdapter, TextAdapter, VideoAdapter, Model3DAdapter } from './adapters/base.js';
 import type { CloudAdapterRegistry } from './adapters/cloud/index.js';
@@ -81,7 +80,7 @@ function responseBase(
   runtimeOverride?: RuntimeType,
 ): StudioResponse {
   return {
-    id: uuidv4(),
+    id: newId(),
     object: 'response',
     createdAt: now(),
     model: request.model,
@@ -160,7 +159,7 @@ function messagesFromRequest(request: StudioResponseRequest): ChatMessage[] {
         item.role === 'system' || item.role === 'user' || item.role === 'assistant',
     )
     .map((item): ChatMessage => ({
-      id: item.id ?? uuidv4(),
+      id: item.id ?? newId(),
       role: item.role,
       content: contentText(item.content),
       timestamp: new Date(),
@@ -250,7 +249,7 @@ export async function runStudioResponse(
           [
             {
               type: 'message',
-              id: uuidv4(),
+              id: newId(),
               role: 'assistant',
               content: [{ type: 'output_text', text }],
             },
@@ -295,7 +294,7 @@ export async function runStudioResponse(
       [
         {
           type: 'message',
-          id: uuidv4(),
+          id: newId(),
           role: 'assistant',
           content: [{ type: 'output_text', text }],
         },
@@ -323,7 +322,7 @@ export async function runStudioResponse(
         request,
         cloudResult.images.map((image, index) => ({
           type: 'image_generation_call',
-          id: uuidv4(),
+          id: newId(),
           result: image,
           seed: cloudResult.seeds[index],
         })),
@@ -353,7 +352,7 @@ export async function runStudioResponse(
       request,
       result.images.map((image, index) => ({
         type: 'image_generation_call',
-        id: uuidv4(),
+        id: newId(),
         result: image,
         seed: result.seeds[index],
       })),
@@ -386,7 +385,7 @@ export async function runStudioResponse(
         return responseBase(request, [
           {
             type: 'output_video',
-            id: uuidv4(),
+            id: newId(),
             videoFile: result.videoFile,
             duration: result.duration,
             frames: result.frames,
@@ -420,7 +419,7 @@ export async function runStudioResponse(
       [
         {
           type: 'output_video',
-          id: uuidv4(),
+          id: newId(),
           videoFile: result.videoFile,
           duration: result.duration,
           frames: result.frames,
@@ -449,7 +448,7 @@ export async function runStudioResponse(
       request,
       result.modelFiles.map((modelFile, index) => ({
         type: '3d_generation_call',
-        id: uuidv4(),
+        id: newId(),
         result: modelFile,
         seed: result.seeds[index],
       })),
@@ -502,13 +501,13 @@ async function runAudio(
           ...defined('outputFormat', audio.outputFormat),
           ...defined('voice', audio.voice),
         });
-        return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), data: result.audioData }]);
+        return responseBase(request, [{ type: 'audio_speech', id: newId(), data: result.audioData }]);
       }
       const result = await cloud.transcribe!(request.model, String(audio.file ?? ''), {
         ...defined('language', audio.language),
         ...defined('translate', audio.translate),
       });
-      return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text: result.text }]);
+      return responseBase(request, [{ type: 'audio_transcription', id: newId(), text: result.text }]);
     }
     throw new StudioRequestError(
       `Provider '${provider}' does not support ${speech ? 'text-to-speech' : 'speech-to-text'}`,
@@ -526,7 +525,7 @@ async function runAudio(
       ...defined('pitch', audio.pitch),
       ...defined('outputFormat', (audio.outputFormat ?? 'wav') as AudioParams['outputFormat']),
     });
-    return responseBase(request, [{ type: 'audio_speech', id: uuidv4(), audioFile }]);
+    return responseBase(request, [{ type: 'audio_speech', id: newId(), audioFile }]);
   }
 
   const match = await resolveSttModel(adapterRegistry, request.model, runtime);
@@ -537,7 +536,7 @@ async function runAudio(
     ...defined('language', audio.language),
     ...defined('translate', audio.translate),
   });
-  return responseBase(request, [{ type: 'audio_transcription', id: uuidv4(), text }]);
+  return responseBase(request, [{ type: 'audio_transcription', id: newId(), text }]);
 }
 
 export async function runStudioAudioTranscription(

@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import { randomBytes } from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
 import type { ApiToken, ApiTokenScope, ApiTokenSummary, CreatedApiToken } from '@lofiaistudio/shared';
 import { apiTokenRepository } from '../repositories/index.js';
 import { hashToken } from './tokenHash.js';
@@ -44,7 +44,7 @@ export interface CreateApiTokenOptions {
 export function createApiToken(options: CreateApiTokenOptions): CreatedApiToken {
   const raw = `${API_TOKEN_PREFIX}${randomBytes(24).toString('base64url')}`;
   const token: ApiToken = {
-    id: uuidv4(),
+    id: newId(),
     userId: options.userId,
     name: options.name,
     prefix: raw.slice(0, PREFIX_LENGTH),

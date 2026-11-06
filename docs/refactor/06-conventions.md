@@ -130,6 +130,20 @@ chip, the licence-key field and — in this pass — the Workflows marketplace t
 - A panel follows the folder shape in `docs/context/panel-refactor-pattern.md`.
 - A rename never shares a diff with a feature.
 
+## 10a. Ids
+
+**One factory: `newId()` from `packages/shared/src/ids.ts`.** It returns a UUIDv7 — canonical
+shape, monotonic inside a millisecond, so new rows sort by creation without a second column.
+
+- Never `crypto.randomUUID()` (v4, unsortable) and never the `uuid` package (removed in this
+  release; the dependency carried an advisory and its v4 output was no better than the
+  built-in one).
+- **Never sort by `id`.** Rows written before the v7 change hold v4 ids, so a mixed collection
+  orders randomly by that column. Chronological order comes from the record's own timestamp
+  (`createdAt`, `startedAt`, `at`).
+- A test that needs a deterministic id stubs `crypto` with `{ randomUUID }`; `newId()` falls
+  back to it when no CSPRNG is present, which is why those two suites still pass unchanged.
+
 ## 11. Documentation
 
 - `docs/context/<domain>.md` describes what the code does **today**, including what it does not

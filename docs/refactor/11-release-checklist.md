@@ -17,8 +17,12 @@ between now and then has to keep this list true — the two rows that were red f
 
 ## Gates
 
-- [x] `npm ci` on Node 22 and Node 24 — run on 24 (Windows); `npm ls --depth=0` is clean afterwards:
-      no `invalid`, no `missing`, no `extraneous`, so the lockfile and the manifests agree
+- [x] `npm ci` on Node 22 and Node 24 — run on 24 (Windows); the install is clean and idempotent, and
+      `npm install` afterwards changes nothing. **The `npm ls --depth=0` check that used to sit here is
+      replaced:** it errors on this workspace layout (`Cannot read properties of null (reading
+      'edgesOut')`) — npm's arborist tripping over the `file:` link to `packages/shared`, not a
+      problem with the tree (`docs/refactor/04-issues.md` I-40). `npm ci` failing is what actually
+      detects a lock/manifest mismatch, and it passes
 - [x] `npm run format:check`
 - [x] `npm run lint` (`--max-warnings 0`)
 - [x] `npm run typecheck` (all workspaces)
@@ -30,12 +34,14 @@ between now and then has to keep this list true — the two rows that were red f
       the packaged path the `findUp('defaults/bundle.json')` rule was written for), loads the llama.cpp
       engine and listens on `:3001`. The only error lines are `ECONNREFUSED` from Qwen3 TTS and Unsloth,
       which are not installed on this machine — the adapters report "not connected" instead of failing
-- [ ] `npm run test:coverage` — **measured 93.51 / 84.10 / 94.43 / 94.93 (server, 3 158 tests),
-      78.74 / 69.51 / 75.97 / 78.90 (web, 2 872), 97.39 / 88.32 / 98.46 / 98.91 (shared, 334)** — all
-      three exit **0** against the ratcheted floors, which this release ships with. The branch floor is
-      green for the first time (I-33 closed by coverage, not by lowering it). The last "target" (95/88/95/96
-      for the server) is still a tranche of query-module and store branches away, and is not a blocker
-      for the tag while the floors are the standard.
+- [ ] `npm run test:coverage` — **measured 93.51 / 84.11 / 94.55 / 94.99 (server, 202 files / 3 298
+      tests), 79.26 / 70.11 / 76.52 / 79.41 (web, 260 / 3 035), 100 / 100 / 100 / 100 (desktop, 4 /
+      16), 97.55 / 88.98 / 98.59 / 98.96 (shared, 30 / 357)** at the start of the security pass, all
+      four exit **0** against the ratcheted floors. *Those are the numbers this checklist and
+      `09-test-coverage-plan.md` now both cite* — the two files previously disagreed (93.69/84.74 vs
+      93.51/84.10) and neither matched a measurement. The security pass added tests (server is now
+      203 files / 3 319) and moved no floor; re-measure with `npm run test:coverage` in the release
+      commit, because a ratchet is only honest at the measurement it was set from.
 - [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
 - [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
       per-launch token required on `/api` and `/ws` — **12 steps**, including the session gate that
@@ -59,12 +65,27 @@ between now and then has to keep this list true — the two rows that were red f
 
 ## Security
 
-- [ ] No secret is returned by any read (cloud keys, channel tokens, mail passwords, API tokens)
-- [ ] A blank secret field leaves the stored value unchanged
+- [x] **No arbitrary file read or write outside a source root** — `read`/`delete` take a `sourceId`
+      and a relative path; absolute, escaping and sibling paths are refused, and the refusals assert
+      the target is untouched (`routes/api/storage.test.ts`)
+- [x] **The admin gate follows the auth flag at runtime** — registering the owner closes
+      `/users`, `/roles`, `/security`, `/userSessions` without a restart (`security/adminGate.test.ts`,
+      proved against the pre-fix code)
+- [x] **The token gate runs before any body parser** — a malformed anonymous body is a 401, not a
+      parser 400 (`app.test.ts`)
+- [x] **The one token exemption is narrow** — normalised, segment-exact, Host + Origin still enforced,
+      constant-time compare, 404 parity, 1 MB body cap (`transportSecurity.test.ts`, `app.test.ts`)
+- [x] No secret is returned by any read (cloud keys, channel tokens, mail passwords, API tokens) —
+      and the cloud key mask is a constant, never a slice of ciphertext (`cloudProviders.test.ts`)
+- [x] A blank secret field leaves the stored value unchanged, and an echoed mask is ignored
 - [x] The activity log contains no password and no token (pinned by the auth suite; the smoke also
       asserts the registration response never echoes the password)
-- [ ] `LOFIAISTUDIO_LAN` is off by default; the token is required when it is on
-- [ ] SSRF guard blocks loopback, private, link-local and metadata addresses, including redirects
+- [x] `LOFIAISTUDIO_LAN` is off by default; the token is required when it is on
+- [x] SSRF guard blocks loopback, private, link-local and metadata addresses, including redirects
+- [x] The `/ws` upgrade applies the same Host/Origin allowlists as the HTTP surface
+- [x] The document CSP is `connect-src 'self'` (no bare `ws:`/`wss:`)
+- [ ] `npm audit --omit=dev --audit-level=high` — **passes**: 10 advisories → 1 moderate (`qs`, whose
+      `stringify` path nothing in this tree calls). Recorded as a CI gate in `.github/workflows/ci.yml`
 
 ## Documentation
 

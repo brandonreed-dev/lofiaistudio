@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { newId } from '@lofiaistudio/shared';
 import type { SkillRun, SkillRunStatus, SkillRunTrigger } from '@lofiaistudio/shared';
 import { activityRepository, skillRunRepository } from '../repositories/index.js';
 import { skillRunActivityEvent } from '../activity/skillRunActivity.js';
@@ -93,7 +93,7 @@ export interface SkillRunRecord extends SkillRunInput {
 /** Write one finished run. The single write path; the Activity row is derived from it. */
 export function recordSkillRun(input: SkillRunRecord): SkillRun {
   const run: SkillRun = {
-    id: uuidv4(),
+    id: newId(),
     skillId: input.skillId,
     skillName: input.skillName,
     trigger: input.trigger,
@@ -194,7 +194,7 @@ function recordActivity(run: SkillRun): void {
   try {
     activityRepository.add({
       ...skillRunActivityEvent(run),
-      id: uuidv4(),
+      id: newId(),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {

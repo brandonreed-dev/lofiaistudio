@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { ImageGenerationParams, Patch } from '@lofiaistudio/shared';
-import { applyPatch, DEFAULT_IMAGE_PARAMS } from '@lofiaistudio/shared';
+import { applyPatch, DEFAULT_IMAGE_PARAMS, newId } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
   createPromptTemplatesSlice,
@@ -284,7 +284,7 @@ export const useImageStore = create<ImageState>()((set, get, api) => ({
   resetWorkflowOverrides: () => set({ workflowOverrides: {} }),
   workflowPresets: [],
   addWorkflowPreset: (preset) => {
-    const newPreset = { ...preset, id: crypto.randomUUID() };
+    const newPreset = { ...preset, id: newId() };
     set((state) => ({ workflowPresets: [...state.workflowPresets, newPreset] }));
   },
   deleteWorkflowPreset: (id) => {

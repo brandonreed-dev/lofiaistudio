@@ -49,7 +49,8 @@
   },
   "overrides": {
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "qs": "^6.17.1"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
@@ -64,5 +65,8 @@
     "node": ">=22.13.0"
   },
   "author": "Brandon Reed",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "0": "^0.0.0"
+  }
 }

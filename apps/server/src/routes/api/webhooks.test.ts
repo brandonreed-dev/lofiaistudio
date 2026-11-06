@@ -137,6 +137,30 @@ describe('POST /api/webhooks/trigger/:token', () => {
     expect(runWorkflow).not.toHaveBeenCalled();
   });
 
+  it('answers an unknown token and a disabled webhook identically', async () => {
+    // Enumeration: the response must not distinguish "no such token" from "that token is
+    // switched off". This endpoint is reachable without the launch token (S-11), so the
+    // token is the credential and probing it must not be informative.
+    seedWebhook({ id: 'off-parity', token: 'tok-off-parity', enabled: false });
+
+    const unknown = await apiRequest(app).post('/api/webhooks/trigger/no-such-token-at-all').send({}).expect(404);
+    const disabled = await apiRequest(app).post('/api/webhooks/trigger/tok-off-parity').send({}).expect(404);
+
+    expect(disabled.body).toEqual(unknown.body);
+    expect(disabled.status).toBe(unknown.status);
+  });
+
+  it('skips a row that has no token rather than matching an empty presentation', async () => {
+    // A hand-edited row (or an older import) can lack a token. "No stored token" must not be
+    // treated as a match for whatever was presented.
+    seedWebhook({ id: 'tokenless', token: undefined as never });
+
+    const res = await apiRequest(app).post('/api/webhooks/trigger/anything-at-all').send({}).expect(404);
+
+    expect(runWorkflow).not.toHaveBeenCalled();
+    expect(res.body.error).toBe('Webhook not found or disabled');
+  });
+
   it('404s when the webhook points at a workflow that is gone', async () => {
     seedWebhook({ id: 'dangling', token: 'tok-dangling', workflowId: 'w-deleted' });
 

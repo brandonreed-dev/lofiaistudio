@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import { useCallback, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { completeText } from '@/lib/services/textService';
@@ -66,11 +67,11 @@ export function useCodeAssistant(): CodeAssistantState {
       const pushMessage = state.pushAssistantMessage;
       const fileName = buffer?.name;
 
-      pushMessage({ id: crypto.randomUUID(), role: 'user', text: instruction, ...(fileName ? { fileName } : {}) });
+      pushMessage({ id: newId(), role: 'user', text: instruction, ...(fileName ? { fileName } : {}) });
 
       if (!buffer || buffer.category === 'other') {
         pushMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: 'assistant',
           text: 'Open a text or JSON file first — the assistant reads the file you have open.',
           error: true,
@@ -81,7 +82,7 @@ export function useCodeAssistant(): CodeAssistantState {
       // A repair the panel can make itself, rather than asking a model to guess.
       if (quickActionId === 'fix' && repair !== null) {
         pushMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: 'assistant',
           text: 'The only problem is a trailing comma, which I can remove without a model. Apply it below.',
           apply: 'replace',
@@ -92,7 +93,7 @@ export function useCodeAssistant(): CodeAssistantState {
 
       if (!modelId) {
         pushMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: 'assistant',
           text: 'No text model is selected. Pick one from the model pill in the footer.',
           error: true,
@@ -116,7 +117,7 @@ export function useCodeAssistant(): CodeAssistantState {
         });
         if (isEmptyReply(reply)) {
           pushMessage({
-            id: crypto.randomUUID(),
+            id: newId(),
             role: 'assistant',
             text: 'The model returned nothing usable.',
             error: true,
@@ -124,7 +125,7 @@ export function useCodeAssistant(): CodeAssistantState {
           return;
         }
         pushMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: 'assistant',
           text: normalizeReply(reply),
           ...(action?.apply ? { apply: action.apply } : {}),
@@ -132,7 +133,7 @@ export function useCodeAssistant(): CodeAssistantState {
         });
       } catch (error) {
         pushMessage({
-          id: crypto.randomUUID(),
+          id: newId(),
           role: 'assistant',
           text: error instanceof ApiError ? error.message : 'The request failed — is the text runtime running?',
           error: true,

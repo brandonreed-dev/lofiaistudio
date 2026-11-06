@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { newId } from '@lofiaistudio/shared';
 import { activityRepository } from '../repositories/index.js';
 import { createLogger } from '../logger.js';
 import {
@@ -29,7 +29,7 @@ export function recordToolApproval(input: {
   try {
     activityRepository.add({
       ...toolApprovalActivityEvent(input as ToolApprovalRecord),
-      id: uuidv4(),
+      id: newId(),
       createdAt: new Date().toISOString(),
     });
   } catch (error) {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { GroupChatMode, GroupChatMessage, GroupChatRoom, Patch } from '@lofiaistudio/shared';
-import { applyPatch, clampMaxRounds, clampMaxTurns } from '@lofiaistudio/shared';
+import { applyPatch, clampMaxRounds, clampMaxTurns, newId } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { resolveRoomConfig, type GroupChatRoomConfig } from '@/lib/groupChat/roomConfig';
@@ -227,7 +227,7 @@ export const useGroupChatStore = create<GroupChatState>((set, get, api) => ({
     }),
 
   createRoom: (name, description, agentIds, config) => {
-    const roomId = crypto.randomUUID();
+    const roomId = newId();
     const mode: GroupChatMode = config?.mode === 'judge-jury' ? 'judge-jury' : 'round-robin';
     const isJudgeJury = mode === 'judge-jury';
     const judgeAgentId = isJudgeJury ? config?.judgeAgentId : undefined;

@@ -24,6 +24,7 @@ vi.mock('../../services/cloudModelCatalog.js', () => ({
 }));
 
 let createCloudProvidersRouter: typeof import('./cloudProviders.js').createCloudProvidersRouter;
+let MASKED_KEY: typeof import('./cloudProviders.js').MASKED_KEY;
 let cloudKeys: typeof import('../../services/cloudKeys.js');
 let cloudModelCatalog: typeof import('../../services/cloudModelCatalog.js');
 let repos: typeof import('../../services/repositories/index.js');
@@ -37,7 +38,7 @@ beforeAll(async () => {
   // resolves its path at import time and must not read the dev machine's data).
   root = mkdtempSync(join(tmpdir(), 'lofi-cloudproviders-test-'));
   process.env.LOFIAISTUDIO_CONFIG_DIR = root;
-  ({ createCloudProvidersRouter } = await import('./cloudProviders.js'));
+  ({ createCloudProvidersRouter, MASKED_KEY } = await import('./cloudProviders.js'));
   cloudKeys = await import('../../services/cloudKeys.js');
   cloudModelCatalog = await import('../../services/cloudModelCatalog.js');
   repos = await import('../../services/repositories/index.js');
@@ -83,8 +84,12 @@ describe('cloud provider key handling', () => {
     // The whole body, not just the field -- the key must not leak through a spread
     // somewhere else in the record either.
     expect(JSON.stringify(res.body)).not.toContain(RAW_KEY);
+    // …and no fragment of the **ciphertext** either (S-7): the old mask was built by
+    // slicing `enc:v1:<iv>.<tag>.<ct>`, so every provider read `enc:v1:...xxxx`.
+    expect(JSON.stringify(res.body)).not.toContain('enc:v1:');
     const provider = (res.body.data as CloudProviderConfig[]).find((entry) => entry.id === 'openai');
-    expect(provider?.apiKey).toMatch(/^.{8}\.\.\..{4}$/);
+    expect(provider?.apiKey).toBe(MASKED_KEY);
+    expect((provider as unknown as { hasKey: boolean }).hasKey).toBe(true);
   });
 
   it('never returns the raw key from the single-provider endpoint', async () => {
@@ -93,7 +98,38 @@ describe('cloud provider key handling', () => {
     const res = await apiRequest(app).get('/api/cloud-providers/openai').expect(200);
 
     expect(JSON.stringify(res.body)).not.toContain(RAW_KEY);
-    expect(res.body.data.apiKey).toMatch(/^.{8}\.\.\..{4}$/);
+    expect(JSON.stringify(res.body)).not.toContain('enc:v1:');
+    expect(res.body.data.apiKey).toBe(MASKED_KEY);
+  });
+
+  it('ignores a mask echoed back, instead of encrypting it over the stored key', async () => {
+    // The panel's draft starts blank rather than with the mask, but a client that echoed a
+    // read straight back would otherwise have replaced the credential with bullets.
+    await putProvider('openai', { apiKey: RAW_KEY }).expect(200);
+    const before = stored('openai')?.apiKey;
+
+    await putProvider('openai', { apiKey: MASKED_KEY }).expect(200);
+
+    expect(stored('openai')?.apiKey).toBe(before);
+    expect(cloudKeys.decrypt(stored('openai')!.apiKey!)).toBe(RAW_KEY);
+  });
+
+  it('ignores the legacy `xxxx...yyyy` mask shape too', async () => {
+    // A client built against the old mask (12 characters of ciphertext) may still send one
+    // back on a stale draft; it must not be stored as a key.
+    await putProvider('perplexity', { apiKey: RAW_KEY }).expect(200);
+    const before = stored('perplexity')?.apiKey;
+
+    await putProvider('perplexity', { apiKey: 'enc:v1:a...b123' }).expect(200);
+
+    expect(stored('perplexity')?.apiKey).toBe(before);
+  });
+
+  it('refuses a key that is not a string', async () => {
+    // A number or an object would be encrypted into nonsense; the validator names the field.
+    const res = await putProvider('grok', { apiKey: 1234 as never }).expect(400);
+
+    expect(res.body.error).toBe('apiKey must be a string');
   });
 
   it('reports no key at all when none is stored', async () => {
@@ -103,6 +139,7 @@ describe('cloud provider key handling', () => {
 
     // Absent, not an empty-string mask -- the UI keys off this to show "add a key".
     expect(res.body.data).not.toHaveProperty('apiKey');
+    expect(res.body.data.hasKey).toBe(false);
   });
 
   it('keeps the stored key when an update does not carry one', async () => {

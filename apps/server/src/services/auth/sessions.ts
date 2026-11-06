@@ -1,7 +1,6 @@
 import { randomBytes } from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
 import type { SessionSummary, UserSession } from '@lofiaistudio/shared';
-import { sessionTtlMs } from '@lofiaistudio/shared';
+import { sessionTtlMs, newId } from '@lofiaistudio/shared';
 import { sessionRepository } from '../repositories/index.js';
 import { getSecurityPolicy } from './securityPolicy.js';
 import { hashToken } from './tokenHash.js';
@@ -30,7 +29,7 @@ export function createSession(userId: string): CreatedSession {
   const token = randomBytes(32).toString('hex');
   const now = new Date();
   const session: UserSession = {
-    id: uuidv4(),
+    id: newId(),
     userId,
     tokenHash: hashToken(token),
     createdAt: now.toISOString(),

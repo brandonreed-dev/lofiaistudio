@@ -330,6 +330,34 @@ expect: node output for a workflow run (**not** a timed trace — the run has on
 no steps at all for an agent run, which records only its duration, tokens and round count. *Retry*
 appears only while the job still exists; a run outlives the job that made it.
 
+## The webhook trigger, and who can reach it
+
+`POST /api/webhooks/trigger/:token` is the one endpoint meant to be called by **something that
+is not this app**, so it is the one path exempt from the per-launch transport token
+(`TOKEN_EXEMPT_PREFIXES` in `services/transportSecurity.ts`). The webhook's own `token` — 32
+characters, minted per webhook — is the credential.
+
+What still protects it, and why each matters:
+
+| Control | What it stops |
+| --- | --- |
+| **Host** allowlist | a DNS-rebinding page addressing the API by a name it controls |
+| **Origin** allowlist | a **browser** cross-site request (which always sends `Origin`) — while a server-to-server caller sends none, which is exactly the split this endpoint needs |
+| the per-webhook token, compared in constant time | guessing; unknown and disabled answer with the **same** 404, so the endpoint cannot enumerate tokens |
+| a 1 MB body cap | a webhook body becomes a stored run `input` and is rendered in the drawer, so it gets its own bound (against the API's 50 MB) |
+| `webhookRateLimit()` | a burst from one address |
+
+**Reachability, stated plainly.** With `LOFIAISTUDIO_LAN` off the server binds `127.0.0.1`, so
+"external" means one of exactly three things:
+
+1. another process **on this machine** (a script, a local CI runner, `curl`);
+2. a **tunnel or reverse proxy** forwarding to loopback — which also needs the tunnel's
+   hostname in `LOFIAISTUDIO_ALLOWED_HOSTS`, or every call is a 403 at the Host check;
+3. **LAN mode**, where the token is the only credential (the trade `docs/refactor/06-conventions.md` §7 records).
+
+A caller must also send its body as the workflow's `input`, which is stored and shown in the
+Jobs run drawer — so the payload should be data, not a secret.
+
 ## API
 
 `GET/POST /api/taskSchedules`, `GET/PUT/DELETE /api/taskSchedules/:id`, and

@@ -60,9 +60,9 @@ export function useStorageActions(): StorageActions {
   const navigate = useNavigate();
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const dialog = useAppDialog();
-  const deleteFiles = useDeleteStorageFiles();
-  const uploadFiles = useUploadStorageFiles();
   const sourceId = useStorageStore((state) => state.activeSourceId);
+  const deleteFiles = useDeleteStorageFiles(sourceId);
+  const uploadFiles = useUploadStorageFiles();
   const currentPath = useStorageStore((state) => state.currentPath);
   const clearSelection = useStorageStore((state) => state.clearSelection);
   const selectPath = useStorageStore((state) => state.selectPath);

@@ -8,18 +8,35 @@ import { decrypt, encrypt } from '../../services/cloudKeys.js';
 import { cloudProviderRepository } from '../../services/repositories/index.js';
 import { fail, respond } from './context.js';
 
+/**
+ * What a read says about a stored key.
+ *
+ * **Never a fragment of the ciphertext.** These rows hold `enc:v1:<iv>.<tag>.<ct>`, so
+ * slicing the stored value produced the same `enc:v1:...xxxx` for every provider: it told a
+ * user nothing, it disclosed twelve characters of ciphertext, and a client that echoed it
+ * back would have had the *mask* encrypted over the real key on the next save (S-7 in
+ * `docs/refactor/16-security-audit.md`). The shape is now a constant plus a boolean, which is
+ * what the panel actually needed to know.
+ */
+export const MASKED_KEY = '••••••••';
+
+/** True when a client sent back a mask rather than a key. */
+function looksMasked(value: string): boolean {
+  return value.includes('•') || (value.includes('...') && value.length <= 16);
+}
+
+/** A provider row as a client may see it: the key replaced by a constant mask. */
+function toProviderView(provider: CloudProviderConfig) {
+  const { apiKey, ...rest } = provider as CloudProviderConfig & { apiKey?: string };
+  return { ...rest, hasKey: Boolean(apiKey), ...defined('apiKey', apiKey ? MASKED_KEY : undefined) };
+}
+
 export function createCloudProvidersRouter(): Router {
   const router = Router();
 
-  // GET /api/cloud-providers - List all configured cloud providers (without exposing full API keys)
+  // GET /api/cloud-providers - List all configured cloud providers (without exposing API keys)
   router.get('/', (_req: Request, res: Response) => {
-    const providers = cloudProviderRepository.list();
-    // Mask API keys for security
-    const masked = providers.map((p) => ({
-      ...p,
-      apiKey: p.apiKey ? `${p.apiKey.slice(0, 8)}...${p.apiKey.slice(-4)}` : undefined,
-    }));
-    respond(res, masked);
+    respond(res, cloudProviderRepository.list().map(toProviderView));
   });
 
   // GET /api/cloud-providers/:id - Get a specific provider config
@@ -29,10 +46,7 @@ export function createCloudProvidersRouter(): Router {
     if (!provider) {
       return fail(res, 'Provider not found', 404);
     }
-    respond(res, {
-      ...provider,
-      apiKey: provider.apiKey ? `${provider.apiKey.slice(0, 8)}...${provider.apiKey.slice(-4)}` : undefined,
-    });
+    respond(res, toProviderView(provider));
   });
 
   // PUT /api/cloud-providers/:id - Save/update a provider config (with API key)
@@ -50,12 +64,20 @@ export function createCloudProvidersRouter(): Router {
       return fail(res, 'enabled must be a boolean', 400);
     }
 
+    // A blank field means "unchanged"; a field carrying the mask back is the same request
+    // made by accident, and encrypting it would destroy the stored key. Both are ignored —
+    // the rule the channel and social editors already keep.
+    const keyToStore = typeof apiKey === 'string' && apiKey.trim() && !looksMasked(apiKey) ? apiKey.trim() : undefined;
+    if (apiKey !== undefined && typeof apiKey !== 'string') {
+      return fail(res, 'apiKey must be a string', 400);
+    }
+
     const providers = cloudProviderRepository.list();
     const existing = providers.find((p) => p.id === id);
 
     if (existing) {
       const update: Patch<CloudProviderConfig> = { id: id as CloudProviderConfig['id'] };
-      if (apiKey) update.apiKey = encrypt(apiKey);
+      if (keyToStore) update.apiKey = encrypt(keyToStore);
       if (baseUrl !== undefined) update.baseUrl = baseUrl;
       if (enabled !== undefined) update.enabled = enabled;
       cloudProviderRepository.update(id, update);
@@ -64,7 +86,7 @@ export function createCloudProvidersRouter(): Router {
       const newProvider: CloudProviderConfig = {
         id: id as CloudProviderConfig['id'],
         name: req.body.name || id,
-        ...defined('apiKey', apiKey ? encrypt(apiKey) : undefined),
+        ...defined('apiKey', keyToStore ? encrypt(keyToStore) : undefined),
         ...defined('baseUrl', baseUrl),
         ...defined('enabled', enabled),
         supportedModalities: req.body.supportedModalities || [],

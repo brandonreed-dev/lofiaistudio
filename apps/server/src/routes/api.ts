@@ -19,14 +19,13 @@ import { createUserSessionsRouter } from './api/userSessions.js';
 import { createUsersRouter } from './api/users.js';
 import { createRolesRouter } from './api/roles.js';
 import { createSecurityRouter } from './api/security.js';
-import { requireAuth, requireRole } from './api/authMiddleware.js';
+import { requireAdminWhenEnforced } from './api/authMiddleware.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
 import { modelContentTypeFor } from '../services/outputMimeTypes.js';
 import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
-import { settingsRepository } from '../services/repositories/index.js';
 import { transportSecurity } from '../services/transportSecurity.js';
 import { config } from '../config.js';
 import { createLogger } from '../services/logger.js';
@@ -103,18 +102,20 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // project; a root before the mount (the repo) serves no media and says so.
   router.use('/code', createCodeRouter({ root: outputsDir(), workspaces: codeWorkspaces() }));
 
-  // Users, organizations, roles and the security policy — admin-only when auth is
-  // enforced. The policy is gated because it can *lower the password floor*, which
-  // is why it is not a field on the (ungated) `PUT /api/settings` surface.
-  const enforceAuth = settingsRepository.get<boolean>('auth.enabled') === true;
-  if (enforceAuth) {
-    router.use('/users', requireAuth, requireRole('owner', 'admin'));
-    router.use('/organizations', requireAuth, requireRole('owner', 'admin'));
-    router.use('/organizationMembers', requireAuth, requireRole('owner', 'admin'));
-    router.use('/userSessions', requireAuth, requireRole('owner', 'admin'));
-    router.use('/roles', requireAuth, requireRole('owner', 'admin'));
-    router.use('/security', requireAuth, requireRole('owner', 'admin'));
-  }
+  // Users, organizations, roles and the security policy — admin-only **once accounts exist**.
+  //
+  // The gate is mounted unconditionally and reads `settings.auth.enabled` per request,
+  // because that flag is a runtime state: registering the first account turns it on. A
+  // boot-time branch here meant a fresh install kept all six routers open until the
+  // process restarted, which is S-4 in `docs/refactor/16-security-audit.md`. The policy is
+  // gated with the rest because it can *lower the password floor*, which is why it is not a
+  // field on the (ungated) `PUT /api/settings` surface.
+  router.use('/users', requireAdminWhenEnforced);
+  router.use('/organizations', requireAdminWhenEnforced);
+  router.use('/organizationMembers', requireAdminWhenEnforced);
+  router.use('/userSessions', requireAdminWhenEnforced);
+  router.use('/roles', requireAdminWhenEnforced);
+  router.use('/security', requireAdminWhenEnforced);
   router.use('/users', createUsersRouter());
   router.use('/organizations', createOrganizationsRouter());
   router.use('/organizationMembers', createOrganizationMembersRouter());
@@ -138,11 +139,11 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // Static file serving for output directories
   const lofiaistudioOutputs = outputsDir();
   if (existsSync(lofiaistudioOutputs)) {
-    // `/files/lofiaistudio` matches the Storage panel's source id; the
-    // `/files/lofoaistudio` spelling is kept as an alias so previously
-    // bookmarked URLs (and cached previews) keep working.
+    // One mount per source, under the id the Storage panel and `mediaUrlFor` use. There used
+    // to be a second mount spelling the id `lofoaistudio` — a typo, kept as a "bookmark"
+    // alias that no URL ever produced (B-6). A second path to the same directory is a second
+    // thing to keep in sync and a second surface to reason about, so it is gone.
     router.use('/files/lofiaistudio', express.static(lofiaistudioOutputs, outputStaticOptions));
-    router.use('/files/lofoaistudio', express.static(lofiaistudioOutputs, outputStaticOptions));
   }
   const comfyuiOutput = resolveComfyUIOutputDir();
   if (existsSync(comfyuiOutput)) {

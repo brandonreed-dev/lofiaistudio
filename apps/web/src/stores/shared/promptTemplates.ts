@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import type { SliceCreator, SliceImplementation } from './starredItems';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 
@@ -23,7 +24,7 @@ export function createPromptTemplatesSlice<TStore extends object, TTemplate exte
     promptTemplates: readJsonStorage<TTemplate[]>(options.storageKey, []),
 
     addTemplate: (template) => {
-      const created = { ...template, id: crypto.randomUUID(), createdAt: new Date().toISOString() } as TTemplate;
+      const created = { ...template, id: newId(), createdAt: new Date().toISOString() } as TTemplate;
       set((state) => ({
         promptTemplates: options.prepend ? [created, ...state.promptTemplates] : [...state.promptTemplates, created],
       }));

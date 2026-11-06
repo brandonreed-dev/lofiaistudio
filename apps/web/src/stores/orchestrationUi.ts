@@ -1,3 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
+
 /**
  * UI-only orchestration state (drawers, command palette, agent chat, toasts).
  * Kept as a slice of the single `useOrchestrationStore` so the ~65 existing
@@ -90,7 +92,7 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
     setCommandOpen: (commandOpen) => set({ commandOpen } as Partial<TStore>),
 
     pushToast: (message) => {
-      const id = crypto.randomUUID();
+      const id = newId();
       set((state) => ({ toasts: [...state.toasts, { id, message }] }) as Partial<TStore>);
       deps.scheduleToastDismiss(id);
     },

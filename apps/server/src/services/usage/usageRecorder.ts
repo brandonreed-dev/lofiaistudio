@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { newId } from '@lofiaistudio/shared';
 import type { GenerationTokenUsage, Modality, UsageEvent, UsageSource } from '@lofiaistudio/shared';
 import { usageEventRepository } from '../repositories/index.js';
 
@@ -18,7 +18,7 @@ export type UsageEventInput = Omit<UsageEvent, 'id' | 'createdAt'> & Partial<Pic
 
 export function recordUsage(input: UsageEventInput): UsageEvent {
   const event: UsageEvent = {
-    id: input.id ?? uuidv4(),
+    id: input.id ?? newId(),
     createdAt: input.createdAt ?? new Date().toISOString(),
     modality: input.modality,
     operation: input.operation,

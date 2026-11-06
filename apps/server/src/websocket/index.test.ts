@@ -164,6 +164,17 @@ describe('createWebSocketServer /ws router', () => {
     await expect(closed).resolves.toBe(1008);
   });
 
+  it('closes a socket from a foreign origin even with a valid launch token', async () => {
+    // S-8: a WebSocket is exempt from CORS, so `Origin` has to be checked here. Before this
+    // the token was the only control on the upgrade — and it travels in a query parameter.
+    const closed = new Promise<number>((resolve) => {
+      const ws = new WebSocket(wsUrl(), { origin: 'http://evil.example' });
+      ws.on('close', (code) => resolve(code));
+    });
+
+    await expect(closed).resolves.toBe(1008);
+  });
+
   it('responds with a typed error when the requested text model has no adapter', async () => {
     findModelImpl = async () => undefined;
 

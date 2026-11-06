@@ -1,3 +1,4 @@
+import { newId } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { createEntity, updateEntity } from '@/lib/queries/collections';
 import { X } from 'lucide-react';
@@ -302,9 +303,9 @@ function buildDrawerPayload(
       category: String(form.get('category') || 'General'),
       enabled: true,
       nodes: [
-        { id: crypto.randomUUID(), type: 'trigger.manual', label: 'Manual trigger', x: 80, y: 120, config: {} },
+        { id: newId(), type: 'trigger.manual', label: 'Manual trigger', x: 80, y: 120, config: {} },
         {
-          id: crypto.randomUUID(),
+          id: newId(),
           type: 'output.note',
           label: 'Output note',
           x: 360,

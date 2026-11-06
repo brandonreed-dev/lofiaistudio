@@ -24,6 +24,37 @@ which parts of the design mock it deliberately does not do.
 | File classification (shared with Code) | `apps/server/src/services/outputMimeTypes.ts`, `packages/shared/src/types/files.ts` |
 | Route | `/storage` (`routes/routePaths.ts`), nav group **Manage** |
 
+## The file-action contract (read and delete)
+
+`GET /api/storage/read` and `DELETE /api/storage/delete` take **`sourceId` + a path inside
+that source**, and resolve it through the same guard `list`/`upload`/`mkdir` use:
+
+```
+GET    /api/storage/read?sourceId=lofiaistudio&path=images/render.png
+DELETE /api/storage/delete?sourceId=lofiaistudio&path=images/render.png
+```
+
+They used to take an **absolute** path and act on it verbatim, which made them an
+arbitrary-file read and an arbitrary-file delete (S-1 / S-2 in
+`docs/refactor/16-security-audit.md`): `encryption.key`, `.env` and the SQLite store are all
+one `path=` away from "the server read it". The status ladder is now the route's own:
+
+| Answer | When |
+| --- | --- |
+| **400** | no `sourceId`, no `path`, an unknown source, or a repeated parameter (an array is not a path) |
+| **403** | an absolute path, or any path that resolves outside the source (`..`, a sibling directory) |
+| **404** | the file is not there |
+| **409** | the path is a **directory** — reading one has no text, and deleting one is an action the panel does not offer |
+
+`resolveInsideSource` is the one guard, and it compares with `path.relative` + a `..` segment
+check rather than a string prefix, so a sibling of the root (`<config>/outputs-evil` beside
+`<config>/outputs`) is outside it. The Code panel's workspace guard had always worked that
+way; this module catching up is S-3.
+
+Uploads are bounded: `MAX_UPLOAD_BYTES` (512 MB) and one file per request, declared on the
+multer parser because it streams to a scratch file *before* the handler runs. The scratch copy
+is removed on **every** exit, including the refusals (S-5).
+
 ## Sources
 
 A source is a directory the Studio knows a runtime writes into:

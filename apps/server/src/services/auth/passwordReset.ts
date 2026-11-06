@@ -1,5 +1,5 @@
+import { newId } from '@lofiaistudio/shared';
 import { randomBytes } from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
 import type { ComposeEmailRequest, PasswordResetToken } from '@lofiaistudio/shared';
 import { inboxAccountRepository, passwordResetRepository, userRepository } from '../repositories/index.js';
 import { emailSendService } from '../email/EmailSendService.js';
@@ -56,7 +56,7 @@ export async function requestPasswordReset(email: string): Promise<ResetRequestO
 
   const raw = randomBytes(32).toString('hex');
   const record: PasswordResetToken = {
-    id: uuidv4(),
+    id: newId(),
     userId: user.id,
     tokenHash: hashToken(raw),
     createdAt: nowIso(),

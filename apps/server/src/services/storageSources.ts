@@ -1,5 +1,5 @@
 import { existsSync } from 'fs';
-import { join, resolve } from 'path';
+import { isAbsolute, join, relative, resolve, sep } from 'path';
 import { INTERNAL_PROJECT_ID } from '@lofiaistudio/shared';
 import { resolveComfyUIOutputDir } from './comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from './unslothPaths.js';
@@ -104,17 +104,39 @@ export function mediaUrlFor(sourceId: string, relativePath: string): string | un
 }
 
 /**
+ * True when `target` is the root itself or a descendant of it — **never a sibling**.
+ *
+ * The rule is `path.relative` + a `..` check rather than a string-prefix comparison,
+ * because a prefix test with no separator accepts `<config>/outputs-evil` as "inside"
+ * `<config>/outputs`: the two share characters, not a directory. The Code panel's
+ * workspace guard (`routes/api/code.ts`) has always used this form; S-3 in
+ * `docs/refactor/16-security-audit.md` is the record of this module not doing so.
+ *
+ * A `..`-prefixed *name* is not a traversal, so the check is against the `..` segment
+ * (`rel === '..'` or `rel` starting `..<sep>`) — `..notes.txt` inside the root is a
+ * perfectly ordinary file.
+ */
+export function isInsideRoot(root: string, target: string): boolean {
+  const rel = relative(resolve(root), resolve(target));
+  if (!rel) return true;
+  if (isAbsolute(rel)) return false; // a different drive (Windows) cannot be inside
+  return rel !== '..' && !rel.startsWith(`..${sep}`);
+}
+
+/**
  * Resolve a sub-path inside a source, refusing anything that escapes it.
  *
  * Returns the source root and the resolved target, or `undefined` when the id is not a
- * source or the path climbs out (`../../etc`). Every path-taking route and the indexer's
- * walk go through this, so the guard cannot be present in one and missing in another.
+ * source or the path climbs out (`../../etc`) — including the sibling-directory case the
+ * previous prefix comparison let through. Every path-taking route and the indexer's walk
+ * go through this, so the guard cannot be present in one and missing in another.
  */
 export function resolveInsideSource(sourceId: string, subPath: string): { root: string; target: string } | undefined {
   const root = sourceRoots()[sourceId];
   if (!root) return undefined;
 
-  const target = resolve(join(root, subPath));
-  if (!target.startsWith(resolve(root))) return undefined;
-  return { root, target };
+  const resolvedRoot = resolve(root);
+  const target = resolve(join(resolvedRoot, subPath));
+  if (!isInsideRoot(resolvedRoot, target)) return undefined;
+  return { root: resolvedRoot, target };
 }

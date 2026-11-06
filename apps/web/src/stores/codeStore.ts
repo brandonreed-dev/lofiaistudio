@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { defined } from '@lofiaistudio/shared';
+import { defined, newId } from '@lofiaistudio/shared';
 import type { CodeTreeEntry, CodeWorkspace, CodeWorkspaceList, FileCategory } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
@@ -282,7 +282,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
     // text, and the surface renders a preview from the entry's own `mediaUrl`.
     if (entry && !isTextual(entry.category)) {
       const buffer: CodeBuffer = {
-        id: crypto.randomUUID(),
+        id: newId(),
         name: entry.name,
         path,
         category: entry.category,
@@ -307,7 +307,7 @@ export const useCodeStore = create<CodeStore>((set, get) => ({
         size?: number;
       }>(withWorkspace(`/api/code/file?path=${encodeURIComponent(path)}`, get().workspaceId));
       const buffer: CodeBuffer = {
-        id: crypto.randomUUID(),
+        id: newId(),
         name: data.name || basename(path),
         path,
         category: data.category ?? entry?.category ?? 'text',

@@ -7,9 +7,14 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.69** | **84.74** | **94.13** | **95.03** | 93 / 84 / 93 / 94 | 174 files, 2 841 tests |
-| `apps/web` | **78.71** | **69.26** | **75.85** | **78.85** | 78 / 69 / 75 / 78 | 237 files, 2 732 tests |
-| `packages/shared` | **97.10** | **87.02** | **98.19** | **98.78** | 97 / 86 / 98 / 98 | 22 files, 263 tests |
+| `apps/server` | **93.53** | **84.20** | **94.57** | **95.01** | 93 / 84 / 93 / 94 | 207 files, 3 376 tests |
+| `apps/web` | **79.26** | **70.10** | **76.51** | **79.42** | 78 / 69 / 75 / 78 | 260 files, 3 035 tests |
+| `apps/desktop` | **100** | **100** | **100** | **100** | 100 / 100 / 100 / 100 | 4 files, 16 tests |
+| `packages/shared` | **97.53** | **88.85** | **98.61** | **98.88** | 97 / 86 / 98 / 98 | 31 files, 363 tests |
+
+Measured after the security pass (`docs/refactor/16-security-audit.md`), which added 78 tests across
+five suites and moved **no floor**. Every figure here is a measurement, and the four workspaces each
+exit **0** against their pins.
 
 The server and shared floors were ratcheted to the measured figures in v0.2.0 (shared in Phase 2,
 server in Phase 3, web at the close of Phase 6, when no source file was left at 0 %). The web floor
