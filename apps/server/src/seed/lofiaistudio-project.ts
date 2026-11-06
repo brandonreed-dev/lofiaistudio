@@ -213,8 +213,12 @@ export function createLoFiAIStudioProject(createdAt: string): Project {
     environment: 'local',
     members: [],
     retentionDays: 90,
-    nodes,
-    edges,
+    // **Copies, not the module's arrays.** The nodes and edges are module-level documents, and
+    // returning them by reference let any caller that edited the project it was given (the seed
+    // adds the row, a test pops a node) mutate the template for every later call — the same
+    // aliasing hazard as the security policy's shared defaults array.
+    nodes: nodes.map((node) => ({ ...node, config: { ...node.config } })),
+    edges: edges.map((edge) => ({ ...edge })),
     builtIn: true,
     createdAt,
     updatedAt: createdAt,

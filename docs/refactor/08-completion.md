@@ -31,8 +31,20 @@ secrets, supply chain and client HTML, each read rather than assumed. The plan a
 | The guard | `resolveInsideSource` compared string prefixes, so a **sibling** directory (`outputs-evil` beside `outputs`) was "inside"; the Code panel's guard had always used `path.relative` + a `..` check |
 | Dependencies | `npm audit --omit=dev`: **10 advisories → 1** (moderate `qs`, unreachable here). Both criticals came from `node-llama-cpp`; `nodemailer` 9 → 10, `zod` → 4.6.7, `uuid` **removed** |
 | New suites | `src/security/{adminGate,filesystemBoundary,secretBoundary}.test.ts` (41 tests) — the filesystem sweep alone is 36 cases (12 endpoints × 3 escape spellings) |
-| Tier B | `services/auth/state.ts`, `services/repositories/collection.ts` now have sibling suites (11 tests); `services/auth/securityPolicy.ts` is covered through `state.test.ts` |
+| Tier B | **30 of the 31** now have sibling suites (143 tests across 19 suites): tranche 1 — `auth` (12), `vectorRepository` (12), `imapActions` (11), `modelResolver` (10), `runSchedule` (8), `state` (6), `collection` (5), `registerApiRoutes` (2); tranche 2 — `channels` (9), `openaiChat` (11), `openaiCompatible` (9), `agentTaskRunner` (6), `aggregateAgentRuns` (6), `integrations` (6), `seed/lofiaistudio-project` (6), `text` (5), `qwen3Audio` (5), `comfyuiPaths` (5), `constants` (5), `unslothPaths` (4), `comfyDefaultWorkflows` (4), `agentChatTools` (2), `EmailSyncService` (5). The one row still open is `channelService` — `channels.test.ts` covers its storage/redaction/approval half, but the agent turn and the platform transports have no direct suite. The barrels and `test-utils` are **documented exclusions**, not gaps |
 | New CI gates | `npm audit --omit=dev --audit-level=high`, and the e2e smoke as its own job |
+
+Final measured state after both Tier B tranches — every workspace **exits 0**, and **no floor moved**:
+
+| Workspace | st / br / fn / ln | Floors | Suites |
+| --- | --- | --- | --- |
+| server | **93.88 / 84.75 / 95.14 / 95.27** | 93 / 84 / 93 / 94 | 228 files / 3 519 tests |
+| web | **79.26 / 70.10 / 76.51 / 79.42** | 78 / 69 / 75 / 78 | 260 files / 3 035 tests |
+| desktop | **100 / 100 / 100 / 100** | 100 across the board | 4 files / 16 tests |
+| shared | **97.53 / 88.85 / 98.61 / 98.88** | 97 / 86 / 98 / 98 | 31 files / 363 tests |
+
+The gate table (lint, format, typecheck, build, e2e, audit) is in `16-security-audit.md`, measured
+after the last change in the pass.
 
 Two tests were **proved to fail before the fix** (`expected 401, got 200` on the admin gate; a
 malformed anonymous body answering 400 from the parser instead of 401 from the gate), because a test

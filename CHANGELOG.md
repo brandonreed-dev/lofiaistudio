@@ -249,6 +249,11 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **The built-in reference project handed out its own template.** `createLoFiAIStudioProject` returned
+  the module-level `nodes`/`edges` arrays by reference, so a caller that edited the project it was
+  given (adding the row, or a test that removed a node) changed the template for every later call —
+  the same aliasing hazard as the shared security-policy defaults. It returns copies now, and the
+  suite asserts that a mutation of one result cannot be seen in the next.
 - **A picked file that is not a workflow blamed the parser, not the pick.** All three ComfyUI
   workflow cards (image, video, 3D) parsed the file inside the `try` whose catch substitutes its
   friendly text only for a **non-Error** throw, so a JSON parse failure surfaced V8's own message

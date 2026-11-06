@@ -59,35 +59,40 @@ Measured at the start of this pass: **93.5 / 84.49 / 93.97 / 94.75** (163 files,
 These are measured only through an integration suite (excluded from coverage) or not at all.
 Each gets a suite in Phase 3, in this order.
 
+**State after the Tier B pass: 30 of 31 closed.** Two were decided rather than tested (the barrels and
+`test-utils` are documented exclusions; the entrypoint was already one), and the single row still open
+is `channelService`, whose storage and approval half is exercised through `channels.test.ts` but whose
+agent turn and platform transports have no direct suite.
+
 | File | Why it matters | State |
 | --- | --- | --- |
-| `routes/api/text.ts` | the text generation surface (chat/complete) | `[ ]` |
-| `routes/api/auth.ts` | register/login/logout/password; audit rows | `[ ]` |
-| `routes/api/channels.ts` | the relay control surface | `[ ]` |
-| `routes/api/integrations.ts` | generic CRUD over the third-party rows | `[ ]` |
-| `routes/api/modelResolver.ts` | strict id/modality/capability resolution | `[ ]` |
-| `routes/api/registerApiRoutes.ts` | the one place every router is mounted | `[ ]` |
-| `services/agents/agentTaskRunner.ts` | one agent task, used by run + schedule | `[ ]` |
-| `services/agents/aggregateAgentRuns.ts` | the Dashboard's agent block | `[ ]` |
-| `services/channels/channelService.ts` | storage, agent turn, approvals | `[ ]` |
-| `services/jobs/runSchedule.ts` | the shared run path for tick/route/dispatcher | `[ ]` |
-| `services/vectors/vectorRepository.ts` | the SQL surface under every vector read | `[ ]` |
-| `services/email/EmailSyncService.ts` | the sync engine | `[ ]` |
-| `services/email/imapActions.ts` | flag/star/move write-back | `[ ]` |
-| `services/auth/securityPolicy.ts` | the stored policy + defaults aliasing rule | `[ ]` |
-| `services/auth/state.ts` | the auth-enabled flag | `[ ]` |
-| `services/repositories/collection.ts` | the layer every route write goes through | `[ ]` |
-| `adapters/qwen3-asr.ts`, `adapters/qwen3-tts.ts` | the wrapper adapters (near-identical) | `[ ]` |
-| `adapters/openaiChat.ts` | the shared streaming loop for local + cloud | `[ ]` |
-| `adapters/cloud/openaiCompatible.ts` | the base class the four providers extend | `[ ]` |
-| `services/comfyuiPaths.ts`, `services/unslothPaths.ts` | directory resolution | `[ ]` |
-| `services/comfyDefaultWorkflows.ts` | the bundled graphs | `[ ]` |
-| `seed/lofiaistudio-project.ts` | the reference project | `[ ]` |
-| `agentTools/constants.ts` | tool names + the mutation set | `[ ]` |
-| `agentChatTools.ts` | kept façade (2 importers); pin its exports | `[ ]` |
-| `services/auth/index.ts`, `services/email/index.ts` | barrels — document as excluded, not "covered" | `[ ]` |
+| `routes/api/text.ts` | the text generation surface (chat/complete) | `[x]` `text.test.ts` — 5 (validated body, measured attempt, unknown model as a 404 not a 500) |
+| `routes/api/auth.ts` | register/login/logout/password; audit rows | `[x]` `auth.test.ts` — 12 (owner bootstrap, closed registration, identical login failures, lock-out, password change revoking sessions) |
+| `routes/api/channels.ts` | the relay control surface | `[x]` `channels.test.ts` — 9 (masked token never becomes the secret, relay start/restart/stop-then-delete, invalid platform dropped) |
+| `routes/api/integrations.ts` | generic CRUD over the third-party rows | `[x]` `integrations.test.ts` — 6 (name required, merge on update, 404s, an activity row per write) |
+| `routes/api/modelResolver.ts` | strict id/modality/capability resolution | `[x]` `modelResolver.test.ts` — 10 |
+| `routes/api/registerApiRoutes.ts` | the one place every router is mounted | `[x]` `registerApiRoutes.test.ts` — 2 (the whole 34-prefix mount table, once each) |
+| `services/agents/agentTaskRunner.ts` | one agent task, used by run + schedule | `[x]` `agentTaskRunner.test.ts` — 6 (the two refusals, provenance, a failed attempt still recorded) |
+| `services/agents/aggregateAgentRuns.ts` | the Dashboard's agent block | `[x]` `aggregateAgentRuns.test.ts` — 6 (cancelled excluded from the rate but not the total, null not 0, measured-only averages) |
+| `services/channels/channelService.ts` | storage, agent turn, approvals | `[ ]` still open — `channels.test.ts` exercises create/update/redact/approvals through the route, but the agent turn and the Telegram/Slack transports have no direct suite |
+| `services/jobs/runSchedule.ts` | the shared run path for tick/route/dispatcher | `[x]` `runSchedule.test.ts` — 8 (agent vs workflow, the job's own trigger, both stamp fallbacks, the 400/404 refusals) |
+| `services/vectors/vectorRepository.ts` | the SQL surface under every vector read | `[x]` `vectorRepository.test.ts` — 12 (derived totals, transactional replace, touch-without-re-embed, cascade delete) |
+| `services/email/EmailSyncService.ts` | the sync engine | `[x]` `EmailSyncService.test.ts` — 5 (real MIME parsing, a bad mailbox is a warning, the inbox is fatal + diagnosed, the socket always closes) |
+| `services/email/imapActions.ts` | flag/star/move write-back | `[x]` `imapActions.test.ts` — 11 (never throws, MOVE vs copy-then-delete, no delete after a refused copy) |
+| `services/auth/securityPolicy.ts` | the stored policy + defaults aliasing rule | `[x]` `state.test.ts` — the defaults-not-shared regression and the coercion |
+| `services/auth/state.ts` | the auth-enabled flag | `[x]` `state.test.ts` — 6 (off unless `true`) |
+| `services/repositories/collection.ts` | the layer every route write goes through | `[x]` `collection.test.ts` — 5 (merge semantics, a `Patch` clearing a key) |
+| `adapters/qwen3-asr.ts`, `adapters/qwen3-tts.ts` | the wrapper adapters (near-identical) | `[x]` `qwen3Audio.test.ts` — 5 (the exact payload each service receives, the status + message on a refusal) |
+| `adapters/openaiChat.ts` | the shared streaming loop for local + cloud | `[x]` `openaiChat.test.ts` — 11 (usage mapping, `include_usage` only when streaming, `tool_call_id` not `name`) |
+| `adapters/cloud/openaiCompatible.ts` | the base class the four providers extend | `[x]` `openaiCompatible.test.ts` — 9 (trailing slash, GET has no JSON type, catalog filter hook, silent when nothing was reported) |
+| `services/comfyuiPaths.ts`, `services/unslothPaths.ts` | directory resolution | `[x]` `comfyuiPaths.test.ts` — 5, `unslothPaths.test.ts` — 4 (a stale override never hides a real install) |
+| `services/comfyDefaultWorkflows.ts` | the bundled graphs | `[x]` `comfyDefaultWorkflows.test.ts` — 4 (every node classed, the terminal node per modality, the injection points) |
+| `seed/lofiaistudio-project.ts` | the reference project | `[x]` `lofiaistudio-project.test.ts` — 6 (shared id, renderable graph, no edge whose ends do not exist) |
+| `agentTools/constants.ts` | tool names + the mutation set | `[x]` `constants.test.ts` — 5 (reads are not mutations; the set is exactly six) |
+| `agentChatTools.ts` | kept façade (2 importers); pin its exports | `[x]` `agentChatTools.test.ts` — 2 (all 12 names present, nothing else exported) |
+| `services/auth/index.ts`, `services/email/index.ts` | barrels — document as excluded, not "covered" | `[x]` documented exclusion: re-export only, no logic to test |
 | `src/index.ts` | process entrypoint; deliberately uncovered | `[x]` documented exclusion |
-| `test-utils/**` (6 files) | test infrastructure — decide in/out of the denominator | `[ ]` |
+| `test-utils/**` (6 files) | test infrastructure — decide in/out of the denominator | `[x]` out of the denominator (they run *inside* every suite; counting them would make coverage a measure of the harness) |
 
 ### The long tail (reviewed, no action yet)
 

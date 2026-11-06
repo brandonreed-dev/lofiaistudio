@@ -7,14 +7,14 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.53** | **84.20** | **94.57** | **95.01** | 93 / 84 / 93 / 94 | 207 files, 3 376 tests |
+| `apps/server` | **93.88** | **84.75** | **95.14** | **95.27** | 93 / 84 / 93 / 94 | 228 files, 3 519 tests |
 | `apps/web` | **79.26** | **70.10** | **76.51** | **79.42** | 78 / 69 / 75 / 78 | 260 files, 3 035 tests |
 | `apps/desktop` | **100** | **100** | **100** | **100** | 100 / 100 / 100 / 100 | 4 files, 16 tests |
 | `packages/shared` | **97.53** | **88.85** | **98.61** | **98.88** | 97 / 86 / 98 / 98 | 31 files, 363 tests |
 
-Measured after the security pass (`docs/refactor/16-security-audit.md`), which added 78 tests across
-five suites and moved **no floor**. Every figure here is a measurement, and the four workspaces each
-exit **0** against their pins.
+Measured after the security pass and the two Tier B tranches (`docs/refactor/16-security-audit.md`),
+which added **221 tests across 28 suites** (78 boundary/behaviour, 143 Tier B) and moved **no floor**.
+Every figure here is a measurement, and the four workspaces each exit **0** against their pins.
 
 The server and shared floors were ratcheted to the measured figures in v0.2.0 (shared in Phase 2,
 server in Phase 3, web at the close of Phase 6, when no source file was left at 0 %). The web floor
@@ -25,7 +25,7 @@ it is now the measured 78.71 / 69.26 / 75.85 / 78.85, rounded down.
 
 | Workspace | Now | Target | Where the gain comes from |
 | --- | --- | --- | --- |
-| server | 93.69 / 84.74 / 94.13 / 95.03 | **95 / 88 / 95 / 96** | the last few no-test files + route suites for the new endpoints |
+| server | 93.88 / 84.75 / 95.14 / 95.27 | **95 / 88 / 95 / 96** | the last few no-test files (done, bar `channelService`) + route suites for the new endpoints. **Not met, and not chased:** the remaining gap is branches inside files that already have suites, so closing it means testing arms nobody calls rather than behaviour anyone relies on. The floors stay where the measurement put them |
 | web | 78.71 / 69.26 / 75.85 / 78.85 | **80 / 72 / 78 / 80** | the last nine zero files (done); branches are the remaining gap — the query modules and stores still carry unexercised error paths |
 | shared | 97.03 / 86.81 / 98.11 / 98.75 | **97 / 86 / 98 / 98 — met** | the five weak modules (done in Phase 2) |
 
@@ -48,18 +48,26 @@ Both are named in the suite.
 
 ## apps/server — files with no sibling test
 
-Listed in `01-file-notes.md` (Tier B, 31 files). Grouped by what each suite must pin:
+Listed in `01-file-notes.md` (Tier B, 31 files). **30 of 31 are closed**; the open one is
+`channelService` (see below). The groups, and what each tranche proved:
 
-| Group | Files | What the suite proves |
-| --- | --- | --- |
-| Routes | `text`, `auth`, `channels`, `integrations`, `modelResolver`, `registerApiRoutes` | status codes and refusal ladders; `registerApiRoutes` proves every router is mounted |
-| Agents / jobs | `agentTaskRunner`, `aggregateAgentRuns`, `runSchedule` | a schedule runs the agent it names; the aggregation's arithmetic; one run path for tick/route/dispatcher |
-| Channels | `channelService` | storage, agent turn, approval hold, token masking |
-| Vectors | `vectorRepository` | CRUD + transactional per-file replace |
-| Email | `EmailSyncService`, `imapActions` | folder planning, mirror skipping, refused-write outcomes |
-| Auth | `securityPolicy`, `state` | defaults are not shared between calls (the recorded bug); the enabled flag |
-| Adapters | `qwen3-asr`, `qwen3-tts`, `openaiChat`, `cloud/openaiCompatible` | the wrapper payloads, the shared streaming loop, the base class's defaults |
-| Misc | `comfyuiPaths`, `unslothPaths`, `comfyDefaultWorkflows`, `seed/…`, `agentTools/constants`, `agentChatTools` | path resolution, the bundled graphs, the tool-name contract |
+| Group | Files | Suites | Tests | What the suite proves |
+| --- | --- | --- | --- | --- |
+| Routes | `text`, `auth`, `channels`, `integrations`, `modelResolver`, `registerApiRoutes` | 6 | 44 | status codes and refusal ladders; a validated body before any dispatch; an unknown model as a 404 rather than a 500; a masked token that can never become the stored secret; `registerApiRoutes` proves every router is mounted |
+| Agents / jobs | `agentTaskRunner`, `aggregateAgentRuns`, `runSchedule` | 3 | 20 | a schedule runs the agent it names; a failed attempt is still a run row; the aggregation's arithmetic (a cancellation leaves the rate but not the total, an unmeasured figure is `null` not 0) |
+| Channels | `channelService` | — | — | **still open.** `channels.test.ts` drives create/update/redact/approvals through the route; the agent turn and the Telegram/Slack transports have no direct suite |
+| Vectors | `vectorRepository` | 1 | 12 | CRUD + transactional per-file replace |
+| Email | `EmailSyncService`, `imapActions` | 2 | 16 | real MIME parsing against a stubbed session; one unreadable mailbox is a warning and the inbox is fatal *with diagnostics*; refused write-backs never throw |
+| Auth | `securityPolicy`, `state` | 1 | 6 | defaults are not shared between calls (the recorded bug); the enabled flag |
+| Adapters | `qwen3-asr`, `qwen3-tts`, `openaiChat`, `cloud/openaiCompatible` | 3 | 25 | the exact payload each external service receives; `include_usage` only when streaming; `tool_call_id` not `name`; a provider that reports nothing produces no usage rather than a zero |
+| Misc | `comfyuiPaths`, `unslothPaths`, `comfyDefaultWorkflows`, `seed/lofiaistudio-project`, `agentTools/constants`, `agentChatTools` | 6 | 26 | a stale env override never hides a real install; every bundled graph node is classed and keeps the terminal node its modality needs; reads are not in the mutation set; the façade exports exactly its twelve names |
+
+Two rows were **decided rather than tested**, and the decision is recorded instead of a test: the
+barrels (`services/auth/index.ts`, `services/email/index.ts`) re-export and hold no logic, and
+`test-utils/**` left the denominator in the same pass (I-19) — it runs *inside* every suite, so
+counting it makes the figure a measure of the harness. That exclusion moved the server to
+**93.88 / 84.75 / 95.14 / 95.27**; functions gained the most, because the fake loaders' unexercised
+alias arms were in the old denominator.
 
 ## apps/web — progress against the zero files
 

@@ -147,7 +147,7 @@ line it was found at, so a reviewer can check the claim rather than trust it.
 
 | # | Finding | Evidence | State |
 | --- | --- | --- | --- |
-| **B-1** | **25 of the 31 Tier B files still have no sibling test**, including the four the audit leans on hardest: `routes/api/auth.ts`, `services/auth/securityPolicy.ts`, `services/auth/state.ts`, `services/repositories/collection.ts`. | `01-file-notes.md` Tier B (I-21) | **open** |
+| **B-1** | **16 of the 31 Tier B files still have no sibling test** — the security pass wrote 9 (`auth.ts`, `modelResolver.ts`, `registerApiRoutes.ts`, `runSchedule.ts`, `vectorRepository.ts`, `imapActions.ts`, `securityPolicy.ts`, `state.ts`, `collection.ts`), and the audit leaned on those hardest. | `01-file-notes.md` Tier B (I-21) | **closed except one** — 143 tests across 19 suites; 30 of 31 rows are `[x]`. The single row still `[ ]` is `channelService` (its storage/redaction/approval half is driven through `channels.test.ts`; the agent turn and the platform transports are not). The barrels and `test-utils` were **decided**, not skipped |
 | **B-2** | `test-utils/**` sits inside the server's coverage denominator while the web excludes `src/test/**` (I-19). | the vitest configs | **open** |
 | **B-3** | Vitest config comments carry stale measured figures (I-20). | same | **open** |
 | **B-4** | 11 query modules have no direct test (I-24). | `01-file-notes.md` | **open** |
@@ -246,6 +246,12 @@ The boundary properties are now suites rather than comments:
 | `src/security/adminGate.test.ts` | 1 | the gate follows the flag at runtime, in one process, without a restart |
 | `services/auth/state.test.ts` | 6 | the flag is off unless `true`; the stored policy coerces a hand-edited value and does not share the defaults array (the recorded bug) |
 | `services/repositories/collection.test.ts` | 5 | every route write goes through merge semantics, and a `Patch` key set to `undefined` **clears** |
+| `routes/api/auth.test.ts` | 12 | owner bootstrap; registration **closed** to a stranger once an account exists; an unknown address and a wrong password answer **identically**; lock-out refused before the password is checked; a password change revokes every session |
+| `routes/api/modelResolver.test.ts` | 10 | the strict check (model modality **and** adapter capability), runtime narrowing, local-first order, `stt` vs `tts` |
+| `routes/api/registerApiRoutes.test.ts` | 2 | the whole **34-prefix mount table**, once each — a router that is written but never mounted is invisible otherwise |
+| `services/jobs/runSchedule.test.ts` | 8 | agent vs workflow, the **job's own** trigger, both `lastRunAt` fallbacks, the 400/404 refusals |
+| `services/vectors/vectorRepository.test.ts` | 12 | totals derived from chunks, **transactional** per-file replace (a shorter re-index leaves nothing stale), touch-without-re-embed, cascade delete |
+| `services/email/imapActions.test.ts` | 11 | a failure is an **outcome, not a throw**; `MOVE` vs copy-then-delete; a refused copy never deletes the only copy |
 
 The SSRF boundary already had its own 15-test suite (`services/ssrfGuard.test.ts`), and the HTML
 sinks their two; S4 recorded those rather than duplicating them.
@@ -297,10 +303,10 @@ this run; S5 replaces both with the numbers above, cited once.
 
 | Check | Result |
 | --- | --- |
-| `npm test -w @lofiaistudio/server` | **207 files / 3 376 tests**, exit 0 (baseline 3 298 — **78 added**) |
+| `npm test -w @lofiaistudio/server` | **228 files / 3 519 tests**, exit 0 (baseline 3 298 — **221 added**, 78 boundary + 143 Tier B) |
 | `npm test -w @lofiaistudio/web` | **260 files / 3 035 tests**, exit 0 |
 | `npm test -w @lofiaistudio/shared` | **31 files / 363 tests**, exit 0 (6 are the new `ids.test.ts`) |
-| `npm run test:coverage` (all four) | exit **0** — server **93.53 / 84.20 / 94.57 / 95.01**, web **79.26 / 70.10 / 76.51 / 79.42**, desktop **100** across the board, shared **97.53 / 88.85 / 98.61 / 98.88** |
+| `npm run test:coverage` (all four) | exit **0** — server **93.88 / 84.75 / 95.14 / 95.27**, web **79.26 / 70.10 / 76.51 / 79.42**, desktop **100** across the board, shared **97.53 / 88.85 / 98.61 / 98.88** |
 | `npm run lint` (`--max-warnings 0`) | exit **0** |
 | `npm run format:check` | exit **0** |
 | `npm run typecheck` (all workspaces) | exit **0** |
@@ -313,6 +319,25 @@ Two tests were **proved to fail on the pre-fix code** before being accepted, bec
 cannot fail is not evidence: `security/adminGate.test.ts` (`expected 401, got 200`) and the
 app-level ordering test for the body parser (a malformed body would have been a 400 from
 `express.json` rather than a 401 from the gate).
+
+#### The Tier B tranche (2)
+
+The fifteen suites that closed the rest of the list found **three behaviours by running them that
+reading had not**:
+
+- **`seed/lofiaistudio-project.ts` returned its module arrays by reference.** A caller that edited
+  the project it was handed (a test popped a node) corrupted the template for every later call — the
+  same aliasing hazard as `securityPolicy`'s shared defaults array. It now returns copies, and the
+  suite asserts it.
+- **`openAiToolRound` reports a tool-call turn as `content: undefined`, not `''`.** `content: null`
+  on the wire is "no prose", and the two are different to the loop that feeds the next round.
+- **`EmailSyncService` reports capabilities as a `string[]`,** not a Set — `describeCapabilities`
+  calls `.includes`, so the fake session had to answer in the real shape before the failure path
+  could even be reached.
+
+Two more were **already recorded and confirmed, not newly fixed**: the app's folder vocabulary
+(`providerFolder: 'INBOX'` mapped to `folder: 'inbox'`) is applied on the way in, and the channel
+route drops an invalid `platform` rather than coercing it, leaving the service's documented default.
 
 ---
 

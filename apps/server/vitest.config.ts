@@ -32,7 +32,11 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/integration/**'],
+      // `src/test-utils/**` is the harness: it runs *inside* every suite, so counting it makes the
+      // figure partly a measure of the tools rather than the source (and it holds helpers the test
+      // env never executes, e.g. a fake loader's alias arms). The web has excluded its `src/test/**`
+      // for the same reason since Phase 6; this is the one decision I-19 asked for, applied to both.
+      exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/integration/**', 'src/test-utils/**'],
       thresholds: {
         'src/adapters/comfyui.ts': { statements: 94, branches: 86, functions: 100, lines: 95 },
         // The base class, the registry, the embeddings protocol and the OpenAI provider were
