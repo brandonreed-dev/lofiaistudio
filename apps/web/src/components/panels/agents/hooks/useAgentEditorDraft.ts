@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Agent, AgentCapabilities } from '@lofiaistudio/shared';
-import { createEntity, updateEntity } from '@/lib/queries/collections';
+import { createEntity, updateEntity, useCollection } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useProjectScope } from '../../shared/useProjectScope';
 import type { AgentTemplate } from '../agentCatalog';
 import {
   agentPayloadFromDraft,
   applyTemplate as applyTemplateToDraft,
   draftFromAgent,
+  emptyAgentDraft,
   isDraftDirty,
   nameProblem,
   toggleId,
@@ -52,9 +54,27 @@ export interface AgentEditorDraftState {
 
 export function useAgentEditorDraft(agent?: Agent): AgentEditorDraftState {
   const pushToast = useOrchestrationStore((state) => state.pushToast);
+  /**
+   * The project a **new** agent starts in.
+   *
+   * Seeded from the Studio-wide scope, because an agent created while a project is selected and then filed in
+   * `Internal` would vanish from the list the user created it in. An **existing** agent is never re-scoped this
+   * way: its row decides, and the editor's select is the only thing that may change it (`P-3`).
+   */
+  const createProjectId = useProjectScope().createProjectId;
+  const { data: projects = [] } = useCollection('projects');
   // Seeded once, on mount: the lightbox is keyed by agent id, so a different agent
   // mounts a different editor rather than mutating this one's state.
-  const [draft, setDraft] = useState<AgentDraft>(() => draftFromAgent(agent));
+  const [draft, setDraft] = useState<AgentDraft>(() => {
+    if (agent) return draftFromAgent(agent);
+    const project = projects.find((candidate) => candidate.id === createProjectId);
+    return {
+      ...emptyAgentDraft(),
+      projectId: createProjectId,
+      // The name travels with the id, so the card and the search read one story.
+      ...(project ? { project: project.name } : {}),
+    };
+  });
   const [saving, setSaving] = useState(false);
 
   const patch = useCallback((partial: Partial<AgentDraft>) => {

@@ -370,11 +370,13 @@ fallback (the agent-lookup path), and `calendar.ts` / `workflows.ts` / `taskSche
 | `test:e2e` | 12 passed |
 | eslint · prettier | clean |
 
-### Left open on purpose
+### The issue table is empty
 
-`P-1` (the `system.test.ts` store lock under concurrency), `P-3` (the Agent editor's free-text `project` field
-— an editor change, not a filter) and `P-4` (an open Chat session stays open when the scope changes) are still
-in the issue table. None of them blocks a gate, and each has its reasoning recorded where the code is.
+`P-1`, `P-3` and `P-4` were closed after this phase, in one pass, because each was small and each was the kind
+of thing that rots if left: the test that opened the real store now runs beside the whole suite without a lock;
+the Agent editor writes a `projectId` and a scope instead of a free-text name; and an open Chat conversation
+outside the scope is stated above the thread with both ways out, rather than being closed or silently
+re-scoped. `P-2` had been closed earlier (`modelRole.test.ts`).
 
 ### What this phase shipped
 
@@ -388,8 +390,8 @@ gate (`typecheck`, `lint`, `format:check`, `test:coverage`, `test:e2e`).
 
 | # | Finding | State |
 | --- | --- | --- |
-| P-1 | **`src/routes/api/system.test.ts` opens the real Studio store**, not an isolated one, so it fails with `database is locked` whenever another suite (or another run of it) is in flight. Found while verifying Phase 2 by running the server suite twice in parallel. | **open, pinned** — the file passes on its own and the failure names the lock; isolating it is a one-line `LOFIAISTUDIO_CONFIG_DIR` in its `beforeAll`, worth doing alongside the I-19 (`test-utils` in the denominator) decision rather than inside a feature change |
+| P-1 | **`src/routes/api/system.test.ts` opens the real Studio store**, not an isolated one, so it fails with `database is locked` whenever another suite (or another run of it) is in flight. Found while verifying Phase 2 by running the server suite twice in parallel. | **closed** — the file points `LOFIAISTUDIO_CONFIG_DIR` at a throwaway directory in `beforeAll` and imports the router **dynamically**, because the router's helper module pulls in the repositories: the store is opened by the import, so the env has to be set first. Verified by running it alongside the whole 202-file suite — no lock, and the file still runs in ~40 ms. The I-19 decision (`test-utils` in the denominator) is untouched |
 | P-2 | **The shared coverage floor (functions 98 %) was already red at 97.19 %** — `src/modelRole.ts` had no test at all (3 functions, 0 covered). | **closed** — `modelRole.test.ts` (5 tests); the gate is green at 97.55 / 88.98 / 98.59 / 98.96 |
-| P-3 | **The Agent editor still writes only the legacy `project` name** — its Configure tab is a free-text field, so a new agent created inside a project carries no `projectId` until that field becomes a project select plus the `global` flag. | **open** — deliberately not stamped from the scope here: an agent's project is a first-class edit, and a silent scope-stamp would re-label an existing agent on an unrelated save. Moved out of Phase 3 into Phase 4's remaining work: it is an editor change, not a list filter |
-| P-4 | **An open Chat session stays open when the scope changes**, even though the rail no longer lists it. The panel is honest on load (`hydrateFromServer` auto-selects the first *in-scope* session) but not mid-session. | **open** — closing a conversation under someone mid-sentence is worse than the inconsistency, and there is no "current session is out of scope" banner yet. Decide between a banner and a guarded switch when the Chat rail gets its next pass |
+| P-3 | **The Agent editor still writes only the legacy `project` name** — its Configure tab is a free-text field, so a new agent created inside a project carries no `projectId` until that field becomes a project select plus the `global` flag. | **closed** — the field is a **project select** over the real list plus a **Visible in every project (global)** checkbox. `AgentDraft` gained `projectId`/`global`; the payload writes `projectId`, keeps the name in step, and writes `scope` on **every** save (`'project'` or `'global'`), because a `PUT` merges and a key left out would leave a once-global agent global for ever. A legacy row resolves its stored **name** to an id so opening it cannot silently re-file it, and a **new** draft starts in the current scope (`useProjectScope().createProjectId`) so an agent created under a project does not vanish from the list it was created in |
+| P-4 | **An open Chat session stays open when the scope changes**, even though the rail no longer lists it. The panel is honest on load (`hydrateFromServer` auto-selects the first *in-scope* session) but not mid-session. | **closed** — the **banner**, not the guarded switch: `ChatScopeNotice` states the two projects and offers *Show {project}* (move the scope to where the conversation lives) and *All projects* (stop filtering). Closing a conversation mid-sentence is worse than the inconsistency, and switching the scope for the user would overrule a control they set elsewhere — so the notice names the fact and leaves both actions to them. Renders nothing when the session is in scope |
 

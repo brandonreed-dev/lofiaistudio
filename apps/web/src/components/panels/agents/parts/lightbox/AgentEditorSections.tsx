@@ -1,11 +1,17 @@
-import type { Skill, Workflow } from '@lofiaistudio/shared';
+import type { Project, Skill, Workflow } from '@lofiaistudio/shared';
+import { INTERNAL_PROJECT_ID, resolveProjectId } from '@lofiaistudio/shared';
 import { Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { AGENT_COLOR_PAIRS, AGENT_STATUS_META, AGENT_STATUS_ORDER } from '../../agentCatalog';
-import { AGENT_CAPABILITY_META, type AgentDraft, type AgentEditorSectionId } from '../../agentEditorHelpers';
+import {
+  AGENT_CAPABILITY_META,
+  DEFAULT_AGENT_PROJECT,
+  type AgentDraft,
+  type AgentEditorSectionId,
+} from '../../agentEditorHelpers';
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
 import { AgentSkillPicker } from './AgentSkillPicker';
@@ -50,16 +56,23 @@ export function IdentitySection({
   draft,
   patch,
   problem,
-  projectListId,
-  projectOptions,
+  projects,
 }: {
   draft: AgentDraft;
   patch: Patch;
   problem: string | null;
-  projectListId: string;
-  projectOptions: string[];
+  /** Every real project, so the field offers what exists instead of a free-text name (`P-3`). */
+  projects: Project[];
 }) {
   const statusMeta = AGENT_STATUS_META[draft.status];
+  /**
+   * The row the select shows.
+   *
+   * An agent stored before scoping has a `project` **name** and no id, so the name is resolved against the
+   * list — otherwise opening such an agent would silently move it to Internal on the next save.
+   */
+  const selectedId =
+    draft.projectId || resolveProjectId({ project: draft.project }, projects as never) || INTERNAL_PROJECT_ID;
   return (
     <>
       <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
@@ -78,22 +91,35 @@ export function IdentitySection({
             placeholder="What it is for"
           />
         </Field>
-        <Field label="Project" hint="Type a new name, or pick one of the Studio's projects.">
-          <>
-            <Input
-              list={projectListId}
-              value={draft.project}
-              onChange={(event) => patch({ project: event.target.value })}
-              placeholder="Internal"
+        <Field
+          label="Project"
+          hint="The project this agent belongs to, from the Studio's own list. A global agent shows in every project."
+        >
+          <Select
+            value={selectedId}
+            onChange={(event) => {
+              const next = projects.find((project) => project.id === event.target.value);
+              // The name is written alongside the id so the card, the search and the legacy readers keep working.
+              patch({ projectId: event.target.value, project: next?.name ?? DEFAULT_AGENT_PROJECT });
+            }}
+          >
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Visibility" hint="Global agents appear under every project scope; the default is their own.">
+          <label className="flex items-center gap-2 text-[13px] text-[var(--text-1)]">
+            <input
+              type="checkbox"
+              checked={draft.global}
+              onChange={(event) => patch({ global: event.target.checked })}
+              aria-label="Visible in every project"
             />
-            <datalist id={projectListId}>
-              {projectOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </datalist>
-          </>
+            Visible in every project (global)
+          </label>
         </Field>
         <Field label="Status" hint={statusMeta?.hint ?? 'A stored flag, not a live run.'}>
           <Select

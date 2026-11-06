@@ -132,6 +132,32 @@ describe('agentPayloadFromDraft', () => {
     expect(agentPayloadFromDraft({ ...draftFromAgent(agent()), name: 'Renamed' }, agent()).avatar).toBe('S');
   });
 
+  it('writes the project id and the scope, so the editor no longer saves a bare name', () => {
+    // `P-3`: the field used to be free text, which meant a new agent carried no `projectId` at all and the
+    // scope filters could not see it.
+    const draft = { ...emptyAgentDraft(), name: 'Scout', project: 'AI Clips', projectId: 'project-aiclip' };
+    expect(agentPayloadFromDraft(draft)).toMatchObject({
+      project: 'AI Clips',
+      projectId: 'project-aiclip',
+      scope: 'project',
+    });
+  });
+
+  it('writes global explicitly, and clears it explicitly', () => {
+    const base = { ...emptyAgentDraft(), name: 'Scout', project: 'AI Clips', projectId: 'project-aiclip' };
+
+    expect(agentPayloadFromDraft({ ...base, global: true }).scope).toBe('global');
+    // Written on every save: a PUT merges, so leaving the key out would leave a once-global agent global.
+    expect(agentPayloadFromDraft({ ...base, global: false }).scope).toBe('project');
+  });
+
+  it('reads the stored id and scope back into the draft', () => {
+    const stored = { ...agent(), projectId: 'project-aiclip', scope: 'global' as const };
+    expect(draftFromAgent(stored)).toMatchObject({ projectId: 'project-aiclip', global: true });
+    // An agent stored before scoping has no id; the select resolves its name instead of moving it.
+    expect(draftFromAgent({ ...agent(), projectId: undefined })).toMatchObject({ projectId: '', global: false });
+  });
+
   it('only seeds runCount for a new agent', () => {
     expect(agentPayloadFromDraft(emptyAgentDraft()).runCount).toBe(0);
     expect(agentPayloadFromDraft(draftFromAgent(agent()), agent()).runCount).toBeUndefined();

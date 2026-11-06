@@ -1,5 +1,11 @@
 import type { Agent, AgentCapabilities, AgentStatus, Skill } from '@lofiaistudio/shared';
-import { DEFAULT_AGENT_PROMPT, JAYNE_AGENT_ID, JAYNE_AGENT_MODEL, JAYNE_AGENT_PROMPT } from '@lofiaistudio/shared';
+import {
+  DEFAULT_AGENT_PROMPT,
+  INTERNAL_PROJECT_ID,
+  JAYNE_AGENT_ID,
+  JAYNE_AGENT_MODEL,
+  JAYNE_AGENT_PROMPT,
+} from '@lofiaistudio/shared';
 import { AGENT_COLOR_PAIRS, colorPairFor, type AgentTemplate } from './agentCatalog';
 
 /**
@@ -25,7 +31,17 @@ import { AGENT_COLOR_PAIRS, colorPairFor, type AgentTemplate } from './agentCata
 export interface AgentDraft {
   name: string;
   role: string;
+  /** The project's **name**, kept for the card, the search and every legacy reader. */
   project: string;
+  /**
+   * The project's id — what the Studio-wide scope actually filters by (`P-3`).
+   *
+   * `''` means the row has none stored yet; the select resolves the legacy name against the project list so an
+   * agent created before scoping still opens on the right row rather than on Internal.
+   */
+  projectId: string;
+  /** `scope: 'global'` — an agent every project can see, chosen deliberately rather than by omission. */
+  global: boolean;
   status: AgentStatus;
   model: string;
   systemPrompt: string;
@@ -76,6 +92,8 @@ export function emptyAgentDraft(index = 0): AgentDraft {
     name: '',
     role: '',
     project: DEFAULT_AGENT_PROJECT,
+    projectId: INTERNAL_PROJECT_ID,
+    global: false,
     status: 'active',
     model: JAYNE_AGENT_MODEL,
     systemPrompt: DEFAULT_AGENT_PROMPT,
@@ -99,6 +117,8 @@ export function draftFromAgent(agent?: Agent): AgentDraft {
     name: agent.name ?? '',
     role: agent.role ?? '',
     project: agent.project || DEFAULT_AGENT_PROJECT,
+    projectId: agent.projectId ?? '',
+    global: agent.scope === 'global',
     status: (agent.status ?? 'active') as AgentStatus,
     model: agent.model || JAYNE_AGENT_MODEL,
     systemPrompt: agent.systemPrompt ?? '',
@@ -142,6 +162,8 @@ export function draftPreviewAgent(draft: AgentDraft, existing?: Agent): Agent {
     systemPrompt: draft.systemPrompt,
     status: draft.status,
     project: draft.project.trim() || DEFAULT_AGENT_PROJECT,
+    projectId: draft.projectId || INTERNAL_PROJECT_ID,
+    scope: draft.global ? 'global' : 'project',
     avatar: draftAvatar(draft, existing),
     ...(draft.avatarImageUrl.trim() ? { avatarImageUrl: draft.avatarImageUrl.trim() } : {}),
     colorA: draft.colorA,
@@ -202,6 +224,12 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
     systemPrompt: draft.systemPrompt.trim() || (isSpokesperson ? JAYNE_AGENT_PROMPT : DEFAULT_AGENT_PROMPT),
     status: draft.status,
     project: draft.project.trim() || DEFAULT_AGENT_PROJECT,
+    // The id the scope filters by, and the scope itself — `P-3` closed the hole where only a free-text name
+    // was written, which left a new agent invisible to every project filter.
+    projectId: draft.projectId || INTERNAL_PROJECT_ID,
+    // Written on every save rather than only when global: a PUT merges, so leaving the key out would leave a
+    // once-global agent global for ever — a setting that cannot be turned off is the `isWorkflowTab` failure.
+    scope: draft.global ? 'global' : 'project',
     avatar: draftAvatar(draft, existing),
     avatarImageUrl: draft.avatarImageUrl.trim(),
     colorA: draft.colorA,

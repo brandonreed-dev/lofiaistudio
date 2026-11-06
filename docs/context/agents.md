@@ -284,6 +284,20 @@ implied by the markup.
 - **`skillIds` is read defensively.** The old form called `agent?.skillIds.includes(…)`,
   the same unguarded-array shape that crashed the roster; the picker reads `?? []`.
 
+**The agent's project is a select, plus a global flag** (`P-3`). The field used to be free text, so an agent
+created inside a project carried only a *name* and no `projectId` — invisible to every scope filter. It is now:
+
+| Control | Writes |
+| --- | --- |
+| **Project** (`<Select>` over the real `projects` list) | `projectId` **and** the name, so the card, the search and every legacy reader keep working |
+| **Visible in every project (global)** | `scope: 'global'` — and `scope: 'project'` when unchecked, on **every** save |
+
+That last point is the subtle one: a `PUT` merges, so a key left out would leave a once-global agent global
+for ever — a setting that cannot be turned off. A row stored before scoping has its **name resolved** to an id
+when the select renders, so opening it cannot silently re-file it on the next save; a **new** draft starts in
+the current scope (`useProjectScope().createProjectId`), so an agent created under a project does not vanish
+from the list it was created in.
+
 **What stays read-only, and says so.** An agent has no stored trigger or tool
 fields, so **Triggers** reports the real wiring (board cards, schedules, channels,
 group rooms, `agent.ref` references) rather than drawing switches that would write

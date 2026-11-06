@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Agent, Project, Skill, Workflow } from '@lofiaistudio/shared';
 import {
   AGENT_EDITOR_SECTIONS,
@@ -49,7 +49,6 @@ export function AgentConfigureTab({
   const { draft, patch, setCapability, toggleSkill, toggleWorkflow, setSkills } = editor;
   const models = useAgentEditorModels();
   const { improving, canImprove, improve } = useAgentPromptImprove();
-  const projectListId = useId();
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
@@ -89,13 +88,6 @@ export function AgentConfigureTab({
     };
   }, []);
 
-  const projectOptions = useMemo(() => {
-    const names = new Set<string>();
-    for (const project of projects) if (project.name) names.add(project.name);
-    if (draft.project.trim()) names.add(draft.project.trim());
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [draft.project, projects]);
-
   const tools = draftSkillCategories(draft, skills);
 
   return (
@@ -111,13 +103,7 @@ export function AgentConfigureTab({
         className="min-w-0 flex-1 overflow-auto p-4"
       >
         <Section id="identity" title="Identity" register={registerSection('identity')}>
-          <IdentitySection
-            draft={draft}
-            patch={patch}
-            problem={editor.problem}
-            projectListId={projectListId}
-            projectOptions={projectOptions}
-          />
+          <IdentitySection draft={draft} patch={patch} problem={editor.problem} projects={projects} />
         </Section>
 
         <Section id="brain" title="Brain" register={registerSection('brain')}>

@@ -5,6 +5,7 @@ import type { ChatPanelTab } from './types';
 import { ChatHeader } from './parts/ChatHeader';
 import { ChatParamsDrawer } from './parts/ChatParamsDrawer';
 import { TextChatTab } from './parts/TextChatTab';
+import { ChatScopeNotice } from './parts/ChatScopeNotice';
 import { TextHistoryTab } from './parts/TextHistoryTab';
 import { TextTemplatesTab } from './parts/TextTemplatesTab';
 import { ChannelsTab } from './parts/channels/ChannelsTab';
@@ -113,6 +114,9 @@ export function ChatPanel() {
       />
 
       <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* `P-4`: the rail filters by scope but the thread does not, so the panel says when the open
+            conversation is outside it — and offers both ways out. */}
+        {tab === 'chat' && <ChatScopeNotice />}
         {tab === 'chat' && (
           <TextChatTab
             onOpenParams={() => setShowParams(true)}

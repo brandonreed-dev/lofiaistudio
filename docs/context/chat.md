@@ -20,8 +20,11 @@ The empty states are three different sentences on purpose: *"No conversations ye
 *"No matches."* (the search found nothing) and *"No conversations in {project}."* (the scope hid them) —
 each answered by a different action, and only the middle one by typing.
 
-One known gap (`P-4` in `docs/refactor/15-projects-sprint.md`): an already-open session stays open when
-the scope changes, because closing a conversation mid-sentence is the worse outcome.
+An already-open session **stays open** when the scope changes — closing a conversation mid-sentence is the
+worse outcome — and `ChatScopeNotice` says so above the thread: *"This conversation is in AI Clips, and the
+panel is scoped to LoFi AI Studio."* with **Show AI Clips** (move the scope to where the conversation lives)
+and **All projects** (stop filtering). The strip picks neither for the user, and renders nothing when the
+session is in scope.
 
 ## One conversation, one record
 
