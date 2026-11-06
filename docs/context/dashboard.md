@@ -21,6 +21,25 @@ parts of the mock are deliberately absent.
 | Types | `packages/shared/src/types/{dashboard,usage}.ts` |
 | Route | `/dashboard` (`routes/routePaths.ts`) |
 
+## The project scope
+
+The page's figures are **server aggregates**, so the scope is a request parameter
+(`/api/dashboard/summary?project=<id>`, `/api/dashboard/metrics?project=<id>`) rather than a client-side
+filter: totalling a subset is not the same as filtering a total, and only the server can do the former.
+
+| Scoped | Studio-wide |
+| --- | --- |
+| every `usageEvents` aggregate (KPI grid, chart, heatmap, model leaderboard, token coverage) | the runtimes: a process belongs to the machine, not to a project |
+| every row-based count in `/summary` (agents, workflows, skills, jobs, activity, recent runs) | — |
+
+`/metrics` answers a `scope` block beside the figures — `{ project, total, inScope, unattributed }` — which
+is what `ScopeCoverage` renders as *"Showing 12 of 40 in LoFi AI Studio. 3 of 40 predate project
+attribution and count as Internal."* Rows written before scoping existed are not missing; they are
+`Internal`, and All projects still shows them.
+
+The query keys include the project, so a scoped read is never served from the studio-wide cache entry (the
+Servers panel calls the same `useDashboardMetrics` hook without a scope).
+
 ## What is measured
 
 Every generation request writes one `UsageEvent` to the `usageEvents` collection

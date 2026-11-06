@@ -107,6 +107,19 @@ describe('calendar event CRUD (via the shared createCrudRoutes)', () => {
   });
 });
 
+describe('project attribution validation', () => {
+  it('refuses an attribution field that is not a string', async () => {
+    // The panels filter by these fields, so a number where an id belongs would land in a bucket nobody
+    // can select — refused at the door rather than stored and invisible.
+    const res = await apiRequest(app)
+      .post('/api/calendarEvents')
+      .send({ id: 'attr-bad', name: 'Bad', projectId: 42 })
+      .expect(400);
+
+    expect(res.body.error).toBe('projectId must be a string');
+  });
+});
+
 describe('calendar event validation', () => {
   it('rejects a malformed date', async () => {
     const res = await apiRequest(app)

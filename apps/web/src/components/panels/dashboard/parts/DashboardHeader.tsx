@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useWorkflowRuns } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { exportDashboardCsv } from '@/lib/services/dashboardExport';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 
 interface DashboardHeaderProps {
   summary?: DashboardSummary | undefined;
@@ -61,6 +62,7 @@ export function DashboardHeader({ summary, metrics, updatedAt, refreshing, onRef
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <ProjectScopeSelect id="dashboard-scope" />
         {updatedAt > 0 && <span className="text-xs text-[var(--text-3)]">Updated {updatedAtLabel(updatedAt)}</span>}
         <div className="flex items-center gap-2 text-xs text-[var(--text-2)]">
           <Switch checked={compare} onChange={setCompare} label="Compare with the previous period" />

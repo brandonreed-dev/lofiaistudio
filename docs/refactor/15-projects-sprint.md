@@ -15,9 +15,9 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | 2 | Attribution write paths (the phase that makes filters honest) | L | `[~]` |
 | 3 | Panel wiring A — domains that already carry a record | L | `[x]` |
 | 4 | Panel wiring B — domains that stamp at creation | M | `[x]` |
-| 5 | Observability scoping (Dashboard, Activity, the dock's context) | M | `[ ]` |
-| 6 | Projects as a control surface (live node status, stack run, logs) | L | `[ ]` |
-| 7 | Docs, coverage ratchet, gates | S | `[ ]` |
+| 5 | Observability scoping (Dashboard, Activity, the dock's context) | M | `[x]` |
+| 6 | Projects as a control surface (live node status, stack run, logs) | L | `[x]` |
+| 7 | Docs, coverage ratchet, gates | S | `[x]` |
 
 ---
 
@@ -219,32 +219,164 @@ Scoping it means a per-account audience sum in `socialSummary()`, which is Phase
 
 ---
 
-## Phase 5 — Observability `[ ]`
+## Phase 5 — Observability `[x]`
 
-Dashboard and Activity filter by project **with coverage captions** — pre-Phase-2 rows are Internal, and
-a silent zero would misreport them. The Activity panel's second, conditional project facet is replaced
-by the one scope control. The assistant dock's page context gains the scope sentence.
+Dashboard and Activity now filter by the one scope, and both say what they cut.
 
-## Phase 6 — The canvas as a control surface `[ ]`
+### The Dashboard's figures are **server** aggregates
 
-Server-first, so nothing draws a figure it cannot compute:
+Every number on that page comes from `/api/dashboard/summary` or `/api/dashboard/metrics`, so the scope
+travels with the request (`?project=<id>`) rather than being applied in the browser. That distinction is
+the whole phase: filtering a total is not the same as totalling a subset, and a client-side filter over
+an aggregate would have produced a figure that was arithmetically wrong rather than merely narrower.
 
-1. `GET /api/projects/:id/status` — per-node facts from real sources: runtime adapter health and
-   supervisor state (port, models, VRAM when reported), git branch/dirty/ahead-behind for a `repo`
-   node, real run/task counts for `agent.ref`, a collection count for `vector.store`, the store file
-   for `database`, **key names only** for `secrets`. Everything else reports `declared`.
-2. `POST /api/projects/:id/stack/run` `{ environment }` — start the supervised services bound to the
-   nodes in that environment, with the supervisor's own refusals mapped.
-3. `GET /api/projects/:id/git` and the existing `GET /api/runtimes/:service/logs` cursor tail.
-4. Web: `ProjectRunBar` (Run project stack + Dev/Staging/Prod), live chips and inline actions on the node
-   card (Logs / Restart / Stop), and a node status panel with the log tail, git status and the
-   **effective bindings** derived from the wires.
+- `services/projects/scopeFilter.ts` holds the rule — `inProjectScope` (which *is* `isVisibleInScope`, so a
+  `global` row and a legacy project **name** resolve exactly as they do in the UI) and `scopeCoverage`,
+  which measures the window **before** the cut.
+- `/metrics?project=` aggregates only the scoped rows and returns `scope: { project, total, inScope,
+  unattributed }`. `/summary?project=` filters every **row-based** count (agents, workflows, skills, jobs,
+  activity, runs).
+- **The runtimes stay studio-wide, deliberately.** A process belongs to the machine, not to a project;
+  scoping them would hide a loaded model because it was started from another project.
+- The query keys carry the project (`['dashboard-metrics', range, tz, project]`), so a scoped read can
+  never be served from the studio-wide cache entry — which is exactly what a fixed key would have done
+  once the Servers panel shares the same hook.
+
+### Activity: one control where there were two
+
+The panel's second, conditional **Project** facet is **gone** — from the facet rail, from `ActivityFilters`,
+from `facetCounts`, and from the store's default. Its header now carries `ProjectScopeSelect`, the same
+control every other panel has. Every derived figure (buckets, KPIs, facets, error groups, latency, the
+export, the drawer's selection) reads the scoped event list, so a chart cannot disagree with its table.
+
+### The caption, in one place
+
+`panels/shared/ScopeCoverage.tsx`, used by both panels: *"Showing 2 of 9 in AI Clips. 7 of 9 predate
+project attribution and count as Internal — All projects includes them."* It renders nothing when the
+window is empty (a caption over nothing is noise) and the note appears only when there is something
+unattributed to explain. Pre-Phase-2 rows are the reason it exists: they are not missing, they are
+`Internal`, and a scoped zero without that sentence reads as data loss.
+
+### The dock's page context
+
+`pageContextFor(view, counts, { scopeLabel })` carries the scope, and `pageContextPrompt` appends: *"The
+Studio is scoped to the project "X": that page's lists and charts show only that project's rows, while the
+counts quoted above are Studio-wide."* Both facts are stated together because the shell's badge counts
+**are** studio-wide — a model told only the counts would answer "7 cards" for a board showing two.
+
+Coverage added: `ScopeCoverage.test.tsx` (3), `pageContext.test.ts` (+3), `ActivityPanel.test.tsx` (+2: the
+cut and its caption, and All projects having none), `routes/api/dashboard.test.ts` (+2: a scoped total with
+its coverage block, and no block under All projects).
+
+## Phase 6 — The canvas as a control surface `[x]`
+
+Server-first, so nothing draws a figure it cannot compute.
+
+### What the server answers
+
+| Route | What it measures |
+| --- | --- |
+| `GET /api/projects/:id/status` | one row per node: `ok` · `attention` · **`declared`**, plus `measured` and one sentence of detail. `git` is included once when a checkout is readable |
+| `GET /api/projects/:id/git` | branch, dirty, changed files, ahead/behind — **read-only by construction** (no `pull`, no `fetch`, no checkout), `null` when there is no checkout |
+| `POST /api/projects/:id/stack/run` | starts the services the chosen environment's nodes declare, and reports `started` + `skipped` |
+
+`services/projects/projectStatus.ts` holds every rule:
+
+- a node reports a live figure only when something local measures it — the repository's git state, an
+  `agent.ref`'s recorded runs, a `workflow.ref`'s workflow, the vector index's collection count, a `secrets`
+  node's **key names only**;
+- everything else is `declared`, which is a fact about the plan rather than a fault: a project graph is
+  largely a plan, and until something measures a node it is a plan;
+- `measured: false` separates "no live source at all" from "the source is quiet", so a panel can never paint
+  a calm green over an unmeasured box;
+- **the stack plan guesses nothing.** A node joins a run only when it names a service in
+  `config.service` that `serviceById` recognises — not from a port, a label or a health-check URL. A stack
+  with nothing startable is a **400 with the reason**, never an empty success.
+
+### What the canvas shows
+
+- **`ProjectRunBar`** — the checkout (branch, `n changed` / clean, ahead/behind, or *"No checkout to read"*),
+  **"N of M nodes measured · K declared"**, and *Run stack* for the environment the toolbar filter is on.
+  With the filter on **All**, the button is disabled and says to pick one: All is a view, not an environment.
+  A run prints what started and how many nodes were skipped; a refusal prints the server's own reason.
+- **The card chip** — `declared` is a **hollow dashed ring**, `ok` and `attention` are filled, and the label
+  carries the measured sentence. A filled dot for an unmeasured node would be the one lie a canvas of green
+  dots tells.
+- **The inspector's *Live status* field** — state, detail, and whether anything measured the node.
+- **The inspector's *Process* row** (`NodeLivePanel`) — the service's state, pid and restart count, then
+  **Start / Restart / Stop** and a **log tail**. Every control is gated on a fact: a node with no
+  `config.service` gets the sentence and *no buttons*; with `LOFIAISTUDIO_SUPERVISOR` off the buttons are
+  hidden and the flag is named (the endpoints exist — the flag is what makes them answer 503); Start appears
+  only when stopped, Restart/Stop only when running. `projectServiceActions.ts` holds those rules as pure
+  functions, shared with the stack plan's `config.service` decision so the two can never disagree.
+- **The log tail is a cursor poll**, not a stream: nothing pushes service output to the browser, so the panel
+  asks for what is new every two seconds while it is open, appends to its own bounded buffer, and stops on
+  close. `since` and the poll tick are both in the query key, so each request is its own small cache entry
+  rather than a re-read of one the cache still considers fresh.
+
+`lib/queries/projects.ts` is a **separate query from the project document** (`['project-status', id]`), so a
+save cannot invalidate a measurement and a measurement cannot look like an edit.
 
 Deliberately not implemented, and stated on the page rather than drawn: injecting `.env` values into a
 launched process, container/deployment execution, the agent "Autonomous Pipeline" toggle (nothing would
 consume it), sub-process listings, live per-service CPU, an embedded terminal, and `git pull`.
 
-## Phase 7 — Docs, coverage, gates `[ ]`
+Coverage: `routes/api/projects.test.ts` (+6 — per-node rows with `declared`, both 404s, the refusal for an
+undeclared environment, a real start with its `skipped` list, and an environment the graph does not have),
+`parts/editor/ProjectRunBar.test.tsx` (5 — the checkout line, no-checkout, the disabled Run, the started
+report and a refusal), `ProjectEditorPage.test.tsx` (+1: the bar reports what the reading covers),
+`projectServiceActions.test.ts` (5 — the availability rules) and `NodeLivePanel.test.tsx` (5 — no service, a
+running process, a stopped one, supervision off, and the tail's empty and filled states).
+
+## Phase 7 — Docs, coverage, gates `[x]`
+
+### The context page
+
+`docs/context/projects.md` is new and is the page the sprint owed: where every piece lives, the three scope
+rules (persisted and re-validated, unattributed → `Internal`, `global` always shows), what a node may claim and
+from which source, how a stack run decides what to start, the coverage caption, the rules worth not breaking,
+and the test map.
+
+The other pages gained their own section rather than a cross-reference, because each has a rule peculiar to it:
+`code.md` (workspaces), `chat.md` (the three empty states and `P-4`), `calendar.md` (both collections),
+`socials.md` (account / target / item), `dashboard.md` (server aggregates, runtimes studio-wide), `activity.md`
+(the facet that was removed) and `assistant.md` (the scope sentence).
+
+### The ratchets
+
+| Gate | Before | After |
+| --- | --- | --- |
+| web app-wide | 78 / 69.5 / 75 / 78 | **79 / 70 / 76 / 79** (measured 79.26 / 70.08 / 76.53 / 79.41) |
+| `src/components/panels/projects/**` | — | **66 / 49 / 63 / 65** (measured 66.95 / 49.31 / 63.91 / 65.98) |
+| `src/stores/projectScopeStore.ts` | — | **100 / 100 / 100 / 100** |
+| server app-wide | 85.2 / 75.1 / 86.0 / 86.6 | **93.5 / 84.1 / 94.5 / 95.0** (the figure the tree actually measures, so the old floor was far below it) |
+| `src/routes/api/projects.ts` | 100 / 100 / 100 / 100 | **88 / 72 / 100 / 90**, with the reason written down: the two defensive `catch` arms are a store fault the route cannot manufacture |
+
+Holding those floors meant **covering** what the earlier phases had added, not lowering them: the app-wide
+server branch floor caught the new `?project=` and canvas branches, `skillTools.ts` had one uncovered `??`
+fallback (the agent-lookup path), and `calendar.ts` / `workflows.ts` / `taskSchedules.ts` each needed their
+`projectAttributionProblem` refusal exercised — which is a behaviour worth a test anyway, since a numeric
+`projectId` stored today is a row nobody can file tomorrow.
+
+### The gates, all of them
+
+| Gate | Result |
+| --- | --- |
+| web typecheck · suite | 0 errors · 259 files, 3028 tests |
+| web `test:coverage` | **79.26 / 70.08 / 76.53 / 79.41** — passes every glob and the global floor |
+| server typecheck · suite | 0 errors · 202 files, 3298 tests |
+| server `test:coverage` | **93.51 / 84.11 / 94.55 / 94.99** |
+| shared `test:coverage` | **97.55 / 88.98 / 98.59 / 98.96** |
+| `test:e2e` | 12 passed |
+| eslint · prettier | clean |
+
+### Left open on purpose
+
+`P-1` (the `system.test.ts` store lock under concurrency), `P-3` (the Agent editor's free-text `project` field
+— an editor change, not a filter) and `P-4` (an open Chat session stays open when the scope changes) are still
+in the issue table. None of them blocks a gate, and each has its reasoning recorded where the code is.
+
+### What this phase shipped
 
 `docs/context/projects.md` (new), the storage/code/dashboard/activity/chat/calendar/agents/skills/jobs
 pages, a per-glob coverage ratchet for `panels/projects/**`, the scope store and the picker, and every

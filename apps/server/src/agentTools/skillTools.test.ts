@@ -10,7 +10,7 @@ import type { Skill } from '@lofiaistudio/shared';
  * mapping, not about storage.
  */
 const mocks = vi.hoisted(() => ({
-  agents: [] as Array<{ id: string; skillIds?: string[] }>,
+  agents: [] as Array<{ id: string; skillIds?: string[]; projectId?: string }>,
   skills: [] as Skill[],
   executeHttpSkillRequest: vi.fn(),
   measureSkillRun: vi.fn(),
@@ -230,6 +230,34 @@ describe('invokeSkillForAgentChat', () => {
       expect.objectContaining({ skillId: 'skill-1', trigger: 'agent', agentId: 'a1', sessionId: 'sess-1' }),
       expect.any(Function),
     );
+  });
+
+  it('attributes the run to the caller project, without looking the agent up when it is given', async () => {
+    mocks.executeHttpSkillRequest.mockResolvedValue({ status: 200, result: {} });
+
+    // A chat request already knows the project it is running in, so the agent lookup is the *fallback* —
+    // which is what keeps a run attributable even when the calling agent has since been deleted.
+    await invokeSkillForAgentChat(skill({ executionType: 'http', endpoint: 'https://example.com' }), {}, '', {
+      agentId: 'a1',
+      projectId: 'project-aiclip',
+    });
+
+    const meta = mocks.measureSkillRun.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(meta.projectId).toBe('project-aiclip');
+  });
+
+  it('falls back to the calling agent project when the origin has none', async () => {
+    mocks.executeHttpSkillRequest.mockResolvedValue({ status: 200, result: {} });
+
+    // The chat request did not know the project, so the agent record is the source — which is why the
+    // lookup is a fallback rather than a second write path.
+    mocks.agents = [{ id: 'a1', projectId: 'project-aiclip' }];
+    await invokeSkillForAgentChat(skill({ executionType: 'http', endpoint: 'https://example.com' }), {}, '', {
+      agentId: 'a1',
+    });
+
+    const meta = mocks.measureSkillRun.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(meta.projectId).toBe('project-aiclip');
   });
 
   it('leaves an unknown caller out of the run rather than recording undefined', async () => {

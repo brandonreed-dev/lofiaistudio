@@ -92,9 +92,10 @@ decides, per turn, whether that sentence is sent:
 | A page with nothing measured | says so: `null` summary, not `0`. The prompt tells the model to ask rather than assume |
 | The eye | a `<details>` disclosure listing the page, the summary **and the reads behind it** (`task schedules collection`, `runtime status`), plus what is *not* sent |
 | The right-hand caption | derived from the selected provider: `Local only` for a local runtime, `Sent to OpenAI` for a cloud one |
+| The scope sentence | when a project is in scope, the prompt names it **and** says the quoted counts are Studio-wide — both facts together, because the shell's badges are not scoped |
 
-`pageContextFor(view, counts)` is pure and tested; `pageContextPrompt(context)` is the exact string
-prepended to the user's turn, before any attached documents. `useChatStream` takes it as a per-turn
+`pageContextFor(view, counts, { scopeLabel })` is pure and tested; `pageContextPrompt(context)` is the exact
+string prepended to the user's turn, before any attached documents. `useChatStream` takes it as a per-turn
 option (`pageContext`), which is what keeps the switch honest: nothing is threaded through hook state
 that could be restored out of step with the toggle.
 

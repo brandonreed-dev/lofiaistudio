@@ -22,6 +22,14 @@ export interface AssistantPageContext {
   suggestions: string[];
   /** The reads `summary` was derived from, named for the disclosure. */
   sources: string[];
+  /**
+   * The project the Studio is scoped to, or `null` under All projects.
+   *
+   * It travels with the context because the two facts have to be stated **together**: the shell's
+   * counts are studio-wide, while the panels on the page filter by the scope. A model told only the
+   * counts would answer "7 cards" for a board showing two.
+   */
+  scopeLabel: string | null;
 }
 
 function count(n: number, singular: string, plural = `${singular}s`): string {
@@ -73,16 +81,21 @@ const SUGGESTIONS: Partial<Record<View, string[]>> = {
  * unmeasured rather than as zero, which is the difference between "nothing is scheduled" and "nothing
  * has been read yet".
  */
-export function pageContextFor(view: View | null | undefined, counts: NavBadgeCounts | null): AssistantPageContext {
+export function pageContextFor(
+  view: View | null | undefined,
+  counts: NavBadgeCounts | null,
+  scope: { scopeLabel: string | null } = { scopeLabel: null },
+): AssistantPageContext {
   const label = labelFor(view);
   const suggestions = (view && SUGGESTIONS[view]) ?? ['What can you do here?', 'Where do I start?'];
-  if (!view || !counts) return { label, summary: null, suggestions, sources: [] };
+  if (!view || !counts) return { label, summary: null, suggestions, sources: [], scopeLabel: scope.scopeLabel };
 
   const measured = (summary: string, ...sources: string[]): AssistantPageContext => ({
     label,
     summary,
     suggestions,
     sources,
+    scopeLabel: scope.scopeLabel,
   });
 
   switch (view) {
@@ -118,11 +131,11 @@ export function pageContextFor(view: View | null | undefined, counts: NavBadgeCo
       // The Chat panel's own count is the channel drafts, which is what its badge shows.
       return counts.pendingApprovals > 0
         ? measured(count(counts.pendingApprovals, 'draft') + ' awaiting approval', 'channel approvals')
-        : { label, summary: null, suggestions, sources: [] };
+        : { label, summary: null, suggestions, sources: [], scopeLabel: scope.scopeLabel };
     default:
       // Storage, Integrations, Users, Settings, License, Code and the generators: nothing on them is
       // measured by the shell, so the dock names the page and says nothing more.
-      return { label, summary: null, suggestions, sources: [] };
+      return { label, summary: null, suggestions, sources: [], scopeLabel: scope.scopeLabel };
   }
 }
 
@@ -132,10 +145,17 @@ export function pageContextFor(view: View | null | undefined, counts: NavBadgeCo
  * It states the page and the measured summary, and says so when there is no summary — so the model is
  * told what it does *not* know rather than left to guess. The caller sends nothing at all when the
  * toggle is off, which is what keeps the switch from being decorative.
+ *
+ * When a project is in scope it says **which one and what that does not cover**: the shell's counts stay
+ * studio-wide, and a model that assumed otherwise would quote a whole-studio total for a panel that is
+ * showing one project.
  */
 export function pageContextPrompt(context: AssistantPageContext): string {
   const summary = context.summary
     ? `What that page currently shows: ${context.summary}.`
     : 'No figures from that page are available to you; ask rather than assume.';
-  return `[Page context] The user is on the "${context.label}" page of LoFi AI Studio. ${summary}\n\n`;
+  const scope = context.scopeLabel
+    ? ` The Studio is scoped to the project "${context.scopeLabel}": that page's lists and charts show only that project's rows, while the counts quoted above are Studio-wide.`
+    : '';
+  return `[Page context] The user is on the "${context.label}" page of LoFi AI Studio. ${summary}${scope}\n\n`;
 }

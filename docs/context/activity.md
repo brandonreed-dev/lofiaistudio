@@ -131,6 +131,17 @@ makes the facet counts, the chart and the log agree — three separate server
 queries filtered three ways was the old panel's failure mode. A filter click
 therefore costs no request, and the export is exactly what is on screen.
 
+## The project scope replaces the old Project facet
+
+The panel used to grow a **Project** facet once events started carrying attribution — a second, conditional
+project filter beside the Studio-wide one. It is gone (from the rail, from `ActivityFilters`, from the
+facet counts): the header's `ProjectScopeSelect` is the only project control, and the scoped event list is
+what every derived figure reads.
+
+Because the scope can hide rows that *exist*, the panel states the fraction: `ScopeCoverage` renders
+*"Showing 8 of 20 in AI Clips. 12 of 20 predate project attribution and count as Internal — All projects
+includes them."* — measured on the window before the cut, and only when a project is selected.
+
 When the response is the 1,000-row cap, the log header says **“Showing the most
 recent 1,000 of this window”**, so a truncated window cannot look complete.
 

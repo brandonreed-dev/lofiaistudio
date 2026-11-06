@@ -1,17 +1,22 @@
 import type { ActivityFacetKey, ActivityFacets, ActivityFilters } from '../types';
 
 /** A checkbox group with a real count, including “Unknown” where it applies. */
+/**
+ * The facet rail: one checkbox group per facet, each with a real count.
+ *
+ * **No Project group.** The project is the Studio-wide scope and lives in the panel's picker; a facet
+ * that only appeared once events carried attribution would be a second, conditional project filter
+ * beside the real one (`docs/refactor/15-projects-sprint.md`, Phase 5).
+ */
 export function ActivityFacets({
   facets,
   filters,
-  projectNames,
   onToggle,
   onClear,
   hasFilters,
 }: {
   facets: ActivityFacets;
   filters: ActivityFilters;
-  projectNames: Record<string, string>;
   onToggle: (facet: ActivityFacetKey, value: string) => void;
   onClear: () => void;
   hasFilters: boolean;
@@ -21,16 +26,11 @@ export function ActivityFacets({
     { key: 'statuses', title: 'Status', options: facets.statuses },
     { key: 'models', title: 'Model', options: facets.models },
     { key: 'entities', title: 'Entity', options: facets.entities },
-    {
-      key: 'projects',
-      title: 'Project',
-      options: facets.projects.map((option) => ({ ...option, label: projectNames[option.value] ?? option.value })),
-    },
     { key: 'environments', title: 'Environment', options: facets.environments },
   ];
   const groups = allGroups.filter((group) => group.options.length > 0);
 
-  const untagged = facets.projects.length === 0 && facets.environments.length === 0;
+  const untagged = facets.environments.length === 0;
 
   return (
     <aside

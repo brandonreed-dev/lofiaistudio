@@ -16,12 +16,18 @@ export type ActivityOutcome = ActivityStatus | 'unknown';
 
 export type ActivityPreset = 'all' | 'errors' | 'slow' | 'workflows' | 'agents' | 'media';
 
+/**
+ * The facet filters.
+ *
+ * There is **no `projects` facet**, deliberately: the project is the Studio-wide scope, chosen once in
+ * the panel's picker, and a second per-panel project filter beside it would be two answers to one
+ * question (`docs/refactor/15-projects-sprint.md`, Phase 5).
+ */
 export interface ActivityFilters {
   types: string[];
   statuses: string[];
   models: string[];
   entities: string[];
-  projects: string[];
   environments: string[];
 }
 
@@ -112,7 +118,6 @@ export interface ActivityFacets {
   statuses: ActivityFacetOption[];
   models: ActivityFacetOption[];
   entities: ActivityFacetOption[];
-  projects: ActivityFacetOption[];
   environments: ActivityFacetOption[];
 }
 

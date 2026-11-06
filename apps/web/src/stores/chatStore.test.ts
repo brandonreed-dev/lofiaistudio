@@ -6,6 +6,7 @@ import type { ChatMessage, ChatSession } from '@lofiaistudio/shared';
 import { installMemoryStorage } from './shared/testStorage';
 import { STORAGE_KEYS } from './shared';
 import { useModelStore } from './modelStore';
+import { useProjectScopeStore } from './projectScopeStore';
 
 /**
  * The default jsdom `localStorage` is a stub with no methods, so every
@@ -60,6 +61,8 @@ function userMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
 describe('chatStore message persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The project scope is Studio-wide: one test's scope must never decide another test's hydration.
+    useProjectScopeStore.setState({ scopeId: '' });
     useChatStore.setState({
       sessions: { s1: [] },
       currentSessionId: 's1',
@@ -167,6 +170,23 @@ describe('chatStore message persistence', () => {
     expect(useChatStore.getState().serverLoaded).toBe(true);
     expect(useChatStore.getState().sessions.a).toHaveLength(1);
     expect(useChatStore.getState().sessions.bad).toBeUndefined();
+  });
+
+  it('hydrateFromServer opens the most recent session that is in scope', async () => {
+    // The newest conversation belongs to another project. Auto-selecting it would open a thread the rail does
+    // not list, so the panel would contradict itself on the first paint after a reload.
+    useProjectScopeStore.setState({ scopeId: 'project-aiclip' });
+    useChatStore.setState({ currentSessionId: null });
+    mocked.fetchChatSessions.mockResolvedValue([
+      chatSession({ id: 'other', projectId: 'project-internal' }),
+      chatSession({ id: 'mine', projectId: 'project-aiclip' }),
+    ]);
+    mocked.fetchSessionMessages.mockResolvedValue([]);
+
+    await useChatStore.getState().hydrateFromServer();
+
+    expect(useChatStore.getState().currentSessionId).toBe('mine');
+    useProjectScopeStore.setState({ scopeId: '' });
   });
 
   it('hydrateFromServer keeps serverLoaded false when the session list fails', async () => {
@@ -621,6 +641,20 @@ describe('chatStore session management', () => {
     const branchId = await useChatStore.getState().branchSession('s1');
 
     expect(useChatStore.getState().sessions[branchId as string]).toHaveLength(3);
+  });
+
+  it('branchSession inherits the parent project, and adds none when there is none', async () => {
+    // The branch belongs where its parent does — not where the Studio happens to be scoped right now.
+    useChatStore.setState({
+      sessionMeta: { s1: chatSession({ id: 's1', projectId: 'project-aiclip' }) },
+    });
+    const attributed = await useChatStore.getState().branchSession('s1');
+    expect(useChatStore.getState().sessionMeta[attributed as string].projectId).toBe('project-aiclip');
+
+    // A parent stored before scoping existed carries no project, and the branch must not invent one.
+    useChatStore.setState({ sessionMeta: { s1: chatSession({ id: 's1' }) } });
+    const unattributed = await useChatStore.getState().branchSession('s1');
+    expect(useChatStore.getState().sessionMeta[unattributed as string]).not.toHaveProperty('projectId');
   });
 
   it('branchSession is a no-op for an empty session', async () => {

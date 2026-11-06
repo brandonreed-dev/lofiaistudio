@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ActivityEvent } from '@lofiaistudio/shared';
 import { ActivityPanel } from './ActivityPanel';
 import { useActivityStore } from '@/stores/activityStore';
+import { useProjectScopeStore } from '@/stores/projectScopeStore';
 import { axeViolations, describeViolations } from '@/test/axe';
 
 const h = vi.hoisted(() => ({
@@ -98,7 +99,7 @@ const EVENTS: ActivityEvent[] = [
   },
 ];
 
-const EMPTY_FILTERS = { types: [], statuses: [], models: [], entities: [], projects: [], environments: [] };
+const EMPTY_FILTERS = { types: [], statuses: [], models: [], entities: [], environments: [] };
 
 function resetStore() {
   useActivityStore.setState({
@@ -264,5 +265,32 @@ describe('ActivityPanel', () => {
     await screen.findByText('Text generation completed');
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('the project scope', () => {
+  afterEach(() => useProjectScopeStore.setState({ scopeId: '' }));
+
+  it('cuts the window to the scoped project and says what it left out', () => {
+    useProjectScopeStore.setState({ scopeId: 'p1' });
+    renderPanel();
+
+    // Only `e1` is attributed to `p1`; the other three are Internal, so they leave the window.
+    expect(screen.getByText('Text generation completed')).not.toBeNull();
+    expect(screen.queryByText('Workflow failed')).toBeNull();
+
+    // The caption is the denominator: 1 of 4, and 3 predate attribution rather than having vanished.
+    const caption = screen.getByTestId('scope-coverage').textContent ?? '';
+    expect(caption).toContain('LoFi AI Studio');
+    expect(caption).toContain('3 of 4 predate project attribution');
+  });
+
+  it('shows every event under All projects', () => {
+    renderPanel();
+
+    expect(screen.getByText('Text generation completed')).not.toBeNull();
+    expect(screen.getByText('Workflow failed')).not.toBeNull();
+    // Nothing is scoped, so there is no fraction to explain.
+    expect(screen.queryByTestId('scope-coverage')).toBeNull();
   });
 });

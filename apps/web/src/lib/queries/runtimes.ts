@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   RuntimeDiscoveryRow,
   RuntimeEvent,
+  RuntimeLogPage,
   RuntimeProbeResult,
   RuntimeServiceId,
   RuntimeStatus,
@@ -24,6 +25,8 @@ export const runtimeKeys = {
   supervisor: ['runtimes', 'supervisor'] as const,
   /** Recorded lifecycle transitions, optionally for one service. */
   events: (service?: string) => ['runtimes', 'events', service ?? 'all'] as const,
+  /** Captured output for one service, from a cursor. */
+  logs: (service: string, since: number, tick: number) => ['runtimes', 'logs', service, since, tick] as const,
 };
 
 /** The runtime status list. */
@@ -68,6 +71,30 @@ export function useRuntimeEvents(service?: string) {
     queryKey: runtimeKeys.events(service),
     queryFn: () =>
       api<RuntimeEvent[]>(`/api/runtimes/events${service ? `?service=${encodeURIComponent(service)}` : ''}`),
+  });
+}
+
+/**
+ * One page of a service's captured output, from a cursor.
+ *
+ * The cursor is part of the key, so each page is its own cache entry and a poller can append rather than
+ * refetch the whole buffer. `enabled` is the caller's decision — a closed log panel asks for nothing.
+ */
+export function useRuntimeLogs(
+  service: RuntimeServiceId | null,
+  since: number,
+  options: { enabled?: boolean; tick?: number } = {},
+) {
+  return useQuery({
+    // `tick` is in the key so a poller's next request is its own cache entry rather than a re-read of
+    // one the cache still considers fresh.
+    queryKey: runtimeKeys.logs(service ?? '', since, options.tick ?? 0),
+    queryFn: () =>
+      api<RuntimeLogPage>(`/api/runtimes/${encodeURIComponent(service ?? '')}/logs?since=${String(since)}`),
+    enabled: Boolean(service) && options.enabled !== false,
+    // A log page is a snapshot of a buffer the server keeps; refetching it on focus would only re-read the
+    // same lines. The panel's own poll is what advances the cursor.
+    refetchOnWindowFocus: false,
   });
 }
 

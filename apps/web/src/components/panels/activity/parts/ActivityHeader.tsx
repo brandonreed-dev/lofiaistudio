@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/ui/feedback';
 import { Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { ACTIVITY_RANGES } from '../activityCatalog';
+import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import type { ActivityFacetOption, ActivityRange } from '../types';
 
 /**
@@ -24,10 +25,7 @@ export function ActivityHeader({
   onLive,
   onRefresh,
   onExport,
-  projectOptions,
   environmentOptions,
-  projectNames,
-  selectedProjects,
   selectedEnvironments,
   onFacet,
   exporting,
@@ -41,12 +39,9 @@ export function ActivityHeader({
   onLive: (live: boolean) => void;
   onRefresh: () => void;
   onExport: (format: 'csv' | 'json') => void;
-  projectOptions: ActivityFacetOption[];
   environmentOptions: ActivityFacetOption[];
-  projectNames: Record<string, string>;
-  selectedProjects: string[];
   selectedEnvironments: string[];
-  onFacet: (facet: 'projects' | 'environments', values: string[]) => void;
+  onFacet: (facet: 'environments', values: string[]) => void;
   exporting: boolean;
 }) {
   return (
@@ -125,21 +120,9 @@ export function ActivityHeader({
           <span className="font-normal text-[var(--text-3)]">polls every 10 s</span>
         </div>
 
-        {projectOptions.length > 0 && (
-          <Select
-            value={selectedProjects[0] ?? ''}
-            onChange={(event) => onFacet('projects', event.target.value ? [event.target.value] : [])}
-            aria-label="Project"
-            className="w-[170px]"
-          >
-            <option value="">All projects</option>
-            {projectOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {projectNames[option.value] ?? option.value}
-              </option>
-            ))}
-          </Select>
-        )}
+        {/* The project is the Studio-wide **scope**, in this picker — never a per-panel facet. A
+            second control here would be two answers to one question. */}
+        <ProjectScopeSelect id="activity-scope" />
 
         {environmentOptions.length > 0 && (
           <Select

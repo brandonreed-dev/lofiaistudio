@@ -16,6 +16,7 @@ import { useModelStore, type View } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { pathForView } from '@/routes/routePaths';
 import { useShellCounts } from '../layout/hooks/useShellCounts';
+import { useProjectScope } from '../panels/shared/useProjectScope';
 import { ASSISTANT_SESSION_NAME, ASSISTANT_SESSION_TAG, ASSISTANT_TABS } from './assistantCatalog';
 import { assistantExportText, dockFrameClass, dockWidthStyle } from './assistantHelpers';
 import { pageContextFor, pageContextPrompt } from './pageContext';
@@ -80,7 +81,13 @@ export function AssistantDock({ view }: { view: View | null }) {
   const showSkills = useAssistantStore((s) => s.showSkills);
   const setShowSkills = useAssistantStore((s) => s.setShowSkills);
   const counts = useShellCounts();
-  const context = useMemo(() => pageContextFor(view, counts), [view, counts]);
+  // The Studio-wide scope travels with the context: the shell's counts are studio-wide, so the model has
+  // to be told which project the panels below them are filtered to.
+  const { effectiveScopeId, label: scopeName } = useProjectScope();
+  const context = useMemo(
+    () => pageContextFor(view, counts, { scopeLabel: effectiveScopeId ? scopeName : null }),
+    [view, counts, effectiveScopeId, scopeName],
+  );
   // Where the request goes, derived rather than claimed: a cloud provider is named on the strip.
   const { data: providers = [] } = useProviders('text');
   const providerId = useModelStore((s) => s.selectedProvider.text);

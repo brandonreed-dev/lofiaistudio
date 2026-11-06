@@ -90,16 +90,25 @@ export default defineConfig({
         // own measurements (statements 83.9 / branches 80.4 / functions 81.4 / lines 82.5), which read
         // lower than the folder row in the table because the row groups subfolders differently.
         'src/components/assistant/**': { statements: 82, branches: 80, functions: 81, lines: 82 },
+        // The Projects canvas and its parts, held at the measured baseline: the sprint shipped the status
+        // read, the run bar, the inspector's live fields and the node process panel in one phase, so a
+        // later change cannot quietly drop any of them out of the net. These are the **glob's** own
+        // measurements (66.95 / 49.31 / 63.91 / 65.98), which read lower than the folder row in the table
+        // because the row groups the subfolders differently — the drag is `projectNodeCard.tsx`, which
+        // only renders inside ReactFlow and is therefore exercised through the canvas, not directly.
+        'src/components/panels/projects/**': { statements: 66, branches: 49, functions: 63, lines: 65 },
+        // The one scope store: fully covered, so this is "keep it there".
+        'src/stores/projectScopeStore.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // Everything else: the measured app-wide figure. It was pinned at 35/31/32/36 when
         // the suite covered far less, then at 72/64/70/72 (the figure a partial net read). Phase 6
-        // closed every file that was at 0 %, and the Socials work took it to
-        // 78.73 / 69.47 / 75.98 / 78.89 — a ratchet, not a target: the gate fails on a regression and
-        // passes on the current state. The assistant sprint measured 78.82 / 69.61 / 76.10 / 78.98,
-        // so the branch floor moved 69.3 → 69.5 with a margin rather than being pushed to the number.
-        statements: 78,
-        branches: 69.5,
-        functions: 75,
-        lines: 78,
+        // closed every file that was at 0 %, the Socials work took it to 78.73 / 69.47 / 75.98 / 78.89,
+        // and the projects sprint's phases 3–6 (panel wiring, observability, the canvas) measured
+        // 79.27 / 70.08 / 76.54 / 79.41 — a ratchet, not a target: the gate fails on a regression and
+        // passes on the current state.
+        statements: 79,
+        branches: 70,
+        functions: 76,
+        lines: 79,
       },
     },
   },

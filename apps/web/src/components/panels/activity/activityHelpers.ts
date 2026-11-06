@@ -183,7 +183,6 @@ export function applyActivityFilters(
   const statuses = new Set(filters.statuses);
   const models = new Set(filters.models);
   const entities = new Set(filters.entities);
-  const projects = new Set(filters.projects);
   const environments = new Set(filters.environments);
 
   return events.filter((event) => {
@@ -192,7 +191,6 @@ export function applyActivityFilters(
     if (statuses.size > 0 && !statuses.has(eventOutcome(event))) return false;
     if (models.size > 0 && !models.has(event.modelId ?? '')) return false;
     if (entities.size > 0 && !entities.has(event.entityType ?? 'unknown')) return false;
-    if (projects.size > 0 && !projects.has(event.projectId ?? '')) return false;
     if (environments.size > 0 && !environments.has(event.environment ?? '')) return false;
 
     if (query.type && !event.type.toLowerCase().includes(query.type)) return false;
@@ -280,11 +278,6 @@ export function facetCounts(
     .map(([value, count]) => ({ value, label: value === 'unknown' ? 'Unknown' : value, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-  const projectCounts = countBy(facetEvents(events, filters, query, preset, 'projects'), (event) => event.projectId);
-  const projects = [...projectCounts.entries()]
-    .map(([value, count]) => ({ value, label: value, count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-
   const environmentCounts = countBy(
     facetEvents(events, filters, query, preset, 'environments'),
     (event) => event.environment,
@@ -293,7 +286,7 @@ export function facetCounts(
     .map(([value, count]) => ({ value, label: value, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 
-  return { types, statuses, models, entities, projects, environments };
+  return { types, statuses, models, entities, environments };
 }
 
 /** The drawer's “Open in …” destination, or null when nothing owns the entity. */

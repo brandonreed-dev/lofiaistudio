@@ -98,6 +98,19 @@ describe('GET /api/workflows/:id/comfyui', () => {
   });
 });
 
+describe('project attribution validation', () => {
+  it('refuses an attribution field that is not a string', async () => {
+    // The panels filter by these fields, so a number where an id belongs would land in a bucket nobody
+    // can select — refused at the door rather than stored and invisible.
+    const res = await apiRequest(app)
+      .post('/api/workflows')
+      .send({ id: 'attr-bad', name: 'Bad', projectId: 42 })
+      .expect(400);
+
+    expect(res.body.error).toBe('projectId must be a string');
+  });
+});
+
 describe('workflow versions', () => {
   it('numbers versions per workflow, starting at one', async () => {
     // Two workflows, saved in sequence: the second must not inherit a global counter.

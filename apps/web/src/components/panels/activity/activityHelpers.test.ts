@@ -34,7 +34,7 @@ function event(id: string, overrides: Partial<ActivityEventLike> = {}): Activity
   };
 }
 
-const EMPTY_FILTERS = { types: [], statuses: [], models: [], entities: [], projects: [], environments: [] };
+const EMPTY_FILTERS = { types: [], statuses: [], models: [], entities: [], environments: [] };
 const NO_QUERY = { free: '' };
 
 describe('activityWindow', () => {

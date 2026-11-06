@@ -9,6 +9,7 @@ import {
 } from '@xyflow/react';
 import { Crosshair, Trash2 } from 'lucide-react';
 import { projectNodeTypes } from '../../projectNodeCard';
+import type { ProjectStatusReport } from '@lofiaistudio/shared';
 import { environmentNodeId, isNodeDimmed } from '../../projectGraphHelpers';
 import { useProjectEditorHotkeys } from '../../hooks/useProjectEditorHotkeys';
 import type { ProjectEditorApi } from '../../hooks/useProjectEditor';
@@ -21,6 +22,8 @@ interface ProjectCanvasProps {
   environment: EditorEnvFilter;
   /** Called with the new selection; the page decides what it opens. */
   onSelectionChange: (selection: EditorSelection) => void;
+  /** The live reading, so a card can draw its state chip. */
+  status?: ProjectStatusReport;
   healthOpen: boolean;
   onToggleHealth: () => void;
   /** The inspector and the health popover, positioned by the page. */
@@ -41,6 +44,7 @@ const PICKER_HEIGHT = 430;
  */
 export function ProjectCanvas({
   editor,
+  status,
   environment,
   onSelectionChange,
   healthOpen,
@@ -95,6 +99,7 @@ export function ProjectCanvas({
 
   const displayNodes = useMemo(() => {
     const withOutgoing = new Set(editor.edges.map((edge) => edge.source));
+    const statusById = new Map((status?.nodes ?? []).map((row) => [row.nodeId, row]));
     return editor.nodes.map((node) => ({
       ...node,
       data: {
@@ -102,9 +107,12 @@ export function ProjectCanvas({
         hasOutgoing: withOutgoing.has(node.id),
         dimmed: isNodeDimmed(node, editor.nodes, environment),
         onAddFrom: handleAddFrom,
+        // A **render-time** concern, not document state: the card draws a state chip from it, and
+        // `flowToProjectNode` never reads it, so a status read cannot make the canvas look unsaved.
+        status: statusById.get(node.id),
       },
     }));
-  }, [editor.edges, editor.nodes, environment, handleAddFrom]);
+  }, [editor.edges, editor.nodes, environment, handleAddFrom, status]);
 
   const displayEdges = useMemo(
     () =>

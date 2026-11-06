@@ -137,6 +137,26 @@ export interface DashboardMetrics {
   agents: AgentRunMetrics;
   /** Earliest usage row ever recorded; absent when nothing has been measured. */
   usageSince?: string;
+  /**
+   * How much of the window a project scope covered — present only when the request named a project.
+   *
+   * The figures above are then a **subset**, and this is the denominator: `inScope` of `total`, with
+   * `unattributed` naming how many rows carry no project at all (they are `Internal`, and All projects
+   * shows them). A scoped figure without it would be a number nobody could check.
+   */
+  scope?: DashboardScopeCoverage;
+}
+
+/** The coverage line a scoped `/metrics` response carries. */
+export interface DashboardScopeCoverage {
+  /** The project the figures were cut to. */
+  project: string;
+  /** Rows in the window, before the scope. */
+  total: number;
+  /** Rows the scope kept. */
+  inScope: number;
+  /** Rows in the window carrying no project at all. */
+  unattributed: number;
 }
 
 /**

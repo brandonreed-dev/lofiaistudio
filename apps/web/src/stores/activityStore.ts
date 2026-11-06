@@ -64,7 +64,6 @@ const EMPTY_FILTERS: ActivityFilters = {
   statuses: [],
   models: [],
   entities: [],
-  projects: [],
   environments: [],
 };
 const DEFAULT_VIEW: PersistedView = { range: '24h', density: 'detailed', live: false };

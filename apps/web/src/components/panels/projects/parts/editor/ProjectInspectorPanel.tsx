@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Copy, Trash2, X } from 'lucide-react';
-import type { ProjectNodeType } from '@lofiaistudio/shared';
+import type { ProjectNodeStatus, ProjectNodeType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { Field } from '@/components/ui/field';
@@ -13,10 +13,11 @@ import {
   projectNodeTypeLabel,
   type ProjectNodeEnvironment,
 } from '../../projectCatalog';
-import { environmentNodeId, nodeEnvironment } from '../../projectGraphHelpers';
+import { environmentNodeId, flowToProjectNode, nodeEnvironment } from '../../projectGraphHelpers';
 import { projectNodeIcon } from '../../projectNodeCard';
 import type { ProjectEditorApi } from '../../hooks/useProjectEditor';
 import { NodeConfigEditor } from '../NodeConfigEditors';
+import { NodeLivePanel } from './NodeLivePanel';
 
 /**
  * The node inspector, as the mock's right-hand overlay rather than a permanent
@@ -30,7 +31,16 @@ import { NodeConfigEditor } from '../NodeConfigEditors';
  * Below it come the typed config fields the app understands (`NodeConfigEditor`),
  * which is the same registry the old inspector used.
  */
-export function ProjectInspectorPanel({ editor, onClose }: { editor: ProjectEditorApi; onClose: () => void }) {
+export function ProjectInspectorPanel({
+  editor,
+  onClose,
+  status,
+}: {
+  editor: ProjectEditorApi;
+  onClose: () => void;
+  /** The node's live reading, when one exists — `undefined` before the first read. */
+  status?: ProjectNodeStatus;
+}) {
   const { data: agents = [] } = useCollection('agents');
   const { data: workflows = [] } = useCollection('workflows');
 
@@ -107,6 +117,33 @@ export function ProjectInspectorPanel({ editor, onClose }: { editor: ProjectEdit
 
           <Field label="Type" hint={projectNodeTypeLabel(nodeType)}>
             <Input value={nodeType} readOnly />
+          </Field>
+
+          {/*
+            Live status: measured, or explicitly declared. `measured: false` is the distinction that keeps a
+            calm looking box from claiming something nobody checked.
+          */}
+          <Field
+            label="Live status"
+            hint={status?.measured ? 'Read from this machine.' : 'Nothing on this machine measures this node.'}
+          >
+            <div data-testid="node-live-status" className="flex flex-col gap-1 rounded-md bg-[var(--bg-3)] px-2 py-1.5">
+              <span className="text-[12.5px] font-semibold text-[var(--text-0)]">
+                {status ? (status.measured ? status.state : 'declared') : 'reading…'}
+              </span>
+              <span className="text-[11.5px] text-[var(--text-2)]">{status?.detail ?? 'No reading yet.'}</span>
+            </div>
+          </Field>
+
+          {/*
+            The process behind the node, when it names one. Controls appear only where they can act — a node
+            with no `config.service` gets the sentence, not three disabled buttons.
+          */}
+          <Field
+            label="Process"
+            hint="Start, stop, restart and the captured output — from the supervisor, not a guess."
+          >
+            <NodeLivePanel node={flowToProjectNode(node)} />
           </Field>
 
           <Field

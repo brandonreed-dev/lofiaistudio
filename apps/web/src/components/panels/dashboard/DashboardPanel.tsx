@@ -16,6 +16,8 @@ import { RecentRunsCard } from './parts/RecentRunsCard';
 import { ModelUsageDrawer } from './parts/ModelUsageDrawer';
 import { useDashboardHotkeys } from './hooks/useDashboardHotkeys';
 import { useDashboardRefresh } from './hooks/useDashboardRefresh';
+import { ScopeCoverage } from '../shared/ScopeCoverage';
+import { useProjectScope } from '../shared/useProjectScope';
 
 /**
  * The Dashboard.
@@ -31,8 +33,19 @@ export function DashboardPanel() {
   const selectedModelKey = useDashboardStore((state) => state.selectedModelKey);
   const selectModel = useDashboardStore((state) => state.selectModel);
 
-  const summaryQuery = useDashboardSummary({ live: true });
-  const metricsQuery = useDashboardMetrics(range);
+  /**
+   * The Studio-wide scope, sent to the **server**.
+   *
+   * Every figure on this page is an aggregate the server computed, so the scope has to travel with the
+   * request — filtering a total in the browser is not the same as totalling a subset. The row-based
+   * counts in `summary` are scoped too; the runtimes are not, because a process belongs to the machine
+   * rather than to a project, and the caption below says so.
+   */
+  const { effectiveScopeId, label: scopeLabel } = useProjectScope();
+  const project = effectiveScopeId || undefined;
+
+  const summaryQuery = useDashboardSummary({ live: true, ...(project ? { project } : {}) });
+  const metricsQuery = useDashboardMetrics(range, project);
   const { refresh, refreshing } = useDashboardRefresh();
 
   useDashboardHotkeys({
@@ -68,6 +81,15 @@ export function DashboardPanel() {
         <TodayCard className="xl:col-span-4" summary={summary} />
         <LiveActivityCard className="xl:col-span-4" summary={summary} />
       </div>
+
+      {project && metrics?.scope && (
+        <ScopeCoverage
+          scopeLabel={scopeLabel}
+          inScope={metrics.scope.inScope}
+          unattributed={metrics.scope.unattributed}
+          total={metrics.scope.total}
+        />
+      )}
 
       <KpiGrid
         summary={summary}

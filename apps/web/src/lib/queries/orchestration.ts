@@ -16,8 +16,11 @@ import { api } from '@/lib/api';
 export const orchestrationKeys = {
   /** `params` is folded into the key, so each filter combination caches separately. */
   activity: (search: string) => ['activity', search] as const,
-  summary: ['dashboard-summary'] as const,
-  metrics: (range: DashboardRange, tzOffsetMinutes: number) => ['dashboard-metrics', range, tzOffsetMinutes] as const,
+  // The project is part of the key: a scoped read must not be served from the studio-wide cache entry
+  // (or vice versa), which is exactly what a fixed key would do once two panels share one query.
+  summary: (project?: string) => ['dashboard-summary', project ?? ''] as const,
+  metrics: (range: DashboardRange, tzOffsetMinutes: number, project?: string) =>
+    ['dashboard-metrics', range, tzOffsetMinutes, project ?? ''] as const,
 };
 
 /** Serialise activity filters the way the endpoint expects (empty values dropped). */
@@ -57,10 +60,12 @@ export function useActivity(params: Record<string, string | undefined> = {}, opt
  * WebSocket frame, so a 30-second refresh is the honest way to keep it current.
  * Other callers keep the default (no polling).
  */
-export function useDashboardSummary(options: { live?: boolean } = {}) {
+export function useDashboardSummary(options: { live?: boolean; project?: string } = {}) {
+  const project = options.project?.trim() || undefined;
   return useQuery({
-    queryKey: orchestrationKeys.summary,
-    queryFn: () => api<DashboardSummary>('/api/dashboard/summary'),
+    queryKey: orchestrationKeys.summary(project),
+    queryFn: () =>
+      api<DashboardSummary>(`/api/dashboard/summary${project ? `?project=${encodeURIComponent(project)}` : ''}`),
     refetchInterval: options.live ? 30_000 : false,
   });
 }
@@ -71,13 +76,18 @@ export function useDashboardSummary(options: { live?: boolean } = {}) {
  * The browser's UTC offset is part of the request so the server buckets by the
  * user's local days rather than the server process's timezone.
  */
-export function useDashboardMetrics(range: DashboardRange) {
+export function useDashboardMetrics(range: DashboardRange, project?: string) {
   const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const scope = project?.trim() || undefined;
 
   return useQuery({
-    queryKey: orchestrationKeys.metrics(range, tzOffsetMinutes),
+    queryKey: orchestrationKeys.metrics(range, tzOffsetMinutes, scope),
     queryFn: () =>
-      api<DashboardMetrics>(`/api/dashboard/metrics?range=${encodeURIComponent(range)}&tzOffset=${tzOffsetMinutes}`),
+      api<DashboardMetrics>(
+        `/api/dashboard/metrics?range=${encodeURIComponent(range)}&tzOffset=${tzOffsetMinutes}${
+          scope ? `&project=${encodeURIComponent(scope)}` : ''
+        }`,
+      ),
     refetchInterval: 30_000,
   });
 }

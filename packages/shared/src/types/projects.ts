@@ -61,6 +61,54 @@ export interface RepoConfig {
   autoSync?: boolean;
 }
 
+/**
+ * Read-only facts about one checkout, as `GET /api/projects/:id/git` reports them.
+ *
+ * No `pull`, no `fetch`, no branch switching: Studio can *see* the repository it is running from, and
+ * anything that changes it is left to the tool that owns it. `ahead`/`behind` are absent on a branch with
+ * no upstream — that is a real answer, not a zero.
+ */
+export interface ProjectGitStatus {
+  /** The checkout that was read. */
+  root: string;
+  branch: string;
+  dirty: boolean;
+  /** Files `git status --porcelain` reported, i.e. changed + untracked. */
+  changedFiles: number;
+  ahead?: number;
+  behind?: number;
+  /** When the read happened, so the panel can say how fresh it is. */
+  checkedAt: string;
+}
+
+/**
+ * What one node's canvas card can honestly say.
+ *
+ * `declared` is the default and means exactly that: the node is part of the plan and **nothing on this
+ * machine measures it**. `measured: false` distinguishes a node with no live source from one whose source
+ * is quiet, so a panel does not paint a calm green over an unmeasured box.
+ */
+export type ProjectNodeStatusState = 'ok' | 'attention' | 'declared';
+
+export interface ProjectNodeStatus {
+  nodeId: string;
+  type: ProjectNodeType;
+  label: string;
+  state: ProjectNodeStatusState;
+  /** False when this node type has no live source at all on this build. */
+  measured: boolean;
+  /** One sentence, derived from the measurement — never a restatement of the label. */
+  detail: string;
+}
+
+/** The canvas's whole state: one row per node, plus the checkout's git facts when readable. */
+export interface ProjectStatusReport {
+  projectId: string;
+  nodes: ProjectNodeStatus[];
+  git?: ProjectGitStatus;
+  checkedAt: string;
+}
+
 export interface DatabaseConfig {
   dbType?: 'postgres' | 'mysql' | 'sqlite' | 'mongodb' | 'redis';
   connectionString?: string;

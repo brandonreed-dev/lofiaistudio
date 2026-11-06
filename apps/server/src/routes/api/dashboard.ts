@@ -15,6 +15,7 @@ import {
   workflowRunRepository,
 } from '../../services/repositories/index.js';
 import { aggregateAgentRuns } from '../../services/agents/aggregateAgentRuns.js';
+import { inProjectScope, scopeCoverage } from '../../services/projects/scopeFilter.js';
 
 const RANGES: readonly DashboardRange[] = ['today', '7d', '30d', '90d'];
 
@@ -34,6 +35,19 @@ function parseOffset(value: unknown): number {
 }
 
 /**
+ * An optional `?project=<id>` scope.
+ *
+ * Absent or blank is **All projects** — not an error. An id that names a project nobody has resolves to
+ * `Internal` at read time, exactly as it does in the panels, so a deleted project's scope degrades to an
+ * empty-ish figure instead of failing the page.
+ */
+function parseProject(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/**
  * Dashboard summary route.
  *
  * Mounted at `/dashboard`, so the public path is `GET /api/dashboard/summary`.
@@ -48,33 +62,49 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
   const { respond, fail } = createApiRouteHelpers(router);
   const { adapterRegistry } = deps;
 
-  router.get('/summary', async (_req, res) => {
+  router.get('/summary', async (req, res) => {
     try {
-      const [runtimes, agents, workflows, skills, taskSchedules, activity, runs, agentRuns] = await Promise.all([
-        adapterRegistry.getStatuses(),
-        Promise.resolve(agentRepository.list()),
-        Promise.resolve(workflowRepository.list()),
-        Promise.resolve(skillRepository.list()),
-        Promise.resolve(taskScheduleRepository.list()),
-        Promise.resolve(
-          activityRepository
-            .list()
-            .slice()
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        ),
-        Promise.resolve(
-          workflowRunRepository
-            .list()
-            .slice()
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-        ),
-        Promise.resolve(
-          agentRunRepository
-            .list()
-            .slice()
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-        ),
-      ]);
+      const [runtimes, allAgents, allWorkflows, allSkills, allTasks, allActivity, allRuns, allAgentRuns] =
+        await Promise.all([
+          adapterRegistry.getStatuses(),
+          Promise.resolve(agentRepository.list()),
+          Promise.resolve(workflowRepository.list()),
+          Promise.resolve(skillRepository.list()),
+          Promise.resolve(taskScheduleRepository.list()),
+          Promise.resolve(
+            activityRepository
+              .list()
+              .slice()
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+          ),
+          Promise.resolve(
+            workflowRunRepository
+              .list()
+              .slice()
+              .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+          ),
+          Promise.resolve(
+            agentRunRepository
+              .list()
+              .slice()
+              .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+          ),
+        ]);
+      /**
+       * The same scope the metrics use, applied to every **row-based** count here.
+       *
+       * The runtimes are the exception and stay studio-wide: a process is the machine's, not a project's,
+       * so filtering them would hide a model simply because it was started from another project. The
+       * Dashboard says so beside the runtime card.
+       */
+      const project = parseProject(req.query.project);
+      const agents = allAgents.filter((agent) => inProjectScope(agent, project));
+      const workflows = allWorkflows.filter((workflow) => inProjectScope(workflow, project));
+      const skills = allSkills.filter((skill) => inProjectScope(skill, project));
+      const taskSchedules = allTasks.filter((task) => inProjectScope(task, project));
+      const activity = allActivity.filter((event) => inProjectScope(event, project));
+      const runs = allRuns.filter((run) => inProjectScope(run, project));
+      const agentRuns = allAgentRuns.filter((run) => inProjectScope(run, project));
       const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
       const enabledTasks = taskSchedules.filter((task) => task.enabled);
       const nextRunAt = enabledTasks
@@ -144,6 +174,7 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
       }
       const tzOffsetMinutes = parseOffset(req.query.tzOffset);
       const window = dashboardWindow(range, new Date(), tzOffsetMinutes);
+      const project = parseProject(req.query.project);
 
       const all = usageEventRepository.list();
       const usageSince = all.reduce<string | undefined>(
@@ -152,10 +183,18 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
       );
       // The aggregator only reads the current and previous windows; filtering here
       // keeps a long-lived install from walking years of rows on every request.
-      const events = all.filter((event) => event.createdAt >= window.previousFrom && event.createdAt <= window.to);
+      const windowRows = all.filter((event) => event.createdAt >= window.previousFrom && event.createdAt <= window.to);
+      /**
+       * The scope travels with the request rather than being applied in the browser: these are server
+       * aggregates, and filtering a total is not the same as totalling a subset. `scopeCoverage` measures
+       * the rows *before* the cut, so the client can print the denominator beside the figure.
+       */
+      const coverage = scopeCoverage(windowRows, project);
+      const events = project ? windowRows.filter((event) => inProjectScope(event, project)) : windowRows;
       const agentRuns = agentRunRepository
         .list()
-        .filter((run) => run.startedAt >= window.previousFrom && run.startedAt <= window.to);
+        .filter((run) => run.startedAt >= window.previousFrom && run.startedAt <= window.to)
+        .filter((run) => inProjectScope(run, project));
       const metrics: DashboardMetrics = {
         range,
         ...aggregateUsage({
@@ -167,6 +206,7 @@ export function createDashboardRouter(deps: DashboardRouterDeps): Router {
         // Agent work is measured separately from generation requests: one run can be
         // several model rounds, and a run that never reached a model still happened.
         agents: aggregateAgentRuns({ runs: agentRuns, window, tzOffsetMinutes }),
+        ...(project ? { scope: { project, ...coverage } } : {}),
       };
       respond(res, metrics);
     } catch (error) {

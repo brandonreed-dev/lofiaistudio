@@ -74,6 +74,27 @@ async function createTask(body: Record<string, unknown>): Promise<TaskSchedule> 
   return res.body.data as TaskSchedule;
 }
 
+describe('project attribution validation', () => {
+  it('refuses an attribution field that is not a string', async () => {
+    // The panel filters by these, so a number where an id belongs would sort into a bucket nobody can see.
+    const res = await apiRequest(app)
+      .post('/api/taskSchedules')
+      .send({ id: 't-bad', name: 'Bad', projectId: 42 })
+      .expect(400);
+
+    expect(res.body.error).toBe('projectId must be a string');
+  });
+
+  it('refuses a scope that is neither global nor project', async () => {
+    const res = await apiRequest(app)
+      .post('/api/taskSchedules')
+      .send({ id: 't-bad-scope', name: 'Bad', scope: 'everyone' })
+      .expect(400);
+
+    expect(res.body.error).toContain("scope must be 'global' or 'project'");
+  });
+});
+
 describe('task cron validation', () => {
   it('stores a schedule the scheduler can read', async () => {
     expect(await createTask({ id: 't-ok', name: 'Nightly', cron: '5 4 * * *' })).toMatchObject({

@@ -9,6 +9,8 @@ import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore } from '@/stores';
 import { useActivityStore } from '@/stores/activityStore';
 import { nextTaskKey, tasksByColumn } from '@/components/panels/tasks/taskBoardHelpers';
+import { ScopeCoverage } from '../shared/ScopeCoverage';
+import { useProjectScope } from '../shared/useProjectScope';
 import { RANGE_MS } from './activityCatalog';
 import {
   activityKpis,
@@ -94,21 +96,31 @@ export function ActivityPanel() {
     () => Object.fromEntries((projectsQuery.data ?? []).map((project) => [project.id, project.name])),
     [projectsQuery.data],
   );
+  const { isVisible, effectiveScopeId, label } = useProjectScope();
+
+  /**
+   * The events the scope allows.
+   *
+   * Every derived figure below — the buckets, the KPIs, the facets, the error groups, the export —
+   * reads this list rather than the raw payload, so a scoped panel cannot show a chart that
+   * disagrees with its table.
+   */
+  const scopedActivity = useMemo(() => activity.filter((event) => isVisible(event)), [activity, isVisible]);
 
   const nowMs = dataUpdatedAt || anchor;
   const window = useMemo(() => activityWindow(range, new Date(nowMs), customWindow), [range, nowMs, customWindow]);
   const parsed = useMemo(() => parseActivityQuery(search), [search]);
   const filtered = useMemo(
-    () => applyActivityFilters(activity, filters, parsed, preset),
-    [activity, filters, parsed, preset],
+    () => applyActivityFilters(scopedActivity, filters, parsed, preset),
+    [scopedActivity, filters, parsed, preset],
   );
   const scoped = useMemo(() => eventsInWindow(filtered, window), [filtered, window]);
   const visible = useMemo(() => sortActivity(scoped, sortKey, sortDirection), [scoped, sortKey, sortDirection]);
   const previous = useMemo(() => previousWindowEvents(filtered, window), [filtered, window]);
   const buckets = useMemo(() => bucketize(scoped, window), [scoped, window]);
   const facets = useMemo(
-    () => facetCounts(eventsInWindow(activity, window), filters, parsed, preset),
-    [activity, window, filters, parsed, preset],
+    () => facetCounts(eventsInWindow(scopedActivity, window), filters, parsed, preset),
+    [scopedActivity, window, filters, parsed, preset],
   );
   const coverage = useMemo(() => coverageOf(scoped), [scoped]);
   const kpis = useMemo(() => activityKpis(buckets, scoped, previous), [buckets, scoped, previous]);
@@ -120,7 +132,7 @@ export function ActivityPanel() {
     [scoped],
   );
 
-  const selected = selectedEventId ? (activity.find((event) => event.id === selectedEventId) ?? null) : null;
+  const selected = selectedEventId ? (scopedActivity.find((event) => event.id === selectedEventId) ?? null) : null;
   const selectedIndex = selected ? visible.findIndex((event) => event.id === selected.id) : -1;
   const selectedProjectName = selected?.projectId ? projectNames[selected.projectId] : undefined;
   const hasFilters =
@@ -211,10 +223,7 @@ export function ActivityPanel() {
           void refetch();
         }}
         onExport={handleExport}
-        projectOptions={facets.projects}
         environmentOptions={facets.environments}
-        projectNames={projectNames}
-        selectedProjects={filters.projects}
         selectedEnvironments={filters.environments}
         onFacet={setFacet}
         exporting={isLoading}
@@ -239,7 +248,6 @@ export function ActivityPanel() {
             <ActivityFacets
               facets={facets}
               filters={filters}
-              projectNames={projectNames}
               onToggle={toggleFacet}
               onClear={clearFilters}
               hasFilters={hasFilters}
@@ -266,14 +274,22 @@ export function ActivityPanel() {
                 selectedId={selectedEventId}
                 onOpen={(event) => selectEvent(event.id)}
                 projectNames={projectNames}
-                truncated={activity.length >= 1000}
-                totalLoaded={activity.length}
+                truncated={scopedActivity.length >= 1000}
+                totalLoaded={scopedActivity.length}
                 hasFilters={hasFilters}
                 onClearFilters={clearFilters}
               />
             </main>
 
             <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+              {effectiveScopeId && (
+                <ScopeCoverage
+                  scopeLabel={label}
+                  inScope={scopedActivity.length}
+                  unattributed={activity.filter((event) => !event.projectId).length}
+                  total={activity.length}
+                />
+              )}
               <ActivitySideRail
                 events={scoped.length}
                 coverage={coverage}

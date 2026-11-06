@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { Box, Database, FolderGit2, Globe, Layers, Lock, Plus, Server, Users, Workflow, Zap } from 'lucide-react';
 import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
+import type { ProjectNodeStatus } from '@lofiaistudio/shared';
 import {
   PROJECT_NODE_ENVIRONMENT_META,
   environmentFromNodeType,
@@ -80,6 +81,32 @@ export function ProjectNodeComponent({ id, data, selected }: NodeProps) {
   const isEnvironment = environment !== null;
   const hasOutgoing = data.hasOutgoing !== false;
   const onAddFrom = data.onAddFrom as ((nodeId: string) => void) | undefined;
+  const status = data.status as ProjectNodeStatus | undefined;
+
+  /**
+   * The card's state chip.
+   *
+   * A dot only where a dot means something: `declared` is drawn as a **hollow** ring, because a filled dot
+   * would read as "checked and fine" for a node nothing on this machine measures — the one lie a canvas of
+   * green dots tells. The title carries the measured sentence, so the chip is checkable rather than
+   * decorative.
+   */
+  const chip = status
+    ? {
+        declared: {
+          className: 'border border-dashed border-[var(--text-3)] bg-transparent',
+          label: `Declared — ${status.detail}`,
+        },
+        ok: {
+          className: 'border border-[var(--green)] bg-[var(--green)]',
+          label: `Live — ${status.detail}`,
+        },
+        attention: {
+          className: 'border border-[var(--amber)] bg-[var(--amber)]',
+          label: `Needs attention — ${status.detail}`,
+        },
+      }[status.measured ? (status.state === 'declared' ? 'declared' : status.state) : 'declared']
+    : null;
 
   return (
     <div
@@ -106,6 +133,15 @@ export function ProjectNodeComponent({ id, data, selected }: NodeProps) {
           {projectNodeTypeLabel(nodeType)}
         </small>
       </span>
+
+      {chip && (
+        <span
+          data-testid={`project-node-status-${id}`}
+          title={chip.label}
+          aria-label={chip.label}
+          className={`absolute right-2 top-2 h-2 w-2 rounded-full ${chip.className}`}
+        />
+      )}
 
       {!isEnvironment && (
         <Handle

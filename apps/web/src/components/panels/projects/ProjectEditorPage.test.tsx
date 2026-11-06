@@ -55,6 +55,16 @@ installMsw(
   http.get('/api/agents', () => apiOk([])),
   http.get('/api/workflows', () => apiOk([])),
   http.get('/api/runtimes', () => apiOk(RUNTIMES)),
+  http.get('/api/projects/:id/status', () =>
+    apiOk({
+      projectId: 'project-1',
+      checkedAt: '2026-11-05T10:00:00.000Z',
+      nodes: [
+        { nodeId: 'n1', type: 'repo', label: 'Dev', state: 'ok', measured: true, detail: 'main, clean' },
+        { nodeId: 'n2', type: 'service', label: 'Service', state: 'declared', measured: false, detail: 'Declared.' },
+      ],
+    }),
+  ),
 );
 
 function renderPage(initialPath = '/projects/project-1') {
@@ -85,6 +95,17 @@ describe('ProjectEditorPage', () => {
     expect(await screen.findByLabelText('Project name')).toHaveProperty('value', 'AI Clips');
     expect(screen.getByText('active')).toBeTruthy();
     expect(screen.getByTestId('canvas-stub')).toBeTruthy();
+  });
+
+  it('reports what the reading covers, and says there is no checkout to read', async () => {
+    renderPage();
+
+    // `1 of 2 measured · 1 declared` is the sentence that stops a canvas of boxes reading as a canvas of
+    // green: it names how much of the graph anything actually checked.
+    const bar = await screen.findByTestId('project-run-bar');
+    await waitFor(() => expect(bar.textContent).toContain('of 2 nodes measured'));
+    expect(bar.textContent).toContain('1 declared');
+    expect(bar.textContent).toContain('No checkout to read');
   });
 
   it('shows a not-found state for an unknown id', async () => {

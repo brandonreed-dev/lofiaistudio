@@ -123,4 +123,30 @@ describe('pageContextPrompt', () => {
     expect(prompt).toContain('"Storage" page');
     expect(prompt).toContain('No figures from that page are available');
   });
+
+  describe('the project scope', () => {
+    it('names the scoped project and what the scope does not cover', () => {
+      // The counts are studio-wide while the panels are scoped, so the sentence has to say both — a model
+      // told only "7 cards" would answer for a board showing two.
+      const prompt = pageContextPrompt(pageContextFor('tasks', counts, { scopeLabel: 'LoFi AI Studio' }));
+
+      expect(prompt).toContain('scoped to the project "LoFi AI Studio"');
+      expect(prompt).toContain('only that project');
+      expect(prompt).toContain('Studio-wide');
+    });
+
+    it('says nothing about scope under All projects', () => {
+      const prompt = pageContextPrompt(pageContextFor('tasks', counts, { scopeLabel: null }));
+
+      expect(prompt).not.toContain('scoped to the project');
+    });
+
+    it('keeps the scope sentence even when the page measures nothing', () => {
+      // "Storage shows no figures" and "Storage is scoped to AI Clips" are both true and both useful.
+      const prompt = pageContextPrompt(pageContextFor('storage', counts, { scopeLabel: 'AI Clips' }));
+
+      expect(prompt).toContain('No figures from that page');
+      expect(prompt).toContain('AI Clips');
+    });
+  });
 });

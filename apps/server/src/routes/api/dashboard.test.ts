@@ -158,6 +158,14 @@ afterAll(async () => {
   await cleanupIsolatedStore(root);
 });
 
+/** Fetches the summary for a project scope, asserting the envelope. */
+async function scopedSummary(project: string): Promise<DashboardSummary> {
+  const res = await apiRequest(app)
+    .get(`/api/dashboard/summary?project=${encodeURIComponent(project)}`)
+    .expect(200);
+  return res.body.data as DashboardSummary;
+}
+
 /** Fetches the summary, asserting the envelope. */
 async function summary(): Promise<DashboardSummary> {
   const res = await apiRequest(app).get('/api/dashboard/summary').expect(200);
@@ -333,6 +341,56 @@ describe('GET /api/dashboard/metrics', () => {
     });
   });
 
+  describe('the project scope', () => {
+    it('totals the subset rather than filtering a total, and says what it cut', async () => {
+      // `u1` is attributed; `u2` is not. A scoped read is a different aggregate, not the studio-wide one
+      // with rows removed — which is why the scope travels to the server.
+      repos.usageEventRepository.replace([
+        {
+          id: 'u1',
+          createdAt: new Date(Date.now() - 1000).toISOString(),
+          modality: 'text',
+          operation: 'chat',
+          source: 'api',
+          runtime: 'ollama',
+          modelId: 'a',
+          status: 'completed',
+          durationMs: 1000,
+          tokens: { prompt: 10, completion: 20, total: 30 },
+          projectId: 'project-aiclip',
+        } as never,
+        {
+          id: 'u2',
+          createdAt: new Date(Date.now() - 2000).toISOString(),
+          modality: 'image',
+          operation: 'text-to-image',
+          source: 'api',
+          runtime: 'comfyui',
+          modelId: 'c',
+          status: 'completed',
+          durationMs: 2000,
+          units: 2,
+        } as never,
+      ]);
+
+      const data = await metrics('?range=7d&tzOffset=0&project=project-aiclip');
+
+      // One request in the subset, not two: the image row is Internal, so it is not this project's.
+      expect(data.totals.requests).toBe(1);
+      expect(data.scope).toEqual({
+        project: 'project-aiclip',
+        total: 2,
+        inScope: 1,
+        unattributed: 1,
+      });
+    });
+
+    it('omits the coverage block when no project is named', async () => {
+      // All projects is not a scope with a denominator — it is everything, so there is nothing to state.
+      expect((await metrics()).scope).toBeUndefined();
+    });
+  });
+
   it('builds model rows and a heatmap for the current window only', async () => {
     const data = await metrics();
 
@@ -431,5 +489,34 @@ describe('GET /api/dashboard/metrics', () => {
     } finally {
       repos.usageEventRepository.replace(rows);
     }
+  });
+});
+
+describe('the project scope on /summary', () => {
+  it('counts only the rows attributed to the project, and leaves the runtimes alone', async () => {
+    repos.agentRepository.replace([
+      { id: 'a1', name: 'Mine', status: 'active', projectId: 'project-aiclip' },
+      { id: 'a2', name: 'Other', status: 'active', projectId: 'project-internal' },
+    ] as never);
+
+    const scoped = await scopedSummary('project-aiclip');
+
+    // One agent in the scope, and the runtime totals still describe the machine.
+    expect(scoped.agents.total).toBe(1);
+    expect(scoped.runtimes.total).toBeGreaterThanOrEqual(0);
+    expect(scoped.workflows.total).toBe(0);
+  });
+
+  it('treats a blank project as All projects', async () => {
+    repos.agentRepository.replace([
+      { id: 'a1', name: 'Mine', status: 'active', projectId: 'project-aiclip' },
+      { id: 'a2', name: 'Other', status: 'active', projectId: 'project-internal' },
+    ] as never);
+
+    const res = await apiRequest(app).get('/api/dashboard/summary?project=%20').expect(200);
+    const data = res.body.data as DashboardSummary;
+
+    // A whitespace-only scope is not a project: it degrades to everything rather than to nothing.
+    expect(data.agents.total).toBe(2);
   });
 });

@@ -8,6 +8,7 @@ import type { Project } from '@lofiaistudio/shared';
 import { INTERNAL_PROJECT_ID, LOFIAISTUDIO_PROJECT_ID, LOFIAISTUDIO_PROJECT_NAME } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 import { apiRequest } from '../../test-utils/transportAuth.js';
+import { SupervisorError } from '../../services/runtimes/processSupervisor.js';
 
 /**
  * Tests for the project routes.
@@ -259,5 +260,164 @@ describe('built-in projects (the middleware)', () => {
       builtIn: true,
       name: LOFIAISTUDIO_PROJECT_NAME,
     });
+  });
+});
+
+describe('the canvas, the checkout and the stack', () => {
+  /** A supervisor double: records what was started and can refuse on demand. */
+  function fakeSupervisor(refuse?: string) {
+    const started: string[] = [];
+    return {
+      started,
+      supervisor: {
+        available: () => true,
+        snapshot: () => ({ enabled: true, services: [] }),
+        status: (service: string) => ({ service, state: 'stopped' }),
+        start: (service: string) => {
+          if (refuse) {
+            const error = new Error(refuse);
+            error.name = 'SupervisorError';
+            throw error;
+          }
+          started.push(service);
+          return { service, state: 'starting' };
+        },
+        stop: (service: string) => ({ service, state: 'stopped' }),
+        restart: (service: string) => ({ service, state: 'starting' }),
+        logs: () => ({ lines: [], cursor: 0 }),
+        settled: async (service: string) => ({ service, state: 'running' }),
+        startAutoStart: async () => {},
+        stopAll: async () => {},
+      } as never,
+    };
+  }
+
+  function appWith(supervisor: ReturnType<typeof fakeSupervisor>) {
+    const instance = express();
+    instance.use(express.json());
+    instance.use('/api/projects', createProjectsRouter({ supervisor: supervisor.supervisor }));
+    return instance;
+  }
+
+  it('reports one row per node, and says `declared` where nothing measures it', async () => {
+    const project = await createProject({
+      name: 'Status project',
+      nodes: [
+        { id: 'env', type: 'environment.dev', label: 'Dev', x: 0, y: 0, config: {} },
+        { id: 'db', type: 'database', label: 'Postgres', x: 10, y: 10, config: {} },
+      ],
+      edges: [{ id: 'e1', from: 'env', to: 'db' }],
+    });
+
+    const res = await apiRequest(app).get(`/api/projects/${project.id}/status`).expect(200);
+    const data = res.body.data as {
+      nodes: Array<{ nodeId: string; state: string; measured: boolean; detail: string }>;
+    };
+
+    expect(data.nodes.map((node) => node.nodeId)).toEqual(['env', 'db']);
+    // Neither node has a live source, and both say so rather than painting a calm green.
+    for (const node of data.nodes) {
+      expect(node.state).toBe('declared');
+      expect(node.measured).toBe(false);
+      expect(node.detail.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('404s a status read for a project that does not exist', async () => {
+    await apiRequest(app).get('/api/projects/nope/status').expect(404);
+  });
+
+  it('answers the checkout read, and 404s a project that does not exist', async () => {
+    const project = await createProject({ name: 'Git project', nodes: [], edges: [] });
+
+    // `null` is a real answer here: this test store has no checkout above it.
+    const res = await apiRequest(app).get(`/api/projects/${project.id}/git`).expect(200);
+    const data = res.body.data as { branch?: string } | null;
+    expect(data === null || typeof data.branch === 'string').toBe(true);
+    await apiRequest(app).get('/api/projects/nope/git').expect(404);
+  });
+
+  it('refuses a stack run whose environment declares no supervised runtime', async () => {
+    const fake = fakeSupervisor();
+    const project = await createProject({
+      name: 'Undeclared stack',
+      nodes: [
+        { id: 'env', type: 'environment.dev', label: 'Dev', x: 0, y: 0, config: {} },
+        { id: 'fe', type: 'service', label: 'Web', x: 10, y: 10, config: { port: 5173 } },
+      ],
+      edges: [{ id: 'e1', from: 'env', to: 'fe' }],
+    });
+
+    const res = await apiRequest(appWith(fake))
+      .post(`/api/projects/${project.id}/stack/run`)
+      .send({ environment: 'dev' })
+      .expect(400);
+
+    // An empty success would be the dishonest answer: nothing was startable, and the reason says why.
+    expect(res.body.error).toContain('names a runtime Studio can start');
+    expect(fake.started).toEqual([]);
+  });
+
+  it('starts the services an environment declares, and reports what was skipped', async () => {
+    const fake = fakeSupervisor();
+    const project = await createProject({
+      name: 'Declared stack',
+      nodes: [
+        { id: 'env', type: 'environment.dev', label: 'Dev', x: 0, y: 0, config: {} },
+        { id: 'img', type: 'service', label: 'ComfyUI', x: 10, y: 10, config: { service: 'comfyui' } },
+        { id: 'fe', type: 'service', label: 'Web', x: 20, y: 10, config: { port: 5173 } },
+      ],
+      edges: [
+        { id: 'e1', from: 'env', to: 'img' },
+        { id: 'e2', from: 'env', to: 'fe' },
+      ],
+    });
+
+    const res = await apiRequest(appWith(fake))
+      .post(`/api/projects/${project.id}/stack/run`)
+      .send({ environment: 'dev' })
+      .expect(200);
+    const data = res.body.data as { started: Array<{ service: string }>; skipped: Array<{ nodeId: string }> };
+
+    expect(fake.started).toEqual(['comfyui']);
+    expect(data.started.map((entry) => entry.service)).toEqual(['comfyui']);
+    // The web node is named as skipped rather than silently dropped.
+    expect(data.skipped.map((entry) => entry.nodeId)).toEqual(['fe']);
+  });
+
+  it('reports a service the supervisor refuses, without hiding the ones that started', async () => {
+    const fake = fakeSupervisor();
+    const project = await createProject({
+      name: 'Mixed stack',
+      nodes: [
+        { id: 'env', type: 'environment.dev', label: 'Dev', x: 0, y: 0, config: {} },
+        { id: 'img', type: 'service', label: 'ComfyUI', x: 10, y: 10, config: { service: 'comfyui' } },
+      ],
+      edges: [{ id: 'e1', from: 'env', to: 'img' }],
+    });
+
+    // The route asks the supervisor for the state it reports, so a refusal there is a refusal here.
+    const refusing = appWith(fake);
+    (fake.supervisor as unknown as { start: (service: string) => unknown }).start = () => {
+      throw new SupervisorError('not-enabled', 'comfyui is crash-looping');
+    };
+
+    const res = await apiRequest(refusing).post(`/api/projects/${project.id}/stack/run`).send({ environment: 'dev' });
+
+    expect(res.body).toMatchObject({ success: true });
+    const data = res.body.data as { started: Array<{ service: string; error?: string }> };
+    expect(data.started[0]).toMatchObject({ service: 'comfyui', error: 'comfyui is crash-looping' });
+  });
+
+  it('refuses a stack run for an environment the graph does not have', async () => {
+    const fake = fakeSupervisor();
+    const project = await createProject({ name: 'No prod', nodes: [], edges: [] });
+
+    const res = await apiRequest(appWith(fake))
+      .post(`/api/projects/${project.id}/stack/run`)
+      .send({ environment: 'prod' })
+      .expect(400);
+
+    expect(res.body.error).toContain('no prod environment');
   });
 });

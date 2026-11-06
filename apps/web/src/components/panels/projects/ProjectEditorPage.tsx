@@ -4,6 +4,7 @@ import { ReactFlowProvider, type Edge, type Node } from '@xyflow/react';
 import type { Project } from '@lofiaistudio/shared';
 import { useCollection, updateEntity } from '@/lib/queries/collections';
 import { useRuntimes } from '@/lib/queries/runtimes';
+import { nodeStatusFrom, useProjectStatus } from '@/lib/queries/projects';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { EmptyState } from '@/components/ui/feedback';
 import { flowToProjectNode } from './projectGraphHelpers';
@@ -11,6 +12,7 @@ import { useProjectEditor } from './hooks/useProjectEditor';
 import type { EditorEnvFilter, EditorSelection } from './types';
 import { ProjectCanvas } from './parts/editor/ProjectCanvas';
 import { ProjectEditorToolbar } from './parts/editor/ProjectEditorToolbar';
+import { ProjectRunBar } from './parts/editor/ProjectRunBar';
 import { ProjectInspectorPanel } from './parts/editor/ProjectInspectorPanel';
 import { EditorHealthPopover } from './parts/editor/EditorHealthPopover';
 
@@ -34,7 +36,13 @@ function ProjectEditorView({
 }) {
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const { data: runtimes = [] } = useRuntimes();
+  // The live reading: separate from the project document, so a save cannot invalidate a measurement
+  // and a measurement cannot look like an edit.
+  const { data: status } = useProjectStatus(project.id);
   const editor = useProjectEditor({ project, onSave });
+  // One lookup for the inspector: the selected node's row, from the same reading the run bar shows.
+  const selectedNodeId = editor.selection?.kind === 'node' ? editor.selection.id : undefined;
+  const nodeStatus = selectedNodeId ? nodeStatusFrom(status, selectedNodeId) : undefined;
   const [environment, setEnvironment] = useState<EditorEnvFilter>('all');
   const [healthOpen, setHealthOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -89,9 +97,12 @@ function ProjectEditorView({
           onBack={onBack}
         />
 
+        <ProjectRunBar project={project} status={status} environment={environment} />
+
         <div className="flex min-h-0 flex-1 p-3.5">
           <ProjectCanvas
             editor={editor}
+            {...(status ? { status } : {})}
             environment={environment}
             onSelectionChange={handleSelectionChange}
             healthOpen={healthOpen}
@@ -101,6 +112,7 @@ function ProjectEditorView({
               <div className="absolute bottom-3.5 right-3.5 top-3.5 z-10 flex">
                 <ProjectInspectorPanel
                   editor={editor}
+                  {...(nodeStatus ? { status: nodeStatus } : {})}
                   onClose={() => {
                     editor.clearSelection();
                     setInspectorOpen(false);
