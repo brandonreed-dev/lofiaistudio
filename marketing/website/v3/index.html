@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio 0.2.0 — Your AI studio, entirely on your machine</title>
+<link rel="icon" type="image/x-icon" href="logo.png">
+<style>
+:root{--bg:#0e0d14;--bg2:hsl(250, 24%, 10%);--card:#1a1826;--line:#2a2740;--tx:#f1effa;--mut:#a09cbc;--acc:#8b6bff;--acc2:#ff5fa8;--ok:#3ddc97;--glow:#8b6bff33;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="dark"]){--bg:#faf8ff;--bg2:#f1eefb;--card:#fff;--line:#e4dff5;--tx:#1c1830;--mut:#6b6788;--acc:#6d4aff;--acc2:#e0449c;--ok:#12a36b;--glow:#6d4aff22;color-scheme:light}}
+:root[data-theme="light"]{--bg:#faf8ff;--bg2:#f1eefb;--card:#fff;--line:#e4dff5;--tx:#1c1830;--mut:#6b6788;--acc:#6d4aff;--acc2:#e0449c;--ok:#12a36b;--glow:#6d4aff22;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e0d14;--bg2:#15131f;--card:#1a1826;--line:#2a2740;--tx:#f1effa;--mut:#a09cbc;--acc:#8b6bff;--acc2:#ff5fa8;--ok:#3ddc97;--glow:#8b6bff33;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+a{color:inherit;text-decoration:none}h1,h2,h3,p{margin:0}
+.w{max-width:1120px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nv{display:flex;align-items:center;gap:22px;height:64px}.lg{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em}
+.lm{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-size:15px}
+.nl{display:flex;gap:22px;margin-left:12px;color:var(--mut);font-size:14.5px}.nl a:hover{color:var(--tx)}.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:11px 20px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer;font-size:15px}
+.btn.p{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;box-shadow:0 8px 30px var(--glow)}.btn.s{padding:8px 14px;font-size:14px}
+.tt{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer;font-size:16px}
+.hero{position:relative;padding:72px 0 56px;overflow:hidden}.hero:before{content:"";position:absolute;left:50%;top:-140px;width:900px;height:600px;transform:translateX(-50%);background:radial-gradient(closest-side,var(--glow),transparent);pointer-events:none}
+.hg{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;position:relative}
+.bdg{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:5px 14px 5px 6px;font-size:13.5px;color:var(--mut)}.bdg b{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-radius:99px;padding:2px 10px;font-size:12px}
+h1{font-size:clamp(38px,5.6vw,64px);line-height:1.05;letter-spacing:-.035em;margin:18px 0 16px;font-weight:800}.gt{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--mut);max-width:560px}.cta{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 14px}.note{font-size:13.5px;color:var(--mut)}
+.art{position:relative;min-height:380px;display:grid;place-items:center}
+.cas{width:min(440px,100%);aspect-ratio:1.6;border-radius:22px;background:linear-gradient(145deg,#2b2447,#1b1630);border:1px solid #ffffff22;box-shadow:0 30px 80px #0007,0 0 0 6px #ffffff08;padding:16px;position:relative;transform:rotate(-4deg)}
+.cas .lb{height:48%;border-radius:12px;background:linear-gradient(135deg,#ffd9a8,#ff9fc4 55%,#b9a4ff);color:#2a1d4a;padding:10px 14px;display:flex;flex-direction:column;justify-content:space-between;font-weight:800}
+.cas .lb small{font-weight:600;opacity:.7;font-size:12px;letter-spacing:.08em;text-transform:uppercase}.cas .lb span{font-size:20px;letter-spacing:-.02em}
+.win{height:34%;margin-top:12px;border-radius:40px;background:#0d0a1a;border:1px solid #ffffff1a;display:flex;align-items:center;justify-content:space-around;padding:0 28px}
+.rl{width:62px;height:62px;border-radius:50%;background:#e9e4ff;display:grid;place-items:center;animation:sp 6s linear infinite}.rl:after{content:"";width:22px;height:22px;border-radius:50%;background:#0d0a1a;box-shadow:0 -14px 0 -7px #0d0a1a,0 14px 0 -7px #0d0a1a,14px 0 0 -7px #0d0a1a,-14px 0 0 -7px #0d0a1a}
+.tp{flex:1;height:3px;background:#5b4c8a;margin:0 8px}@keyframes sp{to{transform:rotate(360deg)}}
+.chipf{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:13px;box-shadow:0 14px 40px #0004;display:flex;gap:10px;align-items:center}.chipf i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:block}
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2);padding:18px 0}.rt{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;justify-content:center;color:var(--mut);font-size:14px}.rt b{color:var(--tx)}
+section{padding:84px 0}.eb{color:var(--acc);font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase}h2{font-size:clamp(28px,3.6vw,42px);letter-spacing:-.025em;line-height:1.15;margin:10px 0 12px;font-weight:800}.sub{color:var(--mut);max-width:620px;font-size:17px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;transition:.15s}.card:hover{border-color:var(--acc);transform:translateY(-2px)}
+.ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,var(--glow),transparent);border:1px solid var(--line);margin-bottom:14px}.card h3{font-size:17px;margin-bottom:6px}.card p{color:var(--mut);font-size:14.5px}
+.tabs{display:flex;gap:6px;margin-top:32px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:99px;padding:8px 18px;font-weight:600;cursor:pointer;font-size:14.5px}.tabs button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+.pn{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}.pn[hidden]{display:none}.pn .card{display:flex;gap:14px}.pn .ic{flex:none;margin:0}
+.fl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:34px;overflow-x:auto;padding-bottom:6px}.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:116px;text-align:center;font-weight:700;font-size:14px}.st small{display:block;color:var(--mut);font-weight:500;font-size:12px}.st.g{border-color:var(--acc);background:linear-gradient(135deg,var(--glow),transparent)}.ar{color:var(--mut);font-size:20px}
+.num{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}.num .card{position:relative;padding-top:34px}.num .n{position:absolute;top:-16px;left:20px;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#fff;font-weight:800}
+.loc{background:var(--bg2);border:1px solid var(--line);border-radius:26px;padding:44px;display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center}
+.ck{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}.ck li{display:flex;gap:12px;color:var(--mut)}.ck li:before{content:"✓";color:var(--ok);font-weight:800}.ck b{color:var(--tx)}
+.term{background:#0b0a12;border:1px solid var(--line);border-radius:16px;padding:18px;font:13px/1.8 ui-monospace,Menlo,Consolas,monospace;color:#cfc9ee;overflow-x:auto;white-space:pre}.term .o{color:#3ddc97}.term .m{color:#8d88aa}.term .a{color:#ff9fc4}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--mut);margin-top:10px}.faq{max-width:760px;margin-top:30px}
+.fin{text-align:center;background:radial-gradient(closest-side,var(--glow),transparent),var(--bg2);border:1px solid var(--line);border-radius:28px;padding:64px 24px}.fin .cta{justify-content:center}
+footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-size:14px}.fr{display:flex;gap:24px;flex-wrap:wrap;align-items:center}.fr a:hover{color:var(--tx)}
+@media(max-width:900px){.hg,.loc{grid-template-columns:1fr}.g3,.num{grid-template-columns:1fr 1fr}.nl{display:none}.art{min-height:320px}.loc{padding:28px}}
+@media(max-width:600px){.g3,.num,.pn{grid-template-columns:1fr}section{padding:60px 0}.hero{padding-top:44px}.chipf{display:none}}
+@media(prefers-reduced-motion:reduce){.rl{animation:none}html{scroll-behavior:auto}}
+</style></head><body>
+<header>
+    <div class="w nv"><a class="lg" href="#top">
+        <span class="lm"><img src="logo.png" alt="LoFi AI Studio Logo" width="100%" height="100%" /></span>
+        LoFi AI Studio</a>
+        <nav class="nl">
+            <a href="#new">What’s new</a>
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#local">Local-first</a>
+            <a href="#faq">FAQ</a>
+        </nav>
+        <span class="sp"></span>
+        <button class="tt" id="tt" aria-label="Toggle theme">◐</button>
+        <a class="btn p s" href="#get">Download 0.2.0</a>
+    </div>
+</header>
+
+<main id="top">
+<div class="hero"><div class="w hg"><div>
+<a class="bdg" href="#new"><b>v0.2.0</b> A whole new studio is here →</a>
+<h1>Your AI studio.<br><span class="gt">Entirely on your machine.</span></h1>
+<p class="lead">Chat, create images, audio, video and 3D, automate workflows, and run a team of agents — all on local models. No cloud required, no automatic fallback, nothing leaves your computer.</p>
+<div class="cta"><a class="btn p" href="#get">⤓ Download v0.2.0</a><a class="btn" href="#new">See what’s new</a></div>
+<p class="note">Local only · Works offline · Bring your own models</p></div>
+<div class="art" aria-hidden="true"><div class="cas"><div class="lb"><small>Side A · v0.2.0</small><span>LoFi AI Studio</span></div><div class="win"><div class="rl"></div><div class="tp"></div><div class="rl" style="animation-direction:reverse"></div></div></div>
+<div class="chipf" style="left:0;top:34px"><i></i>Ollama · 12 models online</div><div class="chipf" style="right:0;top:150px"><i></i>Workflow finished in 6 s</div><div class="chipf" style="left:20px;bottom:24px"><i></i>JAYNE is working on 1 task</div></div></div></div>
+
+<div class="strip"><div class="w rt"><span>Runs with</span><span><b>Ollama</b></span><span><b>llama.cpp</b></span><span><b>ComfyUI</b></span><span><b>Unsloth</b></span><span><b>transformers.js</b></span></span></div></div>
+
+<section id="new"><div class="w"><div class="eb">What’s new in 0.2.0</div><h2>A bigger studio, built to be run every day.</h2><p class="sub">0.2.0 rebuilds the workspace around how people really use local AI: talk to it anywhere, let agents do the work, and always see what’s happening.</p>
+<div class="g3">
+<div class="card"><div class="ic">💬</div><h3>An assistant on every page</h3><p>One click in the top bar opens a helper that knows where you are, runs workflows, drafts replies, and asks before anything risky.</p></div>
+<div class="card"><div class="ic">📡</div><h3>Channels</h3><p>Connect Slack, Discord, Telegram or Teams so you and your agents can talk where your team already is.</p></div>
+<div class="card"><div class="ic">📥</div><h3>Inbox &amp; Calendar</h3><p>Connect your email accounts for on-device summaries, smart views and a calendar that links back to the mail behind each event.</p></div>
+<div class="card"><div class="ic">🗂</div><h3>Board</h3><p>A Kanban board for you and your agents. Assign tasks, watch them move, and sync with Linear or Jira.</p></div>
+<div class="card"><div class="ic">🤖</div><h3>Agents &amp; Jobs</h3><p>Personas, skills, memory and triggers in one editor. Schedule runs, react to events, and see exactly when everything wakes up.</p></div>
+<div class="card"><div class="ic">🧩</div><h3>Skills &amp; Workflows</h3><p>Versioned, reusable skills, a marketplace to browse, and a node editor to chain models, skills and logic into automations.</p></div>
+<div class="card"><div class="ic">🖥</div><h3>Servers</h3><p>See every runtime, its health and what depends on it. Start, stop and troubleshoot from one place.</p></div>
+<div class="card"><div class="ic">📊</div><h3>Dashboard &amp; Activity</h3><p>Usage, success rate, latency and cloud cost avoided, plus a searchable log of everything your studio does.</p></div>
+<div class="card"><div class="ic">👥</div><h3>Users, roles &amp; projects</h3><p>Organizations, role permissions and per-project separation so skills, workflows and agents stay tidy.</p></div></div></div></section>
+
+<section id="features" style="background:var(--bg2)"><div class="w"><div class="eb">Features</div><h2>Everything a creative studio needs. Nothing it doesn’t.</h2>
+<div class="tabs" id="tabs"><button class="on" data-t="0">Create</button><button data-t="1">Automate</button><button data-t="2">Collaborate</button><button data-t="3">Operate</button></div>
+<div class="pn"><div class="card"><div class="ic">🖼</div><div><h3>Images</h3><p>Prompt, negative prompt, reference images, size presets and seeds — with history and reusable templates.</p></div></div><div class="card"><div class="ic">🎧</div><div><h3>Audio</h3><p>Speech to text and text to speech with built-in models, ready the moment you install.</p></div></div><div class="card"><div class="ic">🎬</div><div><h3>Video</h3><p>Text-to-video and image-to-video, with frames, FPS and sampling you control.</p></div></div><div class="card"><div class="ic">🧊</div><div><h3>3D models</h3><p>Generate meshes from text or an image and export to GLB, OBJ, STL or PLY.</p></div></div></div>
+<div class="pn" hidden><div class="card"><div class="ic">🔀</div><div><h3>Workflows</h3><p>A node editor for chaining skills, models and logic, with run history and versions.</p></div></div><div class="card"><div class="ic">⏱</div><div><h3>Jobs</h3><p>Cron, event-driven and on-demand runs, with a calendar of what’s coming next.</p></div></div><div class="card"><div class="ic">🧩</div><div><h3>Skills</h3><p>Reusable, versioned abilities you can test, share and grant to agents.</p></div></div><div class="card"><div class="ic">✅</div><div><h3>Approvals</h3><p>Anything that sends, writes or deletes can ask for a yes first.</p></div></div></div>
+<div class="pn" hidden><div class="card"><div class="ic">💬</div><div><h3>Chat &amp; group rooms</h3><p>Talk to one agent or put several in a room to debate and judge each other.</p></div></div><div class="card"><div class="ic">📡</div><div><h3>Channels</h3><p>Slack, Discord, Telegram and Teams for people and agents alike.</p></div></div><div class="card"><div class="ic">📥</div><div><h3>Inbox</h3><p>Summaries, drafts and smart views, computed on your device.</p></div></div><div class="card"><div class="ic">📅</div><div><h3>Calendar</h3><p>Plan your week with conflicts flagged and free slots found for you.</p></div></div></div>
+<div class="pn" hidden><div class="card"><div class="ic">📊</div><div><h3>Dashboard</h3><p>The numbers that matter: runs, success rate, latency and what you saved by staying local.</p></div></div><div class="card"><div class="ic">🔎</div><div><h3>Activity</h3><p>Search, filter and trace every event with latency and token detail.</p></div></div><div class="card"><div class="ic">🖥</div><div><h3>Servers</h3><p>Health, logs, models and dependencies for every runtime.</p></div></div><div class="card"><div class="ic">🔐</div><div><h3>Access control</h3><p>Roles, organizations and per-person permissions you can actually reason about.</p></div></div></div>
+</div></section>
+
+<section><div class="w"><div class="eb">Example workflow</div><h2>One idea in. A finished video out.</h2><p class="sub">Chain a local language model, text-to-speech, image and video generation, then publish — with an approval step before anything goes live.</p>
+<div class="fl"><div class="st g">💡 Idea<small>one sentence</small></div><span class="ar">→</span><div class="st">✍️ Script<small>local LLM</small></div><span class="ar">→</span><div class="st">🎙 Voice<small>text to speech</small></div><span class="ar">→</span><div class="st">🖼 Scenes<small>image / video</small></div><span class="ar">→</span><div class="st">🎞 Render<small>one clip</small></div><span class="ar">→</span><div class="st g">🔒 Approve<small>then upload</small></div></div></div></section>
+
+<section id="how" style="background:var(--bg2)"><div class="w"><div class="eb">How it works</div><h2>From install to automation in three steps.</h2>
+<div class="num"><div class="card"><div class="n">1</div><h3>Connect your runtimes</h3><p>Point LoFi at Ollama, llama.cpp, ComfyUI and friends — or use the built-ins. It finds your models and shows what’s healthy.</p></div><div class="card"><div class="n">2</div><h3>Add agents and skills</h3><p>Create an agent with a persona and a toolbox, or start from a template. Give it only the skills and tools it needs.</p></div><div class="card"><div class="n">3</div><h3>Let it run</h3><p>Trigger work from a message, a schedule or an event. Approve the risky bits from the app or your phone.</p></div></div></div></section>
+
+<section id="local"><div class="w"><div class="loc"><div><div class="eb">Local-first, on purpose</div><h2>Your studio never phones home.</h2><p class="sub">Models run on your hardware and your data stays on your disk. If you ever want a cloud model, it’s an explicit choice, not a silent fallback.</p>
+<ul class="ck"><li><span><b>No automatic cloud fallback.</b> When a runtime is down, you’re told — your prompt isn’t sent elsewhere.</span></li><li><span><b>Permissions that match the risk.</b> Cloud inference and settings are per-role switches.</span></li><li><span><b>Everything is logged.</b> See what ran, which model handled it, and what it cost: $0.00.</span></li></ul></div>
+<div class="term" aria-label="Example activity log"><span class="m">// activity — last 24 hours</span>
+<span class="o">✓</span> Text completion   <span class="m">gemma4:e4b · 0.8 s</span>
+<span class="o">✓</span> Speech synthesized  <span class="m">transformers · 4.1 s audio</span>
+<span class="o">✓</span> Workflow finished   <span class="m">Runtime Health Check · 6 s</span>
+<span class="a">!</span> ComfyUI offline     <span class="m">not sent to the cloud</span>
+<span class="m">cost: $0.00 · saved vs cloud ≈ $4.20</span></div></div></div></section>
+
+<section id="faq" style="padding-top:20px"><div class="w"><div class="eb">FAQ</div><h2>Questions, answered.</h2><div class="faq">
+<details><summary>Does it need an internet connection?</summary><p>No. Once your models are downloaded, chat, audio, workflows and agents all run offline. Features that talk to outside services, like email, Slack or Linear, only connect when you set them up.</p></details>
+<details><summary>Which models and runtimes does it work with?</summary><p>Ollama, llama.cpp, ComfyUI, Unsloth, and transformers.js runtimes are supported, and built-in runtimes cover text and speech out of the box.</p></details>
+<details><summary>Can I use cloud models too?</summary><p>Yes, as an opt-in. Cloud inference is a permission you grant per role, so you decide who can send data off the machine.</p></details>
+<details><summary>Where is my data stored?</summary><p>In a folder on your computer. Your conversations, outputs, skills and workflows never leave it unless you export or connect something.</p></details>
+<details><summary>What hardware do I need?</summary><p>It depends on the models you run. Small text and speech models work on a typical modern laptop; image, video and 3D generation want a capable GPU.</p></details>
+</div></div></section>
+
+<section id="get" style="padding-top:20px"><div class="w"><div class="fin"><div class="eb">Version 0.2.0</div><h2>Bring your studio home.</h2><p class="sub" style="margin:0 auto">Download LoFi AI Studio 0.2.0 and have your first workflow running in minutes.</p>
+<div class="cta"><a class="btn p" href="#">⤓ Download for Windows</a><a class="btn" href="#">macOS</a><a class="btn" href="#">Linux</a></div><p class="note">Release notes · Installation guide · Checksums</p></div></div></section>
+</main>
+
+<footer><div class="w fr"><a class="lg" href="#top"><span class="lm">◉</span>LoFi AI Studio</a><span>© 2026 · v0.2.0</span><span class="sp"></span><a href="#">Docs</a><a href="#">Release notes</a><a href="#">License</a><a href="#">Privacy</a></div></footer>
+<script>
+(function(){var tb=document.getElementById("tabs"),pn=document.querySelectorAll("#features .pn");tb.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;[].forEach.call(tb.children,function(x){x.classList.toggle("on",x===b)});[].forEach.call(pn,function(p,i){p.hidden=i!=+b.dataset.t})});
+var r=document.documentElement,t=document.getElementById("tt");t.addEventListener("click",function(){var cur=r.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");r.setAttribute("data-theme",cur=="dark"?"light":"dark")})})();
+</script></body></html>
