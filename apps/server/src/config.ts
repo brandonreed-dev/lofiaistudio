@@ -1,3 +1,7 @@
+// Loaded before `loadEnv()` below: `.env` is the file `.env.example` tells an operator to create, and
+// the flag readers (`LOFIAISTUDIO_CRAFT`, the storage dirs, the transport token) are all in `env` or in
+// modules that read `process.env` at call time. Under the test runner this is a no-op.
+import './loadDotEnv.js';
 import { z } from 'zod';
 
 /**

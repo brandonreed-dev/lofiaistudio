@@ -81,6 +81,10 @@ between now and then has to keep this list true — the two rows that were red f
 - [x] The activity log contains no password and no token (pinned by the auth suite; the smoke also
       asserts the registration response never echoes the password)
 - [x] `LOFIAISTUDIO_LAN` is off by default; the token is required when it is on
+- [x] `LOFIAISTUDIO_CRAFT` is off by default; no CLI is spawned and no route acts until it is set, and
+      a folder grant may not contain the Studio's data directory (`craft.test.ts`, `craftRoots.test.ts`)
+- [x] No Craft bridge token reaches the browser — `bridgeAvailable` is a boolean, and the argv a session
+      reports has the token redacted (`craft.test.ts`)
 - [x] SSRF guard blocks loopback, private, link-local and metadata addresses, including redirects
 - [x] The `/ws` upgrade applies the same Host/Origin allowlists as the HTTP surface
 - [x] The document CSP is `connect-src 'self'` (no bare `ws:`/`wss:`)

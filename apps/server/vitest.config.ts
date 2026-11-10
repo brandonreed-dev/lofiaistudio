@@ -47,6 +47,7 @@ export default defineConfig({
         'src/adapters/openaiEmbed.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/adapters/cloud/openai.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/adapters/ollama.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        'src/agentTools/craftTools.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         'src/agentTools/managementTools.ts': { statements: 100, branches: 91, functions: 100, lines: 100 },
         'src/agentTools/projectTools.ts': { statements: 99, branches: 81, functions: 100, lines: 100 },
         'src/agentTools/runner.ts': { statements: 95, branches: 85, functions: 91, lines: 96 },
@@ -70,6 +71,10 @@ export default defineConfig({
         'src/routes/api/audio.ts': { statements: 94, branches: 79, functions: 100, lines: 93 },
         'src/routes/api/authMiddleware.ts': { statements: 100, branches: 90, functions: 100, lines: 100 },
         'src/routes/api/cloudProviders.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
+        // Every arm of the ladder is pinned by a test except the `appState` spread for a stored config
+        // and the `cliPath` present/absent pair, which the suite exercises through `locate` doubles
+        // rather than through a real Windows install.
+        'src/routes/api/craft.ts': { statements: 87, branches: 77, functions: 73, lines: 100 },
         // 208-209 is a guard for `update` returning nothing after the lookup found the
         // row -- a race that cannot be staged through the API.
         //
@@ -190,6 +195,12 @@ export default defineConfig({
         // `isAbsolute(rel)` arm is the *different drive* case (Windows), which cannot be
         // produced on a single-drive CI runner — named here rather than excluded.
         'src/services/storageSources.ts': { statements: 96, branches: 94, functions: 100, lines: 100 },
+        // The Craft suite's MCP client. Its floors are the measured baseline, not a target: the
+        // remainder is the node-child kill/escalation paths a unit test cannot reach without a real
+        // process, which `craftContract.test.ts` exercises against the installed apps instead.
+        'src/services/craft/craftClient.ts': { statements: 92, branches: 82, functions: 90, lines: 94 },
+        'src/services/craft/craftRegistry.ts': { statements: 93, branches: 82, functions: 100, lines: 98 },
+        'src/services/craft/craftRoots.ts': { statements: 100, branches: 100, functions: 100, lines: 100 },
         // The three mappers behind the "one measurement, two records" guarantee, each with its
         // own suite now: the fields copied from the usage/run row, the outcome tables, the
         // trigger vocabulary, and that an absent field stays absent rather than becoming zero.

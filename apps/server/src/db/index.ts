@@ -207,7 +207,14 @@ export type CollectionName =
    * Single-use password-reset tokens (`PasswordResetToken`). Written only by
    * `services/auth/passwordReset`, hashed at rest, and pruned once used or expired.
    */
-  | 'passwordResets';
+  | 'passwordResets'
+  /**
+   * One row per Craft app (`CraftAppConfig`) — the Integrations panel's eighth source. Keyed by
+   * the app id rather than generated, because the catalogue is the identity. No migration: a new
+   * collection is a new name in this union (the `apiTokens` reasoning), and these rows are as few
+   * and as small as sessions.
+   */
+  | 'craftApps';
 
 /** Insert or replace one entity row. */
 function upsertRow(name: StoreName, id: string, entity: unknown): void {

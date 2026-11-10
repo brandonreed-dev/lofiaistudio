@@ -1,5 +1,5 @@
 import type { Skill } from '@lofiaistudio/shared';
-import { STUDIO_OPERATIONS } from '@lofiaistudio/shared';
+import { craftToolNeedsApproval, STUDIO_OPERATIONS, type CraftToolInfo } from '@lofiaistudio/shared';
 import { MGMT_MUTATION_TOOL_IDS } from './constants.js';
 
 /**
@@ -26,7 +26,7 @@ import { MGMT_MUTATION_TOOL_IDS } from './constants.js';
  */
 
 /** The tool families, named the way the approval card names them. */
-export type ToolApprovalKind = 'skill' | 'workflow' | 'studio';
+export type ToolApprovalKind = 'skill' | 'workflow' | 'studio' | 'craft';
 
 /** What the runner knows about a call when it asks. */
 export interface ToolCallSubject {
@@ -38,6 +38,8 @@ export interface ToolCallSubject {
   runsWorkflow?: boolean;
   /** True when the name is one of the management tools this agent was given. */
   isManagementTool?: boolean;
+  /** The Craft tool the name resolved to, when it resolved to one. */
+  craftTool?: CraftToolInfo | undefined;
 }
 
 export interface ToolDecision {
@@ -117,6 +119,22 @@ export function decideToolCall(subject: ToolCallSubject): ToolDecision {
   }
 
   if (subject.skill) return skillDecision(subject.skill);
+
+  if (subject.craftTool) {
+    // The declaration the Craft server already made. `craftToolNeedsApproval` reads the MCP
+    // annotations and treats an unannotated tool as a write, so silence can never run unattended.
+    return craftToolNeedsApproval(subject.craftTool)
+      ? {
+          requiresApproval: true,
+          kind: 'craft',
+          reason: `“${subject.craftTool.title ?? subject.craftTool.name}” can change a document in the Craft app.`,
+        }
+      : {
+          requiresApproval: false,
+          kind: 'craft',
+          reason: `“${subject.craftTool.title ?? subject.craftTool.name}” only reads.`,
+        };
+  }
 
   // Nothing resolved, so nothing will run: the loop answers "Unknown tool" without executing. Asking
   // about it would be a dialog with no consequence.

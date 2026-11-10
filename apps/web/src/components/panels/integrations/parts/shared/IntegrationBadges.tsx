@@ -1,4 +1,4 @@
-import { CalendarDays, Cloud, Cpu, Mail, Megaphone, Plug, Send, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Cloud, Cpu, Mail, Megaphone, Palette, Plug, Send, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { KIND_META, STATUS_META, type IntegrationIcon } from '../../integrationCatalog';
 import type { IntegrationKind, IntegrationRow, IntegrationStatus } from '../../types';
@@ -20,6 +20,8 @@ const ICONS: Record<IntegrationIcon, LucideIcon> = {
   send: Send,
   // A social account broadcasts; `Megaphone` reads as that where `Send` already means a relay.
   megaphone: Megaphone,
+  // The Craft suite is creative software, so it reads as a palette rather than a plug.
+  craft: Palette,
   plug: Plug,
 };
 

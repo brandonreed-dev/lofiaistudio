@@ -12,6 +12,7 @@ import type {
   ChannelApproval,
   ChannelMessage,
   CloudProviderConfig,
+  CraftAppConfig,
   EmailAccountConfig,
   Integration,
   InboxMessage,
@@ -159,6 +160,16 @@ export const socialPostRepository = collectionRepository<SocialPost>('socialPost
 export const socialInboundRepository = collectionRepository<SocialInboundItem>('socialInbox');
 /** Audience snapshots, one per account per capture. */
 export const socialMetricsRepository = collectionRepository<SocialMetricsSnapshot>('socialMetrics');
+
+// ── Craft suite (MCP client host) ──
+
+/**
+ * One row per Craft app, keyed by the app id (`craftApps`).
+ *
+ * The catalogue is the identity — `CRAFT_APPS` in `packages/shared/src/craftApps.ts` — so there is
+ * no `newId()` here: a second PhotoCraft row would be a second session for one app.
+ */
+export const craftAppRepository = collectionRepository<CraftAppConfig>('craftApps');
 
 // ── Accounts ──
 

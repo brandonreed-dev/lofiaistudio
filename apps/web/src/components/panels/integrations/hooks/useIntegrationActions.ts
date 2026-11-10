@@ -9,8 +9,9 @@ import { inboxKeys } from '@/lib/queries/inbox';
 import { runtimeKeys } from '@/lib/queries/runtimes';
 import { deleteChannel, discoverChannel, testChannel, updateChannel } from '@/lib/services/channelsService';
 import { socialKeys, updateSocialAccount } from '@/lib/queries/social';
-import { cloudProviderKeys } from './useIntegrationSources';
+import { cloudProviderKeys, craftKeys } from './useIntegrationSources';
 import type { CloudValidation } from '../integrationHelpers';
+import type { CraftAppState } from '@lofiaistudio/shared';
 import type { IntegrationActionResult, IntegrationRow } from '../types';
 
 /**
@@ -171,6 +172,54 @@ export function useIntegrationActions() {
     [fail, queryClient, report, timed],
   );
 
+  /**
+   * Open a Craft session: `initialize` + `tools/list`, which is what makes the row's tool count real.
+   *
+   * A refusal is the app's own sentence (a 409 from the route), so a row that cannot start says
+   * "PhotoCraft is not installed on this machine" rather than "connect failed".
+   */
+  const connect = useCallback(
+    async (row: IntegrationRow) => {
+      if (row.kind !== 'craft') return;
+      setBusyId(row.id);
+      try {
+        const { value, latencyMs } = await timed(() =>
+          api<CraftAppState>(`/api/craft/apps/${encodeURIComponent(row.sourceId)}/connect`, { method: 'POST' }),
+        );
+        void queryClient.invalidateQueries({ queryKey: craftKeys.apps });
+        report(row, {
+          ok: true,
+          latencyMs,
+          message: `${row.name}: connected — ${value.session.toolCount} tools (${latencyMs} ms)`,
+        });
+      } catch (error) {
+        fail(row, error, 'Connect');
+        // The state the refusal produced is real, so the row must re-read it.
+        void queryClient.invalidateQueries({ queryKey: craftKeys.apps });
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report, timed],
+  );
+
+  const disconnect = useCallback(
+    async (row: IntegrationRow) => {
+      if (row.kind !== 'craft') return;
+      setBusyId(row.id);
+      try {
+        await api(`/api/craft/apps/${encodeURIComponent(row.sourceId)}/disconnect`, { method: 'POST' });
+        void queryClient.invalidateQueries({ queryKey: craftKeys.apps });
+        report(row, { ok: true, message: `${row.name} disconnected` });
+      } catch (error) {
+        fail(row, error, 'Disconnect');
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fail, queryClient, report],
+  );
+
   /** The switch, where a stored flag exists: channel `enabled`, integration `status`, cloud `enabled`. */
   const toggle = useCallback(
     async (row: IntegrationRow, checked: boolean) => {
@@ -193,6 +242,14 @@ export function useIntegrationActions() {
           // `enabled` is a stored flag the sync pass reads (`dueAccounts` skips a paused account),
           // so this is a real switch rather than a hidden row.
           await updateSocialAccount(row.sourceId, { enabled: checked });
+        } else if (row.kind === 'craft') {
+          // The app's own switch, which is what `agentApps()` and the registry both read: off means
+          // no chat can call it, even with a session still open.
+          await api(`/api/craft/apps/${encodeURIComponent(row.sourceId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ enabled: checked }),
+          });
+          void queryClient.invalidateQueries({ queryKey: craftKeys.apps });
         } else {
           return;
         }
@@ -238,5 +295,5 @@ export function useIntegrationActions() {
     [fail, pushToast, queryClient],
   );
 
-  return { validate, reconnect, sync, test, toggle, remove, validations, results, busyId };
+  return { validate, reconnect, sync, test, toggle, remove, connect, disconnect, validations, results, busyId };
 }

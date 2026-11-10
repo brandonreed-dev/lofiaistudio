@@ -105,3 +105,46 @@ describe('decideToolCall — nothing resolved', () => {
     }
   });
 });
+
+describe('decideToolCall — Craft tools', () => {
+  it('lets a tool that declares itself read-only through', () => {
+    const decision = decideToolCall({
+      name: 'c_photocraft_doc_inspect',
+      craftTool: { name: 'doc_inspect', annotations: { readOnlyHint: true } },
+    });
+
+    expect(decision).toMatchObject({ requiresApproval: false, kind: 'craft' });
+    expect(decision.reason).toContain('only reads');
+  });
+
+  it('holds a tool whose annotations say it changes something', () => {
+    const decision = decideToolCall({
+      name: 'c_photocraft_command_run',
+      craftTool: { name: 'command_run', title: 'Command run', annotations: { readOnlyHint: false } },
+    });
+
+    expect(decision).toMatchObject({ requiresApproval: true, kind: 'craft' });
+    // The card names the action, and the name is the app's own, not the model's.
+    expect(decision.reason).toContain('Command run');
+  });
+
+  it('holds an unannotated tool: silence is not a promise', () => {
+    expect(decideToolCall({ name: 'c_x_y', craftTool: { name: 'y' } }).requiresApproval).toBe(true);
+    expect(decideToolCall({ name: 'c_x_z', craftTool: { name: 'z', annotations: {} } }).requiresApproval).toBe(true);
+  });
+
+  it('holds a destructive tool even if it also claims to be read-only', () => {
+    const decision = decideToolCall({
+      name: 'c_x_y',
+      craftTool: { name: 'y', annotations: { readOnlyHint: true, destructiveHint: true } },
+    });
+
+    expect(decision.requiresApproval).toBe(true);
+  });
+
+  it('is a family of its own, so the card and the activity row can say which', () => {
+    expect(decideToolCall({ name: 'c_x_y', craftTool: { name: 'y', annotations: { readOnlyHint: true } } }).kind).toBe(
+      'craft',
+    );
+  });
+});

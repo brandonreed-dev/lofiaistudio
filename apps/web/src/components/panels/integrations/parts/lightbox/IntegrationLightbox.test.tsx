@@ -100,6 +100,51 @@ const integrations: Integration[] = [
 /** Every write the editor performs, so a test can assert the exact payload. */
 const writes: { method: string; url: string; body: unknown }[] = [];
 
+/**
+ * One Craft app, ready, with one reading tool and one writing tool.
+ *
+ * Both tools are needed: the approval rule only exists for the second, and a suite that only listed
+ * a read-only tool would pass whatever the runner did with a write.
+ */
+const craftTools = [
+  {
+    name: 'doc_inspect',
+    title: 'Inspect document',
+    description: 'Print the document as JSON.',
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'command_run',
+    title: 'Command run',
+    description: 'Run an engine command.',
+    annotations: { readOnlyHint: false },
+  },
+];
+
+const craftApps = {
+  enabled: true,
+  apps: [
+    {
+      id: 'photocraft' as const,
+      installed: true,
+      cliPath: 'C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe',
+      config: {
+        id: 'photocraft' as const,
+        enabled: true,
+        mode: 'headless' as const,
+        readRoots: ['C:\\Projects\\Renders'],
+        writeRoots: [],
+        paths: [],
+        allowedTools: 'read-only' as const,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      session: { state: 'ready' as const, toolCount: 2, serverName: 'photocraft', serverVersion: '0.22.0' },
+      bridgeAvailable: true,
+    },
+  ],
+};
+
 /** Clipboard writes, asserted for the "Copy config JSON" secret rule. */
 const writeText = vi.fn(async () => undefined);
 Object.assign(navigator, { clipboard: { writeText } });
@@ -128,9 +173,23 @@ installMsw(
     writes.push({ method: 'PUT', url: `/api/integrations/${String(params.id)}`, body: await request.json() });
     return apiOk(integrations[0]);
   }),
+  http.get('/api/craft/apps', () => apiOk(craftApps)),
+  http.put('/api/craft/apps/:id', async ({ params, request }) => {
+    writes.push({ method: 'PUT', url: `/api/craft/apps/${String(params.id)}`, body: await request.json() });
+    return apiOk(craftApps.apps[0]);
+  }),
+  http.get('/api/craft/apps/:id/tools', () => apiOk({ tools: craftTools })),
+  http.post('/api/craft/apps/:id/tools/:tool', async ({ params, request }) => {
+    writes.push({
+      method: 'POST',
+      url: `/api/craft/apps/${String(params.id)}/tools/${String(params.tool)}`,
+      body: await request.json(),
+    });
+    return apiOk({ result: { text: '1200x800 RGB', isError: false, truncated: false } });
+  }),
 );
 
-function renderLightbox(rowId: string | null, tab: 'credentials' | 'sync' = 'credentials') {
+function renderLightbox(rowId: string | null, tab: 'credentials' | 'sync' | 'tools' = 'credentials') {
   const client = new QueryClient({ defaultOptions: { queries: { ...queryDefaults, retry: false } } });
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -289,6 +348,98 @@ describe('IntegrationLightbox — the payload', () => {
     const copied = String(writeText.mock.calls[0]?.[0]);
     expect(copied).not.toContain('sk-proj-12345678...9A42');
     expect(copied).toContain('https://api.openai.com/v1');
+  });
+});
+
+describe('IntegrationLightbox — the Craft tools tab', () => {
+  it('renders exactly the grant fields the app takes, and no others', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    // PhotoCraft takes read and write roots…
+    expect(await screen.findByLabelText('Folders it may read')).toBeDefined();
+    expect(screen.getByLabelText('Folders it may write')).toBeDefined();
+    // …and has no `paths` or `workdir` flag at all, so neither box exists.
+    expect(screen.queryByLabelText('Folders it may reach')).toBeNull();
+    expect(screen.queryByLabelText('Working folder')).toBeNull();
+  });
+
+  it('keeps Run disabled, with the reason, until the call is declared a change', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    fireEvent.change(await screen.findByLabelText('Tool'), { target: { value: 'command_run' } });
+
+    const run = screen.getByRole('button', { name: 'Run tool' }) as HTMLButtonElement;
+    expect(run.disabled).toBe(true);
+    expect(screen.getByText(/This tool can change the document/)).toBeDefined();
+
+    fireEvent.click(screen.getByLabelText('This call changes the document'));
+
+    expect((screen.getByRole('button', { name: 'Run tool' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not ask twice about a read: a read-only tool runs immediately', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    fireEvent.change(await screen.findByLabelText('Tool'), { target: { value: 'doc_inspect' } });
+
+    const run = screen.getByRole('button', { name: 'Run tool' }) as HTMLButtonElement;
+    expect(run.disabled).toBe(false);
+    expect(screen.queryByText(/This tool can change the document/)).toBeNull();
+  });
+
+  it('sends the declared approval with the call, and shows what came back', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    fireEvent.change(await screen.findByLabelText('Tool'), { target: { value: 'command_run' } });
+    fireEvent.click(screen.getByLabelText('This call changes the document'));
+    fireEvent.click(screen.getByRole('button', { name: 'Run tool' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({
+      method: 'POST',
+      url: '/api/craft/apps/photocraft/tools/command_run',
+      body: { args: {}, approved: true },
+    });
+    expect(await screen.findByText('1200x800 RGB')).toBeDefined();
+    expect(screen.getByText('The app answered')).toBeDefined();
+  });
+
+  it('saves the config through the app’s own route, sending only the fields it takes', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    // PhotoCraft's contract takes **one** folder per direction (`repeatable: false`), so the field
+    // is a single-line input and the route receives a one-item list.
+    fireEvent.change(await screen.findByLabelText('Folders it may read'), {
+      target: { value: 'C:/Projects/Renders' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const body = writes[0]?.body as Record<string, unknown>;
+    expect(writes[0]?.url).toBe('/api/craft/apps/photocraft');
+    expect(body['readRoots']).toEqual(['C:/Projects/Renders']);
+    // A field the app has no flag for is never sent, whatever the draft holds.
+    expect(body).not.toHaveProperty('paths');
+    expect(body).not.toHaveProperty('workdir');
+    expect(body).toMatchObject({ enabled: true, mode: 'headless', allowedTools: 'read-only' });
+  });
+
+  it('renders a one-folder field as a single line for an app that takes one folder', async () => {
+    // PhotoCraft's contract marks its roots `repeatable: false`, so the same field that is a
+    // textarea for SoundCraft is a single-line input here — and there is no "one folder per line"
+    // hint, because a second line could not reach the CLI. That difference is the whole reason the
+    // panel reads `craftPermissionFields` instead of rendering a fixed form.
+    renderLightbox('craft:photocraft', 'tools');
+    const root = await screen.findByLabelText('Folders it may read');
+    expect(root.tagName).toBe('INPUT');
+    expect(screen.queryByText('One folder per line.')).toBeNull();
+  });
+
+  it('has no accessibility violations on the tools tab', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+    await screen.findByLabelText('Folders it may read');
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
   });
 });
 

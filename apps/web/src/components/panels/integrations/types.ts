@@ -1,12 +1,13 @@
 /**
  * Panel-local types for the Integrations directory.
  *
- * The panel is a **directory over seven sources** rather than a list of one
+ * The panel is a **directory over eight sources** rather than a list of one
  * collection: cloud providers, local runtimes, email accounts, calendars, chat
- * relays, social accounts and the generic `integrations` collection. Each source has
- * its own state shape and its own writable fields, so everything the UI branches on is
- * derived into the two shapes below — `IntegrationRow` for display and
- * `IntegrationCapabilities` for what a row may honestly offer.
+ * relays, social accounts, the generic `integrations` collection, and the Craft
+ * suite (an MCP client host). Each source has its own state shape and its own
+ * writable fields, so everything the UI branches on is derived into the two shapes
+ * below — `IntegrationRow` for display and `IntegrationCapabilities` for what a row
+ * may honestly offer.
  */
 
 import type {
@@ -16,6 +17,8 @@ import type {
   ChannelWithStatus,
   CloudProvider,
   CloudProviderConfig,
+  CraftAppState,
+  CraftToolScope,
   EmailAccountConfig,
   Integration,
   Modality,
@@ -23,8 +26,9 @@ import type {
   SocialAccount,
 } from '@lofiaistudio/shared';
 
-/** The seven sources the panel reads. */
-export type IntegrationKind = 'cloud' | 'runtime' | 'account' | 'calendar' | 'channel' | 'social' | 'third-party';
+/** The eight sources the panel reads. */
+export type IntegrationKind =
+  'cloud' | 'runtime' | 'account' | 'calendar' | 'channel' | 'social' | 'third-party' | 'craft';
 
 /** How the rows are laid out. Persisted (see `integrationsStore`). */
 export type IntegrationViewMode = 'grid' | 'list';
@@ -53,8 +57,8 @@ export interface IntegrationFilters {
   sort: IntegrationSort;
 }
 
-/** The lightbox's two tabs. A kind only gets the tabs it has real fields for. */
-export type IntegrationEditorTab = 'credentials' | 'sync';
+/** The lightbox's tabs. A kind only gets the tabs it has real fields for. */
+export type IntegrationEditorTab = 'credentials' | 'sync' | 'tools';
 
 /**
  * What a row can do.
@@ -84,6 +88,8 @@ export type IntegrationActionId =
   | 'test'
   | 'discover'
   | 'reconnect'
+  | 'connect'
+  | 'disconnect'
   | 'toggle'
   | 'remove'
   | 'copy'
@@ -129,7 +135,12 @@ export type IntegrationSourceRecord =
   | { kind: 'calendar'; source: CalendarSource; sync?: CalendarSyncState }
   | { kind: 'channel'; channel: ChannelWithStatus }
   | { kind: 'social'; account: SocialAccount }
-  | { kind: 'third-party'; integration: Integration };
+  | { kind: 'third-party'; integration: Integration }
+  /**
+   * A Craft app. The record is the route's own row (`CraftAppState`), because that is where the
+   * install probe, the stored config and the live session state already agree with each other.
+   */
+  | { kind: 'craft'; app: CraftAppState };
 
 /** The panel's figures. Every one is counted, never estimated. */
 export interface IntegrationStats {
@@ -175,6 +186,25 @@ export interface AccountDraft {
 }
 
 /**
+ * The Craft half of the draft: one group, because the config is one object.
+ *
+ * The three grant lists are text, one folder per line, for the same reason the JSON textarea is
+ * text: the draft is what the user is typing, and only `craftPatch` turns it into the `string[]`
+ * the route takes.
+ */
+export interface CraftDraft {
+  enabled: boolean;
+  /** Always explicit: an app that defaults to attaching must not be attached to by omission. */
+  mode: 'headless' | 'bridge';
+  cliPath: string;
+  readRoots: string;
+  writeRoots: string;
+  paths: string;
+  workdir: string;
+  allowedTools: CraftToolScope;
+}
+
+/**
  * The lightbox's draft: every writable field, for every kind.
  *
  * Grouped by the kind that owns each field rather than split per kind, because a
@@ -200,6 +230,8 @@ export interface IntegrationDraft {
   clientSideId: string;
   configJson: string;
   status: Integration['status'];
+  // craft
+  craft: CraftDraft;
 }
 
 /** Re-exported so the panel's parts do not each import from `@lofiaistudio/shared`. */

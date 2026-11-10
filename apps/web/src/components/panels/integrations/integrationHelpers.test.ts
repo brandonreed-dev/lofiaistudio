@@ -4,6 +4,9 @@ import type {
   CalendarSyncState,
   ChannelWithStatus,
   CloudProviderConfig,
+  CraftAppConfig,
+  CraftAppState,
+  CraftAppsResponse,
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
@@ -117,6 +120,7 @@ function sources(overrides: Partial<IntegrationSourcesInput> = {}): IntegrationS
     channels: [],
     socialAccounts: [],
     integrations: [],
+    craft: undefined,
     ...overrides,
   };
 }
@@ -519,5 +523,136 @@ describe('social accounts as a seventh source', () => {
     const { records } = buildIntegrationDirectory(sources({ socialAccounts: [account] }));
 
     expect(records['social:soc-1']).toEqual({ kind: 'social', account });
+  });
+});
+
+describe('buildIntegrationDirectory — the Craft suite', () => {
+  /** One app row, as `GET /api/craft/apps` reports it. */
+  function craftApp(overrides: Partial<CraftAppState> = {}): CraftAppState {
+    return {
+      id: 'photocraft',
+      installed: true,
+      cliPath: 'C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe',
+      config: null,
+      session: { state: 'idle', toolCount: 0 },
+      bridgeAvailable: false,
+      ...overrides,
+    };
+  }
+
+  function craftResponse(apps: CraftAppState[], enabled = true): CraftAppsResponse {
+    return { enabled, apps };
+  }
+
+  /** A stored config, complete enough for the row's decisions. */
+  function config(overrides: Partial<CraftAppConfig> = {}): CraftAppConfig {
+    return {
+      id: 'photocraft',
+      enabled: true,
+      mode: 'headless',
+      readRoots: [],
+      writeRoots: [],
+      paths: [],
+      allowedTools: 'read-only',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('adds no rows at all when the read has not landed', () => {
+    const { rows } = buildIntegrationDirectory(sources({ craft: undefined }));
+
+    expect(rows.filter((row) => row.kind === 'craft')).toEqual([]);
+  });
+
+  it('draws every app the route lists, with its domain as the subtitle', () => {
+    const { rows } = buildIntegrationDirectory(sources({ craft: craftResponse([craftApp({ config: config() })]) }));
+
+    const row = rows.find((entry) => entry.id === 'craft:photocraft');
+    expect(row).toMatchObject({ kind: 'craft', name: 'PhotoCraft', detail: 'Image · ArtCraft' });
+  });
+
+  it('says the integration is off rather than hiding the 17 rows', () => {
+    const { rows } = buildIntegrationDirectory(sources({ craft: craftResponse([craftApp()], false) }));
+
+    const row = rows.find((entry) => entry.id === 'craft:photocraft');
+    expect(row?.status).toBe('disabled');
+    expect(row?.statusLabel).toBe('Integration off');
+    expect(row?.statusReason).toContain('LOFIAISTUDIO_CRAFT');
+    // Nothing to connect, switch or edit while the flag is off.
+    expect(row?.capabilities.primary).toBeUndefined();
+    expect(row?.toggle).toBeUndefined();
+  });
+
+  it('separates "not installed" from "not enabled"', () => {
+    const { rows } = buildIntegrationDirectory(
+      sources({
+        craft: craftResponse([
+          craftApp({ installed: false, cliPath: undefined }),
+          craftApp({ id: 'figcraft', config: config({ id: 'figcraft', enabled: false }) }),
+        ]),
+      }),
+    );
+
+    expect(rows.find((entry) => entry.id === 'craft:photocraft')?.statusLabel).toBe('Not installed');
+    expect(rows.find((entry) => entry.id === 'craft:photocraft')?.status).toBe('unconfigured');
+    expect(rows.find((entry) => entry.id === 'craft:figcraft')?.statusLabel).toBe('Not enabled');
+    expect(rows.find((entry) => entry.id === 'craft:figcraft')?.status).toBe('disabled');
+  });
+
+  it('quotes the app when it refused to start', () => {
+    const { rows } = buildIntegrationDirectory(
+      sources({
+        craft: craftResponse([
+          craftApp({
+            config: config(),
+            session: { state: 'error', toolCount: 0, lastError: 'PhotoCraft exited with code 2.' },
+          }),
+        ]),
+      }),
+    );
+
+    const row = rows.find((entry) => entry.id === 'craft:photocraft');
+    expect(row?.status).toBe('attention');
+    expect(row?.statusLabel).toBe('Will not start');
+    expect(row?.statusReason).toBe('PhotoCraft exited with code 2.');
+  });
+
+  it('calls an enabled app with no session usable, because the first call opens one', () => {
+    const { rows } = buildIntegrationDirectory(sources({ craft: craftResponse([craftApp({ config: config() })]) }));
+
+    const row = rows.find((entry) => entry.id === 'craft:photocraft');
+    expect(row).toMatchObject({ status: 'connected', statusLabel: 'Enabled' });
+    expect(row?.capabilities.primary).toBe('connect');
+  });
+
+  it('offers disconnect once a session is up, and the switch either way', () => {
+    const { rows } = buildIntegrationDirectory(
+      sources({
+        craft: craftResponse([
+          craftApp({ config: config(), session: { state: 'ready', toolCount: 26, serverVersion: '0.22.0' } }),
+        ]),
+      }),
+    );
+
+    const row = rows.find((entry) => entry.id === 'craft:photocraft');
+    expect(row?.statusLabel).toBe('Connected');
+    expect(row?.capabilities.primary).toBe('disconnect');
+    expect(row?.toggle).toEqual({ checked: true, label: 'Enable PhotoCraft' });
+  });
+
+  it('keeps the app on the record, so the editor reads the route’s own row', () => {
+    const app = craftApp({ config: config() });
+    const { records } = buildIntegrationDirectory(sources({ craft: craftResponse([app]) }));
+
+    expect(records['craft:photocraft']).toEqual({ kind: 'craft', app });
+  });
+
+  it('counts a Craft row in the directory’s figures', () => {
+    const { rows } = buildIntegrationDirectory(sources({ craft: craftResponse([craftApp({ config: config() })]) }));
+
+    expect(integrationStats(rows).total).toBe(rows.length);
+    expect(rows.filter((row) => row.kind === 'craft')).toHaveLength(1);
   });
 });

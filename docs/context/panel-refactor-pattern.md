@@ -1451,8 +1451,10 @@ support, or because the markup would not be accessible:
 The Integrations panel was redesigned into the directory layout from
 `docs/lofi_ai_studio_integrations_redesign.html`. It is the first redesign that is
 **not** about one collection: the mock draws twenty-eight "integrations", and the app
-already had them — spread across six sources. `docs/integrations.md` holds the domain
-detail; this is the pattern applied.
+already had them — spread across six sources, seven once social accounts shipped, and
+eight now that the Craft suite is an MCP client host.
+`docs/integrations.md` holds the domain detail and `docs/context/artcraft.md` the client
+half; this is the pattern applied.
 
 ```
 panels/integrations/

@@ -7,6 +7,8 @@ import type {
   CalendarSyncState,
   ChannelWithStatus,
   CloudProviderConfig,
+  CraftAppConfig,
+  CraftAppsResponse,
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
@@ -122,6 +124,49 @@ const socialAccounts: SocialAccount[] = [
 /** Every call the panel makes, recorded so a test can assert what it sent. */
 const calls: { method: string; url: string; body: unknown }[] = [];
 
+/** A stored Craft config, as the route reports it. */
+function craftConfig(id: CraftAppConfig['id'], overrides: Partial<CraftAppConfig> = {}): CraftAppConfig {
+  return {
+    id,
+    enabled: true,
+    mode: 'headless',
+    readRoots: [],
+    writeRoots: [],
+    paths: [],
+    allowedTools: 'read-only',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/**
+ * The Craft suite: one enabled app with no session, and one that is not installed.
+ *
+ * Two rows is enough to prove the eighth source is wired *and* that the states are distinct — a
+ * panel that rendered both as "Connected" would pass a one-row test.
+ */
+const craftApps: CraftAppsResponse = {
+  enabled: true,
+  apps: [
+    {
+      id: 'photocraft',
+      installed: true,
+      cliPath: 'C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe',
+      config: craftConfig('photocraft'),
+      session: { state: 'idle', toolCount: 0 },
+      bridgeAvailable: true,
+    },
+    {
+      id: 'figcraft',
+      installed: false,
+      config: null,
+      session: { state: 'idle', toolCount: 0 },
+      bridgeAvailable: false,
+    },
+  ],
+};
+
 function handlers() {
   return [
     http.get('/api/cloud-providers', () => apiOk(cloudProviders)),
@@ -131,6 +176,15 @@ function handlers() {
     http.get('/api/channels', () => apiOk({ channels })),
     http.get('/api/social/accounts', () => apiOk(socialAccounts)),
     http.get('/api/integrations', () => apiOk(integrations)),
+    http.get('/api/craft/apps', () => apiOk(craftApps)),
+    http.post('/api/craft/apps/:id/connect', ({ params }) => {
+      calls.push({ method: 'POST', url: `/api/craft/apps/${String(params.id)}/connect`, body: null });
+      return apiOk({ ...craftApps.apps[0], session: { state: 'ready', toolCount: 26 } });
+    }),
+    http.post('/api/craft/apps/:id/disconnect', ({ params }) => {
+      calls.push({ method: 'POST', url: `/api/craft/apps/${String(params.id)}/disconnect`, body: null });
+      return apiOk(craftApps.apps[0]);
+    }),
     http.post('/api/cloud-providers/:id/validate', ({ params }) => {
       calls.push({ method: 'POST', url: `/api/cloud-providers/${String(params.id)}/validate`, body: null });
       return apiOk({ valid: true });
@@ -385,7 +439,12 @@ describe('IntegrationsPanel — the actions', () => {
     // The four that have one: cloud, relay, social account and third-party integration. A social
     // account's `enabled` is the flag `dueAccounts` reads, so it is a real switch too.
     expect(screen.getByTestId('integration-card-social:soc-1').querySelector('[role="switch"]')).not.toBeNull();
-    expect(screen.getAllByRole('switch')).toHaveLength(4);
+    // Five since the Craft suite joined: an app's `enabled` is what `agentApps()` reads, so the
+    // switch decides whether a chat may call it — a real flag, not a hidden row. The one that is not
+    // installed (`figcraft`) has no switch, because there is nothing to enable.
+    expect(screen.getByTestId('integration-card-craft:photocraft').querySelector('[role="switch"]')).not.toBeNull();
+    expect(screen.getByTestId('integration-card-craft:figcraft').querySelector('[role="switch"]')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(5);
   });
 
   it('writes the stored enabled flag when a cloud provider is switched off', async () => {
@@ -435,6 +494,54 @@ describe('IntegrationsPanel — the actions', () => {
   it('has no accessibility violations', async () => {
     renderPanel();
     await ready();
+
+    expect(describeViolations(await axeViolations(document.body))).toBe('');
+  });
+});
+
+describe('IntegrationsPanel — the Craft suite', () => {
+  it('is its own category, with a pill that counts its rows', async () => {
+    renderPanel();
+    await ready();
+
+    const pill = screen.getByRole('button', { name: /Craft Suite \(ArtCraft\)/ });
+    expect(pill.textContent).toContain('2');
+
+    fireEvent.click(pill);
+
+    expect(screen.getByText('PhotoCraft')).toBeDefined();
+    expect(screen.getByText('FigCraft')).toBeDefined();
+    // The other seven sources are filtered out, so a cloud provider is no longer on screen.
+    expect(screen.queryByText('OpenAI')).toBeNull();
+  });
+
+  it('separates an app that is ready from one that is not installed', async () => {
+    renderPanel();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /Craft Suite \(ArtCraft\)/ }));
+
+    // Enabled with no session is usable — the first call opens one — so it is not "not connected".
+    expect(screen.getByText('Enabled')).toBeDefined();
+    expect(screen.getByText('Not installed')).toBeDefined();
+  });
+
+  it('connects an app from its card and reports the tool count', async () => {
+    renderPanel();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /Craft Suite \(ArtCraft\)/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]?.url).toBe('/api/craft/apps/photocraft/connect');
+    // The count is the app's own answer, not a guess from the catalogue.
+    await waitFor(() => expect(screen.getByText(/26 tools/)).toBeDefined());
+  });
+
+  it('has no accessibility violations with the Craft rows on screen', async () => {
+    renderPanel();
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: /Craft Suite \(ArtCraft\)/ }));
 
     expect(describeViolations(await axeViolations(document.body))).toBe('');
   });

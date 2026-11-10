@@ -71,6 +71,12 @@ export function IntegrationsPanel() {
         case 'reconnect':
           await actions.reconnect(row);
           return;
+        case 'connect':
+          await actions.connect(row);
+          return;
+        case 'disconnect':
+          await actions.disconnect(row);
+          return;
         case 'sync':
           await actions.sync(row);
           return;

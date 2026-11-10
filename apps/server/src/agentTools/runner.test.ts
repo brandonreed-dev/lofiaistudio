@@ -822,3 +822,93 @@ describe('round limits and the final check', () => {
     });
   });
 });
+
+describe('runAgentToolChat — Craft tools', () => {
+  const readTool = { name: 'doc_inspect', title: 'Inspect document', annotations: { readOnlyHint: true } };
+  const writeTool = { name: 'command_run', title: 'Command run', annotations: { readOnlyHint: false } };
+
+  /** One app, as `craftRegistry.agentApps()` reports it. */
+  function photoApp(allowedTools: 'read-only' | 'all', tools = [readTool, writeTool]) {
+    return { id: 'photocraft' as const, name: 'PhotoCraft', allowedTools, tools };
+  }
+
+  it('runs a read-only Craft tool and passes the app’s own answer back', async () => {
+    const craftCall = vi.fn().mockResolvedValue({ text: '1200x800 RGB', isError: false, truncated: false });
+    const { promise } = run({
+      craftApps: [photoApp('read-only')],
+      craftCall,
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('c_photocraft_doc_inspect', { index: 0 })] },
+        { content: 'done' },
+      ),
+    });
+
+    await expect(promise).resolves.toBe('done');
+    // The app id, the app's tool name and the model's arguments — no translation in the loop.
+    expect(craftCall).toHaveBeenCalledWith('photocraft', 'doc_inspect', { index: 0 });
+  });
+
+  it('never calls a writing tool a read-only app did not offer', async () => {
+    const craftCall = vi.fn();
+    const { promise } = run({
+      craftApps: [photoApp('read-only')],
+      craftCall,
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('c_photocraft_command_run', { id: 'x' })] },
+        { content: 'done' },
+      ),
+    });
+
+    await expect(promise).resolves.toBe('done');
+    // The tool was not in the list, so the loop answered "Unknown tool" without executing.
+    expect(craftCall).not.toHaveBeenCalled();
+  });
+
+  it('holds a writing Craft tool until a human says yes', async () => {
+    const craftCall = vi.fn().mockResolvedValue({ text: 'ok', isError: false, truncated: false });
+    const { promise } = run({
+      craftApps: [photoApp('all')],
+      craftCall,
+      approve: async () => true,
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('c_photocraft_command_run', { id: 'layer.delete' })] },
+        { content: 'done' },
+      ),
+    });
+
+    await expect(promise).resolves.toBe('done');
+    expect(craftCall).toHaveBeenCalledWith('photocraft', 'command_run', { id: 'layer.delete' });
+  });
+
+  it('skips the writing tool when the answer is no, and still finishes the reply', async () => {
+    const craftCall = vi.fn();
+    const { promise } = run({
+      craftApps: [photoApp('all')],
+      craftCall,
+      approve: async () => false,
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('c_photocraft_command_run', { id: 'layer.delete' })] },
+        { content: 'done' },
+      ),
+    });
+
+    await expect(promise).resolves.toBe('done');
+    expect(craftCall).not.toHaveBeenCalled();
+  });
+
+  it('skips a writing tool when there is nobody to ask', async () => {
+    // A room or a schedule supplies no approver, and a question nobody can answer is a no.
+    const craftCall = vi.fn();
+    const { promise } = run({
+      craftApps: [photoApp('all')],
+      craftCall,
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('c_photocraft_command_run', { id: 'layer.delete' })] },
+        { content: 'done' },
+      ),
+    });
+
+    await expect(promise).resolves.toBe('done');
+    expect(craftCall).not.toHaveBeenCalled();
+  });
+});

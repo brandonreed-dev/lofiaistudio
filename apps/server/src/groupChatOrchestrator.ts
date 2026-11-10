@@ -6,6 +6,7 @@ import type { UsageEvent } from '@lofiaistudio/shared';
 import { asToolCapable, type ChatCapableAdapter } from './adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
 import { chunkTextForStream } from './agentTools/utils.js';
+import { craftReadOnlyAccess } from './services/craft/index.js';
 import { selfOrigin } from './services/selfOrigin.js';
 import {
   failAgentRun,
@@ -542,7 +543,10 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
         capSkillRead || capSkillCreate || capSkillUpdate || capSkillDelete || capProjectRead || capProjectWrite;
       const hasToolSkills = skills.length > 0;
       const hasToolWorkflows = workflows.length > 0;
-      const hasTools = hasToolSkills || hasToolWorkflows || hasAgentLevelTools;
+      // A room turn has **no approver**, so Craft contributes reading tools only — and it can be the
+      // only reason a turn has a tool loop at all.
+      const craft = craftReadOnlyAccess();
+      const hasTools = hasToolSkills || hasToolWorkflows || hasAgentLevelTools || Boolean(craft);
 
       /**
        * One run per agent turn.
@@ -616,6 +620,8 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
               workflows,
               agent: fullAgent,
               apiBaseUrl: selfOrigin(),
+              // Reading tools only: a room turn has nobody to ask, so a write is never offered.
+              ...(craft ? { craftApps: craft.apps, craftCall: craft.call } : {}),
               onToken: (token: string) => {
                 this.emitToken(agent, messageId, token);
               },

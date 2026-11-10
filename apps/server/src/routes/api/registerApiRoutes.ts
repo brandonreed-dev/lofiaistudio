@@ -26,6 +26,7 @@ import { createCalendarRouter } from './calendar.js';
 import { createSeedRouter } from './seed.js';
 import { createProjectsRouter } from './projects.js';
 import { createIntegrationsRouter } from './integrations.js';
+import { createCraftRouter } from './craft.js';
 import { createWebhooksRouter } from './webhooks.js';
 import { createVectorsRouter } from './vectors.js';
 import { createSocialRouter } from './social.js';
@@ -92,6 +93,9 @@ export function registerApiRoutes(
   router.use('/seed', createSeedRouter());
   router.use('/projects', createProjectsRouter());
   router.use('/integrations', createIntegrationsRouter());
+  // The Craft suite: an MCP client host. Every route answers 503 while `LOFIAISTUDIO_CRAFT` is off,
+  // except `GET /craft/apps`, which reports the flag in its body so the panel can say why.
+  router.use('/craft', createCraftRouter());
   router.use('/webhooks', createWebhooksRouter({ runWorkflow, emit: emitJobEvent }));
 
   // ── Read-only / observability ────────────────────────────────────────

@@ -1,9 +1,10 @@
 import { WebSocket } from 'ws';
 import type { ChatCapableAdapter, ToolCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
-import type { ChatMessage, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
+import type { ChatMessage, CraftAppId, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
+import { craftRegistry } from '../services/craft/index.js';
 import { agentRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
 import { finishAgentRun, startAgentRun, updateAgentRunProgress } from '../services/agents/agentRunRecorder.js';
@@ -192,7 +193,16 @@ export async function handleChatMessage(
         }
       : undefined;
 
-  if (toolAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities)) {
+  /**
+   * The Craft apps this turn may call.
+   *
+   * `agentApps()` only names apps that are **enabled and already hold a session** — the Studio does
+   * not spawn an engine because a model might want one — so an empty list is the normal state until
+   * someone presses Connect in the Integrations panel.
+   */
+  const craftApps = craftRegistry.agentApps();
+
+  if (toolAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0)) {
     try {
       const baseMessages = messagesWithSystem
         .filter((m) => ['system', 'user', 'assistant'].includes(m.role))
@@ -209,6 +219,15 @@ export async function handleChatMessage(
         skills,
         workflows,
         ...defined('agent', agent),
+        // The Craft tools an agent may call, and the one way they run. Both are injected so the loop
+        // stays free of the registry; an empty list leaves the tool surface exactly as it was.
+        ...(craftApps.length > 0
+          ? {
+              craftApps,
+              craftCall: (appId: CraftAppId, tool: string, args: Record<string, unknown>) =>
+                craftRegistry.callTool(appId, tool, args),
+            }
+          : {}),
         // The agent run's own session, so a skill's run row and the agent's run row name
         // the same conversation rather than two copies that could drift.
         ...defined('sessionId', run?.run.sessionId),

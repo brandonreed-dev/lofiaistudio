@@ -4,6 +4,8 @@ import type { AdapterRegistry } from '../../adapters/index.js';
 import { asChatCapable } from '../../adapters/base.js';
 import type { OllamaAdapter } from '../../adapters/ollama.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../../agentChatTools.js';
+import type { CraftToolAccess } from '../../agentTools/craftTools.js';
+import { craftReadOnlyAccess } from '../craft/index.js';
 import { selfOrigin } from '../selfOrigin.js';
 import { measureAgentRun } from './agentRunRecorder.js';
 
@@ -25,6 +27,14 @@ export interface AgentTaskDeps {
   adapterRegistry: AdapterRegistry;
   /** Base URL the tool executors call back into; defaults to this server. */
   apiBaseUrl?: string;
+  /**
+   * Craft tools for this run.
+   *
+   * Absent means the registry's own answer, narrowed to **reading** tools: a task has no approver, so
+   * a writing Craft tool is never offered (the loop would skip it, but a model should not be asked a
+   * question nobody can answer). Injectable so a test can drive the loop without the singleton.
+   */
+  craft?: CraftToolAccess | undefined;
 }
 
 export interface AgentTaskRequest {
@@ -70,11 +80,15 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
   const skills = loadEnabledAgentSkills(agent.id);
   const workflows = loadEnabledAgentWorkflows(agent.id);
   const ollama = deps.adapterRegistry.get('ollama') as OllamaAdapter | undefined;
+  // A task has **no approver**, so Craft contributes reading tools only — and it can be the only
+  // reason this run has a tool loop at all.
+  const craft = deps.craft ?? craftReadOnlyAccess();
   const toolsEnabled = Boolean(
     ollama &&
     ollama.isConnected() &&
     (skills.length > 0 ||
       workflows.length > 0 ||
+      Boolean(craft) ||
       agent.capabilities?.skillRead ||
       agent.capabilities?.skillCreate ||
       agent.capabilities?.skillUpdate ||
@@ -126,6 +140,8 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
             workflows,
             agent,
             apiBaseUrl: deps.apiBaseUrl ?? selfOrigin(),
+            // Reading tools only: nobody can approve a write on this surface.
+            ...(craft ? { craftApps: craft.apps, craftCall: craft.call } : {}),
             onToken: () => {
               // A one-shot task has no stream to feed; the reply is returned whole.
             },

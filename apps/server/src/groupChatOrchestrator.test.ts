@@ -14,6 +14,18 @@ vi.mock('./agentChatTools', () => ({
   runAgentToolChat: vi.fn(),
 }));
 
+/**
+ * The Craft directory, stubbed because a room turn asks it for reading tools.
+ *
+ * `undefined` by default — the real accessor answers the same way whenever no app holds a session —
+ * and a test that wants tools sets `craftAccess.current` for its own turn.
+ */
+const craftAccess = vi.hoisted(() => ({ current: undefined as unknown }));
+
+vi.mock('./services/craft/index.js', () => ({
+  craftReadOnlyAccess: () => craftAccess.current,
+}));
+
 import { GroupChatOrchestrator } from './groupChatOrchestrator.js';
 import { defined, type GroupChatAgentInfo, type GroupChatMessage } from '@lofiaistudio/shared';
 import { loadEnabledAgentSkills, runAgentToolChat } from './agentChatTools.js';
@@ -505,5 +517,69 @@ describe('GroupChatOrchestrator — per-turn runtime resolution', () => {
     expect(final.at(-1)?.content).toContain('[Error: No connected text model found]');
     expect(agentRunRepository.list().at(-1)).toMatchObject({ status: 'failed' });
     expect(sent.filter((event) => event.type === 'group_finished')).toHaveLength(1);
+  });
+});
+
+describe('GroupChatOrchestrator — Craft tools', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    craftAccess.current = undefined;
+  });
+
+  /** A room of one agent, with the tool loop reachable (`allowTools: true` and a tool-capable adapter). */
+  function roomWithTools() {
+    const adapter = {
+      isConnected: () => true,
+      chat: vi.fn(async () => 'PLAIN'),
+      chatCompleteRound: vi.fn(async () => ({ message: { role: 'assistant', content: 'PLAIN' } })),
+    };
+    const agents = makeAgents();
+    const ws = { send: () => undefined } as never;
+    const orchestrator = new GroupChatOrchestrator({
+      ws,
+      roomId: 'room-1',
+      messages: [{ id: 'u1', role: 'user', content: 'hello', timestamp: new Date() }],
+      agents,
+      agentOrder: agents.map((agent) => agent.id),
+      rounds: 1,
+      systemPrompt: '',
+      resolveTarget: (async () => ({ adapter, provider: 'ollama', allowTools: true })) as never,
+    });
+    return { orchestrator };
+  }
+
+  it('gives a room turn the reading tools, and nothing else', async () => {
+    const call = vi.fn(async () => ({ text: '1200x800', isError: false, truncated: false }));
+    craftAccess.current = {
+      apps: [
+        {
+          id: 'photocraft',
+          name: 'PhotoCraft',
+          // Already narrowed by `craftReadOnlyAccess`: a room cannot approve a write.
+          allowedTools: 'read-only',
+          tools: [{ name: 'doc_inspect', annotations: { readOnlyHint: true } }],
+        },
+      ],
+      call,
+    };
+    vi.mocked(runAgentToolChat).mockResolvedValue('read the document');
+
+    const final = await roomWithTools().orchestrator.run();
+
+    expect(runAgentToolChat).toHaveBeenCalled();
+    const options = vi.mocked(runAgentToolChat).mock.calls.at(-1)?.[0];
+    // What the loop was handed is already read-only — and the call function is the accessor's own.
+    expect(options?.craftApps?.[0]).toMatchObject({ id: 'photocraft', allowedTools: 'read-only' });
+    expect(options?.craftCall).toBe(call);
+    expect(final.at(-1)?.content).toBe('read the document');
+    craftAccess.current = undefined;
+  });
+
+  it('leaves the tool loop alone when there is no Craft access and no skills', async () => {
+    craftAccess.current = undefined;
+
+    await roomWithTools().orchestrator.run();
+
+    expect(runAgentToolChat).not.toHaveBeenCalled();
   });
 });

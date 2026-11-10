@@ -301,3 +301,127 @@ describe('integrationCopyPayload', () => {
     expect(payload.name).toBe('Linear');
   });
 });
+
+describe('the Craft draft and its patch', () => {
+  /**
+   * A Craft record with a stored config, as the route reports one.
+   *
+   * `stored` defaults to a saved row so the ordinary case is "this app is configured"; pass `null`
+   * for the never-set-up case. `cadcraft` is the app with **no** grant flag at all.
+   */
+  function craft(
+    id: 'photocraft' | 'soundcraft' | 'pdfcraft' | 'cadcraft' = 'photocraft',
+    stored: Record<string, unknown> | null = {},
+  ): IntegrationSourceRecord {
+    return {
+      kind: 'craft',
+      app: {
+        id,
+        installed: true,
+        cliPath: 'C:/Program Files/ArtCraft/photocraft-cli.exe',
+        config:
+          stored === null
+            ? null
+            : {
+                id,
+                enabled: true,
+                mode: 'headless',
+                readRoots: [],
+                writeRoots: [],
+                paths: [],
+                allowedTools: 'read-only',
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                ...stored,
+              },
+        session: { state: 'ready', toolCount: 2 },
+        bridgeAvailable: false,
+      },
+    } as IntegrationSourceRecord;
+  }
+
+  it('folds a stored list into one folder per line', () => {
+    const draft = integrationDraft(craft('soundcraft', { readRoots: ['C:/a', 'D:/b'] }));
+
+    expect(draft.craft.readRoots).toBe(['C:/a', 'D:/b'].join('\n'));
+    expect(draft.craft.mode).toBe('headless');
+    expect(draft.craft.allowedTools).toBe('read-only');
+  });
+
+  it('starts a never-configured app from an explicit headless default, never "attach"', () => {
+    // VectorCraft and LightCraft attach to the open desktop app unless told otherwise, so the draft
+    // has to say headless rather than leave the field blank and let the CLI decide.
+    const draft = integrationDraft(craft('photocraft', null));
+
+    expect(draft.craft.mode).toBe('headless');
+    expect(draft.craft.enabled).toBe(false);
+    expect(draft.craft.allowedTools).toBe('read-only');
+  });
+
+  it('splits a repeatable field into a list, and trims blanks away', () => {
+    const draft = integrationDraft(craft('soundcraft'));
+    const patched: IntegrationDraft = {
+      ...draft,
+      craft: { ...draft.craft, readRoots: ['  C:/a ', '', 'D:/b'].join('\n') },
+    };
+
+    const patch = integrationPatch(craft('soundcraft'), patched);
+
+    expect(patch['readRoots']).toEqual(['C:/a', 'D:/b']);
+    // `mode` and `enabled` are always explicit, whatever else changed.
+    expect(patch).toMatchObject({ enabled: true, mode: 'headless', allowedTools: 'read-only' });
+  });
+
+  it('omits every field the app has no flag for', () => {
+    // CADCraft takes no folder grant at all; a draft carrying them must not send them.
+    const draft = integrationDraft(craft('cadcraft'));
+
+    const patch = integrationPatch(craft('cadcraft'), {
+      ...draft,
+      craft: { ...draft.craft, readRoots: 'C:/a', paths: 'C:/b', workdir: 'C:/c' },
+    });
+
+    expect(patch).not.toHaveProperty('readRoots');
+    expect(patch).not.toHaveProperty('paths');
+    expect(patch).not.toHaveProperty('workdir');
+  });
+
+  it('never emits a mode the app has no bridge for', () => {
+    const draft = integrationDraft(craft('pdfcraft'));
+
+    const problem = integrationProblem(craft('pdfcraft'), {
+      ...draft,
+      craft: { ...draft.craft, mode: 'bridge' },
+    });
+
+    // The shared validator's own words, so the form and the route refuse with one sentence.
+    expect(problem).toMatch(/has no bridge mode/);
+  });
+
+  it('names the field a bad folder is in, using the same rule the route applies', () => {
+    const draft = integrationDraft(craft('soundcraft'));
+
+    const problem = integrationProblem(craft('soundcraft'), {
+      ...draft,
+      craft: { ...draft.craft, readRoots: 'C:/a\n../etc' },
+    });
+
+    // `craftAppConfigProblem` runs first and names the record's field id, which is what the route's
+    // 400 says too; the per-field pass exists for the message that only the panel can word.
+    expect(problem).toMatch(/^readRoots:/);
+    expect(problem).toContain('..');
+  });
+
+  it('is not dirty until a field actually changes', () => {
+    const record = craft('photocraft', { readRoots: ['C:/a'] });
+
+    expect(integrationDirty(record, integrationDraft(record))).toBe(false);
+  });
+
+  it('copies the app row, grants and all, because a folder is not a secret', () => {
+    const payload = integrationCopyPayload(craft('soundcraft', { readRoots: ['C:/a'] }));
+
+    expect(payload).not.toHaveProperty('kind');
+    expect(payload['config']).toMatchObject({ readRoots: ['C:/a'] });
+  });
+});

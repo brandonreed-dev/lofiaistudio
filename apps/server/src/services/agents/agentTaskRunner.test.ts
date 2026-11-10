@@ -61,6 +61,38 @@ function registryFor(
   } as unknown as AdapterRegistry;
 }
 
+/**
+ * An `ollama`-shaped adapter: this is the only runtime the tool loop runs on, so it is the only way to
+ * reach the Craft branch.
+ *
+ * `chatCompleteRound` answers with the given messages in order, so a fixture states the conversation
+ * the model has — one assistant turn asking for a tool, then the answer.
+ */
+function toolAdapter(scripted: Array<{ content?: string; toolCalls?: Array<{ name: string; arguments: string }> }>) {
+  const seen: Array<{ messages: unknown; tools: unknown }> = [];
+  let index = 0;
+  const adapter = {
+    type: 'ollama',
+    isConnected: () => true,
+    getSupportedModalities: () => ['text'],
+    getModels: async () => [],
+    // What the runner falls back to when the run has no tools at all.
+    chat: async () => 'plain answer',
+    chatCompleteRound: async (
+      _modelId: string,
+      messages: unknown,
+      _params: unknown,
+      tools: unknown,
+    ): Promise<{ message: unknown }> => {
+      seen.push({ messages, tools });
+      const next = scripted[index] ?? { content: 'done' };
+      index += 1;
+      return { message: next };
+    },
+  };
+  return { adapter, seen };
+}
+
 function agent(overrides: Partial<Agent> = {}): Agent {
   return {
     id: 'agent-1',
@@ -189,5 +221,93 @@ describe('runAgentTask', () => {
 
     // The attempt is still a run: the panel must show a failure rather than nothing.
     expect(agentRunRepository.list()[0]).toMatchObject({ status: 'failed', error: 'runtime exploded' });
+  });
+});
+
+/**
+ * The Craft branch.
+ *
+ * A scheduled task has **no approver**, so the tools it is handed are already narrowed to reading. The
+ * three assertions that matter: a read runs, a write is never even offered, and Craft alone is enough
+ * to give the run a tool loop — otherwise attaching a Craft app to a schedule with no skills would look
+ * like it did nothing.
+ */
+describe('runAgentTask — Craft tools', () => {
+  /** One app with a reading tool and a writing tool, as the registry reports it. */
+  const photoApp = {
+    id: 'photocraft' as const,
+    name: 'PhotoCraft',
+    allowedTools: 'read-only' as const,
+    tools: [
+      { name: 'doc_inspect', annotations: { readOnlyHint: true } },
+      { name: 'command_run', annotations: { readOnlyHint: false } },
+    ],
+  };
+
+  it('offers the reading tools and runs the one the model asks for', async () => {
+    const { adapter } = toolAdapter([
+      { content: '', toolCalls: [{ name: 'c_photocraft_doc_inspect', arguments: '{"index":0}' }] },
+      { content: 'forty-two' },
+    ]);
+    const craftCall = async () => ({ text: '1200x800', isError: false, truncated: false });
+    const seen: unknown[] = [];
+    const craft = {
+      apps: [photoApp],
+      call: async (appId: 'photocraft', tool: string, args: Record<string, unknown>) => {
+        seen.push({ appId, tool, args });
+        return craftCall();
+      },
+    };
+
+    const result = await runAgentTask(
+      { adapterRegistry: registryFor(adapter, 'ollama'), craft },
+      { agent: agent(), prompt: 'how big is it?', trigger: 'schedule' },
+    );
+
+    expect(result.reply).toBe('forty-two');
+    expect(seen).toEqual([{ appId: 'photocraft', tool: 'doc_inspect', args: { index: 0 } }]);
+    // Craft alone put this run in the tool loop.
+    expect(result.toolsEnabled).toBe(true);
+    expect(agentRunRepository.list()[0]).toMatchObject({ toolsEnabled: true });
+  });
+
+  it('never offers a writing tool, so the model is not asked a question nobody can answer', async () => {
+    const { adapter, seen } = toolAdapter([
+      { content: '', toolCalls: [{ name: 'c_photocraft_command_run', arguments: '{"id":"layer.delete"}' }] },
+      { content: 'I cannot do that here.' },
+    ]);
+    let called = false;
+
+    const result = await runAgentTask(
+      {
+        adapterRegistry: registryFor(adapter, 'ollama'),
+        craft: {
+          apps: [{ ...photoApp, allowedTools: 'read-only' }],
+          call: async () => {
+            called = true;
+            return { text: '', isError: false, truncated: false };
+          },
+        },
+      },
+      { agent: agent(), prompt: 'delete the layer', trigger: 'schedule' },
+    );
+
+    expect(called).toBe(false);
+    expect(result.reply).toBe('I cannot do that here.');
+    // The tool was not in the list at all — this is the difference from "offered and skipped".
+    const tools = seen[0]?.tools as Array<{ function: { name: string } }>;
+    expect(tools.map((tool) => tool.function.name)).toEqual(['c_photocraft_doc_inspect']);
+  });
+
+  it('leaves the tool surface alone when there is no Craft access', async () => {
+    const { adapter } = toolAdapter([{ content: 'plain answer' }]);
+
+    const result = await runAgentTask(
+      { adapterRegistry: registryFor(adapter, 'ollama'), craft: undefined },
+      { agent: agent(), prompt: 'hi', trigger: 'manual' },
+    );
+
+    expect(result.toolsEnabled).toBe(false);
+    expect(result.reply).toBe('plain answer');
   });
 });

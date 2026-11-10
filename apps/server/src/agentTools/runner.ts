@@ -1,9 +1,11 @@
-import type { Agent, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
+import type { Agent, CraftAppId, CraftToolResult, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { ToolCapableAdapter, ToolRoundMessage, UsageListener } from '../adapters/base.js';
+import type { CraftAgentApp } from '../services/craft/craftRegistry.js';
 import { MAX_TOOL_ROUNDS, MGMT_MUTATION_TOOL_IDS, MGMT_SKILL_READ, TOOL_SYSTEM_HINT } from './constants.js';
 import { buildOllamaToolsFromSkills, invokeSkillForAgentChat } from './skillTools.js';
 import { buildOllamaToolsFromWorkflows, invokeWorkflowForAgentChat } from './workflowTools.js';
+import { buildCraftTools, invokeCraftTool } from './craftTools.js';
 import { handleUserMgmtIntent, managementIntentToolName, safeBuildManagementTools } from './managementTools.js';
 import { safeBuildProjectTools } from './projectTools.js';
 import { decideToolCall, type ToolApprovalKind } from './toolPolicy.js';
@@ -26,6 +28,17 @@ export interface AgentToolChatOptions {
   params: TextGenerationParams;
   skills: Skill[];
   workflows: Workflow[];
+  /**
+   * Craft tools the agent may call, assembled by the caller.
+   *
+   * Injected rather than read from the registry here, for the same reason `apiBaseUrl` is: the loop
+   * is a pure-ish state machine over an adapter, and a unit test drives it without a process. The
+   * socket passes `craftRegistry.agentApps()`, which only includes apps that are enabled **and**
+   * already hold a session.
+   */
+  craftApps?: CraftAgentApp[];
+  /** Runs one Craft tool call. Absent means no Craft tool is dispatched. */
+  craftCall?: (appId: CraftAppId, tool: string, args: Record<string, unknown>) => Promise<CraftToolResult>;
   /** Optional Agent record. If provided, management capabilities are injected as built-in tools. */
   agent?: Agent;
   /**
@@ -143,7 +156,8 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   // Build tools from skills and workflows
   const { tools: skillTools, toolNameToSkillId } = buildOllamaToolsFromSkills(options.skills);
   const { tools: workflowTools, toolNameToWorkflowId } = buildOllamaToolsFromWorkflows(options.workflows);
-  const allTools = [...skillTools, ...workflowTools];
+  const { tools: craftTools, toolNameToCraft } = buildCraftTools(options.craftApps ?? []);
+  const allTools = [...skillTools, ...workflowTools, ...craftTools];
   // Build management tools from agent capabilities if available
   let mgmtHandlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
   if (options.agent) {
@@ -379,6 +393,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
       const skill = skillId ? allSkillsById.get(skillId) : undefined;
       const workflowId = toolNameToWorkflowId.get(call.name);
       const workflow = workflowId ? allWorkflowsById.get(workflowId) : undefined;
+      const craftEntry = toolNameToCraft.get(call.name);
       // What would change, before anything does. A read is not asked about; a write is not run until
       // the answer is yes.
       const decision = decideToolCall({
@@ -386,6 +401,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         skill,
         isManagementTool: mgmtHandlers.has(call.name),
         runsWorkflow: Boolean(workflow),
+        craftTool: craftEntry?.tool,
       });
       if (decision.requiresApproval) {
         const gate = await askApproval({
@@ -444,6 +460,12 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
             const out = await invokeWorkflowForAgentChat(workflow, args, options.apiBaseUrl);
             toolContent = typeof out === 'string' ? out : JSON.stringify(out);
           }
+        } else if (craftEntry && options.craftCall) {
+          // 4. A Craft tool. The app, the tool and the arguments are all the app's own vocabulary;
+          // this loop only carries them. A failure throws and the catch above turns it into the
+          // `{ error }` a model can read.
+          const out = await invokeCraftTool(craftEntry, args, options.craftCall);
+          toolContent = JSON.stringify(out);
         } else {
           failure = `Unknown tool: ${call.name}`;
           toolContent = JSON.stringify({ error: failure });

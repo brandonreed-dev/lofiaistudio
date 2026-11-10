@@ -41,6 +41,11 @@ export default defineConfig({
         // attribution `meta` it computes is discarded by the turns. Both are named in
         // `emailThreadParser.test.ts` rather than excluded.
         'src/emailThreadParser.ts': { statements: 93, branches: 68, functions: 88, lines: 96 },
+        // The Craft catalogue: 17 third-party apps and one exact argv test each. Pinned on its own
+        // because a regression here is a spawn the CLI refuses — which surfaces as an empty tool
+        // list, not an error, so the app-wide figure would never show it. Measured 100 / 92.1 /
+        // 100 / 100; the uncovered branches are `?? 0` fallbacks on flags every row sets.
+        'src/craftApps.ts': { statements: 100, branches: 92, functions: 100, lines: 100 },
         // Measured figure, up from 84 / 68 / 81 / 87 before Phase 2. `types.ts` and
         // `src/types/**` are type-only and stay in the denominator by the rule in
         // `docs/refactor/09-test-coverage-plan.md`.

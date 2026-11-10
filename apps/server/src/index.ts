@@ -1,3 +1,6 @@
+// First, so `.env` is in `process.env` before `config.ts`, `services/paths.ts` or the store resolve
+// anything. Import order is the guarantee: an ESM module's imports evaluate before its body.
+import './loadDotEnv.js';
 import { createServer } from 'http';
 import { createApp } from './app.js';
 import { createWebSocketServer } from './websocket/index.js';
@@ -23,6 +26,7 @@ import { startAgentRunRetention } from './services/agents/agentRunRetention.js';
 import { startSkillRunRetention } from './services/skills/skillRunRetention.js';
 import { startRuntimeEventRetention } from './services/runtimes/runtimeEventRetention.js';
 import { startSupervisedRuntimes, stopSupervisedRuntimes } from './services/runtimes/index.js';
+import { stopCraftSessions } from './services/craft/index.js';
 
 const log = createLogger('server');
 
@@ -134,12 +138,14 @@ function shutdown(signal: string) {
   // Kill anything the supervisor launched, *before* the HTTP server closes: a surviving
   // child keeps its port and the event loop, which is the same reason the sockets above
   // are torn down here. Bounded — each stop has a grace period and then a tree kill.
-  void stopSupervisedRuntimes().finally(() => {
-    server.close(() => {
-      log.info('Server closed');
-      process.exit(0);
-    });
-  });
+  void stopCraftSessions().finally(() =>
+    stopSupervisedRuntimes().finally(() => {
+      server.close(() => {
+        log.info('Server closed');
+        process.exit(0);
+      });
+    }),
+  );
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));

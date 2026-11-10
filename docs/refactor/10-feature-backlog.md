@@ -492,4 +492,39 @@ panel test. **That is the next coverage target**, and it is stated here rather t
   instead of joining it to the parameter set, so `/2/users/me?user.fields=public_metrics` would have
   returned a 401 for a valid token.
 
+---
+
+## F11 — The Craft suite as an MCP integration — **in progress (v0.2.0)**
+
+**Gap.** The Craft suite (13 ArtCraft apps plus `Craft Anything`, `TextureCraft`, `MaterialCraft` and
+`SolidCraft`) ships an `mcp` subcommand on every CLI — a JSON-RPC 2.0 server over stdio, headless or
+bridged to the running app. LoFi AI Studio had **no MCP client at all**, so 17 installed creative tools
+were invisible to it and to every agent.
+
+**Design.** The Studio becomes an MCP *client host*: one directory row per app (the eighth Integrations
+source), one server-side session per app, and the app's tools offered to agents behind the existing
+approval gate. The catalogue is a **table of verified contracts**, not one flag formula — the CLIs print
+four different vocabularies (`--bridge` / `--attach` / `--connect`, `--automation-*` / `--read-root` /
+`--allow-path` / none), and `craftArgv` builds each argv from its row.
+
+**Files.** `packages/shared/src/{craftApps.ts,types/craft.ts}`, `apps/server/src/{services/craft/*,
+routes/api/craft.ts,agentTools/craftTools.ts}`, `apps/web/src/components/panels/integrations/**`.
+Plan and record: `docs/refactor/17-artcraft-sprint.md`.
+
+**Acceptance.** An installed app shows as a row with its real state; Connect lists its tools; a read-only
+tool answers an agent's call; a writing tool is held for approval and skipped where there is no approver
+(rooms, schedules); the grants a session was started with are the only folders it can touch; and no token
+ever reaches the browser.
+
+**Risk.** Medium — it spawns third-party binaries and hands an agent document-editing tools. Mitigated by
+the off-by-default flag, grants as the boundary, `read-only` as the agent default, and approval derived
+from each tool's own MCP annotations (an unannotated tool counts as a write).
+
+**Status: shipped (v0.2.0), behind `LOFIAISTUDIO_CRAFT`.** 17 contracts + `craftArgv`; the MCP client
+(JSON-RPC over an injected line transport, spawned with tree kill, CLI + `instance.json` discovery, lazy
+sessions); the `/api/craft` routes and the `craftTools` family behind the existing approval gate; the
+eighth Integrations source with a `tools` tab; docs in `docs/context/artcraft.md`. Server 236 files /
+3 652 tests, web 260 files / 3 063 tests, all green.
+
+
 

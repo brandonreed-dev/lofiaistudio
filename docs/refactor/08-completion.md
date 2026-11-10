@@ -321,6 +321,22 @@ exactly the duplication this pass spent its time removing.
 The full `npm run test:coverage` across all three workspaces is the CI gate; the two workspaces this
 session changed (web, server) were run with coverage and pass.
 
+### Verification after the ArtCraft sprint (F11)
+
+| Check | Result |
+| --- | --- |
+| `npm test -w @lofiaistudio/server` | **236 files / 3 664 tests** — all pass (17 skipped: the opt-in Craft contract suite) |
+| `npm test -w @lofiaistudio/web` | **260 files / 3 063 tests** — all pass |
+| `npm run test:coverage -w @lofiaistudio/server` | **93.86 / 84.72 / 94.94 / 95.36**, exit **0** — every per-file pin passes, including the new Craft ones |
+| `CRAFT_CONTRACT=1 npm test -w @lofiaistudio/server -- src/services/craft/craftContract.test.ts` | **17 / 17** installed apps verify their `mcp --help` against the contract table |
+| `npm run typecheck` / `lint` / `format:check` | clean |
+
+The Craft suite is the eighth Integrations source and the first MCP client this app has had. It is
+**off by default** (`LOFIAISTUDIO_CRAFT`), every writing tool is gated on that tool's own MCP
+annotations, and a folder grant may not contain the Studio's own data directory. Docs:
+`docs/context/artcraft.md`.
+
+
 ### Verification of the default-skills sprint
 
 The numbers below were taken after the last change in that sprint (prompt templating in the runner):

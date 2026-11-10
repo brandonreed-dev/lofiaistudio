@@ -18,6 +18,12 @@
  *    so "Copy config JSON" cannot put a key on the clipboard.
  */
 
+import {
+  craftAppConfigProblem,
+  craftAppDefinition,
+  craftPermissionFields,
+  craftRootProblem,
+} from '@lofiaistudio/shared';
 import type { IntegrationDraft, IntegrationSourceRecord } from './types';
 
 /** The draft every kind starts from, before the record is folded in. */
@@ -49,6 +55,18 @@ export const EMPTY_DRAFT: IntegrationDraft = {
   clientSideId: '',
   configJson: '',
   status: 'needs_config',
+  craft: {
+    enabled: false,
+    // Explicit, and never inferred from the stored record's absence: an app that defaults to
+    // attaching must not be attached to because a form started blank.
+    mode: 'headless',
+    cliPath: '',
+    readRoots: '',
+    writeRoots: '',
+    paths: '',
+    workdir: '',
+    allowedTools: 'read-only',
+  },
 };
 
 /** Build the editable draft for a row from the record behind it. */
@@ -99,6 +117,24 @@ export function integrationDraft(record: IntegrationSourceRecord): IntegrationDr
         configJson: record.integration.config ? JSON.stringify(record.integration.config, null, 2) : '',
         status: record.integration.status,
       };
+    case 'craft': {
+      const config = record.app.config;
+      /** Fold a stored list into the textarea, one folder per line. */
+      const lines = (roots: readonly string[] | undefined): string => (roots ?? []).join('\n');
+      return {
+        ...EMPTY_DRAFT,
+        craft: {
+          enabled: config?.enabled === true,
+          mode: config?.mode ?? 'headless',
+          cliPath: config?.cliPath ?? '',
+          readRoots: lines(config?.readRoots),
+          writeRoots: lines(config?.writeRoots),
+          paths: lines(config?.paths),
+          workdir: config?.workdir ?? '',
+          allowedTools: config?.allowedTools ?? 'read-only',
+        },
+      };
+    }
     // Runtime, calendar and social rows are inspectors: there is nothing to edit here, so the draft is
     // the empty one and `integrationPatch` returns nothing for them.
     case 'runtime':
@@ -155,6 +191,8 @@ export function integrationRecordKey(record: IntegrationSourceRecord): string {
       return `social:${record.account.id}`;
     case 'third-party':
       return `third-party:${record.integration.id}`;
+    case 'craft':
+      return `craft:${record.app.id}`;
   }
 }
 
@@ -232,6 +270,39 @@ export function integrationPatch(record: IntegrationSourceRecord, draft: Integra
       // Inspectors. A social account's fields depend on its platform, and its editor is the Socials
       // panel's — this directory would be a second, worse one.
       return {};
+
+    /**
+     * The Craft patch.
+     *
+     * Only the fields the app's CLI actually takes are sent — `craftPermissionFields` is the
+     * authority, exactly as it is in the route's validator, so a form cannot post a `writeRoots`
+     * for CADCraft or a `paths` for PhotoCraft. `mode` and `enabled` are always explicit.
+     */
+    case 'craft': {
+      const def = craftAppDefinition(record.app.id);
+      if (!def) return {};
+      const stored = record.app.config;
+      const draftCraft = draft.craft;
+      const patch: Record<string, unknown> = {
+        enabled: draftCraft.enabled,
+        mode: draftCraft.mode,
+        allowedTools: draftCraft.allowedTools,
+      };
+      if (draftCraft.cliPath.trim() !== (stored?.cliPath ?? '')) patch.cliPath = draftCraft.cliPath.trim();
+
+      const accepted = new Set(craftPermissionFields(def).map((field) => field.id));
+      const splitLines = (value: string): string[] =>
+        value
+          // All three separators: a paste can carry CRLF, and a lone CR is what some editors emit.
+          .split(/\r\n|\r|\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+      for (const field of ['readRoots', 'writeRoots', 'paths'] as const) {
+        if (accepted.has(field)) patch[field] = splitLines(draftCraft[field]);
+      }
+      if (accepted.has('workdir')) patch.workdir = draftCraft.workdir.trim();
+      return patch;
+    }
   }
 }
 
@@ -284,6 +355,26 @@ export function integrationProblem(record: IntegrationSourceRecord, draft: Integ
     case 'runtime':
     case 'calendar':
       return undefined;
+
+    /**
+     * The Craft config, judged by the **same shared validators the route uses** — so the form
+     * refuses exactly what the server would refuse, and name the same field.
+     */
+    case 'craft': {
+      const def = craftAppDefinition(record.app.id);
+      if (!def) return 'This build does not know this Craft app.';
+      const problem = craftAppConfigProblem(def, integrationPatch(record, draft));
+      if (problem) return problem;
+      for (const field of craftPermissionFields(def)) {
+        const value = draft.craft[field.id];
+        for (const root of field.multiple ? value.split(/\r?\n/) : [value]) {
+          if (!root.trim()) continue;
+          const issue = craftRootProblem(root);
+          if (issue) return `${field.label}: ${issue}`;
+        }
+      }
+      return undefined;
+    }
   }
 }
 
@@ -317,6 +408,7 @@ export function integrationSecretFields(record: IntegrationSourceRecord): string
     case 'calendar':
     case 'social':
     case 'third-party':
+    case 'craft':
       return [];
   }
 }

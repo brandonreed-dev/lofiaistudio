@@ -11,6 +11,7 @@ import { useIntegrationActions } from '../../hooks/useIntegrationActions';
 import { useIntegrationDraft } from '../../hooks/useIntegrationDraft';
 import { useIntegrationSources } from '../../hooks/useIntegrationSources';
 import { IntegrationIconTile } from '../shared/IntegrationBadges';
+import { IntegrationCraftTab } from './IntegrationCraftTab';
 import { IntegrationCredentialsTab } from './IntegrationCredentialsTab';
 import { IntegrationPreviewRail } from './IntegrationPreviewRail';
 import { IntegrationSourcePicker } from './IntegrationSourcePicker';
@@ -68,7 +69,7 @@ export function IntegrationLightbox({
   const kind = record?.kind;
   const capabilities = kind ? KIND_CAPABILITIES[kind] : undefined;
   const tabs = capabilities?.tabs ?? [];
-  const requested = tab === 'sync' ? 'sync' : 'credentials';
+  const requested = tab === 'sync' || tab === 'tools' ? tab : 'credentials';
   const activeTab: IntegrationEditorTab = tabs.includes(requested) ? requested : (tabs[0] ?? 'credentials');
 
   const displayName =
@@ -216,6 +217,8 @@ export function IntegrationLightbox({
                     <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
                       {activeTab === 'sync' ? (
                         <IntegrationSyncTab record={record} draft={editor.draft} patch={editor.patch} />
+                      ) : activeTab === 'tools' ? (
+                        <IntegrationCraftTab record={record} draft={editor.draft} patch={editor.patch} />
                       ) : (
                         <IntegrationCredentialsTab
                           record={record}

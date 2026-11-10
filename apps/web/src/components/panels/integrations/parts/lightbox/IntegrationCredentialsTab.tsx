@@ -1,6 +1,6 @@
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
-import { RUNTIME_LABELS } from '@lofiaistudio/shared';
+import { RUNTIME_LABELS, craftAppDefinition } from '@lofiaistudio/shared';
 import type { IntegrationDraft, IntegrationRow, IntegrationSourceRecord } from '../../types';
 
 /**
@@ -188,6 +188,89 @@ export function IntegrationCredentialsTab({
           </Field>
         </div>
       );
+
+    /**
+     * A Craft app: how it is launched, not a credential.
+     *
+     * `mode` is a real select rather than an implicit default because two apps (VectorCraft,
+     * LightCraft) *attach to the running desktop app* unless told otherwise — so the choice has to be
+     * visible, and the panel never infers "attach" from a blank field.
+     */
+    case 'craft': {
+      const def = craftAppDefinition(record.app.id);
+      const craft = draft.craft;
+      return (
+        <div className="flex flex-col gap-3.5">
+          <ReadOnly label="CLI" value={record.app.cliPath ?? 'Not found on this machine'} />
+          <ReadOnly
+            label="Desktop app"
+            value={
+              record.app.bridgeAvailable
+                ? 'Publishing a control port — it can be attached to'
+                : 'No control port published (headless only)'
+            }
+          />
+          <Field
+            label="Path to the CLI"
+            hint="Leave blank to use the copy this machine already has. An explicit path is used as-is."
+          >
+            <Input
+              className="font-mono"
+              placeholder="C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe"
+              value={craft.cliPath}
+              onChange={(event) => patch({ craft: { ...craft, cliPath: event.target.value } })}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3.5">
+            <Field
+              label="Mode"
+              hint={
+                def?.bridge
+                  ? 'Headless starts its own engine; bridge attaches to the open desktop app.'
+                  : 'This app has no bridge mode, so it always starts headless.'
+              }
+            >
+              <Select
+                value={craft.mode}
+                disabled={!def?.bridge}
+                onChange={(event) =>
+                  patch({ craft: { ...craft, mode: event.target.value === 'bridge' ? 'bridge' : 'headless' } })
+                }
+              >
+                <option value="headless">Headless</option>
+                {def?.bridge ? <option value="bridge">Bridge (attach)</option> : null}
+              </Select>
+            </Field>
+            <Field label="What a chat may call" hint="Read-only hides every writing tool from an agent.">
+              <Select
+                value={craft.allowedTools}
+                onChange={(event) =>
+                  patch({
+                    craft: { ...craft, allowedTools: event.target.value === 'all' ? 'all' : 'read-only' },
+                  })
+                }
+              >
+                <option value="read-only">Read-only tools</option>
+                <option value="all">All tools, writes need approval</option>
+              </Select>
+            </Field>
+          </div>
+          {record.app.session.state === 'ready' ? (
+            <>
+              <ReadOnly
+                label="Session"
+                value={`${record.app.session.serverName ?? record.app.id} ${
+                  record.app.session.serverVersion ?? ''
+                } — ${record.app.session.toolCount} tools`.trim()}
+              />
+              {record.app.session.argv ? (
+                <ReadOnly label="Started with" value={record.app.session.argv.join(' ')} />
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      );
+    }
 
     case 'runtime':
       return (

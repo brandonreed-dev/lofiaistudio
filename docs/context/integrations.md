@@ -1,8 +1,12 @@
 # Integrations
 
 How the Integrations panel reports every external connection the Studio holds, why
-it is a *directory over seven sources* rather than a list of one collection, and which
+it is a *directory over eight sources* rather than a list of one collection, and which
 parts of the mock it deliberately does not do.
+
+The eighth is the **Craft suite** — see `docs/context/artcraft.md` for the client half
+(the MCP host, the flag contract and the approval rules). This file covers how the row
+behaves in the directory.
 
 ## Where it lives
 
@@ -11,14 +15,15 @@ parts of the mock it deliberately does not do.
 | Panel root | `apps/web/src/components/panels/integrations/IntegrationsPanel.tsx` |
 | Panel-local types | `.../integrations/types.ts` |
 | Kind catalogue (labels, colours, the capability table) | `.../integrations/integrationCatalog.ts` |
-| Pure logic (rows from seven reads, status, stats, filter, sort) | `.../integrations/integrationHelpers.ts` |
+| Pure logic (rows from eight reads, status, stats, filter, sort) | `.../integrations/integrationHelpers.ts` |
 | Pure logic (draft ↔ record, patch, dirty, problem) | `.../integrations/integrationEditorHelpers.ts` |
-| The seven reads | `.../integrations/hooks/useIntegrationSources.ts` |
-| Row actions (validate / reconnect / sync / test / toggle / remove) | `.../integrations/hooks/useIntegrationActions.ts` |
+| The eight reads | `.../integrations/hooks/useIntegrationSources.ts` |
+| Row actions (validate / reconnect / sync / test / connect / toggle / remove) | `.../integrations/hooks/useIntegrationActions.ts` |
 | The editor's draft | `.../integrations/hooks/useIntegrationDraft.ts` |
 | Keyboard (`/` search, `Esc`) | `.../integrations/hooks/useIntegrationsHotkeys.ts` |
 | Header · figures · pills · filter bar · grid · list · menu | `.../integrations/parts/**` |
 | The editor (the mock's lightbox) | `.../integrations/parts/lightbox/IntegrationLightbox.tsx` |
+| The Craft `tools` tab (grants + the runner) | `.../integrations/parts/lightbox/IntegrationCraftTab.tsx` |
 | What the Settings page embeds | `.../integrations/parts/CloudProvidersSection.tsx` |
 | View state (layout, category, filters) | `apps/web/src/stores/integrationsStore.ts` |
 | Cloud provider queries | `.../integrations/hooks/useIntegrationSources.ts` (`useCloudProviders`) |
@@ -26,10 +31,10 @@ parts of the mock it deliberately does not do.
 
 The panel used to be `CloudProvidersPanel.tsx`: a cloud-API-key list wearing the
 Integrations name, with no tests and no folder. The redesign is what makes the title
-true — five other sources the app already had were invisible in it, and social
-accounts joined as the seventh when the Socials panel shipped.
+true — five other sources the app already had were invisible in it, social accounts
+joined as the seventh when the Socials panel shipped, and the Craft suite is the eighth.
 
-## The seven sources
+## The eight sources
 
 | Category | Source | Read | Real state |
 | --- | --- | --- | --- |
@@ -40,13 +45,18 @@ accounts joined as the seventh when the Socials panel shipped.
 | Chat & Relays | channels | `GET /api/channels` | `Channel.enabled`, `relay.phase`, `lastError` |
 | Social Accounts | social accounts | `GET /api/social/accounts` | `SocialAccount.status`, `enabled`, `lastError` |
 | Third-party Integrations | the `integrations` collection | `GET /api/integrations` | `status`, `category`, `environment` |
+| Craft Suite (ArtCraft) | the 17 app contracts | `GET /api/craft/apps` | `installed`, `CraftAppConfig`, `CraftSessionInfo.state` |
 
 Each read is the query its own panel already uses, so opening Integrations adds no
 endpoint and React Query dedupes whatever is cached. A source that fails contributes
 nothing rather than blanking the page.
 
 **A cloud provider with no stored key is still a row.** That is the point of a
-directory: you can see what is available before adding a key.
+directory: you can see what is available before adding a key. The same rule is why
+`GET /api/craft/apps` answers **200 with `enabled: false`** while `LOFIAISTUDIO_CRAFT`
+is off instead of a 503: the panel draws all 17 rows and every one of them says the
+integration is off, which is a screen a reader can act on.
+
 
 ## What each row's state means
 
@@ -61,6 +71,7 @@ directory: you can see what is available before adding a key.
 | channel | relay `polling` / `connecting` | `retrying` / `stopped`, with `lastError` | — | `enabled: false` |
 | social | `status: 'connected'` | `needs_reauth` / `error`, with the platform's `lastError` | `status: 'unchecked'` | `enabled: false` |
 | third-party | `status: 'connected'` | `needs_config` | — | `disconnected` |
+| craft | `enabled`, and a session is up (or will open on the first call) | the app refused to start, in its own words | the CLI is not on this machine | the flag is off, or this app's own switch is off |
 
 `unconfigured` is deliberately **not** `disabled`: a provider with no key has never
 been set up, while a channel the user turned off was. Collapsing them would make the
@@ -85,10 +96,22 @@ Models panel's load semantics. A control that cannot act is not rendered, so a
 | channel | Test — `POST /api/channels/:id/test` (+ Discover) | the editor | **yes** — `Channel.enabled` | `DELETE /api/channels/:id` |
 | social | Sync now — `POST /api/social/accounts/:id/sync` | read-only inspector | **yes** — `SocialAccount.enabled` | none |
 | third-party | — (nothing to ping, and no importer) | the editor | **yes** — `status` | `DELETE /api/integrations/:id` |
+| craft | Connect / Disconnect — `POST /api/craft/apps/:id/{connect,disconnect}` | the editor (launch settings + folder grants) | **yes** — `CraftAppConfig.enabled` | none (nothing stored to delete) |
 
-Four kinds have a stored on/off flag and therefore a switch; three do not. Removal is
+Five kinds have a stored on/off flag and therefore a switch; two do not. Removal is
 offered only where this panel owns the row's lifecycle — mail accounts, calendars and
-social accounts are removed where they were created.
+social accounts are removed where they were created, and a Craft app has no credential
+to remove: its switch is the whole lifecycle the panel owns.
+
+**A Craft row's states are ordered, and the order is the point.** "The integration is
+off" is not "this app is not installed", and a disabled app is not a broken one, so the
+row decides in this sequence: flag → installed → the app's own switch → the session →
+ready. Two consequences worth knowing:
+
+- **Enabled with no session reads `Enabled`, not "Not connected".** The registry opens a
+  session on the first call, so "not connected" would describe a state a user never sees.
+- **The chip is the source's words**, so a row can read `Not installed`, `Will not start`,
+  `Enabled` or `Connected` while the tone still comes from the derived status.
 
 **Social is an inspector with two live controls, and that is deliberate.** Its sync is
 the same `POST /api/social/accounts/:id/sync` the Socials panel's *Sync now* calls
@@ -137,19 +160,20 @@ kind to it exactly as it delegates `'agent'` to `AgentLightbox`, so the Tasks bo
 buttons all land on the same surface.
 
 `drawerEntityId` is an **integration row id** — `'cloud:openai'`, `'channel:abc'`,
-`'calendar:acct-1'`, `'social:soc-1'` — rather than a collection id, because these rows are derived from
-seven sources. A `null` id opens the source picker.
+`'calendar:acct-1'`, `'social:soc-1'`, `'craft:photocraft'` — rather than a collection id, because these rows are derived from
+eight sources. A `null` id opens the source picker.
 
 ### Which tabs a kind really has
 
-| Kind | Credentials & Endpoints | Sync Settings & Relay Rules |
-| --- | --- | --- |
-| cloud | API key (write-only), base URL; modalities read-only | **absent** — no such fields |
-| account | the IMAP/SMTP form, both passwords write-only | **present** — `syncEnabled`, `syncIntervalMinutes` |
-| channel | bot token (write-only); chat id read-only | **present** — `enabled`, `behavior`, attached agents |
-| third-party | name, category, environment, client-side ID, config JSON | **present** — `status` |
-| runtime | endpoint, version, models, VRAM — read-only | absent |
-| calendar | provider, calendar name, last sync — read-only | absent |
+| Kind | Credentials & Endpoints | Sync Settings & Relay Rules | Tools & Folder Grants |
+| --- | --- | --- | --- |
+| cloud | API key (write-only), base URL; modalities read-only | **absent** — no such fields | absent |
+| account | the IMAP/SMTP form, both passwords write-only | **present** — `syncEnabled`, `syncIntervalMinutes` | absent |
+| channel | bot token (write-only); chat id read-only | **present** — `enabled`, `behavior`, attached agents | absent |
+| third-party | name, category, environment, client-side ID, config JSON | **present** — `status` | absent |
+| craft | CLI path, mode (headless/bridge), tool scope, live session facts | absent — a Craft app has no sync | **present** — the folder grants, and the runner |
+| runtime | endpoint, version, models, VRAM — read-only | absent | absent |
+| calendar | provider, calendar name, last sync — read-only | absent | absent |
 
 A tab that would be empty is not rendered. The two inspector kinds open the same
 shell, show their real facts, and say so in the footer: *"Read-only: this source has
@@ -175,6 +199,15 @@ nobody can test, and three of these hazards are real:
 `integrationProblem` is what reports it. That bug was found by the editor's own test
 suite rather than in use.
 
+**A Craft patch sends only the fields the app takes.** `craftPermissionFields(def)` is
+the authority on both sides — the tab renders those fields and nothing else, and
+`integrationPatch` filters the payload through the same list, so a draft cannot post a
+`writeRoots` for CADCraft (no grants) or a `paths` for PhotoCraft (read/write roots
+instead). `mode` and `enabled` are always explicit, because VectorCraft and LightCraft
+**attach to the open desktop app unless told otherwise** — a blank field must never be
+read as "attach". A repeatable app gets a textarea (one folder per line) and a
+non-repeatable one a single-line input, which is the same rule at the markup level.
+
 A save re-seeds the draft only when the record's *content* changes **and** the user has
 not typed, so a refetch cannot silently revert an edit — and the catalogue's keyless
 placeholder is replaced the moment the stored config arrives. The editor's body is
@@ -199,7 +232,8 @@ replaced should not accept input.
 
 ## API
 
-No new routes. The panel is a reader and a caller of what already exists:
+Almost no new routes: the panel is a reader and a caller of what already exists, plus
+the Craft control surface the eighth source needs.
 
 | Route | Used for |
 | --- | --- |
@@ -210,6 +244,12 @@ No new routes. The panel is a reader and a caller of what already exists:
 | `GET /api/calendarEvents/sources`, `POST /api/calendarEvents/sync/:accountId` | the calendar rows, Sync now |
 | `GET /api/channels`, `PUT/DELETE /api/channels/:id`, `POST /api/channels/:id/{test,discover}` | the relay rows |
 | `GET/PUT/POST/DELETE /api/integrations[/:id]` | the third-party rows (the generic CRUD surface) |
+| `GET /api/craft/apps`, `PUT /api/craft/apps/:id` | the Craft rows, their launch settings and folder grants |
+| `POST /api/craft/apps/:id/{connect,disconnect}` | Connect / Disconnect |
+| `GET /api/craft/apps/:id/tools`, `POST /api/craft/apps/:id/tools/:tool` | the `tools` tab's list and the runner |
+
+The Craft routes are 503 while `LOFIAISTUDIO_CRAFT` is off — except `GET /apps`, which
+reports the flag in its body. See `docs/context/artcraft.md` for the whole ladder.
 
 ## Not implemented (deliberate)
 
@@ -239,11 +279,11 @@ No new routes. The panel is a reader and a caller of what already exists:
 
 | Area | File |
 | --- | --- |
-| Rows from the seven reads, status derivation per kind (including a social account's four states), the capability table, stats, attention caption, filter, sort | `.../integrations/integrationHelpers.test.ts` |
+| Rows from the eight reads, status derivation per kind (including a social account's four states and a Craft app's five), the capability table, stats, attention caption, filter, sort | `.../integrations/integrationHelpers.test.ts` |
 | Kind metadata, the capability table pinned, colours, category counts, option tables | `.../integrations/integrationCatalog.test.ts` |
-| Draft ↔ record, the patch rules (secrets!), problems, dirty, copy payload | `.../integrations/integrationEditorHelpers.test.ts` |
-| Panel wiring: every source renders, pills, search, status, layout, validate, the switches, ping all, a social sync, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
-| The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
+| Draft ↔ record, the patch rules (secrets! and the Craft grant filter), problems, dirty, copy payload | `.../integrations/integrationEditorHelpers.test.ts` |
+| Panel wiring: every source renders, pills, search, status, layout, validate, the switches, ping all, a social sync, a Craft connect, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
+| The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, the `tools` tab's approval gate, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
 | The drawer's delegation contract for the `'integration'` kind | `apps/web/src/components/layout/QuickDrawer.test.tsx` |
 
 ```sh
@@ -252,7 +292,7 @@ npm test -w @lofiaistudio/web -- src/components/layout/QuickDrawer.test.tsx
 npm test -w @lofiaistudio/web -- src/components/panels/settings
 ```
 
-The panel tests drive the wire with MSW (`@/test/msw`), so the six reads are the real
+The panel tests drive the wire with MSW (`@/test/msw`), so the eight reads are the real
 contract: a panel that stopped asking for one of them would fail there rather than
 render an empty category. `IntegrationsPanel.test.tsx` waits on a `ready()` helper
 rather than on a card existing, because the catalogue's cloud rows render *before*

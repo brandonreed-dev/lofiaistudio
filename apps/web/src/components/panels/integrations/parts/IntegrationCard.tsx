@@ -12,6 +12,8 @@ const PRIMARY_LABELS: Partial<Record<IntegrationActionId, string>> = {
   reconnect: 'Reconnect',
   sync: 'Sync now',
   test: 'Test',
+  connect: 'Connect',
+  disconnect: 'Disconnect',
 };
 
 /**

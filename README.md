@@ -123,6 +123,21 @@ opt-in only, per [Local vs Cloud Mode](#local-vs-cloud-mode). Every provider wit
 stored on/off switch: a provider switched off keeps its key but leaves the adapter registry, so it is
 never selected.
 
+## Craft Suite (MCP client)
+
+The Studio can host the **17 desktop apps of the Craft suite** as a client: each app ships a CLI with an
+`mcp` subcommand speaking JSON-RPC 2.0 over stdio, so PhotoCraft, SoundCraft, FigCraft and the rest appear
+as the eighth Integrations source — one row per app, with its real install and session state. An agent's
+Craft tools are namespaced (`c_photocraft_doc_inspect`), **a tool that does not declare itself read-only
+is a write**, and every write is held for approval. A room, a schedule or a workflow node has nobody to
+ask, so those surfaces are handed the **reading tools only** — the write is not offered rather than
+offered and refused. Folder grants are the boundary: the CLI sees those folders and nothing else, and a
+grant may not contain the Studio's own data directory.
+
+Off by default — set `LOFIAISTUDIO_CRAFT=1` in `.env` (then restart the server) or in the shell, and
+reload the panel. See [docs/context/artcraft.md](docs/context/artcraft.md) for the per-app flag contract
+and the whole ladder.
+
 ## Getting Started
 
 ### Prerequisites

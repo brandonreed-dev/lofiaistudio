@@ -29,6 +29,9 @@ const PRIMARY_ITEMS: Partial<Record<IntegrationActionId, { label: string; icon: 
   reconnect: { label: 'Reconnect runtimes', icon: RefreshCw },
   sync: { label: 'Sync now', icon: RefreshCw },
   test: { label: 'Test relay', icon: Zap },
+  // A Craft app has a process behind it, so the primary action is the one that starts or stops it.
+  connect: { label: 'Connect app', icon: Power },
+  disconnect: { label: 'Disconnect app', icon: Power },
 };
 
 /**

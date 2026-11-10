@@ -20,7 +20,7 @@ import type {
 } from './types';
 
 /** How a kind's icon is named here; the badge component maps it to a Lucide icon. */
-export type IntegrationIcon = 'cloud' | 'cpu' | 'mail' | 'calendar' | 'send' | 'megaphone' | 'plug';
+export type IntegrationIcon = 'cloud' | 'cpu' | 'mail' | 'calendar' | 'send' | 'megaphone' | 'plug' | 'craft';
 
 export interface IntegrationKindMeta {
   /** The row's subtitle, e.g. `Cloud AI provider`. */
@@ -40,6 +40,9 @@ export const KIND_META: Record<IntegrationKind, IntegrationKindMeta> = {
   channel: { label: 'Chat relay', categoryLabel: 'Chat & Relays', icon: 'send', colour: '#229ed9' },
   social: { label: 'Social account', categoryLabel: 'Social Accounts', icon: 'megaphone', colour: '#8c6cff' },
   'third-party': { label: 'Integration', categoryLabel: 'Third-party Integrations', icon: 'plug', colour: '#5e6ad2' },
+  // The Craft suite is a family of desktop apps driven over MCP, so it gets its own colour rather
+  // than the generic plug's: a user looking for PhotoCraft is looking for a *creative tool*.
+  craft: { label: 'Craft app', categoryLabel: 'Craft Suite (ArtCraft)', icon: 'craft', colour: '#f97316' },
 };
 
 /**
@@ -106,12 +109,22 @@ export const KIND_CAPABILITIES: Record<IntegrationKind, IntegrationCapabilities>
   channel: { primary: 'test', editable: true, tabs: ['credentials', 'sync'], remove: true, toggle: true },
   social: { primary: 'sync', editable: false, tabs: ['credentials'], remove: false, toggle: true },
   'third-party': { editable: true, tabs: ['credentials', 'sync'], remove: true, toggle: true },
+  /**
+   * A Craft app: connect (there is a process to start), edit (the grants and the CLI path are
+   * stored settings), and a `tools` tab that is not a form at all — it runs calls.
+   *
+   * `remove` stays false on purpose: there is no stored credential to delete, and "disconnect" is
+   * its own action rather than a destructive one. The switch writes `enabled`, which is what the
+   * agent's tool list and the registry both read.
+   */
+  craft: { primary: 'connect', editable: true, tabs: ['credentials', 'tools'], remove: false, toggle: true },
 };
 
 /** The tab strip's labels. */
 export const EDITOR_TAB_LABELS: Record<IntegrationEditorTab, string> = {
   credentials: 'Credentials & Endpoints',
   sync: 'Sync Settings & Relay Rules',
+  tools: 'Tools & Folder Grants',
 };
 
 /** The category pills, in the order the panel renders them. */
@@ -124,6 +137,7 @@ export const CATEGORY_PILLS: { id: IntegrationCategory; label: string; icon: Int
   { id: 'channel', label: KIND_META.channel.categoryLabel, icon: 'send' },
   { id: 'social', label: KIND_META.social.categoryLabel, icon: 'megaphone' },
   { id: 'third-party', label: KIND_META['third-party'].categoryLabel, icon: 'plug' },
+  { id: 'craft', label: KIND_META.craft.categoryLabel, icon: 'craft' },
 ];
 
 /** The sort select's options. Only fields a row really carries. */
@@ -161,6 +175,7 @@ export function categoryCounts(rows: IntegrationRow[]): Record<IntegrationCatego
     channel: 0,
     social: 0,
     'third-party': 0,
+    craft: 0,
   };
   for (const row of rows) counts[row.kind] += 1;
   return counts;

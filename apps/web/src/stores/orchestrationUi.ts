@@ -32,6 +32,8 @@ export type DrawerTab =
   | 'runs'
   | 'credentials'
   | 'sync'
+  /** The Integrations editor's third tab: a Craft app's tools and its folder grants. */
+  | 'tools'
   /** The Skills editor's own tabs — it is the fourth panel with a panel-owned lightbox. */
   | 'definition'
   | 'test'

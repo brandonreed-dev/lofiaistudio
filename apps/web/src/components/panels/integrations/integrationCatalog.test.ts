@@ -14,7 +14,17 @@ import {
 } from './integrationCatalog';
 import type { IntegrationKind, IntegrationStatus } from './types';
 
-const KINDS: IntegrationKind[] = ['cloud', 'runtime', 'account', 'calendar', 'channel', 'social', 'third-party'];
+const KINDS: IntegrationKind[] = [
+  'cloud',
+  'runtime',
+  'account',
+  'calendar',
+  'channel',
+  'social',
+  'third-party',
+  // The eighth source: the Craft suite's MCP client host.
+  'craft',
+];
 const STATUSES: IntegrationStatus[] = ['connected', 'attention', 'disabled', 'unconfigured'];
 
 /** A row stub — only the fields the catalogue functions read. */

@@ -15,12 +15,20 @@
  *   "needs attention" figure lie.
  */
 
-import { CLOUD_PROVIDERS, RUNTIME_LABELS, applyPatch, socialPlatformDef } from '@lofiaistudio/shared';
+import {
+  CLOUD_PROVIDERS,
+  RUNTIME_LABELS,
+  applyPatch,
+  craftAppDefinition,
+  socialPlatformDef,
+} from '@lofiaistudio/shared';
 import type {
   CalendarSource,
   CalendarSyncState,
   ChannelWithStatus,
   CloudProviderConfig,
+  CraftAppsResponse,
+  CraftDomain,
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
@@ -49,6 +57,12 @@ export interface IntegrationSourcesInput {
   channels: ChannelWithStatus[];
   socialAccounts: SocialAccount[];
   integrations: Integration[];
+  /**
+   * `GET /api/craft/apps` — the flag **in the body**, plus every app's install, config and session
+   * state. `undefined` means the read has not arrived (or the build predates the route), which
+   * contributes no rows rather than 17 rows of invented state.
+   */
+  craft: CraftAppsResponse | undefined;
 }
 
 export interface IntegrationDirectory {
@@ -61,6 +75,31 @@ export interface IntegrationDirectory {
 export function integrationRowId(kind: IntegrationKind, sourceId: string): string {
   return `${kind}:${sourceId}`;
 }
+
+/**
+ * What a Craft app edits, as the row's subtitle.
+ *
+ * A local table rather than a shared one, for the same reason `CLOUD_PROVIDER_COLOURS` is: the
+ * shared union is identity, and the words a directory uses to describe it are display.
+ */
+const CRAFT_DOMAIN_LABELS: Record<CraftDomain, string> = {
+  image: 'Image',
+  vector: 'Vector',
+  audio: 'Audio',
+  video: 'Video',
+  layout: 'Layout',
+  document: 'Document',
+  presentation: 'Presentation',
+  spreadsheet: 'Spreadsheet',
+  cad: 'CAD',
+  effects: 'Effects',
+  lighting: 'Lighting',
+  pdf: 'PDF',
+  '3d': '3D',
+  texture: 'Texture',
+  material: 'Material',
+  investigation: 'Investigation',
+};
 
 /** Split a row id back into its parts; `undefined` for anything malformed. */
 export function parseIntegrationRowId(id: string): { kind: IntegrationKind; sourceId: string } | undefined {
@@ -455,7 +494,92 @@ function thirdPartyRows(integrations: Integration[]): IntegrationDirectory {
   return { rows, records };
 }
 
-/** Merge all seven sources into one directory. */
+/**
+ * The Craft suite: one row per app, in the state the route reported.
+ *
+ * Five things decide a row, and **the order matters** — a flag that is off is not the same problem
+ * as an app that is not installed, and a disabled app is not a broken one. Each answers with the
+ * status the directory already has words for:
+ *
+ * | situation | status | label |
+ * | --- | --- | --- |
+ * | the integration flag is off | `disabled` | Integration off |
+ * | the CLI is not on this machine | `unconfigured` | Not installed |
+ * | installed, but the app's own switch is off | `disabled` | Not enabled |
+ * | the session refused to start | `attention` | Will not start |
+ * | enabled, no session yet (it opens on the first call) | `connected` | Enabled |
+ * | a session is up | `connected` | Connected — *N tools* |
+ *
+ * `unconfigured` for "not installed" is the honest reuse: the row has never been set up **here**,
+ * which is exactly what the status means, and the reason says which half is missing.
+ */
+function craftRows(response: CraftAppsResponse | undefined): IntegrationDirectory {
+  const rows: IntegrationRow[] = [];
+  const records: Record<string, IntegrationSourceRecord> = {};
+  if (!response) return { rows, records };
+
+  for (const app of response.apps) {
+    const def = craftAppDefinition(app.id);
+    if (!def) continue;
+
+    const id = integrationRowId('craft', app.id);
+    const config = app.config;
+    const enabled = config?.enabled === true;
+    const session = app.session;
+
+    let status: IntegrationStatus;
+    let statusLabel: string;
+    let statusReason: string | undefined;
+
+    if (!response.enabled) {
+      status = 'disabled';
+      statusLabel = 'Integration off';
+      statusReason = 'The Craft integration is off. Set LOFIAISTUDIO_CRAFT=1 to use it.';
+    } else if (!app.installed) {
+      status = 'unconfigured';
+      statusLabel = 'Not installed';
+      statusReason = `${def.name} is not on this machine. Install it, or point this row at its CLI.`;
+    } else if (!enabled) {
+      status = 'disabled';
+      statusLabel = 'Not enabled';
+      statusReason = 'Switch this app on to let a chat call it.';
+    } else if (session.state === 'error') {
+      status = 'attention';
+      statusLabel = 'Will not start';
+      statusReason = session.lastError ?? `${def.name} refused to start.`;
+    } else if (session.state === 'ready') {
+      status = 'connected';
+      statusLabel = 'Connected';
+    } else {
+      // Enabled, no session yet. The registry opens one on the first call, so the row really is
+      // usable and saying "not connected" would describe a state the user never sees.
+      status = 'connected';
+      statusLabel = session.state === 'connecting' ? 'Starting…' : 'Enabled';
+    }
+
+    const capabilities = KIND_CAPABILITIES.craft;
+    rows.push({
+      id,
+      kind: 'craft',
+      sourceId: app.id,
+      name: def.name,
+      detail: `${CRAFT_DOMAIN_LABELS[def.domain]} · ${def.suite === 'artcraft' ? 'ArtCraft' : 'Craft Tools'}`,
+      status,
+      statusLabel,
+      ...(statusReason ? { statusReason } : {}),
+      capabilities:
+        app.installed && enabled && response.enabled
+          ? // There is a process to start, or one to close. Both are honest primaries.
+            { ...capabilities, primary: session.state === 'ready' ? 'disconnect' : 'connect' }
+          : withoutPrimary(capabilities),
+      ...(app.installed && response.enabled ? { toggle: { checked: enabled, label: `Enable ${def.name}` } } : {}),
+    });
+    records[id] = { kind: 'craft', app };
+  }
+  return { rows, records };
+}
+
+/** Merge all eight sources into one directory. */
 export function buildIntegrationDirectory(sources: IntegrationSourcesInput): IntegrationDirectory {
   const parts = [
     cloudRows(sources.cloudProviders),
@@ -465,6 +589,7 @@ export function buildIntegrationDirectory(sources: IntegrationSourcesInput): Int
     channelRows(sources.channels),
     socialRows(sources.socialAccounts),
     thirdPartyRows(sources.integrations),
+    craftRows(sources.craft),
   ];
   return {
     rows: parts.flatMap((part) => part.rows),

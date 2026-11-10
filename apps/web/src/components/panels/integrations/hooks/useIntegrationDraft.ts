@@ -15,7 +15,7 @@ import {
   integrationProblem,
   integrationRecordKey,
 } from '../integrationEditorHelpers';
-import { cloudProviderKeys } from './useIntegrationSources';
+import { cloudProviderKeys, craftKeys } from './useIntegrationSources';
 import type { AccountDraft, IntegrationDraft, IntegrationSourceRecord } from '../types';
 
 /**
@@ -112,6 +112,16 @@ export function useIntegrationDraft(record: IntegrationSourceRecord | undefined)
           } else {
             await createEntity('integrations', payload);
           }
+          break;
+        }
+        case 'craft': {
+          // The route validates the same config this form did, and closes the session the old one
+          // was running — so a save is never a half-applied argv.
+          await api(`/api/craft/apps/${encodeURIComponent(record.app.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          void queryClient.invalidateQueries({ queryKey: craftKeys.apps });
           break;
         }
         // Inspectors: there is nothing to write, and the footer says so.
