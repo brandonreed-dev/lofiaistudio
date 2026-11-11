@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LoFi AI Studio 0.2.0 — Product Overview</title>
+<meta name="description" content="Product overview deck for LoFi AI Studio 0.2.0: a local-first dashboard for text, image, audio, video and 3D models, with agents, workflows, skills and jobs on top.">
+<style>
+:root{
+  --bg:#0e0d14;--bg2:#15131f;--card:#1a1826;--line:#2a2740;--tx:#f1effa;--mut:#a09cbc;
+  --acc:#8b6bff;--acc2:#ff5fa8;--ok:#3ddc97;--warn:#ffc857;--glow:#8b6bff33;
+  --grad:linear-gradient(135deg,var(--acc),var(--acc2));
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --s:1;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);overflow:hidden;
+  font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,p,ul{margin:0}
+img{max-width:100%}
+b,strong{font-weight:700}
+
+/* ---------- stage ---------- */
+#deck{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden}
+#stage{position:relative;width:1280px;height:720px;transform:scale(var(--s));transform-origin:center center}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;
+  padding:54px 64px 40px;overflow:hidden;
+  background:radial-gradient(760px 420px at 82% -10%,var(--glow),transparent 68%),var(--bg)}
+.slide.on{display:flex}
+.slide::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--grad);opacity:.55}
+
+/* ---------- type ---------- */
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:11.5px;font-weight:700;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+.eyebrow::before{content:"";width:22px;height:2px;border-radius:2px;background:var(--grad)}
+h1{font-size:58px;line-height:1.03;letter-spacing:-.035em;font-weight:800;margin:16px 0 16px}
+h2{font-size:41px;line-height:1.12;letter-spacing:-.028em;font-weight:800;margin:12px 0 12px;max-width:26ch}
+h3{font-size:15px;line-height:1.3;letter-spacing:-.01em;font-weight:700}
+.gt{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:17px;color:var(--mut);max-width:66ch;line-height:1.6}
+.note{font-size:12.5px;color:var(--mut)}
+.mono{font-family:var(--mono)}
+code{font-family:var(--mono);font-size:.92em;background:#ffffff10;border:1px solid var(--line);
+  border-radius:5px;padding:1px 5px;color:var(--tx)}
+
+/* ---------- furniture ---------- */
+.foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding-top:12px;
+  border-top:1px solid var(--line);font-size:11.5px;color:var(--mut)}
+.foot .mk{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:13px}
+.foot .sp{flex:1}
+.cap{font-size:10.5px;letter-spacing:.04em;color:var(--mut);margin-top:7px}
+
+/* ---------- cover ---------- */
+.disc{position:absolute;right:-130px;top:50%;width:600px;height:600px;transform:translateY(-50%);
+  border-radius:50%;opacity:.6;z-index:0;
+  background:repeating-radial-gradient(circle at center,#1e1b31 0 5px,#171426 5px 10px);
+  box-shadow:inset 0 0 0 1px var(--line),0 40px 120px var(--glow)}
+.disc::after{content:"";position:absolute;inset:0;margin:auto;width:210px;height:210px;border-radius:50%;
+  background:var(--grad);box-shadow:0 0 90px var(--glow)}
+.disc::before{content:"";position:absolute;inset:0;margin:auto;width:26px;height:26px;border-radius:50%;
+  background:var(--bg);z-index:2}
+.cov{position:relative;z-index:1;max-width:660px;margin:auto 0}
+.bdg{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);
+  border-radius:99px;padding:5px 14px 5px 6px;font-size:12px;color:var(--mut)}
+.bdg b{background:var(--grad);color:#fff;border-radius:99px;padding:2px 9px;font-size:10.5px;letter-spacing:.08em}
+
+/* ---------- layout helpers ---------- */
+.grid{display:grid;gap:15px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g5{grid-template-columns:repeat(5,1fr)}
+.cols{display:grid;grid-template-columns:1.55fr .95fr;gap:22px;align-items:start}
+.cols.wide{grid-template-columns:1.25fr 1fr}
+.cols.even{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 19px}
+.card h3{margin-bottom:7px}
+.card p{font-size:13px;line-height:1.55;color:var(--mut)}
+.num{font:700 10px/1 var(--mono);letter-spacing:.12em;margin-right:7px;vertical-align:1px;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card.hot{border-color:#4a3a7a;box-shadow:0 10px 34px #8b6bff1f}
+.g5 .card{padding:15px 14px}
+.g5 .card h3{font-size:14px;margin-bottom:5px}
+.g5 .card p{font-size:12px;line-height:1.5}
+
+/* ---------- lists ---------- */
+.tick{list-style:none;display:grid;gap:13px;font-size:13.5px;line-height:1.55;color:var(--mut)}
+.tick li{position:relative;padding-left:21px}
+.tick li::before{content:"";position:absolute;left:0;top:6px;width:9px;height:9px;border-radius:3px;background:var(--grad)}
+.tick b{color:var(--tx)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:4px 11px;
+  font-size:11.5px;color:var(--mut);white-space:nowrap}
+
+/* ---------- screenshots ---------- */
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg2);
+  box-shadow:0 20px 50px #0007}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-top:18px}
+.strip .shot{height:182px}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.gal .shot{height:186px}
+
+/* ---------- terminal ---------- */
+.term{background:#0a0910;border:1px solid var(--line);border-radius:13px;padding:16px 18px;
+  font:12.5px/1.95 var(--mono);color:var(--tx);white-space:pre;overflow:hidden}
+.term .m{color:var(--mut)}
+.term .ok{color:var(--ok)}
+.term .w{color:var(--warn)}
+.term .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
+
+/* ---------- tables ---------- */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+th{color:var(--mut);font-weight:700;font-size:10px;letter-spacing:.11em;text-transform:uppercase;padding-bottom:6px}
+td:first-child{font-weight:700;color:var(--tx);white-space:nowrap}
+td.dim{color:var(--mut)}
+tbody tr:last-child td{border-bottom:0}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.stat .n{font-size:42px;font-weight:800;letter-spacing:-.04em;line-height:1;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat .l{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.45}
+
+/* ---------- timeline ---------- */
+.tl{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:24px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 14px}
+.st .v{font-size:10px;letter-spacing:.13em;font-weight:700;color:var(--mut)}
+.st .n{font-size:14px;font-weight:700;margin:4px 0 4px}
+.st .d{font-size:11px;color:var(--mut);line-height:1.5}
+.st.now{border:1px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box;
+  box-shadow:0 10px 34px var(--glow)}
+.st.now .v{color:var(--acc2)}
+.st.done .v::after{content:" ✓";color:var(--ok)}
+
+/* ---------- diagram ---------- */
+.diagram{background:#0a0910;border:1px solid var(--line);border-radius:13px;padding:16px 18px;
+  font:12px/1.85 var(--mono);color:var(--mut);white-space:pre;overflow:hidden}
+.diagram b{color:var(--tx);font-weight:700}
+.diagram .ar{color:var(--acc)}
+
+/* ---------- cta ---------- */
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 14px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:11px;padding:10px 18px;
+  border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:13px;font-weight:700;text-decoration:none}
+.btn.p{background:var(--grad);border:0;color:#fff;box-shadow:0 10px 30px var(--glow)}
+.btn span.pend{font-weight:600;font-size:10px;color:#ffffffa8}
+
+/* ---------- controls ---------- */
+.bar{position:fixed;top:14px;right:16px;z-index:60;opacity:.6;transition:opacity .18s ease;
+  display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:99px;
+  border:1px solid var(--line);background:#0e0d14d9;backdrop-filter:blur(14px)}
+.bar:hover,.bar:focus-within{opacity:1}
+.bar button{border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer;
+  font:600 11.5px/1 Inter,system-ui,sans-serif;padding:6px 10px;border-radius:99px}
+.bar button:hover{border-color:var(--acc)}
+.bar button:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.bar .cnt{font-size:11.5px;color:var(--mut);min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* ---------- print / PDF ---------- */
+@media print{
+  @page{size:13.334in 7.5in;margin:0}
+  html,body{overflow:visible;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #deck{position:static;display:block;overflow:visible}
+  #stage{width:auto;height:auto;transform:none}
+  .slide{position:relative;display:flex!important;width:1280px;height:720px;
+    break-after:page;page-break-after:always;break-inside:avoid}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .bar{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="deck">
+<div id="stage">
+
+<!-- 1 · COVER -->
+<section class="slide cover" aria-label="Cover">
+  <div class="disc" aria-hidden="true"></div>
+  <div class="cov">
+    <span class="bdg"><b>v0.2.0</b> Foundation</span>
+    <h1>Your AI studio.<br><span class="gt">Entirely on your machine.</span></h1>
+    <p class="lead">Chat, create images, audio, video and 3D, automate workflows, and run a team of agents — all on local models. No cloud required, no automatic fallback, nothing leaves your computer.</p>
+    <div class="chips">
+      <span class="chip">Local only</span>
+      <span class="chip">Works offline</span>
+      <span class="chip">Bring your own models</span>
+      <span class="chip">MIT licensed</span>
+    </div>
+  </div>
+  <div class="foot">
+    <span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>lofiaistudio.com</span>
+    <span class="sp"></span><span>Product overview · 2026</span>
+  </div>
+</section>
+
+<!-- 2 · PROBLEM -->
+<section class="slide" aria-label="The problem">
+  <span class="eyebrow">The problem</span>
+  <h2>A studio's worth of tools.<br><span class="gt">None of them talking to each other.</span></h2>
+  <p class="lead">Running AI locally today is an assembly job: a chat app here, an image app there, a Python wrapper for speech, and a folder of shell scripts holding the whole thing together.</p>
+  <div class="grid g3" style="margin-top:24px">
+    <div class="card">
+      <h3>Separate installs</h3>
+      <p>Each modality is its own runtime with its own configuration, its own model folder, and its own idea of what a &ldquo;job&rdquo; is.</p>
+    </div>
+    <div class="card">
+      <h3>No connective tissue</h3>
+      <p>No shared memory between them, no schedule, no approval step, and no single place to see what ran, on which model, for how long.</p>
+    </div>
+    <div class="card">
+      <h3>The cloud shortcut</h3>
+      <p>Hosted platforms solve the integration problem by moving your data off the machine and billing per token — with a fallback to a server you never chose.</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">This is the gap the project was built to close — the framing above is qualitative, not a benchmark.</p>
+  <div class="chips" style="margin-top:14px">
+    <span class="chip">a chat app</span><span class="chip">an image app</span><span class="chip">a Python TTS wrapper</span>
+    <span class="chip">three shell scripts</span><span class="chip">a spreadsheet of prompts</span><span class="chip">and no idea what ran last night</span>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 3 · THE PRODUCT -->
+<section class="slide" aria-label="The product">
+  <span class="eyebrow">The product</span>
+  <h2>One dashboard. Five modalities. <span class="gt">One deck.</span></h2>
+  <p class="lead">A single workspace for discovering, configuring and running models — with an orchestration layer on top, so a model can do more than answer one prompt.</p>
+  <div class="cols" style="margin-top:18px">
+    <div>
+      <div class="shot" style="height:332px">
+        <img src="../screenshots/v0.1.0/1-Dashboard.png" alt="LoFi AI Studio dashboard with runtime status, activity and usage figures">
+      </div>
+      <p class="cap">The Dashboard — runs, success rate, latency and usage at a glance.</p>
+    </div>
+    <ul class="tick">
+      <li><b>Five modalities in one navigation</b> — Text, Image, Audio, Video, 3D.</li>
+      <li><b>One model picker per modality</b>, with the runtime behind it named.</li>
+      <li><b>Local by default</b>; cloud only when you switch it on, per job.</li>
+      <li><b>Everything measured</b> — runs, latency, and what stayed on your disk.</li>
+    </ul>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+
+<!-- 4 · LOCAL-FIRST -->
+<section class="slide" aria-label="Local-first, not local-only">
+  <span class="eyebrow">Local-first, on purpose</span>
+  <h2>Your studio <span class="gt">never phones home.</span></h2>
+  <p class="lead">Models run on your hardware and your data stays on your disk. A cloud model is a choice you make, not a fallback the app makes for you.</p>
+  <div class="cols wide" style="margin-top:16px">
+    <ul class="tick">
+      <li><b>No silent fallback.</b> When a runtime is offline you are told — the prompt is not quietly forwarded somewhere else.</li>
+      <li><b>Cloud is a per-job decision.</b> Explicit confirmation, plus a per-role permission for who may send data off the machine.</li>
+      <li><b>Keys encrypted at rest</b> with AES-256-GCM, keyed by an environment, keychain or file key provider.</li>
+      <li><b>Offline once downloaded.</b> Chat, audio, workflows and agents keep running with no connection at all.</li>
+      <li><b>Nothing to be priced out of.</b> No per-token meter, no rate limit, and no model deprecated underneath you by a vendor's roadmap.</li>
+    </ul>
+    <div>
+      <div class="term"><span class="m">// activity — example</span>
+<span class="ok">✓</span> Text completion    <span class="m">local model · 0.8 s</span>
+<span class="ok">✓</span> Speech synthesized <span class="m">transformers · 4.1 s audio</span>
+<span class="ok">✓</span> Workflow finished  <span class="m">Runtime Health Check</span>
+<span class="w">!</span> ComfyUI offline    <span class="m">not sent to the cloud</span>
+<span class="g">cost: $0.00 · nothing left this machine</span></div>
+      <p class="cap">Illustrative log. The Activity panel records real runs with model, latency and status.</p>
+    </div>
+  </div>
+  <div class="card hot" style="margin-top:16px">
+    <h3>The whole point</h3>
+    <p>The app never switches to the cloud on its own. You enable it yourself, for one job, knowing exactly what is about to leave and where it is going.</p>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 5 · MODALITIES -->
+<section class="slide" aria-label="Five modalities">
+  <span class="eyebrow">What it does</span>
+  <h2>Five modalities. <span class="gt">Every parameter exposed.</span></h2>
+  <div class="grid g5" style="margin-top:18px">
+    <div class="card"><h3><span class="num">01</span>Text</h3>
+      <p>Streaming chat, system prompts, document context, prompt templates, memory modes and a per-reply tool trace.</p></div>
+    <div class="card"><h3><span class="num">02</span>Image</h3>
+      <p>Text-to-image and image-to-image through ComfyUI. Steps, CFG, sampler, scheduler, galleries with full metadata.</p></div>
+    <div class="card"><h3><span class="num">03</span>Audio</h3>
+      <p>Speech-to-text and text-to-speech in one workspace, with an independent model for each direction.</p></div>
+    <div class="card"><h3><span class="num">04</span>Video</h3>
+      <p>Text-to-video through ComfyUI and Wan 2.2, with frames, FPS, steps and seed in the panel.</p></div>
+    <div class="card"><h3><span class="num">05</span>3D</h3>
+      <p>Text-to-3D and image-to-3D, previewed in an interactive model viewer before you export.</p></div>
+  </div>
+  <div class="strip">
+    <div class="shot"><img src="../screenshots/v0.1.0/4-Text.png" alt="Text chat panel with model selection and parameters"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/5-Image.png" alt="Image generation panel with diffusion parameters and gallery"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/6-Audio.png" alt="Audio panel with speech-to-text and text-to-speech"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/7-Video.png" alt="Video panel with Wan text-to-video parameters"></div>
+  </div>
+  <p class="cap">Each panel keeps its own model picker and parameters — the same shell, five different jobs. Screenshots from the v0.1.0 build.</p>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 6 · ZERO SETUP -->
+<section class="slide" aria-label="Zero-setup runtimes">
+  <span class="eyebrow">Zero setup</span>
+  <h2>It works out of the box. <span class="gt">Runtimes are optional.</span></h2>
+  <p class="lead">Text and speech run on built-in engines, so there is nothing to install before your first generation. Bring Ollama, ComfyUI, Unsloth or the Qwen3 wrapper when you want them.</p>
+  <div style="margin-top:18px">
+    <table>
+      <thead><tr><th>Modality</th><th>Runs today</th><th>Optional accelerants</th><th>Cloud (opt-in)</th></tr></thead>
+      <tbody>
+        <tr><td>Text</td><td>Built-in llama.cpp</td><td class="dim">Ollama · Unsloth Desktop · any OpenAI-compatible server</td><td class="dim">OpenAI · Anthropic · DeepSeek · OpenRouter · Together.ai</td></tr>
+        <tr><td>Image</td><td>ComfyUI</td><td class="dim">Unsloth Desktop</td><td class="dim">OpenAI Images · Stability AI</td></tr>
+        <tr><td>Audio</td><td>Built-in transformers.js</td><td class="dim">Qwen3-ASR / Qwen3-TTS wrapper</td><td class="dim">ElevenLabs (TTS)</td></tr>
+        <tr><td>Video</td><td>ComfyUI · Wan 2.2</td><td class="dim">Unsloth Desktop</td><td class="dim">—</td></tr>
+        <tr><td>3D</td><td>ComfyUI · Hunyuan3D / Trellis</td><td class="dim">Unsloth Desktop</td><td class="dim">—</td></tr>
+        <tr><td>Embeddings</td><td>transformers.js · llama.cpp</td><td class="dim">Ollama · any OpenAI-compatible server</td><td class="dim">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:14px">Cloud adapters exist only for the providers listed. Everything else is labelled &ldquo;no adapter yet&rdquo; rather than offered and then failing. Vector indices move fully in-process in 0.2.0, so they no longer need an external runtime.</p>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+
+<!-- 7 · ORCHESTRATION -->
+<section class="slide" aria-label="Orchestration">
+  <span class="eyebrow">Orchestration</span>
+  <h2>Models that do more than <span class="gt">answer a prompt.</span></h2>
+  <p class="lead">A layer above the modalities: work that carries memory, chains together, waits for approval, and runs while you are asleep.</p>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>Agents</h3>
+      <p>Personas with their own model, voice, skills and capability flags. Every piece of agent work is recorded as a run, so the roster shows measurements rather than counters.</p></div>
+    <div class="card"><h3>Workflows</h3>
+      <p>A visual node editor, with import and export compatible with ComfyUI and n8n graphs.</p></div>
+    <div class="card"><h3>Skills</h3>
+      <p>The smallest unit of capability: an HTTP call, a workflow trigger, an in-process Studio operation, or an internal note.</p></div>
+    <div class="card"><h3>Jobs</h3>
+      <p>Cron schedules <em>and</em> event triggers — a failed run, an offline runtime, a received webhook, a new output — with history and an activity heatmap.</p></div>
+    <div class="card"><h3>Group Chat</h3>
+      <p>Several agents in one room: they take turns round-robin, or a Judge plans, delegates and reviews a jury of specialists.</p></div>
+    <div class="card"><h3>Tasks &amp; Projects</h3>
+      <p>A Kanban board where agents can be assignees, and environment graphs built on the same node editor.</p></div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 8 · DEFAULTS -->
+<section class="slide" aria-label="Defaults that need no setup">
+  <span class="eyebrow">First five minutes</span>
+  <h2>Something to run <span class="gt">before you download a model.</span></h2>
+  <p class="lead">A fresh install is not an empty shell. The ship-with bundle is content, not code: imported on first boot, reconciled on every boot after, editable the moment you want to change it.</p>
+  <div class="stats" style="margin-top:20px">
+    <div class="stat"><div class="n">26</div><div class="l">default skills across 10 categories</div></div>
+    <div class="stat"><div class="n">6</div><div class="l">default workflows, ready to run</div></div>
+    <div class="stat"><div class="n">0</div><div class="l">setup steps before your first generation</div></div>
+  </div>
+  <div class="cols" style="margin-top:18px">
+    <div class="chips" style="margin-top:0">
+      <span class="chip">text.summarize</span><span class="chip">text.translate</span><span class="chip">text.proofread</span>
+      <span class="chip">text.redact_pii</span><span class="chip">audio.transcribe</span><span class="chip">voice.speak</span>
+      <span class="chip">image.generate</span><span class="chip">knowledge.index_folder</span><span class="chip">knowledge.search</span>
+      <span class="chip">calendar.create_event</span><span class="chip">board.create_task</span><span class="chip">studio.run_workflow</span>
+      <span class="chip">+14 more</span>
+    </div>
+    <div class="card">
+      <h3>The shipped workflows</h3>
+      <p>Ask · Batch summarise · Summarise one · Digest if anything · Runtime health check · Voice memo to minutes. Each one is a graph you can open, edit and run.</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">Defaults are files in <code>defaults/</code>, not rows baked into the database: adding one is adding a file, editing one in the panel makes it yours, and the whole bundle is optional.</p>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 9 · WORKDAY -->
+<section class="slide" aria-label="Beyond the prompt box">
+  <span class="eyebrow">The rest of the day</span>
+  <h2>Your whole workday. <span class="gt">Not just a prompt box.</span></h2>
+  <div class="cols" style="margin-top:16px">
+    <div class="grid g2">
+      <div class="card"><h3>Inbox</h3><p>Mail accounts synced and summarised, with unread counts that match the sidebar badge.</p></div>
+      <div class="card"><h3>Socials</h3><p>Publish to Bluesky, Reddit and X from one queue, with an honest <code>partial</code> state per target and an inbound feed for replies and mentions.</p></div>
+      <div class="card"><h3>Calendar</h3><p>CalDAV, Microsoft Graph and Google Calendar, with scheduled runs overlaid on the agenda.</p></div>
+      <div class="card"><h3>Tasks</h3><p>A Kanban board with priorities, labels, due dates, subtasks and agent assignees.</p></div>
+      <div class="card"><h3>Code</h3><p>A CodeMirror workspace over your Storage roots and the repo — file tree, JSON tools, diff and outline. Read and edit; it will not run your code.</p></div>
+      <div class="card"><h3>Activity</h3><p>Search every event with latency and token detail — the audit trail the cloud dashboard never gives you.</p></div>
+    </div>
+    <div>
+      <div class="shot" style="height:236px"><img src="../screenshots/v0.1.0/11-Tasks.png" alt="Task board with columns and cards"></div>
+      <div class="shot" style="height:120px;margin-top:11px"><img src="../screenshots/v0.1.0/12-Projects.png" alt="Projects panel listing project workspaces"></div>
+      <p class="cap">Tasks and Projects, from the v0.1.0 build.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+
+<!-- 10 · INTEGRATIONS -->
+<section class="slide" aria-label="Integrations and channels">
+  <span class="eyebrow">Integrations</span>
+  <h2>Connect what you choose. <span class="gt">Nothing you don't.</span></h2>
+  <div class="cols" style="margin-top:14px">
+    <div>
+      <div class="grid g3" style="gap:10px">
+        <div class="card"><h3>Cloud models</h3><p>OpenAI, Anthropic, DeepSeek, OpenRouter, Together.ai, ElevenLabs, Stability AI — each with a stored on/off switch.</p></div>
+        <div class="card"><h3>Chat channels</h3><p>Telegram relay today; Slack, Discord and Matrix alongside it, so an agent can hold a conversation where you already are.</p></div>
+        <div class="card"><h3>Craft suite</h3><p>17 desktop apps hosted as an MCP client. Writes are held for approval and folder grants are the boundary.</p></div>
+      </div>
+      <ul class="tick" style="margin-top:14px">
+        <li><b>Off is off.</b> A provider switched off keeps its key but leaves the adapter registry, so it is never selected.</li>
+        <li><b>Nothing to ask, nothing written.</b> A room, a schedule or a workflow node is handed reading tools only.</li>
+      </ul>
+      <div class="card" style="margin-top:14px">
+        <h3>Channels meet you where you are</h3>
+        <p>A Telegram message can produce a reply draft that waits for a human approval — the Chat badge counts drafts, not inbound traffic, so the sidebar answers "does something need me?" rather than "how noisy was it?".</p>
+      </div>
+    </div>
+    <div>
+      <div class="shot" style="height:318px"><img src="../screenshots/v0.1.0/18-Integrations.png" alt="Integrations panel listing sources and connection state"></div>
+      <p class="cap">Integrations — one row per source, each with its real connection state.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 11 · SECURITY -->
+<section class="slide" aria-label="Security">
+  <span class="eyebrow">Trust</span>
+  <h2>Privacy is a boundary, <span class="gt">not a promise.</span></h2>
+  <p class="lead">The defaults are the security model: loopback-only, token-checked, and quiet on the network.</p>
+  <div class="grid g3" style="margin-top:16px;gap:12px">
+    <div class="card"><h3>Loopback and a per-launch token</h3>
+      <p>The server binds to <code>127.0.0.1</code>, and every <code>/api</code> request and <code>/ws</code> upgrade must carry a token minted at launch. A loopback port is not a boundary by itself.</p></div>
+    <div class="card"><h3>Host and Origin allowlists</h3>
+      <p>DNS rebinding and cross-site requests are refused, so a page in another tab cannot drive the local API just because it knows the port.</p></div>
+    <div class="card"><h3>An SSRF guard on outbound calls</h3>
+      <p>HTTP skills reject loopback, private, link-local and metadata addresses — redirects included — so a skill cannot be pointed at your own network.</p></div>
+    <div class="card"><h3>Accounts, roles, sessions</h3>
+      <p>Opt-in and local, with a stored security policy enforced server-side. Cloud inference is a permission per role, not a checkbox in a dialog.</p></div>
+    <div class="card"><h3>Keys encrypted and masked</h3>
+      <p>Cloud credentials are stored with AES-256-GCM under a key provider you choose, and shown masked — the panel never renders a secret back to you.</p></div>
+    <div class="card"><h3>Nothing reporting home</h3>
+      <p>No telemetry, no crash reporter, no auto-updater. Credentials are redacted from logs, and request bodies are never logged.</p></div>
+  </div>
+  <p class="note" style="margin-top:14px">Desktop build: sandboxed preload, <code>contextIsolation</code>, no Node integration, external navigation denied, strict CSP.</p>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 12 · ARCHITECTURE -->
+<section class="slide" aria-label="Architecture">
+  <span class="eyebrow">Under the hood</span>
+  <h2>Built like a machine, <span class="gt">not a wrapper.</span></h2>
+  <div class="diagram" style="margin-top:14px;font-size:12.5px;line-height:1.85;padding:16px 20px"><b>apps/web</b>        React 18 · Vite · Tailwind · Radix · Zustand · TanStack Query
+<span class="ar">     │</span>   REST <span class="ar">+</span> WebSocket <span class="m">(/ws · per-launch token · Host/Origin allowlist)</span>
+<b>apps/server</b>     Node 22 · Express · SQLite via drizzle-orm/node-sqlite
+<span class="ar">     │</span>   adapters
+<b>runtimes</b>        llama.cpp · Ollama · ComfyUI · transformers.js · Unsloth · Qwen3
+<b>packages/shared</b> types, schemas and pure rules — one contract, both sides
+<b>apps/desktop</b>    Electron shell: one window over the same local server</div>
+  <div class="grid g2" style="margin-top:14px;gap:12px">
+    <div class="card" style="padding:15px 18px"><h3>Typed end to end</h3>
+      <p>Shared contracts mean a changed payload fails the build, not the user. The same rule module answers the question on both sides.</p></div>
+    <div class="card" style="padding:15px 18px"><h3>Tested by default</h3>
+      <p>Vitest across web, server and shared, with coverage floors enforced and axe accessibility checks on the shell.</p></div>
+    <div class="card" style="padding:15px 18px"><h3>CI on every push</h3>
+      <p>Lint with zero warnings allowed, typecheck, build, then boot the app and walk the first run end to end.</p></div>
+    <div class="card" style="padding:15px 18px"><h3>No database to run</h3>
+      <p>SQLite through Node's built-in <code>node:sqlite</code>. Nothing to install, nothing to administer, nothing to expose.</p></div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+
+<!-- 13 · ROADMAP -->
+<section class="slide" aria-label="Roadmap">
+  <span class="eyebrow">Roadmap</span>
+  <h2>Foundation first. <span class="gt">Then community.</span></h2>
+  <p class="lead">The app is under active development and says so. 0.2.0 is a foundation release: accounts, a stability and test-coverage pass, and the panels that landed during the redesign.</p>
+  <div class="tl">
+    <div class="st done"><div class="v">0.1</div><div class="n">MVP</div><div class="d">Four modalities, one dashboard, shipped.</div></div>
+    <div class="st now"><div class="v">0.2 · IN PROGRESS</div><div class="n">Foundation</div><div class="d">Accounts and roles, coverage floors, built-in runtimes, channels, Socials.</div></div>
+    <div class="st"><div class="v">0.3</div><div class="n">Community</div><div class="d">A real registry for sharing prompts, templates and workflows.</div></div>
+    <div class="st"><div class="v">0.4</div><div class="n">Business</div><div class="d">Reporting, users and compliance for teams that need them.</div></div>
+    <div class="st"><div class="v">1.0</div><div class="n">Full release</div><div class="d">The stable, documented, long-term version.</div></div>
+  </div>
+  <div class="card hot" style="margin-top:18px">
+    <h3>Next up: CookBook</h3>
+    <p>A self-evaluating panel that benchmarks your hardware and recommends which local models will actually run well on it — so &ldquo;which model fits this machine?&rdquo; stops being a guess. On the roadmap, not in the build.</p>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 14 · AUDIENCE -->
+<section class="slide" aria-label="Who it's for">
+  <span class="eyebrow">Who it's for</span>
+  <h2>People whose work <span class="gt">can't leave the machine.</span></h2>
+  <div class="grid g2" style="margin-top:18px;gap:11px">
+    <div class="card"><h3>Privacy-bound creators</h3>
+      <p>Client footage, unreleased art, voice work and scripts stay on disk. Generation, iteration and delivery happen in one place.</p></div>
+    <div class="card"><h3>Solo developers and small studios</h3>
+      <p>One install covers the text, image, audio and video tooling a project needs, without four subscriptions or four APIs.</p></div>
+    <div class="card"><h3>Offline and air-gapped teams</h3>
+      <p>Everything runs with no connection once models are local, and every outbound call is something you configured.</p></div>
+    <div class="card"><h3>Educators and researchers</h3>
+      <p>A reproducible, inspectable stack under MIT, with an activity trail that shows exactly what ran and when.</p></div>
+  </div>
+  <div class="card" style="margin-top:14px;border-color:#3a3550">
+    <h3>Probably not the right fit if…</h3>
+    <p>…you want a hosted multi-tenant service, a managed model API, or a tool that silently falls back to the cloud when hardware runs out. LoFi AI Studio deliberately refuses all three.</p>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Product overview</span></div>
+</section>
+
+<!-- 15 · GET STARTED -->
+<section class="slide" aria-label="Get started">
+  <span class="eyebrow">Get started</span>
+  <h2>Bring your studio <span class="gt">home.</span></h2>
+  <p class="lead">Free for individual use, MIT licensed, and yours to read, run and remix.</p>
+  <div class="btns">
+    <a class="btn p" href="#" data-placeholder="download-windows">⤓ Download for Windows <span class="pend">link pending</span></a>
+    <a class="btn" href="#" data-placeholder="download-macos">macOS <span class="pend" style="color:var(--mut)">link pending</span></a>
+    <a class="btn" href="#" data-placeholder="download-linux">Linux <span class="pend" style="color:var(--mut)">link pending</span></a>
+  </div>
+  <div class="cols even" style="margin-top:2px">
+    <div class="term"><span class="m"># from source</span>
+git clone &lt;repository&gt;
+npm install
+npm run build --workspace=@lofiaistudio/shared
+<span class="g">npm run dev</span>   <span class="m">→ localhost:5173</span></div>
+    <div>
+      <ul class="tick" style="font-size:12.5px">
+        <li><b>Node 22.13+ or 24 LTS</b> — nothing else is required; Ollama and ComfyUI are optional.</li>
+        <li><b>Docs</b> at <a href="https://lofiaistudio.com" style="color:var(--tx)">lofiaistudio.com</a>.</li>
+        <li><b>Business and enterprise enquiries:</b> brandonreed.dev@gmail.com</li>
+      </ul>
+      <div class="chips">
+        <span class="chip">Buy Me a Coffee</span><span class="chip">Patreon</span><span class="chip">PayPal</span>
+      </div>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>Free for individuals</h3><p>Sign-in is optional — local accounts if you want them. No seat licence, no feature gate, MIT licensed.</p></div>
+    <div class="card"><h3>Support the work</h3><p>Buy Me a Coffee, Patreon or PayPal — all optional, all going straight into the build.</p></div>
+    <div class="card"><h3>Business &amp; enterprise</h3><p>A dual-licence tier is under consideration. Talk to us about what your team needs.</p></div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>lofiaistudio.com</span>
+    <span class="sp"></span><span>MIT licensed · © 2026 Brandon Reed</span></div>
+</section>
+
+
+<!-- A1 · RUNTIME MATRIX -->
+<section class="slide" aria-label="Appendix: runtime support matrix">
+  <span class="eyebrow">Appendix A1</span>
+  <h2>Runtime support, <span class="gt">stated plainly.</span></h2>
+  <table style="margin-top:14px">
+    <thead><tr><th>Modality</th><th>Local runtimes</th><th>Cloud (opt-in)</th></tr></thead>
+    <tbody>
+      <tr><td>Text</td><td class="dim">llama.cpp (built-in) · Ollama · Unsloth Desktop · any OpenAI-compatible server</td><td class="dim">OpenAI · Anthropic · DeepSeek · OpenRouter · Together.ai · OpenCode (Console and Go) · Cline</td></tr>
+      <tr><td>Image</td><td class="dim">ComfyUI · Unsloth Desktop</td><td class="dim">OpenAI (images) · Stability AI</td></tr>
+      <tr><td>Video</td><td class="dim">ComfyUI (Wan 2.2) · Unsloth Desktop</td><td class="dim">—</td></tr>
+      <tr><td>Audio</td><td class="dim">transformers.js (built-in) · Qwen3-ASR / Qwen3-TTS wrapper · Unsloth Desktop</td><td class="dim">ElevenLabs (TTS)</td></tr>
+      <tr><td>3D</td><td class="dim">ComfyUI (Hunyuan3D / Trellis)</td><td class="dim">—</td></tr>
+      <tr><td>Embeddings</td><td class="dim">transformers.js · llama.cpp · Ollama · any OpenAI-compatible server</td><td class="dim">—</td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:16px">Cloud adapters exist only for the providers listed. The Integrations panel names the rest of the catalogue — <code>replicate</code>, <code>fal-ai</code> — as <b>no adapter yet</b>, rather than offering a connection that cannot generate.</p>
+  <div class="grid g3" style="margin-top:16px;gap:12px">
+    <div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/14-Servers.png" alt="Servers panel with runtime health and logs"></div>
+      <p class="cap">Servers — health, logs and models per runtime.</p>
+    </div>
+    <div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/15-Models.png" alt="Models panel listing installed models"></div>
+      <p class="cap">Models — every installed file, all modalities.</p>
+    </div>
+    <div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/16-Storage.png" alt="Storage panel browsing local and runtime files"></div>
+      <p class="cap">Storage — local and runtime file systems.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Appendix</span></div>
+</section>
+
+<!-- A2 · API -->
+<section class="slide" aria-label="Appendix: API surface">
+  <span class="eyebrow">Appendix A2</span>
+  <h2>A local API, <span class="gt">not a black box.</span></h2>
+  <div class="cols even" style="margin-top:14px">
+    <div class="term" style="line-height:1.85"><span class="m"># core REST surface</span>
+GET  /api/runtimes
+GET  /api/models/:modality
+POST /api/models/:runtime/:modelId/load
+POST /api/text/chat
+POST /api/text/complete
+POST /api/audio/transcribe
+POST /api/audio/synthesize
+POST /api/video/text-to-video
+POST /api/3d/text-to-3d
+GET  /api/agentRuns
+GET  /api/vectors/collections</div>
+    <div>
+      <div class="term" style="line-height:1.8"><span class="m">// /ws — streaming text</span>
+{ type: <span class="ok">"chat"</span>,
+  payload: { modelId, messages,
+             params, requestId } }
+
+<span class="m">// frames</span>
+<span class="ok">"token"</span> · <span class="ok">"complete"</span> · <span class="ok">"error"</span></div>
+      <ul class="tick" style="margin-top:14px;font-size:12.5px">
+        <li><b>One router per resource</b> under <code>routes/api/</code> — the surface is discoverable, not generated.</li>
+        <li><b>Token on every call.</b> Header <code>X-LoFi-Studio-Token</code>, or <code>?launchToken=</code> where browsers cannot set headers.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="chips" style="margin-top:16px">
+    <span class="chip">agents</span><span class="chip">workflows</span><span class="chip">skills</span><span class="chip">taskSchedules</span>
+    <span class="chip">tasks</span><span class="chip">projects</span><span class="chip">calendar</span><span class="chip">inbox</span>
+    <span class="chip">social</span><span class="chip">storage</span><span class="chip">vectors</span><span class="chip">activity</span>
+    <span class="chip">channels</span><span class="chip">runtimes</span><span class="chip">models</span>
+  </div>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Appendix</span></div>
+</section>
+
+<!-- A3 · GALLERY -->
+<section class="slide" aria-label="Appendix: screenshot gallery">
+  <span class="eyebrow">Appendix A3</span>
+  <h2>The panels, <span class="gt">as built.</span></h2>
+  <div class="gal">
+    <div class="shot"><img src="../screenshots/v0.1.0/8-Agents.png" alt="Agents panel with agent roster"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/9-Workflows.png" alt="Workflows panel with visual node editor"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/10-Skills.png" alt="Skills panel listing skills by category"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/14-Servers.png" alt="Servers panel with runtime health"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/15-Models.png" alt="Models panel listing installed models"></div>
+    <div class="shot"><img src="../screenshots/v0.1.0/16-Storage.png" alt="Storage panel browsing local files"></div>
+  </div>
+  <p class="note" style="margin-top:14px">Captured from the v0.1.0 build. A fresh capture set for the 0.2.0 build is still pending.</p>
+  <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
+    <span class="sp"></span><span>Appendix · end</span></div>
+</section>
+
+
+</div><!-- /stage -->
+</div><!-- /deck -->
+
+<div class="bar" role="group" aria-label="Slide controls">
+  <button type="button" id="prev" aria-label="Previous slide">‹</button>
+  <span class="cnt" id="cnt" aria-live="polite">1 / 1</span>
+  <button type="button" id="next" aria-label="Next slide">›</button>
+  <button type="button" id="pdf" title="Print to PDF (P)">PDF</button>
+</div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var stage = document.getElementById('stage');
+  var cnt = document.getElementById('cnt');
+  var idx = 0;
+
+  function show(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, k) {
+      var on = k === idx;
+      s.classList.toggle('on', on);
+      if (on) s.removeAttribute('aria-hidden');
+      else s.setAttribute('aria-hidden', 'true');
+    });
+    cnt.textContent = idx + 1 + ' / ' + slides.length;
+    if (history.replaceState) history.replaceState(null, '', '?slide=' + (idx + 1));
+    document.title = 'LoFi AI Studio 0.2.0 — Product Overview (' + (idx + 1) + '/' + slides.length + ')';
+  }
+
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.setProperty('--s', s.toFixed(4));
+  }
+
+  function printDeck() {
+    window.print();
+  }
+
+  document.getElementById('prev').addEventListener('click', function () { show(idx - 1); });
+  document.getElementById('next').addEventListener('click', function () { show(idx + 1); });
+  document.getElementById('pdf').addEventListener('click', printDeck);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'Enter') { e.preventDefault(); show(idx + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); show(idx - 1); }
+    else if (k === 'Home') { e.preventDefault(); show(0); }
+    else if (k === 'End') { e.preventDefault(); show(slides.length - 1); }
+    else if (k === 'p' || k === 'P') { e.preventDefault(); printDeck(); }
+  });
+
+  window.addEventListener('resize', fit);
+
+  var autoPrint = /(^\?|&)print(=|&|$)/.test(window.location.search);
+  var match = /slide=(\d+)/.exec(window.location.search);
+  fit();
+  show(match ? parseInt(match[1], 10) - 1 : 0);
+  if (autoPrint) setTimeout(printDeck, 350);
+})();
+</script>
+</body>
+</html>
+

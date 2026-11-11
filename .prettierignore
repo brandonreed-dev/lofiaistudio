@@ -15,3 +15,9 @@ refactor/
 # Generated/vendored assets
 screenshots/
 *.min.js
+
+# The marketing deck is a hand-authored, whitespace-sensitive document: the terminal
+# transcripts and the architecture diagram are laid out with literal newlines and
+# monospace padding, and Prettier collapses them into one line. Same reasoning as
+# the hand-wrapped docs above.
+marketing/deck/
