@@ -234,6 +234,21 @@ export interface TransportSecurityOptions {
    * where integration tests mount it, so the guard stays under test.
    */
   requireToken?: boolean;
+  /**
+   * Accept a request that presents a live **device credential** (a session or personal API
+   * token) instead of the launch token.
+   *
+   * The launch token is minted per launch and only ever exists on the machine running the
+   * Studio, which is correct for a browser the launcher opens — and impossible for a phone
+   * (or the Capacitor shell) that pairs with this server over the LAN. Those clients
+   * authenticate with a credential the *user* holds, and this hook lets the API mount accept
+   * it at the transport gate; `requireAuth` then decides what it may do.
+   *
+   * Deliberately injected rather than imported: this module is pure (no store, no repository)
+   * so its unit tests stay filesystem-free, and the one caller that owns the auth stack is
+   * the one that supplies the lookup.
+   */
+  acceptsDeviceCredential?: (req: Request) => boolean;
 }
 
 /**
@@ -274,8 +289,8 @@ export function transportSecurity(options: TransportSecurityOptions = {}): Reque
       return;
     }
 
-    if (!tokenMatches(headerToken(req))) {
-      reject(res, 401, 'Missing or invalid launch token');
+    if (!tokenMatches(headerToken(req)) && !options.acceptsDeviceCredential?.(req)) {
+      reject(res, 401, 'Missing or invalid launch token or device credential');
       return;
     }
 

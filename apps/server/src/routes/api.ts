@@ -19,7 +19,9 @@ import { createUserSessionsRouter } from './api/userSessions.js';
 import { createUsersRouter } from './api/users.js';
 import { createRolesRouter } from './api/roles.js';
 import { createSecurityRouter } from './api/security.js';
-import { requireAdminWhenEnforced } from './api/authMiddleware.js';
+import { createMobileRouter } from './api/mobile.js';
+import { requireAdminWhenEnforced, bearerTokenFrom } from './api/authMiddleware.js';
+import { resolveBearerCredential } from '../services/auth/credentials.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
 import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
@@ -47,7 +49,14 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   // token, and its Host/Origin must be allowlisted (media under /api/files and
   // /health are exempt — see services/transportSecurity.ts). Enforced here rather
   // than in `app.ts` so it also covers the routers the integration tests mount.
-  router.use(transportSecurity());
+  //
+  // A **paired device** (a phone on the LAN, or the Capacitor shell) has no launcher token —
+  // it holds a session or a `lofi_` API token instead, so that credential satisfies the
+  // transport gate and `requireAuth` still decides what it may do. The lookup is injected here
+  // because this is the layer that owns the auth stack; `transportSecurity` itself stays pure.
+  router.use(
+    transportSecurity({ acceptsDeviceCredential: (req) => Boolean(resolveBearerCredential(bearerTokenFrom(req))) }),
+  );
 
   // Build the shared cloud adapter registry from stored API keys. The
   // instance is stable and refreshed in place when keys change, so the routes
@@ -122,6 +131,11 @@ export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   router.use('/userSessions', createUserSessionsRouter());
   router.use('/roles', createRolesRouter());
   router.use('/security', createSecurityRouter());
+
+  // Mobile access: where a phone can reach this Studio, and the pairing that mints its
+  // credential. Authenticated per caller (it mints a token for *them*), and the transport gate
+  // above already accepts that token — see `docs/context/mobile.md`.
+  router.use('/mobile', createMobileRouter());
 
   // Workflow ComfyUI manifest + the rest of the workflow surface live in
   // `registerApiRoutes` (see workflows.ts).

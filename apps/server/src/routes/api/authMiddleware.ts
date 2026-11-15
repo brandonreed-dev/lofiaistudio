@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { ApiTokenScope, Role } from '@lofiaistudio/shared';
-import { getSessionByToken, touchSession } from '../../services/auth/sessions.js';
-import { getApiTokenByToken, scopeAllows, touchApiToken } from '../../services/auth/apiTokens.js';
+import { touchSession } from '../../services/auth/sessions.js';
+import { scopeAllows, touchApiToken } from '../../services/auth/apiTokens.js';
+import { resolveBearerCredential } from '../../services/auth/credentials.js';
 import { isAuthEnabled } from '../../services/auth/state.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { fail } from './context.js';
@@ -41,33 +42,48 @@ export function bearerTokenFrom(req: Request): string | undefined {
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const token = bearerTokenFrom(req);
-  const session = token ? getSessionByToken(token) : undefined;
-  const apiToken = token && !session ? getApiTokenByToken(token) : undefined;
-  const userId = session?.userId ?? apiToken?.userId;
-  if (!token || !userId) {
+  const credential = resolveBearerCredential(token);
+  if (!token || !credential) {
     fail(res, 'Authentication required', 401);
     return;
   }
-  const user = userRepository.list().find((u) => u.id === userId && u.status === 'active');
+  const user = userRepository.list().find((u) => u.id === credential.userId && u.status === 'active');
   if (!user) {
     fail(res, 'Account not found or disabled', 401);
     return;
   }
 
-  if (apiToken) {
+  if (credential.kind === 'apiToken') {
+    const { apiToken } = credential;
     if (!scopeAllows(apiToken.scopes, req.method)) {
       fail(res, `This API token is read-only (scopes: ${apiToken.scopes.join(', ')})`, 403);
       return;
     }
     (req as AuthenticatedRequest).apiToken = { id: apiToken.id, scopes: [...apiToken.scopes] };
     touchApiToken(apiToken);
-  } else if (session) {
-    touchSession(session.id);
+  } else {
+    touchSession(credential.session.id);
   }
 
   (req as AuthenticatedRequest).user = user;
   (req as AuthenticatedRequest).sessionToken = token;
   next();
+}
+
+/**
+ * Auth gate that applies **only once accounts exist**.
+ *
+ * The mobile routes install a device credential for the caller's own account, which is
+ * meaningless on an install with no accounts — so they authenticate when the app is enforcing
+ * auth and answer a plain 400 explaining the prerequisite when it is not. Contrast
+ * `requireAdminWhenEnforced` below, which gates admin surfaces.
+ */
+export function requireAuthWhenEnforced(req: Request, res: Response, next: NextFunction): void {
+  if (!isAuthEnabled()) {
+    next();
+    return;
+  }
+  requireAuth(req, res, next);
 }
 
 /** Role gate — must run after `requireAuth`. */

@@ -10,7 +10,7 @@ LoFi AI Studio is a web-based dashboard for discovering, configuring, and runnin
 
 On top of the four modalities sits an orchestration layer — agents, visual workflows, reusable skills, and scheduled tasks — so models can do more than answer a single prompt: they can carry memory, chain together, and run unattended.
 
-The project is under active, ongoing development. **v0.1.0** is the current release; **v0.2.0** (Foundation) is in progress — accounts, a stability and test-coverage pass across the codebase, the panels that landed during the redesign series, and the integrations/channels work listed in the [Roadmap](#roadmap) below.
+The project is under active, ongoing development. **v0.1.0** is the current release; **v0.2.0** (Foundation) is in progress — accounts, a stability and test-coverage pass across the codebase, the panels that landed during the redesign series, the integrations/channels work listed in the [Roadmap](#roadmap) below, and the desktop and mobile clients.
 
 ## Features
 
@@ -234,7 +234,33 @@ reporter and no auto-updater, and first paint makes zero outbound requests (the 
 was removed in favour of system fonts). Packaging and code signing are not wired yet — see
 `docs/context/electron.md`.
 
+### Mobile (a client to a Studio on your computer)
+
+The Studio's server cannot run on a phone: it needs `node:sqlite`, a writable filesystem and
+three native modules. **Mobile support is therefore a client**, and the honest sentence is the one
+the app itself prints: *open your Studio's LAN address on the device, sign in, and add the page to
+your home screen.* There is no mobile build that runs models on the device, and none is planned.
+
+What this release ships:
+
+- **LAN access with a device credential.** Start the Studio with `LOFIAISTUDIO_LAN=1`; it binds
+  `0.0.0.0` and the **launch token stops being the only boundary** — a paired device presents its
+  own `lofi_…` personal API token (or a session) instead, which the transport gate and `requireAuth`
+  both accept. That token is minted from **Settings → Mobile access → Pair a device**, shown once,
+  and revoked in **Users → Sessions & tokens**.
+- **The same UI, usable at phone widths.** Navigation is a real drawer (it used to be unreachable
+  below 700 px), the shell honours safe-area insets and `100dvh`, and the top bar drops the pieces
+  that do not fit.
+- **An installable shell (PWA).** A manifest, icons and a service worker that caches *the shell
+  only* — no `/api` response is ever stored, so nothing from your Studio outlives a request on the
+  device. Unreachable hosts get an honest "cannot reach your Studio" screen instead of a stale one.
+
+Deliberately absent: push notifications, threaded background sync, on-device inference, and a
+native Capacitor shell (iOS/Android app-store builds). `docs/context/mobile.md` has the details,
+including why the LAN link is plain HTTP and what to use if that matters (`Tailscale`/WireGuard).
+
 ## Usage
+
 
 ### Text Chat
 1. Ensure Ollama is running with a model loaded
@@ -408,6 +434,8 @@ See `docs/project.roadmap.txt` for the release themes. The detail below is the v
 - Zero-setup local inference for text (`node-llama-cpp`) and audio (`transformers.js`)
 - SQLite storage (Drizzle on `node:sqlite`) replacing the single JSON file
 - Runtime process supervision with recorded transitions, and a permission-checked local transport
+- A **desktop app** (Electron) and **mobile access** (LAN pairing plus an installable phone client) —
+  `docs/context/electron.md`, `docs/context/mobile.md`
 
 **Socials — what it actually does.** The panel connects and publishes to **Bluesky** (a handle and an
 app password), **Reddit** (a *script* app: client id/secret plus the account's credentials, with no

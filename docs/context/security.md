@@ -41,6 +41,13 @@ Exemptions, all deliberate and all narrow:
   token is the credential; Host + Origin still apply (a browser sends `Origin`, a server does
   not), the compare is constant-time, unknown and disabled answer the same 404, the body is capped
   at 1 MB, and the rate limit stays. See `docs/context/jobs.md`.
+- **A live device credential instead of the launch token** — a paired phone (or a script) presents
+  a session or a `lofi_` personal API token in `Authorization`, because the launch token is minted
+  per launch and only ever exists on the machine running the Studio. The check is **injected by the
+  API mount**, not imported here, so this module stays free of the store; the same
+  `resolveBearerCredential` answers the `/ws` upgrade, so the two gates cannot disagree. Scope and
+  account status are still enforced by `requireAuth` (and a `read` token cannot open a socket — a
+  socket carries chat turns). See `docs/context/mobile.md`.
 
 The token is checked **before any body is parsed** — an unauthenticated 50 MB upload attempt costs
 a 401, not 50 MB of memory. `normalisedRequestPath` decodes and collapses `..` before any

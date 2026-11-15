@@ -7,16 +7,16 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.87** | **84.75** | **94.95** | **95.37** | 93 / 84 / 93 / 94 | 237 files + 1 skipped, 3 696 tests |
-| `apps/web` | **79.27** | **70.06** | **76.54** | **79.46** | 78 / 69 / 75 / 78 | 261 files, 3 067 tests |
+| `apps/server` | **93.87** | **84.78** | **94.93** | **95.36** | 93 / 84 / 93 / 94 | 238 files + 1 skipped, 3 709 tests |
+| `apps/web` | **79.25** | **70.09** | **76.55** | **79.44** | 78 / 69 / 75 / 78 | 264 files, 3 082 tests |
 | `apps/desktop` | **100** | **100** | **100** | **100** | 100 / 100 / 100 / 100 | 4 files, 16 tests |
 | `packages/shared` | **97.82** | **89.41** | **98.71** | **99.01** | 97 / 86 / 98 / 98 | 32 files, 419 tests |
 
-Measured in the **release close-out pass**, on the tree the tag points at — the numbers this plan
-and `11-release-checklist.md` both quote now come from one run. Earlier rows here and in the
-checklist had drifted apart (93.88/84.75 vs 93.51/84.10 for the same server suite, measured after
-different sprints); the figures above replace both, and the per-file pins and global floors all
-still pass unchanged.
+Measured in the **mobile pass**, on the final v0.2.0 tree. The web branch floor went **red at 69.99**
+when the Mobile card landed without a test; it was fixed by writing `MobileSection.test.tsx` rather
+than by moving the floor, which is the rule this plan exists to state. Earlier rows here and in the
+checklist had drifted apart (93.88/84.75 vs 93.51/84.10 for the same server suite); the figures
+above replace both.
 
 Measured after the security pass and the two Tier B tranches (`docs/refactor/16-security-audit.md`),
 which added **221 tests across 28 suites** (78 boundary/behaviour, 143 Tier B) and moved **no floor**.

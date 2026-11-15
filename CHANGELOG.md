@@ -32,6 +32,20 @@ Nothing yet — `0.2.0` is the current release.
   a workflow's `skill` node, and every generation it performs is recorded through
   `measureUsage({ source: 'skill' })`. Its handler map is a total `Record` over the operation union, so a
   new operation fails to compile until a handler, a label and a requirement exist.
+- **An app that is usable, and installable, from a phone.** Mobile support is a **client**: the
+  server needs `node:sqlite`, a filesystem and three native modules, so nothing runs on iOS or
+  Android and `docs/context/mobile.md` says so first. What landed: `LOFIAISTUDIO_LAN` now pairs
+  with a **device credential** — a session or `lofi_` token is accepted at the transport gate and
+  the `/ws` upgrade in place of the per-launch secret (one resolver, `resolveBearerCredential`, so
+  the two gates cannot disagree; `read` tokens still cannot open a socket) —
+  `GET /api/mobile/host` + `POST /api/mobile/pair` behind **Settings → Mobile access**, and the
+  pairing shows its token once so it is revoked in the Users panel like any other. Fixed on the way:
+  **navigation was unreachable below 700 px** (the sidebar was translated off-canvas and the only
+  toggle drove a desktop grid column), so there is now a real drawer with a scrim that closes it, is
+  `invisible` while closed, and closes on navigation or Escape. The shell gained safe-area insets,
+  `100dvh`, and an installable PWA surface: manifest, icons, `theme-color` for both schemes, and a
+  service worker that caches **the shell only** — never `/api` — and answers an unreachable host with
+  a page that says so.
 - **A `defaults/` bundle that a fresh install starts with.** The repository ships nineteen skills and two
   workflows as one readable JSON file each (`defaults/skills/<id>.json`, `defaults/workflows/<id>.json`).
   The first boot imports them; every boot after **reconciles** by content hash, which is why a default

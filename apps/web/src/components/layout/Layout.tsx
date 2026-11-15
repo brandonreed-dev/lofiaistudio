@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useMatches, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { useAppStore, VIEW_LABELS, type View } from '@/stores';
 import { useConnectRuntimes } from '@/lib/queries/runtimes';
@@ -25,6 +25,7 @@ function PanelLoading() {
 
 export function Layout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { mutate: connectRuntimes } = useConnectRuntimes();
   const { user } = useAuthStore();
   const { setCommandOpen, toasts, dismissToast, openDrawer } = useOrchestrationStore();
@@ -36,6 +37,16 @@ export function Layout() {
   // Servers/Models) comes from one hook so the shell stays a thin orchestrator.
   const badges = useNavBadges();
   const [collapsed, setCollapsed] = useState(false);
+  /**
+   * The drawer, for viewports too narrow for a sidebar.
+   *
+   * Before this existed the narrow layout translated the sidebar off-canvas and the only
+   * toggle flipped `collapsed` — a desktop-only grid column — so **nothing on a phone could
+   * reach navigation at all** (the first thing the mobile work had to fix). `isNarrow` is
+   * tracked rather than guessed in CSS because the same button has to do two different jobs.
+   */
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(false);
   const { theme, setTheme } = useAppStore();
 
   // Hydrate the runtime cache once when the app shell mounts. The sidebar's
@@ -68,6 +79,19 @@ export function Layout() {
   }, [theme]);
 
   useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 700px)');
+    const apply = () => setIsNarrow(narrow.matches);
+    apply();
+    narrow.addEventListener('change', apply);
+    return () => narrow.removeEventListener('change', apply);
+  }, []);
+
+  // A drawer that survives navigation covers the panel it just opened.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
@@ -85,6 +109,7 @@ export function Layout() {
       }
       if (event.key === 'Escape') {
         setCommandOpen(false);
+        setMobileOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -106,7 +131,7 @@ export function Layout() {
   return (
     <div
       className={cn(
-        "grid h-screen grid-rows-[56px_1fr] bg-[var(--bg-0)] text-[var(--text-0)] [grid-template-areas:'sidebar_topbar'_'sidebar_main'] max-[700px]:grid-cols-[0_1fr]",
+        "grid [grid-template-rows:calc(56px+env(safe-area-inset-top))_1fr] bg-[var(--bg-0)] text-[var(--text-0)] [grid-template-areas:'sidebar_topbar'_'sidebar_main'] supports-[height:100dvh]:h-[100dvh] h-screen max-[700px]:grid-cols-[0_1fr]",
         collapsed ? 'grid-cols-[64px_1fr]' : 'grid-cols-[252px_1fr]',
       )}
     >
@@ -121,7 +146,17 @@ export function Layout() {
       >
         Skip to content
       </a>
-      <aside className="flex flex-col overflow-hidden border-r border-[var(--border-c)] bg-[var(--bg-1)] transition-[width] [grid-area:sidebar] max-[700px]:fixed max-[700px]:left-0 max-[700px]:top-0 max-[700px]:z-[100] max-[700px]:h-full max-[700px]:w-[252px] max-[700px]:-translate-x-full">
+      <aside
+        id="app-sidebar"
+        className={cn(
+          'flex flex-col overflow-hidden border-r border-[var(--border-c)] bg-[var(--bg-1)] transition-[width] [grid-area:sidebar] max-[700px]:fixed max-[700px]:left-0 max-[700px]:top-0 max-[700px]:z-[100] max-[700px]:h-full max-[700px]:w-[252px] max-[700px]:pb-[env(safe-area-inset-bottom)] max-[700px]:transition-[transform,visibility]',
+          // Off-canvas *and* invisible: `visibility` takes the links out of the tab order and
+          // the accessibility tree, so a closed drawer is not a keyboard labyrinth on a phone.
+          mobileOpen
+            ? 'max-[700px]:visible max-[700px]:translate-x-0'
+            : 'max-[700px]:invisible max-[700px]:-translate-x-full',
+        )}
+      >
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--border-c)] px-4">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white shadow-[0_0_18px_-4px_var(--accent-glow)] [&>svg]:h-[18px] [&>svg]:w-[18px]">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -185,23 +220,37 @@ export function Layout() {
         </nav>
       </aside>
 
-      <header className="flex items-center gap-3.5 border-b border-[var(--border-c)] bg-[var(--bg-1)] px-5 [grid-area:topbar]">
+      {/* The drawer's scrim. Only rendered while it is open, so it can never eat a tap at
+          desktop widths, and it is a real button so it is reachable and announced. */}
+      {isNarrow && mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+          className="fixed inset-0 z-[90] cursor-default bg-black/50"
+        />
+      )}
+
+      <header className="flex items-center gap-3.5 border-b border-[var(--border-c)] bg-[var(--bg-1)] px-5 [grid-area:topbar] max-[700px]:gap-2 max-[700px]:px-2">
         <div className="flex shrink-0 items-center gap-2">
           <button
-            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4"
-            onClick={() => setCollapsed((c) => !c)}
-            title="Toggle sidebar"
+            className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4 max-[700px]:h-10 max-[700px]:w-10"
+            onClick={() => (isNarrow ? setMobileOpen((open) => !open) : setCollapsed((c) => !c))}
+            title={isNarrow ? 'Navigation' : 'Toggle sidebar'}
+            aria-label={isNarrow ? 'Navigation' : 'Toggle sidebar'}
+            aria-controls="app-sidebar"
+            aria-expanded={isNarrow ? mobileOpen : !collapsed}
           >
             <Menu />
           </button>
-          <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)]">
+          <div className="flex items-center gap-1.5 text-[13px] text-[var(--text-2)] max-[700px]:hidden">
             <span>{breadcrumbGroup}</span>
             <span className="text-[var(--text-3)]">/</span>
             <span className="font-semibold text-[var(--text-0)]">{activeViewLabel}</span>
           </div>
         </div>
 
-        <div className="relative ml-auto max-w-[520px] flex-1">
+        <div className="relative ml-auto max-w-[520px] flex-1 max-[700px]:max-w-none">
           <Search className="absolute left-[11px] top-[9px] h-4 w-4 text-[var(--text-3)]" />
           <Input
             type="text"
@@ -209,7 +258,7 @@ export function Layout() {
             placeholder="Search agents, skills, workflows, models..."
             onFocus={() => setCommandOpen(true)}
           />
-          <span className="absolute right-2 top-[7px] rounded border border-[var(--border-c)] bg-[var(--bg-3)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-3)]">
+          <span className="absolute right-2 top-[7px] rounded border border-[var(--border-c)] bg-[var(--bg-3)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-3)] max-[700px]:hidden">
             Ctrl K
           </span>
         </div>
@@ -258,7 +307,7 @@ export function Layout() {
             onClick={() => openDrawer('quick-create')}
           >
             <Plus />
-            Create
+            <span className="max-[700px]:hidden">Create</span>
           </button>
           {/*
             The assistant trigger. The badge is a real count (channel drafts waiting for a human) from
@@ -291,7 +340,7 @@ export function Layout() {
         tabIndex={-1}
         // Focus is deliberately *not* suppressed here: this is the skip link's
         // target, and the focus ring is what confirms where the user landed.
-        className="relative overflow-y-auto bg-[var(--bg-0)] [grid-area:main]"
+        className="relative overflow-y-auto bg-[var(--bg-0)] pb-[env(safe-area-inset-bottom)] [grid-area:main]"
       >
         <ErrorBoundary>
           <Suspense fallback={<PanelLoading />}>

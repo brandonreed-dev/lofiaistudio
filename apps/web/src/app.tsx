@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router-dom';
 import { router } from '@/routes/router';
 import { queryClient } from '@/lib/queryClient';
 import { installTransportFetch } from '@/lib/transportFetch';
+import { registerServiceWorker } from '@/lib/pwa';
 import './index.css';
 // ReactFlow's own stylesheet. It has to be loaded with the shell, not from a
 // panel: the panels are lazy routes, so a per-panel import only takes effect once
@@ -27,6 +28,7 @@ import '@xyflow/react/dist/style.css';
  * survives navigation and every route reads the same copy of server state.
  */
 installTransportFetch();
+registerServiceWorker();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

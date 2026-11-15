@@ -253,6 +253,43 @@ describe('Layout bootstrap', () => {
     expect(useAssistantStore.getState().open).toBe(true);
   });
 
+  it('opens the navigation drawer on a narrow viewport, where the sidebar is off-canvas', () => {
+    // The bug this pins: at ≤700px the sidebar sits off-canvas and the only toggle flipped
+    // `collapsed` — a desktop grid column — so a phone had no way to reach navigation at all.
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      renderLayout();
+
+      const toggle = screen.getByRole('button', { name: 'Navigation' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      // Closed, the drawer's links are invisible and out of the tab order.
+      expect(screen.getByRole('link', { name: /^Chat/ }).closest('aside')?.className).toContain(
+        'max-[700px]:invisible',
+      );
+
+      fireEvent.click(toggle);
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      // A real control, so a tap outside the drawer closes it.
+      const scrim = screen.getByRole('button', { name: 'Close navigation' });
+      fireEvent.click(scrim);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('has no accessibility violations', async () => {
     renderLayout();
 

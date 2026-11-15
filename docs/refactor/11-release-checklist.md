@@ -40,12 +40,13 @@ between now and then has to keep this list true — the two rows that were red f
       the packaged path the `findUp('defaults/bundle.json')` rule was written for), loads the llama.cpp
       engine and listens on `:3001`. The only error lines are `ECONNREFUSED` from Qwen3 TTS and Unsloth,
       which are not installed on this machine — the adapters report "not connected" instead of failing
-- [ ] `npm run test:coverage` — **measured at the release close-out: 93.87 / 84.75 / 94.95 / 95.37
-      (server, 237 files + 1 skipped / 3 696 tests, 17 of them the opt-in Craft contract), 79.27 /
-      70.06 / 76.54 / 79.46 (web, 261 / 3 067), 100 / 100 / 100 / 100 (desktop, 4 / 16), 97.82 /
-      89.41 / 98.71 / 99.01 (shared, 32 / 419)** — all four exit **0** against the ratcheted floors
-      (93/84/93/94, 78/69/75/78, 97/86/98/98). No floor was moved; the two files that previously
-      disagreed now quote one measurement taken from this tree
+- [ ] `npm run test:coverage` — **measured in the mobile pass, on the final tree: 93.87 / 84.78 /
+      94.93 / 95.36 (server, 238 files + 1 skipped / 3 709 tests, 17 of them the opt-in Craft
+      contract), 79.25 / 70.09 / 76.55 / 79.44 (web, 264 / 3 082), 100 / 100 / 100 / 100 (desktop,
+      4 / 16), 97.82 / 89.41 / 98.71 / 99.01 (shared, 32 / 419)** — all four exit **0** against the
+      ratcheted floors (93/84/93/94, 78/69/75/78, 97/86/98/98). No floor was moved: the web branch
+      floor went red at 69.99% when the Mobile card landed and was fixed with
+      `MobileSection.test.tsx`
 - [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
 - [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
       per-launch token required on `/api` and `/ws` — **12 steps**, including the session gate that
@@ -138,11 +139,39 @@ Folded into this release (`docs/context/electron.md`, `docs/refactor/14-electron
 - [x] `npm ci` after the manifest changes — clean and idempotent, and the tree still typechecks,
       lints and formats green afterwards
 
+## Mobile (client access)
+
+A phone cannot host this stack, so the release ships the client half: reach it over the LAN and
+authenticate with a credential the user holds. `docs/context/mobile.md` is the domain document.
+
+- [x] **A paired device can authenticate without the launch token** — `resolveBearerCredential` is
+      the one resolver for the HTTP transport gate (injected by `routes/api.ts`) and the `/ws`
+      upgrade; a `read`-scoped token is refused a socket because a socket carries chat turns
+      (`transportSecurity.test.ts`, `websocket/index.test.ts`)
+- [x] **Pairing is a first-class flow** — `GET /api/mobile/host` answers with the LAN addresses or a
+      sentence explaining why pairing is off (LAN off / no address / no account),
+      `POST /api/mobile/pair` mints a device-labelled `lofi_` token shown once and revocable in the
+      Users panel, and neither the token nor its hash reaches the activity feed (`mobile.test.ts`)
+- [x] **Settings → Mobile access** renders both, with copy controls and a plain-HTTP warning; its
+      copy is never an empty sentence and never prints the token (`mobileHelpers.test.ts`)
+- [x] **Navigation works below 700 px** — a real drawer with a scrim, closed on navigation/Escape,
+      `invisible` while closed so its links leave the tab order (`Layout.test.tsx`)
+- [x] **The shell is installable** — manifest, icons, `theme-color` for both schemes,
+      `viewport-fit=cover`, safe-area insets, `100dvh`, and a service worker that is network-first
+      for navigations, caches **no `/api` response**, and answers an unreachable host with a page
+      that says so (`lib/pwa.test.ts`)
+- [ ] **A real device** — install on an Android phone and an iPhone over the LAN and confirm: the
+      drawer, sign-in with a paired token, a streamed reply, and the offline screen. This is the one
+      row a test suite cannot tick
+- [ ] Native shells (Capacitor, keychain storage, cross-origin plumbing) — **next release**, named
+      rather than implied
+
 ## Release
 
 - [x] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the
-      change set these gates ran against, not at the commit before it. Done: `ba7b074` on
-      `refactor/v0-2-0`, annotated tag `v0.2.0`, working tree clean afterwards
+      change set these gates ran against, not at the commit before it. Done: `d6785a8` on
+      `refactor/v0-2-0` (the close-out commit `2540e9a` plus the mobile pass), annotated tag
+      `v0.2.0`, working tree clean afterwards
 - [ ] GitHub release notes summarise the breaking change (Node floor), the features and the
       deliberate absences — the text is ready in `CHANGELOG.md` under `## [0.2.0]`; publishing it
       (and merging the branch so CI runs on `main`) is an owner action

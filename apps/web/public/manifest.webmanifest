@@ -1,0 +1,25 @@
+{
+  "name": "LoFi AI Studio",
+  "short_name": "LoFi Studio",
+  "description": "A local-first AI studio for text, image, audio, video and 3D, on your own hardware. The phone is a client to a Studio running on your computer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0b10",
+  "theme_color": "#0a0b10",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

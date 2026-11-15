@@ -1,4 +1,4 @@
-import { Info, KeyRound, Palette, Server, HardDrive, type LucideIcon } from 'lucide-react';
+import { Info, KeyRound, Palette, Server, HardDrive, Smartphone, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { SETTINGS_CATEGORIES } from '../settingsCatalog';
@@ -21,6 +21,7 @@ const ICONS: Record<SettingsCategoryId, LucideIcon> = {
   runtimes: Server,
   storage: HardDrive,
   cloud: KeyRound,
+  mobile: Smartphone,
   about: Info,
 };
 

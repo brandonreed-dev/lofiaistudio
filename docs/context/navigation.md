@@ -128,6 +128,21 @@ Two sources **poll**:
 | Shell wiring: hydrate, every badge rendered, axe | `apps/web/src/components/layout/Layout.test.tsx` |
 | Store summary refresh (the Inbox badge's write path) | `apps/web/src/stores/inboxStore.test.ts` |
 
+## Narrow viewports
+
+Below **700 px** the sidebar is off-canvas and the top bar's button opens it as a drawer:
+
+- the scrim is a real button (`Close navigation`), so a tap outside closes it and it is announced;
+- navigating closes it (the drawer must not cover the panel it just opened), and Escape closes it;
+- while closed it is `visibility: hidden`, so its links leave the tab order and the accessibility
+  tree — an off-canvas drawer that is still tabbable is a keyboard trap on a phone;
+- the breadcrumb trail, the `Ctrl K` chip and the *Create* label are hidden rather than squeezed.
+
+The shell also honours `env(safe-area-inset-*)` and `100dvh`, because a phone's address bar moves
+and a notch is not part of the layout. Before this existed the narrow layout translated the sidebar
+away and the only toggle flipped `collapsed` — a desktop grid column — so **a phone had no way to
+reach navigation at all**. `Layout.test.tsx` pins the drawer with a stubbed `matchMedia`.
+
 ```sh
 npm test -w @lofiaistudio/web -- src/components/layout
 npm test -w @lofiaistudio/web -- src/components/panels/calendar

@@ -140,6 +140,27 @@ describe('transportSecurity middleware', () => {
     expect(res.status).toBe(200);
   });
 
+  it('accepts a live device credential in place of the launch token, and only when the mount says so', async () => {
+    // A paired phone has no launcher token — it holds a session or a `lofi_` token. The
+    // transport module stays pure, so the *mount* decides what a device credential is; this
+    // pins that the hook is consulted only after the launcher token fails, and that a refusing
+    // hook leaves the gate closed.
+    process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
+    const accepting = guardedApp({
+      acceptsDeviceCredential: (req) => req.headers.authorization === 'Bearer lofi_device',
+    });
+    const refusing = guardedApp({ acceptsDeviceCredential: () => false });
+
+    const withDevice = await request(accepting).get('/api/settings').set('Authorization', 'Bearer lofi_device');
+    const wrongDevice = await request(accepting).get('/api/settings').set('Authorization', 'Bearer lofi_other');
+    const refused = await request(refusing).get('/api/settings').set('Authorization', 'Bearer lofi_device');
+
+    expect(withDevice.status).toBe(200);
+    expect(wrongDevice.status).toBe(401);
+    expect(refused.status).toBe(401);
+    expect(refused.body.error).toBe('Missing or invalid launch token or device credential');
+  });
+
   it('rejects a spoofed Host, which is what DNS rebinding looks like', async () => {
     process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
     const res = await request(guardedApp())

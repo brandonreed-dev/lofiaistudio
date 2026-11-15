@@ -11,7 +11,8 @@ import { CLOUD_PROVIDERS, RUNTIME_LABELS, defined } from '@lofiaistudio/shared';
 import type { RuntimeModelStatusEvent } from '../adapters/base.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { isAuthEnabled } from '../services/auth/index.js';
-import { getSessionByToken } from '../services/auth/index.js';
+import { resolveBearerCredential } from '../services/auth/credentials.js';
+import { scopeAllows } from '../services/auth/apiTokens.js';
 import {
   isHostAllowed,
   isOriginAllowed,
@@ -217,17 +218,31 @@ export function createWebSocketServer(
     // Transport guard (Step 6): the launcher's per-launch token, which is what
     // keeps any web page that knows the port from opening a socket. Independent of
     // the user session below — one is the process's secret, the other the user's.
-    if (!tokenMatches(launchTokenFromRequest(req))) {
-      ws.close(1008, 'Unauthorized: missing or invalid launch token');
+    //
+    // A **paired device** has no launcher token: a phone on the LAN opens this page from the
+    // server's own origin and holds a session (or a `lofi_` token). A live credential
+    // therefore satisfies the transport gate too — the same rule the API mount applies, and
+    // resolved by the same function, so the two gates cannot disagree about what is a
+    // credential. The Origin allowlist above still applies and is what keeps a cross-site
+    // page from borrowing the socket.
+    const deviceCredential = resolveBearerCredential(tokenFromRequest(req));
+    if (!tokenMatches(launchTokenFromRequest(req)) && !deviceCredential) {
+      ws.close(1008, 'Unauthorized: missing or invalid launch token or device credential');
       return;
     }
 
     // Accounts & auth (v0.2.0): when the app is in auth-enforced mode, every
-    // WebSocket client must present a valid session token via `?token=`.
+    // WebSocket client must present a valid session or API token via `?token=`.
     if (isAuthEnabled()) {
-      const session = tokenFromRequest(req) ? getSessionByToken(tokenFromRequest(req)) : undefined;
-      if (!session) {
+      if (!deviceCredential) {
         ws.close(1008, 'Unauthorized: missing or invalid session token');
+        return;
+      }
+      // A socket carries chat turns, which are writes. A `read`-scoped token must not reach
+      // one — the HTTP gate enforces the same rule per method, and this is the only other
+      // path into the same work.
+      if (deviceCredential.kind === 'apiToken' && !scopeAllows(deviceCredential.apiToken.scopes, 'POST')) {
+        ws.close(1008, 'Unauthorized: this API token is read-only');
         return;
       }
     }

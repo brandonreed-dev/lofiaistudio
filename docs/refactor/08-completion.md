@@ -352,6 +352,36 @@ The numbers below were taken after the last change in that sprint (prompt templa
 | `npm run test:e2e` | **12 steps pass** — the eleven above plus a fresh boot that imports `seed.text.summarize` and `seed.workflow.runtime-health` and writes a `seed.bundle.applied` activity row |
 | `npm run typecheck` / `lint` / `format:check` | clean |
 
+### Verification of the mobile pass (v0.2.0)
+
+Mobile is a **client**, and that sentence is the design: the server needs `node:sqlite`, a
+filesystem and three native modules, so nothing runs on iOS or Android
+(`docs/context/mobile.md`). What this pass had to fix first was not a feature — **navigation was
+unreachable below 700 px**, because the narrow layout translated the sidebar off-canvas and the
+only toggle flipped `collapsed`, a desktop grid column.
+
+| Check | Result |
+| --- | --- |
+| `mobile.test.ts` (server) | **11 / 11** — the three refusals (bind / network / account), the LAN address list, pairing mints a revocable `lofi_` token, the raw token never reaches the activity feed, 401 without a credential, 400 with the prerequisite named |
+| `transportSecurity.test.ts` | **24 / 24** — a device credential satisfies the transport gate only when the mount accepts it |
+| `websocket/index.test.ts` | **31 / 31** — a session opens a socket with no launch token, a `read` token is refused, a `write` token opens |
+| `Layout.test.tsx` | **5 / 5** — the drawer opens, closes by its scrim, is `invisible` while closed |
+| `MobileSection.test.tsx` | **4 / 4** — addresses, the server's reason with the button disabled, the token shown once with steps that do not repeat it, a refusal surfaced as an alert |
+| `mobileHelpers.test.ts` | **7 / 7** — never an empty sentence, never the token in the steps |
+| `lib/pwa.test.ts` | **3 / 3** — production-only registration |
+| `npm run test:coverage` | re-measured below: **93.87 / 84.78 / 94.93 / 95.36** server, **79.25 / 70.09 / 76.55 / 79.44** web, 100s desktop, **97.82 / 89.41 / 98.71 / 99.01** shared — exit 0. The web branch floor (70) was **red at 69.99** before `MobileSection.test.tsx` existed and is green again **by covering it, not lowering it** |
+| `npm run test:e2e` | 12 steps, unchanged |
+
+**What the shell gained.** Safe-area insets and `100dvh` (a phone's address bar moves), a manifest
+with icons and theme colours for both schemes, and a service worker that is network-first for
+navigations, cache-first for hashed assets, and **never caches an `/api` response** — a cache is
+data at rest outside the Studio, which this build refuses. An unreachable host gets a page that says
+so rather than a stale shell.
+
+**What it deliberately does not do.** No on-device inference, no push, no offline writes, no QR
+pairing (no dependency for it; text + copy ships instead), and no Capacitor/app-store builds — that
+is the next release, named in the checklist rather than implied.
+
 ### Verification of the release close-out pass (v0.2.0)
 
 The last pass before the tag, and it was mostly the two packaged-build gaps plus the gates they
@@ -372,7 +402,7 @@ were hiding behind.
 | packaging bugs found by that smoke | three: `drizzle-orm` is workspace-local and was not shipped, `node_modules/@lofiaistudio/*` are absolute symlinks on Windows, and `electron` was a range `electron-builder` refuses — all fixed in `electron-builder.yml` / `apps/desktop/package.json` |
 | `npm ci` | clean after the manifest changes; typecheck, lint and `format:check` re-run green on the reinstalled tree |
 | `npm run test:coverage` / `test:e2e` | re-measured in this pass; see the numbers in `11-release-checklist.md` |
-| `npm run test:coverage` (measured) | **93.87 / 84.75 / 94.95 / 95.37 server** (237 files + 1 skipped, 3 696 tests), **79.27 / 70.06 / 76.54 / 79.46 web** (261 files, 3 067 tests), **100 / 100 / 100 / 100 desktop** (4 files, 16 tests), **97.82 / 89.41 / 98.71 / 99.01 shared** (32 files, 419 tests) — all four exit 0, no floor moved |
+| `npm run test:coverage` (measured) | **93.87 / 84.78 / 94.93 / 95.36 server** (238 files + 1 skipped, 3 709 tests), **79.25 / 70.09 / 76.55 / 79.44 web** (264 files, 3 082 tests), **100 / 100 / 100 / 100 desktop** (4 files, 16 tests), **97.82 / 89.41 / 98.71 / 99.01 shared** (32 files, 419 tests) — all four exit 0, no floor moved (the web branch floor went red at 69.99 and was re-earned with a new test) |
 
 **What changed, and why it is not cosmetic.** E-6 and E-7 were both "failed closed" absences: the
 License panel silently lost the holder and the version in a packaged install, and a compressed glTF

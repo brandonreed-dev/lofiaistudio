@@ -11,6 +11,7 @@ import { TRANSPORT_TOKEN_HEADER } from '../services/transportSecurity.js';
 import { modelDownloadManager } from '../services/modelDownloadManager.js';
 import { setAuthEnabled } from '../services/auth/state.js';
 import { createSession } from '../services/auth/sessions.js';
+import { createApiToken } from '../services/auth/apiTokens.js';
 
 /**
  * End-to-end checks for the /ws router: model resolution, chat streaming,
@@ -742,6 +743,45 @@ describe('the socket layer', () => {
       const live = await sessionSocket;
       expect(live.readyState).toBe(WebSocket.OPEN);
       live.close();
+    } finally {
+      setAuthEnabled(false);
+    }
+  });
+
+  it('lets a paired device open a socket without the launcher token, and refuses a read-only one', async () => {
+    // A phone on the LAN has no launcher token: it opens this origin in its browser and holds
+    // a session or a `lofi_` token. Those credentials are what the transport gate accepts in its
+    // place — but a socket carries chat turns, so a read-only token must not reach one.
+    setAuthEnabled(true);
+    try {
+      const port = (httpServer.address() as AddressInfo).port;
+      const { token } = createSession('user-1');
+
+      const sessionSocket = new Promise<WebSocket>((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${token}`);
+        ws.on('open', () => resolve(ws));
+        ws.on('error', reject);
+      });
+      const live = await sessionSocket;
+      expect(live.readyState).toBe(WebSocket.OPEN);
+      live.close();
+
+      const readOnly = createApiToken({ userId: 'user-1', name: 'read only', scopes: ['read'] });
+      const refused = new Promise<number>((resolve) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${readOnly.token}`);
+        ws.on('close', (code) => resolve(code));
+      });
+      await expect(refused).resolves.toBe(1008);
+
+      const writer = createApiToken({ userId: 'user-1', name: 'phone', scopes: ['read', 'write'] });
+      const deviceSocket = new Promise<WebSocket>((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${writer.token}`);
+        ws.on('open', () => resolve(ws));
+        ws.on('error', reject);
+      });
+      const device = await deviceSocket;
+      expect(device.readyState).toBe(WebSocket.OPEN);
+      device.close();
     } finally {
       setAuthEnabled(false);
     }

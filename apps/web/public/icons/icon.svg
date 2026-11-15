@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LoFi AI Studio">
+  <!-- The app mark: a dark tile with the accent waveform. Drawn rather than exported from a
+       design tool so the PWA icon can never drift from the palette in `src/index.css`. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#161826" />
+      <stop offset="1" stop-color="#0a0b10" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c5cff" />
+      <stop offset="1" stop-color="#b9a6ff" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)" />
+  <g fill="url(#accent)">
+    <rect x="152" y="216" width="40" height="80" rx="20" />
+    <rect x="212" y="168" width="40" height="176" rx="20" />
+    <rect x="272" y="200" width="40" height="112" rx="20" />
+    <rect x="332" y="240" width="40" height="32" rx="16" />
+  </g>
+</svg>

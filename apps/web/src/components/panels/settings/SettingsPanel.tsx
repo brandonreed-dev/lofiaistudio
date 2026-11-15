@@ -21,6 +21,7 @@ import { SettingsToolbar } from './parts/SettingsToolbar';
 import { AboutSection } from './parts/sections/AboutSection';
 import { AppearanceSection } from './parts/sections/AppearanceSection';
 import { CloudSection } from './parts/sections/CloudSection';
+import { MobileSection } from './parts/sections/MobileSection';
 import { RuntimeEndpointsSection } from './parts/sections/RuntimeEndpointsSection';
 import { StorageLocationsSection } from './parts/sections/StorageLocationsSection';
 import type { SettingsCategoryId } from './types';
@@ -82,6 +83,7 @@ export function SettingsPanel() {
       runtimes: runtimes.data ? `${connected}/${runtimes.data.length}` : undefined,
       storage: draft.draft.modelsDir.trim() ? 'moved' : storagePaths.data ? 'default' : undefined,
       cloud: storedKeys === undefined ? undefined : `${storedKeys} stored`,
+      mobile: undefined,
       about: 'MIT',
     };
   }, [cloudProviders.data, draft.draft.modelsDir, draft.draft.theme, runtimes.data, storagePaths.data]);
@@ -141,6 +143,7 @@ export function SettingsPanel() {
       />
     ),
     cloud: <CloudSection visibleRows={visibleRows} badge={badges.cloud} />,
+    mobile: <MobileSection visibleRows={visibleRows} />,
     about: <AboutSection visibleRows={visibleRows} storagePaths={storagePaths.data} />,
   };
 

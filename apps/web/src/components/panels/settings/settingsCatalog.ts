@@ -47,6 +47,11 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDef[] = [
     description: 'Keys for the providers a request can opt into.',
   },
   {
+    id: 'mobile',
+    label: 'Mobile access',
+    description: 'Reach this Studio from a phone on your network.',
+  },
+  {
     id: 'about',
     label: 'About',
     description: 'Licence, storage backend and encryption.',
@@ -225,6 +230,30 @@ export const CLOUD_ROW: SettingsRowDef = {
 };
 
 /**
+ * The Mobile access rows.
+ *
+ * Rows rather than free-form markup so the panel's search can find them like every other
+ * setting — the catalogue is what the search reads, and a section that rendered text outside
+ * it would be invisible to "phone", "pair" or "lan".
+ */
+export const MOBILE_ROWS: readonly SettingsRowDef[] = [
+  {
+    id: 'mobile-host',
+    category: 'mobile',
+    label: 'Address on your network',
+    description: 'Where a phone on the same network opens this Studio. Needs LAN mode.',
+    keywords: 'phone android ios iphone ipad address ip url lan wifi host',
+  },
+  {
+    id: 'mobile-pair',
+    category: 'mobile',
+    label: 'Pair a device',
+    description: 'Mints a personal API token for one device. Shown once; revoke it in Users.',
+    keywords: 'pair token credential device qr sign in login mobile',
+  },
+];
+
+/**
  * Every searchable row, derived from the tables above.
  *
  * A row that is rendered but missing here would be unfindable, which is why this is
@@ -253,6 +282,7 @@ export const SETTINGS_ROWS: readonly SettingsRowDef[] = [
     keywords: 'path folder directory disk drive weight',
   })),
   CLOUD_ROW,
+  ...MOBILE_ROWS,
   ...ABOUT_ROWS.map<SettingsRowDef>((row) => ({
     id: row.id,
     category: 'about',

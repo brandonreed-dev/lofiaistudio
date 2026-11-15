@@ -17,7 +17,7 @@ import type { AppSettings, Model, RuntimeStatus, SystemResources } from '@lofiai
  * sandboxing, developer ports) have no field behind them, so they are absent rather than
  * drawn as switches that would write nothing. See `docs/settings.md`.
  */
-export type SettingsCategoryId = 'appearance' | 'runtimes' | 'storage' | 'cloud' | 'about';
+export type SettingsCategoryId = 'appearance' | 'runtimes' | 'storage' | 'cloud' | 'mobile' | 'about';
 
 /**
  * The editable fields of `AppSettings.runtimes` — **derived from the type**, not a second list.

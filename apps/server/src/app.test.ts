@@ -79,7 +79,7 @@ describe('createApp', () => {
       const res = await request(app).post('/api/tasks').set('Content-Type', 'application/json').send('{ not json');
 
       expect(res.status).toBe(401);
-      expect(res.body.error).toBe('Missing or invalid launch token');
+      expect(res.body.error).toBe('Missing or invalid launch token or device credential');
     });
 
     it('lets the webhook trigger through without the launch token, and bounds its body', async () => {
