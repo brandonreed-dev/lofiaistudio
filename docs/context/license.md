@@ -62,6 +62,16 @@ walking up for a manifest alone finds `apps/server/package.json`, which describe
 package rather than the product. Every field that could not be read is `null`, and the function
 never throws.
 
+**`LOFIAISTUDIO_LICENSE_FILE`** replaces the walk-up when it is set. The desktop build ships
+`LICENSE` at `<resources>/LICENSE` — beside `server/`, not above it — so a walk-up from
+`resources/server/dist/services` cannot reach it; the launcher points the variable at the file.
+The three states are deliberate and tested: unset means walk up (the dev and monorepo case), an
+empty value means *ship no licence* (the panel prints its dash rather than guessing), and a
+configured path that does not exist is reported as a miss **without** falling back to a
+walk-up hit — otherwise a packaged build that lost its `LICENSE` would report the developer's
+repository copy, which describes a different version of the product. When the variable is set,
+the manifest is read from beside that file and never walked up for, for the same reason.
+
 ## The mock, and what happened to it
 
 The design mock is a **pricing and sponsorship page**. This build has no pricing, no keys, no

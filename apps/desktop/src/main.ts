@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, session, utilityProcess } from 'electron';
 import { join } from 'node:path';
 import { mintToken } from './token';
-import { bundleDir, portFrom, serverEntry, webDir } from './paths';
+import { bundleDir, licenseFile, portFrom, serverEntry, webDir } from './paths';
 import { webPreferences } from './webPreferences';
 import { launchServer, type LaunchDeps, type LaunchOutcome } from './launcher';
 
@@ -36,8 +36,10 @@ async function boot(): Promise<void> {
     // the server's walk-up resolution cannot find them — point at them here.
     const web = webDir(resourcesPath);
     const bundle = bundleDir(resourcesPath);
+    const licence = licenseFile(resourcesPath);
     if (web) env.LOFIAISTUDIO_WEB_DIR = web;
     if (bundle) env.LOFIAISTUDIO_BUNDLE_DIR = bundle;
+    if (licence) env.LOFIAISTUDIO_LICENSE_FILE = licence;
   }
 
   const deps: LaunchDeps = {

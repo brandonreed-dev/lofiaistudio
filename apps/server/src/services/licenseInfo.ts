@@ -2,6 +2,9 @@ import { existsSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { PROJECT_INFO, type LicenseFacts } from '@lofiaistudio/shared';
+import { createLogger } from './logger.js';
+
+const log = createLogger('license');
 
 /**
  * The licence facts the panel cannot read for itself.
@@ -24,6 +27,19 @@ import { PROJECT_INFO, type LicenseFacts } from '@lofiaistudio/shared';
 const LICENSE_FILE_NAME = 'LICENSE';
 
 const MANIFEST_FILE_NAME = 'package.json';
+
+/**
+ * The `LICENSE` file to read, when the packaged layout places it where a walk-up cannot
+ * reach it.
+ *
+ * The desktop build ships `LICENSE` at `<resources>/LICENSE` — beside `server/`, not above
+ * it — so the walk-up from `resources/server/dist/services` never meets it (E-6). The
+ * launcher points this variable at the file instead. Semantics match `LOFIAISTUDIO_WEB_DIR`:
+ * unset falls through to the walk-up, an empty value means "ship no licence" (the panel then
+ * says so), and a configured path that does not exist is reported as a miss rather than
+ * papered over with a walk-up hit from a different install.
+ */
+export const LICENSE_FILE_ENV = 'LOFIAISTUDIO_LICENSE_FILE';
 
 /**
  * How far up from a starting directory a lookup will walk.
@@ -120,11 +136,33 @@ export function copyrightHolderFrom(licenseText: string | null): string | null {
  * up for `package.json` alone would find `apps/server/package.json`, which describes a
  * workspace package rather than the product. The fallback walk only runs when there is no
  * `LICENSE` to anchor on.
+ *
+ * `LOFIAISTUDIO_LICENSE_FILE` short-circuits both lookups. It exists because the packaged
+ * desktop layout puts `LICENSE` *beside* the server rather than above it, so a walk-up from
+ * `resources/server/dist/services` cannot reach it; the launcher points at the file instead.
+ * When the variable is set, the manifest is read from beside that file and **not** walked
+ * up for — a fallback there would pair the shipped licence with the developer's repository
+ * manifest, which is a different product version.
  */
 export function locateLicenseFiles(starts: readonly string[] = START_DIRS): {
   licensePath: string | null;
   manifestPath: string | null;
 } {
+  const configured = process.env[LICENSE_FILE_ENV];
+
+  if (configured !== undefined) {
+    const path = configured.trim();
+    if (!path) return { licensePath: null, manifestPath: null }; // explicitly off
+
+    if (!existsSync(path)) {
+      log.warn(`${LICENSE_FILE_ENV} points at ${path}, which does not exist; the licence facts will be absent.`);
+      return { licensePath: null, manifestPath: null };
+    }
+
+    const beside = join(dirname(path), MANIFEST_FILE_NAME);
+    return { licensePath: path, manifestPath: existsSync(beside) ? beside : null };
+  }
+
   const licensePath = findUp(LICENSE_FILE_NAME, starts);
   const besideLicense = licensePath ? join(dirname(licensePath), MANIFEST_FILE_NAME) : null;
   const manifestPath = besideLicense && existsSync(besideLicense) ? besideLicense : findUp(MANIFEST_FILE_NAME, starts);

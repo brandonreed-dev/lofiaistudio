@@ -20,5 +20,6 @@
 *.ttf binary
 *.glb binary
 *.gltf binary
+*.wasm binary
 *.gguf binary
 *.onnx binary

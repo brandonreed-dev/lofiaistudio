@@ -22,6 +22,7 @@ licence in place of the original.
 | `@xyflow/react` | the workflow and project graph editors |
 | `@codemirror/*`, `@lezer/highlight`, `shiki` | the Code panel's editor and syntax highlighting |
 | `@google/model-viewer` | the 3D viewport |
+| Draco, Basis Universal (`apps/web/public/decoders/`) | decompression for Draco-compressed geometry and KTX2 textures — vendored from `three`, Apache-2.0, because model-viewer's default decoder paths point at Google's CDN and the app's CSP refuses them |
 
 ## Bundled with the server
 
@@ -38,7 +39,6 @@ licence in place of the original.
 | `node-llama-cpp` | the built-in text engine |
 | `@huggingface/transformers` | the built-in audio engine and embeddings |
 | `@napi-rs/keyring` | OS keychain for the encryption key |
-| `uuid` | ids |
 
 ## Development & CI
 

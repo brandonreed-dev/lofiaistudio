@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bundleDir, DEFAULT_PORT, portFrom, serverEntry, webDir } from './paths';
+import { bundleDir, DEFAULT_PORT, licenseFile, portFrom, serverEntry, webDir } from './paths';
 
 describe('portFrom', () => {
   it('defaults when PORT is unset or blank', () => {
@@ -32,14 +32,16 @@ describe('serverEntry', () => {
   });
 });
 
-describe('webDir / bundleDir', () => {
+describe('webDir / bundleDir / licenseFile', () => {
   it('are undefined in dev (the server resolves them itself)', () => {
     expect(webDir()).toBeUndefined();
     expect(bundleDir()).toBeUndefined();
+    expect(licenseFile()).toBeUndefined();
   });
 
   it('point into the resources path when packaged', () => {
     expect(webDir('/resources')).toBe(join('/resources', 'web', 'dist'));
     expect(bundleDir('/resources')).toBe(join('/resources', 'defaults'));
+    expect(licenseFile('/resources')).toBe(join('/resources', 'LICENSE'));
   });
 });

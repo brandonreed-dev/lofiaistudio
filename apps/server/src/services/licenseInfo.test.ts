@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyrightHolderFrom, findUp, readLicenseFacts } from './licenseInfo.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { copyrightHolderFrom, findUp, LICENSE_FILE_ENV, locateLicenseFiles, readLicenseFacts } from './licenseInfo.js';
 
 /**
  * Reading the build's own licence.
@@ -31,6 +31,73 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/**
+ * The packaged layout's one gap (E-6): `LICENSE` ships *beside* the server under
+ * `resources/`, where the walk-up never meets it. The launcher points
+ * `LOFIAISTUDIO_LICENSE_FILE` at the file instead — and these tests pin the three states
+ * that variable can be in, because the wrong one is silent: a panel that attributes the
+ * work to nobody, or to somebody else's build.
+ */
+describe('LOFIAISTUDIO_LICENSE_FILE', () => {
+  it('reads the configured file instead of a walked-up one', () => {
+    seed('packaged/LICENSE', '# Copyright @2026 Packaged Holder\n');
+    seed('packaged/package.json', JSON.stringify({ name: 'packaged-product', version: '0.2.0', license: 'MIT' }));
+    seed('walk-up/LICENSE', '# Copyright 2026 Repository Holder\n');
+    seed('walk-up/package.json', JSON.stringify({ name: 'repository-product', version: '1.0.0' }));
+
+    vi.stubEnv(LICENSE_FILE_ENV, join(root, 'packaged', 'LICENSE'));
+
+    const facts = readLicenseFacts([join(root, 'walk-up')]);
+
+    expect(facts.licensePath).toBe(join(root, 'packaged', 'LICENSE'));
+    expect(facts.copyrightHolder).toBe('Packaged Holder');
+    // The manifest comes from beside the configured file, never from the walked-up one.
+    expect(facts.name).toBe('packaged-product');
+    expect(facts.version).toBe('0.2.0');
+  });
+
+  it('does not walk up when the configured path is missing', () => {
+    // A packaged build that lost its LICENSE must say so rather than report the
+    // developer's monorepo copy, which describes a different version of the product.
+    seed('lost/LICENSE', '# Copyright 2026 Repository Holder\n');
+    seed('lost/package.json', JSON.stringify({ name: 'repository-product', version: '1.0.0' }));
+
+    vi.stubEnv(LICENSE_FILE_ENV, join(root, 'absent', 'LICENSE'));
+
+    const facts = readLicenseFacts([join(root, 'lost')]);
+
+    expect(facts.licensePath).toBeNull();
+    expect(facts.licenseText).toBeNull();
+    expect(facts.copyrightHolder).toBeNull();
+    expect(facts.version).toBeNull();
+    // The facts that are true of the project regardless still come from PROJECT_INFO.
+    expect(facts.spdx).toBe('MIT');
+  });
+
+  it('treats an empty value as "ship no licence"', () => {
+    seed('off/LICENSE', '# Copyright 2026 Repository Holder\n');
+
+    vi.stubEnv(LICENSE_FILE_ENV, '');
+
+    expect(locateLicenseFiles([join(root, 'off')])).toEqual({ licensePath: null, manifestPath: null });
+  });
+
+  it('accepts a licence file with no manifest beside it', () => {
+    seed('lone/LICENSE', '# Copyright 2026 Lone Holder\n');
+
+    vi.stubEnv(LICENSE_FILE_ENV, join(root, 'lone', 'LICENSE'));
+
+    expect(locateLicenseFiles([join(root, 'lone')])).toEqual({
+      licensePath: join(root, 'lone', 'LICENSE'),
+      manifestPath: null,
+    });
+  });
 });
 
 describe('copyrightHolderFrom', () => {

@@ -1,5 +1,6 @@
 import '@google/model-viewer';
 import { forwardRef } from 'react';
+import { configureModelViewerDecoders } from './model3dDecoders';
 
 // model-viewer registers a global <model-viewer> custom element. Provide JSX
 // typing since it isn't part of the default React HTML intrinsic set.
@@ -75,6 +76,11 @@ export const Model3DViewer = forwardRef<ModelViewerHandle, Model3DViewerProps>(f
   { src, alt, style, className, autoRotate = true, interactionPrompt = '-1', shadowIntensity = 1.2 },
   ref,
 ) {
+  // Before the element is given a `src`: model-viewer starts fetching as soon as it has one,
+  // and a Draco/KTX2-compressed model would otherwise reach for Google's decoder CDN, which
+  // the document's CSP refuses (E-7). Idempotent — see `model3dDecoders.ts`.
+  configureModelViewerDecoders();
+
   return (
     <model-viewer
       ref={ref}

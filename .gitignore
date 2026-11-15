@@ -8,6 +8,9 @@ build/
 # Test coverage reports
 coverage/
 
+# electron-builder output (`apps/desktop/electron-builder.yml` → `directories.output`)
+release/
+
 # IDE
 .vscode/
 .idea/

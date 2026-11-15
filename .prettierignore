@@ -16,8 +16,19 @@ refactor/
 screenshots/
 *.min.js
 
+# Third-party decompression runtimes, copied verbatim from `three` (see the README beside them).
+# They are vendored binaries, not source, and re-formatting them would make the next copy differ.
+apps/web/public/decoders/
+
 # The marketing deck is a hand-authored, whitespace-sensitive document: the terminal
 # transcripts and the architecture diagram are laid out with literal newlines and
 # monospace padding, and Prettier collapses them into one line. Same reasoning as
 # the hand-wrapped docs above.
 marketing/deck/
+
+# The marketing pages are hand-authored landing documents, not app source: each version
+# is a full page of inline SVG and hand-placed markup, and Prettier reflows it into a
+# ~2 000-line diff that no longer resembles the authored page. They are never imported by
+# the Studio, so the formatted source would be checked by nothing. This row is why
+# `npm run format:check` is green; without it the gate fails on v1/v2/v3.
+marketing/website/

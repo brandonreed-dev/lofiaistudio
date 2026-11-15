@@ -137,8 +137,10 @@ sections are stacked under the mock's own headings — and the vector section is
 
 Every preview branch from the panel this replaced is preserved: an image, a video, an audio
 player, an interactive 3D viewer for the formats `model-viewer` can load (and a download card
-for the ones it cannot), and a text/JSON buffer read from the server. A file whose `mediaUrl`
-is absent says **"This file is not served by the storage mount"** instead of rendering a
+for the ones it cannot), and a text/JSON buffer read from the server. The 3D viewer's
+Draco/KTX2 decoders are self-hosted in `apps/web/public/decoders/`, so a compressed model
+previews without reaching Google's decoder CDN — which the document's CSP refuses. A file whose
+`mediaUrl` is absent says **"This file is not served by the storage mount"** instead of rendering a
 broken element — the same discipline `CodeFileEntry.mediaUrl` carries, for the same reason.
 
 The three cross-panel handoffs are kept, and they are the *existing* contracts: **Image

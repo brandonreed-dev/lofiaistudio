@@ -74,8 +74,8 @@ State: **closed** · **open** · **deferred** (with the reason).
 | E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22 (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`). | **closed** — all four load under Electron 35's Node 22.14 (`ELECTRON_RUN_AS_NODE=1`), verified headlessly |
 | E-4 | Port `3001` collision between instances. | **closed** — the single-instance lock owns the port |
 | E-5 | node-llama-cpp's event-loop freeze ⇒ the server must never run in the main process. | **closed** — the server runs as a separate `utilityProcess` child |
-| E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **open** — `LOFIAISTUDIO_WEB_DIR`/`LOFIAISTUDIO_BUNDLE_DIR` overrides cover web/bundle; `LICENSE` still needs one |
-| E-7 | `model-viewer` loads its Draco/KTX2 decoders from a CDN by default. | **open** — the strict CSP now fails it closed; self-hosting the decoders is the real fix |
+| E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **closed** — `LOFIAISTUDIO_LICENSE_FILE` joins the web/bundle overrides; the packaged manifest is taken from beside the licence rather than walked up for |
+| E-7 | `model-viewer` loads its Draco/KTX2 decoders from a CDN by default. | **closed** — self-hosted under `apps/web/public/decoders/`; `model3dDecoders.ts` points `CachingGLTFLoader` at them, and the existing CSP already permits the same-origin fetch, the blob worker and the wasm compile |
 
 ## Deliberately out of scope for v0.2.0
 

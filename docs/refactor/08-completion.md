@@ -352,6 +352,41 @@ The numbers below were taken after the last change in that sprint (prompt templa
 | `npm run test:e2e` | **12 steps pass** — the eleven above plus a fresh boot that imports `seed.text.summarize` and `seed.workflow.runtime-health` and writes a `seed.bundle.applied` activity row |
 | `npm run typecheck` / `lint` / `format:check` | clean |
 
+### Verification of the release close-out pass (v0.2.0)
+
+The last pass before the tag, and it was mostly the two packaged-build gaps plus the gates they
+were hiding behind.
+
+| Check | Result |
+| --- | --- |
+| `npm run format:check` | green — **it was red on entry** (three hand-authored marketing pages), fixed by ignoring them beside `marketing/deck/` |
+| `npm run lint` | green, `--max-warnings 0` |
+| `npm run typecheck` | green in all four workspaces |
+| `licenseInfo.test.ts` | **15 / 15** (four new cases: override wins, empty is "off", a missing path never falls back to a walk-up, a licence with no manifest beside it) |
+| `paths.test.ts` (desktop) | **7 / 7** (`licenseFile`) |
+| `model3dDecoders.test.ts` | **4 / 4** (both loader paths, configure-once, retry after a throw, the shipped filenames) |
+| `Model3DPanel.test.tsx` | **7 / 7** with the decoder seam stubbed, so the suite stays WebGL-free |
+| `npm run build -w @lofiaistudio/web` | green; `dist/decoders/{draco,basis}` contains every file the loaders fetch |
+| `electron-builder --dir` | green — `release/win-unpacked/`, unsigned, then the **packaged server booted from it** with the launcher's own env: `/health` 200, `/api/license` → holder + `0.2.0` (from `resources/LICENSE`), `/decoders/{draco,basis}/*` 200, `seed bundle: 32 imported`, and `/api/runtimes` reporting the built-in llama.cpp engine ready — all after the resource copy was pruned of build/test tooling |
+| `electron-builder` (NSIS) | green — `release/LoFi AI Studio Setup 0.2.0.exe`, **596 MB**, unsigned, plus its `.blockmap`. Dominated by `onnxruntime-node` (~288 MB), not by the app |
+| packaging bugs found by that smoke | three: `drizzle-orm` is workspace-local and was not shipped, `node_modules/@lofiaistudio/*` are absolute symlinks on Windows, and `electron` was a range `electron-builder` refuses — all fixed in `electron-builder.yml` / `apps/desktop/package.json` |
+| `npm ci` | clean after the manifest changes; typecheck, lint and `format:check` re-run green on the reinstalled tree |
+| `npm run test:coverage` / `test:e2e` | re-measured in this pass; see the numbers in `11-release-checklist.md` |
+| `npm run test:coverage` (measured) | **93.87 / 84.75 / 94.95 / 95.37 server** (237 files + 1 skipped, 3 696 tests), **79.27 / 70.06 / 76.54 / 79.46 web** (261 files, 3 067 tests), **100 / 100 / 100 / 100 desktop** (4 files, 16 tests), **97.82 / 89.41 / 98.71 / 99.01 shared** (32 files, 419 tests) — all four exit 0, no floor moved |
+
+**What changed, and why it is not cosmetic.** E-6 and E-7 were both "failed closed" absences: the
+License panel silently lost the holder and the version in a packaged install, and a compressed glTF
+could not be previewed because the CSP refused Google's decoder CDN. Both now work from the
+Studio's own files. The decoder fix needed **no CSP relaxation** — the loaders fetch same-origin,
+build a blob worker and compile wasm inside it, which the existing policy already permits — so the
+"Outbound traffic: None" claim is unchanged.
+
+**Two stray artifacts found on the way.** `apps/server/workflows/comfyui/*.json` (three ComfyUI
+graphs, untracked) duplicated `DEFAULT_COMFY_WORKFLOWS` and were read by nothing — the library
+resolves `<configDir>/workflows/comfyui`, not the repo — so they were removed. And the root
+manifest carried `"0": "^0.0.0"`, an accidental install present in the lockfile and in
+`node_modules` (which the desktop package ships); `npm uninstall 0` removed it.
+
 ## Next up
 
 1. **Commit and tag — deferred by choice.** The working tree holds the whole v0.2.0 change set and the

@@ -189,7 +189,8 @@ approval badge counts drafts; no token is ever returned; every relay test inject
 the process alive. Mitigation: the contract lands first, Telegram is refactored onto it with its
 existing tests unchanged, and each new relay is added behind that contract.
 
-**Status: the contract and two of the four relays shipped (v0.2.0); Discord and Matrix remain.**
+**Status: all four relays shipped (v0.2.0).** The contract, Telegram refactored onto it, Slack,
+Discord and Matrix; WhatsApp and Teams are stated as unavailable rather than "soon".
 
 - `services/channels/relay.ts` holds the `ChannelRelay` contract and `BaseChannelRelay`: the retry
   ladder (5 s doubling to **10 min**), ±20 % jitter so relays do not reconnect in lockstep, an

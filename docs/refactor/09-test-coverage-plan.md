@@ -7,10 +7,16 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.88** | **84.75** | **95.14** | **95.27** | 93 / 84 / 93 / 94 | 228 files, 3 519 tests |
-| `apps/web` | **79.26** | **70.10** | **76.51** | **79.42** | 78 / 69 / 75 / 78 | 260 files, 3 035 tests |
+| `apps/server` | **93.87** | **84.75** | **94.95** | **95.37** | 93 / 84 / 93 / 94 | 237 files + 1 skipped, 3 696 tests |
+| `apps/web` | **79.27** | **70.06** | **76.54** | **79.46** | 78 / 69 / 75 / 78 | 261 files, 3 067 tests |
 | `apps/desktop` | **100** | **100** | **100** | **100** | 100 / 100 / 100 / 100 | 4 files, 16 tests |
-| `packages/shared` | **97.53** | **88.85** | **98.61** | **98.88** | 97 / 86 / 98 / 98 | 31 files, 363 tests |
+| `packages/shared` | **97.82** | **89.41** | **98.71** | **99.01** | 97 / 86 / 98 / 98 | 32 files, 419 tests |
+
+Measured in the **release close-out pass**, on the tree the tag points at — the numbers this plan
+and `11-release-checklist.md` both quote now come from one run. Earlier rows here and in the
+checklist had drifted apart (93.88/84.75 vs 93.51/84.10 for the same server suite, measured after
+different sprints); the figures above replace both, and the per-file pins and global floors all
+still pass unchanged.
 
 Measured after the security pass and the two Tier B tranches (`docs/refactor/16-security-audit.md`),
 which added **221 tests across 28 suites** (78 boundary/behaviour, 143 Tier B) and moved **no floor**.

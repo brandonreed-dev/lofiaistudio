@@ -16,12 +16,30 @@ files:
 
 # The server, web app and content ship as *resources*, not inside app.asar, so the server's native
 # modules (`node-llama-cpp`, `@napi-rs/keyring`, `onnxruntime-node`) load from real files. npm
-# workspaces hoist the server's dependencies to the repository root, so the root `node_modules` is
-# shipped to `<resources>/node_modules` where the server (walking up from `server/dist`) resolves
-# them. Oversized for now — pruning to the production closure is the follow-up.
+# workspaces hoist most of the server's dependencies to the repository root, so the root
+# `node_modules` is shipped to `<resources>/node_modules` where the server (walking up from
+# `server/dist`) resolves them. Oversized for now — pruning to the production closure is the
+# follow-up.
+#
+# Two rows exist because the packaged run found what the hoisting assumption missed:
+#   - npm does **not** hoist everything. `drizzle-orm` sits in `apps/server/node_modules` (its
+#     version is workspace-local), and without shipping that directory the packaged server dies on
+#     `Cannot find package 'drizzle-orm'` before it binds a port.
+#   - The workspace links under `node_modules/@lofiaistudio/` are **absolute** on Windows, so they
+#     point at whatever machine built the artifact. `@lofiaistudio/shared` is therefore shipped as
+#     a real directory at the exact path the server imports it from, and the copied symlink tree is
+#     filtered out so it cannot shadow that copy.
 extraResources:
   - from: ../server/dist
     to: server/dist
+  - from: ../server/node_modules
+    to: server/node_modules
+    filter:
+      - '**/*'
+      # The server's local install holds `drizzle-orm` (runtime) beside its own test tools.
+      - '!@types/**'
+      - '!supertest/**'
+      - '!superagent/**'
   - from: ../web/dist
     to: web/dist
   - from: ../../defaults
@@ -30,12 +48,54 @@ extraResources:
     to: LICENSE
   - from: ../../package.json
     to: package.json
-  # `@lofiaistudio/shared` is a workspace symlink inside node_modules; ship its target so the
-  # relative link (`node_modules/@lofiaistudio/shared` -> `../../packages/shared`) still resolves.
   - from: ../../packages/shared
-    to: packages/shared
+    to: node_modules/@lofiaistudio/shared
   - from: ../../node_modules
     to: node_modules
+    filter:
+      - '**/*'
+      - '!@lofiaistudio/**'
+      # Build- and test-only tooling. The packaged server is compiled JavaScript and the web app is
+      # a prebuilt bundle, so none of this is loaded at runtime — and `electron` alone is a second
+      # copy of the runtime the artifact already contains. Excluding by name rather than by the
+      # production closure is deliberate: the closure needs a resolver this config does not have,
+      # and a wrong exclusion is a boot failure the packaged smoke catches. The same run that found
+      # the two missing rows above is what measured this: the installer payload was ~500 MB before
+      # these rows existed.
+      - '!electron/**'
+      - '!electron-builder/**'
+      - '!app-builder-lib/**'
+      - '!dmg-builder/**'
+      - '!electron-winstaller/**'
+      - '!@electron/**'
+      - '!@playwright/**'
+      - '!playwright-core/**'
+      - '!vitest/**'
+      - '!@vitest/**'
+      - '!typescript/**'
+      - '!eslint/**'
+      - '!@eslint/**'
+      - '!eslint-config-prettier/**'
+      - '!eslint-plugin-jsx-a11y/**'
+      - '!eslint-plugin-react-hooks/**'
+      - '!@testing-library/**'
+      - '!jsdom/**'
+      - '!axe-core/**'
+      - '!prettier/**'
+      - '!husky/**'
+      - '!lint-staged/**'
+      - '!concurrently/**'
+      - '!tsx/**'
+      - '!vite/**'
+      - '!@vitejs/**'
+      - '!rollup/**'
+      - '!@rollup/**'
+      - '!@swc/**'
+      - '!esbuild/**'
+      - '!@esbuild/**'
+      - '!postcss/**'
+      - '!tailwindcss/**'
+      - '!autoprefixer/**'
 
 win:
   target:

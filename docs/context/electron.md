@@ -81,11 +81,12 @@ by `webPreferences.test.ts`.
 - **Auto-update.** Absent — it would break the "no outbound traffic" claim.
 - **macOS lifecycle** (recreate-on-activate). The window quits on close; the macOS convention
   is a follow-up.
-- **`LICENSE` / `package.json` resolution in the packaged layout.** The server's `licenseInfo`
-  walks up from `apps/server/dist`; in a packaged install those files live under the resources
-  directory, so the License panel falls back to `PROJECT_INFO` until a packaged-path override
-  lands (the same gap the `LOFIAISTUDIO_WEB_DIR` / `LOFIAISTUDIO_BUNDLE_DIR` overrides close
-  for the web build and the seed bundle).
+- **`LICENSE` / `package.json` in the packaged layout.** The server's `licenseInfo` walks up
+  from `apps/server/dist`, and in a packaged install those files live *beside* the server
+  (`<resources>/LICENSE`, `<resources>/package.json`) rather than above it. The launcher now
+  points `LOFIAISTUDIO_LICENSE_FILE` at the shipped file — the third of the packaged-path
+  overrides, after `LOFIAISTUDIO_WEB_DIR` and `LOFIAISTUDIO_BUNDLE_DIR` — and the manifest is
+  read from beside it. See `docs/context/license.md`.
 
 ## Installing the binary (proxied machines)
 

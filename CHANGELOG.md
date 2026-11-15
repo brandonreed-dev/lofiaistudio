@@ -4,7 +4,11 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — v0.2.0 (the first desktop release)
+## [Unreleased]
+
+Nothing yet — `0.2.0` is the current release.
+
+## [0.2.0] — 2026-11-14 (the first desktop release)
 
 ### Added
 
@@ -249,6 +253,38 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **A Draco- or KTX2-compressed glTF could not be previewed.** `@google/model-viewer` 3.x
+  hard-codes Google's decoder CDN for both, and the strict CSP (`script-src 'self'`) refused the
+  request — failed closed rather than leaked, but still a broken 3D preview. The decoders now ship
+  in `apps/web/public/decoders/`, copied from the `three` release model-viewer resolves against, and
+  `model3dDecoders.ts` points both loaders at them through `CachingGLTFLoader`'s static setters.
+  **No CSP was relaxed:** the loader fetches from its own origin (`connect-src 'self'`), assembles a
+  blob worker (`worker-src 'self' blob:`) and compiles the wasm inside it (`'wasm-unsafe-eval'`) —
+  every directive the document already carried.
+- **A packaged install reported no licence.** The server walked up from `apps/server/dist/services`
+  for `LICENSE`, but `electron-builder` ships it at `<resources>/LICENSE`, beside the server rather
+  than above it, so the License panel lost the holder and the version. `LOFIAISTUDIO_LICENSE_FILE`
+  joins the web/bundle overrides, set by the launcher; the manifest is then read from beside the
+  licence and never walked up for, so a packaged build that lost its file reports a miss instead of
+  the developer's repository copy.
+- **`npm run format:check` was red on the marketing pages.** Three hand-authored landing documents
+  (`marketing/website/v1|v2|v3`) are laid out by hand and Prettier reflowed them into a ~2 000-line
+  diff; they are not app source and are imported by nothing. They are ignored beside `marketing/deck/`
+  for the same reason, with the reason written down in `.prettierignore`.
+- **The packaged desktop app could not start.** Two assumptions in `electron-builder.yml` were wrong,
+  and the first packaged run is what said so: npm does not hoist everything (`drizzle-orm` lives in
+  `apps/server/node_modules`, so the packaged server died on `Cannot find package 'drizzle-orm'`
+  before binding a port), and the workspace links under `node_modules/@lofiaistudio/` are **absolute**
+  on Windows, so a shipped `shared` pointed at whatever machine built the artifact. The server's own
+  `node_modules` now ships beside it, `@lofiaistudio/shared` ships as a real directory at the path
+  the server imports it from, and the copied symlink tree is filtered out. Verified by booting the
+  packaged server from `release/win-unpacked/resources` with the launcher's env: `/health` 200,
+  `/api/license` returns the holder and `0.2.0` from `resources/LICENSE`, and both decoder sets
+  serve 200.
+- **`electron` was a range, so `electron-builder` refused to package.** It requires an exact version
+  (it downloads platform binaries for one release); `^35.0.0` is now `35.7.5`, and the desktop
+  manifest gained the `author` the builder warns about.
+
 - **The built-in reference project handed out its own template.** `createLoFiAIStudioProject` returned
   the module-level `nodes`/`edges` arrays by reference, so a caller that edited the project it was
   given (adding the row, or a test that removed a node) changed the template for every later call —
@@ -330,6 +366,12 @@ smoke runs in CI too.
 
 ### Removed
 
+- **A stray `"0": "^0.0.0"` production dependency.** It sat in the root `package.json` and the
+  lockfile (and therefore `node_modules`, which the desktop package ships), was imported by nothing,
+  and was the residue of a mistyped install.
+- **Three untracked ComfyUI graphs under `apps/server/workflows/comfyui/`.** They duplicated
+  `DEFAULT_COMFY_WORKFLOWS` (the constant the runner and its suite actually read) and no path in
+  the code resolves that directory — the workflow library reads `<configDir>/workflows/comfyui`.
 - **The `uuid` dependency** (and `@types/uuid`), replaced by `newId()` — one factory, no advisory,
   and the two hand-rolled generators it duplicated are gone with it.
 - **`@types/nodemailer`**, because `nodemailer` 10 ships its own types.

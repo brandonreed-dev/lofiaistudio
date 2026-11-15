@@ -65,8 +65,5 @@
     "node": ">=22.13.0"
   },
   "author": "Brandon Reed",
-  "license": "MIT",
-  "dependencies": {
-    "0": "^0.0.0"
-  }
+  "license": "MIT"
 }

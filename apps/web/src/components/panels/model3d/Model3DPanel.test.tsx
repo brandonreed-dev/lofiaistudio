@@ -20,8 +20,15 @@ installMemoryStorage();
  * still renders a `<model-viewer>` element, the thumbnail hook still runs and the
  * geometry hook still fetches — while the element's imperative surface stays
  * absent, exactly as it is in a browser without WebGL.
+ *
+ * The decoder module is stubbed alongside it: it imports the package's own
+ * `CachingGLTFLoader` (the seam `model3dDecoders.ts` documents), which would pull the real
+ * `three` loader into a suite that has no WebGL. Its behaviour is pinned by its own test.
  */
 vi.mock('@google/model-viewer', () => ({}));
+vi.mock('@google/model-viewer/lib/three-components/CachingGLTFLoader.js', () => ({
+  CachingGLTFLoader: { setDRACODecoderLocation: vi.fn(), setKTX2TranscoderLocation: vi.fn() },
+}));
 
 /**
  * Harness for the 3D Models panel.

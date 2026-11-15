@@ -16,7 +16,7 @@ Status: `[x]` shipped · `[~]` in progress · `[ ]` not started.
 | 0 | Privacy fixes — fonts + CSP (done before the shell) | S | `[x]` |
 | 1 | Server serves the built web app (same origin + strict CSP) | M | `[x]` |
 | 2 | Hardened Electron shell — scaffold + pure orchestration | L | `[x]` |
-| 3 | Packaging, signing, release artifacts | L | `[~]` |
+| 3 | Packaging, signing, release artifacts | L | `[x]` |
 | 4 | Docs, coverage ratchet, release checklist | S | `[x]` |
 
 ---
@@ -91,20 +91,32 @@ four native modules load under Electron's Node 22.14 (`node:sqlite`, `@napi-rs/k
 `onnxruntime-node`, `node-llama-cpp` — verified headlessly), and the full
 `npm run dev -w @lofiaistudio/desktop` launch was confirmed by the owner.
 
-## Phase 3 — Packaging & signing `[~]`
+## Phase 3 — Packaging & signing `[x]`
 
 `apps/desktop/electron-builder.yml` and a `package` script (`electron-builder@26.18.0`) landed.
-The config ships the shell in `app.asar` and the server/web/content as resources —
-`server/dist`, `web/dist`, `defaults`, `LICENSE`, the root `package.json`, the hoisted root
-`node_modules` (so the server resolves its deps) and `packages/shared` (so the workspace symlink
-survives). **Unverified:** the actual `electron-builder` run — it downloads its own code-signing
-tools from `github.com`, which is still the one networked step — and pruning the oversized
-`node_modules` to the production closure. Signed/notarized distribution is a follow-up.
+The config ships the shell in `app.asar` and the server/web/content as resources — `server/dist`,
+`web/dist`, `defaults`, `LICENSE`, the root `package.json`, the pruned root `node_modules`, the
+server's own `node_modules` and `@lofiaistudio/shared` as a real directory.
 
-## Phase 4 — Docs, coverage ratchet, release checklist `[~]`
+**Verified in the release pass, and three bugs were found by doing it.** `electron` had to move from
+`^35.0.0` to `35.7.5` (the builder needs an exact version, not a range); the packaged server died on
+`Cannot find package 'drizzle-orm'` because npm keeps that one workspace-local rather than hoisted;
+and the `@lofiaistudio/*` links npm writes on Windows are **absolute**, so a shipped `shared` pointed
+at the build machine. All three are fixed in the config. The result: `--dir` output whose packaged
+server boots with the launcher's own environment (`/health` 200, `/api/license` returning the holder
+and version from `resources/LICENSE`, decoders 200, the bundle imported, llama.cpp ready), and an
+unsigned NSIS installer of 596 MB — dominated by `onnxruntime-node` (~288 MB), which is the
+transformers engine's own runtime rather than app weight.
+
+Still open, and deliberately: signed/notarized distribution, and pruning the resource copy to the
+production closure (the exclusion list removes build/test tooling by name; a resolver-driven closure
+is the follow-up).
+
+## Phase 4 — Docs, coverage ratchet, release checklist `[x]`
 
 This file and `docs/context/electron.md` land here; the architecture map, issue register,
-release checklist, README and CHANGELOG are updated in the same change.
+release checklist, README and CHANGELOG are updated in the same change — and the close-out pass
+re-measured coverage on the exact tree the tag points at.
 
 ---
 
@@ -117,8 +129,8 @@ release checklist, README and CHANGELOG are updated in the same change.
 | E-3 | `node:sqlite` availability + native-module ABI under Electron's Node 22. | **closed** — all four load under Electron 35's Node 22.14, and the full desktop launch was confirmed |
 | E-4 | Port `3001` collision between instances. | **closed** — single-instance lock owns the port |
 | E-5 | node-llama-cpp's event-loop freeze ⇒ the server must never run in the main process. | **closed** — D1 |
-| E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **open** — `LOFIAISTUDIO_WEB_DIR`/`LOFIAISTUDIO_BUNDLE_DIR` overrides cover web/bundle; `LICENSE` still needs one |
-| E-7 | `model-viewer` loads its Draco/KTX2 decoders from a CDN by default. | **open** — the strict CSP now fails it closed; self-hosting the decoders is the real fix |
+| E-6 | `licenseInfo`/`bundleDir` `findUp` paths won't resolve in the packaged layout. | **closed** — `LOFIAISTUDIO_LICENSE_FILE` is the third packaged-path override, set by the launcher from `<resources>/LICENSE`; the manifest is read from beside it and never walked up for, so a packaged build that lost its licence reports a miss instead of the developer's copy (`licenseInfo.test.ts`, four cases) |
+| E-7 | `model-viewer` loads its Draco/KTX2 decoders from a CDN by default. | **closed** — the decoders ship in `apps/web/public/decoders/` (copied from the `three` release model-viewer resolves against) and `model3dDecoders.ts` points both loaders at them through `CachingGLTFLoader`'s static setters. No CSP relaxation: same-origin fetch (`connect-src 'self'`), blob worker (`worker-src 'self' blob:`), wasm compile (`'wasm-unsafe-eval'`). `model3dDecoders.test.ts` pins both paths, the once-only rule and the shipped filenames |
 
 ## Verification (this session)
 

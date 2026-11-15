@@ -12,8 +12,9 @@ between now and then has to keep this list true — the two rows that were red f
 - [x] `package.json`, `apps/web`, `apps/server`, `packages/shared` all read `0.2.0`
 - [x] `package-lock.json` root + three workspace entries read `0.2.0` (5 lines, nothing else)
 - [x] `engines.node >=22.13.0`; `.nvmrc` = 24
-- [ ] `CHANGELOG.md` dated and its "Unreleased" heading replaced with `## [0.2.0] — YYYY-MM-DD`
-- [ ] The `0.1.0` section matches what actually shipped (it is a summary, not a commit log)
+- [x] `CHANGELOG.md` dated and its "Unreleased" heading replaced with `## [0.2.0] — 2026-11-14`, and a
+      fresh empty `## [Unreleased]` left on top for what comes next
+- [x] The `0.1.0` section matches what actually shipped (it is a summary, not a commit log)
 
 ## Gates
 
@@ -23,7 +24,12 @@ between now and then has to keep this list true — the two rows that were red f
       'edgesOut')`) — npm's arborist tripping over the `file:` link to `packages/shared`, not a
       problem with the tree (`docs/refactor/04-issues.md` I-40). `npm ci` failing is what actually
       detects a lock/manifest mismatch, and it passes
-- [x] `npm run format:check`
+- [x] `npm run format:check` — **was red when this pass started**, on the three hand-authored
+      marketing pages (`marketing/website/v1|v2|v3/index.html`); Prettier reflowed them into a
+      ~2 000-line diff. They are not app source and nothing imports them, so they are ignored
+      beside `marketing/deck/`, with the reason in `.prettierignore`. The vendored decoder
+      runtimes under `apps/web/public/decoders/` are ignored for the same reason (they are
+      copied binaries, not source)
 - [x] `npm run lint` (`--max-warnings 0`)
 - [x] `npm run typecheck` (all workspaces)
 - [x] `npm run build` (shared → server → web) — all three emit; web 15.0 s, only the pre-existing
@@ -34,14 +40,12 @@ between now and then has to keep this list true — the two rows that were red f
       the packaged path the `findUp('defaults/bundle.json')` rule was written for), loads the llama.cpp
       engine and listens on `:3001`. The only error lines are `ECONNREFUSED` from Qwen3 TTS and Unsloth,
       which are not installed on this machine — the adapters report "not connected" instead of failing
-- [ ] `npm run test:coverage` — **measured 93.51 / 84.11 / 94.55 / 94.99 (server, 202 files / 3 298
-      tests), 79.26 / 70.11 / 76.52 / 79.41 (web, 260 / 3 035), 100 / 100 / 100 / 100 (desktop, 4 /
-      16), 97.55 / 88.98 / 98.59 / 98.96 (shared, 30 / 357)** at the start of the security pass, all
-      four exit **0** against the ratcheted floors. *Those are the numbers this checklist and
-      `09-test-coverage-plan.md` now both cite* — the two files previously disagreed (93.69/84.74 vs
-      93.51/84.10) and neither matched a measurement. The security pass added tests (server is now
-      203 files / 3 319) and moved no floor; re-measure with `npm run test:coverage` in the release
-      commit, because a ratchet is only honest at the measurement it was set from.
+- [ ] `npm run test:coverage` — **measured at the release close-out: 93.87 / 84.75 / 94.95 / 95.37
+      (server, 237 files + 1 skipped / 3 696 tests, 17 of them the opt-in Craft contract), 79.27 /
+      70.06 / 76.54 / 79.46 (web, 261 / 3 067), 100 / 100 / 100 / 100 (desktop, 4 / 16), 97.82 /
+      89.41 / 98.71 / 99.01 (shared, 32 / 419)** — all four exit **0** against the ratcheted floors
+      (93/84/93/94, 78/69/75/78, 97/86/98/98). No floor was moved; the two files that previously
+      disagreed now quote one measurement taken from this tree
 - [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
 - [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
       per-launch token required on `/api` and `/ws` — **12 steps**, including the session gate that
@@ -93,11 +97,18 @@ between now and then has to keep this list true — the two rows that were red f
 
 ## Documentation
 
-- [ ] README: prerequisites, storage, runtime matrix, roadmap, API verbs, doc links all true
-- [ ] `docs/refactor/08-completion.md` has an evidence row for every phase
+- [x] README: prerequisites, storage, runtime matrix, roadmap, API verbs, doc links all true —
+      verified in the release pass: the Node 22.13 floor and `.nvmrc` are stated twice and both
+      match `engines`; every relative link resolves; `/api/agentRuns`, `/api/audio/synthesize` and
+      `/api/channels` exist at the paths quoted; the Marketplace appears only under *Planned
+      (v0.3)*, and Socials is under what has landed
+- [x] `docs/refactor/08-completion.md` has an evidence row for every phase — the release close-out
+      pass appended its own section (E-6, E-7, the two stray artifacts, and the per-suite counts)
 - [x] `docs/refactor/04-issues.md`: every item closed or explicitly deferred with its reason
-- [ ] `docs/credits.md` and `docs/contributors.md` are non-empty (LICENSE links to the first)
-- [ ] `docs/refactor_old/` is untouched except for the note that it is historical
+- [x] `docs/credits.md` and `docs/contributors.md` are non-empty (LICENSE links to the first) —
+      and credits was corrected in this pass: the `uuid` row is gone (`newId()` replaced it) and
+      the vendored Draco/Basis decoders are named
+- [x] `docs/refactor_old/` is untouched except for the note that it is historical
 
 ## Desktop (Electron)
 
@@ -110,12 +121,31 @@ Folded into this release (`docs/context/electron.md`, `docs/refactor/14-electron
       external navigation and permissions, and loads only `http://127.0.0.1:<port>`
 - [x] The server serves the web app with the strict CSP (`script-src 'self'`), and first paint makes
       zero outbound requests (Google Fonts removed)
-- [ ] `electron-builder` produces unsigned artifacts plus a packaged smoke — the config landed
-      (`electron-builder.yml`), but the run downloads its code-signing tools from `github.com`
+- [x] `electron-builder --dir` produces the packaged layout, and the **packaged server boots from
+      it**: started from `release/win-unpacked/resources` with the launcher's own variables
+      (`LOFIAISTUDIO_WEB_DIR`/`_LICENSE_FILE`/`_BUNDLE_DIR`, a launch token and a temp config dir),
+      it applied its migrations, imported the shipped bundle (`seed bundle: 32 imported`), answered
+      `/health` **200**, returned `copyrightHolder` + `0.2.0` from `/api/license`, and served
+      `/decoders/draco/*` and `/decoders/basis/*` **200**. The run also found two packaging bugs
+      the plan had missed — `drizzle-orm` is workspace-local (not hoisted) and the workspace
+      symlinks are absolute on Windows — both fixed in `electron-builder.yml`
+- [x] The NSIS installer built: `release/LoFi AI Studio Setup 0.2.0.exe` — **596 MB, unsigned** — plus
+      its `.blockmap`, from the pruned resource copy. The size is dominated by
+      `onnxruntime-node` (~288 MB of runtime DLLs, needed by the built-in transformers engine,
+      audio and embeddings) rather than by the app, so shrinking it is a platform-runtime decision,
+      not a packaging tidy-up. The toolchain download from `github.com` succeeded through this
+      machine's proxy, so the earlier blocker was network configuration rather than absent tooling
+- [x] `npm ci` after the manifest changes — clean and idempotent, and the tree still typechecks,
+      lints and formats green afterwards
 
 ## Release
 
-- [ ] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the
-      change set these gates ran against, not at the commit before it
+- [x] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the
+      change set these gates ran against, not at the commit before it. Done: `ba7b074` on
+      `refactor/v0-2-0`, annotated tag `v0.2.0`, working tree clean afterwards
 - [ ] GitHub release notes summarise the breaking change (Node floor), the features and the
-      deliberate absences
+      deliberate absences — the text is ready in `CHANGELOG.md` under `## [0.2.0]`; publishing it
+      (and merging the branch so CI runs on `main`) is an owner action
+- [ ] Merge `refactor/v0-2-0` → `main` and let CI run on the tagged commit. CI triggers on `main`
+      only, so this change set has not been through `.github/workflows/ci.yml` yet; every gate it
+      runs (format, lint, typecheck, build, audit, coverage) was run locally against this tree

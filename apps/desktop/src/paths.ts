@@ -45,3 +45,15 @@ export function webDir(resourcesPath?: string): string | undefined {
 export function bundleDir(resourcesPath?: string): string | undefined {
   return resourcesPath ? join(resourcesPath, 'defaults') : undefined;
 }
+
+/**
+ * The packaged licence, if present (E-6).
+ *
+ * `LICENSE` ships at `<resources>/LICENSE` — beside `server/`, not above it — so the
+ * server's walk-up cannot find it and the License panel would report no holder and no
+ * version in a packaged install. Same shape as `webDir`/`bundleDir`: the launcher passes
+ * the path and the server reads it.
+ */
+export function licenseFile(resourcesPath?: string): string | undefined {
+  return resourcesPath ? join(resourcesPath, 'LICENSE') : undefined;
+}
