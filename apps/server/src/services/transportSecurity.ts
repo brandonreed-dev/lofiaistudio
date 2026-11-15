@@ -34,8 +34,33 @@ export const TRANSPORT_TOKEN_HEADER = 'x-lofi-studio-token';
 /** Query parameter for the WebSocket client, which cannot set request headers. */
 export const TRANSPORT_TOKEN_QUERY = 'launchToken';
 
-/** Paths that never require the launch token. */
-export const TOKEN_EXEMPT_PATHS = ['/health'];
+/**
+ * Paths that never require the launch token.
+ *
+ * `/health` is for a supervisor. The four `auth` entries are the **credential-establishing**
+ * endpoints and exist for one reason: a paired phone has no launcher token — that is the whole
+ * point of a device credential — so it must be able to discover whether accounts exist, sign in,
+ * and recover a password *before* it holds one. Without them the mobile flow is impossible: the
+ * sign-in screen itself would answer 401.
+ *
+ * They stay safe without the token:
+ * - `/api/auth/status` reports only whether auth is enforced and the password policy;
+ * - `/api/auth/login` is rate-limited per IP, answers identically for an unknown address, and
+ *   grants nothing without a correct password;
+ * - the two reset routes are single-use, token-based, mailed through the configured SMTP account,
+ *   and answer identically for every address.
+ *
+ * `/api/auth/register` is **not** here on purpose: creating the first (owner) account is a thing
+ * the machine's own browser does, and leaving it open would let any page on the network claim a
+ * fresh install before its owner does.
+ */
+export const TOKEN_EXEMPT_PATHS = [
+  '/health',
+  '/api/auth/status',
+  '/api/auth/login',
+  '/api/auth/password/reset/request',
+  '/api/auth/password/reset/confirm',
+];
 
 /**
  * Where the externally-callable webhook trigger is mounted.

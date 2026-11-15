@@ -7,7 +7,7 @@ is worked). Every number here was measured, not estimated.
 
 | Workspace | Statements | Branches | Functions | Lines | Floors in config | Suites |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/server` | **93.87** | **84.78** | **94.93** | **95.36** | 93 / 84 / 93 / 94 | 238 files + 1 skipped, 3 709 tests |
+| `apps/server` | **93.88** | **84.79** | **94.97** | **95.37** | 93 / 84 / 93 / 94 | 238 files + 1 skipped, 3 712 tests |
 | `apps/web` | **79.25** | **70.09** | **76.55** | **79.44** | 78 / 69 / 75 / 78 | 264 files, 3 082 tests |
 | `apps/desktop` | **100** | **100** | **100** | **100** | 100 / 100 / 100 / 100 | 4 files, 16 tests |
 | `packages/shared` | **97.82** | **89.41** | **98.71** | **99.01** | 97 / 86 / 98 / 98 | 32 files, 419 tests |

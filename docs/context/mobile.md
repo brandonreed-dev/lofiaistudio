@@ -37,7 +37,14 @@ A paired device therefore presents a **session or a `lofi_` API token** instead,
 (`acceptsDeviceCredential`) that `routes/api.ts` supplies. `resolveBearerCredential` is the one
 resolver both the HTTP gate and the `/ws` upgrade use, so the two cannot disagree about what counts
 as a credential. `requireAuth` still decides what it may do: `read` tokens cannot make mutating
-calls, and the socket gate refuses a `read` token outright because a socket carries chat turns.
+calls — enforced across the whole API by `enforceApiTokenScope`, because the collection routes do
+not mount `requireAuth` — and the socket gate refuses a `read` token outright, since a socket
+carries chat turns.
+
+**Signing in needs no launcher token.** `/api/auth/status`, `/api/auth/login` and the two
+password-reset routes are token-exempt for exactly this reason (a sign-in screen behind the launcher
+token would 401 the client it exists for). `/api/auth/register` is not: the owner account is created
+on the machine.
 
 What still protects the surface:
 
@@ -102,3 +109,4 @@ follow-up, not a checkbox.
 | The drawer opens, closes and leaves the tab order when closed | `components/layout/Layout.test.tsx` |
 | The card's copy is never empty and never prints the token | `panels/settings/mobileHelpers.test.ts` |
 | The worker registers in production only | `lib/pwa.test.ts` |
+| **The whole flow, over real HTTP and WebSocket** | `npm run test:mobile` — `scripts/mobile-smoke.mjs`, 17 checks, self-hosting |

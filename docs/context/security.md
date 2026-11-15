@@ -37,6 +37,13 @@ Exemptions, all deliberate and all narrow:
 - `/health` — a supervisor probes liveness without a secret.
 - `/api/files/**` — `<img>`/`<video>` cannot attach headers. It stays behind the Host check and
   rejects `Sec-Fetch-Site: cross-site`.
+- **The credential-establishing auth routes** — `/api/auth/status`, `/api/auth/login` and the two
+  password-reset endpoints. A paired phone has no launcher token *before* it signs in, so a sign-in
+  screen behind that token would answer 401 to the very client it exists for. They grant nothing
+  without a password, are rate-limited per IP, answer identically for unknown addresses, and reveal
+  only whether accounts are enforced. **`/api/auth/register` is deliberately not exempt**: the owner
+  account is created by the machine's own browser, and an open register would let any page on the
+  network claim a fresh install first.
 - `/api/webhooks/trigger/**` — the one endpoint meant for an external caller. Its own per-webhook
   token is the credential; Host + Origin still apply (a browser sends `Origin`, a server does
   not), the compare is constant-time, unknown and disabled answer the same 404, the body is capped
@@ -52,6 +59,15 @@ Exemptions, all deliberate and all narrow:
 The token is checked **before any body is parsed** — an unauthenticated 50 MB upload attempt costs
 a 401, not 50 MB of memory. `normalisedRequestPath` decodes and collapses `..` before any
 exemption is decided, so a prefix cannot be borrowed.
+
+### Scopes, and where they are enforced
+
+An API token carries `read` or `write`. `requireAuth` refuses a `read` token on a mutating request,
+but it is only mounted where authentication is required (admin surfaces, auth routes, mobile
+pairing) — the collection routes are intentionally open on a loopback install. So the scope is
+enforced **again** on the whole `/api` mount by `enforceApiTokenScope`, which refuses any mutating
+request that presented a token without `write`. Without it, a `read` token could create tasks,
+agents and workflows: the one promise a scope makes, false on most of the API.
 
 ### Identity
 

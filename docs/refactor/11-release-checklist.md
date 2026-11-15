@@ -40,19 +40,20 @@ between now and then has to keep this list true — the two rows that were red f
       the packaged path the `findUp('defaults/bundle.json')` rule was written for), loads the llama.cpp
       engine and listens on `:3001`. The only error lines are `ECONNREFUSED` from Qwen3 TTS and Unsloth,
       which are not installed on this machine — the adapters report "not connected" instead of failing
-- [ ] `npm run test:coverage` — **measured in the mobile pass, on the final tree: 93.87 / 84.78 /
-      94.93 / 95.36 (server, 238 files + 1 skipped / 3 709 tests, 17 of them the opt-in Craft
-      contract), 79.25 / 70.09 / 76.55 / 79.44 (web, 264 / 3 082), 100 / 100 / 100 / 100 (desktop,
-      4 / 16), 97.82 / 89.41 / 98.71 / 99.01 (shared, 32 / 419)** — all four exit **0** against the
-      ratcheted floors (93/84/93/94, 78/69/75/78, 97/86/98/98). No floor was moved: the web branch
-      floor went red at 69.99% when the Mobile card landed and was fixed with
-      `MobileSection.test.tsx`
+- [ ] `npm run test:coverage` — **measured on the final tree: 93.88 / 84.79 / 94.97 / 95.37 (server,
+      238 files + 1 skipped / 3 712 tests, 17 of them the opt-in Craft contract), 79.25 / 70.09 /
+      76.55 / 79.44 (web, 264 / 3 082), 100 / 100 / 100 / 100 (desktop, 4 / 16), 97.82 / 89.41 /
+      98.71 / 99.01 (shared, 32 / 419)** — all four exit **0** against the ratcheted floors
+      (93/84/93/94, 78/69/75/78, 97/86/98/98). No floor was moved: the web branch floor went red at
+      69.99% when the Mobile card landed and was fixed with `MobileSection.test.tsx`
 - [x] No file at 0 % outside the documented list in `09-test-coverage-plan.md` (one exclusion: `src/app.tsx`, the Vite bootstrap)
 - [x] `npm run test:e2e` (opt-in) passes: boot → register owner → one chat message, with the
-      per-launch token required on `/api` and `/ws` — **12 steps**, including the session gate that
+      per-launch token required on `/api` and `/ws` — **13 steps**, including the session gate that
       registering the owner switches on for both, a fresh boot that imports the shipped bundle
       (`seed.text.summarize`, `seed.workflow.runtime-health`, a `seed.bundle.applied` activity row),
-      and a refusal for an unknown model asserted as a **404** rather than a 500 (I-29)
+      a refusal for an unknown model asserted as a **404** rather than a 500 (I-29), and the
+      credential-establishing exemption: `/api/settings` without a token is a 401 while
+      `/api/auth/status` without one is a 200
 
 ## Product surface
 
@@ -160,18 +161,26 @@ authenticate with a credential the user holds. `docs/context/mobile.md` is the d
       `viewport-fit=cover`, safe-area insets, `100dvh`, and a service worker that is network-first
       for navigations, caches **no `/api` response**, and answers an unreachable host with a page
       that says so (`lib/pwa.test.ts`)
+- [x] **A real paired client, end to end** — `npm run test:mobile` boots the built server in LAN
+      mode against a temp store and drives it as a phone does: register on the machine, **sign in
+      with no launcher token**, pair, then use only the device token for HTTP and `/ws` (17 checks).
+      It found three defects no unit test could see — a sign-in screen behind the launcher token, a
+      second transport gate that kept the launcher-only default, and `read` tokens able to write to
+      the collection routes — all fixed and now pinned by `app.test.ts` as well
 - [ ] **A real device** — install on an Android phone and an iPhone over the LAN and confirm: the
-      drawer, sign-in with a paired token, a streamed reply, and the offline screen. This is the one
-      row a test suite cannot tick
+      drawer, sign-in on the phone, a streamed reply, and the offline screen. This is the one row a
+      suite cannot tick
 - [ ] Native shells (Capacitor, keychain storage, cross-origin plumbing) — **next release**, named
       rather than implied
 
 ## Release
 
 - [x] Commit the working tree, then tag `v0.2.0` on that commit — the tag has to point at the
-      change set these gates ran against, not at the commit before it. Done: `d6785a8` on
-      `refactor/v0-2-0` (the close-out commit `2540e9a` plus the mobile pass), annotated tag
-      `v0.2.0`, working tree clean afterwards
+      change set these gates ran against, not at the commit before it. Done: the annotated tag
+      `v0.2.0` sits on the tip of `refactor/v0-2-0`, which contains `2540e9a` (the release
+      close-out) and the two mobile commits; `git describe --tags` answers `v0.2.0` and the
+      working tree is clean. The **tag is the reference** — hashes in a checklist go stale the next
+      time anything lands on top of them
 - [ ] GitHub release notes summarise the breaking change (Node floor), the features and the
       deliberate absences — the text is ready in `CHANGELOG.md` under `## [0.2.0]`; publishing it
       (and merging the branch so CI runs on `main`) is an owner action

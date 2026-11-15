@@ -267,6 +267,22 @@ Nothing yet — `0.2.0` is the current release.
 
 ### Fixed
 
+- **Three defects the paired-client smoke found, and no unit test could.** They were all invisible
+  because each piece was individually correct:
+  1. **A phone could not sign in at all.** `/api/auth/status` and `/api/auth/login` required the
+     launcher token — the very credential a phone does not have — so the sign-in screen answered
+     401 before any device existed. Those two paths, plus the two password-reset routes, are now
+     token-exempt (rate-limited, identical answers, nothing granted without a password);
+     `/api/auth/register` stays gated, so a network page cannot claim a fresh install.
+  2. **`/api` was gated twice with different options.** `app.ts` mounts the gate before any body is
+     parsed (S-6) and the API router mounts it again for the suites that mount only the router; the
+     app-level copy kept the launcher-only default, so a paired phone's session was refused before
+     the router's device-credential hook could accept it. Both now use one factory.
+  3. **A `read`-scoped token could write.** Scope was enforced in `requireAuth`, which the
+     collection routes (tasks, agents, workflows…) do not mount — so the one promise a scope makes
+     was false on most of the API. `enforceApiTokenScope` now runs on the whole `/api` mount.
+  Pinned by `scripts/mobile-smoke.mjs` (`npm run test:mobile`, 17 checks, self-hosting) plus
+  `app.test.ts` cases for both mounts and for the scope guard.
 - **A Draco- or KTX2-compressed glTF could not be previewed.** `@google/model-viewer` 3.x
   hard-codes Google's decoder CDN for both, and the strict CSP (`script-src 'self'`) refused the
   request — failed closed rather than leaked, but still a broken 3D preview. The decoders now ship

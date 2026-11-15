@@ -369,8 +369,10 @@ only toggle flipped `collapsed`, a desktop grid column.
 | `MobileSection.test.tsx` | **4 / 4** — addresses, the server's reason with the button disabled, the token shown once with steps that do not repeat it, a refusal surfaced as an alert |
 | `mobileHelpers.test.ts` | **7 / 7** — never an empty sentence, never the token in the steps |
 | `lib/pwa.test.ts` | **3 / 3** — production-only registration |
+| `npm run test:mobile` | **17 / 17** — the whole paired-client flow over real HTTP and `ws`: register on the machine, sign in with no launcher token, pair, device token for HTTP and `/ws`, anonymous and bogus refused, `read` token refused a write and a socket |
+| defective behaviour it caught | **three**, each individually plausible: a sign-in screen behind the launcher token; a second transport gate that kept the launcher-only default; and `read` tokens able to write to the collection routes (scope was enforced only where `requireAuth` is mounted). Fixed and pinned in `app.test.ts` |
 | `npm run test:coverage` | re-measured below: **93.87 / 84.78 / 94.93 / 95.36** server, **79.25 / 70.09 / 76.55 / 79.44** web, 100s desktop, **97.82 / 89.41 / 98.71 / 99.01** shared — exit 0. The web branch floor (70) was **red at 69.99** before `MobileSection.test.tsx` existed and is green again **by covering it, not lowering it** |
-| `npm run test:e2e` | 12 steps, unchanged |
+| `npm run test:e2e` | **13 steps** — boot, `/api` token gate, token-only `/ws` gate, owner registration, the session gate it turns on, one chat message, the shipped-bundle import, the 404 for an unknown model, and the credential-establishing exemption (`/api/settings` 401 vs `/api/auth/status` 200 without a token) |
 
 **What the shell gained.** Safe-area insets and `100dvh` (a phone's address bar moves), a manifest
 with icons and theme colours for both schemes, and a service worker that is network-first for
@@ -402,7 +404,7 @@ were hiding behind.
 | packaging bugs found by that smoke | three: `drizzle-orm` is workspace-local and was not shipped, `node_modules/@lofiaistudio/*` are absolute symlinks on Windows, and `electron` was a range `electron-builder` refuses — all fixed in `electron-builder.yml` / `apps/desktop/package.json` |
 | `npm ci` | clean after the manifest changes; typecheck, lint and `format:check` re-run green on the reinstalled tree |
 | `npm run test:coverage` / `test:e2e` | re-measured in this pass; see the numbers in `11-release-checklist.md` |
-| `npm run test:coverage` (measured) | **93.87 / 84.78 / 94.93 / 95.36 server** (238 files + 1 skipped, 3 709 tests), **79.25 / 70.09 / 76.55 / 79.44 web** (264 files, 3 082 tests), **100 / 100 / 100 / 100 desktop** (4 files, 16 tests), **97.82 / 89.41 / 98.71 / 99.01 shared** (32 files, 419 tests) — all four exit 0, no floor moved (the web branch floor went red at 69.99 and was re-earned with a new test) |
+| `npm run test:coverage` (measured) | **93.88 / 84.79 / 94.97 / 95.37 server** (238 files + 1 skipped, 3 712 tests), **79.25 / 70.09 / 76.55 / 79.44 web** (264 files, 3 082 tests), **100 / 100 / 100 / 100 desktop** (4 files, 16 tests), **97.82 / 89.41 / 98.71 / 99.01 shared** (32 files, 419 tests) — all four exit 0, no floor moved (the web branch floor went red at 69.99 and was re-earned with a new test) |
 
 **What changed, and why it is not cosmetic.** E-6 and E-7 were both "failed closed" absences: the
 License panel silently lost the holder and the version in a packaged install, and a compressed glTF

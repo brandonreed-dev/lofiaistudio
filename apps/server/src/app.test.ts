@@ -54,6 +54,65 @@ describe('createApp', () => {
       });
   });
 
+  it('accepts a device credential on /api, from the app-level mount as well as the router', async () => {
+    // The bug an end-to-end smoke found and no unit test could: `/api` is gated twice — once in
+    // `app.ts` (before any body is parsed, S-6) and once by the API router. The app-level mount
+    // kept the launcher-token-only default, so a paired phone's session was refused before the
+    // router's device-credential hook could accept it. Both mounts now share one factory.
+    const auth = await import('./services/auth/index.js');
+    const repos = await import('./services/repositories/index.js');
+    repos.userRepository.add({
+      id: 'device-owner',
+      name: 'Device Owner',
+      email: 'device@example.test',
+      role: 'owner',
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    } as never);
+    const { token } = auth.createSession('device-owner');
+    const { app } = createApp();
+
+    // No `X-LoFi-Studio-Token` anywhere: the session is the credential.
+    await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) => expect(res.body.data.email).toBe('device@example.test'));
+
+    // …and a caller with neither credential is still refused.
+    await request(app).get('/api/auth/me').expect(401);
+  });
+
+  it('refuses a read-only API token on a collection route, which needs no authentication', async () => {
+    // A scope is a promise. `requireAuth` enforced it only where it is mounted, and the collection
+    // routes never mount it — so a `read` token could create tasks. `enforceApiTokenScope` runs on
+    // the whole API mount, which is what makes the promise true everywhere.
+    const auth = await import('./services/auth/index.js');
+    const repos = await import('./services/repositories/index.js');
+    repos.userRepository.add({
+      id: 'reader-owner',
+      name: 'Reader',
+      email: 'reader@example.test',
+      role: 'owner',
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    } as never);
+    const read = auth.createApiToken({ userId: 'reader-owner', name: 'reader', scopes: ['read'] });
+    const { app } = createApp();
+    const withToken = (method: 'get' | 'post') =>
+      request(app)[method]('/api/tasks').set('Authorization', `Bearer ${read.token}`);
+
+    // Reading is what the token is for.
+    await withToken('get').expect(200);
+
+    // Writing is refused by the scope, before any body validation could turn it into a 400.
+    const refused = await withToken('post').send({ title: 'should not exist' });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toContain('read-only');
+  });
+
   it('serves host resource readings through the API router', async () => {
     // The route test mounts the router on its own; this one proves the real
     // composition root mounts `/api/system` and that the OS reads work here.

@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { ApiTokenScope, Role } from '@lofiaistudio/shared';
 import { touchSession } from '../../services/auth/sessions.js';
 import { scopeAllows, touchApiToken } from '../../services/auth/apiTokens.js';
-import { resolveBearerCredential } from '../../services/auth/credentials.js';
+import { resolveBearerCredential, type ResolvedCredential } from '../../services/auth/credentials.js';
 import { isAuthEnabled } from '../../services/auth/state.js';
 import { userRepository, type StoredUser } from '../../services/repositories/index.js';
 import { fail } from './context.js';
@@ -26,6 +26,8 @@ export interface AuthenticatedRequest extends Request {
   sessionToken?: string;
   /** Set when the caller authenticated with an API token rather than a session. */
   apiToken?: { id: string; scopes: ApiTokenScope[] };
+  /** Resolved once by `enforceApiTokenScope`, so `requireAuth` does not look the token up twice. */
+  credential?: ResolvedCredential;
 }
 
 export function bearerTokenFrom(req: Request): string | undefined {
@@ -40,9 +42,34 @@ export function bearerTokenFrom(req: Request): string | undefined {
 /** Generic unpack of Express's typed `res.locals`-style overloads are avoided
  *  by colocating the error envelope helpers here. */
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+/**
+ * Enforce an API token's scope on **every** `/api` route.
+ *
+ * `requireAuth` enforces scope where it is mounted, but the collection routes (tasks, agents,
+ * workflows, projects…) deliberately do not require authentication — they are usable on a
+ * loopback, single-user install. A `read` token could therefore write to them, which contradicts
+ * the one promise a scope makes, and it mattered more once the same tokens are handed to phones.
+ *
+ * This runs on the whole API mount, immediately after the transport gate:
+ * - a session, or the launcher token, is untouched (neither is scoped);
+ * - an API token without `write` cannot make a mutating request anywhere;
+ * - the resolved credential is left on the request so `requireAuth` does not look it up twice.
+ */
+export function enforceApiTokenScope(req: Request, res: Response, next: NextFunction): void {
   const token = bearerTokenFrom(req);
   const credential = resolveBearerCredential(token);
+  if (credential) (req as AuthenticatedRequest).credential = credential;
+
+  if (credential?.kind === 'apiToken' && !scopeAllows(credential.apiToken.scopes, req.method)) {
+    fail(res, `This API token is read-only (scopes: ${credential.apiToken.scopes.join(', ')}).`, 403);
+    return;
+  }
+  next();
+}
+
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const token = bearerTokenFrom(req);
+  const credential = (req as AuthenticatedRequest).credential ?? resolveBearerCredential(token);
   if (!token || !credential) {
     fail(res, 'Authentication required', 401);
     return;

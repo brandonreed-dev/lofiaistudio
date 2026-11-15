@@ -187,6 +187,30 @@ describe('transportSecurity middleware', () => {
     expect(res.status).toBe(200);
   });
 
+  it('leaves the credential-establishing auth routes open, and nothing else', async () => {
+    // A phone has no launcher token before it signs in, so the sign-in path cannot require one.
+    // Registration is deliberately *not* exempt: the owner account is created by the machine's
+    // own browser, and an open register would let any page claim a fresh install.
+    process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
+    const app = guardedApp();
+    app.get('/api/auth/status', (_req, res) => res.json({ success: true }));
+    app.post('/api/auth/login', (_req, res) => res.json({ success: true }));
+    app.post('/api/auth/password/reset/request', (_req, res) => res.json({ success: true }));
+    app.post('/api/auth/password/reset/confirm', (_req, res) => res.json({ success: true }));
+    app.post('/api/auth/register', (_req, res) => res.json({ success: true }));
+    app.get('/api/auth/me', (_req, res) => res.json({ success: true }));
+
+    expect((await request(app).get('/api/auth/status')).status).toBe(200);
+    expect((await request(app).post('/api/auth/login')).status).toBe(200);
+    expect((await request(app).post('/api/auth/password/reset/request')).status).toBe(200);
+    expect((await request(app).post('/api/auth/password/reset/confirm')).status).toBe(200);
+    // Gated, on purpose.
+    expect((await request(app).post('/api/auth/register')).status).toBe(401);
+    // And an authenticated read is still gated — it will be accepted by the device-credential
+    // hook in the real mount, never by an exemption.
+    expect((await request(app).get('/api/auth/me')).status).toBe(401);
+  });
+
   it('leaves media open (no header possible), but not to cross-site loads', async () => {
     process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
     const app = guardedApp();

@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { createApiRouter } from './routes/api.js';
+import { createApiRouter, apiTransportSecurity } from './routes/api.js';
 import { createAdapterRegistry } from './adapters/index.js';
 import { createRuntimeWatchdog } from './services/jobs/runtimeWatchdog.js';
 import { createCalendarWatchdog } from './services/jobs/calendarWatchdog.js';
@@ -57,7 +57,11 @@ export function createApp() {
   // this earlier copy is what stops an unauthenticated caller making the server buffer a
   // 50 MB body before answering 401 — S-6 in `docs/refactor/16-security-audit.md`. The
   // overlap is a handful of string comparisons and a `timingSafeEqual`.
-  app.use('/api', transportSecurity());
+  //
+  // **The same factory, not a fresh default.** These two mounts must accept the same
+  // credentials; when they did not, a paired phone's session was refused here before the
+  // router's device-credential hook could accept it.
+  app.use('/api', apiTransportSecurity());
 
   // Security headers. Two departures from the defaults, both because this process
   // serves JSON and media rather than documents:

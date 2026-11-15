@@ -1,4 +1,4 @@
-import express, { Router, type Response } from 'express';
+import express, { Router, type RequestHandler, type Response } from 'express';
 import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../adapters/index.js';
 import { createApiRouteHelpers } from './api/context.js';
@@ -20,7 +20,7 @@ import { createUsersRouter } from './api/users.js';
 import { createRolesRouter } from './api/roles.js';
 import { createSecurityRouter } from './api/security.js';
 import { createMobileRouter } from './api/mobile.js';
-import { requireAdminWhenEnforced, bearerTokenFrom } from './api/authMiddleware.js';
+import { requireAdminWhenEnforced, bearerTokenFrom, enforceApiTokenScope } from './api/authMiddleware.js';
 import { resolveBearerCredential } from '../services/auth/credentials.js';
 import { getCloudAdapterRegistry } from '../services/cloudProviderRegistry.js';
 import { resolveComfyUIOutputDir } from '../services/comfyuiPaths.js';
@@ -42,21 +42,37 @@ const outputStaticOptions = {
   },
 };
 
+/**
+ * The transport gate the API mounts, defined **once**.
+ *
+ * It is mounted twice — app-wide on `/api` (`app.ts`, so the real server enforces it) and by
+ * `createApiRouter` (so integration tests that mount only the router are covered by the same
+ * rule). The two must agree, and they did not: the app-level mount kept the launcher-token-only
+ * default, so a paired phone was refused *before* the router's device-credential hook could
+ * accept it. A unit test of the hook could not see that, because each mount was individually
+ * correct; only the end-to-end smoke (`scripts/mobile-smoke.mjs`) did.
+ */
+export function apiTransportSecurity(): RequestHandler {
+  return transportSecurity({
+    acceptsDeviceCredential: (req) => Boolean(resolveBearerCredential(bearerTokenFrom(req))),
+  });
+}
+
 export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const router = Router();
 
   // Localhost transport security: every /api request must carry the launcher's
-  // token, and its Host/Origin must be allowlisted (media under /api/files and
-  // /health are exempt — see services/transportSecurity.ts). Enforced here rather
-  // than in `app.ts` so it also covers the routers the integration tests mount.
-  //
-  // A **paired device** (a phone on the LAN, or the Capacitor shell) has no launcher token —
-  // it holds a session or a `lofi_` API token instead, so that credential satisfies the
-  // transport gate and `requireAuth` still decides what it may do. The lookup is injected here
-  // because this is the layer that owns the auth stack; `transportSecurity` itself stays pure.
-  router.use(
-    transportSecurity({ acceptsDeviceCredential: (req) => Boolean(resolveBearerCredential(bearerTokenFrom(req))) }),
-  );
+  // token, and its Host/Origin must be allowlisted (media under /api/files, `/health` and the
+  // credential-establishing auth routes are exempt — see services/transportSecurity.ts).
+  // Enforced here as well as in `app.ts` so the routers the integration tests mount are covered
+  // by the same rule; both use the shared factory, because two gates with different options is
+  // how a paired device was refused before it reached this router.
+  router.use(apiTransportSecurity());
+
+  // A `read`-scoped API token must not mutate anything **anywhere**, including the collection
+  // routes that intentionally do not require authentication. Mounted right after the transport
+  // gate so it sees the same credential that gate accepted.
+  router.use(enforceApiTokenScope);
 
   // Build the shared cloud adapter registry from stored API keys. The
   // instance is stable and refreshed in place when keys change, so the routes

@@ -109,10 +109,19 @@ describe('the first run, end to end', () => {
   });
 
   it('refuses an API call that does not present the launcher token', async () => {
-    const response = await fetch(`${base}/api/auth/status`);
+    // `/api/settings`, not `/api/auth/status`: the status route is deliberately token-exempt so a
+    // paired phone can discover whether accounts exist before it has any credential.
+    const response = await fetch(`${base}/api/settings`);
 
     expect(response.status).toBe(401);
     expect(await response.text()).toBeTruthy();
+  });
+
+  it('leaves the credential-establishing auth routes open to a client with no token', async () => {
+    // A phone's first call: no launcher token exists on the device.
+    const status = await fetch(`${base}/api/auth/status`);
+
+    expect(status.status).toBe(200);
   });
 
   it('answers the same call with the token, on a store with no accounts', async () => {
