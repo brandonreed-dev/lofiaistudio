@@ -150,6 +150,21 @@ describe('handleChatMessage (tool-capable agents)', () => {
     expect(adapter.chat).not.toHaveBeenCalled();
   });
 
+  it('tells the model when attached images cannot be seen by the runtime', async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, images: [{ name: 'cat.png', dataUrl: 'data:image/png;base64,AA' }] },
+      adapter as never,
+      3001,
+    );
+
+    const [, msgs] = adapter.chat.mock.calls[0] as [string, Array<{ role: string; content: string }>];
+    expect(msgs[0]?.content).toContain('cannot see images');
+  });
+
   it('adds the choices instruction only when the client opts in', async () => {
     const { ws } = makeWs();
     const adapter = makeAdapter();

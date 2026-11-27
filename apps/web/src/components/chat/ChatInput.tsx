@@ -422,7 +422,7 @@ export function ChatInput({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.md,.pdf,.csv,.json,.js,.ts,.py,.jsx,.tsx"
+        accept=".txt,.md,.pdf,.csv,.json,.js,.ts,.py,.jsx,.tsx,image/*"
         multiple
         className="hidden"
         aria-label="Attach files"

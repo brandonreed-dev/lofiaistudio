@@ -22,6 +22,9 @@ const { chat, stream } = vi.hoisted(() => ({
     fileReferences: [] as { sourceId: string; relativePath: string; name: string }[],
     addFileReference: vi.fn(),
     removeFileReference: vi.fn(),
+    imageAttachments: [] as { name: string; dataUrl: string }[],
+    addImageAttachment: vi.fn(),
+    removeImageAttachment: vi.fn(),
     planMode: false,
     setPlanMode: vi.fn(),
     ragCollectionIds: [] as string[],
@@ -154,6 +157,7 @@ describe('ChatThread', () => {
     chat.replyToId = null;
     chat.contextDocs = [];
     chat.fileReferences = [];
+    chat.imageAttachments = [];
     vi.clearAllMocks();
   });
 
@@ -203,6 +207,16 @@ describe('ChatThread', () => {
 
     expect(stream.submit).toHaveBeenCalledTimes(1);
     expect(props.onOpenTemplates).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders and removes an image attachment chip', () => {
+    chat.imageAttachments = [{ name: 'cat.png', dataUrl: 'data:image/png;base64,AA' }];
+    renderThread();
+
+    expect(screen.getByAltText('cat.png')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove image cat.png' }));
+
+    expect(chat.removeImageAttachment).toHaveBeenCalledWith({ name: 'cat.png', dataUrl: 'data:image/png;base64,AA' });
   });
 
   it('renders and removes a file reference chip', () => {

@@ -1,4 +1,5 @@
 import type {
+  ChatImageAttachment,
   ChatMessage,
   Modality,
   Model,
@@ -176,6 +177,25 @@ export class OpenAICompatibleAdapter extends BaseRuntimeAdapter implements TextA
       throw new Error('No OpenAI-compatible server is configured. Set its endpoint in Servers → Configure.');
     }
     const body = openAiChatBody(modelId, messages, params, Boolean(onToken));
+    return openAiChat(this.target(), body, onToken, onUsage);
+  }
+
+  /**
+   * The same surface with image attachments — the shape a vision-capable server (`llama.cpp
+   * --server` with `--mmproj`) expects in `chat/completions`.
+   */
+  async chatWithImages(
+    modelId: string,
+    messages: ChatMessage[],
+    params: TextGenerationParams,
+    images: ChatImageAttachment[],
+    onToken?: (token: string) => void,
+    onUsage?: UsageListener,
+  ): Promise<string> {
+    if (!this.configured) {
+      throw new Error('No OpenAI-compatible server is configured. Set its endpoint in Servers → Configure.');
+    }
+    const body = openAiChatBody(modelId, messages, params, Boolean(onToken), images);
     return openAiChat(this.target(), body, onToken, onUsage);
   }
 

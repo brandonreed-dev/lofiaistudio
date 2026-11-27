@@ -290,6 +290,24 @@ describe('AnthropicAdapter — chat', () => {
     expect((fetch.mock.calls[0]?.[1] as RequestInit).body).toContain('"stream":false');
   });
 
+  it('attaches images to the last user message as image blocks', async () => {
+    const fetch = stubFetch(
+      jsonResponse({ content: [{ text: 'a cat' }], usage: { input_tokens: 5, output_tokens: 2 } }),
+    );
+
+    const reply = await new AnthropicAdapter(apiKey).chatWithImages('claude-test', [userMessage('What is this?')], {}, [
+      { name: 'cat.png', dataUrl: 'data:image/png;base64,AA' },
+    ]);
+
+    expect(reply).toBe('a cat');
+    const messages = sentBody().messages as Array<{ role: string; content: unknown }>;
+    expect(messages[0]?.content).toEqual([
+      { type: 'text', text: 'What is this?' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AA' } },
+    ]);
+    expect((fetch.mock.calls[0]?.[1] as RequestInit).body).toContain('"stream":false');
+  });
+
   it('wraps a completion as a single user message', async () => {
     const fetch = stubFetch(jsonResponse({ content: [{ text: 'completed' }] }));
 

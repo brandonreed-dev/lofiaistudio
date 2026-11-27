@@ -374,6 +374,21 @@ describe('chatStore configuration and templates', () => {
     expect(useChatStore.getState().planMode).toBe(false);
   });
 
+  it('adds, dedupes, removes and clears image attachments', () => {
+    const image = { name: 'cat.png', dataUrl: 'data:image/png;base64,AA' };
+
+    useChatStore.getState().addImageAttachment(image);
+    useChatStore.getState().addImageAttachment(image);
+    expect(useChatStore.getState().imageAttachments).toEqual([image]);
+
+    useChatStore.getState().removeImageAttachment(image);
+    expect(useChatStore.getState().imageAttachments).toEqual([]);
+
+    useChatStore.getState().addImageAttachment(image);
+    useChatStore.getState().clearImageAttachments();
+    expect(useChatStore.getState().imageAttachments).toEqual([]);
+  });
+
   it('toggles and clears RAG collections', () => {
     useChatStore.getState().toggleRagCollection('c1');
     useChatStore.getState().toggleRagCollection('c2');

@@ -85,6 +85,19 @@ describe('useChatStream submit flow', () => {
     expect(useChatStore.getState().sessions.s1[0]).toMatchObject({ content: 'Read this', references: [reference] });
   });
 
+  it('sends attached images transiently and clears them', () => {
+    const { result } = setup();
+    useChatStore.setState({
+      input: 'What is this?',
+      imageAttachments: [{ name: 'cat.png', dataUrl: 'data:image/png;base64,AA' }],
+    });
+
+    act(() => result.current.submit());
+
+    expect(streamCall().request.images).toEqual([{ name: 'cat.png', dataUrl: 'data:image/png;base64,AA' }]);
+    expect(useChatStore.getState().imageAttachments).toEqual([]);
+  });
+
   it('sends selected RAG collections with the turn', () => {
     const { result } = setup();
     useChatStore.setState({ input: 'Search the notes', ragCollectionIds: ['c1', 'c2'] });

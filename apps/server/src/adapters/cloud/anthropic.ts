@@ -1,5 +1,6 @@
 import type {
   CloudProvider,
+  ChatImageAttachment,
   GenerationTokenUsage,
   Modality,
   TextGenerationParams,
@@ -303,6 +304,89 @@ export class AnthropicAdapter implements CloudAdapter {
       },
       ...(usage ? { usage } : {}),
     };
+  }
+
+  /**
+   * The same chat with image attachments, as Anthropic `image` content blocks.
+   *
+   * Vision is answered in a single non-streaming round: the adapter still forwards the reply once
+   * through `onToken` so the caller's contract is unchanged.
+   */
+  async chatWithImages(
+    modelId: string,
+    messages: ChatMessage[],
+    params: TextGenerationParams,
+    images: ChatImageAttachment[],
+    onToken?: (token: string) => void,
+    onUsage?: (usage: GenerationTokenUsage) => void,
+  ): Promise<string> {
+    const systemMessages = messages.filter((m) => m.role === 'system');
+    const systemPrompt = systemMessages.map((m) => m.content).join('\n');
+    const nonSystem = messages.filter((m) => m.role !== 'system');
+
+    const imageBlocks = images.map((image) => {
+      const match = /^data:(image\/[^;]+);base64,(.*)$/s.exec(image.dataUrl);
+      return {
+        type: 'image',
+        source: {
+          type: 'base64',
+          media_type: match?.[1] ?? 'image/png',
+          data: match?.[2] ?? image.dataUrl.replace(/^data:[^,]+,/, ''),
+        },
+      };
+    });
+
+    const mapped = nonSystem.map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content as unknown,
+    }));
+    const last = mapped[mapped.length - 1];
+    if (last && last.role === 'user') {
+      last.content = [{ type: 'text', text: String(last.content) }, ...imageBlocks];
+    }
+
+    const body: Record<string, unknown> = {
+      model: modelId,
+      max_tokens: params.maxTokens ?? 2048,
+      messages: mapped,
+      temperature: params.temperature ?? 0.7,
+      top_p: params.topP ?? 0.9,
+      top_k: params.topK ?? 40,
+      stop_sequences: params.stop,
+      stream: false,
+    };
+    if (systemPrompt) body.system = systemPrompt;
+
+    const response = await fetch(`${this.baseUrl}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': this.apiKey,
+        'anthropic-version': this.apiVersion,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Anthropic API error (${response.status}): ${error}`);
+    }
+
+    const data = (await response.json()) as {
+      content?: Array<{ text?: string }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const text = data.content?.[0]?.text ?? '';
+    if (onToken && text) onToken(text);
+    const input = data.usage?.input_tokens;
+    const output = data.usage?.output_tokens;
+    if (input !== undefined || output !== undefined) {
+      onUsage?.({
+        ...(input !== undefined ? { prompt: input } : {}),
+        ...(output !== undefined ? { completion: output } : {}),
+        total: (input ?? 0) + (output ?? 0),
+      });
+    }
+    return text;
   }
 
   async complete(

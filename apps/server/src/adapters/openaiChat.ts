@@ -1,4 +1,9 @@
-import type { ChatMessage, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
+import type {
+  ChatImageAttachment,
+  ChatMessage,
+  GenerationTokenUsage,
+  TextGenerationParams,
+} from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { readSseData, SSE_DONE } from './sse.js';
 import type { ToolRoundMessage, ToolRoundResult } from './base.js';
@@ -57,10 +62,24 @@ export function openAiChatBody(
   messages: ChatMessage[],
   params: TextGenerationParams,
   stream: boolean,
+  images?: ChatImageAttachment[],
 ): Record<string, unknown> {
+  const mapped = messages.map((message) => ({ role: message.role, content: message.content as unknown }));
+  if (images && images.length > 0) {
+    const last = mapped[mapped.length - 1];
+    if (last && last.role === 'user') {
+      last.content = [
+        { type: 'text', text: String(last.content ?? '') },
+        ...images.map((image) => ({
+          type: 'image_url',
+          image_url: { url: image.dataUrl },
+        })),
+      ];
+    }
+  }
   const body: Record<string, unknown> = {
     model: modelId,
-    messages: messages.map((message) => ({ role: message.role, content: message.content })),
+    messages: mapped,
     temperature: params.temperature ?? 0.7,
     top_p: params.topP ?? 0.9,
     max_tokens: params.maxTokens ?? 2048,

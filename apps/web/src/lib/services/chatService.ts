@@ -5,6 +5,7 @@ import type {
   ChatToolEvent,
   ChatApprovalRequest,
   ChatFileReference,
+  ChatImageAttachment,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
@@ -244,6 +245,8 @@ export interface ChatStreamRequest {
   allowChoices?: boolean;
   /** Indexed vector collections to retrieve from for this turn. */
   ragCollectionIds?: string[];
+  /** Images attached for this turn (base64 data URLs), never stored on the message. */
+  images?: ChatImageAttachment[];
   requestId: string;
 }
 

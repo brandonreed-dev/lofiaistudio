@@ -6,6 +6,7 @@ import type {
   ChatMemoryConfig,
   ChatApprovalRequest,
   ChatFileReference,
+  ChatImageAttachment,
   ToolCallInfo,
 } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG, newId } from '@lofiaistudio/shared';
@@ -157,6 +158,12 @@ interface ChatState extends StreamingSlice {
   addFileReference: (reference: ChatFileReference) => void;
   removeFileReference: (reference: ChatFileReference) => void;
   clearFileReferences: () => void;
+
+  /** Images attached for the next turn (base64 data URLs); cleared once the turn is sent. */
+  imageAttachments: ChatImageAttachment[];
+  addImageAttachment: (image: ChatImageAttachment) => void;
+  removeImageAttachment: (image: ChatImageAttachment) => void;
+  clearImageAttachments: () => void;
 }
 
 export const useChatStore = create<ChatState>((set, get, api) => ({
@@ -634,4 +641,20 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       ),
     })),
   clearFileReferences: () => set({ fileReferences: [] }),
+
+  imageAttachments: [],
+  addImageAttachment: (image) =>
+    set((state) => {
+      if (state.imageAttachments.some((entry) => entry.name === image.name && entry.dataUrl === image.dataUrl)) {
+        return state;
+      }
+      return { imageAttachments: [...state.imageAttachments, image] };
+    }),
+  removeImageAttachment: (image) =>
+    set((state) => ({
+      imageAttachments: state.imageAttachments.filter(
+        (entry) => !(entry.name === image.name && entry.dataUrl === image.dataUrl),
+      ),
+    })),
+  clearImageAttachments: () => set({ imageAttachments: [] }),
 }));

@@ -43,6 +43,9 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const fileReferences = useChatStore((s) => s.fileReferences);
   const addFileReference = useChatStore((s) => s.addFileReference);
   const removeFileReference = useChatStore((s) => s.removeFileReference);
+  const imageAttachments = useChatStore((s) => s.imageAttachments);
+  const addImageAttachment = useChatStore((s) => s.addImageAttachment);
+  const removeImageAttachment = useChatStore((s) => s.removeImageAttachment);
   const planMode = useChatStore((s) => s.planMode);
   const setPlanMode = useChatStore((s) => s.setPlanMode);
   const ragCollectionIds = useChatStore((s) => s.ragCollectionIds);
@@ -133,6 +136,16 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
       const files = e.target.files;
       if (!files) return;
       for (const file of Array.from(files)) {
+        if (file.type.startsWith('image/')) {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ''));
+            reader.onerror = () => reject(reader.error ?? new Error('Could not read the image'));
+            reader.readAsDataURL(file);
+          });
+          addImageAttachment({ name: file.name, dataUrl });
+          continue;
+        }
         const extension = file.name.split('.').pop()?.toLowerCase();
         if (extension === 'txt' || extension === 'md') {
           const content = await file.text();
@@ -148,7 +161,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
       }
       if (e.target) e.target.value = '';
     },
-    [addContextDoc],
+    [addContextDoc, addImageAttachment],
   );
 
   return (
@@ -260,6 +273,32 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
                   onClick={() => removeFileReference(reference)}
                 >
                   <span className="text-[10px]">✕</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Image attachments: sent with the turn, never stored on the message. */}
+      {imageAttachments.length > 0 && (
+        <div className="mx-auto w-full px-5 pt-2">
+          <div className="flex flex-wrap gap-2 rounded-[10px] border border-dashed border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-2">
+            {imageAttachments.map((image) => (
+              <div key={`${image.name}-${image.dataUrl.slice(-16)}`} className="relative">
+                <img
+                  src={image.dataUrl}
+                  alt={image.name}
+                  title={image.name}
+                  className="h-14 w-14 rounded-md border border-[var(--border-c)] object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove image ${image.name}`}
+                  className="absolute -right-1.5 -top-1.5 grid h-4 w-4 cursor-pointer place-items-center rounded-full bg-[var(--bg-3)] text-[9px] text-[var(--text-1)] hover:bg-[var(--red)] hover:text-white"
+                  onClick={() => removeImageAttachment(image)}
+                >
+                  ✕
                 </button>
               </div>
             ))}

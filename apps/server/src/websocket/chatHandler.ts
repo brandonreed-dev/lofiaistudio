@@ -1,9 +1,10 @@
 import { WebSocket } from 'ws';
-import type { ChatCapableAdapter, ToolCapableAdapter } from '../adapters/base.js';
+import { asVisionCapable, type ChatCapableAdapter, type ToolCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type {
   Agent,
   ChatFileReference,
+  ChatImageAttachment,
   ChatMessage,
   CraftAppId,
   GenerationTokenUsage,
@@ -69,6 +70,8 @@ interface ChatPayload {
   allowChoices?: boolean;
   /** Indexed vector collections to retrieve from for this turn. */
   ragCollectionIds?: string[];
+  /** Images attached for this turn; sent transiently and never stored on the message. */
+  images?: ChatImageAttachment[];
 }
 
 /**
@@ -186,10 +189,17 @@ export async function handleChatMessage(
       String(lastUserMessage?.content ?? ''),
     );
   }
+  const visionAdapter = asVisionCapable(adapter);
+  const images = payload.images ?? [];
+  const imageNote =
+    images.length > 0 && !visionAdapter
+      ? `The user attached ${images.length} image${images.length === 1 ? '' : 's'} (${images.map((image) => image.name).join(', ')}), but this runtime cannot see images.`
+      : '';
   const systemContent = [
     systemPrompt,
     payload.planMode ? PLAN_MODE_PROMPT : '',
     payload.allowChoices ? CHOICES_PROMPT : '',
+    imageNote,
     referenceContext,
     ragContext,
   ]
@@ -397,14 +407,18 @@ export async function handleChatMessage(
   }
 
   try {
-    const result = await adapter.chat(
-      modelId,
-      messagesWithSystem,
-      params,
-      sendToken,
-      onUsage,
-      options?.signal ?? run?.signal,
-    );
+    const result =
+      images.length > 0 && visionAdapter
+        ? await visionAdapter.chatWithImages(
+            modelId,
+            messagesWithSystem,
+            params,
+            images,
+            sendToken,
+            onUsage,
+            options?.signal ?? run?.signal,
+          )
+        : await adapter.chat(modelId, messagesWithSystem, params, sendToken, onUsage, options?.signal ?? run?.signal);
     sendComplete(result);
     record('completed');
   } catch (error) {

@@ -255,6 +255,27 @@ describe('OpenAICompatibleAdapter', () => {
     expect(usage).toHaveBeenCalledWith({ prompt: 3, completion: 2, total: 5 });
   });
 
+  it('attaches images to the last user message as image_url parts', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return jsonResponse({ choices: [{ message: { content: 'a cat' } }] });
+    });
+    let sent: Record<string, unknown> = {};
+    vi.stubGlobal('fetch', fetchMock);
+
+    const adapter = new OpenAICompatibleAdapter('http://localhost:1234');
+    const reply = await adapter.chatWithImages('llama-3.2-3b', [userMessage('What is this?')], {}, [
+      { name: 'cat.png', dataUrl: 'data:image/png;base64,AA' },
+    ]);
+
+    expect(reply).toBe('a cat');
+    const messages = sent.messages as Array<{ role: string; content: unknown }>;
+    expect(messages[0]?.content).toEqual([
+      { type: 'text', text: 'What is this?' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,AA' } },
+    ]);
+  });
+
   it('streams when the caller wants tokens', async () => {
     vi.stubGlobal(
       'fetch',

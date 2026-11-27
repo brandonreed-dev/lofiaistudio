@@ -49,6 +49,13 @@ export interface ChatApprovalRequest {
   reason: string;
 }
 
+/** An image the user attached for one turn. Sent transiently; never stored on the message. */
+export interface ChatImageAttachment {
+  name: string;
+  /** A base64 data URL (`data:image/png;base64,…`). */
+  dataUrl: string;
+}
+
 /**
  * A project/Storage file the user pointed Chat at **without attaching it**.
  *

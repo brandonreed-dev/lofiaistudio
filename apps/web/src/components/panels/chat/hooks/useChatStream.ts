@@ -117,6 +117,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       // never carries the empty assistant placeholder.
       const priorMessages = store.sessions[sessionId] ?? [];
       const references = store.fileReferences;
+      const images = store.imageAttachments;
 
       const userMessage: ChatMessageType = {
         id: newId(),
@@ -133,6 +134,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       store.setReplyToId(null);
       // The references belong to this turn; the sent message keeps them for the transcript.
       store.clearFileReferences();
+      store.clearImageAttachments();
       store.setIsGenerating(true);
       store.clearStreamingContent();
 
@@ -177,6 +179,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
           ...defined('planMode', store.planMode || undefined),
           allowChoices: true,
           ...defined('ragCollectionIds', store.ragCollectionIds.length > 0 ? store.ragCollectionIds : undefined),
+          ...defined('images', images.length > 0 ? images : undefined),
           requestId: assistantMessage.id,
         },
         {

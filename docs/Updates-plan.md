@@ -140,15 +140,17 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   disconnect, tools and call routes. `services/mcp/mcpHost.ts` spawns stdio servers over the Craft
   JSON-RPC client/transport. Enabled servers expose their tools to the agent tool loop
   (`mcp_<server>_<tool>`, approval via the Craft annotation rules), and the agent editor lists them.
+- **Phase 7 / mmproj vision**: Chat attaches images for one turn (base64, never stored on the
+  message). Vision-capable adapters (OpenAI-compatible `llama.cpp --server --mmproj`, OpenAI,
+  Anthropic) receive them as `image_url` / `image` blocks; a runtime without vision is told the
+  images were attached but cannot see them.
 
 ## Remaining
 
 1. **Socials** — account-level testing with real connected accounts, and the visual regression.
 2. **Socials QA** and the full visual regression pass.
-3. **Phase 7** — image payloads for mmproj vision (the in-process engine has no projector
-   support; the external llama.cpp server path now has a launch hint) and GGUF audio (the engine
-   exposes no audio APIs). The MCP host landed above; a management UI for MCP servers can follow
-   the agent-editor read-only list.
+3. **Phase 7** — GGUF audio (the engine exposes no audio APIs). The MCP host and mmproj image
+   payloads landed above; an MCP management UI can follow the agent-editor read-only list.
 4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing

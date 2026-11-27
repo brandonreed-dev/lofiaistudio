@@ -134,6 +134,14 @@ A reply can carry media without a second message format:
 `extractChatMedia` is pure and only reads markdown image/link syntax — a bare filename in prose is
 not a URL. Only `http(s)`, `blob` and relative URLs are accepted, matching the link allow-list.
 
+## Images
+
+The composer's Attach accepts images for one turn. They travel as base64 data URLs in the stream
+request and are never stored on the message. A vision-capable adapter (`openai-compatible` pointed
+at `llama.cpp --server --mmproj`, OpenAI, or Anthropic) receives them on the last user message as
+`image_url` / `image` content blocks; a runtime without vision keeps the plain prompt and is told
+the images were attached but cannot see them. Tool rounds do not carry images in this build.
+
 ## RAG
 
 The composer's **Knowledge** button opens `ChatRagDialog`, which lists the indexed vector

@@ -10,6 +10,7 @@ import type {
   Model3DGenerationParams,
   ModelStatus,
   ChatMessage,
+  ChatImageAttachment,
   GenerationTokenUsage,
 } from '@lofiaistudio/shared';
 
@@ -78,6 +79,31 @@ export interface ChatCapableAdapter {
 export function asChatCapable(adapter: RuntimeAdapter): ChatCapableAdapter | undefined {
   return typeof (adapter as { chat?: unknown }).chat === 'function'
     ? (adapter as unknown as ChatCapableAdapter)
+    : undefined;
+}
+
+/**
+ * Answering a chat with image attachments.
+ *
+ * Optional on chat-capable adapters: a runtime whose protocol has no image shape simply does not
+ * implement it, and the caller falls back to plain chat with a note that the images were not seen.
+ */
+export interface VisionCapableAdapter {
+  chatWithImages(
+    modelId: string,
+    messages: ChatMessage[],
+    params: TextGenerationParams,
+    images: ChatImageAttachment[],
+    onToken?: (token: string) => void,
+    onUsage?: UsageListener,
+    signal?: AbortSignal,
+  ): Promise<string>;
+}
+
+/** Narrow an adapter to the vision contract, or `undefined`. */
+export function asVisionCapable(adapter: object | null | undefined): VisionCapableAdapter | undefined {
+  return adapter && typeof (adapter as { chatWithImages?: unknown }).chatWithImages === 'function'
+    ? (adapter as unknown as VisionCapableAdapter)
     : undefined;
 }
 
