@@ -45,6 +45,8 @@ export type RuntimeEndpoints = Record<RuntimeEndpointKey, string>;
  */
 export interface SettingsDraft {
   theme: AppSettings['theme'];
+  /** The accent applied while the theme is `system`; null means the built-in accent. */
+  customTheme: { accent: string } | null;
   runtimes: RuntimeEndpoints;
   modelsDir: string;
 }

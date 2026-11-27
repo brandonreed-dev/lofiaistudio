@@ -117,6 +117,12 @@ value through `PUT /api/settings`, so a refresh and a server restart both land o
 theme. **Dark is the default** — in the server seed, the store and the reset draft — rather than
 `system`, which made a light OS look nothing like the design on a fresh install.
 
+**System accent.** While the theme is `system`, Appearance offers a custom accent colour
+(`settings.customTheme.accent`, a 6-digit hex value, or `null` for the built-in accent). The shell
+applies it as inline `--accent`/`--accent-glow` variables and removes them when the theme leaves
+`system`, so it cannot leak into Light or Dark. The server validates the hex value and stores
+`null` as a real "clear".
+
 `Reset to defaults` fills the form from the shared `DEFAULT_RUNTIME_ENDPOINTS` plus
 `theme: 'system'` and clears `modelsDir` to the server's own "use the default" value. It is a
 draft action — nothing is written until Save — and `outputDir` is deliberately left alone,

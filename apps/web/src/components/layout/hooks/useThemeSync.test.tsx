@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useAppStore } from '@/stores';
 import { readJsonStorage } from '@/lib/storage';
@@ -28,8 +28,13 @@ describe('useThemeSync', () => {
   beforeEach(() => {
     localStorage.removeItem(THEME_STORAGE_KEY);
     useAppStore.setState({ theme: 'dark' });
-    h.settings = { theme: 'light' };
+    h.settings = { theme: 'light', customTheme: null };
     h.mutate.mockClear();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--accent-glow');
   });
 
   it('applies the cached theme before the settings query answers', async () => {
@@ -48,6 +53,17 @@ describe('useThemeSync', () => {
 
     await waitFor(() => expect(result.current.theme).toBe('light'));
     await waitFor(() => expect(readJsonStorage(THEME_STORAGE_KEY, null)).toBe('light'));
+  });
+
+  it('applies a custom System accent only while the theme is System', async () => {
+    h.settings = { theme: 'system', customTheme: { accent: '#123456' } };
+    const { result } = renderHook(() => useThemeSync());
+
+    await waitFor(() => expect(result.current.theme).toBe('system'));
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#123456'));
+
+    act(() => result.current.toggleTheme());
+    await waitFor(() => expect(document.documentElement.style.getPropertyValue('--accent')).toBe(''));
   });
 
   it('persists a toggle to the cache and the settings record together', async () => {

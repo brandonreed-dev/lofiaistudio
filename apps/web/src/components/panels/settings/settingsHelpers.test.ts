@@ -100,10 +100,18 @@ describe('draftFromSettings', () => {
     expect(draft.runtimes.unslothApiKey).toBe('sk-unsloth-secret');
   });
 
+  it('reads a custom System accent, and ignores a malformed one', () => {
+    expect(draftFromSettings({ ...STORED, customTheme: { accent: '#abcdef' } }).customTheme).toEqual({
+      accent: '#abcdef',
+    });
+    expect(draftFromSettings({ ...STORED, customTheme: { accent: 'purple' } as never }).customTheme).toBeNull();
+  });
+
   it('falls back to the shared defaults when nothing has been stored', () => {
     const draft = draftFromSettings(undefined);
 
     expect(draft.theme).toBe('dark');
+    expect(draft.customTheme).toBeNull();
     expect(draft.modelsDir).toBe('');
     expect(draft.runtimes.ollama).toBe(DEFAULT_RUNTIME_ENDPOINTS.ollama);
     expect(draft.runtimes.comfyui).toBe(DEFAULT_RUNTIME_ENDPOINTS.comfyui);
@@ -131,6 +139,7 @@ describe('defaultsDraft', () => {
     const draft = defaultsDraft();
 
     expect(draft.theme).toBe('dark');
+    expect(draft.customTheme).toBeNull();
     expect(draft.runtimes.ollama).toBe(DEFAULT_RUNTIME_ENDPOINTS.ollama);
     // `''` is the server's own "go back to the default" contract; writing a literal path
     // would pin a stale one.
@@ -152,6 +161,15 @@ describe('settingsPatchFromDraft', () => {
     expect(patch).toEqual({ theme: 'light' });
     expect('outputDir' in patch).toBe(false);
     expect('cloudProviders' in patch).toBe(false);
+  });
+
+  it('sends a changed custom System accent, and a null to clear it', () => {
+    expect(settingsPatchFromDraft({ ...saved, customTheme: { accent: '#abcdef' } }, saved)).toEqual({
+      customTheme: { accent: '#abcdef' },
+    });
+    expect(
+      settingsPatchFromDraft({ ...saved, customTheme: null }, { ...saved, customTheme: { accent: '#abcdef' } }),
+    ).toEqual({ customTheme: null });
   });
 
   it('sends the endpoints whole, because the server replaces the object', () => {
@@ -262,6 +280,15 @@ describe('sanitizeImportedSettings', () => {
     expect(result.draft.modelsDir).toBe('D:/lofi-models');
     // `outputDir` / `cloudProviders` are not this panel's to write.
     expect('outputDir' in result.draft).toBe(false);
+  });
+
+  it('imports a valid custom System accent and rejects a malformed one', () => {
+    const imported = sanitizeImportedSettings({ customTheme: { accent: '#123456' } }, base);
+    expect(imported).toMatchObject({ ok: true, draft: { customTheme: { accent: '#123456' } } });
+    expect(sanitizeImportedSettings({ customTheme: { accent: 'purple' } }, base)).toMatchObject({
+      ok: false,
+      problem: expect.stringMatching(/customTheme\.accent/),
+    });
   });
 
   it('refuses a theme outside the union', () => {

@@ -34,7 +34,9 @@ import { fail, respond } from './context.js';
  */
 
 /** The keys this route accepts. Anything else is refused rather than stored. */
-const SETTINGS_KEYS = ['theme', 'runtimes', 'modelsDir', 'outputDir', 'runtimeProcesses'] as const;
+const SETTINGS_KEYS = ['theme', 'customTheme', 'runtimes', 'modelsDir', 'outputDir', 'runtimeProcesses'] as const;
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 
 const RUNTIME_KEYS = ['ollama', 'comfyui', 'unsloth', 'unslothApiKey', 'qwen3Audio', 'openaiCompatible'] as const;
 
@@ -106,6 +108,16 @@ function validateSettingsPatch(body: Record<string, unknown>): string | undefine
 
   if ('theme' in body && !THEMES.includes(body.theme as AppSettings['theme'])) {
     return `theme must be one of: ${THEMES.join(', ')}`;
+  }
+
+  if ('customTheme' in body && body.customTheme !== null) {
+    const custom = body.customTheme;
+    if (!isRecord(custom)) return 'customTheme must be an object or null';
+    const extra = Object.keys(custom).filter((key) => key !== 'accent');
+    if (extra.length > 0) return `customTheme has no field "${extra[0]}" (allowed: accent)`;
+    if (typeof custom.accent !== 'string' || !HEX_COLOUR.test(custom.accent)) {
+      return 'customTheme.accent must be a 6-digit hex colour';
+    }
   }
 
   if ('runtimes' in body) {

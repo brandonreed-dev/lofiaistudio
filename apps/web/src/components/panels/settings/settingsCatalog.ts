@@ -267,6 +267,13 @@ export const SETTINGS_ROWS: readonly SettingsRowDef[] = [
     description: 'Light, dark, or follow this machine. Applied immediately, saved with the rest.',
     keywords: 'appearance colour color dark light system mode',
   },
+  {
+    id: 'custom-theme',
+    category: 'appearance',
+    label: 'System accent',
+    description: 'The accent used while the theme follows this machine.',
+    keywords: 'appearance colour color accent system custom theme',
+  },
   ...RUNTIME_ENDPOINT_FIELDS.map<SettingsRowDef>((field) => ({
     id: runtimeRowId(field.key),
     category: 'runtimes',

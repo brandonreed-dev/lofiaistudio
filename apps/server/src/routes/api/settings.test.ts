@@ -119,6 +119,26 @@ describe('PUT /api/settings', () => {
     expect(res.body.error).toMatch(/theme must be one of: light, dark, system/);
   });
 
+  it('stores a custom System accent and can clear it', async () => {
+    await apiRequest(app)
+      .put('/api/settings')
+      .send({ customTheme: { accent: '#112233' } })
+      .expect(200);
+    expect((await getSettings()).customTheme).toEqual({ accent: '#112233' });
+
+    await apiRequest(app).put('/api/settings').send({ customTheme: null }).expect(200);
+    expect((await getSettings()).customTheme).toBeNull();
+  });
+
+  it('refuses a custom accent that is not a 6-digit hex colour', async () => {
+    const res = await apiRequest(app)
+      .put('/api/settings')
+      .send({ customTheme: { accent: 'purple' } })
+      .expect(400);
+
+    expect(res.body.error).toMatch(/customTheme\.accent/);
+  });
+
   it('refuses an unknown key instead of storing it', async () => {
     // The exact shape an imported config file would carry.
     const res = await apiRequest(app)

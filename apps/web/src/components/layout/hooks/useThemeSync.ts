@@ -16,6 +16,15 @@ function systemPrefersDark(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
 }
 
+/** `#rrggbb` → `rgba(r, g, b, alpha)` for the accent's glow. */
+function hexToRgba(hex: string, alpha: number): string {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /**
  * Keeps the shell's theme in step with the stored settings record.
  *
@@ -56,6 +65,21 @@ export function useThemeSync() {
     if (!hydrated.current) return;
     writeJsonStorage(THEME_STORAGE_KEY, theme);
   }, [theme]);
+
+  // A custom System accent is an inline override of the two accent variables; removing it
+  // restores the theme's own values. It deliberately applies only while the theme is `system`.
+  const customAccent = settings?.customTheme?.accent;
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (theme === 'system' && customAccent) {
+      root.style.setProperty('--accent', customAccent);
+      root.style.setProperty('--accent-glow', hexToRgba(customAccent, 0.35));
+    } else {
+      root.style.removeProperty('--accent');
+      root.style.removeProperty('--accent-glow');
+    }
+  }, [customAccent, theme]);
 
   const toggleTheme = useCallback(() => {
     const effective = theme === 'system' ? (systemPrefersDark() ? 'dark' : 'light') : theme;

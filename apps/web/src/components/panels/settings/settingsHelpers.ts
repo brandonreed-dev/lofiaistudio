@@ -20,6 +20,12 @@ import type {
  */
 
 const THEMES: readonly AppSettings['theme'][] = ['light', 'dark', 'system'];
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+function customThemeFrom(value: unknown): { accent: string } | null {
+  if (!isRecord(value) || typeof value.accent !== 'string' || !HEX_COLOUR.test(value.accent)) return null;
+  return { accent: value.accent };
+}
 
 /** Every endpoint blank, for a record that has never been read. */
 const BLANK_ENDPOINTS: RuntimeEndpoints = {
@@ -55,6 +61,7 @@ export function draftFromSettings(settings?: AppSettings): SettingsDraft {
 
   return {
     theme: THEMES.includes(theme as AppSettings['theme']) ? (theme as AppSettings['theme']) : 'dark',
+    customTheme: customThemeFrom(settings?.customTheme),
     runtimes: {
       ollama: stringOr(stored?.ollama, DEFAULT_RUNTIME_ENDPOINTS.ollama),
       comfyui: stringOr(stored?.comfyui, DEFAULT_RUNTIME_ENDPOINTS.comfyui),
@@ -80,6 +87,7 @@ export function defaultsDraft(): SettingsDraft {
   return {
     // Dark is the Studio's default (the shell hydrates the stored value on boot).
     theme: 'dark',
+    customTheme: null,
     runtimes: {
       ollama: DEFAULT_RUNTIME_ENDPOINTS.ollama,
       comfyui: DEFAULT_RUNTIME_ENDPOINTS.comfyui,
@@ -114,6 +122,10 @@ export function settingsPatchFromDraft(draft: SettingsDraft, saved: SettingsDraf
   const patch: Partial<AppSettings> = {};
 
   if (draft.theme !== saved.theme) patch.theme = draft.theme;
+
+  const draftAccent = draft.customTheme?.accent ?? null;
+  const savedAccent = saved.customTheme?.accent ?? null;
+  if (draftAccent !== savedAccent) patch.customTheme = draft.customTheme;
 
   const modelsDir = draft.modelsDir.trim();
   if (modelsDir !== saved.modelsDir.trim()) patch.modelsDir = modelsDir;
@@ -167,6 +179,20 @@ export function sanitizeImportedSettings(raw: unknown, base: SettingsDraft): Imp
     }
     draft.theme = raw.theme as AppSettings['theme'];
     applied.push('theme');
+  }
+
+  if ('customTheme' in raw) {
+    if (raw.customTheme !== null && !isRecord(raw.customTheme)) {
+      return { ok: false, problem: 'customTheme must be an object or null.' };
+    }
+    if (
+      isRecord(raw.customTheme) &&
+      (typeof raw.customTheme.accent !== 'string' || !HEX_COLOUR.test(raw.customTheme.accent))
+    ) {
+      return { ok: false, problem: 'customTheme.accent must be a 6-digit hex colour.' };
+    }
+    draft.customTheme = customThemeFrom(raw.customTheme);
+    applied.push('customTheme');
   }
 
   if ('runtimes' in raw) {

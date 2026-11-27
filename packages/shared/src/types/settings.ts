@@ -77,6 +77,13 @@ export interface AppSettings {
    */
   modelsDir?: string;
   theme: 'light' | 'dark' | 'system';
+  /**
+   * The accent used while `theme` is `system`.
+   *
+   * A hex colour only: the surface stays the system theme's own, so the custom choice cannot
+   * produce an unreadable combination. `null` means "use the built-in accent".
+   */
+  customTheme?: { accent: string } | null;
   cloudProviders: CloudProviderConfig[];
 }
 

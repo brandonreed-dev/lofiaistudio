@@ -83,21 +83,21 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   Model & parameters pill.
 - **First run** is forced owner setup; after sign-in, a four-step first-run tour shows once per
   account per browser.
+- **Custom System accent**: a persisted accent colour under System, applied by the shell only
+  while the theme follows the machine.
 
 ## Remaining
 
-1. **Custom System theme** — a custom accent/surface palette under System (deferred; the
-   token-editor decision was not made).
-2. **Shared parameters UI** — a single `ParamsPanel` styling pass across every panel; the
+1. **Shared parameters UI** — a single `ParamsPanel` styling pass across every panel; the
    Calendar/Tasks pill and drawer are in place, but the Image/Audio/Video/3D rails still use
    their own collapsible sections.
-3. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
+2. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
    multiple-choice, RAG, subagents, prompt/tag tabs on Image/Audio/Video/3D.
-4. **Agents** — avatar image selector and ArtCraft integration/MCP tool access.
-5. **Socials QA** and the full visual regression pass.
-6. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
+3. **Agents** — avatar image selector and ArtCraft integration/MCP tool access.
+4. **Socials QA** and the full visual regression pass.
+5. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).
-7. **Phase 8** — remaining doc updates and a final end-to-end pass.
+6. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing
 

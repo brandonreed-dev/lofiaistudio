@@ -41,6 +41,35 @@ export function AppearanceSection({ draft, patch, visibleRows }: SettingsSection
           ))}
         </div>
       </SettingsRow>
+
+      {draft.theme === 'system' && (
+        <SettingsRow
+          id="custom-theme"
+          label="System accent"
+          description="Used only while the theme follows this machine. The surface stays readable; only the accent changes."
+          visible={visibleRows.has('custom-theme')}
+        >
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              aria-label="System accent colour"
+              value={draft.customTheme?.accent ?? '#7c5cff'}
+              onChange={(event) => patch({ customTheme: { accent: event.target.value } })}
+              className="h-8 w-12 cursor-pointer rounded border border-[var(--border-c)] bg-transparent p-0.5"
+            />
+            <code className="text-[11.5px] text-[var(--text-2)]">{draft.customTheme?.accent ?? 'default'}</code>
+            {draft.customTheme && (
+              <button
+                type="button"
+                onClick={() => patch({ customTheme: null })}
+                className="cursor-pointer rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-2 py-1 text-[11.5px] font-semibold text-[var(--text-1)] hover:bg-[var(--bg-3)]"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </SettingsRow>
+      )}
     </SettingsSectionCard>
   );
 }
