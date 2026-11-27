@@ -173,6 +173,7 @@ a measurement, not an estimate.
 *Auto-discover* asks a **fixed candidate table** whether anything answers
 (`RUNTIME_DISCOVERY_CANDIDATES` in the shared package: Ollama 11434, ComfyUI 8188, Qwen3 Audio
 8001, Unsloth 8888, and LM Studio 1234 / `llama.cpp server` 8080 / vLLM 8000 / any
+(`llama.cpp server`'s hint includes the `--mmproj` projector flag)
 OpenAI-compatible server 5000). It is deliberately **not** a port scan: this app talks to servers
 it knows how to speak to, and 65,535 probes would be both slow and a port-scanning tool. Each row
 says whether something answered, what it answered with, whether the service is *already* pointed

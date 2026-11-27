@@ -130,13 +130,18 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   history.
 - **Socials QA**: the composer's post-specific AI Assistant options are now covered by
   `SocialsPanel.test.tsx`; account-level testing still needs real connected accounts.
+- **Phase 7 / mmproj hint**: the llama.cpp server discovery candidate now suggests
+  `llama-server -m … --mmproj … --port 8080`, so a vision projector can be launched through
+  Servers → Add server (the in-process engine still cannot load one).
 
 ## Remaining
 
 1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change).
 2. **Socials QA** and the full visual regression pass.
-3. **Phase 7** — mmproj vision, GGUF audio, MCP host
-   (stdio; HTTP transport still an open decision).
+3. **Phase 7** — image payloads for mmproj vision (the in-process engine has no projector
+   support; the external llama.cpp server path now has a launch hint), GGUF audio (the engine
+   exposes no audio APIs), and the MCP host (the Craft JSON-RPC client is reusable, the server
+   registry still needs building).
 4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing

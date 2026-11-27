@@ -159,6 +159,11 @@ describe('RUNTIME_SERVICES', () => {
     expect(RUNTIME_PROCESS_LIMITS.maxCwdLength).toBeGreaterThan(0);
   });
 
+  it('suggests the projector flag for the llama.cpp server candidate', () => {
+    const llamaServer = RUNTIME_DISCOVERY_CANDIDATES.find((candidate) => candidate.label === 'llama.cpp server');
+    expect(llamaServer?.commandHint).toContain('--mmproj');
+  });
+
   it('lists discovery candidates that all name a real service and a probe path', () => {
     expect(RUNTIME_DISCOVERY_CANDIDATES.length).toBeGreaterThan(0);
     for (const candidate of RUNTIME_DISCOVERY_CANDIDATES) {

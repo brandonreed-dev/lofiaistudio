@@ -212,7 +212,13 @@ export const RUNTIME_DISCOVERY_CANDIDATES: readonly RuntimeDiscoveryCandidate[] 
     commandHint: 'unsloth studio --port 8888',
   },
   { port: 1234, label: 'LM Studio', service: 'openai-compatible', probePath: '/v1/models', commandHint: '' },
-  { port: 8080, label: 'llama.cpp server', service: 'openai-compatible', probePath: '/v1/models', commandHint: '' },
+  {
+    port: 8080,
+    label: 'llama.cpp server',
+    service: 'openai-compatible',
+    probePath: '/v1/models',
+    commandHint: 'llama-server -m /path/to/model.gguf --mmproj /path/to/mmproj.gguf --port 8080',
+  },
   { port: 8000, label: 'vLLM', service: 'openai-compatible', probePath: '/v1/models', commandHint: '' },
   { port: 5000, label: 'OpenAI-compatible', service: 'openai-compatible', probePath: '/v1/models', commandHint: '' },
 ];
