@@ -73,6 +73,14 @@ Below `lg` the session rail is an **overlay**, not a fixed 250 px column: a phon
 width for the thread and opens *Previous chats* on demand. The rail pages **15 conversations at a
 time** (pinned conversations stay visible); the History tab keeps its own in-place search.
 
+## Memory modes
+
+Chat memory has three explicit modes besides the window: **First message only**, **Last message
+only** and **First and last message**. They apply to the *prior* turns only; the new user prompt is
+always appended, so a mode can never make the model answer the previous question. The window mode
+reserves one slot for the new prompt, which is why a window of 3 sends two prior turns plus the
+new one. `priorMessagesForMemory` is pure and unit-tested.
+
 ## Where the pieces live
 
 | Piece | File |

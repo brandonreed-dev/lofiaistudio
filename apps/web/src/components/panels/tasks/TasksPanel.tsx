@@ -18,6 +18,8 @@ import { TaskFilterBar } from './parts/TaskFilterBar';
 import { TaskIntegrationsDialog } from './parts/TaskIntegrationsDialog';
 import { TaskListView } from './parts/TaskListView';
 import { useProjectScope } from '../shared/useProjectScope';
+import { ModelParamsDrawer } from '../shared/params/ModelParamsDrawer';
+import { TextModelParams } from '../shared/params/TextModelParams';
 
 /**
  * The Tasks panel: a Kanban board over the real `tasks` collection.
@@ -55,6 +57,7 @@ export function TasksPanel() {
   const openQuickAdd = useTasksStore((state) => state.openQuickAdd);
 
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [showParams, setShowParams] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const actions = useTaskBoard(tasks);
@@ -127,7 +130,7 @@ export function TasksPanel() {
   );
 
   return (
-    <div className="flex h-full flex-col  px-7 pb-12 pt-6">
+    <div className="relative flex h-full flex-col px-7 pb-12 pt-6">
       {dialog.dialog}
 
       <div>
@@ -135,6 +138,7 @@ export function TasksPanel() {
           connectedIntegrations={connectedIntegrations}
           onNewTask={onNewTask}
           onOpenIntegrations={() => setIntegrationsOpen(true)}
+          onOpenParams={() => setShowParams(true)}
         />
         <TaskFilterBar
           searchRef={searchRef}
@@ -193,6 +197,12 @@ export function TasksPanel() {
           onAskAgent={() => selectedAgent && askAgent(selected, selectedAgent.name)}
           onRunWorkflow={(workflowId) => void runWorkflow(workflowId)}
         />
+      )}
+
+      {showParams && (
+        <ModelParamsDrawer label="Model & parameters" onClose={() => setShowParams(false)}>
+          <TextModelParams />
+        </ModelParamsDrawer>
       )}
 
       <TaskIntegrationsDialog

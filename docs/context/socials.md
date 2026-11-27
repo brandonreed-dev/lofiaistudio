@@ -242,6 +242,12 @@ engagement (the publishing phase) and *Inbound queue* needs a sync (the feed pha
 can only ever read zero measures nothing — the reasoning the Storage docs record for the vector
 KPI.
 
+## AI Assist in the composer
+
+The post body has the shared **AI Assist** action: improve, shorten, add hashtags, conversational,
+stronger opening and thread outline. It calls the same text model and parameters as Chat, and its
+reply only changes the draft — Save and Publish remain the two explicit write actions.
+
 ## Publishing and the queue
 
 A **post** is one piece of copy and the accounts it targets. Saving never publishes: a post with a

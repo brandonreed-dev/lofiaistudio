@@ -164,8 +164,12 @@ function viewElement(view: View): ReactNode {
 
 /**
  * Auth gate (v0.2.0): wraps the app shell. Once auth is enforced (an account
- * exists and sign-in is on), any unauthenticated visit bounces to /login. When
- * auth is not yet enabled the app stays fully open, preserving local-first UX.
+ * exists and sign-in is on), any unauthenticated visit bounces to /login.
+ *
+ * A **fresh install has no users**, and that now also bounces to /login: the first screen is the
+ * owner-account setup, not an open workspace. Registering that account flips auth on, so every
+ * later visit is gated by the normal rule. A studio that deliberately runs with auth off but
+ * already has accounts stays open, preserving the local-first choice.
  */
 function RequireAuth({ children }: { children: ReactNode }) {
   const { initialized, user, status, load } = useAuthStore();
@@ -177,7 +181,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!initialized) {
     return <div className="p-6 text-[var(--text-2)]">Loading…</div>;
   }
-  if (status?.enabled && !user) {
+  const needsSetup = status ? !status.hasUsers : false;
+  if ((status?.enabled || needsSetup) && !user) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;

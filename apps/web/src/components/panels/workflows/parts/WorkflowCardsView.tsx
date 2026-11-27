@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Workflow as WorkflowType, WorkflowRun } from '@lofiaistudio/shared';
 import { Download, Play, Upload, Workflow } from 'lucide-react';
 import { Select } from '@/components/ui/input';
+import { useWorkflowsStore } from '@/stores/workflowsStore';
 import { workflowCategory } from '../workflowHelpers';
 import { lastRunByWorkflow, runStatusLabel, workflowSummary } from '../workflowEditorHelpers';
 
@@ -36,6 +37,35 @@ export function WorkflowCardsView({
   onImport,
 }: WorkflowCardsViewProps) {
   const latestRuns = useMemo(() => lastRunByWorkflow(runs), [runs]);
+  const view = useWorkflowsStore((state) => state.view);
+
+  const actionsFor = (workflow: WorkflowType) => (
+    <>
+      <button
+        type="button"
+        onClick={() => onRun(workflow.id)}
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-xs font-semibold text-[var(--text-0)] transition-colors"
+      >
+        <Play size={12} /> Run
+      </button>
+      <button
+        type="button"
+        onClick={() => onOpen(workflow.id)}
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-xs font-semibold text-[var(--text-0)] transition-colors"
+      >
+        <Workflow size={12} /> Open
+      </button>
+      <button
+        type="button"
+        title="Export"
+        aria-label={`Export ${workflow.name}`}
+        onClick={() => onExport(workflow)}
+        className="grid h-7 w-7 cursor-pointer place-items-center rounded-md text-[var(--text-2)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
+      >
+        <Download size={13} />
+      </button>
+    </>
+  );
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -67,7 +97,7 @@ export function WorkflowCardsView({
             Import JSON
           </button>
         </div>
-      ) : (
+      ) : view === 'grid' ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
           {workflows.map((workflow) => {
             const { nodeCount } = workflowSummary(workflow);
@@ -102,33 +132,44 @@ export function WorkflowCardsView({
                     ? ` · last run ${runStatusLabel(lastRun.status)} ${new Date(lastRun.startedAt).toLocaleDateString()}`
                     : ' · never run'}
                 </div>
-                <div className="mt-3 flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onRun(workflow.id)}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                  >
-                    <Play size={12} />
-                    Run
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(workflow.id)}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2.5 text-xs font-semibold text-[var(--text-0)] transition-colors"
-                  >
-                    <Workflow size={12} />
-                    Open
-                  </button>
-                  <button
-                    type="button"
-                    title="Export"
-                    aria-label={`Export ${workflow.name}`}
-                    onClick={() => onExport(workflow)}
-                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-md text-[var(--text-2)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
-                  >
-                    <Download size={13} />
-                  </button>
-                </div>
+                <div className="mt-3 flex gap-1.5">{actionsFor(workflow)}</div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {workflows.map((workflow) => {
+            const { nodeCount } = workflowSummary(workflow);
+            const lastRun = latestRuns.get(workflow.id);
+            return (
+              <div
+                key={workflow.id}
+                className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => onOpen(workflow.id)}
+                  className="min-w-[180px] flex-1 cursor-pointer truncate text-left text-[13.5px] font-semibold text-[var(--text-0)]"
+                >
+                  {workflow.name}
+                </button>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    workflow.enabled
+                      ? 'bg-[var(--green)]/15 text-[var(--green)]'
+                      : 'bg-[var(--bg-3)] text-[var(--text-3)]'
+                  }`}
+                >
+                  {workflow.enabled ? 'Active' : 'Off'}
+                </span>
+                <span className="text-[12px] text-[var(--text-3)]">
+                  {nodeCount} node{nodeCount !== 1 ? 's' : ''} · {workflowCategory(workflow)}
+                  {lastRun
+                    ? ` · last run ${runStatusLabel(lastRun.status)} ${new Date(lastRun.startedAt).toLocaleDateString()}`
+                    : ' · never run'}
+                </span>
+                <div className="ml-auto flex gap-1.5">{actionsFor(workflow)}</div>
               </div>
             );
           })}

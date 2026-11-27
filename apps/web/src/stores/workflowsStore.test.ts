@@ -6,10 +6,10 @@ import { useWorkflowsStore } from './workflowsStore';
 /**
  * The Workflows panel's view state.
  *
- * Only the tab and the selected workflow are persisted, so the tests pin exactly that —
- * plus the two validation rules the store applies on load. A stored `tab` is re-checked
- * against `WORKFLOW_TABS` (the retired `marketplace` value must not land the panel on a
- * tab that renders nothing) and a stored id must be a string.
+ * Only the tab, the selected workflow and the grid/list layout are persisted, so the tests pin
+ * exactly that — plus the validation rules the store applies on load. A stored `tab` is
+ * re-checked against `WORKFLOW_TABS` (the retired `marketplace` value must not land the panel on
+ * a tab that renders nothing) and a stored id must be a string.
  */
 
 installMemoryStorage();
@@ -18,6 +18,7 @@ const reset = () =>
   useWorkflowsStore.setState({
     tab: 'all',
     selectedWorkflowId: null,
+    view: 'grid',
     categoryFilter: 'All categories',
     pendingImport: null,
   });
@@ -39,12 +40,13 @@ describe('workflowsStore', () => {
     });
   });
 
-  it('persists the tab and the selection, and nothing else', () => {
+  it('persists the tab, the selection and the layout, and nothing else', () => {
     useWorkflowsStore.getState().setTab('history');
     useWorkflowsStore.getState().setSelectedWorkflowId('wf-1');
+    useWorkflowsStore.getState().setView('list');
     useWorkflowsStore.getState().setCategoryFilter('Image');
 
-    expect(persisted()).toEqual({ tab: 'history', selectedWorkflowId: 'wf-1' });
+    expect(persisted()).toEqual({ tab: 'history', selectedWorkflowId: 'wf-1', view: 'list' });
     // The category filter is a view preference, not a place: restoring it would open the
     // panel on a filtered list with no indication that most workflows were hidden.
     expect(JSON.stringify(persisted())).not.toContain('Image');
@@ -75,6 +77,14 @@ describe('workflowsStore', () => {
     expect(reloaded.useWorkflowsStore.getState().tab).toBe('history');
   });
 
+  it('restores the list layout and falls back to grid for an unknown value', async () => {
+    localStorage.setItem(STORAGE_KEYS.workflows.view, JSON.stringify({ tab: 'all', view: 'list' }));
+
+    vi.resetModules();
+    const reloaded = await import('./workflowsStore');
+    expect(reloaded.useWorkflowsStore.getState().view).toBe('list');
+  });
+
   it('ignores a stored id that is not a string', () => {
     localStorage.setItem(STORAGE_KEYS.workflows.view, JSON.stringify({ tab: 'editor', selectedWorkflowId: 42 }));
 
@@ -86,7 +96,7 @@ describe('workflowsStore', () => {
     useWorkflowsStore.getState().openWorkflow('wf-3');
 
     expect(useWorkflowsStore.getState()).toMatchObject({ tab: 'editor', selectedWorkflowId: 'wf-3' });
-    expect(persisted()).toEqual({ tab: 'editor', selectedWorkflowId: 'wf-3' });
+    expect(persisted()).toEqual({ tab: 'editor', selectedWorkflowId: 'wf-3', view: 'grid' });
   });
 
   it('consumes a pending import exactly once', () => {

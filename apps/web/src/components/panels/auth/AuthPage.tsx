@@ -42,6 +42,7 @@ export function AuthPage() {
   }, [initialized, user, navigate]);
 
   const authEnabled = status?.enabled ?? false;
+  const needsSetup = status ? !status.hasUsers : false;
   const copy = modeCopy(form.mode, authEnabled);
   const accounts = switching ? knownAccounts : [];
 
@@ -93,6 +94,12 @@ export function AuthPage() {
             </div>
           )}
 
+          {needsSetup && (
+            <div className="mx-6 mt-4 rounded-md border border-[rgba(124,92,255,0.3)] bg-[rgba(124,92,255,0.1)] px-3 py-2 text-[12.5px] text-[var(--text-1)]">
+              This is the first run. Create the owner account — it secures this Studio and turns sign-in on.
+            </div>
+          )}
+
           <AuthForm
             mode={form.mode}
             requestedMode={form.requestedMode}
@@ -113,8 +120,8 @@ export function AuthPage() {
           />
         </AuthCard>
 
-        {/* With sign-in off, `/login` is reachable by choice, so it needs a way back. */}
-        {!authEnabled && (
+        {/* With sign-in off and an owner already set up, `/login` is reachable by choice. */}
+        {!authEnabled && !needsSetup && (
           <button
             type="button"
             className="mx-auto mt-3 flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold text-[var(--text-2)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"

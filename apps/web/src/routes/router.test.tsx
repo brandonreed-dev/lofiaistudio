@@ -126,15 +126,38 @@ describe('the app shell', () => {
   }
 
   it('keeps the app open when the server has not enabled auth', async () => {
-    useAuthStore.setState({ initialized: true, user: null, status: { enabled: false } as never, load: vi.fn() });
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: false, hasUsers: true } as never,
+      load: vi.fn(),
+    });
 
     await visit('/dashboard');
 
     expect(await screen.findByText('shell')).toBeTruthy();
   });
 
+  it('sends a fresh install to the owner setup even before auth is enabled', async () => {
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: false, hasUsers: false } as never,
+      load: vi.fn(),
+    });
+
+    await visit('/dashboard');
+
+    expect(await screen.findByText('sign-in')).toBeTruthy();
+  });
+
   it('bounces an anonymous visitor to the sign-in page when auth is enforced', async () => {
-    useAuthStore.setState({ initialized: true, user: null, status: { enabled: true } as never, load: vi.fn() });
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: true, hasUsers: true } as never,
+      load: vi.fn(),
+    });
 
     await visit('/dashboard');
 
@@ -151,7 +174,12 @@ describe('the app shell', () => {
   });
 
   it('loads the page that belongs to the current view', async () => {
-    useAuthStore.setState({ initialized: true, user: null, status: { enabled: false } as never, load: vi.fn() });
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: false, hasUsers: true } as never,
+      load: vi.fn(),
+    });
 
     const code = await visit('/code');
     expect(await screen.findByText('code page')).toBeTruthy();
@@ -163,7 +191,12 @@ describe('the app shell', () => {
   });
 
   it('sends /roles to the Users panel with its Roles tab selected', async () => {
-    useAuthStore.setState({ initialized: true, user: null, status: { enabled: false } as never, load: vi.fn() });
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: false, hasUsers: true } as never,
+      load: vi.fn(),
+    });
 
     await visit('/roles');
 
@@ -173,7 +206,12 @@ describe('the app shell', () => {
   });
 
   it('falls back to the dashboard for a URL that is not a view', async () => {
-    useAuthStore.setState({ initialized: true, user: null, status: { enabled: false } as never, load: vi.fn() });
+    useAuthStore.setState({
+      initialized: true,
+      user: null,
+      status: { enabled: false, hasUsers: true } as never,
+      load: vi.fn(),
+    });
 
     await visit('/nope/nope');
 

@@ -51,7 +51,13 @@ export interface ChatApprovalRequest {
 
 export interface ChatMemoryConfig {
   enabled: boolean;
-  mode: 'none' | 'window' | 'summary' | 'hybrid';
+  /**
+   * How much prior conversation is sent.
+   *
+   * `first`/`last`/`first-last` are the explicit "only this message" modes; the current user
+   * turn is always appended, so none of them can hide what the user just asked.
+   */
+  mode: 'none' | 'window' | 'summary' | 'hybrid' | 'first' | 'last' | 'first-last';
   windowSize: number;
   summaryFrequency: number;
 }

@@ -34,7 +34,7 @@ export function ProjectCreateDialog({ open, onClose }: { open: boolean; onClose:
         status: 'active',
         color,
       });
-      pushToast(`Created project: ${name.trim()}`);
+      // `createEntity` already raises the success toast; a second one would duplicate it.
       onClose();
     } catch {
       pushToast('Could not create the project');

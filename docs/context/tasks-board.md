@@ -110,6 +110,14 @@ description, and the next key, appended to Todo. It uses the board's two pure he
 (`nextTaskKey`, `tasksByColumn`) rather than a second implementation of either. Before this
 it was a toast that claimed a task had been created.
 
+## AI Assist and the shared model
+
+The card drawer's Description has an **AI Assist** action (shared `AiAssist`): clarify, break into
+steps, acceptance criteria, estimate, shorten and professional tone. It uses the same text model as
+Chat, and the header now carries the shared **Model & parameters** pill so the selection is visible
+without leaving Tasks. The column cards use their circle colour as a 3 px top border, matching the
+other panels' KPI styling.
+
 ## Keyboard
 
 | Key | Action |

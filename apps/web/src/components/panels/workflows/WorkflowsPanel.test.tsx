@@ -56,6 +56,8 @@ const WORKFLOWS: Workflow[] = [
   },
 ];
 
+const creates: Record<string, unknown>[] = [];
+
 const RUNS: WorkflowRun[] = [
   {
     id: 'run-1',
@@ -84,7 +86,11 @@ installMsw(
   http.get('/api/workflow-runs', () => apiOk(RUNS)),
   // The import path writes a workflow; without this handler the request would be an
   // unhandled error and the "imported" assertion below would pass for the wrong reason.
-  http.post('/api/workflows', async ({ request }) => apiOk({ id: 'wf-imported', ...(await request.json()) })),
+  http.post('/api/workflows', async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    creates.push(body);
+    return apiOk({ id: 'wf-imported', ...body });
+  }),
   http.post('/api/skills', async ({ request }) => apiOk({ id: 'skill-imported', ...(await request.json()) })),
 );
 
@@ -98,7 +104,13 @@ function renderPanel() {
 
 beforeEach(() => {
   localStorage.clear();
-  useWorkflowsStore.setState({ tab: 'editor', selectedWorkflowId: null, categoryFilter: 'All categories' });
+  creates.length = 0;
+  useWorkflowsStore.setState({
+    tab: 'editor',
+    selectedWorkflowId: null,
+    view: 'grid',
+    categoryFilter: 'All categories',
+  });
   useOrchestrationStore.setState({ drawerKind: null, drawerEntityId: null, toasts: [] });
   useProjectScopeStore.setState({ scopeId: '' });
 });
@@ -220,15 +232,40 @@ describe('WorkflowsPanel', () => {
     useWorkflowsStore.getState().openWorkflow('wf-2');
 
     const stored = JSON.parse(localStorage.getItem('localai-workflows-view') ?? '{}');
-    expect(stored).toEqual({ tab: 'editor', selectedWorkflowId: 'wf-2' });
+    expect(stored).toEqual({ tab: 'editor', selectedWorkflowId: 'wf-2', view: 'grid' });
   });
 
-  it('starts a new workflow through the shared drawer', () => {
+  it('starts a new workflow through its own modal', async () => {
     renderPanel();
 
     fireEvent.click(screen.getByRole('button', { name: /New workflow/ }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Nightly digest' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Runs after midnight' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create workflow' }));
 
-    expect(useOrchestrationStore.getState().drawerKind).toBe('workflow');
+    await waitFor(() =>
+      expect(creates).toContainEqual(
+        expect.objectContaining({
+          name: 'Nightly digest',
+          description: 'Runs after midnight',
+          category: 'General',
+          enabled: true,
+          nodes: [],
+          edges: [],
+        }),
+      ),
+    );
+  });
+
+  it('switches All workflows between the grid and list layouts', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: /All workflows/ }));
+    await screen.findByText('Runtime Health Check');
+
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+
+    expect(useWorkflowsStore.getState().view).toBe('list');
+    expect(await screen.findByText(/2 nodes · General · last run success/)).toBeTruthy();
   });
 
   it('has no accessibility violations', async () => {

@@ -142,13 +142,25 @@ describe('AuthPage', () => {
   });
 
   it('shows the success notice and a way back to the Studio when sign-in is off', () => {
-    h.state = { ...h.state, notice: 'Password changed. Sign in again with your new password.' };
+    h.state = {
+      ...h.state,
+      // An owner already exists; this is the deliberate auth-off case, not first-run setup.
+      status: { ...OPEN, hasUsers: true },
+      notice: 'Password changed. Sign in again with your new password.',
+    };
     mount('/login');
 
     expect(screen.getByText(/Password changed/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Back to the Studio/ }));
 
     return waitFor(() => expect(screen.getByText('dashboard')).toBeTruthy());
+  });
+
+  it('has no way back before the first account exists', () => {
+    mount('/login');
+
+    expect(screen.getByText(/This is the first run/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Back to the Studio/ })).toBeNull();
   });
 
   it('surfaces a store error instead of failing silently', () => {

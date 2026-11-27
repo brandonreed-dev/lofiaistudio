@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/feedback';
 import { cn } from '@/lib/utils';
 import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
+import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import { useTasksStore } from '@/stores/tasksStore';
 
 /**
@@ -16,10 +17,12 @@ export function TaskBoardHeader({
   connectedIntegrations,
   onNewTask,
   onOpenIntegrations,
+  onOpenParams,
 }: {
   connectedIntegrations: string[];
   onNewTask: () => void;
   onOpenIntegrations: () => void;
+  onOpenParams: () => void;
 }) {
   const view = useTasksStore((state) => state.view);
   const setView = useTasksStore((state) => state.setView);
@@ -72,6 +75,8 @@ export function TaskBoardHeader({
             <Plus size={14} aria-hidden="true" />
             Integration
           </button>
+
+          <ModelParamsChip onOpen={onOpenParams} />
 
           <button
             type="button"

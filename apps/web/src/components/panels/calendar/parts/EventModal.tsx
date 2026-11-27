@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { CalendarSource } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Select, Textarea } from '@/components/ui/input';
+import { AiAssist, type AiAssistOption } from '../../shared/AiAssist';
 import { defaultEventDraft, findFreeSlot, formatMinutes } from '../calendarHelpers';
 import type { CalendarEventView, EventDraft } from '../types';
 
@@ -15,6 +16,19 @@ import type { CalendarEventView, EventDraft } from '../types';
  */
 
 const TIME_OPTIONS = Array.from({ length: 97 }, (_, index) => index * 15);
+
+const EVENT_ASSIST_OPTIONS: AiAssistOption[] = [
+  { id: 'agenda', label: 'Draft an agenda', instruction: 'Write a short, practical agenda for this event.' },
+  { id: 'context', label: 'Add context', instruction: 'Add useful context, goals and preparation notes.' },
+  {
+    id: 'actions',
+    label: 'Action items',
+    instruction: 'List the decisions or action items this event should produce.',
+  },
+  { id: 'shorten', label: 'Shorten', instruction: 'Make the notes concise and easy to scan.' },
+  { id: 'friendly', label: 'Friendly tone', instruction: 'Rewrite in a warm, friendly tone.' },
+  { id: 'professional', label: 'Professional tone', instruction: 'Rewrite in a professional, neutral tone.' },
+];
 
 export interface EventModalProps {
   draft: EventDraft;
@@ -115,6 +129,28 @@ export function EventModal({ draft, writableSources, eventsOn, onSave, onClose }
               ))}
             </Select>
           </Field>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-1)]">Notes</span>
+              <AiAssist
+                value={form.notes ?? ''}
+                onChange={(notes) => patch({ notes })}
+                context={`a calendar event titled "${form.name || 'Untitled'}" on ${form.date} from ${formatMinutes(
+                  form.startMinutes,
+                )} to ${formatMinutes(form.endMinutes)}`}
+                options={EVENT_ASSIST_OPTIONS}
+              />
+            </div>
+            <Textarea
+              rows={4}
+              aria-label="Notes"
+              value={form.notes ?? ''}
+              onChange={(event) => patch({ notes: event.target.value })}
+              placeholder="Agenda, links, prep…"
+              className="resize-y"
+            />
+          </div>
         </div>
 
         <div className="mt-4 flex items-center gap-2">

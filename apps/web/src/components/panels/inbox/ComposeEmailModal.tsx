@@ -5,6 +5,7 @@ import type { ComposeEmailRequest, EmailAccountConfig, InboxMessage } from '@lof
 import { defined } from '@lofiaistudio/shared';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
+import { AiAssist, type AiAssistOption } from '../shared/AiAssist';
 
 interface ComposeEmailModalProps {
   isOpen: boolean;
@@ -15,6 +16,15 @@ interface ComposeEmailModalProps {
   onSend: (request: ComposeEmailRequest) => Promise<{ success: boolean; error?: string }>;
   onSchedule: (accountId: string, request: ComposeEmailRequest, scheduledAt: string) => Promise<void>;
 }
+
+const EMAIL_ASSIST_OPTIONS: AiAssistOption[] = [
+  { id: 'draft', label: 'Draft the email', instruction: 'Write a complete, ready-to-send email.' },
+  { id: 'professional', label: 'Professional tone', instruction: 'Rewrite in a professional, polished tone.' },
+  { id: 'friendly', label: 'Friendly tone', instruction: 'Rewrite in a warm, friendly tone.' },
+  { id: 'shorten', label: 'Shorten', instruction: 'Make it concise without losing important information.' },
+  { id: 'expand', label: 'Add detail', instruction: 'Add useful detail and make it more complete.' },
+  { id: 'bullets', label: 'Turn into bullets', instruction: 'Rewrite the key points as a short bulleted list.' },
+];
 
 const splitRecipients = (value: string) =>
   value
@@ -167,14 +177,24 @@ export function ComposeEmailModal({
             <Field label="Subject">
               <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
             </Field>
-            <Field label="Message">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--text-1)]">Message</span>
+                <AiAssist
+                  value={body}
+                  onChange={setBody}
+                  context={`an email${subject ? ` with the subject "${subject}"` : ''}${replyTo ? ` replying to ${replyTo.from}` : ''}`}
+                  options={EMAIL_ASSIST_OPTIONS}
+                />
+              </div>
               <Textarea
                 className="rounded-md px-2.5 py-2 text-[13px] text-[var(--text-0)] resize-y"
                 rows={10}
+                aria-label="Message"
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
               />
-            </Field>
+            </div>
             <Field label="Schedule">
               <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
             </Field>

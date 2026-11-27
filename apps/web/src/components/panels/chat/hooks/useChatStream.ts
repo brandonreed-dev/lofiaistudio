@@ -8,6 +8,7 @@ import { useModelStore } from '@/stores';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { openChatStream } from '@/lib/services/chatService';
 import { applyToolEvent, buildContextString } from '@/components/chat/chatHelpers';
+import { priorMessagesForMemory } from './chatMemory';
 
 /**
  * Who is answering, when the caller has already decided.
@@ -151,12 +152,9 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       // have yet would 404).
       let toolCalls: ToolCallInfo[] = [];
 
-      // Apply the memory window if enabled.
-      let chatMessages = [...priorMessages, { ...userMessage, content: fullPrompt }];
+      // Apply the selected memory mode to the *prior* turns; the new prompt is always appended.
       const { memory } = store;
-      if (memory.enabled && memory.mode === 'window' && memory.windowSize > 0) {
-        chatMessages = chatMessages.slice(-memory.windowSize);
-      }
+      const chatMessages = [...priorMessagesForMemory(priorMessages, memory), { ...userMessage, content: fullPrompt }];
 
       streamDisposeRef.current = openChatStream(
         {

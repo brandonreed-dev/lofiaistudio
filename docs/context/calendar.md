@@ -184,6 +184,13 @@ Both reuse inbox data that already exists; neither invents content.
   bullets/action items/deadlines. An event with no linked email says so and the
   button is disabled — there is no canned brief text.
 
+## AI Assist on an event
+
+The New/Edit event modal has a **Notes** field and an **AI Assist** action. It uses the shared
+`AiAssist` control and the same text model/parameters as Chat; the options are agenda, context,
+action items, shorten, friendly and professional. The model's reply replaces the notes field, and
+nothing is sent anywhere until Save writes the event.
+
 ## Rules the panel computes
 
 - **Lanes** (`layoutDayEvents`) — a transitively overlapping cluster splits its

@@ -65,32 +65,39 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Pagination**: shared `Pagination` + `pageSlice`/`pageCountFor`; Activity 10/page, Dashboard
   leaderboard 10/page, Models 10/page, Skills 10/page, Chat previous chats 15/page.
 - **Workflows**: `All workflows` is first and the landing tab; `Runs` renamed **History** with a
-  persisted `runs` → `history` mapping.
+  persisted `runs` → `history` mapping. New workflow is a focused modal, All workflows has a
+  persisted grid/list toggle, and five KPI cards (with a 7-day run chart) sit above the tabs.
 - **Skills History** tab lists recorded runs with trigger/status/duration and pages 10 at a time.
 - **Agents**: Run buttons removed from card/list/Overview; status is an Available/Disabled
   checkbox and `active` is labelled **Available**; the TTS/STT pickers list every installed
   audio model, not Qwen3 only.
-- **Chat** is responsive below `lg` (session rail is an overlay).
-- **Calendar** rail is an overlay below `md`; the view switcher does not shrink.
+- **Chat** is responsive below `lg` (session rail is an overlay) and memory has explicit
+  First / Last / First-and-last modes in addition to the window.
+- **Calendar** rail is an overlay below `md`; the view switcher does not shrink. The event modal
+  has a Notes field with AI Assist.
 - **Projects**: a focused **New project** modal (name, description, accent) replaces the shared
   drawer; `Project.color` draws the card's 3 px top border.
+- **Shared AI Assist** (`shared/AiAssist.tsx`) is wired into Inbox compose, Socials compose,
+  Calendar events and Task descriptions, with per-context options and the shared text model.
+- **Tasks** columns use their circle colour as a 3 px top border, and the header has the shared
+  Model & parameters pill.
+- **First run** is forced owner setup; after sign-in, a four-step first-run tour shows once per
+  account per browser.
 
 ## Remaining
 
 1. **Custom System theme** — a custom accent/surface palette under System (deferred; the
    token-editor decision was not made).
-2. **Shared parameters UI** — `ParamsPanel`/`ModelPill` on Calendar and other non-generation
-   panels; the existing `ModelParamsChip`/drawer is unchanged.
-3. **Calendar** — richer model/parameters surface and mobile month-grid QA.
-4. **Tasks** — inline AI assist and the remaining quick-add affordances.
-5. **Chat advanced** — memory modes, tags, file references, rich media, thinking, plan mode,
+2. **Shared parameters UI** — a single `ParamsPanel` styling pass across every panel; the
+   Calendar/Tasks pill and drawer are in place, but the Image/Audio/Video/3D rails still use
+   their own collapsible sections.
+3. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
    multiple-choice, RAG, subagents, prompt/tag tabs on Image/Audio/Video/3D.
-6. **Onboarding** — forced admin setup and the first-run wizard; JAYNE is still seeded and
-   introduced by the existing workspace.
-7. **Socials QA** and the full visual regression pass.
-8. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
+4. **Agents** — avatar image selector and ArtCraft integration/MCP tool access.
+5. **Socials QA** and the full visual regression pass.
+6. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).
-9. **Phase 8** — remaining doc updates and a final end-to-end pass.
+7. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing
 

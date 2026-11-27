@@ -132,32 +132,34 @@ export function TextParamsPanel() {
           {memory.enabled && (
             <div className="flex flex-col gap-2.5">
               <Field label="Memory Mode">
-                <Select
-                  value={memory.mode}
-                  onChange={(e) => setMemory({ mode: e.target.value as 'summary' | 'window' | 'hybrid' })}
-                >
+                <Select value={memory.mode} onChange={(e) => setMemory({ mode: e.target.value as typeof memory.mode })}>
                   <option value="window">Window (last N messages)</option>
+                  <option value="first">First message only</option>
+                  <option value="last">Last message only</option>
+                  <option value="first-last">First and last message</option>
                   <option value="summary">Summary (compressed)</option>
                   <option value="hybrid">Hybrid (summary + window)</option>
                 </Select>
               </Field>
 
-              <Field label="Window Size">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="10"
-                    max="200"
-                    step="10"
-                    value={memory.windowSize}
-                    onChange={(e) => setMemory({ windowSize: parseInt(e.target.value) })}
-                    className="flex-1"
-                  />
-                  <span className="min-w-[30px] text-xs">{memory.windowSize}</span>
-                </div>
-              </Field>
+              {memory.mode === 'window' && (
+                <Field label="Window Size">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min="10"
+                      max="200"
+                      step="10"
+                      value={memory.windowSize}
+                      onChange={(e) => setMemory({ windowSize: parseInt(e.target.value) })}
+                      className="flex-1"
+                    />
+                    <span className="min-w-[30px] text-xs">{memory.windowSize}</span>
+                  </div>
+                </Field>
+              )}
 
-              {memory.mode !== 'window' && (
+              {(memory.mode === 'summary' || memory.mode === 'hybrid') && (
                 <Field label="Summary Frequency">
                   <div className="flex items-center gap-2">
                     <input
@@ -176,6 +178,9 @@ export function TextParamsPanel() {
 
               <div className="mt-1 text-[11px] text-[var(--text-3)]">
                 {memory.mode === 'window' && `Only the last ${memory.windowSize} messages are included in context.`}
+                {memory.mode === 'first' && 'Only the first message in the conversation is kept as context.'}
+                {memory.mode === 'last' && 'Only the most recent message is kept as context.'}
+                {memory.mode === 'first-last' && 'The first and most recent messages are kept as context.'}
                 {memory.mode === 'summary' &&
                   `Messages are periodically summarized and injected into the system prompt.`}
                 {memory.mode === 'hybrid' && `Both a summary and the last ${memory.windowSize} messages are used.`}

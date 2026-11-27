@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
-import { normaliseWorkflowTab, type WorkflowTab } from '@/components/panels/workflows/types';
+import { normaliseWorkflowTab, type WorkflowTab, type WorkflowViewMode } from '@/components/panels/workflows/types';
 import { STORAGE_KEYS } from './shared';
 
 /**
@@ -23,6 +23,7 @@ import { STORAGE_KEYS } from './shared';
 interface PersistedView {
   tab: WorkflowTab;
   selectedWorkflowId: string | null;
+  view: WorkflowViewMode;
 }
 
 /** A workflow JSON handed over by another panel, waiting to be imported. */
@@ -36,6 +37,8 @@ interface WorkflowsState {
   tab: WorkflowTab;
   /** `null` means "whatever the list offers first". */
   selectedWorkflowId: string | null;
+  /** The All-workflows layout. Persisted; the grid is the default. */
+  view: WorkflowViewMode;
   categoryFilter: string;
   /**
    * Set by the Code panel's "Import to Workflows" action, consumed by this panel.
@@ -47,6 +50,7 @@ interface WorkflowsState {
   pendingImport: PendingWorkflowImport | null;
   setTab: (tab: WorkflowTab) => void;
   setSelectedWorkflowId: (id: string | null) => void;
+  setView: (view: WorkflowViewMode) => void;
   setCategoryFilter: (category: string) => void;
   /** Jump to the editor for one workflow (used by the cards and the categories view). */
   openWorkflow: (id: string) => void;
@@ -56,7 +60,7 @@ interface WorkflowsState {
 
 // All workflows is the landing tab: the list is the panel's front door, and the editor is one
 // click from it. The tab order in `WorkflowHeader` matches this.
-const PERSISTED_DEFAULTS: PersistedView = { tab: 'all', selectedWorkflowId: null };
+const PERSISTED_DEFAULTS: PersistedView = { tab: 'all', selectedWorkflowId: null, view: 'grid' };
 
 function readPersistedView(): PersistedView {
   const stored = readJsonStorage<Partial<PersistedView>>(STORAGE_KEYS.workflows.view, {});
@@ -68,6 +72,7 @@ function readPersistedView(): PersistedView {
     // Same rule for the selection: an id is a string or it is absent, so a hand-edited
     // store cannot hand the editor a non-string to look up.
     selectedWorkflowId: typeof stored.selectedWorkflowId === 'string' ? stored.selectedWorkflowId : null,
+    view: stored.view === 'list' ? 'list' : 'grid',
   };
 }
 
@@ -75,6 +80,7 @@ function persistView(state: WorkflowsState): void {
   writeJsonStorage(STORAGE_KEYS.workflows.view, {
     tab: state.tab,
     selectedWorkflowId: state.selectedWorkflowId,
+    view: state.view,
   } satisfies PersistedView);
 }
 
@@ -83,6 +89,7 @@ const persisted = readPersistedView();
 export const useWorkflowsStore = create<WorkflowsState>((set, get) => ({
   tab: persisted.tab,
   selectedWorkflowId: persisted.selectedWorkflowId,
+  view: persisted.view,
   categoryFilter: 'All categories',
   pendingImport: null,
 
@@ -93,6 +100,11 @@ export const useWorkflowsStore = create<WorkflowsState>((set, get) => ({
 
   setSelectedWorkflowId: (selectedWorkflowId) => {
     set({ selectedWorkflowId });
+    persistView(get());
+  },
+
+  setView: (view) => {
+    set({ view });
     persistView(get());
   },
 

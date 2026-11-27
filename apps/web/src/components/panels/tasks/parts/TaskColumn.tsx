@@ -59,9 +59,10 @@ export function TaskColumn({
   return (
     <section
       className={cn(
-        'flex max-h-full w-[290px] flex-none flex-col rounded-[14px] border border-transparent bg-[var(--bg-2)]',
+        'flex max-h-full w-[290px] flex-none flex-col rounded-[14px] border border-t-[3px] border-transparent bg-[var(--bg-2)]',
         over && draggingId && 'border-[var(--accent)] bg-[var(--bg-3)]',
       )}
+      style={{ borderTopColor: over && draggingId ? 'var(--accent)' : column.color }}
       aria-label={`${column.label} column`}
       onDragOver={(event) => {
         if (!draggingId) return;

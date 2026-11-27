@@ -7,6 +7,28 @@ import { TaskActivity } from './TaskActivity';
 import { TaskAgentPanel } from './TaskAgentPanel';
 import { TaskSubtasks } from './TaskSubtasks';
 import { TaskAssigneeAvatar } from './shared/TaskAssigneeAvatar';
+import { AiAssist, type AiAssistOption } from '../../shared/AiAssist';
+
+const TASK_ASSIST_OPTIONS: AiAssistOption[] = [
+  {
+    id: 'clarify',
+    label: 'Clarify the task',
+    instruction: 'Rewrite the description so the goal and scope are unambiguous.',
+  },
+  {
+    id: 'subtasks',
+    label: 'Break into steps',
+    instruction: 'Break the work into a short checklist of concrete steps.',
+  },
+  { id: 'acceptance', label: 'Acceptance criteria', instruction: 'Add clear acceptance criteria for this task.' },
+  {
+    id: 'estimate',
+    label: 'Add an estimate',
+    instruction: 'Suggest a rough effort estimate and explain the assumption.',
+  },
+  { id: 'shorten', label: 'Shorten', instruction: 'Make the description concise and easy to scan.' },
+  { id: 'professional', label: 'Professional tone', instruction: 'Rewrite in a clear, professional tone.' },
+];
 
 /**
  * The card drawer: everything about one card.
@@ -228,7 +250,16 @@ export function TaskDetailDrawer({
 
         {agent && assignee && <TaskAgentPanel assignee={assignee} onAsk={onAskAgent} />}
 
-        <p className={section}>Description</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className={section}>Description</p>
+          <AiAssist
+            value={description}
+            onChange={setDescription}
+            onApply={(text) => onUpdate({ description: text })}
+            context={`a task titled "${task.name}" in the ${task.status.replace('_', ' ')} column`}
+            options={TASK_ASSIST_OPTIONS}
+          />
+        </div>
         <textarea
           className={`${field} min-h-[90px] resize-y`}
           placeholder="Add details, acceptance criteria, links…"

@@ -22,6 +22,9 @@ export const WORKFLOW_TABS = ['all', 'editor', 'categories', 'history', 'trigger
 
 export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
 
+/** How the All-workflows list is laid out. Persisted like the Models/Skills view mode. */
+export type WorkflowViewMode = 'grid' | 'list';
+
 /** True when a persisted value is still a tab this build renders. */
 export function isWorkflowTab(value: unknown): value is WorkflowTab {
   return typeof value === 'string' && (WORKFLOW_TABS as readonly string[]).includes(value);

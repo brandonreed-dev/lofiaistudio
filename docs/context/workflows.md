@@ -143,6 +143,16 @@ deliberately (`POST /api/workflows/:id/versions`), never pruned, and never creat
 restore writes the snapshot back; `versionNumber` is the **only** counter — the type no longer carries
 a second `version` field.
 
+## All workflows, creation and top figures
+
+- **New workflow** opens its own modal (`WorkflowCreateDialog`), not the shared drawer. It creates
+  an empty graph in the current project, then selects it and lands on the editor.
+- The All-workflows view has a persisted **grid/list** toggle (the grid is the default); both
+  layouts use the same Run / Open / Export actions.
+- Five figures sit above the tabs: workflows, active workflows, runs in the last seven days (with
+  a seven-bar mini chart), success rate over finished runs, and average duration of timed runs.
+  `workflowKpis` is pure, so the figures and the list cannot disagree.
+
 ## The editor
 
 - **All workflows is the first tab and the landing view.** The strip is

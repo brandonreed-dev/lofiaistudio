@@ -6,6 +6,7 @@ import { useConnectRuntimes } from '@/lib/queries/runtimes';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useAssistantStore } from '@/stores/assistantStore';
+import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { cn } from '@/lib/utils';
 
 // The dock pulls the chat renderer and composer; load it when it is opened, not on first paint.
@@ -52,6 +53,32 @@ export function Layout() {
    */
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  // First sign-in on this browser: show the tour once. The flag is per account, so a second
+  // user on the same machine still gets the introduction.
+  useEffect(() => {
+    if (!user) {
+      setShowOnboarding(false);
+      return;
+    }
+    try {
+      setShowOnboarding(localStorage.getItem(`localai-onboarded:${user.id}`) !== '1');
+    } catch {
+      setShowOnboarding(false);
+    }
+  }, [user]);
+
+  const finishOnboarding = () => {
+    if (user) {
+      try {
+        localStorage.setItem(`localai-onboarded:${user.id}`, '1');
+      } catch {
+        // A storage failure must not keep the modal open forever.
+      }
+    }
+    setShowOnboarding(false);
+  };
   // Hydrates the stored theme once and persists the header toggle to `/api/settings`.
   const { theme, toggleTheme } = useThemeSync();
 
@@ -342,6 +369,8 @@ export function Layout() {
         one trigger (the top bar's), one conversation model (a real `ChatSession`). See
         `docs/refactor/12-assistant-sprint.md`.
       */}
+      {showOnboarding && <OnboardingWizard onClose={finishOnboarding} />}
+
       {assistantOpen && (
         <Suspense fallback={null}>
           <AssistantDock view={activeHandle?.view ?? null} />

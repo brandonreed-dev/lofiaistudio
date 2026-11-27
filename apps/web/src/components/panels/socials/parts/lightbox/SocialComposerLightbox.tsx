@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type { SocialAccount, SocialPost } from '@lofiaistudio/shared';
 import { socialPostLimit } from '@lofiaistudio/shared';
 import { Field, Input, Textarea } from '@/components/ui';
+import { AiAssist, type AiAssistOption } from '@/components/panels/shared/AiAssist';
 import { btnPrimary, btnSecondary } from '../shared/buttons';
 import { lengthProblems } from '../../socialsPanelHelpers';
 import {
@@ -13,6 +14,15 @@ import {
   publishProblem,
   type PostDraft,
 } from '../../socialComposerHelpers';
+
+const SOCIAL_ASSIST_OPTIONS: AiAssistOption[] = [
+  { id: 'improve', label: 'Improve the post', instruction: 'Improve clarity, flow and hook while keeping the voice.' },
+  { id: 'shorten', label: 'Shorten', instruction: 'Make it shorter and punchier without losing the point.' },
+  { id: 'hashtags', label: 'Add hashtags', instruction: 'Add a small set of relevant hashtags at the end.' },
+  { id: 'conversational', label: 'Conversational', instruction: 'Rewrite in a conversational, social-first voice.' },
+  { id: 'hook', label: 'Stronger opening', instruction: 'Rewrite the opening line so it stops the scroll.' },
+  { id: 'thread', label: 'Thread outline', instruction: 'Turn this into a short numbered thread outline.' },
+];
 
 /**
  * The composer.
@@ -112,21 +122,36 @@ export function SocialComposerLightbox({
                   <Input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
                 </Field>
 
-                <Field
-                  label="Body"
-                  hint={
-                    overLimit.length
-                      ? `Over the limit for ${overLimit.map((problem) => problem.label).join(', ')}`
-                      : 'The copy that goes out.'
-                  }
-                >
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-1)]">Body</span>
+                    <AiAssist
+                      value={draft.body}
+                      onChange={(body) => setDraft((current) => ({ ...current, body }))}
+                      context={`a social post${
+                        draft.targetAccountIds.length
+                          ? ` for ${accounts
+                              .filter((account) => draft.targetAccountIds.includes(account.id))
+                              .map((account) => account.platform)
+                              .join(', ')}`
+                          : ''
+                      }`}
+                      options={SOCIAL_ASSIST_OPTIONS}
+                    />
+                  </div>
                   <Textarea
                     value={draft.body}
                     onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                     placeholder="What are you telling your audience?"
+                    aria-label="Body"
                     className="min-h-[120px]"
                   />
-                </Field>
+                  <span className="text-[11px] text-[var(--text-3)]">
+                    {overLimit.length
+                      ? `Over the limit for ${overLimit.map((problem) => problem.label).join(', ')}`
+                      : 'The copy that goes out.'}
+                  </span>
+                </div>
 
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--text-3)]">
                   {draft.targetAccountIds.map((accountId) => {

@@ -25,6 +25,17 @@ piece lives.
 | Roles catalogue + defaults | `packages/shared/src/roles.ts`, `types/roles.ts` |
 | Roles routes | `apps/server/src/routes/api/roles.ts` |
 
+## First run is forced setup
+
+A fresh install has no users, and the router's auth gate now sends every visit to `/login` in that
+state — the first screen is **create the owner account**, not an open workspace. Registering that
+account bootstraps the owner and flips auth on, so every later visit follows the normal rule. A
+studio that deliberately runs with auth off but already has accounts stays open.
+
+After the first sign-in, `Layout` shows a four-step **first-run tour** (welcome, connect a runtime,
+choose a model, make something) once per account per browser. Its completion flag is local
+(`localai-onboarded:<userId>`), so a second account on the same machine still gets the tour.
+
 ## Auth is opt-in and local-first
 
 The Studio runs **fully open** until the first account exists. Creating that

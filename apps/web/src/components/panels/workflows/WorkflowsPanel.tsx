@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCollection, useWorkflowRuns, runWorkflow, updateEntity } from '@/lib/queries/collections';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useWorkflowsStore, type PendingWorkflowImport } from '@/stores/workflowsStore';
@@ -17,6 +17,7 @@ import { VersionsView } from './VersionsView';
 import { WorkflowCategoriesView } from './WorkflowListsView';
 import { WorkflowHeader } from './parts/WorkflowHeader';
 import { WorkflowCardsView } from './parts/WorkflowCardsView';
+import { WorkflowCreateDialog } from './parts/WorkflowCreateDialog';
 import { WorkflowEditorTab } from './parts/editor/WorkflowEditorTab';
 
 /**
@@ -30,7 +31,8 @@ import { WorkflowEditorTab } from './parts/editor/WorkflowEditorTab';
  * which are the one thing that has to talk to the panel's file input.
  */
 export function WorkflowsPanel() {
-  const { openDrawer, pushToast } = useOrchestrationStore();
+  const { pushToast } = useOrchestrationStore();
+  const [creating, setCreating] = useState(false);
   const tab = useWorkflowsStore((state) => state.tab);
   const setTab = useWorkflowsStore((state) => state.setTab);
   const selectedWorkflowId = useWorkflowsStore((state) => state.selectedWorkflowId);
@@ -137,11 +139,12 @@ export function WorkflowsPanel() {
 
   return (
     <div className="mx-auto px-7 pb-12 pt-6">
+      {creating && <WorkflowCreateDialog open onClose={() => setCreating(false)} />}
       <WorkflowHeader
         canExport={Boolean(selected)}
         onExport={() => selected && exportWorkflow(selected)}
         onImport={() => fileRef.current?.click()}
-        onNewWorkflow={() => openDrawer('workflow')}
+        onNewWorkflow={() => setCreating(true)}
       />
       <input
         ref={fileRef}

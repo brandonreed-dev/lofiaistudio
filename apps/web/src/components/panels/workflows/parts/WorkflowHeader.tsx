@@ -1,10 +1,14 @@
-import { Download, Plus, Upload } from 'lucide-react';
+import { useMemo } from 'react';
+import { Download, Grid3X3, List, Plus, Upload } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useCollection, useWorkflowRuns } from '@/lib/queries/collections';
 import { useWorkflowsStore } from '@/stores/workflowsStore';
+import { cn } from '@/lib/utils';
 import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { useProjectScope } from '../../shared/useProjectScope';
 import type { WorkflowTab } from '../types';
+import { workflowKpis } from '../workflowKpis';
+import { WorkflowKpiRow } from './WorkflowKpiRow';
 
 interface WorkflowHeaderProps {
   onExport: () => void;
@@ -34,6 +38,8 @@ const TABS: { tab: WorkflowTab; label: string }[] = [
 export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }: WorkflowHeaderProps) {
   const tab = useWorkflowsStore((s) => s.tab);
   const setTab = useWorkflowsStore((s) => s.setTab);
+  const view = useWorkflowsStore((s) => s.view);
+  const setView = useWorkflowsStore((s) => s.setView);
   const { data: workflows = [] } = useCollection('workflows');
   const { data: runs = [] } = useWorkflowRuns();
   const { isVisible } = useProjectScope();
@@ -47,6 +53,7 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
     all: scopedWorkflows.length,
     history: scopedRuns.length,
   };
+  const kpis = useMemo(() => workflowKpis(scopedWorkflows, scopedRuns), [scopedWorkflows, scopedRuns]);
 
   return (
     <>
@@ -57,8 +64,33 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
             Visual node graphs that chain skills, models, and logic. ComfyUI-style for everything.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ProjectScopeSelect id="workflows-scope" />
+          {tab === 'all' && (
+            <div className="inline-flex rounded-lg bg-[var(--bg-3)] p-[3px]" role="group" aria-label="Workflow layout">
+              {[
+                { value: 'grid' as const, label: 'Grid view', icon: <Grid3X3 size={14} /> },
+                { value: 'list' as const, label: 'List view', icon: <List size={14} /> },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  title={option.label}
+                  aria-label={option.label}
+                  aria-pressed={view === option.value}
+                  onClick={() => setView(option.value)}
+                  className={cn(
+                    'grid h-6 w-7 cursor-pointer place-items-center rounded-md transition-colors',
+                    view === option.value
+                      ? 'bg-[var(--bg-1)] text-[var(--text-0)] shadow-[var(--shadow-sm)]'
+                      : 'text-[var(--text-3)] hover:text-[var(--text-0)]',
+                  )}
+                >
+                  {option.icon}
+                </button>
+              ))}
+            </div>
+          )}
           {canExport && tab === 'editor' && (
             <button
               type="button"
@@ -87,6 +119,8 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
           </button>
         </div>
       </div>
+
+      <WorkflowKpiRow kpis={kpis} />
 
       <div className="mb-4 flex gap-0.5 border-b border-[var(--border-c)]">
         {TABS.map(({ tab: value, label }) => (
