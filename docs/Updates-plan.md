@@ -14,7 +14,7 @@ npm test -w @lofiaistudio/server -- <affected suites>
 npm test -w @lofiaistudio/shared
 ```
 
-The current tree passes all of them: **269 web test files / 3,100 tests**, the affected server
+The current tree passes all of them: **285 web test files / 3,184 tests**, the affected server
 suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 
 ## Completed in this pass
@@ -144,14 +144,15 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   message). Vision-capable adapters (OpenAI-compatible `llama.cpp --server --mmproj`, OpenAI,
   Anthropic) receive them as `image_url` / `image` blocks; a runtime without vision is told the
   images were attached but cannot see them.
+- **Phase 8 final pass**: context docs audited against the shipped code; full workspace gate run.
+  Web **285 files / 3,184 tests**, server **244 files (243 passed, 1 skipped) / 3,730 tests**,
+  shared **420 tests**, all typechecks, and lint with `--max-warnings 0`.
 
 ## Remaining
 
 1. **Socials** — account-level testing with real connected accounts, and the visual regression.
-2. **Socials QA** and the full visual regression pass.
-3. **Phase 7** — GGUF audio (the engine exposes no audio APIs). The MCP host and mmproj image
+2. **Phase 7** — GGUF audio (the engine exposes no audio APIs). The MCP host and mmproj image
    payloads landed above; an MCP management UI can follow the agent-editor read-only list.
-4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing
 
@@ -160,4 +161,4 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - JAYNE is **kept** in the seed; onboarding can introduce it rather than replacing it.
 - The prompt library stays local until its storage decision is made.
 - MCP starts with stdio; HTTP is deferred with the rest of Phase 7.
-- Custom System theme is deferred rather than guessed.
+- Custom System theme ships as the accent colour only; per-theme custom surfaces are not guessed.

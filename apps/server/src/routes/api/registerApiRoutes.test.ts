@@ -65,6 +65,7 @@ const EXPECTED_MOUNTS = [
   // The Craft suite's MCP client host. Every mutation is 503 while `LOFIAISTUDIO_CRAFT` is off; the
   // mount exists either way, so `GET /craft/apps` can report the flag in its body.
   '/craft',
+  '/mcp/servers',
   '/webhooks',
   '/activity',
   '/dashboard',

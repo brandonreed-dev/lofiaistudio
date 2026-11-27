@@ -205,6 +205,10 @@ A projector or draft head is paired with its model by name (`mmproj-<model>`, `m
 and separators aside). One whose model is not installed is reported as an orphan rather than silently
 dropped — that is a real state, not an error.
 
+The in-process engine still cannot load a projector, but Chat can attach images: a vision-capable
+adapter (`openai-compatible` pointed at `llama-server --mmproj`, OpenAI, or Anthropic) receives them
+as image content blocks. The llama.cpp server discovery hint now includes `--mmproj`.
+
 `getStatus()` carries the non-models as `excluded: [{ file, role, reason, parentId? }]`, which is what lets
 the panel say *why* a file is missing from the list.
 

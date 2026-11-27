@@ -235,6 +235,7 @@ panel and the dock run the *same* code: the dock changes what is sent, not how.
 | Plan mode skips tools | `apps/server/src/websocket/chatHandler.test.ts` |
 | Choices parsing and card | `apps/web/src/components/chat/chatChoices.test.ts`, `ChatMessage.test.tsx` |
 | Thinking split + collapsible block | `apps/web/src/components/chat/chatThinking.test.ts`, `ChatMessage.test.tsx` |
+| Image attachments and vision bodies | `apps/web/src/components/panels/chat/parts/ChatThread.test.tsx`, `apps/server/src/adapters/openaiCompatible.test.ts`, `cloud/anthropic.test.ts` |
 | RAG selection and retrieval | `apps/web/src/components/panels/chat/parts/ChatRagDialog.test.tsx`, `apps/server/src/services/chatRag.test.ts` |
 | Rendering a message, its trace and its actions | `apps/web/src/components/chat/ChatMessage.test.tsx` |
 | The stream, the run record, the tool frames, the approval round trip | `apps/server/src/websocket/chatHandler.test.ts` |

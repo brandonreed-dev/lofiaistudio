@@ -307,6 +307,8 @@ reports the flag in its body. See `docs/context/artcraft.md` for the whole ladde
 | Panel wiring: every source renders, pills, search, status, layout, validate, the switches, ping all, a social sync, a Craft connect, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
 | The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, the `tools` tab's approval gate, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
 | The drawer's delegation contract for the `'integration'` kind | `apps/web/src/components/layout/QuickDrawer.test.tsx` |
+| Generic MCP host: connect/list/call, agent exposure, failing server skipped | `apps/server/src/services/mcp/mcpHost.test.ts` |
+| MCP tool dispatch in the agent loop | `apps/server/src/agentTools/runner.test.ts` |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/panels/integrations

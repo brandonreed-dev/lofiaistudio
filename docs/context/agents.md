@@ -311,6 +311,11 @@ Integrations section, and the chat handler passes the enabled ones to the tool l
 `_subagent_run` call requires approval and dispatches through the normal agent-run route, so a
 delegated task records its own run and uses its own model/skills.
 
+**Generic MCP servers are a separate host.** Enabled rows in `mcpServers` are spawned by
+`services/mcp/mcpHost.ts` and offered to the tool loop as `mcp_<server>_<tool>`; approval follows
+the same annotation rules as Craft. The chat handler loads the host lazily, so a chat with no MCP
+servers never touches it.
+
 **ArtCraft/MCP access is a per-agent allow-list.** `Agent.craftAppIds` is written by the
 Configure tab's **Integrations** section, which reads the same `useCraftApps` query as the
 Integrations panel. The checkbox is disabled when the app is not installed or not enabled, and
@@ -417,6 +422,7 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
 | Per-agent Craft app grant | `apps/server/src/services/craft/agentCraftAccess.test.ts` |
 | Subagent tool + dispatch | `apps/server/src/agentTools/subagentTools.test.ts`, `runner.test.ts` |
+| Generic MCP host + tool dispatch | `apps/server/src/services/mcp/mcpHost.test.ts`, `runner.test.ts` |
 | Integrations section | `apps/web/src/components/panels/agents/parts/lightbox/AgentIntegrationsSection.test.tsx` |
 | The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
 | The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |
