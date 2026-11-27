@@ -121,12 +121,15 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Chat subagents**: an agent's Configure → Integrations section grants other agents as
   subagents. The tool loop offers `_subagent_run`, requires approval, and dispatches through
   `POST /api/agents/:id/run` so the subagent keeps its own model, skills and permissions.
+- **Phase 7 / Anthropic tool calling**: `AnthropicAdapter.chatCompleteRound` translates the
+  neutral round to `tool_use` / `tool_result` content blocks, merges consecutive tool results into
+  one user turn, and reports usage. `asToolCapable` now returns true for it.
 
 ## Remaining
 
 1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change).
 2. **Socials QA** and the full visual regression pass.
-3. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
+3. **Phase 7** — llama-cpp tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).
 4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 

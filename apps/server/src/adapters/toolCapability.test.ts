@@ -53,10 +53,13 @@ describe('tool capability across the adapters', () => {
     }
   });
 
+  it('is implemented by Anthropic through its own tool_use/tool_result translation', () => {
+    // `AnthropicAdapter.chatCompleteRound` translates the neutral round into ContentBlocks; it is
+    // no longer one of the wire formats that cannot answer a tool round.
+    expect(toolCapable(AnthropicAdapter)).toBe(true);
+  });
+
   it('is absent where the wire format differs, so the panel can say "no tools" instead of failing', () => {
-    // Anthropic's messages/tools are their own shape — `ContentBlock` arrays, not `tool_calls`. It joins
-    // the table when someone writes that translation, not before.
-    expect(toolCapable(AnthropicAdapter)).toBe(false);
     expect(toolCapable(ElevenLabsAdapter)).toBe(false);
     expect(toolCapable(StabilityAiAdapter)).toBe(false);
   });

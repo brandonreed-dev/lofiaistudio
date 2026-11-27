@@ -241,6 +241,55 @@ describe('AnthropicAdapter — chat', () => {
     expect(none).toEqual([]);
   });
 
+  it('translates a tool round into ContentBlocks and back', async () => {
+    const fetch = stubFetch(
+      jsonResponse({
+        content: [
+          { type: 'text', text: 'Checking.' },
+          { type: 'tool_use', id: 't1', name: 'search', input: { q: 'notes' } },
+        ],
+        usage: { input_tokens: 10, output_tokens: 5 },
+      }),
+    );
+
+    const result = await new AnthropicAdapter(apiKey).chatCompleteRound(
+      'claude-test',
+      [
+        { role: 'system', content: 'Be terse.' },
+        { role: 'user', content: 'Find the notes.' },
+        { role: 'assistant', content: '', toolCalls: [{ id: 't0', name: 'search', arguments: '{"q":"a"}' }] },
+        { role: 'tool', toolCallId: 't0', name: 'search', content: 'first result' },
+        { role: 'tool', toolCallId: 't0b', name: 'search', content: 'second result' },
+      ],
+      {},
+      [{ type: 'function', function: { name: 'search', description: 'Search', parameters: { type: 'object' } } }],
+    );
+
+    const body = sentBody();
+    expect(body.system).toBe('Be terse.');
+    expect(body.messages).toEqual([
+      { role: 'user', content: 'Find the notes.' },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 't0', name: 'search', input: { q: 'a' } }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 't0', content: 'first result' },
+          { type: 'tool_result', tool_use_id: 't0b', content: 'second result' },
+        ],
+      },
+    ]);
+    expect(body.tools).toEqual([{ name: 'search', description: 'Search', input_schema: { type: 'object' } }]);
+    expect(result).toEqual({
+      message: {
+        role: 'assistant',
+        content: 'Checking.',
+        toolCalls: [{ id: 't1', name: 'search', arguments: '{"q":"notes"}' }],
+      },
+      usage: { prompt: 10, completion: 5, total: 15 },
+    });
+    expect((fetch.mock.calls[0]?.[1] as RequestInit).body).toContain('"stream":false');
+  });
+
   it('wraps a completion as a single user message', async () => {
     const fetch = stubFetch(jsonResponse({ content: [{ text: 'completed' }] }));
 

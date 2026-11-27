@@ -7,6 +7,92 @@ import type {
   CloudCatalogModel,
 } from '@lofiaistudio/shared';
 import type { CloudAdapter } from './index.js';
+import type { ToolRoundMessage, ToolRoundResult } from '../base.js';
+
+/** Anthropic's content blocks, as this adapter reads and writes them. */
+type AnthropicBlock =
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+  | { type: 'tool_result'; tool_use_id: string; content: string };
+
+/** Convert the neutral tool table into Anthropic's `tools` shape. */
+function toAnthropicTools(tools: unknown[] | undefined): unknown[] {
+  if (!tools?.length) return [];
+  return tools.flatMap((tool) => {
+    const fn = (tool as { function?: { name?: unknown; description?: unknown; parameters?: unknown } }).function;
+    if (typeof fn?.name !== 'string' || !fn.name) return [];
+    return [
+      {
+        name: fn.name,
+        description: typeof fn.description === 'string' ? fn.description : '',
+        input_schema:
+          fn.parameters && typeof fn.parameters === 'object' ? fn.parameters : { type: 'object', properties: {} },
+      },
+    ];
+  });
+}
+
+/** Parse a neutral `arguments` string; an unparseable one becomes an empty input. */
+function parseToolArguments(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Translate the neutral tool conversation into Anthropic messages.
+ *
+ * Anthropic carries a tool result as a **user** message with a `tool_result` block, not a `tool`
+ * role, and it requires alternating turns. Consecutive tool results are therefore merged into one
+ * user message; otherwise a two-call round would produce two adjacent user turns and the API would
+ * reject it.
+ */
+function toAnthropicMessages(
+  messages: ToolRoundMessage[],
+): Array<{ role: 'user' | 'assistant'; content: string | AnthropicBlock[] }> {
+  const out: Array<{ role: 'user' | 'assistant'; content: string | AnthropicBlock[] }> = [];
+
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+
+    if (message.role === 'tool') {
+      const block: AnthropicBlock = {
+        type: 'tool_result',
+        tool_use_id: message.toolCallId ?? message.name ?? 'unknown',
+        content: message.content ?? '',
+      };
+      const last = out[out.length - 1];
+      if (last?.role === 'user' && Array.isArray(last.content)) {
+        last.content.push(block);
+      } else {
+        out.push({ role: 'user', content: [block] });
+      }
+      continue;
+    }
+
+    if (message.role === 'assistant') {
+      const blocks: AnthropicBlock[] = [];
+      if (message.content) blocks.push({ type: 'text', text: message.content });
+      for (const call of message.toolCalls ?? []) {
+        blocks.push({
+          type: 'tool_use',
+          id: call.id ?? call.name,
+          name: call.name,
+          input: parseToolArguments(call.arguments),
+        });
+      }
+      out.push({ role: 'assistant', content: blocks.length > 0 ? blocks : '' });
+      continue;
+    }
+
+    out.push({ role: 'user', content: message.content ?? '' });
+  }
+
+  return out;
+}
 
 export class AnthropicAdapter implements CloudAdapter {
   readonly provider: CloudProvider = 'anthropic';
@@ -131,6 +217,92 @@ export class AnthropicAdapter implements CloudAdapter {
       });
     }
     return data.content?.[0]?.text ?? '';
+  }
+
+  /**
+   * One tool-calling round.
+   *
+   * The loop speaks `ToolRoundMessage`; this method is the only place that knows Anthropic's
+   * `tool_use` / `tool_result` blocks and its alternating-turn rule.
+   */
+  async chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult> {
+    const systemPrompt = messages
+      .filter((message) => message.role === 'system')
+      .map((message) => message.content ?? '')
+      .join('\n');
+
+    const body: Record<string, unknown> = {
+      model: modelId,
+      max_tokens: params.maxTokens ?? 2048,
+      messages: toAnthropicMessages(messages),
+      temperature: params.temperature ?? 0.7,
+      top_p: params.topP ?? 0.9,
+      top_k: params.topK ?? 40,
+      stop_sequences: params.stop,
+      stream: false,
+    };
+    if (systemPrompt) body.system = systemPrompt;
+    const anthropicTools = toAnthropicTools(tools);
+    if (anthropicTools.length > 0) body.tools = anthropicTools;
+
+    const response = await fetch(`${this.baseUrl}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': this.apiKey,
+        'anthropic-version': this.apiVersion,
+      },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Anthropic API error (${response.status}): ${error}`);
+    }
+
+    const data = (await response.json()) as {
+      content?: Array<{ type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const blocks = data.content ?? [];
+    const content = blocks
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('');
+    const toolCalls = blocks
+      .filter((block) => block.type === 'tool_use' && typeof block.name === 'string')
+      .map((block) => ({
+        ...(block.id ? { id: block.id } : {}),
+        name: block.name as string,
+        arguments: JSON.stringify(block.input ?? {}),
+      }));
+
+    const input = data.usage?.input_tokens;
+    const output = data.usage?.output_tokens;
+    const usage =
+      input !== undefined || output !== undefined
+        ? {
+            ...(input !== undefined ? { prompt: input } : {}),
+            ...(output !== undefined ? { completion: output } : {}),
+            total: (input ?? 0) + (output ?? 0),
+          }
+        : undefined;
+
+    return {
+      message: {
+        role: 'assistant',
+        content,
+        ...(toolCalls.length > 0 ? { toolCalls } : {}),
+      },
+      ...(usage ? { usage } : {}),
+    };
   }
 
   async complete(

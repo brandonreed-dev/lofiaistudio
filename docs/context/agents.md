@@ -126,7 +126,7 @@ The table, and `adapters/toolCapability.test.ts` pins it:
 | `OpenAICompatibleAdapter` (LM Studio, `llama.cpp --server`, vLLM) | yes |
 | `UnslothAdapter` | yes (its surface is OpenAI-shaped, with its own sampling knobs kept) |
 | `openai`, `deepseek`, `openrouter`, `cline`, `opencode`, `together` | yes — inherited from the shared cloud base |
-| `AnthropicAdapter` | **no**: `ContentBlock` messages, not `tool_calls` |
+| `AnthropicAdapter` | **yes**: translates `tool_use` / `tool_result` blocks and merges consecutive results |
 | `LlamaCppAdapter` (in-process) | **no**: a tool round there is a JSON-schema grammar and a parser for what the model emits |
 
 An agent whose model lives on a runtime in the last two rows answers *without* its skills and workflows,
