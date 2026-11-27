@@ -13,6 +13,8 @@ import { VideoHistoryTab } from './parts/history/VideoHistoryTab';
 import { VideoTemplatesTab } from './parts/templates/VideoTemplatesTab';
 import { VideoTemplateSaveDialog } from './parts/templates/VideoTemplateSaveDialog';
 import { VideoLightbox } from './parts/lightbox/VideoLightbox';
+import { PromptLibraryTab } from '../shared/library/PromptLibraryTab';
+import { TagsTab } from '../shared/library/TagsTab';
 
 /**
  * Video panel root. Composes the focused hooks (models, generation, actions,
@@ -38,6 +40,14 @@ export function VideoPanel() {
   const loadConfigIntoGenerator = useVideoStore((s) => s.loadConfigIntoGenerator);
   const selectedVideo = useVideoStore((s) => s.selectedVideo);
   const setSelectedVideo = useVideoStore((s) => s.setSelectedVideo);
+  const history = useVideoStore((s) => s.history);
+  const promptTemplates = useVideoStore((s) => s.promptTemplates);
+  const addPromptTemplate = useVideoStore((s) => s.addPromptTemplate);
+  const deletePromptTemplate = useVideoStore((s) => s.deletePromptTemplate);
+  const setPrompt = useVideoStore((s) => s.setPrompt);
+  const setNegativePrompt = useVideoStore((s) => s.setNegativePrompt);
+  const getTags = useVideoStore((s) => s.getTags);
+  const removeTag = useVideoStore((s) => s.removeTag);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   /**
@@ -105,6 +115,44 @@ export function VideoPanel() {
       {tab === 'history' && <VideoHistoryTab actions={actions} />}
       {tab === 'templates' && (
         <VideoTemplatesTab onLoadConfig={() => setTab('generator')} onSaveTemplate={() => setShowSaveTemplate(true)} />
+      )}
+      {tab === 'prompts' && (
+        <PromptLibraryTab
+          prompts={promptTemplates.map((template) => ({
+            id: template.id,
+            name: template.name,
+            prompt: template.prompt,
+            ...(template.negativePrompt ? { negativePrompt: template.negativePrompt } : {}),
+            createdAt: template.createdAt,
+          }))}
+          description="Reusable video prompts. Use writes the prompt and negative prompt into the generator."
+          emptyHint="Save a prompt here, then reuse it without retyping the shot."
+          withNegative
+          onUse={(entry) => {
+            setPrompt(entry.prompt);
+            setNegativePrompt(entry.negativePrompt ?? '');
+            setTab('generator');
+          }}
+          onDelete={deletePromptTemplate}
+          onAdd={(draft) => addPromptTemplate(draft.name, draft.prompt, draft.negativePrompt)}
+        />
+      )}
+      {tab === 'tags' && (
+        <TagsTab
+          entries={history.map((video) => ({
+            id: video.id,
+            label: video.prompt,
+            tags: getTags(video.id),
+            meta: video.modelId,
+          }))}
+          description="Tags assigned to generated clips. Search, sort by usage, and open the result."
+          emptyHint="Add a tag from a clip's details, then it appears here."
+          onOpen={(id) => {
+            const video = history.find((candidate) => candidate.id === id);
+            if (video) setSelectedVideo(video);
+          }}
+          onRemoveTag={removeTag}
+        />
       )}
       <VideoLightbox video={selectedVideo} actions={actions} onClose={() => setSelectedVideo(null)} />
       <VideoTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />

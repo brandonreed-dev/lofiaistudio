@@ -1,1 +1,1 @@
-export type VideoPanelTab = 'generator' | 'history' | 'templates';
+export type VideoPanelTab = 'generator' | 'history' | 'templates' | 'prompts' | 'tags';

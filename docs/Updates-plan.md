@@ -85,6 +85,9 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   account per browser.
 - **Custom System accent**: a persisted accent colour under System, applied by the shell only
   while the theme follows the machine.
+- **Prompts and Tags tabs** on Image, Audio, Video and 3D, using the existing prompt-template
+  and tagging slices. `PromptLibraryTab` and `TagsTab` are shared; 3D gained the missing prompt
+  and tag slices.
 
 ## Remaining
 
@@ -92,7 +95,7 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
    Calendar/Tasks pill and drawer are in place, but the Image/Audio/Video/3D rails still use
    their own collapsible sections.
 2. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
-   multiple-choice, RAG, subagents, prompt/tag tabs on Image/Audio/Video/3D.
+   multiple-choice, RAG, subagents.
 3. **Agents** — avatar image selector and ArtCraft integration/MCP tool access.
 4. **Socials QA** and the full visual regression pass.
 5. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host

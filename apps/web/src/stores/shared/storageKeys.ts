@@ -29,6 +29,7 @@ export const STORAGE_KEYS = {
     savedConfigs: 'localai-model3d-configs',
     promptTemplates: 'localai-model3d-templates',
     starredIds: 'localai-model3d-starredIds',
+    tags: 'localai-model3d-tags',
   },
   agents: {
     /** Legacy keys from the retired `useStarredIds('agents')` / `useItemTags('agents')`. */

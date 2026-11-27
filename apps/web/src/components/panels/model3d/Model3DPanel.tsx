@@ -13,6 +13,8 @@ import { Model3DHistoryTab } from './parts/history/Model3DHistoryTab';
 import { Model3DTemplatesTab } from './parts/templates/Model3DTemplatesTab';
 import { Model3DTemplateSaveDialog } from './parts/templates/Model3DTemplateSaveDialog';
 import { applyModel3DTemplate } from './parts/templates/applyModel3DTemplate';
+import { PromptLibraryTab } from '../shared/library/PromptLibraryTab';
+import { TagsTab } from '../shared/library/TagsTab';
 
 /**
  * 3D panel root. Composes the focused hooks (models, generation, actions,
@@ -37,6 +39,14 @@ export function Model3DPanel() {
   const isGenerating = useModel3DStore((s) => s.isGenerating);
   const setSelectedModel = useModel3DStore((s) => s.setSelectedModel);
   const addExternalModel = useModel3DStore((s) => s.addExternalModel);
+  const models = useModel3DStore((s) => s.models);
+  const promptTemplates = useModel3DStore((s) => s.promptTemplates);
+  const addTemplate = useModel3DStore((s) => s.addTemplate);
+  const deletePromptTemplate = useModel3DStore((s) => s.deletePromptTemplate);
+  const setPrompt = useModel3DStore((s) => s.setPrompt);
+  const setNegativePrompt = useModel3DStore((s) => s.setNegativePrompt);
+  const getTags = useModel3DStore((s) => s.getTags);
+  const removeTag = useModel3DStore((s) => s.removeTag);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const location = useLocation();
@@ -128,6 +138,53 @@ export function Model3DPanel() {
         <Model3DTemplatesTab
           onLoadConfig={() => setTab('generator')}
           onSaveTemplate={() => setShowSaveTemplate(true)}
+        />
+      )}
+      {tab === 'prompts' && (
+        <PromptLibraryTab
+          prompts={promptTemplates.map((template) => ({
+            id: template.id,
+            name: template.name,
+            prompt: template.prompt,
+            ...(template.negativePrompt ? { negativePrompt: template.negativePrompt } : {}),
+            createdAt: template.createdAt,
+          }))}
+          description="Reusable 3D prompts. Use writes the prompt and negative prompt into the generator."
+          emptyHint="Save a prompt here, then reuse it for another object."
+          withNegative
+          onUse={(entry) => {
+            setPrompt(entry.prompt);
+            setNegativePrompt(entry.negativePrompt ?? '');
+            setTab('generator');
+          }}
+          onDelete={deletePromptTemplate}
+          onAdd={(draft) =>
+            addTemplate({
+              name: draft.name,
+              prompt: draft.prompt,
+              ...(draft.negativePrompt ? { negativePrompt: draft.negativePrompt } : {}),
+            })
+          }
+        />
+      )}
+      {tab === 'tags' && (
+        <TagsTab
+          entries={models.map((model) => ({
+            id: model.id,
+            label: model.prompt,
+            tags: getTags(model.id),
+            meta: model.modelId,
+          }))}
+          description="Tags assigned to generated 3D models. Search, sort by usage, and open the result."
+          emptyHint="Add a tag from a model's details, then it appears here."
+          onOpen={(id) => {
+            const model = models.find((candidate) => candidate.id === id);
+            if (model) {
+              setSelectedModel(model);
+              setTab('generator');
+            }
+          }}
+          onRemoveTag={removeTag}
         />
       )}
       <Model3DTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />

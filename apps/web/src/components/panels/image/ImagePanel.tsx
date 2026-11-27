@@ -12,6 +12,8 @@ import { ImageGeneratorTab } from './parts/generator/ImageGeneratorTab';
 import { ImageHistoryTab } from './parts/history/ImageHistoryTab';
 import { ImageTemplatesTab } from './parts/templates/ImageTemplatesTab';
 import { ImageLightbox } from './parts/lightbox/ImageLightbox';
+import { PromptLibraryTab } from '../shared/library/PromptLibraryTab';
+import { TagsTab } from '../shared/library/TagsTab';
 
 /**
  * Image panel root. Composes the focused hooks (models, generation, actions,
@@ -33,6 +35,14 @@ export function ImagePanel() {
   const addExternalImage = useImageStore((s) => s.addExternalImage);
   const selectedImage = useImageStore((s) => s.selectedImage);
   const setSelectedImage = useImageStore((s) => s.setSelectedImage);
+  const images = useImageStore((s) => s.images);
+  const promptTemplates = useImageStore((s) => s.promptTemplates);
+  const addPromptTemplate = useImageStore((s) => s.addPromptTemplate);
+  const deletePromptTemplate = useImageStore((s) => s.deletePromptTemplate);
+  const setPrompt = useImageStore((s) => s.setPrompt);
+  const setNegativePrompt = useImageStore((s) => s.setNegativePrompt);
+  const getTags = useImageStore((s) => s.getTags);
+  const removeTag = useImageStore((s) => s.removeTag);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
 
   const location = useLocation();
@@ -110,6 +120,44 @@ export function ImagePanel() {
       )}
       {tab === 'history' && <ImageHistoryTab actions={actions} />}
       {tab === 'templates' && <ImageTemplatesTab onLoadConfig={() => setTab('generator')} />}
+      {tab === 'prompts' && (
+        <PromptLibraryTab
+          prompts={promptTemplates.map((template) => ({
+            id: template.id,
+            name: template.name,
+            prompt: template.prompt,
+            ...(template.negativePrompt ? { negativePrompt: template.negativePrompt } : {}),
+            createdAt: template.createdAt,
+          }))}
+          description="Reusable image prompts. Use writes the prompt and negative prompt into the generator."
+          emptyHint="Save a prompt here, or use the one you have dialled in from the generator."
+          withNegative
+          onUse={(entry) => {
+            setPrompt(entry.prompt);
+            setNegativePrompt(entry.negativePrompt ?? '');
+            setTab('generator');
+          }}
+          onDelete={deletePromptTemplate}
+          onAdd={(draft) => addPromptTemplate(draft)}
+        />
+      )}
+      {tab === 'tags' && (
+        <TagsTab
+          entries={images.map((image) => ({
+            id: image.id,
+            label: image.prompt,
+            tags: getTags(image.id),
+            meta: image.modelId,
+          }))}
+          description="Tags assigned to generated images. Search, sort by usage, and open the result."
+          emptyHint="Add a tag from an image's details, then it appears here."
+          onOpen={(id) => {
+            const image = images.find((candidate) => candidate.id === id);
+            if (image) setSelectedImage(image);
+          }}
+          onRemoveTag={removeTag}
+        />
+      )}
       <ImageLightbox image={selectedImage} actions={actions} onClose={() => setSelectedImage(null)} />
     </div>
   );

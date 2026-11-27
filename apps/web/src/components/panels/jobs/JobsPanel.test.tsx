@@ -164,7 +164,8 @@ function renderPanel() {
  * query would be ambiguous. The card's Run button is unique to the card.
  */
 async function ready() {
-  await screen.findByRole('button', { name: 'Run' });
+  // The full suite runs these files in parallel; a cold query can exceed the 1 s default.
+  await screen.findByRole('button', { name: 'Run' }, { timeout: 5000 });
 }
 
 beforeEach(() => {

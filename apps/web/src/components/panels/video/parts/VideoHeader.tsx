@@ -31,6 +31,8 @@ export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHea
   // one thing a filter must never do.
   const historyCount = rows.filter((row) => isVisible(row)).length;
   const templateCount = useVideoStore((s) => s.savedConfigs.length);
+  const promptCount = useVideoStore((s) => s.promptTemplates.length);
+  const tagCount = useVideoStore((s) => Object.keys(s.tags).length);
   const runtime = useVideoRuntime();
 
   return (
@@ -79,7 +81,7 @@ export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHea
         </div>
       </div>
 
-      <div className="mb-4 flex gap-0.5 border-b border-[var(--border-c)]">
+      <div className="mb-4 flex gap-0.5 overflow-x-auto border-b border-[var(--border-c)]">
         <SubTab active={tab === 'generator'} onClick={() => onTab('generator')}>
           Generator
         </SubTab>
@@ -93,6 +95,18 @@ export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHea
           Templates{' '}
           <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
             {templateCount}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'prompts'} onClick={() => onTab('prompts')}>
+          Prompts{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {promptCount}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'tags'} onClick={() => onTab('tags')}>
+          Tags{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {tagCount}
           </span>
         </SubTab>
       </div>

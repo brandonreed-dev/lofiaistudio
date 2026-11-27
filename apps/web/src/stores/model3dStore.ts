@@ -3,14 +3,18 @@ import type { Model3DFormat, Model3DGenerationParams, Patch } from '@lofiaistudi
 import { applyPatch, DEFAULT_3D_PARAMS } from '@lofiaistudio/shared';
 import {
   createComfyWorkflowSlice,
+  createPromptTemplatesSlice,
   createSavedConfigsSlice,
   createSortFilterSlice,
   createStarredSlice,
+  createTaggingSlice,
   STORAGE_KEYS,
   type ComfyWorkflowSlice,
+  type PromptTemplatesSlice,
   type SavedConfigsSlice,
   type SortFilterSlice,
   type StarredSlice,
+  type TaggingSlice,
 } from './shared';
 import { projectIdForCreate } from './projectScopeStore';
 
@@ -72,6 +76,14 @@ export interface SavedModel3DConfig {
   description?: string;
 }
 
+export interface Model3DPromptTemplate {
+  id: string;
+  name: string;
+  prompt: string;
+  negativePrompt?: string;
+  createdAt: string;
+}
+
 export interface Model3DPresetConfig {
   id: string;
   name: string;
@@ -103,7 +115,13 @@ export const MODEL3D_PRESET_CONFIGS: Model3DPresetConfig[] = [
 ];
 
 interface Model3DState
-  extends ComfyWorkflowSlice, SortFilterSlice<Model3DSortOption>, StarredSlice, SavedConfigsSlice<SavedModel3DConfig> {
+  extends
+    ComfyWorkflowSlice,
+    SortFilterSlice<Model3DSortOption>,
+    StarredSlice,
+    TaggingSlice,
+    PromptTemplatesSlice<Model3DPromptTemplate>,
+    SavedConfigsSlice<SavedModel3DConfig> {
   // Parameters
   params: Model3DGenerationParams;
   setParams: (params: Patch<Model3DGenerationParams>) => void;
@@ -231,10 +249,15 @@ export const useModel3DStore = create<Model3DState>()((set, get, api) => ({
   thumbnails: {},
   setThumbnail: (id, dataUrl) => set((state) => ({ thumbnails: { ...state.thumbnails, [id]: dataUrl } })),
 
-  // Shared slices: sort/filter, starring, saved configs
+  // Shared slices: sort/filter, starring, tagging, prompt templates, saved configs
   ...createComfyWorkflowSlice<Model3DState>('3d')(set, get, api),
   ...createSortFilterSlice<Model3DState, Model3DSortOption>({ defaultSort: 'newest' })(set, get, api),
   ...createStarredSlice<Model3DState>({ storageKey: STORAGE_KEYS.model3d.starredIds })(set, get, api),
+  ...createTaggingSlice<Model3DState>({ storageKey: STORAGE_KEYS.model3d.tags })(set, get, api),
+  ...createPromptTemplatesSlice<Model3DState, Model3DPromptTemplate>({
+    storageKey: STORAGE_KEYS.model3d.promptTemplates,
+    prepend: true,
+  })(set, get, api),
   ...createSavedConfigsSlice<Model3DState, SavedModel3DConfig>({
     storageKey: STORAGE_KEYS.model3d.savedConfigs,
     prepend: true,

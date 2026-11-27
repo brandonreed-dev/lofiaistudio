@@ -1,4 +1,4 @@
-export type AudioPanelTab = 'generator' | 'history' | 'templates';
+export type AudioPanelTab = 'generator' | 'history' | 'templates' | 'prompts' | 'tags';
 
 /**
  * History filter over the two result kinds — the redesign's All / Speech /

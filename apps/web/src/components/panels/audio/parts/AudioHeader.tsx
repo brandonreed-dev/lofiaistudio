@@ -34,6 +34,8 @@ export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHea
   // one thing a filter must never do. A history row wraps its result, so the attribution is `data`'s.
   const historyCount = rows.filter((row) => isVisible(row.data)).length;
   const templateCount = useAudioStore((s) => s.savedConfigs.length);
+  const promptCount = useAudioStore((s) => s.promptTemplates.length);
+  const tagCount = useAudioStore((s) => Object.keys(s.tags).length);
   const runtime = useAudioRuntime();
 
   return (
@@ -77,7 +79,7 @@ export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHea
         </div>
       </div>
 
-      <div className="mb-4 flex gap-0.5 border-b border-[var(--border-c)]">
+      <div className="mb-4 flex gap-0.5 overflow-x-auto border-b border-[var(--border-c)]">
         <SubTab active={tab === 'generator'} onClick={() => onTab('generator')}>
           Generator
         </SubTab>
@@ -91,6 +93,18 @@ export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHea
           Templates{' '}
           <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
             {templateCount}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'prompts'} onClick={() => onTab('prompts')}>
+          Prompts{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {promptCount}
+          </span>
+        </SubTab>
+        <SubTab active={tab === 'tags'} onClick={() => onTab('tags')}>
+          Tags{' '}
+          <span className="rounded-full bg-[var(--bg-3)] px-1.5 py-px text-[11px] font-semibold text-[var(--text-2)]">
+            {tagCount}
           </span>
         </SubTab>
       </div>
