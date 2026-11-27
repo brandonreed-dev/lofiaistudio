@@ -10,6 +10,7 @@ import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import { useChatStore } from '@/stores/chatStore';
 import { useChatStream } from '../hooks/useChatStream';
 import { ChatFileReferenceDialog } from './ChatFileReferenceDialog';
+import { ChatRagDialog } from './ChatRagDialog';
 import { sessionTitle } from '../chatSessionHelpers';
 
 interface ChatThreadProps {
@@ -44,6 +45,8 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const removeFileReference = useChatStore((s) => s.removeFileReference);
   const planMode = useChatStore((s) => s.planMode);
   const setPlanMode = useChatStore((s) => s.setPlanMode);
+  const ragCollectionIds = useChatStore((s) => s.ragCollectionIds);
+  const toggleRagCollection = useChatStore((s) => s.toggleRagCollection);
   const streamingContent = useChatStore((s) => s.streamingContent);
   const editMessage = useChatStore((s) => s.editMessage);
   const removeMessage = useChatStore((s) => s.removeMessage);
@@ -58,6 +61,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [showReferencePicker, setShowReferencePicker] = useState(false);
+  const [showRagPicker, setShowRagPicker] = useState(false);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -286,12 +290,20 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
           onReferenceFiles={() => setShowReferencePicker(true)}
           planMode={planMode}
           onTogglePlanMode={() => setPlanMode(!planMode)}
+          ragCount={ragCollectionIds.length}
+          onOpenRag={() => setShowRagPicker(true)}
           sttModelId={sttModel}
         />
         <ChatFileReferenceDialog
           open={showReferencePicker}
           onClose={() => setShowReferencePicker(false)}
           onAdd={addFileReference}
+        />
+        <ChatRagDialog
+          open={showRagPicker}
+          onClose={() => setShowRagPicker(false)}
+          selected={ragCollectionIds}
+          onToggle={toggleRagCollection}
         />
       </div>
     </div>

@@ -296,6 +296,7 @@ export function createWebSocketServer(
             await handleChatMessage(ws, payload, target.adapter, port, target.toolAdapter, {
               signal: controller.signal,
               provider: target.provider,
+              adapterRegistry,
             });
           } finally {
             ws.off('close', abortOnClose);

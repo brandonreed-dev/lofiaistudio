@@ -109,6 +109,24 @@ describe('ChatInput', () => {
     expect(onOpenTemplates).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the selected knowledge count and opens the picker', () => {
+    const onOpenRag = vi.fn();
+    render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        ragCount={2}
+        onOpenRag={onOpenRag}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge 2' }));
+
+    expect(onOpenRag).toHaveBeenCalledTimes(1);
+  });
+
   it('toggles plan mode and reports it pressed', () => {
     const onTogglePlanMode = vi.fn();
     const { rerender } = render(

@@ -176,6 +176,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
           ...defined('references', references.length > 0 ? references : undefined),
           ...defined('planMode', store.planMode || undefined),
           allowChoices: true,
+          ...defined('ragCollectionIds', store.ragCollectionIds.length > 0 ? store.ragCollectionIds : undefined),
           requestId: assistantMessage.id,
         },
         {

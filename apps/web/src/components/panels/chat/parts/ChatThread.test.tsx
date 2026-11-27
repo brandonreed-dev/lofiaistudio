@@ -24,6 +24,8 @@ const { chat, stream } = vi.hoisted(() => ({
     removeFileReference: vi.fn(),
     planMode: false,
     setPlanMode: vi.fn(),
+    ragCollectionIds: [] as string[],
+    toggleRagCollection: vi.fn(),
     streamingContent: '',
     editMessage: vi.fn(),
     removeMessage: vi.fn(),

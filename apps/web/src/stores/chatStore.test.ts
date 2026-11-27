@@ -374,6 +374,18 @@ describe('chatStore configuration and templates', () => {
     expect(useChatStore.getState().planMode).toBe(false);
   });
 
+  it('toggles and clears RAG collections', () => {
+    useChatStore.getState().toggleRagCollection('c1');
+    useChatStore.getState().toggleRagCollection('c2');
+    expect(useChatStore.getState().ragCollectionIds).toEqual(['c1', 'c2']);
+
+    useChatStore.getState().toggleRagCollection('c1');
+    expect(useChatStore.getState().ragCollectionIds).toEqual(['c2']);
+
+    useChatStore.getState().clearRagCollections();
+    expect(useChatStore.getState().ragCollectionIds).toEqual([]);
+  });
+
   it('adds, dedupes, removes and clears file references', () => {
     const reference = { sourceId: 'lofiaistudio', relativePath: 'notes/spec.md', name: 'spec.md' };
 

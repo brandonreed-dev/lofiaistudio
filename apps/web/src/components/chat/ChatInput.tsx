@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { AtSign, FileText, FolderOpen, ListChecks, Send, Square, Upload } from 'lucide-react';
+import { AtSign, BookOpen, FileText, FolderOpen, ListChecks, Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
@@ -27,6 +27,9 @@ interface ChatInputProps {
   /** Plan mode: answer with a plan, never run a tool. */
   planMode?: boolean;
   onTogglePlanMode?: () => void;
+  /** How many indexed collections the next turn retrieves from. */
+  ragCount?: number;
+  onOpenRag?: () => void;
   /**
    * `/summarize`. Listed only when the surface supplies it — a command that renders and does nothing is
    * exactly what this popover's earlier stubs were removed for.
@@ -58,6 +61,8 @@ export function ChatInput({
   onReferenceFiles,
   planMode,
   onTogglePlanMode,
+  ragCount = 0,
+  onOpenRag,
   onSummarize,
   sttModelId,
 }: ChatInputProps) {
@@ -374,6 +379,21 @@ export function ChatInput({
             >
               <FolderOpen size={12} />
               Reference
+            </button>
+          )}
+          {onOpenRag && (
+            <button
+              className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold transition-colors ${
+                ragCount > 0
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]'
+                  : 'border-transparent bg-transparent text-[var(--text-0)] hover:bg-[var(--bg-3)]'
+              }`}
+              onClick={onOpenRag}
+              disabled={disabled}
+              title="Retrieve from indexed knowledge collections"
+            >
+              <BookOpen size={12} />
+              Knowledge{ragCount > 0 ? ` ${ragCount}` : ''}
             </button>
           )}
           {onTogglePlanMode && (

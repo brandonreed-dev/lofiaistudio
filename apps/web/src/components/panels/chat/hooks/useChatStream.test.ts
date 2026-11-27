@@ -85,6 +85,15 @@ describe('useChatStream submit flow', () => {
     expect(useChatStore.getState().sessions.s1[0]).toMatchObject({ content: 'Read this', references: [reference] });
   });
 
+  it('sends selected RAG collections with the turn', () => {
+    const { result } = setup();
+    useChatStore.setState({ input: 'Search the notes', ragCollectionIds: ['c1', 'c2'] });
+
+    act(() => result.current.submit());
+
+    expect(streamCall().request.ragCollectionIds).toEqual(['c1', 'c2']);
+  });
+
   it('sends plan mode with the turn', () => {
     const { result } = setup();
     useChatStore.setState({ input: 'Plan it', planMode: true });

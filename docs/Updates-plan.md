@@ -115,10 +115,13 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Agent ArtCraft/MCP access**: the Configure tab gained an **Integrations** section backed by
   the same `useCraftApps` query as the Integrations panel. `Agent.craftAppIds` is the allow-list;
   the runner intersects it with enabled, connected apps (`craftAppsForAgent`).
+- **Chat RAG**: the composer's **Knowledge** picker selects indexed vector collections. The server
+  retrieves the top 5 chunks per collection (max 3 collections, 6,000 characters) for the current
+  prompt and adds them to the system context; an empty or failing collection contributes nothing.
 
 ## Remaining
 
-1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change), RAG, subagents.
+1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change), subagents.
 2. **Socials QA** and the full visual regression pass.
 3. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).

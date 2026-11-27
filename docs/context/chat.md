@@ -134,6 +134,16 @@ A reply can carry media without a second message format:
 `extractChatMedia` is pure and only reads markdown image/link syntax — a bare filename in prose is
 not a URL. Only `http(s)`, `blob` and relative URLs are accepted, matching the link allow-list.
 
+## RAG
+
+The composer's **Knowledge** button opens `ChatRagDialog`, which lists the indexed vector
+collections from Storage → Vectors. Only collections with chunks and no indexing run are
+selectable. The chosen ids travel as `ragCollectionIds`; `services/chatRag.ts` queries each
+collection with the current user prompt, keeps the top 5 hits, dedupes chunks across collections
+and folds the excerpts into the system message. The turn is capped at 3 collections and 6,000
+characters. A missing, empty or failing collection contributes nothing rather than failing the
+answer, and a chat without a selection never loads the vector index.
+
 ## Multiple choice
 
 A model can end a reply with a fenced `choices` block (2–5 short lines). `extractChoices` removes
@@ -163,6 +173,7 @@ and what it would verify, then for approval to execute. Toggle it off to run the
 | Tags tab (pure collection/filter + view) | `apps/web/src/components/panels/chat/chatTags.ts`, `parts/TextTagsTab.tsx` |
 | File-reference picker | `apps/web/src/components/panels/chat/parts/ChatFileReferenceDialog.tsx` |
 | Server-side reference reader | `apps/server/src/services/fileReferences.ts` |
+| RAG picker + retrieval | `apps/web/src/components/panels/chat/parts/ChatRagDialog.tsx`, `apps/server/src/services/chatRag.ts` |
 | Rich-media extraction + gallery | `apps/web/src/components/chat/chatMedia.ts`, `ChatMediaGallery.tsx` |
 | The composer, its `/` popover and append-only context chips | `apps/web/src/components/chat/ChatInput.tsx` |
 | Server side: CRUD, search, summarize | `apps/server/src/routes/api/chat.ts` |
@@ -197,5 +208,6 @@ panel and the dock run the *same* code: the dock changes what is sent, not how.
 | The `/` popover and its commands | `apps/web/src/components/chat/ChatInput.test.tsx` |
 | Plan mode skips tools | `apps/server/src/websocket/chatHandler.test.ts` |
 | Choices parsing and card | `apps/web/src/components/chat/chatChoices.test.ts`, `ChatMessage.test.tsx` |
+| RAG selection and retrieval | `apps/web/src/components/panels/chat/parts/ChatRagDialog.test.tsx`, `apps/server/src/services/chatRag.test.ts` |
 | Rendering a message, its trace and its actions | `apps/web/src/components/chat/ChatMessage.test.tsx` |
 | The stream, the run record, the tool frames, the approval round trip | `apps/server/src/websocket/chatHandler.test.ts` |

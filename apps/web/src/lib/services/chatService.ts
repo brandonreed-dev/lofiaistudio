@@ -242,6 +242,8 @@ export interface ChatStreamRequest {
   planMode?: boolean;
   /** Ask the model to use the structured `choices` block when it needs a decision. */
   allowChoices?: boolean;
+  /** Indexed vector collections to retrieve from for this turn. */
+  ragCollectionIds?: string[];
   requestId: string;
 }
 

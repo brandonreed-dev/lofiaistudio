@@ -63,6 +63,8 @@ interface ChatPayload {
   planMode?: boolean;
   /** Ask the model to use the structured `choices` block for decisions. */
   allowChoices?: boolean;
+  /** Indexed vector collections to retrieve from for this turn. */
+  ragCollectionIds?: string[];
 }
 
 /**
@@ -88,6 +90,8 @@ export async function handleChatMessage(
     provider?: string;
     /** How long a held tool call waits. A test sets this; production takes the module default. */
     approvalTimeoutMs?: number;
+    /** The registry retrieval uses to embed the query; absent disables RAG. */
+    adapterRegistry?: import('../adapters/index.js').AdapterRegistry;
   },
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
@@ -158,11 +162,24 @@ export async function handleChatMessage(
   // Referenced files are read for this turn only and folded into the system message, so the
   // transcript keeps the path (on the user message) rather than a second copy of the contents.
   const referenceContext = buildFileReferenceContext(payload.references ?? []);
+  const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
+  // Loaded lazily: a chat without RAG must not pull the vector index (and its database handle)
+  // into every websocket request or into the handler's unit tests.
+  let ragContext = '';
+  if (options?.adapterRegistry && payload.ragCollectionIds && payload.ragCollectionIds.length > 0) {
+    const { buildRagContext } = await import('../services/chatRag.js');
+    ragContext = await buildRagContext(
+      options.adapterRegistry,
+      payload.ragCollectionIds,
+      String(lastUserMessage?.content ?? ''),
+    );
+  }
   const systemContent = [
     systemPrompt,
     payload.planMode ? PLAN_MODE_PROMPT : '',
     payload.allowChoices ? CHOICES_PROMPT : '',
     referenceContext,
+    ragContext,
   ]
     .filter((part): part is string => Boolean(part))
     .join('\n\n');

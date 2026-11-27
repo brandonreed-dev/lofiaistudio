@@ -147,6 +147,11 @@ interface ChatState extends StreamingSlice {
   planMode: boolean;
   setPlanMode: (enabled: boolean) => void;
 
+  /** Indexed vector collections the next turn retrieves from. */
+  ragCollectionIds: string[];
+  toggleRagCollection: (id: string) => void;
+  clearRagCollections: () => void;
+
   /** Files referenced by path for the next turn; their contents are never copied into the store. */
   fileReferences: ChatFileReference[];
   addFileReference: (reference: ChatFileReference) => void;
@@ -597,6 +602,14 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   contextDocs: [],
   planMode: false,
   setPlanMode: (enabled) => set({ planMode: enabled }),
+  ragCollectionIds: [],
+  toggleRagCollection: (id) =>
+    set((state) => ({
+      ragCollectionIds: state.ragCollectionIds.includes(id)
+        ? state.ragCollectionIds.filter((entry) => entry !== id)
+        : [...state.ragCollectionIds, id],
+    })),
+  clearRagCollections: () => set({ ragCollectionIds: [] }),
   addContextDoc: (doc) =>
     set((state) => ({
       contextDocs: [...state.contextDocs, doc],
