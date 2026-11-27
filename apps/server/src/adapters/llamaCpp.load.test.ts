@@ -223,6 +223,34 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     await adapter.unloadModel();
   });
 
+  it('captures a function call as a neutral tool call instead of running it', async () => {
+    const adapter = new LlamaCppAdapter(dir);
+    mocks.mockSession.prompt.mockImplementationOnce(async () => {
+      const options = mocks.LlamaChatSession.mock.calls.at(-1)?.[0] as {
+        functions: Record<string, { handler: (params: Record<string, unknown>) => Promise<unknown> }>;
+      };
+      await options.functions.search!.handler({ q: 'notes' });
+      return 'unreachable';
+    });
+
+    const result = await adapter.chatCompleteRound(FILE, [{ role: 'user', content: 'find the notes' }], {}, [
+      {
+        type: 'function',
+        function: {
+          name: 'search',
+          description: 'Search',
+          parameters: { type: 'object', properties: { q: { type: 'string' } } },
+        },
+      },
+    ]);
+
+    expect(result.message).toMatchObject({
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ name: 'search', arguments: '{"q":"notes"}' }],
+    });
+  });
+
   it('maps params.stop to customStopTriggers on the prompt options', async () => {
     const adapter = new LlamaCppAdapter(dir);
 

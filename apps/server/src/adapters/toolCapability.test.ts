@@ -64,10 +64,9 @@ describe('tool capability across the adapters', () => {
     expect(toolCapable(StabilityAiAdapter)).toBe(false);
   });
 
-  it('is absent in the in-process runtime, where a tool round is a grammar problem', () => {
-    // Phase 4 step 5, deliberately last: node-llama-cpp needs a JSON-schema grammar and a parser for what
-    // the model emits. Until that exists, returning `false` is the honest answer — an agent there answers
-    // without its skills, which `toolsEnabled: false` records.
-    expect(toolCapable(LlamaCppAdapter)).toBe(false);
+  it('is implemented by the in-process runtime through its function grammar', () => {
+    // `LlamaCppAdapter.chatCompleteRound` uses node-llama-cpp's function grammar and captures the
+    // call instead of running it, so the Studio's approval gate still owns dispatch.
+    expect(toolCapable(LlamaCppAdapter)).toBe(true);
   });
 });

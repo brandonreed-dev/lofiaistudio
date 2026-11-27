@@ -127,7 +127,7 @@ The table, and `adapters/toolCapability.test.ts` pins it:
 | `UnslothAdapter` | yes (its surface is OpenAI-shaped, with its own sampling knobs kept) |
 | `openai`, `deepseek`, `openrouter`, `cline`, `opencode`, `together` | yes — inherited from the shared cloud base |
 | `AnthropicAdapter` | **yes**: translates `tool_use` / `tool_result` blocks and merges consecutive results |
-| `LlamaCppAdapter` (in-process) | **no**: a tool round there is a JSON-schema grammar and a parser for what the model emits |
+| `LlamaCppAdapter` (in-process) | **yes**: its function grammar captures the call and aborts before the engine runs it |
 
 An agent whose model lives on a runtime in the last two rows answers *without* its skills and workflows,
 recorded as `toolsEnabled: false` so the panel says so rather than implying the tools ran.

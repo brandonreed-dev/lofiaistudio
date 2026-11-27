@@ -124,12 +124,16 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Phase 7 / Anthropic tool calling**: `AnthropicAdapter.chatCompleteRound` translates the
   neutral round to `tool_use` / `tool_result` content blocks, merges consecutive tool results into
   one user turn, and reports usage. `asToolCapable` now returns true for it.
+- **Phase 7 / llama-cpp tool calling**: `LlamaCppAdapter.chatCompleteRound` uses the engine's
+  function grammar; its handler captures the call and aborts generation, so the Studio's approval
+  gate still dispatches the tool. Each round gets a fresh session with the prior call/result as
+  history.
 
 ## Remaining
 
 1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change).
 2. **Socials QA** and the full visual regression pass.
-3. **Phase 7** — llama-cpp tool calling, mmproj vision, GGUF audio, MCP host
+3. **Phase 7** — mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).
 4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 

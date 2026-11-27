@@ -11,7 +11,14 @@ import type {
   TextModel,
 } from '@lofiaistudio/shared';
 import { classifyGguf, matchesParent } from './ggufRoles.js';
-import { BaseRuntimeAdapter, TextAdapter, type EmbedCapableAdapter, type UsageListener } from './base.js';
+import {
+  BaseRuntimeAdapter,
+  TextAdapter,
+  type EmbedCapableAdapter,
+  type ToolRoundMessage,
+  type ToolRoundResult,
+  type UsageListener,
+} from './base.js';
 import { defaultModelsDir } from '../services/paths.js';
 import { createLogger } from '../services/logger.js';
 
@@ -453,6 +460,79 @@ type LlamaChatResponseChunk = {
   segmentStartTime?: unknown;
   segmentEndTime?: unknown;
 };
+
+/**
+ * Thrown from a function handler to stop generation at the call.
+ *
+ * node-llama-cpp invokes handlers itself and would otherwise run the tool inside the engine. The
+ * Studio's loop owns approval, reporting and dispatch, so the handler captures the call and aborts
+ * the generation; the adapter turns the thrown signal into a neutral tool call.
+ */
+class LlamaToolCallSignal extends Error {
+  constructor(
+    readonly toolName: string,
+    readonly params: Record<string, unknown>,
+  ) {
+    super(`llama.cpp tool call: ${toolName}`);
+  }
+}
+
+/** The `functions` map node-llama-cpp expects, one handler per neutral tool. */
+function toolFunctions(tools: unknown[]): Record<string, unknown> {
+  const functions: Record<string, unknown> = {};
+  for (const tool of tools) {
+    const fn = (tool as { function?: { name?: unknown; description?: unknown; parameters?: unknown } }).function;
+    if (typeof fn?.name !== 'string' || !fn.name) continue;
+    functions[fn.name] = {
+      ...(typeof fn.description === 'string' ? { description: fn.description } : {}),
+      ...(fn.parameters && typeof fn.parameters === 'object' ? { params: fn.parameters } : {}),
+      handler: (params: unknown) => {
+        throw new LlamaToolCallSignal(
+          fn.name as string,
+          params && typeof params === 'object' && !Array.isArray(params) ? (params as Record<string, unknown>) : {},
+        );
+      },
+    };
+  }
+  return functions;
+}
+
+/**
+ * Build the chat history for a tool round.
+ *
+ * The engine's function-call history is internal to a session, and this adapter creates a fresh
+ * session per round so the Studio's approval gate can sit between calls. The previous call and its
+ * result therefore travel as plain turns: the model still sees what it asked and what came back,
+ * and the next round can either call another tool or answer.
+ */
+function toolRoundHistory(messages: ToolRoundMessage[]): {
+  history: Array<Record<string, unknown>>;
+  prompt: string;
+} {
+  const last = messages[messages.length - 1];
+  const prompt =
+    last?.role === 'tool'
+      ? `Tool result (${last.name ?? 'tool'}): ${last.content ?? ''}`
+      : (last?.content ?? 'Continue.');
+
+  const history: Array<Record<string, unknown>> = [];
+  for (const message of messages.slice(0, -1)) {
+    if (message.role === 'system') {
+      history.push({ type: 'system', text: message.content ?? '' });
+    } else if (message.role === 'user') {
+      history.push({ type: 'user', text: message.content ?? '' });
+    } else if (message.role === 'tool') {
+      history.push({ type: 'user', text: `Tool result (${message.name ?? 'tool'}): ${message.content ?? ''}` });
+    } else {
+      const calls = (message.toolCalls ?? []).map((call) => `[tool call ${call.name} ${call.arguments}]`).join('\n');
+      history.push({
+        type: 'model',
+        response: [message.content ?? '', calls].filter(Boolean),
+      });
+    }
+  }
+  return { history, prompt };
+}
 
 /**
  * Delimiters used when relaying a model's chain of thought to the client.
@@ -1165,6 +1245,86 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
         throw new Error('llama.cpp session not available — the model may have failed to load');
       }
       return this.generate(modelId, messages, params, onToken, onUsage, signal);
+    });
+  }
+
+  /**
+   * One tool-calling round using the engine's function grammar.
+   *
+   * The handler throws `LlamaToolCallSignal` instead of running the tool, which aborts generation
+   * and hands the call back to the Studio. A fresh session per round means the next call starts
+   * with a clean history built from the neutral messages, so an approval gate can sit between
+   * calls without the engine ever executing one.
+   */
+  async chatCompleteRound(
+    modelId: string,
+    messages: ToolRoundMessage[],
+    params: TextGenerationParams,
+    tools?: unknown[],
+    signal?: AbortSignal,
+  ): Promise<ToolRoundResult> {
+    return this.runExclusive(async () => {
+      await this.ensureLoaded(modelId);
+      if (!this._context) {
+        throw new Error('llama.cpp context not available — the model may have failed to load');
+      }
+
+      const llamaCpp = await this.module();
+      const functions = toolFunctions(tools ?? []);
+      if (Object.keys(functions).length === 0) {
+        throw new Error('No tools were provided for this llama.cpp tool round.');
+      }
+
+      const { history, prompt } = toolRoundHistory(messages);
+      const toolSession = new llamaCpp.LlamaChatSession({
+        contextSequence: this._context.getSequence(),
+        functions,
+        documentFunctionParams: true,
+        maxParallelFunctionCalls: 1,
+      });
+
+      try {
+        if (history.length > 0) toolSession.setChatHistory(history);
+        else toolSession.resetChatHistory();
+
+        const generationOptions: Record<string, unknown> = {};
+        if (params.temperature !== undefined) generationOptions.temperature = params.temperature;
+        if (params.topK !== undefined) generationOptions.topK = params.topK;
+        if (params.topP !== undefined) generationOptions.topP = params.topP;
+        if (params.maxTokens !== undefined) generationOptions.maxTokens = params.maxTokens;
+        if (params.seed !== undefined) generationOptions.seed = params.seed;
+        if (params.stop && params.stop.length > 0) generationOptions.customStopTriggers = params.stop;
+        if (signal) {
+          generationOptions.signal = signal;
+          generationOptions.stopOnAbortSignal = true;
+        }
+
+        const content = await toolSession.prompt(prompt, generationOptions);
+        return { message: { role: 'assistant', content } };
+      } catch (error) {
+        if (error instanceof LlamaToolCallSignal) {
+          return {
+            message: {
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  id: `llama-${error.toolName}-${Date.now()}`,
+                  name: error.toolName,
+                  arguments: JSON.stringify(error.params),
+                },
+              ],
+            },
+          };
+        }
+        throw error;
+      } finally {
+        try {
+          toolSession.dispose({ disposeSequence: false });
+        } catch {
+          // The session may already be disposed by an abort.
+        }
+      }
     });
   }
 
