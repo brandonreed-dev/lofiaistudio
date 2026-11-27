@@ -235,6 +235,33 @@ export function BrainSection({
         </Select>
       </Field>
 
+      <Field
+        label={`Context length${draft.contextLength ? `: ${draft.contextLength.toLocaleString()} tokens` : ': engine default'}`}
+        hint="The window this agent's runs open on local engines. Bigger fits a larger tool table and longer conversations; Auto follows the model's own default."
+      >
+        <div className="flex items-center gap-2">
+          <input
+            type="range"
+            min={4096}
+            max={262144}
+            step={4096}
+            value={draft.contextLength ?? 4096}
+            onChange={(event) => patch({ contextLength: Number(event.target.value) })}
+            className="flex-1"
+            aria-label="Context length"
+          />
+          {draft.contextLength !== null && (
+            <button
+              type="button"
+              onClick={() => patch({ contextLength: null })}
+              className="inline-flex h-6 cursor-pointer items-center whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-4)]"
+            >
+              Auto
+            </button>
+          )}
+        </div>
+      </Field>
+
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs font-semibold text-[var(--text-1)]" htmlFor="agent-system-prompt">

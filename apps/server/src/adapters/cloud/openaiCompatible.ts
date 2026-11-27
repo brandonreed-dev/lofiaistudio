@@ -156,6 +156,7 @@ export abstract class OpenAICompatibleAdapter implements CloudAdapter {
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    _onToken?: (token: string) => void,
   ): Promise<ToolRoundResult> {
     return openAiToolRound(this.target(), openAiToolBody(modelId, messages, params, tools), signal);
   }

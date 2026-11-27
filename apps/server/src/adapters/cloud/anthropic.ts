@@ -232,6 +232,7 @@ export class AnthropicAdapter implements CloudAdapter {
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    _onToken?: (token: string) => void,
   ): Promise<ToolRoundResult> {
     const systemPrompt = messages
       .filter((message) => message.role === 'system')

@@ -130,6 +130,11 @@ export interface ToolRoundMessage {
 export interface ToolRoundResult {
   message: ToolRoundMessage;
   usage?: GenerationTokenUsage;
+  /**
+   * True when the adapter streamed the reply itself (through `onToken`), so the tool loop must
+   * not send the finished text a second time.
+   */
+  streamed?: boolean;
 }
 
 /**
@@ -138,6 +143,11 @@ export interface ToolRoundResult {
  * This is the contract `agentTools/runner` depends on — not `OllamaAdapter` — so a runtime that can
  * call tools is a *capability*, exactly like `asChatCapable` and `asEmbedCapable`. `asToolCapable` is
  * how a caller asks, and `allowTools` (the socket layer's decision) is that same question.
+ *
+ * `onToken` is optional and only meaningful to adapters that generate locally: the loop hands its
+ * own token callback over, so the chain of thought and the reply can stream **while the round is
+ * still generating** instead of arriving in one burst when it finishes. An adapter without a
+ * streaming surface ignores it and the loop streams the finished text instead.
  */
 export interface ToolCapableAdapter {
   chatCompleteRound(
@@ -146,6 +156,7 @@ export interface ToolCapableAdapter {
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    onToken?: (token: string) => void,
   ): Promise<ToolRoundResult>;
 }
 

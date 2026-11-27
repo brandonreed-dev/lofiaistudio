@@ -115,6 +115,20 @@ describe('agentPayloadFromDraft', () => {
     });
   });
 
+  it('round-trips the context length and clears it with null', () => {
+    const stored = draftFromAgent(agent({ contextLength: 65536 }));
+    expect(stored.contextLength).toBe(65536);
+    expect(agentPayloadFromDraft(stored, agent()).contextLength).toBe(65536);
+
+    // `null` (Auto) must be *written*, not omitted: the PUT merges, so an omitted key would keep
+    // the previously configured window for ever.
+    const cleared = { ...stored, contextLength: null };
+    expect(agentPayloadFromDraft(cleared, agent()).contextLength).toBeNull();
+
+    expect(emptyAgentDraft().contextLength).toBeNull();
+    expect(draftFromAgent(agent()).contextLength).toBeNull();
+  });
+
   it('round-trips the Craft app allow-list and marks it dirty', () => {
     const draft = { ...draftFromAgent(agent()), craftAppIds: ['photocraft'] };
 

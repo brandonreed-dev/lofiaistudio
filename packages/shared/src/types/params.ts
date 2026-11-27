@@ -12,6 +12,13 @@ export interface TextGenerationParams {
   maxTokens?: number;
   seed?: number;
   stop?: string[];
+  /**
+   * Context window size in tokens, for local engines that allocate one (the bundled llama-cpp
+   * engine, Ollama). Absent means "the engine's own default". The server clamps the value to the
+   * loaded model's declared `<arch>.context_length`; an agent's own `Agent.contextLength` wins
+   * over this field when that agent answers.
+   */
+  contextLength?: number;
 }
 
 export interface ImageGenerationParams {

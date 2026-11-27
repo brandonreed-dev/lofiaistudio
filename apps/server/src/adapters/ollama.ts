@@ -395,6 +395,7 @@ export class OllamaAdapter extends BaseRuntimeAdapter implements TextAdapter {
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    _onToken?: (token: string) => void,
   ): Promise<ToolRoundResult> {
     const body: Record<string, unknown> = {
       model: modelId,

@@ -228,6 +228,7 @@ export class OpenAICompatibleAdapter extends BaseRuntimeAdapter implements TextA
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    _onToken?: (token: string) => void,
   ): Promise<ToolRoundResult> {
     if (!this.configured) {
       throw new Error('No OpenAI-compatible server is configured. Set its endpoint in Servers → Configure.');

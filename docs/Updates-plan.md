@@ -158,13 +158,26 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
     "Choose one" block to every reply; it now only appears when the toggle is on.
   - llama-cpp reasoning is returned as part of the stored reply (`<think>` block + answer), so the
     collapsible Thinking dropdown stays available after streaming ends instead of vanishing.
-  - Agent tool rounds (`chatCompleteRound`) capture the thought segments the same way, since the
-    tool loop has no live token callback.
+  - Agent tool rounds (`chatCompleteRound`) now run on the lower-level `LlamaChat.generateResponse`,
+    which forwards reasoning segments (the session API silently drops them) and hands finished
+    function calls back instead of invoking handlers. Reasoning streams live through the loop's
+    `onToken`, the stored reply keeps the `<think>` block, and `streamed` stops the loop from
+    sending the text twice.
   - Agent system messages now carry an **`agentCapabilitiesContext`** section: the agent's skills,
     workflows, Craft apps, MCP tools, subagents and Studio permissions, so it can answer "what do
-    you have access to?" and pick the right tool on the first round.
+    you have access to?" and pick the right tool on the first round. Descriptions are clamped so
+    the section cannot outgrow the prompt.
+  - The bundled llama-cpp engine now sizes its context window from the GGUF header (floor 4,096,
+    cap 32,768) instead of a flat 4,096: a well-equipped agent's function documentation exceeded
+    the old window and every tool round failed with "the default context shift strategy did not
+    return a history that fits the context size".
+  - **Context length is now user-settable**: a **Context Length** slider in the Parameters panel
+    (`TextGenerationParams.contextLength`) and a per-agent Configure → Brain slider
+    (`Agent.contextLength`, which overrides the chat value). The llama-cpp engine resizes its
+    context in place to honour the request, clamped to the model's declared limit; Auto keeps the
+    engine default.
 - **Phase 8 final pass**: context docs audited against the shipped code; full workspace gate run.
-  Web **285 files / 3,187 tests**, server **245 files (244 passed, 1 skipped) / 3,736 tests**,
+  Web **285 files / 3,190 tests**, server **245 files (244 passed, 1 skipped) / 3,742 tests**,
   shared **420 tests**, all typechecks, and lint with `--max-warnings 0`.
 
 ## Remaining

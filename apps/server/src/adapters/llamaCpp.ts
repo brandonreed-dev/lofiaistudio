@@ -181,6 +181,23 @@ function isLoadStall(error: unknown): boolean {
 }
 
 /**
+ * Upper bound on the context window the built-in engine opens.
+ *
+ * Tool rounds document every function the agent may call inside the prompt, and a model with many
+ * skills can need well over the old fixed 4096-token window — which failed with "the default
+ * context shift strategy did not return a history that fits the context size". The GGUF's declared
+ * `<arch>.context_length` is the honest window (Qwen3.5 files declare 262 144), so the context is
+ * sized from that, clamped so one model cannot pin an unbounded KV cache.
+ */
+const MAX_CONTEXT_SIZE = 32_768;
+
+/**
+ * The fixed window used before `MAX_CONTEXT_SIZE` existed, kept as the floor: a model that
+ * declares a smaller trained context keeps the 4096 tokens every older build gave it.
+ */
+const DEFAULT_CONTEXT_SIZE = 4096;
+
+/**
  * How long a generation may run without producing its first chunk before the
  * adapter logs a notice (ms).
  *
@@ -300,7 +317,13 @@ export function parseGgufArchitecture(buf: Buffer): string | undefined {
  * exported by another tool describes neither. Measured on a real folder, a Wan video model carried three
  * metadata keys in total and a Qwen-Image file carried none — both were being listed as chat models.
  */
-export function parseGgufFacts(buf: Buffer): { architecture?: string; hasLanguageModelKeys: boolean; parsed: boolean } {
+export function parseGgufFacts(buf: Buffer): {
+  architecture?: string;
+  hasLanguageModelKeys: boolean;
+  parsed: boolean;
+  /** The model's declared `<arch>.context_length`, when the header carried one. */
+  contextLength?: number;
+} {
   try {
     if (buf.length < 24 || !buf.subarray(0, 4).equals(Buffer.from('GGUF', 'ascii'))) {
       return { hasLanguageModelKeys: false, parsed: false };
@@ -310,6 +333,7 @@ export function parseGgufFacts(buf: Buffer): { architecture?: string; hasLanguag
     cursor.u64(); // tensor count
     const kvCount = cursor.u64();
     let architecture: string | undefined;
+    let contextLength: number | undefined;
     let hasLanguageModelKeys = false;
     try {
       for (let i = 0; i < kvCount; i++) {
@@ -319,6 +343,12 @@ export function parseGgufFacts(buf: Buffer): { architecture?: string; hasLanguag
         // the next key's length prefix and desynchronise the whole header.
         if (key === 'general.architecture' && type === GGUF_TYPE_STRING) {
           architecture = cursor.string();
+          continue;
+        }
+        if (key.endsWith('.context_length') && (type === 4 || type === 10 || type === 11)) {
+          hasLanguageModelKeys = true;
+          const value = type === 4 ? cursor.u32() : cursor.u64();
+          if (value > 0 && Number.isSafeInteger(value)) contextLength = value;
           continue;
         }
         if (key.endsWith('.context_length') || key.endsWith('.block_count')) {
@@ -333,13 +363,23 @@ export function parseGgufFacts(buf: Buffer): { architecture?: string; hasLanguag
       // already read is the difference between a 5 GB GGUF being classified and being reported as broken.
     }
     const parsed = architecture !== undefined || hasLanguageModelKeys;
-    return { ...(architecture !== undefined ? { architecture } : {}), hasLanguageModelKeys, parsed };
+    return {
+      ...(architecture !== undefined ? { architecture } : {}),
+      ...(contextLength !== undefined ? { contextLength } : {}),
+      hasLanguageModelKeys,
+      parsed,
+    };
   } catch {
     return { hasLanguageModelKeys: false, parsed: false };
   }
 }
 
-function ggufFacts(filePath: string): { architecture?: string; hasLanguageModelKeys: boolean; parsed: boolean } {
+function ggufFacts(filePath: string): {
+  architecture?: string;
+  hasLanguageModelKeys: boolean;
+  parsed: boolean;
+  contextLength?: number;
+} {
   let fd: number | undefined;
   try {
     fd = openSync(filePath, 'r');
@@ -398,6 +438,24 @@ function isMemoryError(error: unknown): boolean {
 type LlamaCppModule = {
   getLlama(options?: Record<string, unknown>): Promise<LlamaInstance>;
   LlamaChatSession: new (options: Record<string, unknown>) => LlamaSession;
+  /**
+   * The lower-level chat surface tool rounds use: unlike `LlamaChatSession.prompt`, its
+   * `generateResponse` forwards `onResponseChunk` (reasoning segments included) and hands finished
+   * function calls back instead of invoking their handlers — which is what lets the Studio's
+   * approval gate sit between the call and the tool.
+   */
+  LlamaChat: new (options: { contextSequence: unknown }) => LlamaToolChat;
+};
+
+type LlamaToolChat = {
+  generateResponse(
+    history: Array<Record<string, unknown>>,
+    options?: Record<string, unknown>,
+  ): Promise<{
+    response: string;
+    functionCalls?: Array<{ functionName: string; params?: Record<string, unknown> }>;
+  }>;
+  dispose(options?: { disposeSequence?: boolean }): void;
 };
 
 type LlamaInstance = {
@@ -591,6 +649,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
   private _session: LlamaSession | null = null;
   private _model: LlamaModelInstance | null = null;
   private _context: LlamaContextInstance | null = null;
+  /** The context window the live context was created with (tokens), or null while unloaded. */
+  private _contextSize: number | null = null;
+  /** The model's declared `<arch>.context_length`, the hard ceiling for resize requests. */
+  private _declaredContextSize: number | null = null;
   /**
    * The embedding evaluator, when `embedTexts` has been used.
    *
@@ -873,7 +935,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
   }
 
   /** Load implementation that must run inside the queue (see `runExclusive`). */
-  private async loadModelLocked(modelId: string): Promise<boolean> {
+  private async loadModelLocked(modelId: string, desiredContextSize?: number): Promise<boolean> {
     await this.unloadModelLocked();
 
     const target = this.modelPath(modelId);
@@ -892,14 +954,16 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       const moduleStartedAt = Date.now();
       const llamaCpp = await this.module();
       log.info(`native engine module imported in ${Date.now() - moduleStartedAt}ms`);
-      const { model, context } = await this.loadWithWatchdog(modelId, () =>
-        this.loadRuntime(llamaCpp, modelId, target),
+      const { model, context, contextSize } = await this.loadWithWatchdog(modelId, () =>
+        this.loadRuntime(llamaCpp, modelId, target, desiredContextSize),
       );
       const session = new llamaCpp.LlamaChatSession({ contextSequence: context.getSequence() });
 
       this._session = session;
       this._model = model;
       this._context = context;
+      this._contextSize = contextSize;
+      this._declaredContextSize = ggufFacts(target).contextLength ?? null;
       this._activeModelId = modelId;
       this._connected = true;
       log.info(
@@ -939,8 +1003,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
    */
   private async loadWithWatchdog(
     modelId: string,
-    load: () => Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }>,
-  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
+    load: () => Promise<{ model: LlamaModelInstance; context: LlamaContextInstance; contextSize: number }>,
+  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance; contextSize: number }> {
     const timeoutMs = loadTimeoutMs();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -994,9 +1058,14 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     llamaCpp: LlamaCppModule,
     modelId: string,
     modelPath: string,
-  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
+    desiredContextSize?: number,
+  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance; contextSize: number }> {
     /** One attempt, watched for stalls (progress-based, see `loadStallMs`). */
-    const attempt = async (): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> => {
+    const attempt = async (): Promise<{
+      model: LlamaModelInstance;
+      context: LlamaContextInstance;
+      contextSize: number;
+    }> => {
       const controller = new AbortController();
       const stallMs = loadStallMs();
       let lastProgressAt = Date.now();
@@ -1008,7 +1077,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       }, 1000);
 
       try {
-        return await this.initContext(llamaCpp, modelId, modelPath, {
+        return await this.initContext(llamaCpp, modelId, modelPath, desiredContextSize, {
           signal: controller.signal,
           onProgress: () => {
             lastProgressAt = Date.now();
@@ -1044,8 +1113,9 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     llamaCpp: LlamaCppModule,
     modelId: string,
     modelPath: string,
+    desiredContextSize: number | undefined,
     watch: { signal: AbortSignal; onProgress: () => void },
-  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance }> {
+  ): Promise<{ model: LlamaModelInstance; context: LlamaContextInstance; contextSize: number }> {
     if (!this._llama) {
       // First call resolves/validates (and may download) the native binary and
       // is shared with the startup warm-up — see `engine()`.
@@ -1071,9 +1141,23 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     log.info(`weights for '${modelId}' loaded in ${Date.now() - weightsStartedAt}ms`);
     try {
       const contextStartedAt = Date.now();
-      const context = await model.createContext({ contextSize: 4096 });
-      log.info(`context ready in ${Date.now() - contextStartedAt}ms`);
-      return { model, context };
+      // Size the window from the GGUF header (clamped), not from a fixed guess: agent tool rounds
+      // document every callable function in the prompt, and the old flat 4096 could not fit a
+      // well-equipped agent's tool table at all. An explicit request (chat Parameters or the
+      // agent's Configure field) may go beyond the default ceiling, up to the model's own limit.
+      const facts = ggufFacts(modelPath);
+      const declared = facts.contextLength;
+      const declaredWindow = declared !== undefined && declared > 0 ? declared : undefined;
+      const defaultWindow =
+        declaredWindow !== undefined
+          ? Math.min(Math.max(declaredWindow, DEFAULT_CONTEXT_SIZE), MAX_CONTEXT_SIZE)
+          : DEFAULT_CONTEXT_SIZE;
+      const requested = desiredContextSize ?? defaultWindow;
+      const ceiling = declaredWindow ?? MAX_CONTEXT_SIZE;
+      const contextSize = Math.min(Math.max(requested, DEFAULT_CONTEXT_SIZE), ceiling);
+      const context = await model.createContext({ contextSize });
+      log.info(`context ready in ${Date.now() - contextStartedAt}ms (contextSize=${contextSize})`);
+      return { model, context, contextSize };
     } catch (error) {
       // Context creation can fail after the weights are resident; dispose the
       // model so a CPU retry (or the next load) starts from a clean slate.
@@ -1212,6 +1296,8 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     this._session = null;
     this._model = null;
     this._context = null;
+    this._contextSize = null;
+    this._declaredContextSize = null;
     this._activeModelId = null;
     if (modelId) {
       this.emitModelStatus({ runtime: this.type, modelId, state: 'unloaded' });
@@ -1226,9 +1312,52 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     return this._module;
   }
 
-  private async ensureLoaded(modelId: string): Promise<void> {
-    if (this._activeModelId === modelId && this._session) return;
-    await this.loadModelLocked(modelId);
+  private async ensureLoaded(modelId: string, contextSize?: number): Promise<void> {
+    if (this._activeModelId === modelId && this._session) {
+      if (contextSize !== undefined && contextSize !== this._contextSize) {
+        await this.resizeContext(modelId, contextSize);
+      }
+      return;
+    }
+    await this.loadModelLocked(modelId, contextSize);
+  }
+
+  /**
+   * Recreate the engine context at a different window size, keeping the weights resident.
+   *
+   * Runs inside the serialization queue (its callers are `chat`/`chatCompleteRound`, both already
+   * queued), so nothing can evaluate against the context while it is swapped. This is what makes
+   * the Parameters slider and the agent's Configure field real instead of decorative: the next
+   * request against a different window pays one context allocation, not a model reload.
+   */
+  private async resizeContext(modelId: string, contextSize: number): Promise<void> {
+    const model = this._model;
+    const llamaCpp = await this.module();
+    try {
+      this._session?.dispose({ disposeSequence: true });
+    } catch {
+      // Session may already be disposed.
+    }
+    this._session = null;
+    try {
+      await this._context?.dispose();
+    } catch {
+      // Context may already be disposed.
+    }
+    this._context = null;
+    this._contextSize = null;
+    if (!model) {
+      throw new Error('llama.cpp model not available — the context cannot be resized');
+    }
+    // Clamp the request the same way the initial load does: never below the historical floor and
+    // never above what the model itself declares.
+    const ceiling = this._declaredContextSize ?? MAX_CONTEXT_SIZE;
+    const clamped = Math.min(Math.max(contextSize, DEFAULT_CONTEXT_SIZE), ceiling);
+    const context = await model.createContext({ contextSize: clamped });
+    this._context = context;
+    this._contextSize = clamped;
+    this._session = new llamaCpp.LlamaChatSession({ contextSequence: context.getSequence() });
+    log.info(`'${modelId}': context resized to ${clamped} tokens`);
   }
 
   async chat(
@@ -1240,7 +1369,7 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     signal?: AbortSignal,
   ): Promise<string> {
     return this.runExclusive(async () => {
-      await this.ensureLoaded(modelId);
+      await this.ensureLoaded(modelId, params.contextLength);
       if (!this._session) {
         throw new Error('llama.cpp session not available — the model may have failed to load');
       }
@@ -1262,9 +1391,10 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
     params: TextGenerationParams,
     tools?: unknown[],
     signal?: AbortSignal,
+    onToken?: (token: string) => void,
   ): Promise<ToolRoundResult> {
     return this.runExclusive(async () => {
-      await this.ensureLoaded(modelId);
+      await this.ensureLoaded(modelId, params.contextLength);
       if (!this._context) {
         throw new Error('llama.cpp context not available — the model may have failed to load');
       }
@@ -1292,20 +1422,54 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       this._session = null;
 
       const { history, prompt } = toolRoundHistory(messages);
-      let toolSession: LlamaSession | null = null;
+      history.push({ type: 'user', text: prompt });
+
+      // `LlamaChat` (not `LlamaChatSession`) is what makes the round answerable twice over: it
+      // forwards `onResponseChunk` — reasoning segments included — and it hands finished function
+      // calls back instead of invoking their handlers, so the Studio's approval gate stays between
+      // the call and the tool.
+      let toolChat: LlamaToolChat | null = null;
 
       try {
-        toolSession = new llamaCpp.LlamaChatSession({
-          contextSequence: context.getSequence(),
+        toolChat = new llamaCpp.LlamaChat({ contextSequence: context.getSequence() });
+
+        // Mirror `generate`'s stream relay: reasoning segments are wrapped in the models' own
+        // `<think>` markers and forwarded live when the caller gave a token callback, while the same
+        // text is captured for the stored reply.
+        let reasoning = '';
+        let reasoningOpen = false;
+        const generationOptions: Record<string, unknown> = {
           functions,
           documentFunctionParams: true,
           maxParallelFunctionCalls: 1,
-        });
-
-        if (history.length > 0) toolSession.setChatHistory(history);
-        else toolSession.resetChatHistory();
-
-        const generationOptions: Record<string, unknown> = {};
+          onResponseChunk: (chunk: LlamaChatResponseChunk) => {
+            const text = chunk.text ?? '';
+            if (chunk.type !== 'segment') {
+              if (reasoningOpen) {
+                reasoningOpen = false;
+                onToken?.(REASONING_CLOSE);
+              }
+              if (text) onToken?.(text);
+              return;
+            }
+            if (chunk.segmentType !== 'thought') {
+              if (text) onToken?.(text);
+              return;
+            }
+            if (!reasoningOpen && (chunk.segmentStartTime !== undefined || text)) {
+              reasoningOpen = true;
+              onToken?.(REASONING_OPEN);
+            }
+            if (text) {
+              reasoning += text;
+              onToken?.(text);
+            }
+            if (reasoningOpen && chunk.segmentEndTime !== undefined) {
+              reasoningOpen = false;
+              onToken?.(REASONING_CLOSE);
+            }
+          },
+        };
         if (params.temperature !== undefined) generationOptions.temperature = params.temperature;
         if (params.topK !== undefined) generationOptions.topK = params.topK;
         if (params.topP !== undefined) generationOptions.topP = params.topP;
@@ -1316,20 +1480,34 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
           generationOptions.signal = signal;
           generationOptions.stopOnAbortSignal = true;
         }
-        // Tool rounds have no token callback, so the chain of thought cannot be relayed live — it is
-        // captured here and returned inside the reply, exactly like `generate` does for plain chat.
-        let reasoning = '';
-        generationOptions.onResponseChunk = (chunk: LlamaChatResponseChunk) => {
-          if (chunk.type === 'segment' && chunk.segmentType === 'thought' && chunk.text) {
-            reasoning += chunk.text;
-          }
-        };
 
-        const content = await toolSession.prompt(prompt, generationOptions);
+        const result = await toolChat.generateResponse(history, generationOptions);
+
+        // The engine stops after the (single) call and hands it back; the Studio dispatches it.
+        const calls = result.functionCalls ?? [];
+        const first = calls[0];
+        if (first) {
+          return {
+            message: {
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  id: `llama-${first.functionName}-${Date.now()}`,
+                  name: first.functionName,
+                  arguments: JSON.stringify(first.params ?? {}),
+                },
+              ],
+            },
+            streamed: Boolean(onToken),
+          };
+        }
+
+        const content = result.response ?? '';
         const reply = reasoning.trim()
           ? `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}\n${content}`
           : content;
-        return { message: { role: 'assistant', content: reply } };
+        return { message: { role: 'assistant', content: reply }, streamed: Boolean(onToken) };
       } catch (error) {
         if (error instanceof LlamaToolCallSignal) {
           return {
@@ -1344,14 +1522,15 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
                 },
               ],
             },
+            streamed: Boolean(onToken),
           };
         }
         throw error;
       } finally {
         try {
-          toolSession?.dispose({ disposeSequence: true });
+          toolChat?.dispose({ disposeSequence: true });
         } catch {
-          // The session may already be disposed by an abort.
+          // The chat may already be disposed by an abort.
         }
         // Rebuild the plain-chat session on a fresh sequence so the next chat or tool round starts
         // clean. Left null on failure: the next call reloads the model.

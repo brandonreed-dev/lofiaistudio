@@ -211,6 +211,28 @@ describe('TextParamsPanel', () => {
     expect(stores.models.setSelectedProvider).not.toHaveBeenCalled();
   });
 
+  it('shows the context length control for local providers and writes it to the parameters', () => {
+    stores.models.selectedProvider = { text: 'ollama' };
+    stores.models.selectedModel = { text: 'gemma3' };
+    stores.queries.providers = [provider()];
+    stores.queries.textModels = [textModel()];
+    render(<TextParamsPanel />);
+
+    const slider = screen.getByRole('slider', { name: 'Context length' });
+    expect(slider).toBeTruthy();
+    fireEvent.change(slider, { target: { value: '16384' } });
+
+    expect(stores.chat.setParameters).toHaveBeenCalledWith({ contextLength: 16384 });
+  });
+
+  it('hides the context length control for cloud providers', () => {
+    stores.models.selectedProvider = { text: 'openai' };
+    stores.queries.providers = [provider({ id: 'openai', kind: 'cloud', name: 'OpenAI' })];
+    render(<TextParamsPanel />);
+
+    expect(screen.queryByRole('slider', { name: 'Context length' })).toBeNull();
+  });
+
   it('loads the cloud catalog when a cloud provider is selected', () => {
     stores.models.selectedProvider = { text: 'openai' };
     stores.queries.providers = [provider({ id: 'openai', kind: 'cloud', name: 'OpenAI' })];

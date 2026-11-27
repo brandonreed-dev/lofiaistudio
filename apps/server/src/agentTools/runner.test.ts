@@ -298,7 +298,33 @@ describe('run cancellation and progress', () => {
       expect.anything(),
       expect.anything(),
       controller.signal,
+      expect.any(Function),
     );
+  });
+
+  it('does not re-stream a reply the adapter already streamed live', async () => {
+    const adapter = {
+      chatCompleteRound: vi.fn(
+        async (
+          _modelId: string,
+          _messages: unknown,
+          _params: unknown,
+          _tools: unknown,
+          _signal: unknown,
+          token?: (t: string) => void,
+        ) => {
+          token?.('Hel');
+          token?.('lo');
+          return { message: { role: 'assistant', content: 'Hello' }, streamed: true };
+        },
+      ),
+    };
+    const { promise, onToken } = run({ adapter });
+
+    await expect(promise).resolves.toBe('Hello');
+
+    // The adapter's own live tokens arrived once; the loop must not send the finished text again.
+    expect(onToken.mock.calls.map((call) => call[0]).join('')).toBe('Hello');
   });
 
   it('surfaces an abort during a round instead of answering with an apology', async () => {

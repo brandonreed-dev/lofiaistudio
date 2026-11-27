@@ -209,6 +209,60 @@ describe('handleChatMessage (tool-capable agents)', () => {
     expect(system).toContain('Studio permissions: read skills, read project nodes.');
   });
 
+  it("overrides the request's context length with the agent's own", async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: 'Scout',
+        role: 'researcher',
+        capabilities: { skillRead: true, projectRead: true },
+        contextLength: 32768,
+      },
+    ];
+    vi.mocked(loadEnabledAgentSkills).mockReturnValue([
+      { id: 's1', name: 'Reddit top posts', description: 'Fetches the top posts of a subreddit', enabled: true },
+    ] as never);
+    const ollama = { isConnected: () => true };
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1', systemPrompt: 'Be brief.', params: { contextLength: 8192 } },
+      adapter as never,
+      3001,
+      ollama as never,
+    );
+
+    const options = mockedRunAgentToolChat.mock.calls[0]?.[0];
+    expect(options?.params).toMatchObject({ contextLength: 32768 });
+  });
+
+  it('clamps long capability descriptions so the system message stays lean', async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+    mocks.agents = [
+      { id: 'agent-1', name: 'Scout', role: 'researcher', capabilities: { skillRead: true, projectRead: true } },
+    ];
+    vi.mocked(loadEnabledAgentSkills).mockReturnValue([
+      { id: 's1', name: 'Essay', description: 'word '.repeat(2_000), enabled: true },
+    ] as never);
+    const ollama = { isConnected: () => true };
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1', systemPrompt: 'Be brief.' },
+      adapter as never,
+      3001,
+      ollama as never,
+    );
+
+    const options = mockedRunAgentToolChat.mock.calls[0]?.[0];
+    const system = options?.baseMessages?.[0]?.content as string;
+    expect(system).toContain('…');
+    expect(system.length).toBeLessThan(2_600);
+  });
+
   it('skips the tool loop in plan mode and asks the model for a plan', async () => {
     const { ws } = makeWs();
     const adapter = makeAdapter();

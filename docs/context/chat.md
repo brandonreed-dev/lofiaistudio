@@ -160,9 +160,11 @@ arriving; `ThinkingBlock` renders a collapsed Thinking bar (Thinking… with a s
 streaming) that the user opens to follow the reasoning. The full text is stored unchanged — the
 llama-cpp adapter deliberately returns the `<think>` block plus the reply, so the collapsible
 reasoning stays available after streaming ends instead of vanishing with the last token. Agent
-turns run through the tool loop, which has no live token callback; `chatCompleteRound` captures the
-thought segments and returns them inside the reply the same way, so the dropdown works there too.
-The parse is display-only and never touches the tool protocol. Copy, read-aloud, media and the
+turns run through the tool loop, so the tool round uses the lower-level `LlamaChat.generateResponse`
+(which forwards reasoning segments and hands finished function calls back instead of running them);
+the round streams the reasoning live through the loop's `onToken`, returns the block inside the
+stored reply, and marks the result `streamed` so the loop does not send the text twice. The
+parse is display-only and never touches the tool protocol. Copy, read-aloud, media and the
 choices card all operate on the answer half.
 
 ## Subagents
@@ -203,7 +205,29 @@ An agent's system message names everything it can do, not just its persona. `cha
 subagents it can delegate to, and its Studio permissions (skill/project read-write flags). The tool
 definitions themselves still reach the model through the tool loop — this section is what lets it
 answer "what do you have access to?" and pick the right tool on the first round instead of
-guessing.
+guessing. Descriptions are clamped (220 chars per line, ~2,400 chars total) so a heavily equipped
+agent cannot bloat its own system prompt.
+
+The bundled llama-cpp engine also sizes its context window from the GGUF's declared
+`<arch>.context_length` (floored at 4,096, capped at 32,768 by default): tool rounds document every
+callable function in the prompt, and the old flat 4,096-token window could not fit a 26-skill agent's
+tool table at all ("the default context shift strategy did not return a history that fits the context
+size").
+
+## Context length
+
+Local engines allocate their context window themselves, and both surfaces can set it:
+
+- The Parameters panel (Chat, Inbox, Calendar share `TextModelParams`) shows a **Context Length**
+  slider for local providers — 4,096 to 262,144 tokens, or Auto (the engine default). It writes
+  `params.contextLength` on every request.
+- An agent's Configure → **Brain → Context length** writes `Agent.contextLength`; the chat handler
+  puts it into `params.contextLength` for that agent's turns, so each agent can keep its own window
+  (Auto = the chat's value).
+
+The bundled llama-cpp engine resizes its context **in place** (dispose session + context, allocate at
+the new size, keep the weights resident) when a request names a different window, and clamps every
+request to the model's declared limit. Cloud APIs ignore the field — they manage their own context.
 
 ## Where the pieces live
 

@@ -280,6 +280,12 @@ marker, `Ctrl+S` and the discard guard all need it in hand. The conversions are 
 functions in `agentEditorHelpers.ts`, so the payload is unit-tested rather than
 implied by the markup.
 
+**Brain's Context length** slider sets `Agent.contextLength` (4,096–262,144 tokens, or Auto). The chat
+handler writes it into `params.contextLength` for that agent's turns — overriding the Chat panel's
+Parameters value — and the bundled llama-cpp engine resizes its context window in place to honour it,
+clamped to the model's declared `<arch>.context_length`. `null`/Auto is written explicitly so an
+update can clear a previously configured window rather than keeping it for ever.
+
 **Two fields the drawer got wrong are fixed here:**
 
 - **`projectRead` / `projectWrite` survive a save.** The drawer's payload builder

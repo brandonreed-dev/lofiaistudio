@@ -381,6 +381,8 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
     }
   }
   let round = 0;
+  /** Whether the most recent round streamed its own tokens (the loop must not resend them). */
+  let lastRoundStreamed = false;
   while (round < MAX_TOOL_ROUNDS) {
     // A Stop between rounds must end the loop rather than start another model
     // call, and it must surface as an error: returning a text reply here would
@@ -394,7 +396,11 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         options.params,
         allTools,
         options.signal,
+        // A local adapter relays reasoning and the reply live through this; adapters that cannot
+        // stream ignore it and the loop sends the finished text below.
+        options.onToken,
       );
+      lastRoundStreamed = response.streamed === true;
       resultMessage = response.message;
       if (response.usage) {
         if (response.usage.prompt !== undefined) {
@@ -430,8 +436,10 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
     const toolCalls = resultMessage.toolCalls ?? [];
     if (toolCalls.length === 0) {
       const text = resultMessage.content ?? '';
-      for (const chunk of chunkTextForStream(text)) {
-        options.onToken(chunk);
+      if (!lastRoundStreamed) {
+        for (const chunk of chunkTextForStream(text)) {
+          options.onToken(chunk);
+        }
       }
       return text;
     }
@@ -590,6 +598,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
     return correctedText;
   }
   for (const chunk of chunkTextForStream(lastText)) {
+    if (lastRoundStreamed) break;
     options.onToken(chunk);
   }
   return lastText;

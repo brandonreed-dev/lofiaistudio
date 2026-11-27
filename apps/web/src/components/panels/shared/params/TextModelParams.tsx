@@ -309,6 +309,36 @@ export function TextModelParams() {
           onChange={(value) => setParameters({ [field.key]: value } as Partial<TextGenerationParams>)}
         />
       ))}
+
+      {/* Local engines allocate the context window themselves; cloud APIs manage their own. */}
+      {activeProvider?.kind === 'local' && (
+        <Field
+          label={`Context Length${parameters.contextLength ? `: ${parameters.contextLength.toLocaleString()} tokens` : ': engine default'}`}
+          hint="How many tokens of history the engine keeps in memory. Bigger = more skills, tools and conversation fit; the server clamps to the model's declared limit. Leave unset for the engine default."
+        >
+          <div className="flex items-center gap-2">
+            <input
+              type="range"
+              min={4096}
+              max={262144}
+              step={4096}
+              value={parameters.contextLength ?? 4096}
+              onChange={(e) => setParameters({ contextLength: Number(e.target.value) })}
+              className="flex-1"
+              aria-label="Context length"
+            />
+            {parameters.contextLength !== undefined && (
+              <button
+                type="button"
+                onClick={() => setParameters({ contextLength: undefined } as unknown as Partial<TextGenerationParams>)}
+                className="inline-flex h-6 cursor-pointer items-center whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-4)]"
+              >
+                Auto
+              </button>
+            )}
+          </div>
+        </Field>
+      )}
     </>
   );
 }

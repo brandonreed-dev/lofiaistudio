@@ -105,32 +105,48 @@ function agentCapabilitiesContext(
   mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }>,
   subagents: Agent[],
 ): string {
+  /**
+   * Long descriptions are clamped: this text lives in every agent turn's system prompt, and a
+   * bloated one is what pushes a small context window past the context-shift strategy's limit.
+   */
+  const MAX_LINE_CHARS = 220;
+  const MAX_TOTAL_CHARS = 2_400;
+  const fit = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
+
   const lines = [
     `You are ${agent.name} (${agent.role}). You have access to the capabilities below; call the matching tool with concrete arguments when a request needs one.`,
   ];
   if (skills.length > 0) {
     lines.push(
       'Skills:',
-      ...skills.map((skill) => `- ${skill.name} — ${skill.description || 'No description provided.'}`),
+      ...skills.map(
+        (skill) => `- ${fit(`${skill.name} — ${skill.description || 'No description provided.'}`, MAX_LINE_CHARS)}`,
+      ),
     );
   }
   if (workflows.length > 0) {
     lines.push(
       'Workflows:',
-      ...workflows.map((workflow) => `- ${workflow.name} — ${workflow.description || 'No description provided.'}`),
+      ...workflows.map(
+        (workflow) =>
+          `- ${fit(`${workflow.name} — ${workflow.description || 'No description provided.'}`, MAX_LINE_CHARS)}`,
+      ),
     );
   }
   if (craftApps.length > 0) {
     lines.push(
       'Craft apps:',
-      ...craftApps.map((app) => `- ${app.name}: ${app.tools.map((tool) => tool.title ?? tool.name).join(', ')}`),
+      ...craftApps.map(
+        (app) => `- ${fit(app.name, MAX_LINE_CHARS)}: ${app.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
+      ),
     );
   }
   if (mcpServers.length > 0) {
     lines.push(
       'MCP servers:',
       ...mcpServers.map(
-        (server) => `- ${server.name}: ${server.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
+        (server) =>
+          `- ${fit(server.name, MAX_LINE_CHARS)}: ${server.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
       ),
     );
   }
@@ -146,7 +162,10 @@ function agentCapabilitiesContext(
   if (capabilities.projectRead) permissions.push('read project nodes');
   if (capabilities.projectWrite) permissions.push('edit project nodes');
   if (permissions.length > 0) lines.push(`Studio permissions: ${permissions.join(', ')}.`);
-  return lines.join('\n');
+
+  const joined = lines.join('\n');
+  if (joined.length <= MAX_TOTAL_CHARS) return joined;
+  return `${joined.slice(0, MAX_TOTAL_CHARS - 60)}…\n(… capabilities list truncated — every tool is still callable.)`;
 }
 
 export async function handleChatMessage(
@@ -165,7 +184,7 @@ export async function handleChatMessage(
   },
 ) {
   const { modelId, messages, params: rawParams, requestId, systemPrompt, agentId } = payload;
-  const params = rawParams ?? {};
+  let params = rawParams ?? {};
   const startedAt = Date.now();
   let reported: GenerationTokenUsage | undefined;
   /** Model rounds the tool loop completed — a run's only real progress signal. */
@@ -181,6 +200,11 @@ export async function handleChatMessage(
   const apiBaseUrl = selfOrigin(port);
   const agentIdStr = typeof agentId === 'string' ? agentId : undefined;
   const agent = agentIdStr ? agentRepository.list().find((a) => a.id === agentIdStr) : undefined;
+  // The agent's own window wins over the chat's Parameters value: "each agent gets its own
+  // context length" is the point of the Configure field. Absent means the request's value stands.
+  if (agent?.contextLength) {
+    params = { ...params, contextLength: agent.contextLength };
+  }
   const skills = loadEnabledAgentSkills(agentIdStr);
   const workflows = loadEnabledAgentWorkflows(agentIdStr);
   const subagents = agent?.subagentIds?.length

@@ -24,6 +24,14 @@ export interface Agent {
   systemPrompt: string;
   status: AgentStatus;
   /**
+   * The context window (tokens) this agent's runs open on local engines that allocate one — the
+   * bundled llama-cpp engine, Ollama. `null`/absent means "the chat's own context length or the
+   * engine default". The server clamps the value to the model's declared `<arch>.context_length`.
+   * This is what lets a tool-heavy agent like JAYNE keep a 32k window while a lightweight one
+   * stays at 8k.
+   */
+  contextLength?: number | null;
+  /**
    * The legacy project label — a **name** on seeded rows (`'Internal'`) and on anything the
    * quick-create drawer wrote.
    *

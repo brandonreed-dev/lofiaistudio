@@ -58,6 +58,8 @@ export interface AgentDraft {
   craftAppIds: string[];
   /** Other agents this one may delegate to. Empty means none. */
   subagentIds: string[];
+  /** Context window override in tokens; `null` = engine/chat default. */
+  contextLength: number | null;
   capabilities: AgentCapabilities;
 }
 
@@ -112,6 +114,7 @@ export function emptyAgentDraft(index = 0): AgentDraft {
     workflowIds: [],
     craftAppIds: [],
     subagentIds: [],
+    contextLength: null,
     capabilities: { ...EMPTY_CAPABILITIES },
   };
 }
@@ -140,6 +143,7 @@ export function draftFromAgent(agent?: Agent): AgentDraft {
     workflowIds: [...(agent.workflowIds ?? [])],
     craftAppIds: [...(agent.craftAppIds ?? [])],
     subagentIds: [...(agent.subagentIds ?? [])],
+    contextLength: agent.contextLength ?? null,
     capabilities: normalizeCapabilities(agent.capabilities),
   };
 }
@@ -180,6 +184,7 @@ export function draftPreviewAgent(draft: AgentDraft, existing?: Agent): Agent {
     workflowIds: [...draft.workflowIds],
     craftAppIds: [...draft.craftAppIds],
     subagentIds: [...draft.subagentIds],
+    contextLength: draft.contextLength,
     runCount: existing?.runCount ?? 0,
     capabilities: normalizeCapabilities(draft.capabilities),
     ttsModel: draft.ttsModel,
@@ -249,6 +254,9 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
     workflowIds: [...draft.workflowIds],
     craftAppIds: [...draft.craftAppIds],
     subagentIds: [...draft.subagentIds],
+    // Always written (null clears): a PUT merges, so leaving the key out would keep a previously
+    // configured window for ever — the same "setting that cannot be turned off" failure `scope` fixed.
+    contextLength: draft.contextLength,
     ttsModel,
     sttModel: draft.sttModel || existing?.sttModel || DEFAULT_STT_MODEL,
     // The older field, kept in step so both readers agree.

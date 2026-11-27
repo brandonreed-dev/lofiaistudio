@@ -20,6 +20,11 @@ const mocks = vi.hoisted(() => {
     resetChatHistory: vi.fn(),
     dispose: vi.fn(),
   };
+  /** The lower-level chat surface tool rounds use (`LlamaChat`). */
+  const mockToolChat = {
+    generateResponse: vi.fn(async () => ({ response: '' })),
+    dispose: vi.fn(),
+  };
   /** The embedding evaluator `createEmbeddingContext` hands out. */
   const mockEmbeddingContext = {
     getEmbeddingFor: vi.fn(async (text: string) => ({ vector: [text.length, 1] })),
@@ -36,20 +41,25 @@ const mocks = vi.hoisted(() => {
     LlamaChatSession: vi.fn(function (_opts: unknown) {
       return mockSession;
     }),
+    LlamaChat: vi.fn(function (_opts: unknown) {
+      return mockToolChat;
+    }),
     mockContext,
     mockModel,
     mockEmbeddingContext,
     mockSession,
+    mockToolChat,
   };
 });
 
 vi.mock('node-llama-cpp', () => ({
   getLlama: mocks.getLlama,
   LlamaChatSession: mocks.LlamaChatSession,
+  LlamaChat: mocks.LlamaChat,
 }));
 
 /** A minimal but real GGUF header for a chat model. */
-function chatHeader(arch = 'qwen2'): Buffer {
+function chatHeader(arch = 'qwen2', contextLength = 4096): Buffer {
   const parts: Buffer[] = [];
   const head = Buffer.alloc(24);
   head.write('GGUF', 0, 'ascii');
@@ -59,7 +69,7 @@ function chatHeader(arch = 'qwen2'): Buffer {
   parts.push(head);
   const entries: Array<[string, string | number]> = [
     ['general.architecture', arch],
-    [`${arch}.context_length`, 4096],
+    [`${arch}.context_length`, contextLength],
     [`${arch}.block_count`, 24],
   ];
   for (const [key, value] of entries) {
@@ -109,6 +119,7 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     void mocks.mockSession.prompt.mockResolvedValue('mock reply');
+    void mocks.mockToolChat.generateResponse.mockResolvedValue({ response: '' });
   });
 
   it('turns an architecture the engine does not know into a sentence, not a native string', async () => {
@@ -124,6 +135,52 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
     await expect(adapter.loadModel(FILE)).rejects.toThrow(/node-llama-cpp .*cannot load/);
     await expect(adapter.loadModel(FILE)).rejects.toThrow(/lfm3/);
     await expect(adapter.loadModel(FILE)).rejects.toThrow(/local llama\.cpp server/);
+  });
+
+  it('sizes the context window from the GGUF header, floored and capped', async () => {
+    // The default header declares 4096 → the historical window.
+    const adapter = new LlamaCppAdapter(dir);
+    await adapter.loadModel(FILE);
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 4096 });
+    await adapter.unloadModel();
+
+    // A modern header can declare a huge trained window; the adapter caps the KV cache.
+    writeFileSync(join(dir, 'Huge-Context-Q4_K_M.gguf'), chatHeader('qwen2', 262144));
+    const wide = new LlamaCppAdapter(dir);
+    await wide.loadModel('Huge-Context-Q4_K_M.gguf');
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 32768 });
+    await wide.unloadModel();
+
+    // A header smaller than the historical window stays at what the model declares.
+    writeFileSync(join(dir, 'Small-Context-Q4_K_M.gguf'), chatHeader('qwen2', 2048));
+    const narrow = new LlamaCppAdapter(dir);
+    await narrow.loadModel('Small-Context-Q4_K_M.gguf');
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 2048 });
+    await narrow.unloadModel();
+  });
+
+  it('resizes the context in place when the request names a different window', async () => {
+    writeFileSync(join(dir, 'Wide-Context-Q4_K_M.gguf'), chatHeader('qwen2', 262144));
+    const adapter = new LlamaCppAdapter(dir);
+    await adapter.loadModel('Wide-Context-Q4_K_M.gguf');
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 32768 });
+
+    // A chat with an explicit window reallocates the context without reloading the weights.
+    const allocations = mocks.mockModel.createContext.mock.calls.length;
+    await adapter.chat('Wide-Context-Q4_K_M.gguf', [{ id: 'u1', role: 'user' as const, content: 'hi' }], {
+      contextLength: 131072,
+    } as TextGenerationParams);
+    expect(mocks.mockModel.createContext).toHaveBeenCalledTimes(allocations + 1);
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 131072 });
+    expect(mocks.getLlama).toHaveBeenCalledTimes(1); // no reload of the weights
+
+    // A request above the model's declared window is clamped to it.
+    await adapter.chat('Wide-Context-Q4_K_M.gguf', [{ id: 'u1', role: 'user' as const, content: 'hi' }], {
+      contextLength: 999999,
+    } as TextGenerationParams);
+    expect(mocks.mockModel.createContext).toHaveBeenLastCalledWith({ contextSize: 262144 });
+
+    await adapter.unloadModel();
   });
 
   it('remembers the rejection on the listing, so the panel can name the remedy', async () => {
@@ -225,12 +282,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
 
   it('captures a function call as a neutral tool call instead of running it', async () => {
     const adapter = new LlamaCppAdapter(dir);
-    mocks.mockSession.prompt.mockImplementationOnce(async () => {
-      const options = mocks.LlamaChatSession.mock.calls.at(-1)?.[0] as {
-        functions: Record<string, { handler: (params: Record<string, unknown>) => Promise<unknown> }>;
-      };
-      await options.functions.search!.handler({ q: 'notes' });
-      return 'unreachable';
+    mocks.mockToolChat.generateResponse.mockResolvedValueOnce({
+      response: '',
+      functionCalls: [{ functionName: 'search', params: { q: 'notes' } }],
     });
 
     const result = await adapter.chatCompleteRound(FILE, [{ role: 'user', content: 'find the notes' }], {}, [
@@ -248,6 +302,17 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
       role: 'assistant',
       content: '',
       toolCalls: [{ name: 'search', arguments: '{"q":"notes"}' }],
+    });
+    // The engine was given the tool table as grammar/doc, and the finished call came back from
+    // `generateResponse` — the handlers are never invoked, which is what keeps the Studio's gate
+    // between the call and the tool.
+    const history = mocks.mockToolChat.generateResponse.mock.calls[0]?.[0] as Array<Record<string, unknown>>;
+    expect(history.at(-1)).toEqual({ type: 'user', text: 'find the notes' });
+    const opts = mocks.mockToolChat.generateResponse.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(opts).toMatchObject({
+      functions: expect.objectContaining({ search: expect.objectContaining({ description: 'Search' }) }),
+      documentFunctionParams: true,
+      maxParallelFunctionCalls: 1,
     });
   });
 
