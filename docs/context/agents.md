@@ -306,6 +306,11 @@ when the select renders, so opening it cannot silently re-file it on the next sa
 the current scope (`useProjectScope().createProjectId`), so an agent created under a project does not vanish
 from the list it was created in.
 
+**Subagents are a per-agent allow-list too.** `Agent.subagentIds` is written by the Configure →
+Integrations section, and the chat handler passes the enabled ones to the tool loop. The
+`_subagent_run` call requires approval and dispatches through the normal agent-run route, so a
+delegated task records its own run and uses its own model/skills.
+
 **ArtCraft/MCP access is a per-agent allow-list.** `Agent.craftAppIds` is written by the
 Configure tab's **Integrations** section, which reads the same `useCraftApps` query as the
 Integrations panel. The checkbox is disabled when the app is not installed or not enabled, and
@@ -411,6 +416,7 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | The socket router itself: resolution refusals, both guards (process token, session), the broadcasts, the malformed-frame catch, the abort a close triggers | `apps/server/src/websocket/index.test.ts` |
 | Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
 | Per-agent Craft app grant | `apps/server/src/services/craft/agentCraftAccess.test.ts` |
+| Subagent tool + dispatch | `apps/server/src/agentTools/subagentTools.test.ts`, `runner.test.ts` |
 | Integrations section | `apps/web/src/components/panels/agents/parts/lightbox/AgentIntegrationsSection.test.tsx` |
 | The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
 | The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |

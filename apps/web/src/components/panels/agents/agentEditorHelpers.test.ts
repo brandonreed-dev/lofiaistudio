@@ -123,6 +123,14 @@ describe('agentPayloadFromDraft', () => {
     expect(draftFromAgent({ ...agent(), craftAppIds: ['photocraft'] }).craftAppIds).toEqual(['photocraft']);
   });
 
+  it('round-trips the subagent allow-list and marks it dirty', () => {
+    const draft = { ...draftFromAgent(agent()), subagentIds: ['agent-2'] };
+
+    expect(agentPayloadFromDraft(draft, agent()).subagentIds).toEqual(['agent-2']);
+    expect(isDraftDirty(draft, agent())).toBe(true);
+    expect(draftFromAgent({ ...agent(), subagentIds: ['agent-2'] }).subagentIds).toEqual(['agent-2']);
+  });
+
   it('keeps a newly granted project write', () => {
     const draft = draftFromAgent(agent());
     draft.capabilities.projectWrite = true;

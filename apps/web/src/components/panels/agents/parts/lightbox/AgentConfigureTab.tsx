@@ -134,7 +134,7 @@ export function AgentConfigureTab({
         </Section>
 
         <Section id="integrations" title="Integrations" register={registerSection('integrations')}>
-          <IntegrationsSection draft={draft} patch={patch} />
+          <IntegrationsSection draft={draft} patch={patch} agentId={agent?.id} />
         </Section>
 
         <Section id="permissions" title="Permissions" register={registerSection('permissions')}>

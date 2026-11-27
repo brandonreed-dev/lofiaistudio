@@ -2,6 +2,7 @@ import { WebSocket } from 'ws';
 import type { ChatCapableAdapter, ToolCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 import type {
+  Agent,
   ChatFileReference,
   ChatMessage,
   CraftAppId,
@@ -20,6 +21,7 @@ import { createApprovalBroker } from './toolApprovals.js';
 import type { AgentApprovalRequest } from '../agentTools/runner.js';
 import { createLogger } from '../services/logger.js';
 import { buildFileReferenceContext } from '../services/fileReferences.js';
+import { invokeSubagentForAgentChat } from '../agentTools/subagentTools.js';
 
 const log = createLogger('chat');
 
@@ -113,6 +115,14 @@ export async function handleChatMessage(
   const agent = agentIdStr ? agentRepository.list().find((a) => a.id === agentIdStr) : undefined;
   const skills = loadEnabledAgentSkills(agentIdStr);
   const workflows = loadEnabledAgentWorkflows(agentIdStr);
+  const subagents = agent?.subagentIds?.length
+    ? agentRepository
+        .list()
+        .filter(
+          (candidate) =>
+            candidate.id !== agent.id && candidate.status !== 'disabled' && agent.subagentIds?.includes(candidate.id),
+        )
+    : [];
 
   /**
    * The run record, when an agent is behind the message.
@@ -265,7 +275,7 @@ export async function handleChatMessage(
   if (
     !payload.planMode &&
     toolAdapter &&
-    (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0)
+    (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0 || subagents.length > 0)
   ) {
     try {
       const baseMessages = messagesWithSystem
@@ -283,6 +293,12 @@ export async function handleChatMessage(
         skills,
         workflows,
         ...defined('agent', agent),
+        ...(subagents.length > 0
+          ? {
+              subagents,
+              subagentRun: (target: Agent, task: string) => invokeSubagentForAgentChat(target, { task }, apiBaseUrl),
+            }
+          : {}),
         // The Craft tools an agent may call, and the one way they run. Both are injected so the loop
         // stays free of the registry; an empty list leaves the tool surface exactly as it was.
         ...(craftApps.length > 0

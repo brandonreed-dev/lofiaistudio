@@ -8,6 +8,7 @@ import { buildOllamaToolsFromWorkflows, invokeWorkflowForAgentChat } from './wor
 import { buildCraftTools, invokeCraftTool } from './craftTools.js';
 import { handleUserMgmtIntent, managementIntentToolName, safeBuildManagementTools } from './managementTools.js';
 import { safeBuildProjectTools } from './projectTools.js';
+import { buildSubagentTool, resolveSubagent, SUBAGENT_RUN } from './subagentTools.js';
 import { decideToolCall, type ToolApprovalKind } from './toolPolicy.js';
 import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './utils.js';
 import { skillRepository } from '../services/repositories/index.js';
@@ -39,6 +40,10 @@ export interface AgentToolChatOptions {
   craftApps?: CraftAgentApp[];
   /** Runs one Craft tool call. Absent means no Craft tool is dispatched. */
   craftCall?: (appId: CraftAppId, tool: string, args: Record<string, unknown>) => Promise<CraftToolResult>;
+  /** Other agents this agent may delegate to. Empty means no subagent tool is offered. */
+  subagents?: Agent[];
+  /** Runs one delegated task. Absent means the subagent tool is not offered. */
+  subagentRun?: (agent: Agent, task: string) => Promise<unknown>;
   /** Optional Agent record. If provided, management capabilities are injected as built-in tools. */
   agent?: Agent;
   /**
@@ -157,7 +162,9 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   const { tools: skillTools, toolNameToSkillId } = buildOllamaToolsFromSkills(options.skills);
   const { tools: workflowTools, toolNameToWorkflowId } = buildOllamaToolsFromWorkflows(options.workflows);
   const { tools: craftTools, toolNameToCraft } = buildCraftTools(options.craftApps ?? []);
-  const allTools = [...skillTools, ...workflowTools, ...craftTools];
+  const subagents = options.subagents ?? [];
+  const subagentTool = options.subagentRun ? buildSubagentTool(subagents) : null;
+  const allTools = [...skillTools, ...workflowTools, ...craftTools, ...(subagentTool ? [subagentTool] : [])];
   // Build management tools from agent capabilities if available
   let mgmtHandlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
   if (options.agent) {
@@ -400,6 +407,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         name: call.name,
         skill,
         isManagementTool: mgmtHandlers.has(call.name),
+        isSubagentTool: call.name === SUBAGENT_RUN && Boolean(options.subagentRun),
         runsWorkflow: Boolean(workflow),
         craftTool: craftEntry?.tool,
       });
@@ -458,6 +466,15 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
             toolContent = JSON.stringify({ error: failure });
           } else {
             const out = await invokeWorkflowForAgentChat(workflow, args, options.apiBaseUrl);
+            toolContent = typeof out === 'string' ? out : JSON.stringify(out);
+          }
+        } else if (call.name === SUBAGENT_RUN && options.subagentRun) {
+          const target = resolveSubagent(subagents, args.agent);
+          if (!target) {
+            failure = `Unknown or unavailable subagent: ${String(args.agent ?? '')}`;
+            toolContent = JSON.stringify({ error: failure });
+          } else {
+            const out = await options.subagentRun(target, String(args.task ?? ''));
             toolContent = typeof out === 'string' ? out : JSON.stringify(out);
           }
         } else if (craftEntry && options.craftCall) {

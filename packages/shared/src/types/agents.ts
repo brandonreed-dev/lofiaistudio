@@ -49,6 +49,8 @@ export interface Agent {
    * that are enabled and currently connected.
    */
   craftAppIds?: string[];
+  /** Other agents this one may delegate a scoped task to. Empty means no delegation. */
+  subagentIds?: string[];
   runCount: number;
   capabilities: AgentCapabilities;
   ttsModel?: string;

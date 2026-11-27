@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Project, Skill, Workflow } from '@lofiaistudio/shared';
+import type { Agent, Project, Skill, Workflow } from '@lofiaistudio/shared';
 import { INTERNAL_PROJECT_ID, craftAppDefinition, resolveProjectId } from '@lofiaistudio/shared';
-import { Plug, Sparkles } from 'lucide-react';
+import { Bot, Plug, Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -15,6 +15,7 @@ import {
   type AgentEditorSectionId,
 } from '../../agentEditorHelpers';
 import { useCraftApps } from '@/lib/queries/craft';
+import { useCollection } from '@/lib/queries/collections';
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
 import { AgentSkillPicker } from './AgentSkillPicker';
@@ -367,9 +368,19 @@ export function SkillsSection({
  * the app is not installed or not enabled, with the reason beside it, rather than offering a
  * grant the runner would ignore.
  */
-export function IntegrationsSection({ draft, patch }: { draft: AgentDraft; patch: Patch }) {
+export function IntegrationsSection({
+  draft,
+  patch,
+  agentId,
+}: {
+  draft: AgentDraft;
+  patch: Patch;
+  agentId?: string | undefined;
+}) {
   const { data, isLoading } = useCraftApps();
   const apps = data?.apps ?? [];
+  const { data: agents = [] } = useCollection('agents');
+  const subagents = agents.filter((agent: Agent) => agent.id !== agentId && agent.status !== 'disabled');
 
   return (
     <>
@@ -416,6 +427,34 @@ export function IntegrationsSection({ draft, patch }: { draft: AgentDraft; patch
           })}
         </div>
       )}
+
+      <div className="mt-2 flex flex-col gap-1.5">
+        <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">Subagents</span>
+        <p className="text-xs text-[var(--text-3)]">
+          Let this agent hand a scoped task to another agent. The subagent runs with its own model, skills and
+          permissions.
+        </p>
+        {subagents.length === 0 ? (
+          <p className="text-xs text-[var(--text-3)]">No other available agents.</p>
+        ) : (
+          subagents.map((agent) => (
+            <label
+              key={agent.id}
+              className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px]"
+            >
+              <input
+                type="checkbox"
+                checked={draft.subagentIds.includes(agent.id)}
+                onChange={() => patch({ subagentIds: toggleId(draft.subagentIds, agent.id) })}
+                aria-label={`Allow ${agent.name} as a subagent`}
+              />
+              <Bot size={13} className="shrink-0 text-[var(--text-3)]" />
+              <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{agent.name}</span>
+              <span className="shrink-0 text-[11px] text-[var(--text-3)]">{agent.role || 'agent'}</span>
+            </label>
+          ))
+        )}
+      </div>
     </>
   );
 }

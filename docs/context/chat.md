@@ -144,6 +144,15 @@ and folds the excerpts into the system message. The turn is capped at 3 collecti
 characters. A missing, empty or failing collection contributes nothing rather than failing the
 answer, and a chat without a selection never loads the vector index.
 
+## Subagents
+
+An agent can delegate a scoped task to another agent it has been granted. The Configure →
+Integrations section writes `Agent.subagentIds`; the chat handler resolves that allow-list to
+enabled agents and gives the tool loop `_subagent_run` plus a dispatch function. The call requires
+approval (it can use the subagent's own skills and integrations), and it runs through
+`POST /api/agents/:id/run` rather than re-entering the loop in-process — so the subagent keeps its
+own model, runtime, skills, permissions and run record.
+
 ## Multiple choice
 
 A model can end a reply with a fenced `choices` block (2–5 short lines). `extractChoices` removes

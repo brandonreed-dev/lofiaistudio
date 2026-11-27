@@ -38,6 +38,8 @@ export interface ToolCallSubject {
   runsWorkflow?: boolean;
   /** True when the name is one of the management tools this agent was given. */
   isManagementTool?: boolean;
+  /** True when the call delegates work to another agent. */
+  isSubagentTool?: boolean;
   /** The Craft tool the name resolved to, when it resolved to one. */
   craftTool?: CraftToolInfo | undefined;
 }
@@ -108,6 +110,14 @@ export function decideToolCall(subject: ToolCallSubject): ToolDecision {
     return MGMT_MUTATION_TOOL_IDS.has(subject.name)
       ? { requiresApproval: true, kind: 'studio', reason: managementReason(subject.name) }
       : { requiresApproval: false, kind: 'studio', reason: 'Reads Studio state.' };
+  }
+
+  if (subject.isSubagentTool) {
+    return {
+      requiresApproval: true,
+      kind: 'studio',
+      reason: 'Runs another agent, which can use its own skills and integrations.',
+    };
   }
 
   if (subject.runsWorkflow) {

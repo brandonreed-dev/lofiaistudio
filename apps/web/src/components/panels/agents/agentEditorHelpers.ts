@@ -56,6 +56,8 @@ export interface AgentDraft {
   workflowIds: string[];
   /** ArtCraft/MCP apps this agent may call. Empty means none. */
   craftAppIds: string[];
+  /** Other agents this one may delegate to. Empty means none. */
+  subagentIds: string[];
   capabilities: AgentCapabilities;
 }
 
@@ -109,6 +111,7 @@ export function emptyAgentDraft(index = 0): AgentDraft {
     skillIds: [],
     workflowIds: [],
     craftAppIds: [],
+    subagentIds: [],
     capabilities: { ...EMPTY_CAPABILITIES },
   };
 }
@@ -136,6 +139,7 @@ export function draftFromAgent(agent?: Agent): AgentDraft {
     skillIds: [...(agent.skillIds ?? [])],
     workflowIds: [...(agent.workflowIds ?? [])],
     craftAppIds: [...(agent.craftAppIds ?? [])],
+    subagentIds: [...(agent.subagentIds ?? [])],
     capabilities: normalizeCapabilities(agent.capabilities),
   };
 }
@@ -175,6 +179,7 @@ export function draftPreviewAgent(draft: AgentDraft, existing?: Agent): Agent {
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
     craftAppIds: [...draft.craftAppIds],
+    subagentIds: [...draft.subagentIds],
     runCount: existing?.runCount ?? 0,
     capabilities: normalizeCapabilities(draft.capabilities),
     ttsModel: draft.ttsModel,
@@ -243,6 +248,7 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
     craftAppIds: [...draft.craftAppIds],
+    subagentIds: [...draft.subagentIds],
     ttsModel,
     sttModel: draft.sttModel || existing?.sttModel || DEFAULT_STT_MODEL,
     // The older field, kept in step so both readers agree.
@@ -283,6 +289,7 @@ export function isDraftDirty(draft: AgentDraft, existing?: Agent): boolean {
     !sameIds(draft.skillIds, base.skillIds) ||
     !sameIds(draft.workflowIds, base.workflowIds) ||
     !sameIds(draft.craftAppIds, base.craftAppIds) ||
+    !sameIds(draft.subagentIds, base.subagentIds) ||
     (Object.keys(before) as Array<keyof AgentCapabilities>).some((key) => before[key] !== after[key])
   );
 }

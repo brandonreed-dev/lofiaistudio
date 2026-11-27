@@ -118,10 +118,13 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Chat RAG**: the composer's **Knowledge** picker selects indexed vector collections. The server
   retrieves the top 5 chunks per collection (max 3 collections, 6,000 characters) for the current
   prompt and adds them to the system context; an empty or failing collection contributes nothing.
+- **Chat subagents**: an agent's Configure → Integrations section grants other agents as
+  subagents. The tool loop offers `_subagent_run`, requires approval, and dispatches through
+  `POST /api/agents/:id/run` so the subagent keeps its own model, skills and permissions.
 
 ## Remaining
 
-1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change), subagents.
+1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change).
 2. **Socials QA** and the full visual regression pass.
 3. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).

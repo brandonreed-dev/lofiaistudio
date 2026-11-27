@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agent, Skill } from '@lofiaistudio/shared';
 import { MGMT_SKILL_CREATE, MGMT_SKILL_DELETE, MGMT_SKILL_READ } from './constants.js';
+import { SUBAGENT_RUN } from './subagentTools.js';
 
 /**
  * Tests for the agent tool-call loop.
@@ -118,6 +119,23 @@ beforeEach(() => {
 });
 
 describe('runAgentToolChat', () => {
+  it('delegates a scoped task to an allowed subagent after approval', async () => {
+    const subagentRun = vi.fn(async () => 'Scout found the notes.');
+    const { promise, onToken } = run({
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall(SUBAGENT_RUN, { agent: 'Scout', task: 'Find the notes' })] },
+        { content: 'done' },
+      ),
+      subagents: [agent({ id: 'a2', name: 'Scout' })],
+      subagentRun,
+      approve: async () => true,
+    });
+
+    await expect(promise).resolves.toBe('done');
+    expect(subagentRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'a2' }), 'Find the notes');
+    expect(onToken).toHaveBeenCalledWith('done');
+  });
+
   it('says so when there are no tools at all', async () => {
     mocks.skillTools = { tools: [], toolNameToSkillId: new Map() };
 
