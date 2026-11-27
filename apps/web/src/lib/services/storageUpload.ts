@@ -13,6 +13,10 @@ export interface UploadedStorageFile {
   /** Absolute path on disk. */
   path: string;
   name: string;
+  /** Path inside the source, when the server returned it. */
+  relativePath?: string;
+  /** `/api/files/:sourceId/...` URL, when the server returned it. */
+  mediaUrl?: string;
 }
 
 export async function uploadToStorage(options: {

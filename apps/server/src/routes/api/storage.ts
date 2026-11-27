@@ -306,7 +306,16 @@ export function createStorageRouter(): Router {
       const destPath = join(resolved.target, uploaded.originalname);
       writeFileSync(destPath, readFileSync(uploaded.path));
 
-      respond(res, { path: destPath, name: uploaded.originalname });
+      // The caller often needs to render the file it just uploaded (an agent avatar, for one).
+      // `mediaUrl` is built by the same helper the directory listing uses, so the two cannot
+      // disagree about the mount or the encoding.
+      const relativePath = [subPath, uploaded.originalname].filter(Boolean).join('/').split(sep).join('/');
+      respond(res, {
+        path: destPath,
+        name: uploaded.originalname,
+        relativePath,
+        mediaUrl: mediaUrlFor(sourceId, relativePath),
+      });
     } catch (error) {
       fail(res, error instanceof Error ? error.message : 'Unknown error', 500);
     } finally {

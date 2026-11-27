@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Project, Skill, Workflow } from '@lofiaistudio/shared';
 import { INTERNAL_PROJECT_ID, resolveProjectId } from '@lofiaistudio/shared';
 import { Sparkles } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
 import { AgentSkillPicker } from './AgentSkillPicker';
+import { AgentAvatarPicker } from '../editor/AgentAvatarPicker';
 
 /**
  * The Configure tab's six sections.
@@ -72,6 +74,7 @@ export function IdentitySection({
    */
   const selectedId =
     draft.projectId || resolveProjectId({ project: draft.project }, projects as never) || INTERNAL_PROJECT_ID;
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   return (
     <>
       <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
@@ -158,13 +161,45 @@ export function IdentitySection({
         </div>
       </Field>
 
-      <Field label="Avatar image URL" hint="Optional. The initial is used when this is empty.">
-        <Input
-          value={draft.avatarImageUrl}
-          onChange={(event) => patch({ avatarImageUrl: event.target.value })}
-          placeholder="https://… or a local asset path"
-        />
+      <Field label="Avatar" hint="Optional. The initial and colour pair are used when this is empty.">
+        <div className="flex flex-wrap items-center gap-3">
+          {draft.avatarImageUrl ? (
+            <img src={draft.avatarImageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+          ) : (
+            <span
+              className="grid h-12 w-12 place-items-center rounded-xl text-lg font-bold text-white"
+              style={{ background: `linear-gradient(135deg, ${draft.colorA}, ${draft.colorB})` }}
+              aria-hidden="true"
+            >
+              {draft.avatar || draft.name.slice(0, 1).toUpperCase() || '?'}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAvatarPicker(true)}
+            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[12.5px] font-semibold text-[var(--text-0)] hover:bg-[var(--bg-4)]"
+          >
+            {draft.avatarImageUrl ? 'Change image' : 'Choose image'}
+          </button>
+          {draft.avatarImageUrl && (
+            <button
+              type="button"
+              onClick={() => patch({ avatarImageUrl: '' })}
+              className="inline-flex h-8 cursor-pointer items-center rounded-md px-2 text-[12.5px] font-semibold text-[var(--text-2)] hover:bg-[var(--bg-3)] hover:text-[var(--red)]"
+            >
+              Remove
+            </button>
+          )}
+        </div>
       </Field>
+
+      {showAvatarPicker && (
+        <AgentAvatarPicker
+          value={draft.avatarImageUrl || undefined}
+          onChange={(avatarImageUrl) => patch({ avatarImageUrl: avatarImageUrl ?? '' })}
+          onClose={() => setShowAvatarPicker(false)}
+        />
+      )}
     </>
   );
 }

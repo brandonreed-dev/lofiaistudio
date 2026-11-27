@@ -462,7 +462,11 @@ describe('POST /api/storage/upload/:sourceId', () => {
       .attach('file', Buffer.from('uploaded'), 'up.txt')
       .expect(200);
 
-    expect(res.body.data).toMatchObject({ name: 'up.txt' });
+    expect(res.body.data).toMatchObject({
+      name: 'up.txt',
+      relativePath: 'up.txt',
+      mediaUrl: '/api/files/lofiaistudio/up.txt',
+    });
     expect(readFileSync(res.body.data.path, 'utf-8')).toBe('uploaded');
   });
 
@@ -473,6 +477,7 @@ describe('POST /api/storage/upload/:sourceId', () => {
       .expect(200);
 
     expect(res.body.data.path).toBe(join(outputsRoot, 'nested', 'deeper', 'deep.txt'));
+    expect(res.body.data.mediaUrl).toBe('/api/files/lofiaistudio/nested/deeper/deep.txt');
   });
 
   it('403s a sub-path that escapes the source root', async () => {

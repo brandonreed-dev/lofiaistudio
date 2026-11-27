@@ -88,6 +88,8 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Prompts and Tags tabs** on Image, Audio, Video and 3D, using the existing prompt-template
   and tagging slices. `PromptLibraryTab` and `TagsTab` are shared; 3D gained the missing prompt
   and tag slices.
+- **Agent avatar picker**: browse Storage images/subfolders, upload into `avatars`, paste a URL,
+  or clear. The upload route now returns the server-built `mediaUrl`.
 
 ## Remaining
 
@@ -96,7 +98,7 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
    their own collapsible sections.
 2. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
    multiple-choice, RAG, subagents.
-3. **Agents** — avatar image selector and ArtCraft integration/MCP tool access.
+3. **Agents** — ArtCraft integration/MCP tool access (the avatar selector is done).
 4. **Socials QA** and the full visual regression pass.
 5. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).

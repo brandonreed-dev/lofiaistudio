@@ -269,7 +269,7 @@ Three tabs, because the mock's three tabs are all real now that runs are recorde
 | Tab | Content |
 | --- | --- |
 | **Overview** | The four measured figures, the 7-day sparkline, the five most recent runs, and Chat / Run a task / Configure |
-| **Configure** | The mock's six sections — Identity · Brain · Voice · Skills & workflows · Permissions · Triggers — with a section nav, a live preview of the draft, and the footer's Duplicate / Delete / Unsaved / Cancel / Save |
+| **Configure** | The mock's six sections — Identity · Brain · Voice · Skills & workflows · Permissions · Triggers — with a section nav, a live preview of the draft, and the footer's Duplicate / Delete / Unsaved / Cancel / Save. Identity's avatar is chosen with `AgentAvatarPicker`: browse the Storage sources' images (including subfolders), upload into an `avatars` folder, paste a URL, or clear it. The picker uses the server's `mediaUrl`, so it never points at a file the static mount cannot serve |
 | **Runs** | Every run in the window as a table (status, trigger, duration, when), with Stop on a running one |
 
 **The draft is the only writable state.** The shared drawer submitted a `FormData`
