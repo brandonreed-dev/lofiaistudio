@@ -27,6 +27,8 @@ const { chat, stream } = vi.hoisted(() => ({
     removeImageAttachment: vi.fn(),
     planMode: false,
     setPlanMode: vi.fn(),
+    allowChoices: false,
+    setAllowChoices: vi.fn(),
     ragCollectionIds: [] as string[],
     toggleRagCollection: vi.fn(),
     streamingContent: '',

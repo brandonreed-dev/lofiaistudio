@@ -158,6 +158,43 @@ describe('ChatInput', () => {
     expect(screen.getByRole('button', { name: 'Plan' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('toggles choices mode and reports it pressed', () => {
+    const onToggleChoices = vi.fn();
+    const { rerender } = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        allowChoices={false}
+        onToggleChoices={onToggleChoices}
+      />,
+    );
+
+    const choices = screen.getByRole('button', { name: 'Choices' });
+    expect(choices.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(choices);
+    expect(onToggleChoices).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        allowChoices
+        onToggleChoices={onToggleChoices}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Choices' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('hides the choices toggle unless the surface provides one', () => {
+    render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
+
+    expect(screen.queryByRole('button', { name: 'Choices' })).toBeNull();
+  });
+
   it('submits on Enter but not on Shift+Enter', () => {
     const onSubmit = vi.fn();
     render(<ChatInput value="hi" onChange={() => {}} onSubmit={onSubmit} isGenerating={false} />);

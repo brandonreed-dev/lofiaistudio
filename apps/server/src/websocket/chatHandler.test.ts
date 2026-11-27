@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleChatMessage } from './chatHandler.js';
-import { runAgentToolChat } from '../agentChatTools.js';
+import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
 
 const mocks = vi.hoisted(() => ({
   /** Agents the mocked store holds; empty means the message has no agent behind it. */
@@ -82,6 +82,9 @@ beforeEach(async () => {
   mocks.start.mockClear();
   mocks.finish.mockClear();
   mocks.progress.mockClear();
+  mockedRunAgentToolChat.mockClear();
+  vi.mocked(loadEnabledAgentSkills).mockReturnValue([]);
+  vi.mocked(loadEnabledAgentWorkflows).mockReturnValue([]);
   // Restore the agents-aware default: a test that overrode `getCollection` would
   // otherwise leak its implementation into every test after it.
   const { dbOperations } = await import('../db/index.js');
@@ -173,6 +176,37 @@ describe('handleChatMessage (tool-capable agents)', () => {
 
     const [, msgs] = adapter.chat.mock.calls[0] as [string, Array<{ role: string; content: string }>];
     expect(msgs[0]?.content).toContain('```choices');
+  });
+
+  it("names the agent's skills, workflows and permissions in the system message", async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+    mocks.agents = [
+      { id: 'agent-1', name: 'Scout', role: 'researcher', capabilities: { skillRead: true, projectRead: true } },
+    ];
+    vi.mocked(loadEnabledAgentSkills).mockReturnValue([
+      { id: 's1', name: 'Reddit top posts', description: 'Fetches the top posts of a subreddit', enabled: true },
+    ] as never);
+    vi.mocked(loadEnabledAgentWorkflows).mockReturnValue([
+      { id: 'w1', name: 'Daily Shorts Pipeline', description: 'Builds the daily shorts' },
+    ] as never);
+    const ollama = { isConnected: () => true };
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1', systemPrompt: 'Be brief.' },
+      adapter as never,
+      3001,
+      ollama as never,
+    );
+
+    expect(mockedRunAgentToolChat).toHaveBeenCalledTimes(1);
+    const options = mockedRunAgentToolChat.mock.calls[0]?.[0];
+    const system = options?.baseMessages?.[0]?.content as string;
+    expect(system).toContain('You are Scout (researcher)');
+    expect(system).toContain('Reddit top posts — Fetches the top posts of a subreddit');
+    expect(system).toContain('Daily Shorts Pipeline — Builds the daily shorts');
+    expect(system).toContain('Studio permissions: read skills, read project nodes.');
   });
 
   it('skips the tool loop in plan mode and asks the model for a plan', async () => {

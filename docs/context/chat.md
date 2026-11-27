@@ -157,9 +157,13 @@ answer, and a chat without a selection never loads the vector index.
 Local runtimes that reason (llama-cpp reasoning models) stream their chain of thought as a
 literal think block. `splitThinking` separates it from the visible answer while tokens are still
 arriving; `ThinkingBlock` renders a collapsed Thinking bar (Thinking… with a spinner while
-streaming) that the user opens to follow the reasoning. The full text is stored unchanged, so the
-parse is display-only and never touches the tool protocol. Copy, read-aloud, media and the choices
-card all operate on the answer half.
+streaming) that the user opens to follow the reasoning. The full text is stored unchanged — the
+llama-cpp adapter deliberately returns the `<think>` block plus the reply, so the collapsible
+reasoning stays available after streaming ends instead of vanishing with the last token. Agent
+turns run through the tool loop, which has no live token callback; `chatCompleteRound` captures the
+thought segments and returns them inside the reply the same way, so the dropdown works there too.
+The parse is display-only and never touches the tool protocol. Copy, read-aloud, media and the
+choices card all operate on the answer half.
 
 ## Subagents
 
@@ -178,6 +182,11 @@ that label as the next user turn through the same `useChatStream.submit` path. T
 only added when the web client sends `allowChoices`, so a plain API caller's system prompt is
 unchanged.
 
+The composer's **Choices** toggle owns that flag (`chatStore.allowChoices`, default off). It is
+opt-in because models over-obey: with the instruction permanently in the system prompt they append
+the block to *every* reply. Toggle it on for turns that actually ask the user to pick, and the
+block only appears when the model is answering that kind of question.
+
 ## Plan mode
 
 The composer's **Plan** toggle is server-enforced, not just a prompt hint. `chatStore.planMode`
@@ -185,6 +194,16 @@ travels as `planMode` on the stream request; `chatHandler` adds `PLAN_MODE_PROMP
 message **and skips the tool branch**, so a plan turn cannot run a skill, workflow or Craft app
 even when an agent is mentioned. The model is asked for a numbered plan, the decisions it needs
 and what it would verify, then for approval to execute. Toggle it off to run the plan normally.
+
+## Agent capability awareness
+
+An agent's system message names everything it can do, not just its persona. `chatHandler` builds
+`agentCapabilitiesContext` for agent turns and appends it after the agent's own prompt: its skills
+(name + description), workflows, Craft apps and their tools, MCP servers and their tools, the
+subagents it can delegate to, and its Studio permissions (skill/project read-write flags). The tool
+definitions themselves still reach the model through the tool loop — this section is what lets it
+answer "what do you have access to?" and pick the right tool on the first round instead of
+guessing.
 
 ## Where the pieces live
 

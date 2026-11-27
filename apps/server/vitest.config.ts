@@ -8,6 +8,9 @@ export default defineConfig({
     // would make every edit pay for a full boot.
     exclude: ['**/node_modules/**', '**/dist/**', 'src/e2e/**'],
     environment: 'node',
+    // Runs before each test module is imported, so a suite's static imports cannot open the real
+    // store before its own `LOFIAISTUDIO_CONFIG_DIR` assignment takes effect.
+    setupFiles: ['./src/test-utils/isolateStore.ts'],
     // Every suite that touches the store opens its own SQLite database (an isolated
     // `LOFIAISTUDIO_CONFIG_DIR` per file), and the biggest module graphs — `inbox.test.ts`
     // pulls in the whole email tree — need longer than the 10 s default to import and open

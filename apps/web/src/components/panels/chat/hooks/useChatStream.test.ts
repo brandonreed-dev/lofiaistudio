@@ -69,6 +69,8 @@ describe('useChatStream submit flow', () => {
       streamingContent: '',
       parameters: { ...DEFAULT_TEXT_PARAMS },
       memory: { ...DEFAULT_MEMORY_CONFIG, enabled: false, mode: 'window', windowSize: 50 },
+      planMode: false,
+      allowChoices: false,
     });
   });
 
@@ -114,6 +116,18 @@ describe('useChatStream submit flow', () => {
     act(() => result.current.submit());
 
     expect(streamCall().request.planMode).toBe(true);
+  });
+
+  it('sends choices mode only while the composer toggle is on', () => {
+    const { result } = setup();
+
+    useChatStore.setState({ input: 'Pick one' });
+    act(() => result.current.submit());
+    expect(streamCall().request.allowChoices).toBeUndefined();
+
+    useChatStore.setState({ input: 'Pick one', allowChoices: true, isGenerating: false });
+    act(() => result.current.submit());
+    expect(streamCall(1).request.allowChoices).toBe(true);
   });
 
   it('streams a reply end-to-end and persists user + finished assistant messages', async () => {

@@ -48,6 +48,8 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const removeImageAttachment = useChatStore((s) => s.removeImageAttachment);
   const planMode = useChatStore((s) => s.planMode);
   const setPlanMode = useChatStore((s) => s.setPlanMode);
+  const allowChoices = useChatStore((s) => s.allowChoices);
+  const setAllowChoices = useChatStore((s) => s.setAllowChoices);
   const ragCollectionIds = useChatStore((s) => s.ragCollectionIds);
   const toggleRagCollection = useChatStore((s) => s.toggleRagCollection);
   const streamingContent = useChatStore((s) => s.streamingContent);
@@ -329,6 +331,8 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
           onReferenceFiles={() => setShowReferencePicker(true)}
           planMode={planMode}
           onTogglePlanMode={() => setPlanMode(!planMode)}
+          allowChoices={allowChoices}
+          onToggleChoices={() => setAllowChoices(!allowChoices)}
           ragCount={ragCollectionIds.length}
           onOpenRag={() => setShowRagPicker(true)}
           sttModelId={sttModel}

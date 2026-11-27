@@ -289,7 +289,9 @@ describe('LlamaCppAdapter — loading, chatting, unloading', () => {
       tokens.push(t),
     );
 
-    expect(reply).toBe('Hello there');
+    // The reply now carries the reasoning block too: the client collapses it into the Thinking
+    // dropdown, so it must survive in the stored content after streaming ends.
+    expect(reply).toBe('<think>\nThinking Process: hmm…\n</think>\nHello there');
     // The reasoning is relayed (wrapped in the models' own `<think>` markers)
     // rather than swallowed, so the panel streams during the thinking phase too.
     expect(tokens.join('')).toBe('<think>\nThinking Process: hmm…\n</think>Hello there');

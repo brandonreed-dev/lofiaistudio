@@ -13,7 +13,7 @@ import {
   JAYNE_AGENT_NAME,
   JAYNE_AGENT_PROMPT,
 } from '@lofiaistudio/shared';
-import { dbPath, ensureDir, legacyStorePath, outputsDir } from '../services/paths.js';
+import { dbPath, ensureDir, isLocationOverridden, legacyStorePath, outputsDir } from '../services/paths.js';
 import { migrateLegacyStore } from '../services/storeMigration.js';
 import { collections, runtimeConnections, settings } from './schema.js';
 import { applyMigrations } from './migrations.js';
@@ -36,6 +36,26 @@ const log = createLogger('db');
  * changed: it hands back whole collections and callers filter in memory (see
  * `db/schema.ts` for why rows are JSON blobs).
  */
+
+/**
+ * Never let the test runner open the real store.
+ *
+ * Vitest's setup file (`src/test-utils/isolateStore.ts`) pins a temp directory before a test module
+ * is imported, which is the normal path. This guard is the backstop: if a future config drops the
+ * setup file, or a suite clears the variables, the store fails loudly instead of recording fixture
+ * agent runs, activity and usage in the developer's real data.
+ */
+function isTestRun(): boolean {
+  return process.env['VITEST'] === 'true' || process.env['NODE_ENV'] === 'test';
+}
+
+if (isTestRun() && !isLocationOverridden()) {
+  throw new Error(
+    'Refusing to open the default Studio store under the test runner. Set LOFIAISTUDIO_CONFIG_DIR ' +
+      '(or LOFIAISTUDIO_DB_DIR) to a temporary directory before importing the store — see ' +
+      'src/test-utils/isolateStore.ts.',
+  );
+}
 
 // The store lives in the per-platform env-paths data dir by default (outside
 // `~/.lofiaistudio`); see `services/paths.ts`. The one-time relocation must run

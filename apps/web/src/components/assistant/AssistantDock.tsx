@@ -66,6 +66,8 @@ export function AssistantDock({ view }: { view: View | null }) {
 
   const selectedModel = useModelStore((s) => s.selectedModel.text);
   const sttModel = useChatStore((s) => s.sttModel);
+  const allowChoices = useChatStore((s) => s.allowChoices);
+  const setAllowChoices = useChatStore((s) => s.setAllowChoices);
   const streamingContent = useChatStore((s) => s.streamingContent);
   const pushToast = useOrchestrationStore((s) => s.pushToast);
   const sessionMeta = useChatStore((s) => (sessionId ? s.sessionMeta[sessionId] : undefined));
@@ -287,6 +289,8 @@ export function AssistantDock({ view }: { view: View | null }) {
               agents={agents}
               onAgentMention={(agent) => setAgentId(agent.id)}
               sttModelId={sttModel}
+              allowChoices={allowChoices}
+              onToggleChoices={() => setAllowChoices(!allowChoices)}
             />
             <p className="mt-1.5 text-center text-[11px] text-[var(--text-3)]">
               Enter to send · Shift+Enter for a newline · Ctrl+J to close

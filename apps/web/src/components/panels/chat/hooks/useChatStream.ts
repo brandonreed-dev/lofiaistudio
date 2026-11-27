@@ -177,7 +177,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
           ...defined('systemPrompt', (systemPrompt ?? store.systemPrompt) || undefined),
           ...defined('references', references.length > 0 ? references : undefined),
           ...defined('planMode', store.planMode || undefined),
-          allowChoices: true,
+          ...defined('allowChoices', store.allowChoices || undefined),
           ...defined('ragCollectionIds', store.ragCollectionIds.length > 0 ? store.ragCollectionIds : undefined),
           ...defined('images', images.length > 0 ? images : undefined),
           requestId: assistantMessage.id,

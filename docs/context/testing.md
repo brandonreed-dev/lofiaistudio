@@ -27,6 +27,21 @@ test:coverage`). The thresholds in the three configs are **floors at the measure
 baseline**, not aspirations: a regression below one fails the run. Raise a floor in
 the same change that earns it.
 
+## Store isolation
+
+`apps/server/vitest.config.ts` loads `src/test-utils/isolateStore.ts` as a **setup file**. It creates a
+fresh temp directory and sets `LOFIAISTUDIO_CONFIG_DIR` before the test module is imported.
+
+That ordering is the whole point. A suite that assigns the variable in its own body is already too
+late for a **static** import: ES module imports evaluate first, so the repositories, the agent-run
+recorder or the WebSocket router open the default store while the assignment waits its turn. Test
+agent runs, activity rows and stuck `running` rows then appear in the real Studio store. The setup
+file closes the hole for every suite at once. A suite that needs a specific directory still overrides
+the variable, preferably before a dynamic import.
+
+`db/index.ts` is the backstop: under Vitest it throws if no explicit store location is configured, so
+a missing setup file fails loudly instead of writing to the real database.
+
 ## Picking a style
 
 | The thing under test | Style | Example |

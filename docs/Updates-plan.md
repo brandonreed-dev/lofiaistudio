@@ -144,8 +144,27 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   message). Vision-capable adapters (OpenAI-compatible `llama.cpp --server --mmproj`, OpenAI,
   Anthropic) receive them as `image_url` / `image` blocks; a runtime without vision is told the
   images were attached but cannot see them.
+- **Test store isolation**: `apps/server/src/test-utils/isolateStore.ts` now runs as a Vitest setup
+  file and pins a per-file `LOFIAISTUDIO_CONFIG_DIR` **before** static imports. Suites that assigned
+  it in the test body had been opening the real store and recording fixture agent runs, activity and
+  usage there. Existing fixture rows were removed after a database backup, and a full server run now
+  leaves the real counts unchanged.
+- **Chat follow-up fixes**:
+  - llama-cpp tool rounds release the chat session's context sequence before opening the tool
+    session and rebuild the chat session afterwards — the context has exactly one sequence, so
+    keeping it held made every agent tool round fail with "No sequences left".
+  - The composer's **Choices** toggle now owns the structured-choices instruction
+    (`chatStore.allowChoices`, default off). It was hard-coded on, so models appended the
+    "Choose one" block to every reply; it now only appears when the toggle is on.
+  - llama-cpp reasoning is returned as part of the stored reply (`<think>` block + answer), so the
+    collapsible Thinking dropdown stays available after streaming ends instead of vanishing.
+  - Agent tool rounds (`chatCompleteRound`) capture the thought segments the same way, since the
+    tool loop has no live token callback.
+  - Agent system messages now carry an **`agentCapabilitiesContext`** section: the agent's skills,
+    workflows, Craft apps, MCP tools, subagents and Studio permissions, so it can answer "what do
+    you have access to?" and pick the right tool on the first round.
 - **Phase 8 final pass**: context docs audited against the shipped code; full workspace gate run.
-  Web **285 files / 3,184 tests**, server **244 files (243 passed, 1 skipped) / 3,730 tests**,
+  Web **285 files / 3,187 tests**, server **245 files (244 passed, 1 skipped) / 3,736 tests**,
   shared **420 tests**, all typechecks, and lint with `--max-warnings 0`.
 
 ## Remaining
@@ -153,6 +172,9 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 1. **Socials** — account-level testing with real connected accounts, and the visual regression.
 2. **Phase 7** — GGUF audio (the engine exposes no audio APIs). The MCP host and mmproj image
    payloads landed above; an MCP management UI can follow the agent-editor read-only list.
+3. **Coverage floors** — `test:coverage` still reports pre-existing branch gaps in
+   `adapters/base.ts`, `cloud/anthropic.ts` and `openaiCompatible.ts` after the Phase 7 tool/vision
+   work. The tests pass; those per-file floors need cases before the CI coverage gate is green.
 
 ## Assumptions made while implementing
 

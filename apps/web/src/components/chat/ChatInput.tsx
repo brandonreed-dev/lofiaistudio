@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { AtSign, BookOpen, FileText, FolderOpen, ListChecks, Send, Square, Upload } from 'lucide-react';
+import { AtSign, BookOpen, FileText, FolderOpen, List, ListChecks, Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
@@ -27,6 +27,9 @@ interface ChatInputProps {
   /** Plan mode: answer with a plan, never run a tool. */
   planMode?: boolean;
   onTogglePlanMode?: () => void;
+  /** Choices mode: the model may end its reply with a structured `choices` block. */
+  allowChoices?: boolean;
+  onToggleChoices?: () => void;
   /** How many indexed collections the next turn retrieves from. */
   ragCount?: number;
   onOpenRag?: () => void;
@@ -61,6 +64,8 @@ export function ChatInput({
   onReferenceFiles,
   planMode,
   onTogglePlanMode,
+  allowChoices,
+  onToggleChoices,
   ragCount = 0,
   onOpenRag,
   onSummarize,
@@ -410,6 +415,22 @@ export function ChatInput({
             >
               <ListChecks size={12} />
               Plan
+            </button>
+          )}
+          {onToggleChoices && (
+            <button
+              className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold transition-colors ${
+                allowChoices
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]'
+                  : 'border-transparent bg-transparent text-[var(--text-0)] hover:bg-[var(--bg-3)]'
+              }`}
+              onClick={onToggleChoices}
+              disabled={disabled}
+              aria-pressed={allowChoices}
+              title="Choices mode: let the reply end with a choose-one list rendered as buttons"
+            >
+              <List size={12} />
+              Choices
             </button>
           )}
           {agents.length > 0 && <span className="text-[11px] text-[var(--text-3)]">@mention an agent to invoke</span>}

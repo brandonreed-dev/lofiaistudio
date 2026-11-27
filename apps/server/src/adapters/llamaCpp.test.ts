@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -251,6 +251,148 @@ describe('LlamaCppAdapter', () => {
       // …and the one listed is the primary copy, which is the larger of the two headers.
       const match = models.find((model) => model.id === 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf');
       expect(match?.metadata?.fileSize).toBe(chatHeader().length);
+    });
+  });
+
+  describe('session sequencing and reasoning retention', () => {
+    /** Private fields the adapter owns; the native engine is mocked out below. */
+    interface LlamaCppInternals {
+      _module: { LlamaChatSession: new (options: Record<string, unknown>) => Record<string, unknown> } | null;
+      _activeModelId: string | null;
+      _session: {
+        dispose: ReturnType<typeof vi.fn>;
+        prompt: ReturnType<typeof vi.fn>;
+        setChatHistory: ReturnType<typeof vi.fn>;
+        resetChatHistory: ReturnType<typeof vi.fn>;
+      } | null;
+      _context: { getSequence: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> } | null;
+    }
+
+    const peek = (adapter: LlamaCppAdapter) => adapter as unknown as LlamaCppInternals;
+
+    it('frees the chat session sequence for a tool round and rebuilds the session after', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+      const sequence = { seq: 1 };
+      const context = { getSequence: vi.fn(() => sequence), dispose: vi.fn(async () => {}) };
+      const baseSession = { dispose: vi.fn(), prompt: vi.fn(), setChatHistory: vi.fn(), resetChatHistory: vi.fn() };
+      const toolSession = {
+        dispose: vi.fn(),
+        prompt: vi.fn(async () => 'plain answer'),
+        setChatHistory: vi.fn(),
+        resetChatHistory: vi.fn(),
+      };
+      // The adapter news the session twice: the tool session, then the rebuilt plain-chat session.
+      const created: Array<{ options: Record<string, unknown> }> = [];
+      class FakeLlamaChatSession {
+        constructor(options: Record<string, unknown>) {
+          created.push({ options });
+          return created.length === 1 ? toolSession : baseSession;
+        }
+      }
+      const adapterState = peek(adapter);
+      adapterState._module = { LlamaChatSession: FakeLlamaChatSession };
+      adapterState._activeModelId = 'model.gguf';
+      adapterState._context = context;
+      adapterState._session = baseSession;
+
+      const result = await adapter.chatCompleteRound('model.gguf', [{ role: 'user', content: 'Find the notes.' }], {}, [
+        { type: 'function', function: { name: 'search', description: 'Search', parameters: { type: 'object' } } },
+      ]);
+
+      expect(result).toEqual({ message: { role: 'assistant', content: 'plain answer' } });
+      // The base session released its sequence before the tool session could take one — without
+      // this the context has no sequence left and the round dies with "No sequences left".
+      expect(baseSession.dispose).toHaveBeenCalledWith({ disposeSequence: true });
+      expect(context.getSequence).toHaveBeenCalledTimes(2); // the tool session, then the rebuild
+      expect(created).toHaveLength(2);
+      expect(created[1]?.options).toMatchObject({ contextSequence: sequence });
+      expect(toolSession.prompt).toHaveBeenCalledWith('Find the notes.', expect.any(Object));
+      expect(toolSession.dispose).toHaveBeenCalledWith({ disposeSequence: true });
+      // The plain-chat session is back in place for the next request.
+      expect(peek(adapter)._session).toBe(baseSession);
+    });
+
+    it('carries the tool round reasoning into the reply as a think block', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+      const sequence = { seq: 1 };
+      const context = { getSequence: vi.fn(() => sequence), dispose: vi.fn(async () => {}) };
+      const baseSession = { dispose: vi.fn(), prompt: vi.fn(), setChatHistory: vi.fn(), resetChatHistory: vi.fn() };
+      const toolSession = {
+        dispose: vi.fn(),
+        prompt: vi.fn(async (_prompt: string, options?: Record<string, unknown>) => {
+          const onChunk = options?.['onResponseChunk'] as ((chunk: Record<string, unknown>) => void) | undefined;
+          onChunk?.({ type: 'segment', segmentType: 'thought', text: 'weigh the options' });
+          onChunk?.({ text: 'Go with A.' });
+          return 'Go with A.';
+        }),
+        setChatHistory: vi.fn(),
+        resetChatHistory: vi.fn(),
+      };
+      class FakeLlamaChatSession {
+        constructor(_options: Record<string, unknown>) {
+          return toolSession;
+        }
+      }
+      const adapterState = peek(adapter);
+      adapterState._module = { LlamaChatSession: FakeLlamaChatSession };
+      adapterState._activeModelId = 'model.gguf';
+      adapterState._context = context;
+      adapterState._session = baseSession;
+
+      const result = await adapter.chatCompleteRound('model.gguf', [{ role: 'user', content: 'Pick one' }], {}, [
+        { type: 'function', function: { name: 'search', description: 'Search' } },
+      ]);
+
+      // Agent replies go through the tool loop, which has no live token callback — so the reasoning
+      // must ride inside the returned content for the client's Thinking dropdown to find it.
+      expect(result.message.content).toBe('<think>\nweigh the options\n</think>\nGo with A.');
+    });
+
+    it('keeps the streamed chain of thought in the stored reply', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+      const session = {
+        prompt: vi.fn(async (_prompt: string, options?: Record<string, unknown>) => {
+          const onChunk = options?.['onResponseChunk'] as ((chunk: Record<string, unknown>) => void) | undefined;
+          onChunk?.({ type: 'segment', segmentType: 'thought', text: 'hmm', segmentStartTime: 1 });
+          onChunk?.({ type: 'segment', segmentType: 'thought', text: '', segmentEndTime: 1 });
+          onChunk?.({ text: 'reply text' });
+          return '';
+        }),
+        setChatHistory: vi.fn(),
+        resetChatHistory: vi.fn(),
+      };
+      const adapterState = peek(adapter);
+      adapterState._activeModelId = 'model.gguf';
+      adapterState._session = session;
+
+      const tokens: string[] = [];
+      const reply = await adapter.chat(
+        'model.gguf',
+        [{ id: 'u', role: 'user', content: 'hi', timestamp: new Date() }],
+        {},
+        (token) => tokens.push(token),
+      );
+
+      // The reasoning is part of the stored content, so the Thinking block stays available after
+      // streaming ends instead of disappearing with the last token.
+      expect(reply).toBe('<think>\nhmm\n</think>\nreply text');
+      expect(tokens.join('')).toContain('<think>');
+    });
+
+    it('returns the plain reply when the model did not reason', async () => {
+      const adapter = new LlamaCppAdapter(dir);
+      const session = {
+        prompt: vi.fn(async () => 'plain reply'),
+        setChatHistory: vi.fn(),
+        resetChatHistory: vi.fn(),
+      };
+      const adapterState = peek(adapter);
+      adapterState._activeModelId = 'model.gguf';
+      adapterState._session = session;
+
+      await expect(
+        adapter.chat('model.gguf', [{ id: 'u', role: 'user', content: 'hi', timestamp: new Date() }], {}),
+      ).resolves.toBe('plain reply');
     });
   });
 });

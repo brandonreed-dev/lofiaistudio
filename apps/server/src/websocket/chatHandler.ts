@@ -10,11 +10,14 @@ import type {
   GenerationTokenUsage,
   McpToolInfo,
   McpToolResult,
+  Skill,
   TextGenerationParams,
+  Workflow,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { craftRegistry } from '../services/craft/index.js';
+import type { CraftAgentApp } from '../services/craft/craftRegistry.js';
 import { craftAppsForAgent } from '../services/craft/agentCraftAccess.js';
 import { agentRepository, mcpServerRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
@@ -84,6 +87,66 @@ function runLabel(messages: ChatMessage[]): string {
   const last = [...messages].reverse().find((message) => message.role === 'user');
   const text = String(last?.content ?? '').trim();
   return text ? text.slice(0, 200) : 'Chat message';
+}
+
+/**
+ * The capabilities section of an agent's system message.
+ *
+ * The tool definitions themselves reach the model through the tool loop, but a model asked "what
+ * can you do?" has no way to read them back — and without this section it cannot even see the
+ * distinction between a skill and a workflow. Listing names and descriptions here is what makes
+ * the agent able to answer the question and to pick the right tool on the first round.
+ */
+function agentCapabilitiesContext(
+  agent: Agent,
+  skills: Skill[],
+  workflows: Workflow[],
+  craftApps: CraftAgentApp[],
+  mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }>,
+  subagents: Agent[],
+): string {
+  const lines = [
+    `You are ${agent.name} (${agent.role}). You have access to the capabilities below; call the matching tool with concrete arguments when a request needs one.`,
+  ];
+  if (skills.length > 0) {
+    lines.push(
+      'Skills:',
+      ...skills.map((skill) => `- ${skill.name} — ${skill.description || 'No description provided.'}`),
+    );
+  }
+  if (workflows.length > 0) {
+    lines.push(
+      'Workflows:',
+      ...workflows.map((workflow) => `- ${workflow.name} — ${workflow.description || 'No description provided.'}`),
+    );
+  }
+  if (craftApps.length > 0) {
+    lines.push(
+      'Craft apps:',
+      ...craftApps.map((app) => `- ${app.name}: ${app.tools.map((tool) => tool.title ?? tool.name).join(', ')}`),
+    );
+  }
+  if (mcpServers.length > 0) {
+    lines.push(
+      'MCP servers:',
+      ...mcpServers.map(
+        (server) => `- ${server.name}: ${server.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
+      ),
+    );
+  }
+  if (subagents.length > 0) {
+    lines.push('Other agents you can delegate work to:', ...subagents.map((sub) => `- ${sub.name} (${sub.role})`));
+  }
+  const capabilities = agent.capabilities;
+  const permissions: string[] = [];
+  if (capabilities.skillRead) permissions.push('read skills');
+  if (capabilities.skillCreate) permissions.push('create skills');
+  if (capabilities.skillUpdate) permissions.push('edit skills');
+  if (capabilities.skillDelete) permissions.push('delete skills');
+  if (capabilities.projectRead) permissions.push('read project nodes');
+  if (capabilities.projectWrite) permissions.push('edit project nodes');
+  if (permissions.length > 0) lines.push(`Studio permissions: ${permissions.join(', ')}.`);
+  return lines.join('\n');
 }
 
 export async function handleChatMessage(
@@ -174,6 +237,29 @@ export async function handleChatMessage(
     reported = usage;
   };
 
+  /**
+   * The Craft apps this turn may call.
+   *
+   * `agentApps()` only names apps that are **enabled and already hold a session** — the Studio does
+   * not spawn an engine because a model might want one — so an empty list is the normal state until
+   * someone presses Connect in the Integrations panel.
+   */
+  const craftApps = craftAppsForAgent(craftRegistry.agentApps(), agent?.craftAppIds);
+
+  // MCP servers are loaded lazily for the same reason RAG is: a plain chat must not pull the host
+  // (and its database handle) into every request, and the unit tests keep their small db mock.
+  let mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }> = [];
+  let mcpCall: ((serverId: string, tool: string, args: Record<string, unknown>) => Promise<McpToolResult>) | undefined;
+  if (!payload.planMode && toolAdapter && agent && mcpServerRepository.list().some((entry) => entry.enabled)) {
+    try {
+      const host = await import('../services/mcp/mcpHost.js');
+      mcpServers = await host.agentServers();
+      mcpCall = host.callTool;
+    } catch (error) {
+      log.warn(`MCP servers unavailable for this turn: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   // Referenced files are read for this turn only and folded into the system message, so the
   // transcript keeps the path (on the user message) rather than a second copy of the contents.
   const referenceContext = buildFileReferenceContext(payload.references ?? []);
@@ -197,6 +283,7 @@ export async function handleChatMessage(
       : '';
   const systemContent = [
     systemPrompt,
+    agent ? agentCapabilitiesContext(agent, skills, workflows, craftApps, mcpServers, subagents) : '',
     payload.planMode ? PLAN_MODE_PROMPT : '',
     payload.allowChoices ? CHOICES_PROMPT : '',
     imageNote,
@@ -274,29 +361,6 @@ export async function handleChatMessage(
           return approvals.approve(request);
         }
       : undefined;
-
-  /**
-   * The Craft apps this turn may call.
-   *
-   * `agentApps()` only names apps that are **enabled and already hold a session** — the Studio does
-   * not spawn an engine because a model might want one — so an empty list is the normal state until
-   * someone presses Connect in the Integrations panel.
-   */
-  const craftApps = craftAppsForAgent(craftRegistry.agentApps(), agent?.craftAppIds);
-
-  // MCP servers are loaded lazily for the same reason RAG is: a plain chat must not pull the host
-  // (and its database handle) into every request, and the unit tests keep their small db mock.
-  let mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }> = [];
-  let mcpCall: ((serverId: string, tool: string, args: Record<string, unknown>) => Promise<McpToolResult>) | undefined;
-  if (!payload.planMode && toolAdapter && agent && mcpServerRepository.list().some((entry) => entry.enabled)) {
-    try {
-      const host = await import('../services/mcp/mcpHost.js');
-      mcpServers = await host.agentServers();
-      mcpCall = host.callTool;
-    } catch (error) {
-      log.warn(`MCP servers unavailable for this turn: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
 
   if (
     !payload.planMode &&

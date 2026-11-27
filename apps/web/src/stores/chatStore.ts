@@ -148,6 +148,14 @@ interface ChatState extends StreamingSlice {
   planMode: boolean;
   setPlanMode: (enabled: boolean) => void;
 
+  /**
+   * Choices mode: the server may end the reply with the structured `choices` block the client
+   * renders as buttons. Opt-in because models tend to append the block to *every* reply once the
+   * instruction is in the system prompt.
+   */
+  allowChoices: boolean;
+  setAllowChoices: (enabled: boolean) => void;
+
   /** Indexed vector collections the next turn retrieves from. */
   ragCollectionIds: string[];
   toggleRagCollection: (id: string) => void;
@@ -609,6 +617,8 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
   contextDocs: [],
   planMode: false,
   setPlanMode: (enabled) => set({ planMode: enabled }),
+  allowChoices: false,
+  setAllowChoices: (enabled) => set({ allowChoices: enabled }),
   ragCollectionIds: [],
   toggleRagCollection: (id) =>
     set((state) => ({

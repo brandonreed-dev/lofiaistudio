@@ -1275,15 +1275,33 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
         throw new Error('No tools were provided for this llama.cpp tool round.');
       }
 
+      // The context holds exactly one sequence, and the plain-chat session owns it. Release the
+      // base session first — nothing of it survives a round anyway (`generate` rewrites the chat
+      // history on every call) — so the tool session can take the sequence. Without this,
+      // `context.getSequence()` fails with "No sequences left".
+      const context = this._context;
+      const baseSession = this._session;
+      if (!baseSession) {
+        throw new Error('llama.cpp session not available — the model may have failed to load');
+      }
+      try {
+        baseSession.dispose({ disposeSequence: true });
+      } catch {
+        // Session may already be disposed.
+      }
+      this._session = null;
+
       const { history, prompt } = toolRoundHistory(messages);
-      const toolSession = new llamaCpp.LlamaChatSession({
-        contextSequence: this._context.getSequence(),
-        functions,
-        documentFunctionParams: true,
-        maxParallelFunctionCalls: 1,
-      });
+      let toolSession: LlamaSession | null = null;
 
       try {
+        toolSession = new llamaCpp.LlamaChatSession({
+          contextSequence: context.getSequence(),
+          functions,
+          documentFunctionParams: true,
+          maxParallelFunctionCalls: 1,
+        });
+
         if (history.length > 0) toolSession.setChatHistory(history);
         else toolSession.resetChatHistory();
 
@@ -1298,9 +1316,20 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
           generationOptions.signal = signal;
           generationOptions.stopOnAbortSignal = true;
         }
+        // Tool rounds have no token callback, so the chain of thought cannot be relayed live — it is
+        // captured here and returned inside the reply, exactly like `generate` does for plain chat.
+        let reasoning = '';
+        generationOptions.onResponseChunk = (chunk: LlamaChatResponseChunk) => {
+          if (chunk.type === 'segment' && chunk.segmentType === 'thought' && chunk.text) {
+            reasoning += chunk.text;
+          }
+        };
 
         const content = await toolSession.prompt(prompt, generationOptions);
-        return { message: { role: 'assistant', content } };
+        const reply = reasoning.trim()
+          ? `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}\n${content}`
+          : content;
+        return { message: { role: 'assistant', content: reply } };
       } catch (error) {
         if (error instanceof LlamaToolCallSignal) {
           return {
@@ -1320,9 +1349,19 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
         throw error;
       } finally {
         try {
-          toolSession.dispose({ disposeSequence: false });
+          toolSession?.dispose({ disposeSequence: true });
         } catch {
           // The session may already be disposed by an abort.
+        }
+        // Rebuild the plain-chat session on a fresh sequence so the next chat or tool round starts
+        // clean. Left null on failure: the next call reloads the model.
+        if (this._context === context && this._activeModelId === modelId) {
+          try {
+            this._session = new llamaCpp.LlamaChatSession({ contextSequence: context.getSequence() });
+          } catch (error) {
+            log.warn(`Could not recreate the llama.cpp chat session after a tool round: ${errorMessage(error)}`);
+            this._session = null;
+          }
         }
       }
     });
@@ -1541,6 +1580,12 @@ export class LlamaCppAdapter extends BaseRuntimeAdapter implements TextAdapter, 
       // text we actually saw streaming before giving up.
       const reply = result.trim() ? result : mainText.trim() ? mainText : '';
       if (reply) {
+        // Keep the chain of thought in the stored reply: the client separates the `<think>` block
+        // out for display (`chatThinking.ts`) and keeps it collapsed for the user to open after the
+        // answer has arrived, instead of it vanishing when streaming ends.
+        if (reasoning.trim()) {
+          return `${REASONING_OPEN}${reasoning.trimEnd()}${REASONING_CLOSE}\n${reply}`;
+        }
         return reply;
       }
 
