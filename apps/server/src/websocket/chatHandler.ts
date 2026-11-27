@@ -7,13 +7,15 @@ import type {
   ChatMessage,
   CraftAppId,
   GenerationTokenUsage,
+  McpToolInfo,
+  McpToolResult,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { craftRegistry } from '../services/craft/index.js';
 import { craftAppsForAgent } from '../services/craft/agentCraftAccess.js';
-import { agentRepository } from '../services/repositories/index.js';
+import { agentRepository, mcpServerRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
 import { finishAgentRun, startAgentRun, updateAgentRunProgress } from '../services/agents/agentRunRecorder.js';
 import { recordToolApproval } from '../services/agents/toolApprovalRecorder.js';
@@ -272,10 +274,29 @@ export async function handleChatMessage(
    */
   const craftApps = craftAppsForAgent(craftRegistry.agentApps(), agent?.craftAppIds);
 
+  // MCP servers are loaded lazily for the same reason RAG is: a plain chat must not pull the host
+  // (and its database handle) into every request, and the unit tests keep their small db mock.
+  let mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }> = [];
+  let mcpCall: ((serverId: string, tool: string, args: Record<string, unknown>) => Promise<McpToolResult>) | undefined;
+  if (!payload.planMode && toolAdapter && agent && mcpServerRepository.list().some((entry) => entry.enabled)) {
+    try {
+      const host = await import('../services/mcp/mcpHost.js');
+      mcpServers = await host.agentServers();
+      mcpCall = host.callTool;
+    } catch (error) {
+      log.warn(`MCP servers unavailable for this turn: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   if (
     !payload.planMode &&
     toolAdapter &&
-    (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0 || subagents.length > 0)
+    (skills.length > 0 ||
+      workflows.length > 0 ||
+      hasAgentCapabilities ||
+      craftApps.length > 0 ||
+      subagents.length > 0 ||
+      mcpServers.length > 0)
   ) {
     try {
       const baseMessages = messagesWithSystem
@@ -299,6 +320,7 @@ export async function handleChatMessage(
               subagentRun: (target: Agent, task: string) => invokeSubagentForAgentChat(target, { task }, apiBaseUrl),
             }
           : {}),
+        ...(mcpCall ? { mcpServers, mcpCall } : {}),
         // The Craft tools an agent may call, and the one way they run. Both are injected so the loop
         // stays free of the registry; an empty list leaves the tool surface exactly as it was.
         ...(craftApps.length > 0

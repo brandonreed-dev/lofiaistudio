@@ -8,6 +8,25 @@ The eighth is the **Craft suite** — see `docs/context/artcraft.md` for the cli
 (the MCP host, the flag contract and the approval rules). This file covers how the row
 behaves in the directory.
 
+## MCP host (generic stdio servers)
+
+Beyond the Craft suite, the Studio can spawn **any** stdio MCP server:
+
+- `mcpServers` is a new collection; `POST /api/mcp/servers` stores
+  `{ name, command, args, cwd?, enabled }`.
+- `POST /api/mcp/servers/:id/connect` spawns the process and reads `tools/list` through the same
+  JSON-RPC client and line transport the Craft suite uses. `GET /api/mcp/servers/:id/tools` and
+  `POST /api/mcp/servers/:id/tools/:tool` drive it.
+- Enabled servers are offered to the agent tool loop as `mcp_<server>_<tool>`; a call follows the
+  Craft annotation rules for approval (an unannotated tool is treated as a write).
+- The agent editor's Integrations section lists the configured servers; management UI can build on
+  the same routes later.
+
+Example for unityMCP:
+
+POST /api/mcp/servers  { name: "Unity MCP", command: "unity-mcp", args: [], enabled: true }
+POST /api/mcp/servers/:id/connect
+
 ## Where it lives
 
 | Concern | File |

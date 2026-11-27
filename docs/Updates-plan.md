@@ -136,15 +136,19 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Chat thinking dropdown**: `splitThinking` + `ThinkingBlock` render the streamed chain of
   thought as a collapsed, expandable panel; the visible answer, copy, read-aloud, media and the
   choices card all use the answer half. No protocol change was needed.
+- **Phase 7 / MCP host**: a new `mcpServers` collection plus `/api/mcp/servers` CRUD, connect /
+  disconnect, tools and call routes. `services/mcp/mcpHost.ts` spawns stdio servers over the Craft
+  JSON-RPC client/transport. Enabled servers expose their tools to the agent tool loop
+  (`mcp_<server>_<tool>`, approval via the Craft annotation rules), and the agent editor lists them.
 
 ## Remaining
 
 1. **Socials** — account-level testing with real connected accounts, and the visual regression.
 2. **Socials QA** and the full visual regression pass.
 3. **Phase 7** — image payloads for mmproj vision (the in-process engine has no projector
-   support; the external llama.cpp server path now has a launch hint), GGUF audio (the engine
-   exposes no audio APIs), and the MCP host (the Craft JSON-RPC client is reusable, the server
-   registry still needs building).
+   support; the external llama.cpp server path now has a launch hint) and GGUF audio (the engine
+   exposes no audio APIs). The MCP host landed above; a management UI for MCP servers can follow
+   the agent-editor read-only list.
 4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing

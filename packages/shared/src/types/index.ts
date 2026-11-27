@@ -28,6 +28,7 @@ export * from './auth.js';
 export * from './security.js';
 export * from './roles.js';
 export * from './webhooks.js';
+export * from './mcp.js';
 export * from './dashboard.js';
 export * from './usage.js';
 export * from './system.js';

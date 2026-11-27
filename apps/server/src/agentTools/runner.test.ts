@@ -119,6 +119,22 @@ beforeEach(() => {
 });
 
 describe('runAgentToolChat', () => {
+  it('dispatches an MCP tool call to the named server', async () => {
+    const mcpCall = vi.fn(async () => ({ text: 'found', isError: false, truncated: false }));
+    const { promise } = run({
+      adapter: adapterReturning(
+        { content: '', toolCalls: [toolCall('mcp_unity_search', { q: 'notes' })] },
+        { content: 'done' },
+      ),
+      mcpServers: [{ id: 'unity', name: 'Unity MCP', tools: [{ name: 'search', inputSchema: { type: 'object' } }] }],
+      mcpCall,
+      approve: async () => true,
+    });
+
+    await expect(promise).resolves.toBe('done');
+    expect(mcpCall).toHaveBeenCalledWith('unity', 'search', { q: 'notes' });
+  });
+
   it('delegates a scoped task to an allowed subagent after approval', async () => {
     const subagentRun = vi.fn(async () => 'Scout found the notes.');
     const { promise, onToken } = run({

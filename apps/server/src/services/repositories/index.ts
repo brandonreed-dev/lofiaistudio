@@ -13,6 +13,7 @@ import type {
   ChannelMessage,
   CloudProviderConfig,
   CraftAppConfig,
+  McpServerConfig,
   EmailAccountConfig,
   Integration,
   InboxMessage,
@@ -170,6 +171,7 @@ export const socialMetricsRepository = collectionRepository<SocialMetricsSnapsho
  * no `newId()` here: a second PhotoCraft row would be a second session for one app.
  */
 export const craftAppRepository = collectionRepository<CraftAppConfig>('craftApps');
+export const mcpServerRepository = collectionRepository<McpServerConfig>('mcpServers');
 
 // ── Accounts ──
 

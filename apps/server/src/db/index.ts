@@ -214,7 +214,9 @@ export type CollectionName =
    * collection is a new name in this union (the `apiTokens` reasoning), and these rows are as few
    * and as small as sessions.
    */
-  | 'craftApps';
+  | 'craftApps'
+  /** Configured stdio MCP servers (`McpServerConfig`) — the generic MCP host. */
+  | 'mcpServers';
 
 /** Insert or replace one entity row. */
 function upsertRow(name: StoreName, id: string, entity: unknown): void {

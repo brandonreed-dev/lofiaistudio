@@ -27,6 +27,7 @@ import { startSkillRunRetention } from './services/skills/skillRunRetention.js';
 import { startRuntimeEventRetention } from './services/runtimes/runtimeEventRetention.js';
 import { startSupervisedRuntimes, stopSupervisedRuntimes } from './services/runtimes/index.js';
 import { stopCraftSessions } from './services/craft/index.js';
+import { disposeAll as stopMcpServers } from './services/mcp/mcpHost.js';
 
 const log = createLogger('server');
 
@@ -138,6 +139,7 @@ function shutdown(signal: string) {
   // Kill anything the supervisor launched, *before* the HTTP server closes: a surviving
   // child keeps its port and the event loop, which is the same reason the sockets above
   // are torn down here. Bounded — each stop has a grace period and then a tree kill.
+  stopMcpServers();
   void stopCraftSessions().finally(() =>
     stopSupervisedRuntimes().finally(() => {
       server.close(() => {

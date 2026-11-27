@@ -32,7 +32,9 @@ export type CrudCollection =
   | 'integrations'
   | 'webhooks'
   | 'users'
-  | 'roles';
+  | 'roles'
+  /** Configured stdio MCP servers. */
+  | 'mcpServers';
 
 /** Collections whose create payload is known to carry a name. */
 const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
@@ -52,6 +54,8 @@ const NAMED_ON_CREATE: ReadonlySet<CrudCollection> = new Set<CrudCollection>([
   'users',
   // A role's `name` is the role union member (`owner`, `admin`, …) — always set.
   'roles',
+  // An MCP server's `name` is the label the panel lists it under.
+  'mcpServers',
 ]);
 
 /** Create body: `id` optional (the server generates one), `name` required where known. */

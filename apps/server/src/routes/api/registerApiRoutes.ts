@@ -30,6 +30,7 @@ import { createCraftRouter } from './craft.js';
 import { createWebhooksRouter } from './webhooks.js';
 import { createVectorsRouter } from './vectors.js';
 import { createSocialRouter } from './social.js';
+import { createMcpRouter } from './mcp.js';
 import { createLicenseRouter } from './license.js';
 import { createWorkflowsRouter, createWorkflowHistoryRouters } from './workflows.js';
 
@@ -96,6 +97,8 @@ export function registerApiRoutes(
   // The Craft suite: an MCP client host. Every route answers 503 while `LOFIAISTUDIO_CRAFT` is off,
   // except `GET /craft/apps`, which reports the flag in its body so the panel can say why.
   router.use('/craft', createCraftRouter());
+  // Generic stdio MCP servers: CRUD, connect/disconnect and tool listing/calling.
+  router.use('/mcp/servers', createMcpRouter());
   router.use('/webhooks', createWebhooksRouter({ runWorkflow, emit: emitJobEvent }));
 
   // ── Read-only / observability ────────────────────────────────────────

@@ -1,4 +1,13 @@
-import type { Agent, CraftAppId, CraftToolResult, Skill, Workflow, TextGenerationParams } from '@lofiaistudio/shared';
+import type {
+  Agent,
+  CraftAppId,
+  CraftToolResult,
+  McpToolInfo,
+  McpToolResult,
+  Skill,
+  Workflow,
+  TextGenerationParams,
+} from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { ToolCapableAdapter, ToolRoundMessage, UsageListener } from '../adapters/base.js';
 import type { CraftAgentApp } from '../services/craft/craftRegistry.js';
@@ -14,6 +23,35 @@ import { chunkTextForStream, extractQuotedName, findSkillByIdOrName } from './ut
 import { skillRepository } from '../services/repositories/index.js';
 import { createLogger } from '../services/logger.js';
 const log = createLogger('agent-tools');
+
+/** A stable tool name per (server, tool), so the transcript can say which server answered. */
+function mcpToolName(serverId: string, tool: string): string {
+  return `mcp_${serverId.replace(/[^a-zA-Z0-9]/g, '_')}_${tool.replace(/[^a-zA-Z0-9]/g, '_')}`;
+}
+
+/** The MCP tools an agent may call, one entry per tool with its server id. */
+function buildMcpTools(servers: Array<{ id: string; name: string; tools: McpToolInfo[] }>): {
+  tools: unknown[];
+  toolNameToEntry: Map<string, { serverId: string; tool: McpToolInfo }>;
+} {
+  const tools: unknown[] = [];
+  const toolNameToEntry = new Map<string, { serverId: string; tool: McpToolInfo }>();
+  for (const server of servers) {
+    for (const tool of server.tools) {
+      const name = mcpToolName(server.id, tool.name);
+      toolNameToEntry.set(name, { serverId: server.id, tool });
+      tools.push({
+        type: 'function',
+        function: {
+          name,
+          description: `${server.name} · ${tool.title ?? tool.name}. ${tool.description ?? ''}`.trim(),
+          parameters: tool.inputSchema ?? { type: 'object', properties: {} },
+        },
+      });
+    }
+  }
+  return { tools, toolNameToEntry };
+}
 
 export interface AgentToolChatOptions {
   /**
@@ -44,6 +82,10 @@ export interface AgentToolChatOptions {
   subagents?: Agent[];
   /** Runs one delegated task. Absent means the subagent tool is not offered. */
   subagentRun?: (agent: Agent, task: string) => Promise<unknown>;
+  /** Ready MCP servers with their tools, for the generic host. */
+  mcpServers?: Array<{ id: string; name: string; tools: McpToolInfo[] }>;
+  /** Runs one MCP tool call. Absent means no MCP tools are offered. */
+  mcpCall?: (serverId: string, tool: string, args: Record<string, unknown>) => Promise<McpToolResult>;
   /** Optional Agent record. If provided, management capabilities are injected as built-in tools. */
   agent?: Agent;
   /**
@@ -164,7 +206,14 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
   const { tools: craftTools, toolNameToCraft } = buildCraftTools(options.craftApps ?? []);
   const subagents = options.subagents ?? [];
   const subagentTool = options.subagentRun ? buildSubagentTool(subagents) : null;
-  const allTools = [...skillTools, ...workflowTools, ...craftTools, ...(subagentTool ? [subagentTool] : [])];
+  const mcp = options.mcpCall ? buildMcpTools(options.mcpServers ?? []) : { tools: [], toolNameToEntry: new Map() };
+  const allTools = [
+    ...skillTools,
+    ...workflowTools,
+    ...craftTools,
+    ...(subagentTool ? [subagentTool] : []),
+    ...mcp.tools,
+  ];
   // Build management tools from agent capabilities if available
   let mgmtHandlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
   if (options.agent) {
@@ -401,6 +450,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
       const workflowId = toolNameToWorkflowId.get(call.name);
       const workflow = workflowId ? allWorkflowsById.get(workflowId) : undefined;
       const craftEntry = toolNameToCraft.get(call.name);
+      const mcpEntry = mcp.toolNameToEntry.get(call.name);
       // What would change, before anything does. A read is not asked about; a write is not run until
       // the answer is yes.
       const decision = decideToolCall({
@@ -409,7 +459,7 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         isManagementTool: mgmtHandlers.has(call.name),
         isSubagentTool: call.name === SUBAGENT_RUN && Boolean(options.subagentRun),
         runsWorkflow: Boolean(workflow),
-        craftTool: craftEntry?.tool,
+        craftTool: craftEntry?.tool ?? mcpEntry?.tool,
       });
       if (decision.requiresApproval) {
         const gate = await askApproval({
@@ -477,6 +527,9 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
             const out = await options.subagentRun(target, String(args.task ?? ''));
             toolContent = typeof out === 'string' ? out : JSON.stringify(out);
           }
+        } else if (mcpEntry && options.mcpCall) {
+          const out = await options.mcpCall(mcpEntry.serverId, mcpEntry.tool.name, args);
+          toolContent = JSON.stringify(out);
         } else if (craftEntry && options.craftCall) {
           // 4. A Craft tool. The app, the tool and the arguments are all the app's own vocabulary;
           // this loop only carries them. A failure throws and the catch above turns it into the

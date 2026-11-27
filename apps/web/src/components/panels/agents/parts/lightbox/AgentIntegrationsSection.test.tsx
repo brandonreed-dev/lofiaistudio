@@ -12,11 +12,16 @@ const { craft, agents } = vi.hoisted(() => ({
   agents: [] as Array<{ id: string; name: string; role: string; status: string }>,
 }));
 
+const mcpServers = [] as Array<{ id: string; name: string; enabled: boolean }>;
+
 vi.mock('@/lib/queries/craft', () => ({
   useCraftApps: () => craft,
 }));
 vi.mock('@/lib/queries/collections', () => ({
   useCollection: () => ({ data: agents }),
+}));
+vi.mock('@/lib/queries/mcp', () => ({
+  useMcpServers: () => ({ data: mcpServers }),
 }));
 
 function app(overrides: Partial<CraftAppState> = {}): CraftAppState {
@@ -35,6 +40,7 @@ describe('IntegrationsSection', () => {
     craft.data = { enabled: true, apps: [] };
     craft.isLoading = false;
     agents.length = 0;
+    mcpServers.length = 0;
   });
 
   it('grants an enabled app and leaves a disabled one unavailable', () => {
@@ -59,6 +65,14 @@ describe('IntegrationsSection', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Allow Scout as a subagent' }));
 
     expect(patch).toHaveBeenCalledWith({ subagentIds: ['a2'] });
+  });
+
+  it('lists the configured MCP servers the agent may use', () => {
+    mcpServers.push({ id: 'unity', name: 'Unity MCP', enabled: true });
+    render(<IntegrationsSection draft={emptyAgentDraft()} patch={() => {}} agentId="a1" />);
+
+    expect(screen.getByText('Unity MCP')).toBeTruthy();
+    expect(screen.getByText('enabled')).toBeTruthy();
   });
 
   it('says when the ArtCraft integration is off', () => {

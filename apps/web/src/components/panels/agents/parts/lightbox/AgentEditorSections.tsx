@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Agent, Project, Skill, Workflow } from '@lofiaistudio/shared';
 import { INTERNAL_PROJECT_ID, craftAppDefinition, resolveProjectId } from '@lofiaistudio/shared';
-import { Bot, Plug, Sparkles } from 'lucide-react';
+import { Bot, Plug, Server, Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -15,6 +15,7 @@ import {
   type AgentEditorSectionId,
 } from '../../agentEditorHelpers';
 import { useCraftApps } from '@/lib/queries/craft';
+import { useMcpServers } from '@/lib/queries/mcp';
 import { useCollection } from '@/lib/queries/collections';
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
@@ -381,6 +382,7 @@ export function IntegrationsSection({
   const apps = data?.apps ?? [];
   const { data: agents = [] } = useCollection('agents');
   const subagents = agents.filter((agent: Agent) => agent.id !== agentId && agent.status !== 'disabled');
+  const { data: mcpServers = [] } = useMcpServers();
 
   return (
     <>
@@ -452,6 +454,30 @@ export function IntegrationsSection({
               <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{agent.name}</span>
               <span className="shrink-0 text-[11px] text-[var(--text-3)]">{agent.role || 'agent'}</span>
             </label>
+          ))
+        )}
+      </div>
+
+      <div className="mt-2 flex flex-col gap-1.5">
+        <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">MCP servers</span>
+        <p className="text-xs text-[var(--text-3)]">
+          Enabled stdio MCP servers expose their tools to this agent. Servers are configured through the MCP host (see
+          the docs for the unityMCP example).
+        </p>
+        {mcpServers.length === 0 ? (
+          <p className="text-xs text-[var(--text-3)]">No MCP servers configured.</p>
+        ) : (
+          mcpServers.map((server) => (
+            <div
+              key={server.id}
+              className="flex items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px]"
+            >
+              <Server size={13} className="shrink-0 text-[var(--text-3)]" />
+              <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{server.name}</span>
+              <span className="shrink-0 text-[11px] text-[var(--text-3)]">
+                {server.enabled ? 'enabled' : 'disabled'}
+              </span>
+            </div>
           ))
         )}
       </div>
