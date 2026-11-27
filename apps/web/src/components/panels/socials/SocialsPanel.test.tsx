@@ -543,6 +543,18 @@ describe('the feed tab', () => {
     });
   });
 
+  it('offers the post-specific AI Assistant options in the composer', () => {
+    renderPanel('/socials?tab=queue');
+
+    fireEvent.click(screen.getByRole('button', { name: /Write a post/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'AI Assist' }));
+
+    expect(screen.getByRole('dialog', { name: 'AI Assistant' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Improve the post' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add hashtags' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thread outline' })).toBeTruthy();
+  });
+
   it('starts a reply in the composer, addressed to the author, and says it is not threaded', async () => {
     renderPanel('/socials?tab=feed');
     await feedReady();

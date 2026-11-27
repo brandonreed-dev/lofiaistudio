@@ -128,6 +128,8 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   function grammar; its handler captures the call and aborts generation, so the Studio's approval
   gate still dispatches the tool. Each round gets a fresh session with the prior call/result as
   history.
+- **Socials QA**: the composer's post-specific AI Assistant options are now covered by
+  `SocialsPanel.test.tsx`; account-level testing still needs real connected accounts.
 
 ## Remaining
 

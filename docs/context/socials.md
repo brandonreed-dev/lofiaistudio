@@ -477,6 +477,14 @@ it did.
 - **Persisting the search or the tab.** The tab is URL state (`?tab=queue`, so `/posts` can deep-link
   into it) and a stale search that hides everything is a worse greeting than the full list.
 
+## Composer AI Assistant
+
+The body field carries the shared **AI Assist** with post-specific options: improve the post,
+shorten, add hashtags, conversational, stronger opening and thread outline. The model and sampling
+come from the same Chat → Parameters selection as every other AI Assist surface. The panel suite
+checks that those options appear in the composer; account-level publishing still needs real
+connected accounts to verify end to end.
+
 ## Tests
 
 | Area | File |
