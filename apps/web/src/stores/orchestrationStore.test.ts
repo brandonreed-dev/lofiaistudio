@@ -7,7 +7,13 @@ import { useOrchestrationStore } from './orchestrationStore';
  * directly rather than through a panel.
  */
 beforeEach(() => {
-  useOrchestrationStore.setState({ drawerKind: null, drawerEntityId: null, drawerTab: 'overview', toasts: [] });
+  useOrchestrationStore.setState({
+    drawerKind: null,
+    drawerEntityId: null,
+    drawerTab: 'overview',
+    toasts: [],
+    notifications: [],
+  });
 });
 
 describe('orchestration drawer state', () => {
@@ -44,5 +50,29 @@ describe('orchestration drawer state', () => {
     expect(state.drawerKind).toBeNull();
     expect(state.drawerEntityId).toBeNull();
     expect(state.drawerTab).toBe('overview');
+  });
+});
+
+describe('notifications', () => {
+  it('keeps a toast as an unread notification and marks it read on open', () => {
+    useOrchestrationStore.getState().pushToast('Saved');
+
+    const [notification] = useOrchestrationStore.getState().notifications;
+    expect(notification?.message).toBe('Saved');
+    expect(notification?.read).toBe(false);
+    expect(useOrchestrationStore.getState().toasts).toHaveLength(1);
+
+    useOrchestrationStore.getState().markNotificationsRead();
+    expect(useOrchestrationStore.getState().notifications.every((entry) => entry.read)).toBe(true);
+  });
+
+  it('caps the history and can clear it', () => {
+    for (let index = 0; index < 55; index += 1) {
+      useOrchestrationStore.getState().pushToast(`Message ${index}`);
+    }
+
+    expect(useOrchestrationStore.getState().notifications).toHaveLength(50);
+    useOrchestrationStore.getState().clearNotifications();
+    expect(useOrchestrationStore.getState().notifications).toEqual([]);
   });
 });

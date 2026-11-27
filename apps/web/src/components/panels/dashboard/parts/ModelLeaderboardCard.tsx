@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { ArrowUpDown, Trophy } from 'lucide-react';
 import type { DashboardMetrics, ModelUsageRow } from '@lofiaistudio/shared';
 import { RUNTIME_LABELS } from '@lofiaistudio/shared';
+import { Pagination, pageCountFor, pageSlice } from '@/components/ui/pagination';
 import { formatDuration } from '@/lib/format';
 import { useDashboardStore } from '@/stores/dashboardStore';
 import { modelErrorRate, modelKey, sortModelRows } from '../dashboardHelpers';
@@ -37,9 +39,16 @@ export function ModelLeaderboardCard({
   const sortDirection = useDashboardStore((state) => state.sortDirection);
   const setSort = useDashboardStore((state) => state.setSort);
   const selectModel = useDashboardStore((state) => state.selectModel);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   const rows = metrics ? sortModelRows(metrics.models, sortKey, sortDirection) : [];
   const totalRequests = rows.reduce((sum, row) => sum + row.requests, 0);
+  const { rows: pageRows, page: currentPage } = pageSlice(rows, page, PAGE_SIZE);
+  const pages = pageCountFor(rows.length, PAGE_SIZE);
+
+  // A new sort or period is a new list; starting on page 4 of it would be arbitrary.
+  useEffect(() => setPage(1), [sortKey, sortDirection, metrics?.window.from]);
   const order = (key: LeaderboardSortKey | null) =>
     key && sortKey === key ? (sortDirection === 1 ? 'ascending' : 'descending') : 'none';
 
@@ -85,7 +94,7 @@ export function ModelLeaderboardCard({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {pageRows.map((row) => {
               const errorRate = modelErrorRate(row);
               return (
                 <tr key={modelKey(row)} className="border-t border-[var(--border-c)] hover:bg-[var(--bg-2)]">
@@ -128,6 +137,15 @@ export function ModelLeaderboardCard({
             })}
           </tbody>
         </table>
+      )}
+      {pages > 1 && (
+        <Pagination
+          page={currentPage}
+          pageCount={pages}
+          onPage={setPage}
+          label="Model leaderboard pages"
+          className="border-t border-[var(--border-c)] px-2 py-2"
+        />
       )}
     </DashboardCard>
   );

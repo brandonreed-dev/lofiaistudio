@@ -397,7 +397,7 @@ describe('TasksPanel, overlays and the agent hand-off', () => {
     renderPanel();
     await screen.findByText('Record narrative demo');
 
-    fireEvent.click(screen.getByRole('button', { name: /Linear/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Integration/ }));
 
     // Linear is connected because a real integration row says so; the rest are not.
     expect(await screen.findByText('Connected · LoFi team')).toBeTruthy();

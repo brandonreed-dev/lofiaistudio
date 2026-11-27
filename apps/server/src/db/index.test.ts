@@ -68,7 +68,7 @@ describe('db/index', () => {
       expect(skills.some((s) => s.id === 'skill-reddit-topic-comments')).toBe(true);
     });
 
-    it('seeds workflows, task schedules, projects, integrations and activity', () => {
+    it('seeds workflows, task schedules, projects and integrations, with no demo work', () => {
       expect(ids('workflows')).toEqual(expect.arrayContaining(['workflow-daily-shorts', 'workflow-runtime-check']));
       // The schedule collection is `taskSchedules` (migration 0001); `tasks` is the
       // Kanban board and is seeded empty.
@@ -78,7 +78,16 @@ describe('db/index', () => {
         expect.arrayContaining(['project-ai-clips', 'project-internal', LOFIAISTUDIO_PROJECT_ID]),
       );
       expect(dbOperations.getCollection('integrations').length).toBeGreaterThanOrEqual(3);
-      expect(dbOperations.getCollection('activity').length).toBeGreaterThanOrEqual(2);
+
+      // Seeded schedules are examples, not work: a fresh install must not call runtimes it
+      // does not have, and it must not claim a run that never happened.
+      for (const id of ['task-daily-shorts', 'task-runtime-check']) {
+        const schedule = dbOperations.getCollection<Row>('taskSchedules').find((row) => row.id === id);
+        expect(schedule?.enabled).toBe(false);
+        expect(schedule).not.toHaveProperty('lastStatus');
+      }
+      // Nothing has happened yet, so the Activity log starts empty.
+      expect(dbOperations.getCollection('activity')).toEqual([]);
     });
 
     it('seeds app settings, including the output dir under the config dir', () => {

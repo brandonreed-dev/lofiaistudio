@@ -1,5 +1,10 @@
 import type { ProjectNodeType } from '@lofiaistudio/shared';
 
+/** The palette a project's top border is chosen from. */
+export const PROJECT_COLORS = ['#7c5cff', '#0ea5e9', '#12a36b', '#e08a1e', '#e0449c', '#8e3fd1'] as const;
+
+export const DEFAULT_PROJECT_COLOR = PROJECT_COLORS[0];
+
 /**
  * The project node catalogue: one pure table of "what a node type looks like".
  *

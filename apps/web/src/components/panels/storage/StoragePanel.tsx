@@ -113,7 +113,7 @@ export function StoragePanel() {
   });
 
   return (
-    <div className="mx-auto px-7 pb-12 pt-6">
+    <div className="mx-auto flex h-full flex-col px-7 pb-6 pt-6">
       <StorageHeader onUpload={(files) => void actions.upload(files)} />
       <StorageKpiRow kpis={kpis} />
       <StorageSourceTabs

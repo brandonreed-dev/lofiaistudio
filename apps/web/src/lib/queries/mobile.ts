@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { MobileHostInfo, MobilePairing } from '@lofiaistudio/shared';
+import type { ApiTokenSummary, MobileHostInfo, MobilePairing } from '@lofiaistudio/shared';
 import { api } from '@/lib/api';
 
 /**
@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 
 export const mobileKeys = {
   host: ['mobile', 'host'] as const,
+  devices: ['mobile', 'devices'] as const,
 };
 
 /** Where a device can reach this Studio, and whether it can be paired yet. */
@@ -37,6 +38,28 @@ export function usePairDevice() {
     onSuccess: () => {
       // The host read does not change, but a re-read keeps the card's state honest after a
       // credential was minted (a revoked-then-paired account, for instance).
+      void queryClient.invalidateQueries({ queryKey: mobileKeys.host });
+      void queryClient.invalidateQueries({ queryKey: mobileKeys.devices });
+    },
+  });
+}
+
+/** The devices this account has paired, so a restart does not hide them. */
+export function useMobileDevices() {
+  return useQuery({
+    queryKey: mobileKeys.devices,
+    queryFn: () => api<ApiTokenSummary[]>('/api/mobile/devices'),
+  });
+}
+
+/** Revoke one paired device (the token is a normal personal API token). */
+export function useRevokeMobileDevice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tokenId: string) =>
+      api<{ id: string; revoked: boolean }>(`/api/mobile/devices/${tokenId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: mobileKeys.devices });
       void queryClient.invalidateQueries({ queryKey: mobileKeys.host });
     },
   });

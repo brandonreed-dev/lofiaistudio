@@ -9,7 +9,7 @@ import type { Skill, SkillRun, SkillRunStatus, SkillRunTrigger, SkillSource, Ski
  */
 
 /** Which tab is open. Persisted, so reopening the panel returns to the same view. */
-export type SkillPanelTab = 'installed' | 'custom' | 'categories';
+export type SkillPanelTab = 'installed' | 'custom' | 'categories' | 'history';
 
 /** How the installed list is laid out. Persisted; the filters below are not. */
 export type SkillViewMode = 'table' | 'grid';

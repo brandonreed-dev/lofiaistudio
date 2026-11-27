@@ -134,7 +134,7 @@ describe('WorkflowsPanel', () => {
     renderPanel();
 
     expect(screen.getByRole('heading', { name: 'Workflows' })).toBeTruthy();
-    for (const label of ['Editor', 'All workflows', 'Categories', 'Runs', 'Triggers', 'Versions']) {
+    for (const label of ['All workflows', 'Editor', 'Categories', 'History', 'Triggers', 'Versions']) {
       expect(screen.getByRole('button', { name: new RegExp(label) })).toBeTruthy();
     }
   });
@@ -157,7 +157,7 @@ describe('WorkflowsPanel', () => {
       },
       { timeout: 4000 },
     );
-    expect(within(screen.getByRole('button', { name: /Runs/ })).getByText('1')).toBeTruthy();
+    expect(within(screen.getByRole('button', { name: /History/ })).getByText('1')).toBeTruthy();
   });
 
   it('opens on the editor for the first workflow when nothing is selected', async () => {

@@ -67,6 +67,12 @@ Frames for another `requestId` are ignored — several surfaces share the socket
   for. This is *not* model attribution: a message cannot say which model answered, which is why "second
   opinion" is listed as blocked in the assistant sprint.
 
+## Layout and history paging
+
+Below `lg` the session rail is an **overlay**, not a fixed 250 px column: a phone gets the whole
+width for the thread and opens *Previous chats* on demand. The rail pages **15 conversations at a
+time** (pinned conversations stay visible); the History tab keeps its own in-place search.
+
 ## Where the pieces live
 
 | Piece | File |

@@ -30,9 +30,15 @@ export function useInboxSummary() {
   return useQuery({
     queryKey: inboxKeys.summary,
     queryFn: () => api<InboxSummary>('/api/inbox/summary'),
-    // The shell's badge is always mounted, so this is what notices new mail
-    // (the server syncs on its own schedule even when the Inbox is closed).
-    refetchInterval: 30_000,
+    // Poll only while the summary itself reports at least one mailbox. The old fixed 30 s
+    // interval kept asking on an install with no accounts (or every account paused), where the
+    // answer could not change. Reading the count from the payload avoids a second request just
+    // to decide whether to poll.
+    refetchInterval: (query) => {
+      const summary = query.state.data as InboxSummary | undefined;
+      return summary && summary.accounts.length > 0 ? 60_000 : false;
+    },
+    refetchIntervalInBackground: false,
   });
 }
 

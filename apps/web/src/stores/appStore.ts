@@ -30,6 +30,9 @@ export const useAppStore = create<AppState>((set) => ({
   pendingCloudSwitch: false,
   setPendingCloudSwitch: (pending) => set({ pendingCloudSwitch: pending }),
 
-  theme: 'system',
+  // Dark is the Studio's default. The shell hydrates the stored value from
+  // `/api/settings` on boot and keeps this in sync; the old `'system'` default
+  // meant a light OS made a fresh install look nothing like the design.
+  theme: 'dark',
   setTheme: (theme) => set({ theme }),
 }));

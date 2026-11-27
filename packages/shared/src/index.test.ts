@@ -47,7 +47,8 @@ describe('CLOUD_PROVIDERS', () => {
   it('advertises no modality for a provider that has no adapter', () => {
     const unimplemented = Object.values(CLOUD_PROVIDERS).filter((provider) => !provider.implemented);
 
-    expect(unimplemented.length).toBeGreaterThan(0);
+    // The catalogue currently ships only implemented providers (Replicate and Fal.ai were
+    // retired), so this is an invariant over whatever remains rather than a count.
     for (const provider of unimplemented) {
       expect(provider.supportedModalities).toEqual([]);
       // The panel shows this text instead of a key field, so it has to exist.

@@ -130,6 +130,8 @@ export interface ApiToken {
   prefix: string;
   tokenHash: string;
   scopes: ApiTokenScope[];
+  /** `mobile` marks a token minted by the Mobile access pairing flow, so it can be listed there. */
+  kind?: 'mobile';
   createdAt: string;
   /** Last successful use, throttled to one write per minute rather than one per request. */
   lastUsedAt?: string;
@@ -144,6 +146,7 @@ export interface ApiTokenSummary {
   name: string;
   prefix: string;
   scopes: ApiTokenScope[];
+  kind?: 'mobile';
   createdAt: string;
   lastUsedAt?: string;
   expiresAt?: string;

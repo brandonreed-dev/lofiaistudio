@@ -267,7 +267,11 @@ describe('JobsPanel', () => {
     await ready();
 
     fireEvent.click(screen.getByRole('button', { name: /New job/ }));
-    fireEvent.change(await screen.findByLabelText('Job name'), { target: { value: 'Nightly' } });
+    // The editor is a lazy chunk; under the full suite's parallel load the first import can take
+    // longer than Testing Library's 1 s default.
+    fireEvent.change(await screen.findByLabelText('Job name', {}, { timeout: 5000 }), {
+      target: { value: 'Nightly' },
+    });
     fireEvent.change(screen.getByLabelText('Workflow'), { target: { value: 'w1' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Create job' }));

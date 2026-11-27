@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useCodeStore } from '@/stores/codeStore';
+import { useWheelScroll } from '@/lib/useWheelScroll';
 import { iconForEntry } from '../explorer/codeIcons';
 import type { CodeBufferActions } from '../../hooks/useCodeBuffers';
 
@@ -14,11 +15,15 @@ export function CodeTabs({ actions }: { actions: CodeBufferActions }) {
   const buffers = useCodeStore((s) => s.buffers);
   const activeBufferId = useCodeStore((s) => s.activeBufferId);
   const setActiveBuffer = useCodeStore((s) => s.setActiveBuffer);
+  const scrollRef = useWheelScroll<HTMLDivElement>('x');
 
   if (buffers.length === 0) return null;
 
   return (
-    <div className="flex shrink-0 items-stretch overflow-x-auto border-b border-[var(--border)] bg-[var(--bg-1)]">
+    <div
+      ref={scrollRef}
+      className="flex shrink-0 items-stretch overflow-x-auto overscroll-x-contain border-b border-[var(--border)] bg-[var(--bg-1)]"
+    >
       {buffers.map((buffer) => {
         const active = buffer.id === activeBufferId;
         const Icon = iconForEntry({ type: 'file', category: buffer.category, name: buffer.name });

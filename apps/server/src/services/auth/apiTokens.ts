@@ -36,6 +36,8 @@ export interface CreateApiTokenOptions {
   scopes: ApiTokenScope[];
   /** ISO timestamp. Omitted means the token does not expire. */
   expiresAt?: string;
+  /** Marks a token minted by the mobile pairing flow. */
+  kind?: 'mobile';
 }
 
 /**
@@ -50,6 +52,7 @@ export function createApiToken(options: CreateApiTokenOptions): CreatedApiToken 
     prefix: raw.slice(0, PREFIX_LENGTH),
     tokenHash: hashToken(raw),
     scopes: options.scopes.length > 0 ? options.scopes : ['read'],
+    ...(options.kind ? { kind: options.kind } : {}),
     createdAt: new Date().toISOString(),
     ...(options.expiresAt ? { expiresAt: options.expiresAt } : {}),
   };
@@ -122,6 +125,7 @@ export function toApiTokenSummary(token: ApiToken): ApiTokenSummary {
     name: token.name,
     prefix: token.prefix,
     scopes: [...token.scopes],
+    ...(token.kind ? { kind: token.kind } : {}),
     createdAt: token.createdAt,
     ...(token.lastUsedAt ? { lastUsedAt: token.lastUsedAt } : {}),
     ...(token.expiresAt ? { expiresAt: token.expiresAt } : {}),

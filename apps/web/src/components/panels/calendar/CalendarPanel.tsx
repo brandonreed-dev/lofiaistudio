@@ -86,6 +86,7 @@ export function CalendarPanel() {
   const quickAddRef = useRef<HTMLInputElement>(null);
   const [showParams, setShowParams] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
 
   useEffect(() => {
     void loadEmailAccounts();
@@ -277,16 +278,41 @@ export function CalendarPanel() {
         onOpenParams={() => setShowParams(true)}
       />
 
+      {/* Below md the rail is an overlay: a fixed 250px column left the grid too narrow to read. */}
+      <button
+        type="button"
+        onClick={() => setRailOpen(true)}
+        className="mb-2 inline-flex h-8 w-fit cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 text-xs font-semibold text-[var(--text-1)] md:hidden"
+      >
+        Calendars &amp; suggestions
+      </button>
+
       <div className="relative flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border-c)] bg-[var(--bg-1)]">
-        <CalendarRail
-          sources={sources}
-          suggestions={suggestions}
-          onAddSuggestion={(suggestion) => void handleAddSuggestion(suggestion)}
-          onDismissSuggestion={dismissSuggestion}
-          onAddAccount={handleAddAccount}
-          onSync={() => void handleSyncCalendars()}
-          syncing={syncing}
-        />
+        {railOpen && (
+          <button
+            type="button"
+            aria-label="Close calendars"
+            onClick={() => setRailOpen(false)}
+            className="absolute inset-0 z-10 cursor-default bg-black/40 md:hidden"
+          />
+        )}
+        <div
+          className={
+            railOpen
+              ? 'absolute inset-y-0 left-0 z-20 flex w-[280px] max-w-[85vw] bg-[var(--bg-1)] md:static md:z-auto md:w-auto md:max-w-none'
+              : 'hidden md:flex'
+          }
+        >
+          <CalendarRail
+            sources={sources}
+            suggestions={suggestions}
+            onAddSuggestion={(suggestion) => void handleAddSuggestion(suggestion)}
+            onDismissSuggestion={dismissSuggestion}
+            onAddAccount={handleAddAccount}
+            onSync={() => void handleSyncCalendars()}
+            syncing={syncing}
+          />
+        </div>
 
         <div className="relative flex min-w-0 flex-1 flex-col">
           {view === 'day' || view === 'week' ? (

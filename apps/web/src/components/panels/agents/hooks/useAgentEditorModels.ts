@@ -16,6 +16,8 @@ export interface EditorModelOption {
   name: string;
   runtime: string;
   status: string;
+  /** Audio models only: which direction the model serves. */
+  type?: 'stt' | 'tts';
 }
 
 export interface AgentEditorModels {
@@ -43,19 +45,23 @@ export function useAgentEditorModels(): AgentEditorModels {
       })),
     ]);
     const audio = dedupe([
-      { id: 'Qwen3-TTS', name: 'Qwen3-TTS', runtime: 'qwen3-tts', status: 'available' },
-      { id: 'Qwen3-ASR', name: 'Qwen3-ASR', runtime: 'qwen3-asr', status: 'available' },
+      { id: 'Qwen3-TTS', name: 'Qwen3-TTS', runtime: 'qwen3-tts', status: 'available', type: 'tts' as const },
+      { id: 'Qwen3-ASR', name: 'Qwen3-ASR', runtime: 'qwen3-asr', status: 'available', type: 'stt' as const },
       ...models.audio.map((model) => ({
         id: model.id,
         name: model.name || model.id,
         runtime: model.runtime,
         status: model.status,
+        // `AudioModel` carries the direction; a non-audio entry in this list has none.
+        ...(model.modality === 'audio' ? { type: model.type } : {}),
       })),
     ]);
     return {
       text,
-      tts: audio.filter((option) => option.runtime === 'qwen3-tts' || option.id === 'Qwen3-TTS'),
-      stt: audio.filter((option) => option.runtime === 'qwen3-asr' || option.id === 'Qwen3-ASR'),
+      // Every installed TTS/STT model, not only Qwen3: the provider list is what the Audio panel
+      // offers, and an agent's voice picker must be able to name a llama.cpp or transformers model.
+      tts: audio.filter((option) => option.type === 'tts'),
+      stt: audio.filter((option) => option.type === 'stt'),
     };
   }, [models.audio, models.text]);
 }

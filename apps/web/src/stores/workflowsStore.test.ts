@@ -16,7 +16,7 @@ installMemoryStorage();
 
 const reset = () =>
   useWorkflowsStore.setState({
-    tab: 'editor',
+    tab: 'all',
     selectedWorkflowId: null,
     categoryFilter: 'All categories',
     pendingImport: null,
@@ -30,9 +30,9 @@ beforeEach(() => {
 });
 
 describe('workflowsStore', () => {
-  it('starts on the editor with no workflow open', () => {
+  it('starts on All workflows with no workflow open', () => {
     expect(useWorkflowsStore.getState()).toMatchObject({
-      tab: 'editor',
+      tab: 'all',
       selectedWorkflowId: null,
       categoryFilter: 'All categories',
       pendingImport: null,
@@ -40,11 +40,11 @@ describe('workflowsStore', () => {
   });
 
   it('persists the tab and the selection, and nothing else', () => {
-    useWorkflowsStore.getState().setTab('runs');
+    useWorkflowsStore.getState().setTab('history');
     useWorkflowsStore.getState().setSelectedWorkflowId('wf-1');
     useWorkflowsStore.getState().setCategoryFilter('Image');
 
-    expect(persisted()).toEqual({ tab: 'runs', selectedWorkflowId: 'wf-1' });
+    expect(persisted()).toEqual({ tab: 'history', selectedWorkflowId: 'wf-1' });
     // The category filter is a view preference, not a place: restoring it would open the
     // panel on a filtered list with no indication that most workflows were hidden.
     expect(JSON.stringify(persisted())).not.toContain('Image');
@@ -64,7 +64,15 @@ describe('workflowsStore', () => {
     // retired must not leave the panel on a tab with no content.
     localStorage.setItem(STORAGE_KEYS.workflows.view, JSON.stringify({ tab: 'marketplace' }));
 
-    expect(useWorkflowsStore.getState().tab).toBe('editor');
+    expect(useWorkflowsStore.getState().tab).toBe('all');
+  });
+
+  it('maps the retired `runs` tab to History', async () => {
+    localStorage.setItem(STORAGE_KEYS.workflows.view, JSON.stringify({ tab: 'runs' }));
+
+    vi.resetModules();
+    const reloaded = await import('./workflowsStore');
+    expect(reloaded.useWorkflowsStore.getState().tab).toBe('history');
   });
 
   it('ignores a stored id that is not a string', () => {
@@ -82,7 +90,7 @@ describe('workflowsStore', () => {
   });
 
   it('consumes a pending import exactly once', () => {
-    useWorkflowsStore.getState().setTab('runs');
+    useWorkflowsStore.getState().setTab('history');
     const pending = { name: 'flow.json', text: '{"nodes":[]}' };
     useWorkflowsStore.getState().requestImport(pending);
 

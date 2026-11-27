@@ -51,7 +51,7 @@ const EMPTY_FILTERS: Omit<SkillFilters, 'tab'> = {
 
 /** The tab a stored view names, or `installed` — the panel's own default. */
 function isTab(value: unknown): value is SkillPanelTab {
-  return value === 'installed' || value === 'custom' || value === 'categories';
+  return value === 'installed' || value === 'custom' || value === 'categories' || value === 'history';
 }
 
 function readPersistedView(): PersistedView {

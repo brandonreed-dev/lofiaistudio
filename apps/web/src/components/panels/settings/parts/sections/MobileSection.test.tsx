@@ -24,7 +24,10 @@ const visibleRows = new Set(['mobile-host', 'mobile-pair']);
 
 // MSW must be installed at the top level: `installMsw` registers the suite's lifecycle hooks, so
 // calling it inside a test registers hooks that never run. Per-test differences use `server.use`.
-installMsw(http.get('/api/mobile/host', () => apiOk(host())));
+installMsw(
+  http.get('/api/mobile/host', () => apiOk(host())),
+  http.get('/api/mobile/devices', () => apiOk([])),
+);
 
 function host(overrides: Partial<MobileHostInfo> = {}): MobileHostInfo {
   return {

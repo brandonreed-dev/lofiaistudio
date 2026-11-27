@@ -109,7 +109,10 @@ Two sources **poll**:
 ## Not counted (deliberate)
 
 - **Activity unseen.** The activity feed has no read state, so an "unseen" badge
-  would be invented.
+  would be invented. The top bar instead has a **Notifications** menu: it lists the toasts the
+  app actually raised (persisted in `orchestrationStore`), marks them read when opened, and
+  shows a red dot only while an unread one exists. Its footer links to Activity for the events
+  behind the messages; the sidebar's Activity item is unchanged.
 - **Per-account unread.** The Inbox rail shows each account's count; the badge is
   the studio-wide total (`InboxSummary.totalUnread`), which is what the Dashboard
   card also reports.

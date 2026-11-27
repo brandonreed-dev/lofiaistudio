@@ -7,12 +7,12 @@ import { Button } from './button';
  */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-[22px] flex items-start justify-between gap-4">
-      <div>
+    <div className="mb-[22px] flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
+      <div className="min-w-0">
         <h1 className="text-[22px] font-bold tracking-[-0.015em]">{title}</h1>
         {subtitle && <p className="mt-0.5 text-[13.5px] text-[var(--text-2)]">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 md:shrink-0 md:justify-end">{actions}</div>}
     </div>
   );
 }

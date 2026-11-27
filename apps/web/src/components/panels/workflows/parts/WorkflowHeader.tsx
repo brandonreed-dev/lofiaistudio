@@ -15,10 +15,10 @@ interface WorkflowHeaderProps {
 }
 
 const TABS: { tab: WorkflowTab; label: string }[] = [
-  { tab: 'editor', label: 'Editor' },
   { tab: 'all', label: 'All workflows' },
+  { tab: 'editor', label: 'Editor' },
   { tab: 'categories', label: 'Categories' },
-  { tab: 'runs', label: 'Runs' },
+  { tab: 'history', label: 'History' },
   { tab: 'triggers', label: 'Triggers' },
   { tab: 'versions', label: 'Versions' },
 ];
@@ -45,7 +45,7 @@ export function WorkflowHeader({ onExport, onImport, onNewWorkflow, canExport }:
 
   const counts: Partial<Record<WorkflowTab, number>> = {
     all: scopedWorkflows.length,
-    runs: scopedRuns.length,
+    history: scopedRuns.length,
   };
 
   return (

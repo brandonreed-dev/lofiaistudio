@@ -50,6 +50,13 @@ Three rules:
 `Internal` under All projects). Every creator calls it: skills, workflows, jobs, chat sessions, calendar events,
 mailboxes, social accounts, generated media, agent and skill runs.
 
+## The project's colour
+
+`Project.color` is an optional accent chosen in the **New project** modal (the gallery no longer
+routes creation through the shared drawer) and drawn as the card's **3 px top border**. A project
+without one falls back to the first palette colour, so older rows keep the same look. It is a
+display field: nothing about a project's behaviour depends on it.
+
 ## What a node may claim
 
 A project graph is largely a **plan**, so the default answer for a node is `declared` — the state the canvas was

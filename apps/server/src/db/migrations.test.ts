@@ -73,6 +73,50 @@ describe('applyMigrations', () => {
     database.close();
   });
 
+  it('disables the old seeded demo work and removes its fabricated activity', () => {
+    const database = new DatabaseSync(':memory:');
+    database.exec(SCHEMA_0000);
+    insertRow(database, 'taskSchedules', 'task-daily-shorts', {
+      id: 'task-daily-shorts',
+      enabled: true,
+      lastStatus: 'completed',
+    });
+    insertRow(database, 'taskSchedules', 'task-runtime-check', {
+      id: 'task-runtime-check',
+      enabled: true,
+      lastStatus: 'completed',
+    });
+    // A schedule with a real run behind it keeps its status: the migration only clears the
+    // fabricated one (no `lastRunAt`).
+    insertRow(database, 'taskSchedules', 'task-mine', {
+      id: 'task-mine',
+      enabled: true,
+      lastStatus: 'completed',
+      lastRunAt: '2026-01-01T00:00:00.000Z',
+    });
+    insertRow(database, 'activity', 'activity-seed-1', { id: 'activity-seed-1' });
+    insertRow(database, 'activity', 'activity-seed-2', { id: 'activity-seed-2' });
+    insertRow(database, 'activity', 'activity-real', { id: 'activity-real' });
+
+    applyMigrations(database);
+
+    const daily = JSON.parse(collectionOf(database, 'task-daily-shorts')!.data);
+    const runtime = JSON.parse(collectionOf(database, 'task-runtime-check')!.data);
+    const mine = JSON.parse(collectionOf(database, 'task-mine')!.data);
+    expect(daily.enabled).toBe(false);
+    expect(runtime.enabled).toBe(false);
+    expect(daily).not.toHaveProperty('lastStatus');
+    expect(runtime).not.toHaveProperty('lastStatus');
+    expect(mine.lastStatus).toBe('completed');
+
+    const activityIds = (
+      database.prepare("SELECT id FROM collections WHERE name = 'activity' ORDER BY id").all() as { id: string }[]
+    ).map((row) => row.id);
+    expect(activityIds).toEqual(['activity-real']);
+
+    database.close();
+  });
+
   it('is a no-op on an empty database', () => {
     const database = new DatabaseSync(':memory:');
 

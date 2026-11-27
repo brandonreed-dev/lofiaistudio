@@ -196,6 +196,14 @@ textarea.
 - **No per-row delete on the row.** A row's checkbox, star and `⋯` menu are siblings of the name
   button, which is the only control on the row — nothing interactive nests inside a clickable row.
 
+## History
+
+The panel's **History** tab lists every recorded `SkillRun` newest first, with the skill name,
+trigger, status, measured duration and when it ran. It is the evidence behind the KPI row, and it
+pages **10 at a time**. The read is `GET /api/skillRuns` (limit 1000); there is no cancel, because
+a skill call is short and nothing observes it mid-flight. A run whose skill has since been deleted
+still renders: `skillName` is copied at run time.
+
 ## Categories
 
 A category is not an entity: it exists because a skill uses it, so the Categories tab is a grouping

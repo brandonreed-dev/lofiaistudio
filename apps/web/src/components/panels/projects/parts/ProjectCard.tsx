@@ -1,7 +1,7 @@
 import type { Project } from '@lofiaistudio/shared';
 import { Archive, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { REFERENCE_PROJECT_ID } from '../projectCatalog';
+import { DEFAULT_PROJECT_COLOR, REFERENCE_PROJECT_ID } from '../projectCatalog';
 import { projectCardStats } from '../projectGraphHelpers';
 import type { ProjectGalleryView } from '../types';
 import { ProjectPreview } from './ProjectPreview';
@@ -54,9 +54,10 @@ export function ProjectCard({
   return (
     <div
       className={cn(
-        'group relative border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors hover:border-[var(--accent)]',
+        'group relative border border-t-[3px] border-[var(--border-c)] bg-[var(--bg-1)] transition-colors hover:border-[var(--accent)]',
         isList ? 'flex flex-row items-center rounded-xl' : 'flex flex-col rounded-[14px]',
       )}
+      style={{ borderTopColor: project.color ?? DEFAULT_PROJECT_COLOR }}
     >
       <label
         className={cn(

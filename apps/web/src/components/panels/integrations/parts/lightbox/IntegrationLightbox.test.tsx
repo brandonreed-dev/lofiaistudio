@@ -213,13 +213,14 @@ describe('IntegrationLightbox — the picker', () => {
     renderLightbox(null);
 
     expect(await screen.findByText('What do you want to connect?')).toBeDefined();
-    // The twelve providers the Studio ships a catalogue for.
+    // The providers the Studio ships a catalogue for.
     expect(screen.getByText('Anthropic')).toBeDefined();
     expect(screen.getByText('OpenRouter')).toBeDefined();
     expect(screen.getByText('OpenCode Go')).toBeDefined();
     expect(screen.getByText('Cline')).toBeDefined();
-    // The two without an adapter are named, not offered: a key field would lead nowhere.
-    expect(screen.getByText(/No adapter yet: Replicate, Fal\.ai/)).toBeDefined();
+    // Replicate and Fal.ai were retired from the catalogue, so they are not offered at all.
+    expect(screen.queryByText('Replicate')).toBeNull();
+    expect(screen.queryByText('Fal.ai')).toBeNull();
     // And the four kinds that are set up where their sign-in lives.
     expect(screen.getByText('Mailbox')).toBeDefined();
     expect(screen.getByText('Chat relay')).toBeDefined();

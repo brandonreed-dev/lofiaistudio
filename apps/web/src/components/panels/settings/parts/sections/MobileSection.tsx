@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { MobilePairing } from '@lofiaistudio/shared';
 import { Input } from '@/components/ui/input';
-import { useMobileHost, usePairDevice } from '@/lib/queries/mobile';
+import { relativeTime } from '@/components/ui/feedback';
+import { useMobileDevices, useMobileHost, usePairDevice, useRevokeMobileDevice } from '@/lib/queries/mobile';
 import { MOBILE_ROWS } from '../../settingsCatalog';
 import { pairingBlocker, pairingChecklist } from '../../mobileHelpers';
 import { SettingsRow } from '../SettingsRow';
@@ -26,6 +27,8 @@ const row = (id: string) => MOBILE_ROWS.find((entry) => entry.id === id)!;
 export function MobileSection({ visibleRows }: Pick<SettingsSectionProps, 'visibleRows'>) {
   const host = useMobileHost();
   const pair = usePairDevice();
+  const devices = useMobileDevices();
+  const revoke = useRevokeMobileDevice();
   const [label, setLabel] = useState('');
   const [paired, setPaired] = useState<MobilePairing | null>(null);
   const [copied, setCopied] = useState<'url' | 'token' | null>(null);
@@ -111,6 +114,34 @@ export function MobileSection({ visibleRows }: Pick<SettingsSectionProps, 'visib
           </button>
         </div>
       </SettingsRow>
+
+      {devices.data && devices.data.length > 0 && (
+        <div className="mt-3 rounded-lg border border-[var(--border-c)] bg-[var(--bg-2)] p-3">
+          <p className="text-xs font-semibold text-[var(--text-0)]">Paired devices</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {devices.data.map((device) => (
+              <li key={device.id} className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-1)]">
+                <span className="font-semibold">{device.name}</span>
+                <code className="rounded bg-[var(--bg-3)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-2)]">
+                  {device.prefix}…
+                </code>
+                <span className="text-[11px] text-[var(--text-3)]">
+                  paired {relativeTime(device.createdAt)}
+                  {device.lastUsedAt ? ` · last used ${relativeTime(device.lastUsedAt)}` : ' · never used'}
+                </span>
+                <button
+                  type="button"
+                  disabled={revoke.isPending}
+                  onClick={() => revoke.mutate(device.id)}
+                  className="ml-auto inline-flex h-6 cursor-pointer items-center rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-[11px] font-semibold text-[var(--text-0)] hover:bg-[var(--bg-4)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Revoke
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {blocker && (
         <p className="pt-1 text-xs leading-[1.6] text-[var(--accent)]" role="status">

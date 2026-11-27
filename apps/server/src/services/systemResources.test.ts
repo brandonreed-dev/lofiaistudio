@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CpuInfo } from 'os';
 import type { SystemDiskResources } from '@lofiaistudio/shared';
-import { CPU_SAMPLE_MS, cpuTimes, cpuUsagePercent, memoryResources, readSystemResources } from './systemResources.js';
+import {
+  CPU_SAMPLE_MS,
+  cpuTimes,
+  cpuUsagePercent,
+  memoryResources,
+  parseNvidiaSmiGpu,
+  readSystemResources,
+} from './systemResources.js';
 
 /**
  * The readings behind `GET /api/system/resources`.
@@ -61,6 +68,31 @@ describe('memoryResources', () => {
   });
 });
 
+describe('parseNvidiaSmiGpu', () => {
+  it('reads the first GPU and converts MiB to bytes', () => {
+    expect(parseNvidiaSmiGpu('NVIDIA RTX 4090, 24564, 1024\nNVIDIA RTX 4090, 24564, 0')).toEqual({
+      name: 'NVIDIA RTX 4090',
+      totalBytes: 24_564 * 1024 * 1024,
+      usedBytes: 1024 * 1024 * 1024,
+      source: 'nvidia-smi',
+    });
+  });
+
+  it('keeps an unreported used figure absent rather than zero', () => {
+    expect(parseNvidiaSmiGpu('GPU, 8192, [N/A]')).toEqual({
+      name: 'GPU',
+      totalBytes: 8192 * 1024 * 1024,
+      source: 'nvidia-smi',
+    });
+  });
+
+  it('answers nothing for empty or invalid output', () => {
+    expect(parseNvidiaSmiGpu('')).toBeUndefined();
+    expect(parseNvidiaSmiGpu('GPU, not-a-number, 0')).toBeUndefined();
+    expect(parseNvidiaSmiGpu('GPU, 0, 0')).toBeUndefined();
+  });
+});
+
 describe('readSystemResources', () => {
   const disk: SystemDiskResources = {
     path: '/outputs',
@@ -88,6 +120,7 @@ describe('readSystemResources', () => {
       sleep,
       memory: () => ({ totalBytes: 16_000, freeBytes: 4_000 }),
       disk: async () => disk,
+      gpu: async () => undefined,
       now: () => new Date('2026-06-01T00:00:00.000Z'),
     });
 
@@ -106,6 +139,7 @@ describe('readSystemResources', () => {
       sleep: async () => undefined,
       memory: () => ({ totalBytes: 8_000, freeBytes: 2_000 }),
       disk: async () => undefined,
+      gpu: async () => undefined,
       now: () => new Date('2026-06-01T00:00:00.000Z'),
     });
 

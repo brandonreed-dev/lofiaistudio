@@ -1,13 +1,17 @@
-import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router-dom';
-import { Bell, Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
-import { useAppStore, VIEW_LABELS, type View } from '@/stores';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useMatches } from 'react-router-dom';
+import { Bot, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { VIEW_LABELS, type View } from '@/stores';
 import { useConnectRuntimes } from '@/lib/queries/runtimes';
 import { useAuthStore } from '@/stores/authStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { useAssistantStore } from '@/stores/assistantStore';
-import { AssistantDock } from '@/components/assistant/AssistantDock';
 import { cn } from '@/lib/utils';
+
+// The dock pulls the chat renderer and composer; load it when it is opened, not on first paint.
+const AssistantDock = lazy(() =>
+  import('@/components/assistant/AssistantDock').then((m) => ({ default: m.AssistantDock })),
+);
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { CommandPalette } from './CommandPalette';
 import { QuickDrawer } from './QuickDrawer';
@@ -16,6 +20,8 @@ import { AccountMenu } from './AccountMenu';
 import { NAV, breadcrumbGroupFor } from './navigation';
 import { useNavBadges } from './hooks/useNavBadges';
 import { usePendingApprovals } from './hooks/usePendingApprovals';
+import { useThemeSync } from './hooks/useThemeSync';
+import { NotificationCenter } from './NotificationCenter';
 import { pathForView } from '@/routes/routePaths';
 import { Input } from '@/components/ui/input';
 
@@ -24,7 +30,6 @@ function PanelLoading() {
 }
 
 export function Layout() {
-  const navigate = useNavigate();
   const location = useLocation();
   const { mutate: connectRuntimes } = useConnectRuntimes();
   const { user } = useAuthStore();
@@ -47,7 +52,8 @@ export function Layout() {
    */
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isNarrow, setIsNarrow] = useState(false);
-  const { theme, setTheme } = useAppStore();
+  // Hydrates the stored theme once and persists the header toggle to `/api/settings`.
+  const { theme, toggleTheme } = useThemeSync();
 
   // Hydrate the runtime cache once when the app shell mounts. The sidebar's
   // Servers counter, the Models pill and the Projects health popover all read
@@ -267,15 +273,7 @@ export function Layout() {
           <button
             className="inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2.5 text-[12.5px] font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)] [&>svg]:h-3.5 [&>svg]:w-3.5"
             title="Toggle theme"
-            onClick={() => {
-              const effective =
-                theme === 'system'
-                  ? window.matchMedia('(prefers-color-scheme: dark)').matches
-                    ? 'dark'
-                    : 'light'
-                  : theme;
-              setTheme(effective === 'dark' ? 'light' : 'dark');
-            }}
+            onClick={toggleTheme}
           >
             {(() => {
               const effective =
@@ -287,19 +285,8 @@ export function Layout() {
               return effective === 'dark' ? <Sun /> : <Moon />;
             })()}
           </button>
-          {/*
-            The bell had an unconditional red dot — a notification badge backed by nothing. Activity
-            has no read state, so there is no honest count to show; the button is a link to the log and
-            says so.
-          */}
-          <button
-            className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)] [&>svg]:h-4 [&>svg]:w-4"
-            title="Activity log"
-            aria-label="Activity log"
-            onClick={() => navigate(pathForView('activity'))}
-          >
-            <Bell />
-          </button>
+          {/* The notification centre lists the toasts the app actually raised. */}
+          <NotificationCenter />
           <button
             className={cn(
               'inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 text-[12.5px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] [&>svg]:h-3.5 [&>svg]:w-3.5',
@@ -355,7 +342,11 @@ export function Layout() {
         one trigger (the top bar's), one conversation model (a real `ChatSession`). See
         `docs/refactor/12-assistant-sprint.md`.
       */}
-      <AssistantDock view={activeHandle?.view ?? null} />
+      {assistantOpen && (
+        <Suspense fallback={null}>
+          <AssistantDock view={activeHandle?.view ?? null} />
+        </Suspense>
+      )}
       <div className="fixed bottom-4 right-4 z-[120] flex flex-col gap-2">
         {toasts.map((toast) => (
           <button

@@ -40,7 +40,7 @@ export function CommandPalette() {
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/55" />
-        <Dialog.Content className="fixed left-1/2 top-[12vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]">
+        <Dialog.Content className="fixed left-1/2 top-[12vh] z-[90] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-1)] shadow-[var(--shadow-lg)]">
           {/* Radix requires a title and description; both are visually hidden
               because the palette's own search box is the visible affordance. */}
           <Dialog.Title className="sr-only">Command palette</Dialog.Title>

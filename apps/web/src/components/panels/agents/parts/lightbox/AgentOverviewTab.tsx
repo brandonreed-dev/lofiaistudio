@@ -97,9 +97,6 @@ export function AgentOverviewTab({
       </Section>
       <div className="mt-4 flex flex-wrap gap-1.5">
         <ActionButton onClick={() => actions.chat(agent)}>Chat with {agent.name}</ActionButton>
-        <ActionButton disabled={actions.busy} onClick={() => void actions.run(agent)}>
-          Run a task
-        </ActionButton>
         <ActionButton onClick={onConfigure}>Configure</ActionButton>
       </div>
     </div>

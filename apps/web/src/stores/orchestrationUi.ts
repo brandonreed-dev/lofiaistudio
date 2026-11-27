@@ -1,4 +1,5 @@
 import { newId } from '@lofiaistudio/shared';
+import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 
 /**
  * UI-only orchestration state (drawers, command palette, agent chat, toasts).
@@ -46,12 +47,31 @@ export interface Toast {
   id: string;
   message: string;
 }
+
+/**
+ * A toast that outlives its 2.6-second appearance.
+ *
+ * The notification centre lists these, so "what did the app just tell me?" has an answer after
+ * the toast has gone. Capped at 50 and persisted locally; it is UI state, not a server record.
+ */
+export interface AppNotification {
+  id: string;
+  message: string;
+  tone: 'info' | 'success' | 'warning' | 'error';
+  createdAt: string;
+  read: boolean;
+}
+
+export const NOTIFICATIONS_STORAGE_KEY = 'localai-notifications';
+const NOTIFICATION_LIMIT = 50;
+
 export interface OrchestrationUiSlice {
   drawerKind: DrawerKind;
   drawerEntityId: string | null;
   drawerTab: DrawerTab;
   commandOpen: boolean;
   toasts: Toast[];
+  notifications: AppNotification[];
 
   /**
    * Open a drawer. `entityId` selects the row to edit (omit it to create one),
@@ -62,8 +82,14 @@ export interface OrchestrationUiSlice {
   closeDrawer: () => void;
   setDrawerTab: (tab: DrawerTab) => void;
   setCommandOpen: (open: boolean) => void;
-  pushToast: (message: string) => void;
+  pushToast: (message: string, tone?: AppNotification['tone']) => void;
   dismissToast: (id: string) => void;
+  /** Mark every notification read (opening the notification centre). */
+  markNotificationsRead: () => void;
+  /** Remove one notification from the centre. */
+  dismissNotification: (id: string) => void;
+  /** Remove every notification from the centre. */
+  clearNotifications: () => void;
 }
 
 export interface OrchestrationUiDeps {
@@ -80,6 +106,7 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
     drawerTab: DEFAULT_DRAWER_TAB,
     commandOpen: false,
     toasts: [],
+    notifications: readJsonStorage<AppNotification[]>(NOTIFICATIONS_STORAGE_KEY, []),
 
     openDrawer: (kind, entityId = null, tab) =>
       set({
@@ -93,9 +120,20 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
     setDrawerTab: (drawerTab) => set({ drawerTab } as Partial<TStore>),
     setCommandOpen: (commandOpen) => set({ commandOpen } as Partial<TStore>),
 
-    pushToast: (message) => {
+    pushToast: (message, tone = 'info') => {
       const id = newId();
-      set((state) => ({ toasts: [...state.toasts, { id, message }] }) as Partial<TStore>);
+      const notification: AppNotification = {
+        id,
+        message,
+        tone,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+      set((state) => {
+        const notifications = [notification, ...state.notifications].slice(0, NOTIFICATION_LIMIT);
+        writeJsonStorage(NOTIFICATIONS_STORAGE_KEY, notifications);
+        return { toasts: [...state.toasts, { id, message }], notifications } as Partial<TStore>;
+      });
       deps.scheduleToastDismiss(id);
     },
 
@@ -106,5 +144,26 @@ export function createOrchestrationUiSlice<TStore extends OrchestrationUiSlice>(
             toasts: state.toasts.filter((toast) => toast.id !== id),
           }) as Partial<TStore>,
       ),
+
+    markNotificationsRead: () =>
+      set((state) => {
+        if (state.notifications.every((notification) => notification.read)) return {} as Partial<TStore>;
+        const notifications = state.notifications.map((notification) => ({ ...notification, read: true }));
+        writeJsonStorage(NOTIFICATIONS_STORAGE_KEY, notifications);
+        return { notifications } as Partial<TStore>;
+      }),
+
+    dismissNotification: (id) =>
+      set((state) => {
+        const notifications = state.notifications.filter((notification) => notification.id !== id);
+        writeJsonStorage(NOTIFICATIONS_STORAGE_KEY, notifications);
+        return { notifications } as Partial<TStore>;
+      }),
+
+    clearNotifications: () =>
+      set(() => {
+        writeJsonStorage(NOTIFICATIONS_STORAGE_KEY, []);
+        return { notifications: [] as AppNotification[] } as Partial<TStore>;
+      }),
   });
 }

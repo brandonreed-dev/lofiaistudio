@@ -7,7 +7,7 @@ import { useActivity } from '@/lib/queries/orchestration';
 import { downloadActivity } from '@/lib/services/activityExport';
 import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore } from '@/stores';
-import { useActivityStore } from '@/stores/activityStore';
+import { ACTIVITY_PAGE_SIZE, useActivityStore } from '@/stores/activityStore';
 import { nextTaskKey, tasksByColumn } from '@/components/panels/tasks/taskBoardHelpers';
 import { ScopeCoverage } from '../shared/ScopeCoverage';
 import { useProjectScope } from '../shared/useProjectScope';
@@ -66,7 +66,7 @@ export function ActivityPanel() {
   const preset = useActivityStore((state) => state.preset);
   const sortKey = useActivityStore((state) => state.sortKey);
   const sortDirection = useActivityStore((state) => state.sortDirection);
-  const visibleCount = useActivityStore((state) => state.visibleCount);
+  const page = useActivityStore((state) => state.page);
   const customWindow = useActivityStore((state) => state.window);
   const selectedEventId = useActivityStore((state) => state.selectedEventId);
 
@@ -81,7 +81,7 @@ export function ActivityPanel() {
   const applyPreset = useActivityStore((state) => state.applyPreset);
   const setSort = useActivityStore((state) => state.setSort);
   const setWindow = useActivityStore((state) => state.setWindow);
-  const showMore = useActivityStore((state) => state.showMore);
+  const setPage = useActivityStore((state) => state.setPage);
   const selectEvent = useActivityStore((state) => state.selectEvent);
 
   const params = useMemo(
@@ -264,13 +264,14 @@ export function ActivityPanel() {
               />
               <ActivityLogCard
                 events={visible}
-                shown={visibleCount}
+                page={page}
+                pageSize={ACTIVITY_PAGE_SIZE}
+                onPage={setPage}
                 density={density}
                 onDensity={setDensity}
                 sortKey={sortKey}
                 sortDirection={sortDirection}
                 onSort={setSort}
-                onShowMore={showMore}
                 selectedId={selectedEventId}
                 onOpen={(event) => selectEvent(event.id)}
                 projectNames={projectNames}

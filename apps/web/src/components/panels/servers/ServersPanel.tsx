@@ -115,7 +115,7 @@ export function ServersPanel() {
       />
 
       <ServerKpiRow kpis={sources.kpis} />
-      <ServerHardwareRow resources={sources.resources} rows={sources.rows} />
+      <ServerHardwareRow resources={sources.resources} />
 
       {sources.conflicts.map((conflict) => (
         <div

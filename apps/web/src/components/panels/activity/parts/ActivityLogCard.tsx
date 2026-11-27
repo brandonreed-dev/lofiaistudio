@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { Pagination, pageCountFor, pageSlice } from '@/components/ui/pagination';
 import type { ActivityDensity, ActivityEventLike, ActivitySortKey } from '../types';
 import { ActivityLogRow } from './ActivityLogRow';
 
@@ -39,13 +40,14 @@ function SortHeader({
 /** The event log: sortable, paged, with the truncation and empty states stated. */
 export function ActivityLogCard({
   events,
-  shown,
+  page,
+  pageSize,
+  onPage,
   density,
   onDensity,
   sortKey,
   sortDirection,
   onSort,
-  onShowMore,
   selectedId,
   onOpen,
   projectNames,
@@ -55,13 +57,14 @@ export function ActivityLogCard({
   onClearFilters,
 }: {
   events: ActivityEventLike[];
-  shown: number;
+  page: number;
+  pageSize: number;
+  onPage: (page: number) => void;
   density: ActivityDensity;
   onDensity: (density: ActivityDensity) => void;
   sortKey: ActivitySortKey;
   sortDirection: 1 | -1;
   onSort: (key: ActivitySortKey) => void;
-  onShowMore: () => void;
   selectedId: string | null;
   onOpen: (event: ActivityEventLike) => void;
   projectNames: Record<string, string>;
@@ -70,8 +73,8 @@ export function ActivityLogCard({
   hasFilters: boolean;
   onClearFilters: () => void;
 }) {
-  const rows = events.slice(0, shown);
-  const remaining = events.length - rows.length;
+  const { rows, page: currentPage } = pageSlice(events, page, pageSize);
+  const pages = pageCountFor(events.length, pageSize);
 
   return (
     <section className="min-w-0 rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
@@ -195,15 +198,13 @@ export function ActivityLogCard({
         </table>
       </div>
 
-      {remaining > 0 && (
-        <div className="border-t border-[var(--border-c)] p-3 text-center">
-          <button
-            type="button"
-            onClick={onShowMore}
-            className="cursor-pointer rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-1.5 text-xs font-semibold hover:bg-[var(--bg-2)]"
-          >
-            Show {Math.min(40, remaining)} more · {remaining} remaining
-          </button>
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-c)] p-3">
+          <span className="text-[11px] text-[var(--text-3)]">
+            Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, events.length)} of{' '}
+            {events.length}
+          </span>
+          <Pagination page={currentPage} pageCount={pages} onPage={onPage} label="Activity pages" />
         </div>
       )}
     </section>

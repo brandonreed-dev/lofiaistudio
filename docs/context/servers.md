@@ -348,7 +348,7 @@ the lightbox adds its own Escape listener so it closes from a Configure input.
 
 | The mock | Here |
 | --- | --- |
-| A GPU card, "GPU %" and "GPU memory / 12 GB" | **Absent.** Only ComfyUI reports VRAM; the card is the VRAM a runtime reports about itself |
+| A GPU card, "GPU %" and "GPU memory / 12 GB" | **System VRAM** from `GET /api/system/resources` (`nvidia-smi` or sysfs), with the GPU name and source. A platform with no reading shows `—`; the card no longer depends on a runtime's own report |
 | "Memory in use / 32 GB" | The **host** figure `GET /api/system/resources` measures, with CPU, memory and disk beside it |
 | A 30-day uptime strip | The **transition log** — nothing samples state on a timer |
 | "Start all" | **Reconnect runtimes** (`POST /api/runtimes/connect` re-probes; it launches nothing) |

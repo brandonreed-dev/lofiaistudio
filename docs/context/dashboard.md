@@ -113,7 +113,7 @@ day. The comparison line and every KPI delta use the previous window.
 | Runtime health | Current `/api/runtimes` status, endpoint, model count and VRAM when reported |
 | Usage heatmap | Requests by local weekday × hour, with the real peak window |
 | Workflow reliability | Success rate, runs and average duration per workflow |
-| Resources & storage | Machine RAM/CPU/data-drive space from `/api/system/resources`; runtime VRAM, loaded models, storage sources, models per modality |
+| Resources & storage | Machine RAM/CPU/data-drive space and **System VRAM** from `/api/system/resources`; loaded models, storage sources, models per modality |
 | Agents | Real status, model and skill count per agent, plus its newest recorded run (`agentRuns`); the header reads “N running now” when a run is in flight |
 | Today across your studio | Inbox unread (the shared 30-second summary query the sidebar's Inbox badge also reads), next calendar event, board deadlines, jobs, running workflows |
 | Live activity | Newest activity rows, tone-coloured, 30-second polling |

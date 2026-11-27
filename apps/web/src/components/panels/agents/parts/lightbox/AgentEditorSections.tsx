@@ -5,7 +5,7 @@ import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { AGENT_COLOR_PAIRS, AGENT_STATUS_META, AGENT_STATUS_ORDER } from '../../agentCatalog';
+import { AGENT_COLOR_PAIRS } from '../../agentCatalog';
 import {
   AGENT_CAPABILITY_META,
   DEFAULT_AGENT_PROJECT,
@@ -64,7 +64,6 @@ export function IdentitySection({
   /** Every real project, so the field offers what exists instead of a free-text name (`P-3`). */
   projects: Project[];
 }) {
-  const statusMeta = AGENT_STATUS_META[draft.status];
   /**
    * The row the select shows.
    *
@@ -121,17 +120,19 @@ export function IdentitySection({
             Visible in every project (global)
           </label>
         </Field>
-        <Field label="Status" hint={statusMeta?.hint ?? 'A stored flag, not a live run.'}>
-          <Select
-            value={draft.status}
-            onChange={(event) => patch({ status: event.target.value as AgentDraft['status'] })}
-          >
-            {AGENT_STATUS_ORDER.filter((value) => value !== 'all').map((value) => (
-              <option key={value} value={value}>
-                {AGENT_STATUS_META[value].label}
-              </option>
-            ))}
-          </Select>
+        <Field
+          label="Availability"
+          hint="Disabled agents are excluded from the roster counts. A running task shows as Busy on its own."
+        >
+          <label className="flex items-center gap-2 text-xs text-[var(--text-1)]">
+            <input
+              type="checkbox"
+              checked={draft.status !== 'disabled'}
+              onChange={(event) => patch({ status: event.target.checked ? 'active' : 'disabled' })}
+              aria-label="Agent is available"
+            />
+            Available
+          </label>
         </Field>
       </div>
 

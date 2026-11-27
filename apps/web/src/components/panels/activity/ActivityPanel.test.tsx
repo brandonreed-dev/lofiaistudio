@@ -112,7 +112,7 @@ function resetStore() {
     preset: 'all',
     sortKey: 'time',
     sortDirection: -1,
-    visibleCount: 40,
+    page: 1,
     window: null,
     selectedEventId: null,
   });

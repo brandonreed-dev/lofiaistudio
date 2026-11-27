@@ -29,8 +29,8 @@ export function SkillKpiRow({ kpis }: { kpis: SkillKpi[] }) {
         return (
           <div
             key={kpi.key}
-            className="relative overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-4 after:absolute after:left-0 after:right-0 after:top-0 after:h-0.5 after:bg-[var(--tone)] after:opacity-70 after:content-['']"
-            style={{ '--tone': color } as React.CSSProperties}
+            className="relative overflow-hidden rounded-[10px] border border-t-[3px] border-[var(--border-c)] bg-[var(--bg-1)] p-4"
+            style={{ borderTopColor: color }}
           >
             <span
               className="flex h-8 w-8 items-center justify-center rounded-lg [&>svg]:h-4 [&>svg]:w-4"

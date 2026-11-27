@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FilePlus, RefreshCw } from 'lucide-react';
 import { useCodeStore } from '@/stores/codeStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
+import { useWheelScroll } from '@/lib/useWheelScroll';
 import { formatBytes } from '@/components/ui/feedback';
 import { Input } from '@/components/ui/input';
 import { filterTree, treeStats } from '../../codeTreeHelpers';
@@ -31,6 +32,7 @@ export function CodeExplorer({ actions, onReload }: CodeExplorerProps) {
   const [filter, setFilter] = useState('');
   const [creating, setCreating] = useState<{ dir: string } | null>(null);
   const [name, setName] = useState('');
+  const treeScrollRef = useWheelScroll<HTMLDivElement>('y');
 
   const filtered = useMemo(() => filterTree(tree, filter), [tree, filter]);
   const stats = useMemo(() => treeStats(tree), [tree]);
@@ -128,7 +130,7 @@ export function CodeExplorer({ actions, onReload }: CodeExplorerProps) {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-auto py-1">
+      <div ref={treeScrollRef} className="min-h-0 flex-1 overflow-auto overscroll-contain py-1">
         {filtered.length === 0 ? (
           <div className="px-3 py-4 text-xs text-[var(--text-3)]">
             {filtering ? `No files match “${filter.trim()}”.` : 'This workspace is empty.'}

@@ -110,6 +110,13 @@ The page keeps a **draft**: the theme previews immediately through the shell whi
 value waits for Save, `Ctrl/Cmd+S` saves, `Discard` reverts (including the theme), and a
 refetch cannot overwrite an edit the user has started.
 
+**The stored theme is hydrated on boot.** `useThemeSync` (`layout/hooks/useThemeSync.ts`) reads
+`settings.theme` once, applies it to `appStore`, and caches it under `localai-theme` so the first
+paint is already correct (`public/theme-init.js`). The header's theme button writes the same
+value through `PUT /api/settings`, so a refresh and a server restart both land on the chosen
+theme. **Dark is the default** — in the server seed, the store and the reset draft — rather than
+`system`, which made a light OS look nothing like the design on a fresh install.
+
 `Reset to defaults` fills the form from the shared `DEFAULT_RUNTIME_ENDPOINTS` plus
 `theme: 'system'` and clears `modelsDir` to the server's own "use the default" value. It is a
 draft action — nothing is written until Save — and `outputDir` is deliberately left alone,

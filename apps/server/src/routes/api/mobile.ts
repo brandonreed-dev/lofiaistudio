@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { networkInterfaces } from 'os';
 import type { MobileHostInfo, MobilePairing } from '@lofiaistudio/shared';
 import { DEFAULT_PORT } from '../../config.js';
-import { createApiToken } from '../../services/auth/apiTokens.js';
+import { createApiToken, listApiTokensForUser, revokeApiToken } from '../../services/auth/apiTokens.js';
 import { isAuthEnabled } from '../../services/auth/state.js';
 import { selfOrigin } from '../../services/selfOrigin.js';
 import { lanModeEnabled } from '../../services/transportSecurity.js';
@@ -117,7 +117,7 @@ export function createMobileRouter(): Router {
 
       const requested = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
       const label = (requested || 'Mobile device').slice(0, 60);
-      const created = createApiToken({ userId: user.id, name: label, scopes: ['read', 'write'] });
+      const created = createApiToken({ userId: user.id, name: label, scopes: ['read', 'write'], kind: 'mobile' });
 
       helpers.addActivity({
         type: 'mobile.device.paired',
@@ -135,6 +135,40 @@ export function createMobileRouter(): Router {
     } catch (error) {
       return helpers.fail(res, error);
     }
+  });
+
+  /**
+   * The devices this account has paired.
+   *
+   * A pairing used to exist only in the card's local state, so a refresh or a server restart made
+   * the device disappear from the UI even though its token was still live. The token is a normal
+   * personal API token; this read lists the ones the pairing flow minted.
+   */
+  router.get('/devices', requireAuthWhenEnforced, (req: Request, res: Response) => {
+    const user = (req as AuthenticatedRequest).user;
+    if (!user) return helpers.fail(res, 'Sign in to list paired devices.', 400);
+    return helpers.respond(
+      res,
+      listApiTokensForUser(user.id).filter((token) => token.kind === 'mobile'),
+    );
+  });
+
+  router.delete('/devices/:id', requireAuthWhenEnforced, (req: Request, res: Response) => {
+    const user = (req as AuthenticatedRequest).user;
+    if (!user) return helpers.fail(res, 'Sign in to revoke a paired device.', 400);
+    const token = listApiTokensForUser(user.id).find((entry) => entry.id === req.params.id);
+    if (!token) return helpers.fail(res, 'That device is not paired to this account.', 404);
+    revokeApiToken(token.id);
+    helpers.addActivity({
+      type: 'mobile.device.revoked',
+      title: 'Device unpaired from mobile access',
+      message: `${user.name} revoked "${token.name}" for mobile access.`,
+      tone: 'amber',
+      status: 'info',
+      entityType: 'users',
+      entityId: user.id,
+    });
+    return helpers.respond(res, { id: token.id, revoked: true });
   });
 
   return router;

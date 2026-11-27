@@ -82,7 +82,7 @@ export function KpiGrid({
       return;
     }
     if (kpi.key === 'runs') {
-      useWorkflowsStore.getState().setTab('runs');
+      useWorkflowsStore.getState().setTab('history');
       navigate(pathForView('workflows'));
       return;
     }
@@ -102,8 +102,8 @@ export function KpiGrid({
             title={
               kpi.metric ? `Show ${kpi.label.toLowerCase()} in the chart` : kpi.view ? `Open ${kpi.view}` : undefined
             }
-            className="relative cursor-pointer overflow-hidden rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] p-4 text-left transition-[border-color,transform] after:absolute after:left-0 after:right-0 after:top-0 after:h-0.5 after:bg-[var(--tone)] after:opacity-70 after:content-[''] hover:-translate-y-px hover:border-[var(--border-strong)]"
-            style={{ '--tone': color } as React.CSSProperties}
+            className="relative cursor-pointer overflow-hidden rounded-[10px] border border-t-[3px] border-[var(--border-c)] bg-[var(--bg-1)] p-4 text-left transition-[border-color,transform] hover:-translate-y-px hover:border-[var(--border-strong)]"
+            style={{ borderTopColor: color }}
           >
             <div className="flex items-center justify-between">
               <span

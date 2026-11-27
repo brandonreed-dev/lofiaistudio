@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/feedback';
 import { cn } from '@/lib/utils';
 import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
@@ -68,7 +69,8 @@ export function TaskBoardHeader({
               className={cn('h-2 w-2 rounded-full', synced ? 'bg-[var(--green)]' : 'bg-[var(--text-3)]')}
               aria-hidden="true"
             />
-            {synced ? `${connectedIntegrations.join(' + ')}` : 'Connect Linear, Jira…'}
+            <Plus size={14} aria-hidden="true" />
+            Integration
           </button>
 
           <button
@@ -76,7 +78,7 @@ export function TaskBoardHeader({
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
             onClick={onNewTask}
           >
-            ＋ New task <span className="text-[11px] opacity-70">C</span>
+            <Plus size={14} aria-hidden="true" /> New task
           </button>
         </>
       }

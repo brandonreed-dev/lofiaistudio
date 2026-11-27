@@ -171,7 +171,7 @@ available. Status includes an **Unknown** bucket for legacy rows.
 | Presets | All · Errors · Slow (>5 s, hidden without durations) · Workflows · Agents · Generative media |
 | Facets | Type · Status · Model · Entity · Project · Environment, with counts and Clear all |
 | Chart | Stacked bars by status or type, legend toggles, click-to-zoom, accessible data table |
-| Event log | Sortable table, detailed/compact density, 40-row pages, truncation and empty states |
+| Event log | Sortable table, detailed/compact density, **10-row pages**, truncation and empty states |
 | Detail drawer | Every recorded field, a measured-duration bar, raw JSON, Copy JSON, Open in …, Create task |
 | Side rail | Latency histogram with p50/p90/p99, events by type, top errors, top models |
 

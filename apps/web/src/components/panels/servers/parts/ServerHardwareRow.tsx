@@ -1,7 +1,6 @@
 import type { SystemResources } from '@lofiaistudio/shared';
 import { formatBytes } from '@/components/ui/feedback';
 import { card } from './shared/buttons';
-import type { ServerRow } from '../types';
 
 /** A labelled figure with an optional progress bar. `—` when nothing was measured. */
 function Meter({
@@ -39,15 +38,13 @@ function Meter({
 /**
  * The machine, as `GET /api/system/resources` measures it.
  *
- * Three real readings — CPU busy share over a 100 ms sample, host memory, and the data
- * drive — plus **runtime VRAM**, which only ComfyUI reports. There is no machine-wide GPU
- * figure anywhere in this build, so the mock's "GPU %" and "GPU memory / 12 GB" cards are
- * not drawn: a percentage of an unknown total would be invented.
+ * Three real readings — CPU busy share over a 100 ms sample, host memory, and the data drive —
+ * plus **system VRAM** from `GET /api/system/resources`. That is the host GPU, not a runtime's
+ * own report: none of the local runtimes reliably advertises its VRAM, and the old card showed
+ * "No runtime reports its own VRAM" on a machine that plainly had a GPU.
  */
-export function ServerHardwareRow({ resources, rows }: { resources?: SystemResources | undefined; rows: ServerRow[] }) {
-  const vram = rows.filter((row) => row.vramTotal !== undefined && row.vramTotal > 0);
-  const vramUsage = vram.reduce((total, row) => total + (row.vramUsage ?? 0), 0);
-  const vramTotal = vram.reduce((total, row) => total + (row.vramTotal ?? 0), 0);
+export function ServerHardwareRow({ resources }: { resources?: SystemResources | undefined }) {
+  const gpu = resources?.gpu;
 
   return (
     <div className="mb-4 grid grid-cols-4 gap-3 max-[1000px]:grid-cols-2">
@@ -81,12 +78,10 @@ export function ServerHardwareRow({ resources, rows }: { resources?: SystemResou
         colour="var(--amber)"
       />
       <Meter
-        label="Runtime VRAM"
-        value={vramTotal === 0 ? '—' : `${vramUsage} / ${vramTotal} MB`}
-        detail={
-          vramTotal === 0 ? 'No runtime reports its own VRAM' : `Reported by ${vram.map((row) => row.label).join(', ')}`
-        }
-        percent={vramTotal === 0 ? undefined : (vramUsage / vramTotal) * 100}
+        label="System VRAM"
+        value={gpu?.totalBytes ? `${formatBytes(gpu.usedBytes ?? 0)} / ${formatBytes(gpu.totalBytes)}` : '—'}
+        detail={gpu?.totalBytes ? `${gpu.name ?? 'GPU'} · ${gpu.source}` : 'No GPU reading on this platform'}
+        percent={gpu?.totalBytes ? ((gpu.usedBytes ?? 0) / gpu.totalBytes) * 100 : undefined}
         colour="var(--pink)"
       />
     </div>

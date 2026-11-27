@@ -13,6 +13,12 @@
     <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/icon.svg" />
+    <!--
+      Apply the cached theme before the module graph loads, so a light choice does not paint
+      dark first. The file is self-hosted (the CSP allows `script-src 'self'`); it is the only
+      script outside the app bundle and it makes no network request.
+    -->
+    <script src="/theme-init.js"></script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="LoFi Studio" />

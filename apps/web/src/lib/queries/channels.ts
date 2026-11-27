@@ -41,8 +41,15 @@ export function useChannels(options: { poll?: boolean } = {}) {
   return useQuery({
     queryKey: channelKeys.list,
     queryFn: fetchChannels,
-    // Polling is on by default so a channel that drops into `retrying` shows it.
-    refetchInterval: options.poll === false ? false : 5_000,
+    // Polling is on only while at least one channel is enabled. A disabled channel has no relay
+    // to report, so a five-second read was pure noise (the server already skips it).
+    refetchInterval:
+      options.poll === false
+        ? false
+        : (query) => {
+            const channels = query.state.data as ChannelWithStatus[] | undefined;
+            return channels?.some((channel) => channel.enabled) ? 5_000 : false;
+          },
   });
 }
 

@@ -145,6 +145,11 @@ a second `version` field.
 
 ## The editor
 
+- **All workflows is the first tab and the landing view.** The strip is
+  `All workflows · Editor · Categories · History · Triggers · Versions`; the old
+  `Runs` tab is now **History** (a persisted `runs` value is mapped to `history` on
+  load). A newly created workflow still opens the editor, because that is where its
+  graph can be seen.
 - **The canvas is ReactFlow's state, not a store slice.** `useWorkflowEditor` owns nodes, edges,
   selection and dirty tracking; `workflowsStore` keeps only the persisted view (the open tab and the
   open workflow), and both are re-validated on load so a stale value falls back instead of rendering

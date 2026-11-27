@@ -168,6 +168,8 @@ export interface Project {
   description: string;
   status: 'active' | 'paused' | 'archived';
   environment: 'local' | 'staging' | 'production';
+  /** The project's accent, used for its card's top border and editor chrome. */
+  color?: string;
   members: ProjectMember[];
   retentionDays: number;
   /**

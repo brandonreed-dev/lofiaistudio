@@ -237,13 +237,22 @@ describe('ProjectsPanel', () => {
     await screen.findByText('EDITOR:p1');
   });
 
-  it('starts a new project through the shared drawer', async () => {
+  it('creates a project through its own modal, with the chosen accent', async () => {
     renderPanel();
     await screen.findByText('AI Clips');
 
     fireEvent.click(screen.getByRole('button', { name: /New project/ }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'New one' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'A fresh project' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
-    expect(useOrchestrationStore.getState().drawerKind).toBe('project');
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        method: 'POST',
+        url: '/api/projects',
+        body: expect.objectContaining({ name: 'New one', description: 'A fresh project', color: '#7c5cff' }),
+      }),
+    );
   });
 
   it('has no accessibility violations', async () => {

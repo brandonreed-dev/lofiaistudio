@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { newId } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { createEntity, updateEntity } from '@/lib/queries/collections';
@@ -5,6 +6,7 @@ import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useOrchestrationStore, type DrawerKind } from '@/stores/orchestrationStore';
 import { projectIdForCreate } from '@/stores/projectScopeStore';
+import { DEFAULT_PROJECT_COLOR } from '@/components/panels/projects/projectCatalog';
 import type {
   Agent,
   Integration,
@@ -14,10 +16,28 @@ import type {
   Workflow as WorkflowEntity,
 } from '@lofiaistudio/shared';
 import { Input, Select, Textarea } from '@/components/ui/input';
-import { AgentLightbox } from '@/components/panels/agents/parts/lightbox/AgentLightbox';
-import { IntegrationLightbox } from '@/components/panels/integrations/parts/lightbox/IntegrationLightbox';
-import { SkillLightbox } from '@/components/panels/skills/parts/lightbox/SkillLightbox';
-import { JobLightbox } from '@/components/panels/jobs/parts/lightbox/JobLightbox';
+
+/**
+ * The four panel-owned editors are code-split.
+ *
+ * Importing them statically put every one of those panels' forms in the shell chunk, so the
+ * "lazy" routes still paid for Agents + Integrations + Skills + Jobs on first paint. They load
+ * only when a drawer of that kind is actually opened.
+ */
+const AgentLightbox = lazy(() =>
+  import('@/components/panels/agents/parts/lightbox/AgentLightbox').then((m) => ({ default: m.AgentLightbox })),
+);
+const IntegrationLightbox = lazy(() =>
+  import('@/components/panels/integrations/parts/lightbox/IntegrationLightbox').then((m) => ({
+    default: m.IntegrationLightbox,
+  })),
+);
+const SkillLightbox = lazy(() =>
+  import('@/components/panels/skills/parts/lightbox/SkillLightbox').then((m) => ({ default: m.SkillLightbox })),
+);
+const JobLightbox = lazy(() =>
+  import('@/components/panels/jobs/parts/lightbox/JobLightbox').then((m) => ({ default: m.JobLightbox })),
+);
 
 type DrawerEditableEntity = Agent | WorkflowEntity | Skill | TaskSchedule | Project | Integration;
 
@@ -78,13 +98,15 @@ export function QuickDrawer() {
    */
   if (currentKind === 'agent') {
     return (
-      <AgentLightbox
-        key={drawerEntityId ?? 'new'}
-        agent={agent}
-        tab={drawerTab}
-        onTabChange={setDrawerTab}
-        onClose={closeDrawer}
-      />
+      <Suspense fallback={null}>
+        <AgentLightbox
+          key={drawerEntityId ?? 'new'}
+          agent={agent}
+          tab={drawerTab}
+          onTabChange={setDrawerTab}
+          onClose={closeDrawer}
+        />
+      </Suspense>
     );
   }
 
@@ -99,13 +121,15 @@ export function QuickDrawer() {
    */
   if (currentKind === 'skill') {
     return (
-      <SkillLightbox
-        key={drawerEntityId ?? 'new'}
-        skill={skillEntity}
-        tab={drawerTab}
-        onTabChange={setDrawerTab}
-        onClose={closeDrawer}
-      />
+      <Suspense fallback={null}>
+        <SkillLightbox
+          key={drawerEntityId ?? 'new'}
+          skill={skillEntity}
+          tab={drawerTab}
+          onTabChange={setDrawerTab}
+          onClose={closeDrawer}
+        />
+      </Suspense>
     );
   }
 
@@ -119,13 +143,15 @@ export function QuickDrawer() {
    */
   if (currentKind === 'integration') {
     return (
-      <IntegrationLightbox
-        key={drawerEntityId ?? 'picker'}
-        rowId={drawerEntityId}
-        tab={drawerTab}
-        onTabChange={setDrawerTab}
-        onClose={closeDrawer}
-      />
+      <Suspense fallback={null}>
+        <IntegrationLightbox
+          key={drawerEntityId ?? 'picker'}
+          rowId={drawerEntityId}
+          tab={drawerTab}
+          onTabChange={setDrawerTab}
+          onClose={closeDrawer}
+        />
+      </Suspense>
     );
   }
 
@@ -138,13 +164,15 @@ export function QuickDrawer() {
    */
   if (currentKind === 'job') {
     return (
-      <JobLightbox
-        key={drawerEntityId ?? 'new'}
-        schedule={(entity as TaskSchedule | undefined) ?? null}
-        workflows={workflows}
-        agents={agents}
-        onClose={closeDrawer}
-      />
+      <Suspense fallback={null}>
+        <JobLightbox
+          key={drawerEntityId ?? 'new'}
+          schedule={(entity as TaskSchedule | undefined) ?? null}
+          workflows={workflows}
+          agents={agents}
+          onClose={closeDrawer}
+        />
+      </Suspense>
     );
   }
 
@@ -238,6 +266,17 @@ export function QuickDrawer() {
               </label>
               {/* The `integration`, `job` and `skill` kinds are delegated to their panels' editors
                   above, so this form never receives them. */}
+              {currentKind === 'project' && (
+                <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
+                  <span>Accent colour</span>
+                  <Input
+                    name="color"
+                    type="color"
+                    className="h-9 w-20 p-1"
+                    defaultValue={(entity as { color?: string } | null)?.color ?? DEFAULT_PROJECT_COLOR}
+                  />
+                </label>
+              )}
               {currentKind === 'workflow' && (
                 <>
                   <label className="flex flex-col gap-1.5 [&>span]:text-xs [&>span]:font-semibold [&>span]:text-[var(--text-1)]">
@@ -319,7 +358,14 @@ function buildDrawerPayload(
   // The `skill` kind is delegated to the Skills panel's editor above, so it never reaches this
   // payload builder — and the fields this branch used to write (`usedBy`, `runs7d`, `avgLatency`)
   // are the ones the panel no longer reads.
-  if (kind === 'project') return { name, description, status: 'active' };
+  if (kind === 'project') {
+    return {
+      name,
+      description,
+      status: 'active',
+      color: String(form.get('color') || DEFAULT_PROJECT_COLOR),
+    };
+  }
   return { name, category: 'Custom', status: 'needs_config' };
 }
 function capitalize(value: string) {

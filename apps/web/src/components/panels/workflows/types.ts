@@ -18,13 +18,24 @@
  * an older build (or a hand-edited store) cannot land the panel on a tab that renders
  * nothing.
  */
-export const WORKFLOW_TABS = ['editor', 'all', 'categories', 'runs', 'triggers', 'versions'] as const;
+export const WORKFLOW_TABS = ['all', 'editor', 'categories', 'history', 'triggers', 'versions'] as const;
 
 export type WorkflowTab = (typeof WORKFLOW_TABS)[number];
 
 /** True when a persisted value is still a tab this build renders. */
 export function isWorkflowTab(value: unknown): value is WorkflowTab {
   return typeof value === 'string' && (WORKFLOW_TABS as readonly string[]).includes(value);
+}
+
+/**
+ * Normalise a persisted tab.
+ *
+ * `runs` was renamed to `history`; a store written before the rename must land on the new tab
+ * rather than falling back to the default, which would hide the run list the user left open.
+ */
+export function normaliseWorkflowTab(value: unknown): WorkflowTab | null {
+  if (value === 'runs') return 'history';
+  return isWorkflowTab(value) ? value : null;
 }
 
 /** The editor inspector's tabs. */

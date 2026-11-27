@@ -231,12 +231,13 @@ At the time of writing this affects `lfm3` (LFM3-1.7B, LFM3-Omni-2B) and `gemma-
 
 ## The installed tab
 
-- **Stat row** — installed, loaded in memory, on disk (Σ reported sizes), and memory
-  in use. The last one shows a runtime's own `vramUsage`/`vramTotal` (only ComfyUI
-  advertises them, via `/system_stats`); when none does, the card reads *"Not
-  reported"*. Nothing in this app exposes the machine's RAM, and no runtime
-  attributes bytes to an individual model, so the mock's per-model segmented `32 GB`
-  bar could only have been invented.
+- **Stat row** — five cards: installed, loaded in memory, on disk (Σ reported sizes),
+  **System memory** and **System VRAM**. The last two read `GET /api/system/resources`, the
+  same host figures the Dashboard and Servers use; `System VRAM` comes from `nvidia-smi` (or
+  AMD's sysfs) and reads `—` when the platform has no reading. The old "Memory in use" card
+  showed a runtime's own `vramUsage` (only ComfyUI advertises it), so it said "Not reported" on
+  most machines. No runtime attributes bytes to an individual model, so the mock's per-model
+  segmented `32 GB` bar is still not drawn.
 - **Filters** — search (name, id, runtime), modality chips (the real `Modality`
   union), a runtime select built from the runtimes actually present, and a status
   select. `Clear` resets all four.

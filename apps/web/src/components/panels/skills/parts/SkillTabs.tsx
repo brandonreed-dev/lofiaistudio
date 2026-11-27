@@ -9,7 +9,7 @@ import { useSkillsStore } from '@/stores/skillsStore';
  * held a hard-coded array of three skills whose "Install" button created *duplicates* of the
  * seeded rows. Import is the honest version of that idea, and it lives in the header.
  */
-export function SkillTabs({ counts }: { counts: Record<'installed' | 'custom' | 'categories', number> }) {
+export function SkillTabs({ counts }: { counts: Record<'installed' | 'custom' | 'categories' | 'history', number> }) {
   const tab = useSkillsStore((state) => state.tab);
   const setTab = useSkillsStore((state) => state.setTab);
 
@@ -17,6 +17,7 @@ export function SkillTabs({ counts }: { counts: Record<'installed' | 'custom' | 
     { value: 'installed' as const, label: 'Installed', count: counts.installed },
     { value: 'custom' as const, label: 'Custom', count: counts.custom },
     { value: 'categories' as const, label: 'Categories', count: counts.categories },
+    { value: 'history' as const, label: 'History', count: counts.history },
   ];
 
   return (

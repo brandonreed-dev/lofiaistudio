@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorState, EmptyState, LoadingState } from '@/components/ui/feedback';
+import { Pagination, pageCountFor, pageSlice } from '@/components/ui/pagination';
 import { useCollection } from '@/lib/queries/collections';
 import { useRuntimes } from '@/lib/queries/runtimes';
 import { useSkillVersions } from '@/lib/queries/skillVersions';
@@ -23,6 +24,7 @@ import { SkillFilterBar } from './parts/installed/SkillFilterBar';
 import { SkillGrid } from './parts/installed/SkillGrid';
 import { SkillTable } from './parts/installed/SkillTable';
 import { SkillCategoriesTab } from './parts/categories/SkillCategoriesTab';
+import { SkillHistoryTab } from './parts/history/SkillHistoryTab';
 import {
   filterSkills,
   isCustomSkill,
@@ -109,6 +111,16 @@ export function SkillsPanel() {
     [category, entries, execution, getTags, search, sort, starredOnly, status, tab],
   );
 
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+  const { rows: pageEntries, page: currentPage } = pageSlice(visible, page, PAGE_SIZE);
+  const pages = pageCountFor(visible.length, PAGE_SIZE);
+
+  // A filter or tab change is a new list; keeping page 4 would show an arbitrary slice.
+  useEffect(() => {
+    setPage(1);
+  }, [tab, search, category, execution, status, starredOnly, sort, visible.length]);
+
   const kpis = useMemo(
     () => skillKpis({ skills, entries, runs: currentRuns, previousRuns }),
     [currentRuns, entries, previousRuns, skills],
@@ -120,8 +132,9 @@ export function SkillsPanel() {
       installed: skills.length,
       custom: entries.filter((entry) => isCustomSkill(entry.skill)).length,
       categories: skillCategoryCounts(skills).length,
+      history: currentRuns.length,
     }),
-    [entries, skills],
+    [currentRuns.length, entries, skills],
   );
   const selectedEntries = useMemo(
     () => entries.filter((entry) => selection.includes(entry.skill.id)),
@@ -189,6 +202,8 @@ export function SkillsPanel() {
                 setTab('installed');
               }}
             />
+          ) : tab === 'history' ? (
+            <SkillHistoryTab />
           ) : (
             <>
               <SkillFilterBar skills={skills} entries={entries} searchRef={searchRef} />
@@ -214,14 +229,24 @@ export function SkillsPanel() {
                   }
                 />
               ) : view === 'grid' ? (
-                <SkillGrid entries={visible} actions={actions} onToggleStar={(skillId) => toggleStar(skillId)} />
+                <SkillGrid entries={pageEntries} actions={actions} onToggleStar={(skillId) => toggleStar(skillId)} />
               ) : (
                 <SkillTable
-                  entries={visible}
+                  entries={pageEntries}
                   actions={actions}
                   selection={selection}
                   onToggleSelected={toggleSelected}
                   onToggleStar={(skillId) => toggleStar(skillId)}
+                />
+              )}
+
+              {pages > 1 && (
+                <Pagination
+                  page={currentPage}
+                  pageCount={pages}
+                  onPage={setPage}
+                  label="Skill pages"
+                  className="mt-3"
                 />
               )}
             </>

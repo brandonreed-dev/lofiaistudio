@@ -1,4 +1,3 @@
-import { Play } from 'lucide-react';
 import { relativeTime } from '@/components/ui/feedback';
 import type { AgentActions } from '../hooks/useAgentActions';
 import { lastActiveAt } from '../agentHelpers';
@@ -56,15 +55,6 @@ export function AgentList({ items, actions }: { items: RosterItemProps[]; action
               <span className="mr-1 text-[11px] text-[var(--text-3)]">
                 {agent.lastRunAt ? relativeTime(lastActiveAt(agent)) : 'never run'}
               </span>
-              <button
-                type="button"
-                disabled={actions.busy}
-                onClick={() => void actions.run(agent)}
-                aria-label={`Run ${agent.name}`}
-                className="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-3 [&>svg]:w-3"
-              >
-                <Play />
-              </button>
               <button
                 type="button"
                 onClick={() => actions.edit(agent)}

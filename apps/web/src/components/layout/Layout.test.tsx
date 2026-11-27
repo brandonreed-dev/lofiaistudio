@@ -151,6 +151,12 @@ vi.mock('@/components/ui/error-boundary', () => ({
 vi.mock('./CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('./QuickDrawer', () => ({ QuickDrawer: () => null }));
 vi.mock('./CheckMark', () => ({ CheckMark: () => null }));
+vi.mock('./NotificationCenter', () => ({ NotificationCenter: () => null }));
+// The real hook reads `/api/settings`; the shell test stubs the query layer, not the hook's
+// persistence rules (those live in `useThemeSync.test.tsx`).
+vi.mock('./hooks/useThemeSync', () => ({
+  useThemeSync: () => ({ theme: appState.theme, toggleTheme: vi.fn() }),
+}));
 
 function renderLayout() {
   const router = createMemoryRouter(

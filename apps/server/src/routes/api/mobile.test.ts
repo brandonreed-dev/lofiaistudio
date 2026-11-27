@@ -126,6 +126,54 @@ describe('GET /api/mobile/host', () => {
   });
 });
 
+describe('paired devices', () => {
+  it('lists only the mobile tokens owned by the signed-in user', async () => {
+    auth.setAuthEnabled(true);
+    seedUser('owner-devices');
+    const { token: session } = auth.createSession('owner-devices');
+    auth.createApiToken({ userId: 'owner-devices', name: 'Pixel', scopes: ['read', 'write'], kind: 'mobile' });
+    auth.createApiToken({ userId: 'owner-devices', name: 'CLI', scopes: ['read'] });
+
+    const res = await apiRequest(app).get('/api/mobile/devices').set('Authorization', `Bearer ${session}`).expect(200);
+
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).toMatchObject({ name: 'Pixel', kind: 'mobile' });
+    // The hash is never in the payload.
+    expect(res.body.data[0]).not.toHaveProperty('tokenHash');
+  });
+
+  it('revokes a device, and refuses one that belongs to somebody else', async () => {
+    auth.setAuthEnabled(true);
+    seedUser('owner-revoke');
+    seedUser('owner-other');
+    const { token: session } = auth.createSession('owner-revoke');
+    const mine = auth.createApiToken({
+      userId: 'owner-revoke',
+      name: 'Pixel',
+      scopes: ['read', 'write'],
+      kind: 'mobile',
+    });
+    const theirs = auth.createApiToken({
+      userId: 'owner-other',
+      name: 'Their phone',
+      scopes: ['read', 'write'],
+      kind: 'mobile',
+    });
+
+    await apiRequest(app)
+      .delete(`/api/mobile/devices/${theirs.summary.id}`)
+      .set('Authorization', `Bearer ${session}`)
+      .expect(404);
+
+    await apiRequest(app)
+      .delete(`/api/mobile/devices/${mine.summary.id}`)
+      .set('Authorization', `Bearer ${session}`)
+      .expect(200);
+
+    expect(auth.listApiTokensForUser('owner-revoke').some((token) => token.id === mine.summary.id)).toBe(false);
+  });
+});
+
 describe('POST /api/mobile/pair', () => {
   it('mints a device token for the signed-in user, and returns it once', async () => {
     vi.stubEnv('LOFIAISTUDIO_LAN', '1');

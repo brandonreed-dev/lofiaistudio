@@ -518,9 +518,11 @@ function createDefaults() {
       workflowId: 'workflow-daily-shorts',
       agentId: JAYNE_AGENT_ID,
       cron: '0 6 * * *',
-      enabled: true,
+      // A fresh install has no models yet, so an enabled pipeline here would call runtimes
+      // that do not exist and write failures into the Dashboard/Activity figures. The row is
+      // kept as an example and can be switched on once the user has models.
+      enabled: false,
       nextRunAt: new Date(Date.now() + 14 * 60 * 1000).toISOString(),
-      lastStatus: 'completed',
       createdAt,
       updatedAt: createdAt,
     },
@@ -529,9 +531,11 @@ function createDefaults() {
       name: 'Runtime check',
       workflowId: 'workflow-runtime-check',
       cron: '*/30 * * * *',
-      enabled: true,
+      // Same rule: nothing runs on a schedule until the user turns it on. The old seed also
+      // stamped `lastStatus: 'completed'`, which made the Jobs panel claim a run that never
+      // happened.
+      enabled: false,
       nextRunAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-      lastStatus: 'completed',
       createdAt,
       updatedAt: createdAt,
     },
@@ -587,28 +591,14 @@ function createDefaults() {
     },
   ];
 
-  const activity = [
-    {
-      id: 'activity-seed-1',
-      type: 'system.seeded',
-      title: 'MVP workspace initialized',
-      message: 'Seeded agents, workflows, skills, and tasks for the orchestration MVP.',
-      tone: 'green',
-      status: 'info',
-      entityType: 'workspace',
-      createdAt,
-    },
-    {
-      id: 'activity-seed-2',
-      type: 'runtime.ready',
-      title: 'Runtime hub ready',
-      message: 'Ollama, ComfyUI, and Qwen3 audio endpoints are configured for local-first operation.',
-      tone: 'cyan',
-      status: 'info',
-      entityType: 'runtime',
-      createdAt,
-    },
-  ];
+  /**
+   * No activity rows are seeded.
+   *
+   * The two rows that used to live here ("MVP workspace initialized" and "Runtime hub ready")
+   * were not events — nothing happened — and they inflated the Activity log and Dashboard on a
+   * fresh install. The first real event is the first thing the user does.
+   */
+  const activity: unknown[] = [];
 
   return { agents, skills, workflows, taskSchedules, projects, integrations, activity };
 }
@@ -633,7 +623,8 @@ export function initializeDatabase(): void {
       qwen3Audio: 'http://localhost:8001',
     },
     outputDir: outputsDir(),
-    theme: 'system',
+    // Dark is the Studio's default (the shell hydrates this value on boot).
+    theme: 'dark',
     cloudProviders: [],
   };
 

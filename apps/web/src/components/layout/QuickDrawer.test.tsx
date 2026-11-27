@@ -126,11 +126,11 @@ describe('QuickDrawer', () => {
     expect(screen.getByText('Project')).toBeDefined();
   });
 
-  it('delegates the agent kind to the panel lightbox', () => {
+  it('delegates the agent kind to the panel lightbox', async () => {
     useKind('agent');
     render(<QuickDrawer />);
 
-    expect(screen.getByTestId('agent-lightbox')).toBeDefined();
+    expect(await screen.findByTestId('agent-lightbox')).toBeDefined();
     const props = lightbox.render.mock.calls[0]![0] as { tab: string; agent: unknown; onClose: () => void };
     expect(props.tab).toBe('configure');
     expect(props.agent).toBeUndefined();
@@ -139,20 +139,21 @@ describe('QuickDrawer', () => {
     expect(closeDrawer).toHaveBeenCalled();
   });
 
-  it('passes the tab the store asked for, so Edit and a card click differ', () => {
+  it('passes the tab the store asked for, so Edit and a card click differ', async () => {
     useKind('agent', 'a1');
     render(<QuickDrawer />);
+    await screen.findByTestId('agent-lightbox');
 
     const props = lightbox.render.mock.calls[0]![0] as { tab: string; onTabChange: unknown };
     expect(props.tab).toBe('configure');
     expect(props.onTabChange).toBe(setDrawerTab);
   });
 
-  it('delegates the integration kind to the panel editor, with the row id', () => {
+  it('delegates the integration kind to the panel editor, with the row id', async () => {
     useKind('integration', 'cloud:openai');
     render(<QuickDrawer />);
 
-    expect(screen.getByTestId('integration-lightbox')).toBeDefined();
+    expect(await screen.findByTestId('integration-lightbox')).toBeDefined();
     const props = integrationEditor.render.mock.calls[0]![0] as {
       rowId: string | null;
       tab: string;

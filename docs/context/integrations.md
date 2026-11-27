@@ -33,6 +33,9 @@ The panel used to be `CloudProvidersPanel.tsx`: a cloud-API-key list wearing the
 Integrations name, with no tests and no folder. The redesign is what makes the title
 true — five other sources the app already had were invisible in it, social accounts
 joined as the seventh when the Socials panel shipped, and the Craft suite is the eighth.
+**Replicate and Fal.ai were retired from `CLOUD_PROVIDERS`**: neither had an adapter, so
+their rows could only offer a key field that led to a 404 at generation time. Their ids
+remain in the `CloudProvider` union so an old stored row still type-checks.
 
 ## The eight sources
 

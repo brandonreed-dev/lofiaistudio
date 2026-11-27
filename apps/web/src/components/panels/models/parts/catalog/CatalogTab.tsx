@@ -21,7 +21,9 @@ export function CatalogTab() {
   const { catalog, catalogLoading, catalogError, searchCatalog, repoFiles, repoFilesLoading, fetchRepoFiles } =
     useModelStore();
   const startDownload = useStartDownload();
-  const [query, setQuery] = useState('qwen');
+  // Empty by default: a hard-coded "qwen" made every visit look like a search
+  // the user had typed, and it filtered the catalogue before they touched it.
+  const [query, setQuery] = useState('');
   const [modality, setModality] = useState<'all' | Modality>('all');
   /** Cache key of the repo whose file list is expanded (see `repoFilesKey`). */
   const [expanded, setExpanded] = useState<string | null>(null);

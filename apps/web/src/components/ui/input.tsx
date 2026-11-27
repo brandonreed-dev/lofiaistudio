@@ -81,5 +81,16 @@ export const Select = forwardRef<HTMLSelectElement, ComponentProps<'select'>>(fu
   ref,
 ) {
   const fieldId = useFieldId(id);
-  return <select ref={ref} id={fieldId} className={cn(CONTROL_BASE, FOCUS_RING, DISABLED, className)} {...props} />;
+  // A native select centres its own text, so vertical padding is what makes an
+  // `h-8` caller clip the label (Agents' "Sort:", the Skills filters, Servers'
+  // "Built-in"). `h-9 py-0` is the default; a caller that sets `h-8` keeps `py-0`
+  // and therefore still fits.
+  return (
+    <select
+      ref={ref}
+      id={fieldId}
+      className={cn(CONTROL_BASE, 'h-9 py-0', FOCUS_RING, DISABLED, className)}
+      {...props}
+    />
+  );
 });

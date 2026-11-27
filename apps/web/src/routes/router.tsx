@@ -1,15 +1,21 @@
-import { lazy, useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
-import { AuthPage } from '@/components/panels/auth/AuthPage';
-import { ProjectEditorPage } from '@/components/panels/projects/ProjectEditorPage';
 import { useAuthStore } from '@/stores/authStore';
 import type { View } from '@/stores';
 import { APP_ROUTES } from './routePaths';
 
 // Every routed view owns a page component, loaded lazily for code splitting.
 // `reports`/`posts`/`issues`/`plugins` are placeholders until built out.
+//
+// `AuthPage` and `ProjectEditorPage` are lazy too: importing them eagerly put the auth form and
+// the ReactFlow project editor in the shell chunk, which is the same problem the routes were
+// meant to solve.
+const AuthPage = lazy(() => import('@/components/panels/auth/AuthPage').then((m) => ({ default: m.AuthPage })));
+const ProjectEditorPage = lazy(() =>
+  import('@/components/panels/projects/ProjectEditorPage').then((m) => ({ default: m.ProjectEditorPage })),
+);
 const DashboardPage = lazy(() =>
   import('@/components/panels/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel })),
 );
@@ -146,7 +152,11 @@ export interface AppRouteHandle {
 
 function viewElement(view: View): ReactNode {
   if (view === 'project-editor') {
-    return <ProjectEditorPage />;
+    return (
+      <Suspense fallback={<div className="p-6 text-[var(--text-2)]">Loading…</div>}>
+        <ProjectEditorPage />
+      </Suspense>
+    );
   }
   const Page = VIEW_PAGES[view];
   return Page ? <Page /> : <Navigate to="/dashboard" replace />;
@@ -199,7 +209,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/login',
-    element: <AuthPage />,
+    element: (
+      <Suspense fallback={<div className="p-6 text-[var(--text-2)]">Loading…</div>}>
+        <AuthPage />
+      </Suspense>
+    ),
   },
 ]);
 

@@ -146,22 +146,18 @@ describe('buildIntegrationDirectory', () => {
     const { rows } = buildIntegrationDirectory(sources({ cloudProviders: [cloudProvider()] }));
     const cloud = rows.filter((row) => row.kind === 'cloud');
 
-    // The catalogue ships twelve providers; a provider with no key is still a row,
-    // because the directory is where you discover what is available.
+    // A provider with no key is still a row, because the directory is where you discover what is
+    // available. The count follows the catalogue (Replicate and Fal.ai were retired).
     expect(cloud).toHaveLength(Object.keys(CLOUD_PROVIDERS).length);
-    expect(cloud).toHaveLength(12);
+    expect(cloud).toHaveLength(10);
     expect(cloud.find((row) => row.sourceId === 'openai')?.status).toBe('connected');
     expect(cloud.find((row) => row.sourceId === 'anthropic')?.status).toBe('unconfigured');
   });
 
-  it('names a provider with no adapter, and offers it nothing at all', () => {
+  it('does not list the retired providers', () => {
     const { rows } = buildIntegrationDirectory(sources({}));
-    const replicate = rows.find((row) => row.id === 'cloud:replicate');
 
-    expect(replicate?.statusLabel).toBe('No adapter yet');
-    expect(replicate?.modalities).toEqual([]);
-    expect(replicate?.capabilities).toEqual({ editable: false, tabs: [], remove: false, toggle: false });
-    expect(replicate?.statusReason).toMatch(/no adapter yet/i);
+    expect(rows.some((row) => row.id === 'cloud:replicate' || row.id === 'cloud:fal-ai')).toBe(false);
   });
 
   it('honours the stored enabled flag: a keyed provider switched off reads disabled', () => {
@@ -356,7 +352,7 @@ describe('integrationStats', () => {
 
     expect(stats.total).toBe(rows.length);
     expect(stats.keysStored).toBe(1);
-    expect(stats.cloudTotal).toBe(12);
+    expect(stats.cloudTotal).toBe(10);
     expect(stats.channelsLive).toBe(1);
     expect(stats.channelTotal).toBe(2);
     expect(stats.connected + stats.attention + stats.disabled + stats.unconfigured).toBe(stats.total);

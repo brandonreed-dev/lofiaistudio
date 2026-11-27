@@ -83,6 +83,17 @@ vi.mock('@/lib/queries/runtimes', () => ({
   useConnectRuntimes: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 
+vi.mock('@/lib/queries/system', () => ({
+  useSystemResources: () => ({
+    data: {
+      memory: { totalBytes: 32_000, freeBytes: 8_000, usedBytes: 24_000 },
+      cpu: { cores: 8 },
+      gpu: { name: 'Test GPU', totalBytes: 12_000, usedBytes: 6_000, source: 'nvidia-smi' },
+      sampledAt: '2026-01-01T00:00:00.000Z',
+    },
+  }),
+}));
+
 vi.mock('@/components/ui/dialog', () => ({
   useAppDialog: () => ({ dialog: null, info: vi.fn(), prompt: vi.fn(), confirm: dialogHarness.confirm }),
 }));
@@ -294,25 +305,10 @@ describe('ModelsPanel — the installed list', () => {
     expect(screen.getByText('Installed models').parentElement?.textContent).toContain('2');
     expect(screen.getByText('Loaded in memory').parentElement?.textContent).toContain('1');
     expect(screen.getByText('On disk').parentElement?.textContent).toContain('3.6 GB');
-    // No runtime advertises memory, so the card says so instead of inventing a bar.
-    expect(screen.getByText('Not reported')).toBeTruthy();
-  });
-
-  it('shows the runtime’s own memory figure when one reports it', () => {
-    runtimeState.runtimes = [
-      {
-        type: 'comfyui',
-        connected: true,
-        endpoint: 'http://localhost:8188',
-        models: [],
-        vramUsage: 6_000_000_000,
-        vramTotal: 24_000_000_000,
-      },
-    ];
-    renderPanel();
-
-    expect(screen.getByText('5.6 GB / 22.4 GB')).toBeTruthy();
-    expect(screen.getByText('ComfyUI reports this')).toBeTruthy();
+    // The two memory cards are the host's figures, not a runtime's own report.
+    expect(screen.getByText('System memory')).toBeTruthy();
+    expect(screen.getByText('System VRAM')).toBeTruthy();
+    expect(screen.getByText('Test GPU · nvidia-smi')).toBeTruthy();
   });
 });
 

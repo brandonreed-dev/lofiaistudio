@@ -103,7 +103,7 @@ describe('draftFromSettings', () => {
   it('falls back to the shared defaults when nothing has been stored', () => {
     const draft = draftFromSettings(undefined);
 
-    expect(draft.theme).toBe('system');
+    expect(draft.theme).toBe('dark');
     expect(draft.modelsDir).toBe('');
     expect(draft.runtimes.ollama).toBe(DEFAULT_RUNTIME_ENDPOINTS.ollama);
     expect(draft.runtimes.comfyui).toBe(DEFAULT_RUNTIME_ENDPOINTS.comfyui);
@@ -116,7 +116,7 @@ describe('draftFromSettings', () => {
     // A hand-edited store, or a record written before the validator existed.
     const draft = draftFromSettings({ ...STORED, theme: 'purple' as never });
 
-    expect(draft.theme).toBe('system');
+    expect(draft.theme).toBe('dark');
   });
 
   it('treats a non-string endpoint as unset', () => {
@@ -130,7 +130,7 @@ describe('defaultsDraft', () => {
   it('is the shared constants, and clears the models directory', () => {
     const draft = defaultsDraft();
 
-    expect(draft.theme).toBe('system');
+    expect(draft.theme).toBe('dark');
     expect(draft.runtimes.ollama).toBe(DEFAULT_RUNTIME_ENDPOINTS.ollama);
     // `''` is the server's own "go back to the default" contract; writing a literal path
     // would pin a stale one.

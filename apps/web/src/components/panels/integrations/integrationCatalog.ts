@@ -58,6 +58,8 @@ export const CLOUD_PROVIDER_COLOURS: Record<CloudProvider, string> = {
   deepseek: '#0066ff',
   'stability-ai': '#a855f7',
   elevenlabs: '#f59e0b',
+  // Retired from `CLOUD_PROVIDERS`; the union keeps their ids so an old stored row still
+  // type-checks, and this table keeps a colour for it.
   replicate: '#111827',
   'fal-ai': '#ec4899',
   'together-ai': '#2563eb',

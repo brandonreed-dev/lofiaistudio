@@ -97,7 +97,7 @@ export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent, onOpenParams 
         {title}
       </h1>
 
-      <div className="flex rounded-[10px] bg-[var(--bg-2)] p-[3px]" role="group" aria-label="Calendar view">
+      <div className="flex shrink-0 rounded-[10px] bg-[var(--bg-2)] p-[3px]" role="group" aria-label="Calendar view">
         {VIEWS.map((option) => (
           <button
             key={option.key}
@@ -105,7 +105,7 @@ export function CalendarHeader({ inputRef, onQuickAdd, onNewEvent, onOpenParams 
             aria-pressed={view === option.key}
             onClick={() => setView(option.key)}
             className={cn(
-              'cursor-pointer rounded-lg px-3 py-1 text-[13px] font-medium transition-colors',
+              'cursor-pointer whitespace-nowrap rounded-lg px-3 py-1 text-[13px] font-medium transition-colors',
               view === option.key
                 ? 'bg-[var(--bg-1)] text-[var(--text-0)] shadow-[0_1px_3px_rgba(0,0,0,0.13)]'
                 : 'text-[var(--text-2)] hover:text-[var(--text-0)]',

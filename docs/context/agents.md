@@ -224,7 +224,14 @@ cost, so it could only be invented (`docs/dashboard.md` made the same call).
   triggers and run history will be removed".
 - **The name is the button** that opens the editor on Overview; the card itself is
   not a click target, so no control nests inside another (the Models/Tasks rule).
-  The card's **Edit** button opens the same lightbox on Configure.
+  The card's **Edit** button opens the same lightbox on Configure. The card, list
+  and Overview no longer carry a **Run** button: the manual run endpoint remains
+  for schedules and API callers, but the UI's work paths are Chat and a board card.
+  **Status is a label**, not a four-way setting: the editor offers only
+  *Available* (stored `active`) and *Disabled*, and a running run is shown as
+  **Busy** by the working-now row. Legacy `idle`/`busy` rows still render their
+  label but are never written by the editor. The voice pickers list every installed
+  TTS/STT model (Qwen3, transformers.js and llama.cpp), not Qwen3 alone.
 
 ## Working now, and Stop
 

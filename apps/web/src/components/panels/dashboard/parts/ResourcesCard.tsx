@@ -1,7 +1,6 @@
 import { HardDrive } from 'lucide-react';
 import type { DashboardSummary, Modality } from '@lofiaistudio/shared';
 import { formatBytes } from '@/components/ui/feedback';
-import { useRuntimes } from '@/lib/queries/runtimes';
 import { useStorageSources } from '@/lib/queries/storage';
 import { useSystemResources } from '@/lib/queries/system';
 import { MODALITY_META } from '../dashboardCatalog';
@@ -33,10 +32,9 @@ function Meter({ label, value, pct, color }: { label: string; value: string; pct
  * when no runtime advertises it rather than as zero.
  */
 export function ResourcesCard({ summary, className }: { summary?: DashboardSummary | undefined; className?: string }) {
-  const { data: runtimes = [] } = useRuntimes();
   const { data: sources = [] } = useStorageSources();
   const { data: resources } = useSystemResources({ live: true });
-  const withVram = runtimes.find((runtime) => runtime.vramTotal !== undefined && runtime.vramUsage !== undefined);
+  const gpu = resources?.gpu;
   const existingSources = sources.filter((source) => source.exists).length;
   const modalities = (Object.keys(MODALITY_META) as Modality[]).filter(
     (modality) => (summary?.runtimes.byModality[modality] ?? 0) > 0,
@@ -62,20 +60,22 @@ export function ResourcesCard({ summary, className }: { summary?: DashboardSumma
         />
       )}
 
-      {withVram && withVram.vramTotal ? (
+      {gpu?.totalBytes ? (
         <Meter
-          label="Runtime memory (VRAM)"
-          value={`${formatBytes(withVram.vramUsage ?? 0)} / ${formatBytes(withVram.vramTotal)}`}
-          pct={((withVram.vramUsage ?? 0) / withVram.vramTotal) * 100}
+          label={`System VRAM${gpu.name ? ` · ${gpu.name}` : ''}`}
+          value={`${formatBytes(gpu.usedBytes ?? 0)} / ${formatBytes(gpu.totalBytes)}`}
+          pct={gpu.totalBytes > 0 ? ((gpu.usedBytes ?? 0) / gpu.totalBytes) * 100 : 0}
           color="var(--pink)"
         />
       ) : (
         <div className="mb-3">
           <div className="flex items-center justify-between gap-2 text-[12.5px]">
-            <span className="text-[var(--text-1)]">Runtime memory (VRAM)</span>
-            <strong>Not reported</strong>
+            <span className="text-[var(--text-1)]">System VRAM</span>
+            <strong>—</strong>
           </div>
-          <p className="mt-1 text-[11px] text-[var(--text-3)]">No connected runtime advertises its VRAM usage.</p>
+          <p className="mt-1 text-[11px] text-[var(--text-3)]">
+            No GPU reading on this platform. Runtimes report their own VRAM separately in Servers.
+          </p>
         </div>
       )}
 

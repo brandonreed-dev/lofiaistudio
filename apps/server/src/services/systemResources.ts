@@ -1,9 +1,18 @@
 import { cpus, freemem, totalmem, type CpuInfo } from 'os';
-import { statfs } from 'fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { readFile, statfs } from 'fs/promises';
 import { existsSync } from 'fs';
 import { dirname, resolve } from 'path';
-import type { SystemDiskResources, SystemMemoryResources, SystemResources } from '@lofiaistudio/shared';
+import type {
+  SystemDiskResources,
+  SystemGpuResources,
+  SystemMemoryResources,
+  SystemResources,
+} from '@lofiaistudio/shared';
 import { outputsDir } from './paths.js';
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Machine-wide resource readings for the Dashboard's Resources card.
@@ -78,10 +87,75 @@ export async function readDiskResources(path: string = outputsDir()): Promise<Sy
   }
 }
 
+/**
+ * Parse `nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader,nounits`.
+ *
+ * The first GPU is the one reported: a multi-GPU machine has no single "system VRAM" figure, and
+ * summing them would claim a pool that a single model cannot use. Values are MiB in the CLI's
+ * output and bytes here.
+ */
+export function parseNvidiaSmiGpu(output: string): SystemGpuResources | undefined {
+  const line = output
+    .split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .find(Boolean);
+  if (!line) return undefined;
+
+  const [name, total, used] = line.split(',').map((part) => part.trim());
+  const totalMib = Number(total);
+  if (!Number.isFinite(totalMib) || totalMib <= 0) return undefined;
+  const usedMib = Number(used);
+
+  return {
+    ...(name ? { name } : {}),
+    totalBytes: Math.round(totalMib * 1024 * 1024),
+    ...(Number.isFinite(usedMib) && usedMib >= 0 ? { usedBytes: Math.round(usedMib * 1024 * 1024) } : {}),
+    source: 'nvidia-smi',
+  };
+}
+
+async function readSysfsGpu(): Promise<SystemGpuResources | undefined> {
+  // AMD's amdgpu driver exposes these; NVIDIA's proprietary driver does not.
+  try {
+    const total = Number((await readFile('/sys/class/drm/card0/device/mem_info_vram_total', 'utf8')).trim());
+    if (!Number.isFinite(total) || total <= 0) return undefined;
+    const used = Number((await readFile('/sys/class/drm/card0/device/mem_info_vram_used', 'utf8')).trim());
+    return {
+      totalBytes: total,
+      ...(Number.isFinite(used) && used >= 0 ? { usedBytes: used } : {}),
+      source: 'sysfs',
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The host GPU's memory, from the best source this platform has.
+ *
+ * `nvidia-smi` is the one tool that reports both total and used for NVIDIA cards; AMD is read
+ * from sysfs. macOS has no equivalent, so the field is absent and the panels say `—`.
+ */
+export async function readGpuResources(): Promise<SystemGpuResources | undefined> {
+  try {
+    const { stdout } = await execFileAsync(
+      'nvidia-smi',
+      ['--query-gpu=name,memory.total,memory.used', '--format=csv,noheader,nounits'],
+      { timeout: 1500, windowsHide: true, maxBuffer: 1024 * 64 },
+    );
+    const parsed = parseNvidiaSmiGpu(stdout);
+    if (parsed) return parsed;
+  } catch {
+    // No NVIDIA tool, or it refused; try the platform's own source.
+  }
+  return readSysfsGpu();
+}
+
 export interface SystemResourcesDeps {
   cpuInfo?: () => CpuInfo[];
   memory?: () => { totalBytes: number; freeBytes: number };
   disk?: () => Promise<SystemDiskResources | undefined>;
+  gpu?: () => Promise<SystemGpuResources | undefined>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
   sampleMs?: number;
@@ -102,6 +176,7 @@ export async function readSystemResources(deps: SystemResourcesDeps = {}): Promi
   const model = afterInfo[0]?.model?.trim();
   const memory = deps.memory ? deps.memory() : { totalBytes: totalmem(), freeBytes: freemem() };
   const disk = deps.disk ? await deps.disk() : await readDiskResources();
+  const gpu = deps.gpu ? await deps.gpu() : await readGpuResources();
 
   return {
     memory: memoryResources(memory.totalBytes, memory.freeBytes),
@@ -111,6 +186,7 @@ export async function readSystemResources(deps: SystemResourcesDeps = {}): Promi
       ...(usage !== undefined ? { usagePercent: Math.round(usage * 10) / 10 } : {}),
     },
     ...(disk ? { disk } : {}),
+    ...(gpu ? { gpu } : {}),
     sampledAt: (deps.now ?? (() => new Date()))().toISOString(),
   };
 }

@@ -20,7 +20,10 @@ That sentence is why there is no "on-device mode" switch, and why the PWA's offl
    sentence when pairing is impossible — LAN off, no LAN address, or no account yet. A disabled
    button that says nothing would be the one thing this panel never does.
 3. **Pair a device** mints a personal API token labelled with the device name (revocable in
-   **Users → Sessions & tokens**). It is shown once.
+   **Users → Sessions & tokens**). It is shown once, and the card then lists it under **Paired
+   devices** from `GET /api/mobile/devices` — so a refresh or a server restart no longer makes a
+   paired device look as though it was never paired. Revoking is a real write
+   (`DELETE /api/mobile/devices/:id`).
 4. On the phone: open the address, sign in, and use **Add to Home Screen**.
 
 There is no QR code yet — a QR encoder is a dependency this build has not taken on, and a

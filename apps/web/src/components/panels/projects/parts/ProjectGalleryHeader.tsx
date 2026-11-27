@@ -13,8 +13,9 @@ const VIEWS: { view: ProjectGalleryView; label: string; icon: ReactNode }[] = [
 /**
  * The gallery's top bar: the page title, the grid/list toggle and New project.
  *
- * Creation goes through the shared drawer (`openDrawer('project')`), the same
- * affordance every other panel uses for "New …", rather than a panel-local modal.
+ * Creation opens the project's own modal (`ProjectCreateDialog`), not the shared
+ * drawer: a project's name, description and accent colour are all the gallery shows,
+ * and the drawer's generic form carried fields for other entity kinds.
  */
 export function ProjectGalleryHeader({ onNewProject }: { onNewProject: () => void }) {
   const view = useProjectsStore((state) => state.view);

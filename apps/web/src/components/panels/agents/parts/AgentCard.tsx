@@ -1,4 +1,4 @@
-import { Bot, Cpu, Image as ImageIcon, Mic, Play, Star, Volume2 } from 'lucide-react';
+import { Bot, Cpu, Image as ImageIcon, Mic, Star, Volume2 } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { relativeTime } from '@/components/ui/feedback';
 import { Sparkline } from '@/components/ui/metrics';
@@ -122,15 +122,6 @@ export function AgentCard({
         >
           <Bot />
           Chat
-        </button>
-        <button
-          type="button"
-          disabled={actions.busy}
-          onClick={() => void actions.run(agent)}
-          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-4)] disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-3 [&>svg]:w-3"
-        >
-          <Play />
-          Run
         </button>
         <button
           type="button"

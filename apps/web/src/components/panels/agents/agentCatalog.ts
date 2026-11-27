@@ -21,7 +21,9 @@ export interface AgentStatusMeta {
 }
 
 export const AGENT_STATUS_META: Record<AgentStatus, AgentStatusMeta> = {
-  active: { label: 'Active', color: 'var(--green)', tone: 'ok', hint: 'Ready to take work.' },
+  // `active` is the stored "enabled" state; the panel labels it Available so it cannot be
+  // confused with the live "busy" a running task produces.
+  active: { label: 'Available', color: 'var(--green)', tone: 'ok', hint: 'Enabled and ready to take work.' },
   busy: {
     label: 'Busy',
     color: 'var(--amber)',

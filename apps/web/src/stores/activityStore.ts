@@ -40,7 +40,8 @@ interface ActivityState {
   preset: ActivityPreset;
   sortKey: ActivitySortKey;
   sortDirection: 1 | -1;
-  visibleCount: number;
+  /** 1-based page in the event log; ten rows per page. */
+  page: number;
   /** A bucket the user zoomed into, as ISO strings. */
   window: { from: string; to: string } | null;
   selectedEventId: string | null;
@@ -55,7 +56,7 @@ interface ActivityState {
   applyPreset: (preset: ActivityPreset) => void;
   setSort: (key: ActivitySortKey) => void;
   setWindow: (window: { from: string; to: string } | null) => void;
-  showMore: () => void;
+  setPage: (page: number) => void;
   selectEvent: (id: string | null) => void;
 }
 
@@ -67,7 +68,8 @@ const EMPTY_FILTERS: ActivityFilters = {
   environments: [],
 };
 const DEFAULT_VIEW: PersistedView = { range: '24h', density: 'detailed', live: false };
-const PAGE_SIZE = 40;
+/** The event log's page size. Exported so the panel and its tests agree. */
+export const ACTIVITY_PAGE_SIZE = 10;
 
 function readPersistedView(): PersistedView {
   const stored = readJsonStorage<Partial<PersistedView>>(STORAGE_KEYS.activity.view, {});
@@ -100,12 +102,12 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   preset: 'all',
   sortKey: 'time',
   sortDirection: -1,
-  visibleCount: PAGE_SIZE,
+  page: 1,
   window: null,
   selectedEventId: null,
 
   setRange: (range) => {
-    set({ range, anchor: Date.now(), window: null, visibleCount: PAGE_SIZE });
+    set({ range, anchor: Date.now(), window: null, page: 1 });
     persistView(get());
   },
   setDensity: (density) => {
@@ -118,7 +120,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
   },
   refresh: () => set({ anchor: Date.now() }),
 
-  setSearch: (search) => set({ search, preset: 'all', visibleCount: PAGE_SIZE }),
+  setSearch: (search) => set({ search, preset: 'all', page: 1 }),
   toggleFacet: (facet, value) =>
     set((state) => {
       const current = state.filters[facet];
@@ -126,14 +128,14 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       return {
         filters: { ...state.filters, [facet]: next },
         preset: 'all',
-        visibleCount: PAGE_SIZE,
+        page: 1,
       };
     }),
   setFacet: (facet, values) =>
     set((state) => ({
       filters: { ...state.filters, [facet]: values },
       preset: 'all',
-      visibleCount: PAGE_SIZE,
+      page: 1,
     })),
   clearFilters: () =>
     set({
@@ -141,7 +143,7 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       filters: EMPTY_FILTERS,
       preset: 'all',
       window: null,
-      visibleCount: PAGE_SIZE,
+      page: 1,
     }),
   applyPreset: (preset) =>
     set({
@@ -149,16 +151,16 @@ export const useActivityStore = create<ActivityState>((set, get) => ({
       search: '',
       filters: EMPTY_FILTERS,
       window: null,
-      visibleCount: PAGE_SIZE,
+      page: 1,
     }),
   setSort: (key) =>
     set((state) => ({
       sortKey: key,
       sortDirection:
         state.sortKey === key ? ((state.sortDirection * -1) as 1 | -1) : key === 'type' || key === 'title' ? 1 : -1,
-      visibleCount: PAGE_SIZE,
+      page: 1,
     })),
-  setWindow: (window) => set({ window, visibleCount: PAGE_SIZE }),
-  showMore: () => set((state) => ({ visibleCount: state.visibleCount + PAGE_SIZE })),
+  setWindow: (window) => set({ window, page: 1 }),
+  setPage: (page) => set({ page: Math.max(1, Math.floor(page)) }),
   selectEvent: (selectedEventId) => set({ selectedEventId }),
 }));

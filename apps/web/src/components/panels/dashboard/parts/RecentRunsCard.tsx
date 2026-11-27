@@ -61,7 +61,7 @@ export function RecentRunsCard({ className }: { className?: string }) {
           <button
             type="button"
             onClick={() => {
-              useWorkflowsStore.getState().setTab('runs');
+              useWorkflowsStore.getState().setTab('history');
               navigate(pathForView('workflows'));
             }}
             className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-[var(--accent)]"

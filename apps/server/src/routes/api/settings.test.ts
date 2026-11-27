@@ -54,7 +54,7 @@ describe('GET /api/settings', () => {
   it('returns the seeded record with the endpoints the app reads', async () => {
     const settings = await getSettings();
 
-    expect(settings.theme).toBe('system');
+    expect(settings.theme).toBe('dark');
     expect(settings.runtimes.ollama).toBe('http://localhost:11434');
     expect(settings.runtimes.comfyui).toBe('http://localhost:8188');
     expect(settings.outputDir).toBeTruthy();

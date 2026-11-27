@@ -196,7 +196,7 @@ export function WorkflowsPanel() {
         />
       )}
 
-      {tab === 'runs' && <RunListWithPolling />}
+      {tab === 'history' && <RunListWithPolling />}
       {tab === 'triggers' && <TriggersView />}
       {tab === 'versions' && selected && <VersionsView workflowId={selected.id} />}
     </div>

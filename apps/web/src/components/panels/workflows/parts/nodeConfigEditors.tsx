@@ -157,7 +157,6 @@ export function renderConfigFields({
             <option value="">Local runtime</option>
             <option value="openai">OpenAI</option>
             <option value="stability-ai">Stability AI</option>
-            <option value="replicate">Replicate</option>
           </Select>
         </Field>
         {(nodeConfig?.cloudProvider as string | undefined) && (

@@ -120,22 +120,6 @@ export const CLOUD_PROVIDERS = {
     implemented: true,
     baseUrl: 'https://api.elevenlabs.io',
   },
-  replicate: {
-    id: 'replicate',
-    name: 'Replicate',
-    supportedModalities: [],
-    implemented: false,
-    baseUrl: 'https://api.replicate.com/v1',
-    note: 'Replicate runs arbitrary model versions through a create-then-poll job, which is a different shape from a chat request. No adapter yet.',
-  },
-  'fal-ai': {
-    id: 'fal-ai',
-    name: 'Fal.ai',
-    supportedModalities: [],
-    implemented: false,
-    baseUrl: 'https://fal.run',
-    note: 'Fal.ai is a queue-based runner with a per-model schema. No adapter yet.',
-  },
   'together-ai': {
     id: 'together-ai',
     name: 'Together.ai',

@@ -31,7 +31,10 @@ export function useAssistantSession(): string | null {
   useEffect(() => {
     if (!serverLoaded) return;
     const state = useChatStore.getState();
-    if (sessionId && state.sessions[sessionId]) return;
+    // A session exists as soon as it is in `sessionMeta`; `sessions[id]` only holds *loaded
+    // messages*, so using it as the existence check created a brand-new Assistant thread on every
+    // reload/restart (the previous session was hydrated without its messages yet).
+    if (sessionId && state.sessionMeta[sessionId]) return;
     // The dock had a conversation and it is gone (deleted in the Chat panel): forget the id so the
     // thread cannot render against a session the server no longer serves.
     if (sessionId && !state.sessionMeta[sessionId]) setSessionId(null);

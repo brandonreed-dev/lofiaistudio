@@ -54,7 +54,7 @@ export function draftFromSettings(settings?: AppSettings): SettingsDraft {
   const theme = settings?.theme;
 
   return {
-    theme: THEMES.includes(theme as AppSettings['theme']) ? (theme as AppSettings['theme']) : 'system',
+    theme: THEMES.includes(theme as AppSettings['theme']) ? (theme as AppSettings['theme']) : 'dark',
     runtimes: {
       ollama: stringOr(stored?.ollama, DEFAULT_RUNTIME_ENDPOINTS.ollama),
       comfyui: stringOr(stored?.comfyui, DEFAULT_RUNTIME_ENDPOINTS.comfyui),
@@ -78,7 +78,8 @@ export function draftFromSettings(settings?: AppSettings): SettingsDraft {
  */
 export function defaultsDraft(): SettingsDraft {
   return {
-    theme: 'system',
+    // Dark is the Studio's default (the shell hydrates the stored value on boot).
+    theme: 'dark',
     runtimes: {
       ollama: DEFAULT_RUNTIME_ENDPOINTS.ollama,
       comfyui: DEFAULT_RUNTIME_ENDPOINTS.comfyui,

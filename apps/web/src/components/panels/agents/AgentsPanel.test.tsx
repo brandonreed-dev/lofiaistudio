@@ -282,23 +282,6 @@ describe('AgentsPanel', () => {
     expect(h.openDrawer).toHaveBeenCalledWith('agent');
   });
 
-  it('asks what the agent should do, then records the run', async () => {
-    await renderReady();
-
-    fireEvent.click(screen.getAllByRole('button', { name: /^Run$/ })[0]!);
-
-    await waitFor(() => expect(h.prompt).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(h.writes).toContainEqual({
-        method: 'POST',
-        url: '/api/agents/a1/run',
-        body: { prompt: 'Summarise the inbox', trigger: 'manual' },
-      }),
-    );
-    // The runtime had no tools, and the toast says so rather than implying they ran.
-    expect(h.pushToast).toHaveBeenCalledWith(expect.stringContaining('tools were unavailable'));
-  });
-
   it('stops an in-flight run', async () => {
     await renderReady();
 

@@ -67,6 +67,38 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     /**
+     * Stop the old seed's demo work from polluting real figures.
+     *
+     * The first seed shipped two enabled schedules and two fabricated activity rows. On an
+     * install with no models the daily pipeline called runtimes that were not there, so the
+     * Dashboard and Activity showed failures for work nobody asked for; the schedules also
+     * claimed `lastStatus: 'completed'` for runs that never happened.
+     *
+     * Only the exact seeded ids are touched, and only while they still look untouched
+     * (`enabled` is still true). A row the user switched on deliberately keeps its state.
+     */
+    id: '0003_disable_seeded_demo_work',
+    sql: `
+      UPDATE collections
+      SET data = json_set(data, '$.enabled', json('false'))
+      WHERE name = 'taskSchedules'
+        AND id IN ('task-daily-shorts', 'task-runtime-check')
+        AND json_extract(data, '$.enabled') = 1;
+
+      UPDATE collections
+      SET data = json_remove(data, '$.lastStatus')
+      WHERE name = 'taskSchedules'
+        AND id IN ('task-daily-shorts', 'task-runtime-check')
+        AND json_extract(data, '$.lastStatus') = 'completed'
+        AND json_extract(data, '$.lastRunAt') IS NULL;
+
+      DELETE FROM collections
+      WHERE name = 'activity'
+        AND id IN ('activity-seed-1', 'activity-seed-2');
+    `,
+  },
+  {
+    /**
      * The vector index's two tables.
      *
      * The first **columnar** tables in the store, and deliberately so: `collections`
