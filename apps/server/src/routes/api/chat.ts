@@ -165,6 +165,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       content: body.content ?? '',
       timestamp: body.timestamp ? new Date(body.timestamp) : new Date(),
       reactions: body.reactions ?? undefined,
+      tags: body.tags ?? undefined,
+      references: body.references ?? undefined,
       toolCalls: body.toolCalls ?? undefined,
       replyToId: body.replyToId ?? undefined,
       edited: body.edited ?? undefined,
@@ -201,7 +203,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     }
 
     const body = req.body || {};
-    const allowedFields = ['content', 'edited', 'reactions', 'toolCalls', 'replyToId'] as const;
+    const allowedFields = ['content', 'edited', 'reactions', 'tags', 'toolCalls', 'replyToId'] as const;
     const updates: Partial<ChatMessage & { sessionId: string }> = {};
     for (const field of allowedFields) {
       if (field in body) {

@@ -83,6 +83,11 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
       /^> (.+)$/gm,
       '<blockquote style="border-left:3px solid var(--accent);padding-left:10px;color:var(--text-2);margin:8px 0;">$1</blockquote>',
     );
+    // Images are rendered by `ChatMediaGallery` as real elements, so the raw `![]()` syntax must
+    // not survive as a stray `!` followed by a link.
+    html = html.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (match, _alt: string, url: string) =>
+      safeLinkUrl(url) ? '' : match,
+    );
     html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
       const safe = safeLinkUrl(url);
       if (!safe) return label;

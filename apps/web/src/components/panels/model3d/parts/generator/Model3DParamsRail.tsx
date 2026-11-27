@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Save, SlidersHorizontal, X } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/input';
 import { MODEL3D_PRESET_CONFIGS, useModel3DStore } from '@/stores/model3dStore';
@@ -7,17 +7,18 @@ import { ProviderSelect, usePanelProvider } from '../../../shared/ProviderSelect
 import { ModelSelectCard } from './ModelSelectCard';
 import { WorkflowCard } from './WorkflowCard';
 import { MeshSection, OutputSection, SECTION, SeedSection, SUMMARY } from './Model3DRailSections';
+import {
+  PARAMS_CHIP as CHIP,
+  PARAMS_CHIP_ON as CHIP_ON,
+  PARAMS_RANGE as RANGE,
+  ParamsPanel,
+} from '../../../shared/params/ParamsPanel';
 
 interface Model3DParamsRailProps {
   onClose: () => void;
   /** Opens the panel's one Save-template dialog (owned by the root, so Ctrl+S reaches it). */
   onSaveTemplate: () => void;
 }
-
-const RANGE = 'w-full accent-[var(--accent)]';
-const CHIP =
-  'inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-c)] bg-[var(--bg-2)] px-2.5 py-1 text-[12.5px] text-[var(--text-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]';
-const CHIP_ON = 'border-[var(--accent)] bg-[var(--accent)]/12 font-semibold text-[var(--accent)]';
 
 /**
  * The generation parameters, in the order the sibling panels use:
@@ -54,73 +55,56 @@ export function Model3DParamsRail({ onClose, onSaveTemplate }: Model3DParamsRail
   };
 
   return (
-    <div className="flex h-fit flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-          <SlidersHorizontal size={14} />
-          Parameters
-        </div>
+    <ParamsPanel
+      onClose={onClose}
+      footer={
         <button
           type="button"
-          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-          onClick={onClose}
-          aria-label="Close parameters"
+          className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          onClick={onSaveTemplate}
         >
-          <X size={12} />
-          Close
+          <Save size={14} />
+          Save as template
         </button>
-      </div>
-
-      <div className="flex flex-col px-4 pb-4">
-        <div className="pt-3">
-          <Field label="Templates" hint="Saved in the Templates tab.">
-            <Select
-              value={selectedTemplateId}
-              onChange={(event) => handleTemplateChange(event.target.value)}
-              disabled={savedConfigs.length === 0}
-            >
-              <option value="">{savedConfigs.length === 0 ? 'No saved templates' : 'Select a template…'}</option>
-              {savedConfigs.map((config) => (
-                <option key={config.id} value={config.id}>
-                  {config.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-
-        <details className={SECTION} open>
-          <summary className={SUMMARY}>Model &amp; workflow</summary>
-          <div className="mt-3 flex flex-col gap-3.5">
-            <ProviderSelect modality="3d" value={effectiveProvider} onChange={changeProvider} />
-            <ModelSelectCard />
-            {isComfy && <WorkflowCard />}
-          </div>
-        </details>
-
-        <QualitySection
-          activePreset={activePreset}
-          onPreset={(preset) => setParams(preset)}
-          stepsId={stepsId}
-          cfgId={cfgId}
-        />
-
-        <OutputSection />
-        <MeshSection />
-        <SeedSection />
-
-        <div className="pt-3">
-          <button
-            type="button"
-            className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
-            onClick={onSaveTemplate}
+      }
+    >
+      <div className="pt-3">
+        <Field label="Templates" hint="Saved in the Templates tab.">
+          <Select
+            value={selectedTemplateId}
+            onChange={(event) => handleTemplateChange(event.target.value)}
+            disabled={savedConfigs.length === 0}
           >
-            <Save size={14} />
-            Save as template
-          </button>
-        </div>
+            <option value="">{savedConfigs.length === 0 ? 'No saved templates' : 'Select a template…'}</option>
+            {savedConfigs.map((config) => (
+              <option key={config.id} value={config.id}>
+                {config.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </div>
-    </div>
+
+      <details className={SECTION} open>
+        <summary className={SUMMARY}>Model &amp; workflow</summary>
+        <div className="mt-3 flex flex-col gap-3.5">
+          <ProviderSelect modality="3d" value={effectiveProvider} onChange={changeProvider} />
+          <ModelSelectCard />
+          {isComfy && <WorkflowCard />}
+        </div>
+      </details>
+
+      <QualitySection
+        activePreset={activePreset}
+        onPreset={(preset) => setParams(preset)}
+        stepsId={stepsId}
+        cfgId={cfgId}
+      />
+
+      <OutputSection />
+      <MeshSection />
+      <SeedSection />
+    </ParamsPanel>
   );
 }
 

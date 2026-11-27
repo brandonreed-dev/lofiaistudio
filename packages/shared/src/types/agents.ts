@@ -41,6 +41,14 @@ export interface Agent {
   colorB: string;
   skillIds: string[];
   workflowIds: string[];
+  /**
+   * ArtCraft/MCP apps this agent may call.
+   *
+   * Absent means "not configured" and keeps the legacy behaviour (every ready app); an empty
+   * array means the agent was deliberately given none. The runner intersects this with the apps
+   * that are enabled and currently connected.
+   */
+  craftAppIds?: string[];
   runCount: number;
   capabilities: AgentCapabilities;
   ttsModel?: string;

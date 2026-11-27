@@ -15,6 +15,7 @@ import { AgentEditorPreview } from './AgentEditorPreview';
 import {
   BrainSection,
   IdentitySection,
+  IntegrationsSection,
   PermissionsSection,
   Section,
   SkillsSection,
@@ -130,6 +131,10 @@ export function AgentConfigureTab({
             onSetSkills={setSkills}
             onToggleWorkflow={toggleWorkflow}
           />
+        </Section>
+
+        <Section id="integrations" title="Integrations" register={registerSection('integrations')}>
+          <IntegrationsSection draft={draft} patch={patch} />
         </Section>
 
         <Section id="permissions" title="Permissions" register={registerSection('permissions')}>

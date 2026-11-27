@@ -49,6 +49,19 @@ export interface ChatApprovalRequest {
   reason: string;
 }
 
+/**
+ * A project/Storage file the user pointed Chat at **without attaching it**.
+ *
+ * The server resolves the path inside the named source and reads the file for that turn; the
+ * reference itself is stored on the message so the transcript can say what was read.
+ */
+export interface ChatFileReference {
+  sourceId: string;
+  /** Path relative to the source root, `/`-separated. */
+  relativePath: string;
+  name: string;
+}
+
 export interface ChatMemoryConfig {
   enabled: boolean;
   /**
@@ -68,6 +81,10 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
   reactions?: Record<string, string[]>;
+  /** Free-form labels on a message, used by the Chat Tags tab. */
+  tags?: string[];
+  /** Files the prompt referenced by path; the server read them for that turn. */
+  references?: ChatFileReference[];
   toolCalls?: ToolCallInfo[];
   replyToId?: string | null;
   edited?: boolean;

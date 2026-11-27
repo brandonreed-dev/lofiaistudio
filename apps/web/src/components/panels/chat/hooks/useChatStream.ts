@@ -116,6 +116,7 @@ export function useChatStream(options: ChatStreamOptions = {}) {
       // Snapshot the history *before* the new pair is appended so the payload
       // never carries the empty assistant placeholder.
       const priorMessages = store.sessions[sessionId] ?? [];
+      const references = store.fileReferences;
 
       const userMessage: ChatMessageType = {
         id: newId(),
@@ -123,12 +124,15 @@ export function useChatStream(options: ChatStreamOptions = {}) {
         content: trimmed,
         timestamp: new Date(),
         ...defined('replyToId', replyToId || undefined),
+        ...defined('references', references.length > 0 ? references : undefined),
       };
       void store.addMessage(sessionId, userMessage);
       // The dock owns its draft, so clearing the shared composer would wipe a chat the user is
       // drafting in the panel.
       if (clearComposer) store.setInput('');
       store.setReplyToId(null);
+      // The references belong to this turn; the sent message keeps them for the transcript.
+      store.clearFileReferences();
       store.setIsGenerating(true);
       store.clearStreamingContent();
 
@@ -169,6 +173,9 @@ export function useChatStream(options: ChatStreamOptions = {}) {
           messages: chatMessages.map((m) => ({ role: m.role, content: m.content })),
           params: { ...store.parameters },
           ...defined('systemPrompt', (systemPrompt ?? store.systemPrompt) || undefined),
+          ...defined('references', references.length > 0 ? references : undefined),
+          ...defined('planMode', store.planMode || undefined),
+          allowChoices: true,
           requestId: assistantMessage.id,
         },
         {

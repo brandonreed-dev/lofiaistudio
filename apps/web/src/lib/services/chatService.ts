@@ -4,6 +4,7 @@ import type {
   ChatMemoryConfig,
   ChatToolEvent,
   ChatApprovalRequest,
+  ChatFileReference,
   TextGenerationParams,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
@@ -98,6 +99,7 @@ export interface ChatMessageUpdates {
   content?: string;
   edited?: boolean;
   reactions?: Record<string, string[]>;
+  tags?: string[];
   toolCalls?: ChatMessage['toolCalls'];
   replyToId?: string | null;
 }
@@ -234,6 +236,12 @@ export interface ChatStreamRequest {
   messages: Array<{ role: string; content: string }>;
   params: TextGenerationParams & { memory?: ChatMemoryConfig };
   systemPrompt?: string;
+  /** Files to read for this turn without attaching their contents to the transcript. */
+  references?: ChatFileReference[];
+  /** Ask for a plan only; the server does not run tools while this is set. */
+  planMode?: boolean;
+  /** Ask the model to use the structured `choices` block when it needs a decision. */
+  allowChoices?: boolean;
   requestId: string;
 }
 

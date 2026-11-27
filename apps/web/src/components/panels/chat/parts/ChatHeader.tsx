@@ -1,4 +1,4 @@
-import { Download, FileText, MessageSquare, Plus, Radio, Search, Users } from 'lucide-react';
+import { Download, FileText, MessageSquare, Plus, Radio, Search, Tag, Users } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useChatStore } from '@/stores/chatStore';
 import { useChannels } from '@/lib/queries/channels';
@@ -28,6 +28,10 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
   // thing a scope filter must never do.
   const sessionCount = Object.values(sessionMeta).filter((session) => isVisible(session)).length;
   const templateCount = useChatStore((s) => s.templates.length);
+  const sessions = useChatStore((s) => s.sessions);
+  const tagCount = new Set(
+    Object.values(sessions).flatMap((messages) => messages.flatMap((message) => message.tags ?? [])),
+  ).size;
   // The tab polls; the header only needs the count, so it reads the cache.
   const { data: channels = [] } = useChannels({ poll: false });
   const channelCount = channels.length;
@@ -73,7 +77,7 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
         </div>
       </div>
 
-      <div className="mb-4 flex gap-0.5 border-b border-[var(--border-c)]">
+      <div className="mb-4 flex gap-0.5 overflow-x-auto border-b border-[var(--border-c)]">
         <SubTab active={tab === 'chat'} onClick={() => onTab('chat')}>
           <MessageSquare size={13} />
           Chat
@@ -87,7 +91,11 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
         </SubTab>
         <SubTab active={tab === 'templates'} onClick={() => onTab('templates')}>
           <FileText size={13} />
-          Templates <span className="text-[11px] text-[var(--text-3)]">{templateCount}</span>
+          Prompts <span className="text-[11px] text-[var(--text-3)]">{templateCount}</span>
+        </SubTab>
+        <SubTab active={tab === 'tags'} onClick={() => onTab('tags')}>
+          <Tag size={13} />
+          Tags <span className="text-[11px] text-[var(--text-3)]">{tagCount}</span>
         </SubTab>
         <SubTab active={tab === 'channels'} onClick={() => onTab('channels')}>
           <Radio size={13} />

@@ -1,10 +1,11 @@
-import { RefreshCw, Settings } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useVideoStore } from '@/stores/videoStore';
 import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { useProjectScope } from '../../shared/useProjectScope';
 import type { VideoPanelTab } from '../types';
 import { useVideoRuntime } from '../hooks/useVideoRuntime';
+import { ParamsPill } from '../../shared/params/ParamsPanel';
 
 interface VideoHeaderProps {
   tab: VideoPanelTab;
@@ -67,17 +68,7 @@ export function VideoHeader({ tab, onTab, showParams, onToggleParams }: VideoHea
               {runtime.reconnecting ? 'Reconnecting…' : 'Reconnect runtimes'}
             </button>
           )}
-          {tab === 'generator' && (
-            <button
-              type="button"
-              aria-pressed={showParams}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors"
-              onClick={onToggleParams}
-            >
-              <Settings size={14} />
-              Parameters
-            </button>
-          )}
+          {tab === 'generator' && <ParamsPill open={showParams} onToggle={onToggleParams} />}
         </div>
       </div>
 

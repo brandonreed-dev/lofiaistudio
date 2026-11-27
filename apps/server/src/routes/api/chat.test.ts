@@ -240,10 +240,15 @@ describe('messages', () => {
 
     const res = await apiRequest(appWith(chatAdapter()))
       .post('/api/chat/sessions/sess-1/messages')
-      .send({ role: 'assistant', content: 'Hi there' })
+      .send({ role: 'assistant', content: 'Hi there', tags: ['focus'] })
       .expect(201);
 
-    expect(res.body.data).toMatchObject({ sessionId: 'sess-1', role: 'assistant', content: 'Hi there' });
+    expect(res.body.data).toMatchObject({
+      sessionId: 'sess-1',
+      role: 'assistant',
+      content: 'Hi there',
+      tags: ['focus'],
+    });
     const session = repos.chatSessionRepository.list()[0];
     expect(session?.messageCount).toBe(3);
   });
@@ -277,10 +282,21 @@ describe('messages', () => {
 
     const res = await apiRequest(appWith(chatAdapter()))
       .put('/api/chat/sessions/sess-1/messages/m1')
-      .send({ content: 'After', edited: true, sessionId: 'hijacked', timestamp: '1999-01-01T00:00:00.000Z' })
+      .send({
+        content: 'After',
+        edited: true,
+        tags: ['focus', 'work'],
+        sessionId: 'hijacked',
+        timestamp: '1999-01-01T00:00:00.000Z',
+      })
       .expect(200);
 
-    expect(res.body.data).toMatchObject({ content: 'After', edited: true, sessionId: 'sess-1' });
+    expect(res.body.data).toMatchObject({
+      content: 'After',
+      edited: true,
+      tags: ['focus', 'work'],
+      sessionId: 'sess-1',
+    });
   });
 
   it('404s an update for a message that is not there', async () => {

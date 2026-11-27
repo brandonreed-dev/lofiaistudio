@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Save, SlidersHorizontal, X } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { RUNTIME_LABELS, KOKORO_MODEL_TYPE, defined, type AudioDevice, type ProviderId } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/input';
@@ -9,14 +9,13 @@ import { ProviderSelect } from '../../../shared/ProviderSelect';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
 import { audioProviderOptions } from '../../audioHelpers';
 import { audioTemplatesForMode } from '../templates/templateSummary';
+import { PARAMS_SECTION, PARAMS_SUMMARY, ParamsPanel } from '../../../shared/params/ParamsPanel';
 
 interface AudioParamsRailProps {
   onClose: () => void;
   /** The panel root owns the save dialog, so the tab and Ctrl+S share it. */
   onSaveTemplate: () => void;
 }
-
-const SECTION = 'flex flex-col gap-3.5 p-4';
 
 /**
  * Mode-specific provider, model and parameter controls.
@@ -113,203 +112,199 @@ export function AudioParamsRail({ onClose, onSaveTemplate }: AudioParamsRailProp
   };
 
   return (
-    <div className="flex h-fit flex-col rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)]">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">
-          <SlidersHorizontal size={14} />
-          Parameters
-        </div>
+    <ParamsPanel
+      onClose={onClose}
+      footer={
         <button
           type="button"
-          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-          onClick={onClose}
-        >
-          <X size={12} />
-          Close
-        </button>
-      </div>
-
-      <div className={SECTION}>
-        <Field label="Templates" hint="Saved in the Templates tab.">
-          <Select
-            value={selectedTemplateId}
-            onChange={(e) => handleTemplateChange(e.target.value)}
-            disabled={templates.length === 0}
-          >
-            <option value="">
-              {templates.length === 0 ? `No saved ${isStt ? 'STT' : 'TTS'} templates` : 'Select a template…'}
-            </option>
-            {templates.map((config) => (
-              <option key={config.id} value={config.id}>
-                {config.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <ProviderSelect
-          modality="audio"
-          label={isStt ? 'STT Provider' : 'TTS Provider'}
-          value={effectiveProvider as ProviderId | null}
-          onChange={handleProviderChange}
-          only={availableProviders}
-        />
-
-        <Field label={isStt ? 'STT Model' : 'TTS Model'}>
-          <Select
-            value={visibleModels.some((model) => model.id === selectedModel) ? selectedModel || '' : ''}
-            onChange={(e) => setSelectedModel(e.target.value || null)}
-            disabled={visibleModels.length === 0}
-          >
-            {visibleModels.length === 0 ? (
-              <option value="">No {isStt ? 'STT' : 'TTS'} models available</option>
-            ) : (
-              visibleModels.map((model) => (
-                <option key={`${model.runtime}:${model.id}`} value={model.id}>
-                  {model.name} · {RUNTIME_LABELS[model.runtime] ?? model.runtime}
-                  {offlineRuntimes.has(model.runtime) ? ' — offline' : ''}
-                </option>
-              ))
-            )}
-          </Select>
-        </Field>
-        {visibleModels.length === 0 && effectiveProvider && (
-          <span className="text-[11px] text-[var(--text-3)]">
-            {isTransformers
-              ? `No ${isStt ? 'speech-to-text' : 'text-to-speech'} ONNX model is installed yet — download one in Models → Catalog → Audio and it shows up here.`
-              : 'No models for this provider yet.'}
-          </span>
-        )}
-
-        {isTransformers && (
-          <Field
-            label="Compute Device"
-            hint="Where the ONNX sessions run. GPU uses the platform accelerator (DirectML / WebGPU / CUDA) and falls back to CPU when it is unavailable."
-          >
-            <Select
-              value={params.device || 'cpu'}
-              onChange={(e) => setParams({ device: e.target.value as AudioDevice })}
-            >
-              <option value="cpu">CPU — most compatible (default)</option>
-              <option value="gpu">GPU — use the accelerator</option>
-              <option value="auto">Auto — prefer GPU, fall back to CPU</option>
-            </Select>
-          </Field>
-        )}
-        {isStt ? (
-          <>
-            <Field
-              label="Language"
-              {...defined('hint', isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined)}
-            >
-              <Select value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
-                <option value="auto">Auto Detect</option>
-                <option value="en">English</option>
-                <option value="es">Spanish</option>
-                <option value="fr">French</option>
-                <option value="de">German</option>
-                <option value="it">Italian</option>
-                <option value="pt">Portuguese</option>
-                <option value="ru">Russian</option>
-                <option value="ja">Japanese</option>
-                <option value="ko">Korean</option>
-                <option value="zh">Chinese</option>
-              </Select>
-            </Field>
-            {!isUnsloth && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id={translateId}
-                  checked={params.translate || false}
-                  onChange={(e) => setParams({ translate: e.target.checked })}
-                />
-                <label htmlFor={translateId} className="text-xs text-[var(--text-1)]">
-                  Translate to English
-                </label>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {voices.length > 0 && (
-              <Field
-                label="Voice"
-                hint={`${voices.length} voice pack${voices.length === 1 ? '' : 's'} shipped with this model.`}
-              >
-                <Select
-                  aria-label="Voice"
-                  value={params.voice ?? voices[0]}
-                  onChange={(e) => setParams({ voice: e.target.value })}
-                >
-                  {voices.map((voice) => (
-                    <option key={voice} value={voice}>
-                      {voice}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            )}
-            {!isUnsloth && (
-              <>
-                <Field label={`Speed: ${(params.speed || 1.0).toFixed(1)}×`}>
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="2"
-                    step="0.1"
-                    value={params.speed || 1.0}
-                    onChange={(e) => setParams({ speed: parseFloat(e.target.value) })}
-                    className="w-full accent-[var(--accent)]"
-                  />
-                </Field>
-                {!isTransformers && (
-                  <Field label={`Pitch: ${(params.pitch || 1.0).toFixed(1)}×`}>
-                    <input
-                      type="range"
-                      min="0.5"
-                      max="2"
-                      step="0.1"
-                      value={params.pitch || 1.0}
-                      onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
-                      className="w-full accent-[var(--accent)]"
-                    />
-                  </Field>
-                )}
-              </>
-            )}
-            {isUnsloth || isTransformers ? (
-              <span className="text-[11px] text-[var(--text-3)]">
-                {isUnsloth
-                  ? 'Unsloth TTS always returns WAV and manages pacing internally.'
-                  : nativeSpeed
-                    ? 'The built-in engine always renders a WAV file: this model applies speed itself, so pitch is preserved.'
-                    : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
-              </span>
-            ) : (
-              <Field label="Output Format">
-                <Select
-                  value={params.outputFormat || 'wav'}
-                  onChange={(e) => setParams({ outputFormat: e.target.value as 'mp3' | 'wav' | 'ogg' })}
-                >
-                  <option value="wav">WAV</option>
-                  <option value="mp3">MP3</option>
-                  <option value="ogg">OGG</option>
-                </Select>
-              </Field>
-            )}
-          </>
-        )}
-
-        <button
-          type="button"
-          className="mt-1 inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+          className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           onClick={onSaveTemplate}
         >
           <Save size={14} />
           Save template
         </button>
-      </div>
-    </div>
+      }
+    >
+      <details className={PARAMS_SECTION} open>
+        <summary className={PARAMS_SUMMARY}>Model &amp; runtime</summary>
+        <div className="mt-3 flex flex-col gap-3.5">
+          <Field label="Templates" hint="Saved in the Templates tab.">
+            <Select
+              value={selectedTemplateId}
+              onChange={(e) => handleTemplateChange(e.target.value)}
+              disabled={templates.length === 0}
+            >
+              <option value="">
+                {templates.length === 0 ? `No saved ${isStt ? 'STT' : 'TTS'} templates` : 'Select a template…'}
+              </option>
+              {templates.map((config) => (
+                <option key={config.id} value={config.id}>
+                  {config.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <ProviderSelect
+            modality="audio"
+            label={isStt ? 'STT Provider' : 'TTS Provider'}
+            value={effectiveProvider as ProviderId | null}
+            onChange={handleProviderChange}
+            only={availableProviders}
+          />
+
+          <Field label={isStt ? 'STT Model' : 'TTS Model'}>
+            <Select
+              value={visibleModels.some((model) => model.id === selectedModel) ? selectedModel || '' : ''}
+              onChange={(e) => setSelectedModel(e.target.value || null)}
+              disabled={visibleModels.length === 0}
+            >
+              {visibleModels.length === 0 ? (
+                <option value="">No {isStt ? 'STT' : 'TTS'} models available</option>
+              ) : (
+                visibleModels.map((model) => (
+                  <option key={`${model.runtime}:${model.id}`} value={model.id}>
+                    {model.name} · {RUNTIME_LABELS[model.runtime] ?? model.runtime}
+                    {offlineRuntimes.has(model.runtime) ? ' — offline' : ''}
+                  </option>
+                ))
+              )}
+            </Select>
+          </Field>
+          {visibleModels.length === 0 && effectiveProvider && (
+            <span className="text-[11px] text-[var(--text-3)]">
+              {isTransformers
+                ? `No ${isStt ? 'speech-to-text' : 'text-to-speech'} ONNX model is installed yet — download one in Models → Catalog → Audio and it shows up here.`
+                : 'No models for this provider yet.'}
+            </span>
+          )}
+
+          {isTransformers && (
+            <Field
+              label="Compute Device"
+              hint="Where the ONNX sessions run. GPU uses the platform accelerator (DirectML / WebGPU / CUDA) and falls back to CPU when it is unavailable."
+            >
+              <Select
+                value={params.device || 'cpu'}
+                onChange={(e) => setParams({ device: e.target.value as AudioDevice })}
+              >
+                <option value="cpu">CPU — most compatible (default)</option>
+                <option value="gpu">GPU — use the accelerator</option>
+                <option value="auto">Auto — prefer GPU, fall back to CPU</option>
+              </Select>
+            </Field>
+          )}
+        </div>
+      </details>
+      <details className={PARAMS_SECTION} open>
+        <summary className={PARAMS_SUMMARY}>{isStt ? 'Transcription' : 'Speech'}</summary>
+        <div className="mt-3 flex flex-col gap-3.5">
+          {isStt ? (
+            <>
+              <Field
+                label="Language"
+                {...defined('hint', isUnsloth ? 'Unsloth detects the language when set to Auto' : undefined)}
+              >
+                <Select value={params.language || 'auto'} onChange={(e) => setParams({ language: e.target.value })}>
+                  <option value="auto">Auto Detect</option>
+                  <option value="en">English</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                  <option value="it">Italian</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="ru">Russian</option>
+                  <option value="ja">Japanese</option>
+                  <option value="ko">Korean</option>
+                  <option value="zh">Chinese</option>
+                </Select>
+              </Field>
+              {!isUnsloth && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id={translateId}
+                    checked={params.translate || false}
+                    onChange={(e) => setParams({ translate: e.target.checked })}
+                  />
+                  <label htmlFor={translateId} className="text-xs text-[var(--text-1)]">
+                    Translate to English
+                  </label>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {voices.length > 0 && (
+                <Field
+                  label="Voice"
+                  hint={`${voices.length} voice pack${voices.length === 1 ? '' : 's'} shipped with this model.`}
+                >
+                  <Select
+                    aria-label="Voice"
+                    value={params.voice ?? voices[0]}
+                    onChange={(e) => setParams({ voice: e.target.value })}
+                  >
+                    {voices.map((voice) => (
+                      <option key={voice} value={voice}>
+                        {voice}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {!isUnsloth && (
+                <>
+                  <Field label={`Speed: ${(params.speed || 1.0).toFixed(1)}×`}>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
+                      value={params.speed || 1.0}
+                      onChange={(e) => setParams({ speed: parseFloat(e.target.value) })}
+                      className="w-full accent-[var(--accent)]"
+                    />
+                  </Field>
+                  {!isTransformers && (
+                    <Field label={`Pitch: ${(params.pitch || 1.0).toFixed(1)}×`}>
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="2"
+                        step="0.1"
+                        value={params.pitch || 1.0}
+                        onChange={(e) => setParams({ pitch: parseFloat(e.target.value) })}
+                        className="w-full accent-[var(--accent)]"
+                      />
+                    </Field>
+                  )}
+                </>
+              )}
+              {isUnsloth || isTransformers ? (
+                <span className="text-[11px] text-[var(--text-3)]">
+                  {isUnsloth
+                    ? 'Unsloth TTS always returns WAV and manages pacing internally.'
+                    : nativeSpeed
+                      ? 'The built-in engine always renders a WAV file: this model applies speed itself, so pitch is preserved.'
+                      : 'The built-in engine always renders a WAV file: speed is applied by resampling and pitch is ignored.'}
+                </span>
+              ) : (
+                <Field label="Output Format">
+                  <Select
+                    value={params.outputFormat || 'wav'}
+                    onChange={(e) => setParams({ outputFormat: e.target.value as 'mp3' | 'wav' | 'ogg' })}
+                  >
+                    <option value="wav">WAV</option>
+                    <option value="mp3">MP3</option>
+                    <option value="ogg">OGG</option>
+                  </Select>
+                </Field>
+              )}
+            </>
+          )}
+        </div>
+      </details>
+    </ParamsPanel>
   );
 }

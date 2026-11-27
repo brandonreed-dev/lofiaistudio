@@ -81,15 +81,89 @@ always appended, so a mode can never make the model answer the previous question
 reserves one slot for the new prompt, which is why a window of 3 sends two prior turns plus the
 new one. `priorMessagesForMemory` is pure and unit-tested.
 
+## Prompts
+
+The **Prompts** tab (formerly Templates) stores full setup snapshots — provider, model, sampling,
+system prompt, voice models, summary format and memory. Clicking **Use** applies the snapshot and
+returns to the thread. **New prompt** captures the current setup, while the pencil on a card opens
+an in-place editor for the three free-text fields (name, description, system prompt); the captured
+runtime settings stay untouched. The system prompt field carries the shared **AI Assist**, so a
+prompt can be rewritten with the same local text model the rest of the panel uses.
+`chatStore.updateTemplate` is the single write path and persists immediately.
+
+## Tags
+
+Tags replace the old emoji reactions. Every message has a compact tag row: existing tags render
+as `#pills`, `+` opens a one-line input (Enter adds, Escape cancels), and a pill's × removes it.
+`chatStore.addTag`/`removeTag` normalise the label (no leading `#`, trimmed), ignore duplicates
+case-insensitively, and persist through `PUT /api/chat/sessions/:id/messages/:mid`; the server's
+message allow-list includes `tags`.
+
+The **Tags** tab (`TextTagsTab`) flattens every tagged message across the scoped conversations,
+then offers a text search and one-click tag chips. Rows carry the session name, role and snippet;
+clicking one selects that session and returns to the thread, and the × on a row removes the tag.
+`chatTags.ts` owns the pure collection/filter logic so the tab itself only renders.
+
+## File references
+
+**Attach** and **Reference** are deliberately different. Attach reads a file into the transient
+`contextDocs` slice; Reference sends only `(sourceId, relativePath, name)` with the turn.
+
+- The composer's **Reference** button opens `ChatFileReferenceDialog`, which browses the real
+  Storage sources/folders and only offers text/JSON files. Selections become removable chips and
+  are cleared once the turn is sent.
+- `useChatStream` puts the references on the outgoing user message and on the stream request.
+  `ChatMessage.references` is persisted, so the transcript shows the paths that were read.
+- `services/fileReferences.ts` resolves every path through `resolveInsideSource` (the same guard
+  as the Storage routes), caps the turn at 8 files / 128 KB each, and folds readable contents
+  into the system message. Traversal, missing files, binaries and oversized files are reported to
+  the model as skipped rather than silently ignored.
+
+## Rich media
+
+A reply can carry media without a second message format:
+
+- **Images** use markdown image syntax, e.g. `![A cat](/api/files/lofiaistudio/cat.png)`.
+  `MarkdownRenderer` removes that syntax so it does not leave a stray `!`, and
+  `ChatMediaGallery` renders the real `<img>`.
+- **Video/audio** are markdown links ending in `.mp4`/`.webm`/`.mov` or
+  `.mp3`/`.wav`/`.ogg`/`.m4a`/`.flac`; they become `<video controls>` / `<audio controls>`.
+- **3D models** are `.glb`/`.gltf` links. The gallery lazy-loads `Model3DViewer`, so a text-only
+  chat never imports model-viewer, and keeps a download link below the viewport.
+
+`extractChatMedia` is pure and only reads markdown image/link syntax — a bare filename in prose is
+not a URL. Only `http(s)`, `blob` and relative URLs are accepted, matching the link allow-list.
+
+## Multiple choice
+
+A model can end a reply with a fenced `choices` block (2–5 short lines). `extractChoices` removes
+the block from the markdown and `ChoiceCard` renders the options as buttons. Choosing one sends
+that label as the next user turn through the same `useChatStream.submit` path. The instruction is
+only added when the web client sends `allowChoices`, so a plain API caller's system prompt is
+unchanged.
+
+## Plan mode
+
+The composer's **Plan** toggle is server-enforced, not just a prompt hint. `chatStore.planMode`
+travels as `planMode` on the stream request; `chatHandler` adds `PLAN_MODE_PROMPT` to the system
+message **and skips the tool branch**, so a plan turn cannot run a skill, workflow or Craft app
+even when an agent is mentioned. The model is asked for a numbered plan, the decisions it needs
+and what it would verify, then for approval to execute. Toggle it off to run the plan normally.
+
 ## Where the pieces live
 
 | Piece | File |
 | --- | --- |
-| State, persistence, templates, memory | `apps/web/src/stores/chatStore.ts` |
+| State, persistence, prompts, memory | `apps/web/src/stores/chatStore.ts` |
 | HTTP + `/ws` for this domain | `apps/web/src/lib/services/chatService.ts` |
 | The one controller both surfaces use | `apps/web/src/components/panels/chat/hooks/useChatStream.ts` |
 | Pure helpers (context preamble, tool-event folding, code blocks) | `apps/web/src/components/chat/chatHelpers.ts` |
 | Rendering a message | `apps/web/src/components/chat/ChatMessage.tsx` |
+| Message tags | `apps/web/src/components/chat/MessageTags.tsx` |
+| Tags tab (pure collection/filter + view) | `apps/web/src/components/panels/chat/chatTags.ts`, `parts/TextTagsTab.tsx` |
+| File-reference picker | `apps/web/src/components/panels/chat/parts/ChatFileReferenceDialog.tsx` |
+| Server-side reference reader | `apps/server/src/services/fileReferences.ts` |
+| Rich-media extraction + gallery | `apps/web/src/components/chat/chatMedia.ts`, `ChatMediaGallery.tsx` |
 | The composer, its `/` popover and append-only context chips | `apps/web/src/components/chat/ChatInput.tsx` |
 | Server side: CRUD, search, summarize | `apps/server/src/routes/api/chat.ts` |
 | Server side: the stream, the tool loop, approvals | `apps/server/src/websocket/chatHandler.ts` → `agentTools/runner.ts` |
@@ -112,10 +186,16 @@ panel and the dock run the *same* code: the dock changes what is sent, not how.
 
 | What | Where |
 | --- | --- |
-| The store's writes, templates, memory, tool calls, held calls | `apps/web/src/stores/chatStore.test.ts` |
+| The store's writes, prompts, memory, tool calls, held calls | `apps/web/src/stores/chatStore.test.ts` |
+| Prompt cards, apply/delete, editable popup | `apps/web/src/components/panels/chat/parts/TextTemplatesTab.test.tsx` |
+| Tag rows, search/filter, session jump | `apps/web/src/components/panels/chat/parts/TextTagsTab.test.tsx`, `chatTags.test.ts` |
+| Reference picker and server read guard | `apps/web/src/components/panels/chat/parts/ChatFileReferenceDialog.test.tsx`, `apps/server/src/services/fileReferences.test.ts` |
+| Media extraction and image rendering | `apps/web/src/components/chat/chatMedia.test.ts`, `ChatMessage.test.tsx` |
 | Frames → callbacks, approval answering, a foreign request id | `apps/web/src/lib/services/chatService.test.ts` |
 | Submit → stream → persist, the tool trace, a held call | `apps/web/src/components/panels/chat/hooks/useChatStream.test.ts` |
 | Context preamble, tool-event folding, code blocks | `apps/web/src/components/chat/chatHelpers.test.ts` |
 | The `/` popover and its commands | `apps/web/src/components/chat/ChatInput.test.tsx` |
+| Plan mode skips tools | `apps/server/src/websocket/chatHandler.test.ts` |
+| Choices parsing and card | `apps/web/src/components/chat/chatChoices.test.ts`, `ChatMessage.test.tsx` |
 | Rendering a message, its trace and its actions | `apps/web/src/components/chat/ChatMessage.test.tsx` |
 | The stream, the run record, the tool frames, the approval round trip | `apps/server/src/websocket/chatHandler.test.ts` |

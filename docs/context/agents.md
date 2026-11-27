@@ -23,6 +23,7 @@ deliberately absent.
 | View state (layout + filters) | `apps/web/src/stores/agentsStore.ts` |
 | Run query | `apps/web/src/lib/queries/agentRuns.ts` |
 | Run service (the manual run) | `apps/web/src/lib/services/agentService.ts` |
+| Craft app catalogue (shared with Integrations) | `apps/web/src/lib/queries/craft.ts` |
 | Shared types | `packages/shared/src/types/{agents,agentRuns}.ts` |
 | The recorder | `apps/server/src/services/agents/agentRunRecorder.ts` |
 | Retention + orphan sweep | `apps/server/src/services/agents/agentRunRetention.ts` |
@@ -269,7 +270,7 @@ Three tabs, because the mock's three tabs are all real now that runs are recorde
 | Tab | Content |
 | --- | --- |
 | **Overview** | The four measured figures, the 7-day sparkline, the five most recent runs, and Chat / Run a task / Configure |
-| **Configure** | The mock's six sections — Identity · Brain · Voice · Skills & workflows · Permissions · Triggers — with a section nav, a live preview of the draft, and the footer's Duplicate / Delete / Unsaved / Cancel / Save. Identity's avatar is chosen with `AgentAvatarPicker`: browse the Storage sources' images (including subfolders), upload into an `avatars` folder, paste a URL, or clear it. The picker uses the server's `mediaUrl`, so it never points at a file the static mount cannot serve |
+| **Configure** | Seven sections — Identity · Brain · Voice · Skills & workflows · Integrations · Permissions · Triggers — with a section nav, a live preview of the draft, and the footer's Duplicate / Delete / Unsaved / Cancel / Save. Identity's avatar is chosen with `AgentAvatarPicker`: browse the Storage sources' images (including subfolders), upload into an `avatars` folder, paste a URL, or clear it. The picker uses the server's `mediaUrl`, so it never points at a file the static mount cannot serve |
 | **Runs** | Every run in the window as a table (status, trigger, duration, when), with Stop on a running one |
 
 **The draft is the only writable state.** The shared drawer submitted a `FormData`
@@ -304,6 +305,13 @@ for ever — a setting that cannot be turned off. A row stored before scoping ha
 when the select renders, so opening it cannot silently re-file it on the next save; a **new** draft starts in
 the current scope (`useProjectScope().createProjectId`), so an agent created under a project does not vanish
 from the list it was created in.
+
+**ArtCraft/MCP access is a per-agent allow-list.** `Agent.craftAppIds` is written by the
+Configure tab's **Integrations** section, which reads the same `useCraftApps` query as the
+Integrations panel. The checkbox is disabled when the app is not installed or not enabled, and
+the row says why. The runner intersects the grant with `craftRegistry.agentApps()` (enabled and
+connected) through `craftAppsForAgent`; an absent list keeps the legacy behaviour (every ready
+app), while `[]` means none.
 
 **What stays read-only, and says so.** An agent has no stored trigger or tool
 fields, so **Triggers** reports the real wiring (board cards, schedules, channels,
@@ -402,6 +410,8 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | Run recording for a chat, and cancellation | `apps/server/src/websocket/chatHandler.test.ts` |
 | The socket router itself: resolution refusals, both guards (process token, session), the broadcasts, the malformed-frame catch, the abort a close triggers | `apps/server/src/websocket/index.test.ts` |
 | Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
+| Per-agent Craft app grant | `apps/server/src/services/craft/agentCraftAccess.test.ts` |
+| Integrations section | `apps/web/src/components/panels/agents/parts/lightbox/AgentIntegrationsSection.test.tsx` |
 | The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
 | The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |
 

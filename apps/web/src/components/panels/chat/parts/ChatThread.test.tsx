@@ -19,11 +19,16 @@ const { chat, stream } = vi.hoisted(() => ({
     contextDocs: [] as { id: string; name: string; content: string; type: 'txt' }[],
     addContextDoc: vi.fn(),
     removeContextDoc: vi.fn(),
+    fileReferences: [] as { sourceId: string; relativePath: string; name: string }[],
+    addFileReference: vi.fn(),
+    removeFileReference: vi.fn(),
+    planMode: false,
+    setPlanMode: vi.fn(),
     streamingContent: '',
     editMessage: vi.fn(),
     removeMessage: vi.fn(),
-    addReaction: vi.fn(),
-    removeReaction: vi.fn(),
+    addTag: vi.fn(),
+    removeTag: vi.fn(),
     createSession: vi.fn(),
     branchSession: vi.fn(async () => 'branch-1'),
     sttModel: null as string | null,
@@ -56,14 +61,18 @@ vi.mock('@/components/chat/ChatMessage', () => ({
     onBranch,
     onEdit,
     onDelete,
-    onReact,
+    onAddTag,
+    onRemoveTag,
+    onChoose,
   }: {
     message: ChatMessage;
     onRetry?: (id: string) => void;
     onBranch?: (id: string) => void;
     onEdit?: (id: string, content: string) => void;
     onDelete?: (id: string) => void;
-    onReact?: (id: string, emoji: string) => void;
+    onAddTag?: (id: string, tag: string) => void;
+    onRemoveTag?: (id: string, tag: string) => void;
+    onChoose?: (id: string, choice: string) => void;
   }) => (
     <div>
       MSG:{message.content}
@@ -71,7 +80,9 @@ vi.mock('@/components/chat/ChatMessage', () => ({
       {onBranch && <button onClick={() => onBranch(message.id)}>branch-{message.id}</button>}
       {onEdit && <button onClick={() => onEdit(message.id, 'edited')}>edit-{message.id}</button>}
       {onDelete && <button onClick={() => onDelete(message.id)}>delete-{message.id}</button>}
-      {onReact && <button onClick={() => onReact(message.id, '👍')}>react-{message.id}</button>}
+      {onAddTag && <button onClick={() => onAddTag(message.id, 'focus')}>tag-{message.id}</button>}
+      {onRemoveTag && <button onClick={() => onRemoveTag(message.id, 'focus')}>untag-{message.id}</button>}
+      {onChoose && <button onClick={() => onChoose(message.id, 'Option A')}>choose-{message.id}</button>}
     </div>
   ),
 }));
@@ -140,6 +151,7 @@ describe('ChatThread', () => {
     chat.input = '';
     chat.replyToId = null;
     chat.contextDocs = [];
+    chat.fileReferences = [];
     vi.clearAllMocks();
   });
 
@@ -191,6 +203,20 @@ describe('ChatThread', () => {
     expect(props.onOpenTemplates).toHaveBeenCalledTimes(1);
   });
 
+  it('renders and removes a file reference chip', () => {
+    chat.fileReferences = [{ sourceId: 'lofiaistudio', relativePath: 'notes/spec.md', name: 'spec.md' }];
+    renderThread();
+
+    expect(screen.getByText('notes/spec.md')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove reference spec.md' }));
+
+    expect(chat.removeFileReference).toHaveBeenCalledWith({
+      sourceId: 'lofiaistudio',
+      relativePath: 'notes/spec.md',
+      name: 'spec.md',
+    });
+  });
+
   it('renders and removes a context document chip', () => {
     chat.contextDocs = [{ id: 'd1', name: 'spec.md', content: 'x', type: 'txt' }];
     renderThread();
@@ -226,26 +252,36 @@ describe('ChatThread', () => {
     expect(screen.getByText('New Chat')).toBeTruthy();
   });
 
-  it('wires the message edit, delete and reaction actions', () => {
+  it('wires the message edit, delete and tag actions', () => {
     chat.sessions = { s1: [message({ id: 'u1', content: 'hi' })] };
     renderThread();
 
     fireEvent.click(screen.getByText('edit-u1'));
     fireEvent.click(screen.getByText('delete-u1'));
-    fireEvent.click(screen.getByText('react-u1'));
+    fireEvent.click(screen.getByText('tag-u1'));
 
     expect(chat.editMessage).toHaveBeenCalledWith('s1', 'u1', 'edited');
     expect(chat.removeMessage).toHaveBeenCalledWith('s1', 'u1');
-    expect(chat.addReaction).toHaveBeenCalledWith('s1', 'u1', '👍');
+    expect(chat.addTag).toHaveBeenCalledWith('s1', 'u1', 'focus');
   });
 
-  it('removes an existing reaction instead of adding it', () => {
-    chat.sessions = { s1: [message({ id: 'u1', content: 'hi', reactions: { '👍': ['self'] } })] };
+  it('sends a chosen option as the next turn', () => {
+    chat.sessions = { s1: [message({ id: 'a1', content: 'Pick one', tags: [] })] };
     renderThread();
 
-    fireEvent.click(screen.getByText('react-u1'));
+    fireEvent.click(screen.getByText('choose-a1'));
 
-    expect(chat.removeReaction).toHaveBeenCalledWith('s1', 'u1', '👍');
+    expect(chat.setInput).toHaveBeenCalledWith('Option A');
+    expect(stream.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes an existing tag', () => {
+    chat.sessions = { s1: [message({ id: 'u1', content: 'hi', tags: ['focus'] })] };
+    renderThread();
+
+    fireEvent.click(screen.getByText('untag-u1'));
+
+    expect(chat.removeTag).toHaveBeenCalledWith('s1', 'u1', 'focus');
   });
 
   it('starts a fresh session from the composer clear command', () => {

@@ -7,11 +7,11 @@ import { useRuntimes } from '@/lib/queries/runtimes';
 import { useSocialAccounts } from '@/lib/queries/social';
 import { api } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
+import { useCraftApps } from '@/lib/queries/craft';
 import type {
   CalendarSyncState,
   ChannelWithStatus,
   CloudProviderConfig,
-  CraftAppsResponse,
   EmailAccountConfig,
   Integration,
   RuntimeStatus,
@@ -39,31 +39,15 @@ export const cloudProviderKeys = {
   all: ['cloud-providers'] as const,
 };
 
-/** The Craft directory read. One key, so a save or a connect can invalidate exactly it. */
-export const craftKeys = {
-  apps: ['craft-apps'] as const,
-};
+// Re-exported so the Integrations panel keeps one import site; the query itself is shared with
+// the Agent editor, which grants per-agent access to the same apps.
+export { craftKeys, useCraftApps } from '@/lib/queries/craft';
 
 /** Stored cloud provider configs, keys masked by the server. */
 export function useCloudProviders() {
   return useQuery({
     queryKey: cloudProviderKeys.all,
     queryFn: () => api<CloudProviderConfig[]>('/api/cloud-providers'),
-  });
-}
-
-/**
- * Every Craft app, with the integration flag **in the body**.
- *
- * The route answers 200 while the flag is off precisely so this read can succeed: the panel draws
- * the 17 rows and every one of them says the integration is off, which is a better screen than an
- * error and no rows. A build without the route answers 404, which React Query reports as an error
- * and `craftRows` renders as no rows — the same as any other unreachable source.
- */
-export function useCraftApps() {
-  return useQuery({
-    queryKey: craftKeys.apps,
-    queryFn: () => api<CraftAppsResponse>('/api/craft/apps'),
   });
 }
 

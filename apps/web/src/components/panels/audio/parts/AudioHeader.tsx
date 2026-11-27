@@ -1,10 +1,11 @@
-import { RefreshCw, Settings } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useAudioStore } from '@/stores/audioStore';
 import { ProjectScopeSelect } from '../../shared/ProjectScopeSelect';
 import { useProjectScope } from '../../shared/useProjectScope';
 import type { AudioPanelTab } from '../types';
 import { useAudioRuntime } from '../hooks/useAudioRuntime';
+import { ParamsPill } from '../../shared/params/ParamsPanel';
 
 interface AudioHeaderProps {
   tab: AudioPanelTab;
@@ -70,12 +71,7 @@ export function AudioHeader({ tab, onTab, showParams, onToggleParams }: AudioHea
               {runtime.reconnecting ? 'Reconnecting…' : 'Reconnect'}
             </button>
           )}
-          {tab === 'generator' && (
-            <button type="button" aria-pressed={showParams} className={GHOST_BUTTON} onClick={onToggleParams}>
-              <Settings size={14} />
-              Parameters
-            </button>
-          )}
+          {tab === 'generator' && <ParamsPill open={showParams} onToggle={onToggleParams} />}
         </div>
       </div>
 

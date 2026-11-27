@@ -1,6 +1,6 @@
 import { newId } from '@lofiaistudio/shared';
-import { useCallback, useEffect, useMemo, useRef, type ChangeEvent } from 'react';
-import { FileText } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { FileText, FolderOpen } from 'lucide-react';
 import type { Agent, ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { useCollection } from '@/lib/queries/collections';
 import { ChatMessage } from '@/components/chat/ChatMessage';
@@ -9,6 +9,7 @@ import { ApprovalCard } from '@/components/chat/ApprovalCard';
 import { ModelParamsChip } from '../../shared/params/ModelParamsChip';
 import { useChatStore } from '@/stores/chatStore';
 import { useChatStream } from '../hooks/useChatStream';
+import { ChatFileReferenceDialog } from './ChatFileReferenceDialog';
 import { sessionTitle } from '../chatSessionHelpers';
 
 interface ChatThreadProps {
@@ -38,11 +39,16 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const contextDocs = useChatStore((s) => s.contextDocs);
   const addContextDoc = useChatStore((s) => s.addContextDoc);
   const removeContextDoc = useChatStore((s) => s.removeContextDoc);
+  const fileReferences = useChatStore((s) => s.fileReferences);
+  const addFileReference = useChatStore((s) => s.addFileReference);
+  const removeFileReference = useChatStore((s) => s.removeFileReference);
+  const planMode = useChatStore((s) => s.planMode);
+  const setPlanMode = useChatStore((s) => s.setPlanMode);
   const streamingContent = useChatStore((s) => s.streamingContent);
   const editMessage = useChatStore((s) => s.editMessage);
   const removeMessage = useChatStore((s) => s.removeMessage);
-  const addReaction = useChatStore((s) => s.addReaction);
-  const removeReaction = useChatStore((s) => s.removeReaction);
+  const addTag = useChatStore((s) => s.addTag);
+  const removeTag = useChatStore((s) => s.removeTag);
   const createSession = useChatStore((s) => s.createSession);
   const branchSession = useChatStore((s) => s.branchSession);
   const sttModel = useChatStore((s) => s.sttModel);
@@ -51,6 +57,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
   const { isGenerating, loadingModel, submit, retry } = useChatStream();
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [showReferencePicker, setShowReferencePicker] = useState(false);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -75,15 +82,26 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
     [currentSessionId, removeMessage],
   );
 
-  const handleReact = useCallback(
-    (messageId: string, emoji: string) => {
-      if (!currentSessionId) return;
-      const message = messages.find((m) => m.id === messageId);
-      const hasReacted = message?.reactions?.[emoji]?.includes('self');
-      if (hasReacted) removeReaction(currentSessionId, messageId, emoji);
-      else addReaction(currentSessionId, messageId, emoji);
+  const handleAddTag = useCallback(
+    (messageId: string, tag: string) => {
+      if (currentSessionId) addTag(currentSessionId, messageId, tag);
     },
-    [currentSessionId, messages, addReaction, removeReaction],
+    [currentSessionId, addTag],
+  );
+
+  const handleRemoveTag = useCallback(
+    (messageId: string, tag: string) => {
+      if (currentSessionId) removeTag(currentSessionId, messageId, tag);
+    },
+    [currentSessionId, removeTag],
+  );
+
+  const handleChoose = useCallback(
+    (_messageId: string, choice: string) => {
+      setInput(choice);
+      submit();
+    },
+    [setInput, submit],
   );
 
   const handleBranch = useCallback(
@@ -167,7 +185,9 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
               onReply={handleReply}
               onEdit={handleEdit}
               onDelete={handleDelete}
-              onReact={handleReact}
+              onAddTag={handleAddTag}
+              onRemoveTag={handleRemoveTag}
+              onChoose={handleChoose}
               onRetry={retry}
               onBranch={handleBranch}
               ttsModelId={ttsModel}
@@ -217,6 +237,32 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
         </div>
       )}
 
+      {/* Path references: lighter than attachments — only the path travels with the turn. */}
+      {fileReferences.length > 0 && (
+        <div className="mx-auto w-full px-5 pt-2">
+          <div className="flex flex-wrap gap-1.5 rounded-[10px] border border-dashed border-[var(--border-c)] bg-[var(--bg-1)] px-3 py-2">
+            {fileReferences.map((reference) => (
+              <div
+                key={`${reference.sourceId}:${reference.relativePath}`}
+                className="flex items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-[3px] text-xs"
+                title={`${reference.sourceId}/${reference.relativePath}`}
+              >
+                <FolderOpen size={12} />
+                <span className="max-w-[160px] truncate">{reference.relativePath}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove reference ${reference.name}`}
+                  className="flex h-4 w-4 cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)]"
+                  onClick={() => removeFileReference(reference)}
+                >
+                  <span className="text-[10px]">✕</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Composer: a held tool call is answered above it, next to the input it will unblock. */}
       <div className="mx-auto w-full px-5 pb-4 pt-3">
         <div className="mb-2">
@@ -237,7 +283,15 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
           agents={agents}
           onAgentMention={handleAgentMention}
           onOpenTemplates={onOpenTemplates}
+          onReferenceFiles={() => setShowReferencePicker(true)}
+          planMode={planMode}
+          onTogglePlanMode={() => setPlanMode(!planMode)}
           sttModelId={sttModel}
+        />
+        <ChatFileReferenceDialog
+          open={showReferencePicker}
+          onClose={() => setShowReferencePicker(false)}
+          onAdd={addFileReference}
         />
       </div>
     </div>

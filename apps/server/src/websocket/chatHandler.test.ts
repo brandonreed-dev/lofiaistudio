@@ -150,6 +150,41 @@ describe('handleChatMessage (tool-capable agents)', () => {
     expect(adapter.chat).not.toHaveBeenCalled();
   });
 
+  it('adds the choices instruction only when the client opts in', async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+
+    await handleChatMessage(ws, { ...basePayload, allowChoices: true }, adapter as never, 3001);
+
+    const [, msgs] = adapter.chat.mock.calls[0] as [string, Array<{ role: string; content: string }>];
+    expect(msgs[0]?.content).toContain('```choices');
+  });
+
+  it('skips the tool loop in plan mode and asks the model for a plan', async () => {
+    const { ws } = makeWs();
+    const adapter = makeAdapter();
+    const ollama = { isConnected: () => true };
+    const { dbOperations } = await import('../db/index.js');
+    vi.mocked(dbOperations.getCollection).mockReturnValue([
+      { id: 'agent-1', name: 'A', capabilities: { skillRead: true } },
+    ]);
+    mockedRunAgentToolChat.mockClear();
+
+    await handleChatMessage(
+      ws,
+      { ...basePayload, agentId: 'agent-1', planMode: true },
+      adapter as never,
+      3001,
+      ollama as never,
+    );
+
+    expect(mockedRunAgentToolChat).not.toHaveBeenCalled();
+    expect(adapter.chat).toHaveBeenCalledTimes(1);
+    const [, msgs] = adapter.chat.mock.calls[0] as [string, Array<{ role: string; content: string }>];
+    expect(msgs[0]).toMatchObject({ role: 'system' });
+    expect(msgs[0]?.content).toContain('You are in plan mode');
+  });
+
   it('forwards each tool call as a frame, which is what the transcript records', async () => {
     const { ws, sends } = makeWs();
     const { dbOperations } = await import('../db/index.js');

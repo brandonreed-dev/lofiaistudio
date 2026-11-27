@@ -1,7 +1,7 @@
 import type { ChatMemoryConfig, ProviderId, TextGenerationParams } from '@lofiaistudio/shared';
 import type { ChannelBehavior, ChannelPlatform } from '@lofiaistudio/shared';
 
-export type ChatPanelTab = 'chat' | 'group' | 'history' | 'templates' | 'channels';
+export type ChatPanelTab = 'chat' | 'group' | 'history' | 'templates' | 'tags' | 'channels';
 
 /**
  * Session summary output formats. Placeholder only — no summarization runs yet;

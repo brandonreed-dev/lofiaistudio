@@ -5,6 +5,7 @@ import type {
   TextGenerationParams,
   ChatMemoryConfig,
   ChatApprovalRequest,
+  ChatFileReference,
   ToolCallInfo,
 } from '@lofiaistudio/shared';
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG, newId } from '@lofiaistudio/shared';
@@ -48,6 +49,11 @@ function persistMessageUpdate(sessionId: string, messageId: string, updates: Cha
   });
 }
 
+/** A tag is stored without its leading `#` and with surrounding whitespace removed. */
+export function normalizeMessageTag(tag: string): string {
+  return tag.trim().replace(/^#+/, '').trim();
+}
+
 interface ChatState extends StreamingSlice {
   sessions: Record<string, ChatMessage[]>;
   /** Session metadata (name, timestamps, message count) keyed by session id. */
@@ -70,10 +76,13 @@ interface ChatState extends StreamingSlice {
   templates: TextTemplate[];
   saveTemplate: (name: string, description?: string) => TextTemplate;
   applyTemplate: (template: TextTemplate) => void;
+  updateTemplate: (id: string, patch: Partial<Pick<TextTemplate, 'name' | 'description' | 'systemPrompt'>>) => void;
   deleteTemplate: (id: string) => void;
 
   addReaction: (sessionId: string, messageId: string, emoji: string) => void;
   removeReaction: (sessionId: string, messageId: string, emoji: string) => void;
+  addTag: (sessionId: string, messageId: string, tag: string) => void;
+  removeTag: (sessionId: string, messageId: string, tag: string) => void;
   editMessage: (sessionId: string, messageId: string, newContent: string) => void;
 
   setToolCalls: (
@@ -133,6 +142,16 @@ interface ChatState extends StreamingSlice {
   contextDocs: ChatContextDoc[];
   addContextDoc: (doc: ChatContextDoc) => void;
   removeContextDoc: (id: string) => void;
+
+  /** Plan mode: the server answers with a plan and never runs a tool. */
+  planMode: boolean;
+  setPlanMode: (enabled: boolean) => void;
+
+  /** Files referenced by path for the next turn; their contents are never copied into the store. */
+  fileReferences: ChatFileReference[];
+  addFileReference: (reference: ChatFileReference) => void;
+  removeFileReference: (reference: ChatFileReference) => void;
+  clearFileReferences: () => void;
 }
 
 export const useChatStore = create<ChatState>((set, get, api) => ({
@@ -252,6 +271,23 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       memory: { ...template.memory },
     });
   },
+  updateTemplate: (id, patch) => {
+    set((state) => ({
+      templates: state.templates.map((template) => {
+        if (template.id !== id) return template;
+        const next = { ...template };
+        if (patch.name !== undefined) next.name = patch.name.trim() || template.name;
+        if (patch.description !== undefined) {
+          const description = patch.description.trim();
+          if (description) next.description = description;
+          else delete next.description;
+        }
+        if (patch.systemPrompt !== undefined) next.systemPrompt = patch.systemPrompt;
+        return next;
+      }),
+    }));
+    writeJsonStorage(STORAGE_KEYS.chat.templates, get().templates);
+  },
   deleteTemplate: (id) => {
     set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
     writeJsonStorage(STORAGE_KEYS.chat.templates, get().templates);
@@ -281,6 +317,41 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
       return {
         sessions: { ...state.sessions, [sessionId]: updatedMessages },
       };
+    }),
+
+  addTag: (sessionId, messageId, tag) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const normalized = normalizeMessageTag(tag);
+      if (!normalized) return state;
+      const target = messages.find((message) => message.id === messageId);
+      if (!target) return state;
+      const tags = target.tags ?? [];
+      if (tags.some((existing) => existing.toLowerCase() === normalized.toLowerCase())) return state;
+      const nextTags = [...tags, normalized];
+      const updatedMessages = messages.map((message) =>
+        message.id === messageId ? { ...message, tags: nextTags } : message,
+      );
+      persistMessageUpdate(sessionId, messageId, { tags: nextTags });
+      return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
+    }),
+
+  removeTag: (sessionId, messageId, tag) =>
+    set((state) => {
+      const messages = state.sessions[sessionId];
+      if (!messages) return state;
+      const normalized = normalizeMessageTag(tag).toLowerCase();
+      if (!normalized) return state;
+      const target = messages.find((message) => message.id === messageId);
+      if (!target?.tags?.length) return state;
+      const nextTags = target.tags.filter((existing) => existing.toLowerCase() !== normalized);
+      if (nextTags.length === target.tags.length) return state;
+      const updatedMessages = messages.map((message) =>
+        message.id === messageId ? { ...message, tags: nextTags } : message,
+      );
+      persistMessageUpdate(sessionId, messageId, { tags: nextTags });
+      return { sessions: { ...state.sessions, [sessionId]: updatedMessages } };
     }),
 
   editMessage: (sessionId, messageId, newContent) =>
@@ -524,6 +595,8 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   // Context documents
   contextDocs: [],
+  planMode: false,
+  setPlanMode: (enabled) => set({ planMode: enabled }),
   addContextDoc: (doc) =>
     set((state) => ({
       contextDocs: [...state.contextDocs, doc],
@@ -532,4 +605,20 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
     set((state) => ({
       contextDocs: state.contextDocs.filter((doc) => doc.id !== id),
     })),
+
+  fileReferences: [],
+  addFileReference: (reference) =>
+    set((state) => {
+      const exists = state.fileReferences.some(
+        (entry) => entry.sourceId === reference.sourceId && entry.relativePath === reference.relativePath,
+      );
+      return exists ? state : { fileReferences: [...state.fileReferences, reference] };
+    }),
+  removeFileReference: (reference) =>
+    set((state) => ({
+      fileReferences: state.fileReferences.filter(
+        (entry) => !(entry.sourceId === reference.sourceId && entry.relativePath === reference.relativePath),
+      ),
+    })),
+  clearFileReferences: () => set({ fileReferences: [] }),
 }));

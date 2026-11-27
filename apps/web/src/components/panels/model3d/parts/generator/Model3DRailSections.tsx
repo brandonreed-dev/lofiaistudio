@@ -18,11 +18,13 @@ import type { Model3DFormat } from '../../types';
  * rail itself stay readable. The section styling is exported so all of the rail's
  * `<details>` groups look identical.
  */
-export const SUMMARY =
-  'flex cursor-pointer list-none items-center gap-2 text-[13px] font-bold text-[var(--text-0)] [&::-webkit-details-marker]:hidden';
-export const SECTION = 'border-b border-[var(--border-c)] py-3';
-const GHOST_BUTTON =
-  'inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-2 py-1 text-xs font-semibold text-[var(--text-0)] transition-colors';
+import {
+  PARAMS_GHOST_BUTTON as GHOST_BUTTON,
+  PARAMS_SECTION as SECTION,
+  PARAMS_SUMMARY as SUMMARY,
+} from '../../../shared/params/ParamsPanel';
+
+export { SECTION, SUMMARY };
 
 /** Output format, texture bake resolution and batch size. */
 export function OutputSection() {

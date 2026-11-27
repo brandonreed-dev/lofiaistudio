@@ -6,6 +6,7 @@ import type { ChatPanelTab } from '../types';
 const { chat, channels } = vi.hoisted(() => ({
   chat: {
     sessionMeta: {} as Record<string, { id: string; projectId?: string }>,
+    sessions: {} as Record<string, { tags?: string[] }[]>,
     templates: [] as unknown[],
   },
   channels: { channels: [] as unknown[] },
@@ -59,6 +60,7 @@ vi.mock('../../shared/useProjectScope', () => ({
 describe('ChatHeader', () => {
   beforeEach(() => {
     chat.sessionMeta = {};
+    chat.sessions = {};
     chat.templates = [];
     channels.channels = [];
   });
@@ -69,14 +71,16 @@ describe('ChatHeader', () => {
     expect(screen.getByRole('heading', { name: 'Chat' })).toBeTruthy();
   });
 
-  it('shows live counts on the History, Templates and Channels tabs', () => {
+  it('shows live counts on the History, Prompts, Tags and Channels tabs', () => {
     chat.sessionMeta = { s1: { id: 's1' }, s2: { id: 's2' }, s3: { id: 's3' } };
+    chat.sessions = { s1: [{ tags: ['focus', 'todo'] }, { tags: ['focus'] }], s2: [{}] };
     chat.templates = [{}];
     channels.channels = [{}, {}];
     renderHeader();
 
     expect(screen.getByRole('button', { name: 'History 3' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Templates 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Prompts 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tags 2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Channels 2' })).toBeTruthy();
   });
 

@@ -267,6 +267,25 @@ describe('chatStore message persistence', () => {
     // The helper deletes the emoji key once the last user removes it.
     expect(mocked.updateChatMessage).toHaveBeenCalledWith('s1', 'user-1', expect.objectContaining({ reactions: {} }));
   });
+
+  it('addTag normalises the label, ignores duplicates and persists it', () => {
+    useChatStore.setState({ sessions: { s1: [userMessage({ tags: ['focus'] })] } });
+
+    useChatStore.getState().addTag('s1', 'user-1', '  #Focus  ');
+    useChatStore.getState().addTag('s1', 'user-1', '#later');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['focus', 'later']);
+    expect(mocked.updateChatMessage).toHaveBeenLastCalledWith('s1', 'user-1', { tags: ['focus', 'later'] });
+  });
+
+  it('removeTag removes it case-insensitively and persists the shorter list', () => {
+    useChatStore.setState({ sessions: { s1: [userMessage({ tags: ['focus', 'later'] })] } });
+
+    useChatStore.getState().removeTag('s1', 'user-1', 'FOCUS');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['later']);
+    expect(mocked.updateChatMessage).toHaveBeenCalledWith('s1', 'user-1', { tags: ['later'] });
+  });
 });
 
 describe('chatStore configuration and templates', () => {
@@ -346,6 +365,28 @@ describe('chatStore configuration and templates', () => {
 
     useChatStore.getState().removeContextDoc('doc-1');
     expect(useChatStore.getState().contextDocs).toEqual([]);
+  });
+
+  it('toggles plan mode', () => {
+    useChatStore.getState().setPlanMode(true);
+    expect(useChatStore.getState().planMode).toBe(true);
+    useChatStore.getState().setPlanMode(false);
+    expect(useChatStore.getState().planMode).toBe(false);
+  });
+
+  it('adds, dedupes, removes and clears file references', () => {
+    const reference = { sourceId: 'lofiaistudio', relativePath: 'notes/spec.md', name: 'spec.md' };
+
+    useChatStore.getState().addFileReference(reference);
+    useChatStore.getState().addFileReference(reference);
+    expect(useChatStore.getState().fileReferences).toEqual([reference]);
+
+    useChatStore.getState().removeFileReference(reference);
+    expect(useChatStore.getState().fileReferences).toEqual([]);
+
+    useChatStore.getState().addFileReference(reference);
+    useChatStore.getState().clearFileReferences();
+    expect(useChatStore.getState().fileReferences).toEqual([]);
   });
 
   it('setCurrentSession switches the active session', () => {
@@ -445,6 +486,27 @@ describe('chatStore templates', () => {
     // the composer pointed at whatever was selected before.
     expect(useModelStore.getState().selectedProvider.text).toBe('ollama');
     expect(useModelStore.getState().selectedModel.text).toBe('qwen2.5:7b');
+  });
+
+  it('updateTemplate edits the free-text fields and persists the list', () => {
+    const template = useChatStore.getState().saveTemplate('Draft', 'old description');
+
+    useChatStore
+      .getState()
+      .updateTemplate(template.id, { name: '  Renamed  ', description: '', systemPrompt: 'Answer in one line.' });
+
+    const updated = useChatStore.getState().templates[0];
+    expect(updated.name).toBe('Renamed');
+    expect(updated).not.toHaveProperty('description');
+    expect(updated.systemPrompt).toBe('Answer in one line.');
+    // The captured runtime settings are untouched — this editor only owns the prompt text.
+    expect(updated.parameters).toEqual(template.parameters);
+    expect(updated.provider).toBe(template.provider);
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.templates) ?? '[]') as Array<{
+      name: string;
+      systemPrompt: string;
+    }>;
+    expect(stored[0]).toMatchObject({ name: 'Renamed', systemPrompt: 'Answer in one line.' });
   });
 
   it('deleteTemplate removes it and persists the shorter list', () => {

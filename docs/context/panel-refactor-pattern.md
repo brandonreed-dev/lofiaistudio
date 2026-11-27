@@ -125,7 +125,10 @@ panels/chat/
     ChatParamsDrawer.tsx   # right overlay wrapping TextParamsPanel
     TextChatTab.tsx        # tab orchestrator: sidebar beside thread
     TextHistoryTab.tsx     # search + grouped list + Rename/Branch/Resume/Delete
-    TextTemplatesTab.tsx   # card grid + "New from current setup"
+    TextTemplatesTab.tsx   # Prompts: card grid + New prompt + editable popup
+    TextTagsTab.tsx        # tagged prompts/replies: search, tag chips, session jump
+    ChatFileReferenceDialog.tsx # Storage picker for path-only file references
+    chatTags.ts            # pure tag collection + filtering
     channels/…             # local-only channels: list, platform grid, add dialog
 ```
 
@@ -379,6 +382,7 @@ parameter controls:
 panels/shared/params/
   ModelParamsChip.tsx      # the pill (model · provider) that opens the drawer
   ModelParamsDrawer.tsx    # the right-hand overlay: label + close + children
+  ParamsPanel.tsx          # generation rail shell, section tokens + header pill
   TextModelParams.tsx      # provider → model → schema-driven sampling fields
   textRuntimeParams.ts     # per-provider parameter surface (pure, moved here)
 ```
@@ -402,6 +406,11 @@ Three decisions:
 The pure schema module moved out of `panels/chat/parts/` for the same reason
 `lib/keyboard.ts` did: the Inbox and Calendar panels must not import a Chat module
 to render a provider dropdown.
+
+The four generation panels use the sibling `ParamsPanel` shell: Image, Audio, Video
+and 3D each render their fields inside it, share its section/range/chip tokens, and
+put their save-template action in its footer. The header control is the matching
+`ParamsPill`, so the rail looks and behaves the same in all four.
 
 
   events.

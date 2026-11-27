@@ -90,9 +90,9 @@ describe('ChatInput', () => {
     expect(screen.getByRole('listbox')).toBeTruthy();
   });
 
-  it('renders the template button only when a handler is given', () => {
+  it('renders the prompts button only when a handler is given', () => {
     const { rerender } = render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
-    expect(screen.queryByRole('button', { name: /Template/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Prompts/ })).toBeNull();
 
     const onOpenTemplates = vi.fn();
     rerender(
@@ -104,9 +104,40 @@ describe('ChatInput', () => {
         onOpenTemplates={onOpenTemplates}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Template/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Prompts/ }));
 
     expect(onOpenTemplates).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles plan mode and reports it pressed', () => {
+    const onTogglePlanMode = vi.fn();
+    const { rerender } = render(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        planMode={false}
+        onTogglePlanMode={onTogglePlanMode}
+      />,
+    );
+
+    const plan = screen.getByRole('button', { name: 'Plan' });
+    expect(plan.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(plan);
+    expect(onTogglePlanMode).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ChatInput
+        value=""
+        onChange={() => {}}
+        onSubmit={() => {}}
+        isGenerating={false}
+        planMode
+        onTogglePlanMode={onTogglePlanMode}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Plan' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('submits on Enter but not on Shift+Enter', () => {

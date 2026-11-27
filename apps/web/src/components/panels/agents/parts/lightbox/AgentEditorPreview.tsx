@@ -1,4 +1,4 @@
-import type { Agent, Skill, Workflow } from '@lofiaistudio/shared';
+import { craftAppDefinition, type Agent, type Skill, type Workflow } from '@lofiaistudio/shared';
 import {
   draftPreviewAgent,
   draftSkillCategories,
@@ -89,6 +89,18 @@ export function AgentEditorPreview({
           <div className="flex flex-wrap gap-1">
             {workflowNames.map((name) => (
               <Chip key={name}>{name}</Chip>
+            ))}
+          </div>
+        )}
+      </PreviewGroup>
+
+      <PreviewGroup title={`Integrations${draft.craftAppIds.length ? ` · ${draft.craftAppIds.length}` : ''}`}>
+        {draft.craftAppIds.length === 0 ? (
+          <p className="text-[12px] text-[var(--text-3)]">No ArtCraft apps granted.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {draft.craftAppIds.map((id) => (
+              <Chip key={id}>{craftAppDefinition(id)?.name ?? id}</Chip>
             ))}
           </div>
         )}

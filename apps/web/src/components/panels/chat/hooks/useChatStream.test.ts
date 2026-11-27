@@ -72,6 +72,28 @@ describe('useChatStream submit flow', () => {
     });
   });
 
+  it('sends file references with the turn and clears them afterwards', () => {
+    const reference = { sourceId: 'lofiaistudio', relativePath: 'notes/spec.md', name: 'spec.md' };
+    const { result } = setup();
+    useChatStore.setState({ input: 'Read this', fileReferences: [reference] });
+
+    act(() => result.current.submit());
+
+    const { request } = streamCall();
+    expect(request.references).toEqual([reference]);
+    expect(useChatStore.getState().fileReferences).toEqual([]);
+    expect(useChatStore.getState().sessions.s1[0]).toMatchObject({ content: 'Read this', references: [reference] });
+  });
+
+  it('sends plan mode with the turn', () => {
+    const { result } = setup();
+    useChatStore.setState({ input: 'Plan it', planMode: true });
+
+    act(() => result.current.submit());
+
+    expect(streamCall().request.planMode).toBe(true);
+  });
+
   it('streams a reply end-to-end and persists user + finished assistant messages', async () => {
     const { result } = setup();
     useChatStore.setState({ input: 'Hello' });

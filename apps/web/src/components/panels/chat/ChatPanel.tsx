@@ -8,6 +8,7 @@ import { TextChatTab } from './parts/TextChatTab';
 import { ChatScopeNotice } from './parts/ChatScopeNotice';
 import { TextHistoryTab } from './parts/TextHistoryTab';
 import { TextTemplatesTab } from './parts/TextTemplatesTab';
+import { TextTagsTab } from './parts/TextTagsTab';
 import { ChannelsTab } from './parts/channels/ChannelsTab';
 import { GroupChatPanel } from './GroupChatPanel';
 import { ConversationSearch } from './ConversationSearch';
@@ -127,6 +128,7 @@ export function ChatPanel() {
         {tab === 'group' && <GroupChatPanel />}
         {tab === 'history' && <TextHistoryTab onOpenChat={openChat} />}
         {tab === 'templates' && <TextTemplatesTab onOpenChat={openChat} />}
+        {tab === 'tags' && <TextTagsTab onOpenChat={openChat} />}
         {tab === 'channels' && <ChannelsTab onFeedback={pushToast} />}
         {showParams && tab === 'chat' && <ChatParamsDrawer onClose={() => setShowParams(false)} />}
       </div>

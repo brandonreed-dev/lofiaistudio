@@ -43,7 +43,7 @@ function validateAgent(body: Record<string, unknown>, existing?: Agent): string 
     }
   }
 
-  for (const key of ['skillIds', 'workflowIds'] as const) {
+  for (const key of ['skillIds', 'workflowIds', 'craftAppIds'] as const) {
     if (!(key in body)) continue;
     const value = body[key];
     if (!Array.isArray(value) || value.some((id) => typeof id !== 'string')) {

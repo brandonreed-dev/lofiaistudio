@@ -90,19 +90,39 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
   and tag slices.
 - **Agent avatar picker**: browse Storage images/subfolders, upload into `avatars`, paste a URL,
   or clear. The upload route now returns the server-built `mediaUrl`.
+- **Chat prompts**: the Templates tab and composer button are now **Prompts**. A prompt opens in
+  an editable dialog (name, description, system prompt) with the shared **AI Assist**, and
+  `chatStore.updateTemplate` persists the edit.
+- **Shared parameters UI**: `shared/params/ParamsPanel.tsx` owns the rail shell, close button,
+  section tokens and the header `ParamsPill`. Image, Audio, Video and 3D all use it, and each
+  save-template action lives in the shared footer.
+- **Chat tags**: the emoji reaction bar is now a tag control on every message. Tags persist on the
+  message (`ChatMessage.tags`, accepted by the chat routes), and the new **Tags** tab searches
+  tagged prompts/replies, filters by tag and reopens the conversation.
+- **Chat file references**: the composer's **Reference** picker browses Storage sources and sends
+  `(sourceId, relativePath)` with the turn. The server reads the text file into that turn's system
+  context through `resolveInsideSource`; the path is stored on the user message and no copy is
+  uploaded or kept in the store.
+- **Chat rich media**: replies render markdown images, video/audio links and glTF models.
+  `extractChatMedia` is pure and only trusts markdown image/link URLs; `ChatMediaGallery` renders
+  real `<img>`/`<video>`/`<audio>` elements and lazy-loads the 3D viewer for `.glb`/`.gltf`.
+- **Chat plan mode**: the composer's **Plan** toggle sends `planMode`; the server adds a
+  plan-only system instruction and skips the tool loop, so a plan turn cannot run a skill,
+  workflow or Craft app.
+- **Chat multiple-choice**: models can end a reply with a `choices` block; Chat renders it as
+  buttons, and choosing one sends that label as the next turn. The instruction is only added when
+  the web client opts in.
+- **Agent ArtCraft/MCP access**: the Configure tab gained an **Integrations** section backed by
+  the same `useCraftApps` query as the Integrations panel. `Agent.craftAppIds` is the allow-list;
+  the runner intersects it with enabled, connected apps (`craftAppsForAgent`).
 
 ## Remaining
 
-1. **Shared parameters UI** — a single `ParamsPanel` styling pass across every panel; the
-   Calendar/Tasks pill and drawer are in place, but the Image/Audio/Video/3D rails still use
-   their own collapsible sections.
-2. **Chat advanced** — tags, file references, rich media, thinking dropdown, plan mode,
-   multiple-choice, RAG, subagents.
-3. **Agents** — ArtCraft integration/MCP tool access (the avatar selector is done).
-4. **Socials QA** and the full visual regression pass.
-5. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
+1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change), RAG, subagents.
+2. **Socials QA** and the full visual regression pass.
+3. **Phase 7** — llama-cpp + Anthropic tool calling, mmproj vision, GGUF audio, MCP host
    (stdio; HTTP transport still an open decision).
-6. **Phase 8** — remaining doc updates and a final end-to-end pass.
+4. **Phase 8** — remaining doc updates and a final end-to-end pass.
 
 ## Assumptions made while implementing
 

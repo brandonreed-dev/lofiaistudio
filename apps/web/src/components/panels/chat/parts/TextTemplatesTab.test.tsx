@@ -8,6 +8,7 @@ const { chat } = vi.hoisted(() => ({
   chat: {
     templates: [] as TextTemplate[],
     applyTemplate: vi.fn(),
+    updateTemplate: vi.fn(),
     deleteTemplate: vi.fn(),
   },
 }));
@@ -48,10 +49,10 @@ describe('TextTemplatesTab', () => {
     chat.templates = [];
   });
 
-  it('shows the empty state with no templates', () => {
+  it('shows the empty state with no prompts', () => {
     render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
-    expect(screen.getByText('No saved templates')).toBeTruthy();
+    expect(screen.getByText('No saved prompts')).toBeTruthy();
   });
 
   it('renders a card per template with a one-line summary', () => {
@@ -84,13 +85,32 @@ describe('TextTemplatesTab', () => {
     expect(chat.deleteTemplate).toHaveBeenCalledWith('t1');
   });
 
-  it('opens the save dialog from "New from current setup"', () => {
+  it('opens the save dialog from "New prompt"', () => {
     render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
     expect(screen.queryByText('SAVE_DIALOG')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /New from current setup/ }));
+    fireEvent.click(screen.getByRole('button', { name: /New prompt/ }));
 
     expect(screen.getByText('SAVE_DIALOG')).toBeTruthy();
+  });
+
+  it('edits a prompt name, description and system prompt in a dialog', () => {
+    chat.templates = [template({ description: 'old description', systemPrompt: 'old prompt' })];
+    render(<TextTemplatesTab onOpenChat={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Qwythos' }));
+    expect(screen.getByRole('dialog', { name: 'Edit prompt' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '  Renamed  ' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'new description' } });
+    fireEvent.change(screen.getByLabelText('System prompt'), { target: { value: 'new prompt' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
+
+    expect(chat.updateTemplate).toHaveBeenCalledWith('t1', {
+      name: '  Renamed  ',
+      description: 'new description',
+      systemPrompt: 'new prompt',
+    });
   });
 
   it('describes a template with nothing configured as default settings', () => {

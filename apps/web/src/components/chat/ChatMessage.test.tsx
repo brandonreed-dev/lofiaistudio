@@ -63,6 +63,36 @@ describe('ChatMessage', () => {
     expect(screen.getByText('Replying to a message')).toBeTruthy();
   });
 
+  it('renders an image returned in the reply', () => {
+    renderMessage({ message: message({ content: '![A cat](/api/files/lofiaistudio/cat.png)' }) });
+
+    expect(screen.getByAltText('A cat')).toBeTruthy();
+    expect(screen.queryByText(/!\[A cat\]/)).toBeNull();
+  });
+
+  it('renders a choices block as buttons and reports the choice', () => {
+    const onChoose = vi.fn();
+    renderMessage({
+      message: message({ content: 'Pick one:\n```choices\nWarm\nCool\n```' }),
+      onChoose,
+    });
+
+    expect(screen.queryByText(/```choices/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cool' }));
+
+    expect(onChoose).toHaveBeenCalledWith('m1', 'Cool');
+  });
+
+  it('shows the files the prompt referenced', () => {
+    renderMessage({
+      message: message({
+        references: [{ sourceId: 'lofiaistudio', relativePath: 'notes/spec.md', name: 'spec.md' }],
+      }),
+    });
+
+    expect(screen.getByText('notes/spec.md')).toBeTruthy();
+  });
+
   it('marks an edited message', () => {
     renderMessage({ message: message({ edited: true }) });
 
@@ -268,29 +298,30 @@ describe('ChatMessage', () => {
     expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
   });
 
-  it('hides the reaction bar when the message is read-only', () => {
+  it('hides the tag control when the message is read-only', () => {
     renderMessage();
 
-    expect(screen.queryByRole('button', { name: '+' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add tag' })).toBeNull();
   });
 
-  it('reacts through the inline picker', () => {
-    const onReact = vi.fn();
-    renderMessage({ onReact });
+  it('adds a tag through the inline input', () => {
+    const onAddTag = vi.fn();
+    renderMessage({ onAddTag });
 
-    fireEvent.click(screen.getByRole('button', { name: '+' }));
-    fireEvent.click(screen.getByRole('button', { name: '👍' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+    fireEvent.change(screen.getByLabelText('Tag this message'), { target: { value: 'focus' } });
+    fireEvent.keyDown(screen.getByLabelText('Tag this message'), { key: 'Enter' });
 
-    expect(onReact).toHaveBeenCalledWith('m1', '👍');
+    expect(onAddTag).toHaveBeenCalledWith('m1', 'focus');
   });
 
-  it('reports a reaction on an existing pill', () => {
-    const onReact = vi.fn();
-    renderMessage({ message: message({ reactions: { '👍': ['self', 'other'] } }), onReact });
+  it('removes an existing tag from its pill', () => {
+    const onRemoveTag = vi.fn();
+    renderMessage({ message: message({ tags: ['focus'] }), onRemoveTag });
 
-    fireEvent.click(screen.getByRole('button', { name: /👍/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove tag focus' }));
 
-    expect(onReact).toHaveBeenCalledWith('m1', '👍');
+    expect(onRemoveTag).toHaveBeenCalledWith('m1', 'focus');
   });
 
   it('summarises tool calls for assistant messages', () => {

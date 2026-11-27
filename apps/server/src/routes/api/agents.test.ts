@@ -92,6 +92,15 @@ describe('agent validation', () => {
     expect(res.body.error).toContain('skillIds must be an array of strings');
   });
 
+  it('rejects craftAppIds that are not a list of strings', async () => {
+    const res = await apiRequest(app)
+      .post('/api/agents')
+      .send(agentBody({ craftAppIds: [1] }))
+      .expect(400);
+
+    expect(res.body.error).toContain('craftAppIds must be an array of strings');
+  });
+
   it('accepts a partial update and leaves the stored status alone', async () => {
     const agent = await createAgent(agentBody({ id: 'a-rename', name: 'Before', status: 'idle' }));
 

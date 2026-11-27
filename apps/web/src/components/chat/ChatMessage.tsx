@@ -1,12 +1,16 @@
-import { useState, useRef } from 'react';
-import { Copy, Download, Edit2, Check, X, Reply, Code2, RefreshCw, GitBranch } from 'lucide-react';
+import { useMemo, useState, useRef } from 'react';
+import { Copy, Download, Edit2, Check, FileText, X, Reply, Code2, RefreshCw, GitBranch } from 'lucide-react';
 import type { ChatMessage as ChatMessageType } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceOutput } from './VoiceOutput';
 import { MarkdownRenderer } from '../panels/chat/MarkdownRenderer';
 import { Avatar } from '@/components/ui/avatar';
 import { ToolCallIndicator } from '@/components/ui/tool-call-indicator';
-import { ReactionBar } from '@/components/ui/reaction-bar';
+import { MessageTags } from './MessageTags';
+import { ChatMediaGallery } from './ChatMediaGallery';
+import { extractChatMedia } from './chatMedia';
+import { ChoiceCard } from './ChoiceCard';
+import { extractChoices } from './chatChoices';
 import { formatTime } from '@/lib/format';
 import { extractCodeBlocks } from './chatHelpers';
 import { Textarea } from '@/components/ui/input';
@@ -18,7 +22,10 @@ interface ChatMessageProps {
   onReply?: (messageId: string) => void;
   onEdit?: (messageId: string, newContent: string) => void;
   onDelete?: (messageId: string) => void;
-  onReact?: (messageId: string, emoji: string) => void;
+  onAddTag?: (messageId: string, tag: string) => void;
+  onRemoveTag?: (messageId: string, tag: string) => void;
+  /** Answer a multiple-choice question by sending the chosen label as the next turn. */
+  onChoose?: (messageId: string, choice: string) => void;
   /** Re-run generation from this message (drops everything after it). */
   onRetry?: (messageId: string) => void;
   /** Fork the conversation from this message into a new chat. */
@@ -41,7 +48,9 @@ export function ChatMessage({
   onReply,
   onEdit,
   onDelete,
-  onReact,
+  onAddTag,
+  onRemoveTag,
+  onChoose,
   onRetry,
   onBranch,
   isLast,
@@ -78,6 +87,8 @@ export function ChatMessage({
 
   const displayContent =
     message.role === 'assistant' && isLast && isGenerating && !message.content ? streamingContent : message.content;
+  const parsedChoices = useMemo(() => extractChoices(displayContent || ''), [displayContent]);
+  const media = useMemo(() => extractChatMedia(parsedChoices.content), [parsedChoices.content]);
 
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
@@ -154,7 +165,28 @@ export function ChatMessage({
             </div>
           ) : (
             <>
-              <MarkdownRenderer content={displayContent || ''} streaming={isAssistant && isGenerating} />
+              <MarkdownRenderer content={parsedChoices.content} streaming={isAssistant && isGenerating} />
+              <ChatMediaGallery items={media} />
+              <ChoiceCard
+                choices={parsedChoices.choices}
+                {...defined('onChoose', onChoose ? (choice: string) => onChoose(message.id, choice) : undefined)}
+              />
+
+              {/* Referenced paths: what the server read, not a second copy of the files. */}
+              {message.references && message.references.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {message.references.map((reference) => (
+                    <span
+                      key={`${reference.sourceId}:${reference.relativePath}`}
+                      title={`${reference.sourceId}/${reference.relativePath}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-1.5 py-px text-[11px] text-[var(--text-2)]"
+                    >
+                      <FileText size={10} />
+                      {reference.relativePath}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* Edited indicator */}
               {message.edited && <span className="ml-1 text-[10px] text-[var(--text-3)]">(edited)</span>}
@@ -162,11 +194,11 @@ export function ChatMessage({
               {/* Tool calls */}
               {isAssistant && message.toolCalls && showToolCalls && <ToolCallIndicator toolCalls={message.toolCalls} />}
 
-              {/* Reactions */}
-              <ReactionBar
-                {...defined('reactions', message.reactions)}
-                {...defined('onReact', onReact)}
-                messageId={message.id}
+              {/* Tags */}
+              <MessageTags
+                {...defined('tags', message.tags)}
+                {...defined('onAdd', onAddTag ? (tag: string) => onAddTag(message.id, tag) : undefined)}
+                {...defined('onRemove', onRemoveTag ? (tag: string) => onRemoveTag(message.id, tag) : undefined)}
               />
             </>
           )}

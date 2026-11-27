@@ -1,10 +1,17 @@
 import { WebSocket } from 'ws';
 import type { ChatCapableAdapter, ToolCapableAdapter } from '../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../agentChatTools.js';
-import type { ChatMessage, CraftAppId, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
+import type {
+  ChatFileReference,
+  ChatMessage,
+  CraftAppId,
+  GenerationTokenUsage,
+  TextGenerationParams,
+} from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
 import { craftRegistry } from '../services/craft/index.js';
+import { craftAppsForAgent } from '../services/craft/agentCraftAccess.js';
 import { agentRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
 import { finishAgentRun, startAgentRun, updateAgentRunProgress } from '../services/agents/agentRunRecorder.js';
@@ -12,8 +19,27 @@ import { recordToolApproval } from '../services/agents/toolApprovalRecorder.js';
 import { createApprovalBroker } from './toolApprovals.js';
 import type { AgentApprovalRequest } from '../agentTools/runner.js';
 import { createLogger } from '../services/logger.js';
+import { buildFileReferenceContext } from '../services/fileReferences.js';
 
 const log = createLogger('chat');
+
+/**
+ * Plan mode is enforced on the server, not just described to the model.
+ *
+ * The prompt asks for a plan, and the handler below skips the tool loop entirely, so a plan-mode
+ * turn cannot run a skill, workflow or Craft app even if the model asks to.
+ */
+const PLAN_MODE_PROMPT =
+  'You are in plan mode. Do not call tools, run skills or change anything. Return a concise, numbered plan with the steps you would take, any decisions needed, and what you would verify. End by asking for approval to execute.';
+
+/**
+ * The one structured block Chat renders as buttons.
+ *
+ * Kept out of the system message unless the client opts in (`allowChoices`), so a plain API
+ * caller's prompt is unchanged.
+ */
+const CHOICES_PROMPT =
+  'When you need the user to make a choice, end your reply with a fenced block exactly like:\n```choices\nFirst option\nSecond option\n```\nOffer 2–5 short options. Do not use the block for anything else.';
 
 /**
  * `ChatCapableAdapter` (the streaming-chat contract) lives in `adapters/base.ts`,
@@ -31,6 +57,12 @@ interface ChatPayload {
   sessionId?: string;
   /** Provider chosen in the UI (local runtime id or cloud provider id). */
   provider?: string;
+  /** Storage/project files the prompt references by path; read for this turn only. */
+  references?: ChatFileReference[];
+  /** Ask for a plan only; tools are skipped for this turn. */
+  planMode?: boolean;
+  /** Ask the model to use the structured `choices` block for decisions. */
+  allowChoices?: boolean;
 }
 
 /**
@@ -123,8 +155,19 @@ export async function handleChatMessage(
     reported = usage;
   };
 
-  const messagesWithSystem = systemPrompt
-    ? [{ role: 'system' as const, content: systemPrompt, id: 'system', timestamp: new Date() }, ...messages]
+  // Referenced files are read for this turn only and folded into the system message, so the
+  // transcript keeps the path (on the user message) rather than a second copy of the contents.
+  const referenceContext = buildFileReferenceContext(payload.references ?? []);
+  const systemContent = [
+    systemPrompt,
+    payload.planMode ? PLAN_MODE_PROMPT : '',
+    payload.allowChoices ? CHOICES_PROMPT : '',
+    referenceContext,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join('\n\n');
+  const messagesWithSystem = systemContent
+    ? [{ role: 'system' as const, content: systemContent, id: 'system', timestamp: new Date() }, ...messages]
     : messages;
 
   const sendToken = (token: string) => {
@@ -200,9 +243,13 @@ export async function handleChatMessage(
    * not spawn an engine because a model might want one — so an empty list is the normal state until
    * someone presses Connect in the Integrations panel.
    */
-  const craftApps = craftRegistry.agentApps();
+  const craftApps = craftAppsForAgent(craftRegistry.agentApps(), agent?.craftAppIds);
 
-  if (toolAdapter && (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0)) {
+  if (
+    !payload.planMode &&
+    toolAdapter &&
+    (skills.length > 0 || workflows.length > 0 || hasAgentCapabilities || craftApps.length > 0)
+  ) {
     try {
       const baseMessages = messagesWithSystem
         .filter((m) => ['system', 'user', 'assistant'].includes(m.role))

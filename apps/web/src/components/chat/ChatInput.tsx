@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { AtSign, FileText, Send, Square, Upload } from 'lucide-react';
+import { AtSign, FileText, FolderOpen, ListChecks, Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
@@ -20,8 +20,13 @@ interface ChatInputProps {
   placeholder?: string;
   agents?: Agent[];
   onAgentMention?: (agent: Agent) => void;
-  /** Opens the template picker (the composer's Template button). */
+  /** Opens the template picker (the composer's Prompts button). */
   onOpenTemplates?: () => void;
+  /** Opens the Storage picker that references files by path instead of attaching them. */
+  onReferenceFiles?: () => void;
+  /** Plan mode: answer with a plan, never run a tool. */
+  planMode?: boolean;
+  onTogglePlanMode?: () => void;
   /**
    * `/summarize`. Listed only when the surface supplies it — a command that renders and does nothing is
    * exactly what this popover's earlier stubs were removed for.
@@ -50,6 +55,9 @@ export function ChatInput({
   agents = [],
   onAgentMention,
   onOpenTemplates,
+  onReferenceFiles,
+  planMode,
+  onTogglePlanMode,
   onSummarize,
   sttModelId,
 }: ChatInputProps) {
@@ -351,10 +359,37 @@ export function ChatInput({
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
               onClick={onOpenTemplates}
               disabled={disabled}
-              title="Insert a template"
+              title="Insert a prompt"
             >
               <FileText size={12} />
-              Template
+              Prompts
+            </button>
+          )}
+          {onReferenceFiles && (
+            <button
+              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+              onClick={onReferenceFiles}
+              disabled={disabled}
+              title="Reference project files without attaching them"
+            >
+              <FolderOpen size={12} />
+              Reference
+            </button>
+          )}
+          {onTogglePlanMode && (
+            <button
+              className={`inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-xs font-semibold transition-colors ${
+                planMode
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]'
+                  : 'border-transparent bg-transparent text-[var(--text-0)] hover:bg-[var(--bg-3)]'
+              }`}
+              onClick={onTogglePlanMode}
+              disabled={disabled}
+              aria-pressed={planMode}
+              title="Plan mode: answer with a plan, without running tools"
+            >
+              <ListChecks size={12} />
+              Plan
             </button>
           )}
           {agents.length > 0 && <span className="text-[11px] text-[var(--text-3)]">@mention an agent to invoke</span>}

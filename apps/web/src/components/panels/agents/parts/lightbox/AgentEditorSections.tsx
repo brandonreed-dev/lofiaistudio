@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Project, Skill, Workflow } from '@lofiaistudio/shared';
-import { INTERNAL_PROJECT_ID, resolveProjectId } from '@lofiaistudio/shared';
-import { Sparkles } from 'lucide-react';
+import { INTERNAL_PROJECT_ID, craftAppDefinition, resolveProjectId } from '@lofiaistudio/shared';
+import { Plug, Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -10,9 +10,11 @@ import { AGENT_COLOR_PAIRS } from '../../agentCatalog';
 import {
   AGENT_CAPABILITY_META,
   DEFAULT_AGENT_PROJECT,
+  toggleId,
   type AgentDraft,
   type AgentEditorSectionId,
 } from '../../agentEditorHelpers';
+import { useCraftApps } from '@/lib/queries/craft';
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
 import { AgentSkillPicker } from './AgentSkillPicker';
@@ -352,6 +354,67 @@ export function SkillsSection({
             </li>
           ))}
         </ul>
+      )}
+    </>
+  );
+}
+
+/**
+ * ArtCraft/MCP access, per agent.
+ *
+ * The selection is an allow-list over the apps that are already enabled in Integrations; the
+ * runner intersects it with the apps that are connected right now. A checkbox is disabled when
+ * the app is not installed or not enabled, with the reason beside it, rather than offering a
+ * grant the runner would ignore.
+ */
+export function IntegrationsSection({ draft, patch }: { draft: AgentDraft; patch: Patch }) {
+  const { data, isLoading } = useCraftApps();
+  const apps = data?.apps ?? [];
+
+  return (
+    <>
+      <p className="text-xs text-[var(--text-3)]">
+        Choose which ArtCraft/MCP apps this agent may call. An app must also be enabled and connected in Integrations
+        before a run can use it.
+      </p>
+      {data && !data.enabled && (
+        <p className="rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-xs text-[var(--text-2)]">
+          The ArtCraft integration is off. Enable it in Integrations, then reconnect the apps here.
+        </p>
+      )}
+      {isLoading ? (
+        <p className="text-xs text-[var(--text-3)]">Reading integrations…</p>
+      ) : apps.length === 0 ? (
+        <p className="text-xs text-[var(--text-3)]">No ArtCraft apps are installed.</p>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {apps.map((app) => {
+            const selected = draft.craftAppIds.includes(app.id);
+            const enabled = app.installed && app.config?.enabled === true;
+            const name = craftAppDefinition(app.id)?.name ?? app.id;
+            return (
+              <label
+                key={app.id}
+                className={`flex items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px] ${
+                  enabled ? 'cursor-pointer' : 'opacity-60'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  disabled={!enabled}
+                  onChange={() => patch({ craftAppIds: toggleId(draft.craftAppIds, app.id) })}
+                  aria-label={`Allow ${name}`}
+                />
+                <Plug size={13} className="shrink-0 text-[var(--text-3)]" />
+                <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{name}</span>
+                <span className="shrink-0 text-[11px] text-[var(--text-3)]">
+                  {!app.installed ? 'not installed' : !enabled ? 'not enabled' : app.session.state}
+                </span>
+              </label>
+            );
+          })}
+        </div>
       )}
     </>
   );

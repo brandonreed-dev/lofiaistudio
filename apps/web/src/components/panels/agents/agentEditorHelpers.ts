@@ -54,6 +54,8 @@ export interface AgentDraft {
   sttModel: string;
   skillIds: string[];
   workflowIds: string[];
+  /** ArtCraft/MCP apps this agent may call. Empty means none. */
+  craftAppIds: string[];
   capabilities: AgentCapabilities;
 }
 
@@ -106,6 +108,7 @@ export function emptyAgentDraft(index = 0): AgentDraft {
     sttModel: DEFAULT_STT_MODEL,
     skillIds: [],
     workflowIds: [],
+    craftAppIds: [],
     capabilities: { ...EMPTY_CAPABILITIES },
   };
 }
@@ -132,6 +135,7 @@ export function draftFromAgent(agent?: Agent): AgentDraft {
     sttModel: agent.sttModel || DEFAULT_STT_MODEL,
     skillIds: [...(agent.skillIds ?? [])],
     workflowIds: [...(agent.workflowIds ?? [])],
+    craftAppIds: [...(agent.craftAppIds ?? [])],
     capabilities: normalizeCapabilities(agent.capabilities),
   };
 }
@@ -170,6 +174,7 @@ export function draftPreviewAgent(draft: AgentDraft, existing?: Agent): Agent {
     colorB: draft.colorB,
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
+    craftAppIds: [...draft.craftAppIds],
     runCount: existing?.runCount ?? 0,
     capabilities: normalizeCapabilities(draft.capabilities),
     ttsModel: draft.ttsModel,
@@ -237,6 +242,7 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
     capabilities: normalizeCapabilities(draft.capabilities),
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
+    craftAppIds: [...draft.craftAppIds],
     ttsModel,
     sttModel: draft.sttModel || existing?.sttModel || DEFAULT_STT_MODEL,
     // The older field, kept in step so both readers agree.
@@ -276,6 +282,7 @@ export function isDraftDirty(draft: AgentDraft, existing?: Agent): boolean {
     draft.sttModel !== base.sttModel ||
     !sameIds(draft.skillIds, base.skillIds) ||
     !sameIds(draft.workflowIds, base.workflowIds) ||
+    !sameIds(draft.craftAppIds, base.craftAppIds) ||
     (Object.keys(before) as Array<keyof AgentCapabilities>).some((key) => before[key] !== after[key])
   );
 }
@@ -335,7 +342,8 @@ export function draftSkillCategories(draft: AgentDraft, skills: Skill[]): string
 
 // ── Section navigation ──────────────────────────────────────────────────────
 
-export type AgentEditorSectionId = 'identity' | 'brain' | 'voice' | 'skills' | 'permissions' | 'triggers';
+export type AgentEditorSectionId =
+  'identity' | 'brain' | 'voice' | 'skills' | 'integrations' | 'permissions' | 'triggers';
 
 export interface AgentEditorSection {
   id: AgentEditorSectionId;
@@ -348,6 +356,7 @@ export const AGENT_EDITOR_SECTIONS: ReadonlyArray<AgentEditorSection> = [
   { id: 'brain', label: 'Brain' },
   { id: 'voice', label: 'Voice' },
   { id: 'skills', label: 'Skills & workflows' },
+  { id: 'integrations', label: 'Integrations' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'triggers', label: 'Triggers' },
 ];

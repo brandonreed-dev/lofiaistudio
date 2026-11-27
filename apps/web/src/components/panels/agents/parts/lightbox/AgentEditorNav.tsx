@@ -1,4 +1,4 @@
-import { Brain, Fingerprint, Mic, ShieldCheck, Sparkles, Zap } from 'lucide-react';
+import { Brain, Fingerprint, Mic, Plug, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AGENT_EDITOR_SECTIONS, type AgentEditorSectionId } from '../../agentEditorHelpers';
 
@@ -8,6 +8,7 @@ const SECTION_ICONS: Record<AgentEditorSectionId, typeof Brain> = {
   brain: Brain,
   voice: Mic,
   skills: Sparkles,
+  integrations: Plug,
   permissions: ShieldCheck,
   triggers: Zap,
 };

@@ -115,6 +115,14 @@ describe('agentPayloadFromDraft', () => {
     });
   });
 
+  it('round-trips the Craft app allow-list and marks it dirty', () => {
+    const draft = { ...draftFromAgent(agent()), craftAppIds: ['photocraft'] };
+
+    expect(agentPayloadFromDraft(draft, agent()).craftAppIds).toEqual(['photocraft']);
+    expect(isDraftDirty(draft, agent())).toBe(true);
+    expect(draftFromAgent({ ...agent(), craftAppIds: ['photocraft'] }).craftAppIds).toEqual(['photocraft']);
+  });
+
   it('keeps a newly granted project write', () => {
     const draft = draftFromAgent(agent());
     draft.capabilities.projectWrite = true;
@@ -279,7 +287,8 @@ describe('activeSectionId', () => {
   it('follows the scroll position', () => {
     expect(activeSectionId(tops, 210)).toBe('brain');
     expect(activeSectionId(tops, 620)).toBe('skills');
-    expect(activeSectionId(tops, 820)).toBe('permissions');
+    expect(activeSectionId(tops, 820)).toBe('integrations');
+    expect(activeSectionId(tops, 1020)).toBe('permissions');
     // Scrolled past everything, the last section is the one being read.
     expect(activeSectionId(tops, 9999)).toBe('triggers');
   });
