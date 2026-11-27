@@ -133,10 +133,13 @@ suites, all workspace typechecks, and ESLint with `--max-warnings 0`.
 - **Phase 7 / mmproj hint**: the llama.cpp server discovery candidate now suggests
   `llama-server -m … --mmproj … --port 8080`, so a vision projector can be launched through
   Servers → Add server (the in-process engine still cannot load one).
+- **Chat thinking dropdown**: `splitThinking` + `ThinkingBlock` render the streamed chain of
+  thought as a collapsed, expandable panel; the visible answer, copy, read-aloud, media and the
+  choices card all use the answer half. No protocol change was needed.
 
 ## Remaining
 
-1. **Chat advanced** — thinking dropdown (deferred: no tool-protocol change).
+1. **Socials** — account-level testing with real connected accounts, and the visual regression.
 2. **Socials QA** and the full visual regression pass.
 3. **Phase 7** — image payloads for mmproj vision (the in-process engine has no projector
    support; the external llama.cpp server path now has a launch hint), GGUF audio (the engine

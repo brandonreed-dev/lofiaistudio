@@ -63,6 +63,29 @@ describe('ChatMessage', () => {
     expect(screen.getByText('Replying to a message')).toBeTruthy();
   });
 
+  it('shows thinking in a collapsible block instead of the bubble text', () => {
+    renderMessage({ message: message({ content: '<think>weigh the options</think>Go with blue.' }) });
+
+    expect(screen.getByRole('button', { name: /Thinking/ })).toBeTruthy();
+    expect(screen.getByText('Go with blue.')).toBeTruthy();
+    expect(screen.queryByText('weigh the options')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Thinking/ }));
+    expect(screen.getByText('weigh the options')).toBeTruthy();
+  });
+
+  it('says Thinking… while a streaming reply is still inside its block', () => {
+    renderMessage({
+      message: message({ content: '' }),
+      isGenerating: true,
+      streamingContent: '<think>still deciding',
+      isLast: true,
+    });
+
+    expect(screen.getByRole('button', { name: /Thinking…/ })).toBeTruthy();
+    expect(screen.queryByText('still deciding')).toBeNull();
+  });
+
   it('renders an image returned in the reply', () => {
     renderMessage({ message: message({ content: '![A cat](/api/files/lofiaistudio/cat.png)' }) });
 

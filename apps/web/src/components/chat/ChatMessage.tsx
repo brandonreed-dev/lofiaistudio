@@ -11,6 +11,8 @@ import { ChatMediaGallery } from './ChatMediaGallery';
 import { extractChatMedia } from './chatMedia';
 import { ChoiceCard } from './ChoiceCard';
 import { extractChoices } from './chatChoices';
+import { splitThinking } from './chatThinking';
+import { ThinkingBlock } from './ThinkingBlock';
 import { formatTime } from '@/lib/format';
 import { extractCodeBlocks } from './chatHelpers';
 import { Textarea } from '@/components/ui/input';
@@ -87,7 +89,8 @@ export function ChatMessage({
 
   const displayContent =
     message.role === 'assistant' && isLast && isGenerating && !message.content ? streamingContent : message.content;
-  const parsedChoices = useMemo(() => extractChoices(displayContent || ''), [displayContent]);
+  const thinking = useMemo(() => splitThinking(displayContent || ''), [displayContent]);
+  const parsedChoices = useMemo(() => extractChoices(thinking.answer), [thinking.answer]);
   const media = useMemo(() => extractChatMedia(parsedChoices.content), [parsedChoices.content]);
 
   const isUser = message.role === 'user';
@@ -165,6 +168,9 @@ export function ChatMessage({
             </div>
           ) : (
             <>
+              {(thinking.thinking || thinking.open) && (
+                <ThinkingBlock thinking={thinking.thinking} streaming={isAssistant && isGenerating} />
+              )}
               <MarkdownRenderer content={parsedChoices.content} streaming={isAssistant && isGenerating} />
               <ChatMediaGallery items={media} />
               <ChoiceCard
@@ -215,7 +221,7 @@ export function ChatMessage({
               <button
                 className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                 title="Copy"
-                onClick={() => copyToClipboard(message.content)}
+                onClick={() => copyToClipboard(thinking.answer || message.content)}
               >
                 <Copy size={10} />
               </button>
@@ -269,7 +275,7 @@ export function ChatMessage({
                   <Edit2 size={10} />
                 </button>
               )}
-              {isAssistant && ttsModelId && <VoiceOutput text={displayContent || ''} ttsModelId={ttsModelId} />}
+              {isAssistant && ttsModelId && <VoiceOutput text={thinking.answer} ttsModelId={ttsModelId} />}
               {onReply && (
                 <button
                   className="relative flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-md bg-transparent text-[var(--text-1)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"

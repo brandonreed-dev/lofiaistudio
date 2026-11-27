@@ -144,6 +144,15 @@ and folds the excerpts into the system message. The turn is capped at 3 collecti
 characters. A missing, empty or failing collection contributes nothing rather than failing the
 answer, and a chat without a selection never loads the vector index.
 
+## Thinking
+
+Local runtimes that reason (llama-cpp reasoning models) stream their chain of thought as a
+literal think block. `splitThinking` separates it from the visible answer while tokens are still
+arriving; `ThinkingBlock` renders a collapsed Thinking bar (Thinking… with a spinner while
+streaming) that the user opens to follow the reasoning. The full text is stored unchanged, so the
+parse is display-only and never touches the tool protocol. Copy, read-aloud, media and the choices
+card all operate on the answer half.
+
 ## Subagents
 
 An agent can delegate a scoped task to another agent it has been granted. The Configure →
@@ -217,6 +226,7 @@ panel and the dock run the *same* code: the dock changes what is sent, not how.
 | The `/` popover and its commands | `apps/web/src/components/chat/ChatInput.test.tsx` |
 | Plan mode skips tools | `apps/server/src/websocket/chatHandler.test.ts` |
 | Choices parsing and card | `apps/web/src/components/chat/chatChoices.test.ts`, `ChatMessage.test.tsx` |
+| Thinking split + collapsible block | `apps/web/src/components/chat/chatThinking.test.ts`, `ChatMessage.test.tsx` |
 | RAG selection and retrieval | `apps/web/src/components/panels/chat/parts/ChatRagDialog.test.tsx`, `apps/server/src/services/chatRag.test.ts` |
 | Rendering a message, its trace and its actions | `apps/web/src/components/chat/ChatMessage.test.tsx` |
 | The stream, the run record, the tool frames, the approval round trip | `apps/server/src/websocket/chatHandler.test.ts` |
