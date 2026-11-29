@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -73,6 +73,15 @@ describe('craftRegistry', () => {
     expect(wiring.craftEnabled({})).toBe(false);
     expect(wiring.craftEnabled({ LOFIAISTUDIO_CRAFT: '1' })).toBe(true);
     expect(wiring.CRAFT_ENV_VAR).toBe('LOFIAISTUDIO_CRAFT');
+  });
+});
+
+describe('craftServerDeps.defaultRoot', () => {
+  it('creates the configured outputs subfolder for a root-taking app', async () => {
+    const path = wiring.craftServerDeps.defaultRoot?.('wordcraft');
+
+    expect(path).toBe(join(root, 'outputs'));
+    expect(path && existsSync(path)).toBe(true);
   });
 });
 

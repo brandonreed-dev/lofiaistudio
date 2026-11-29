@@ -61,21 +61,29 @@ export function IntegrationCraftTab({
         ) : (
           fields.map((field) => {
             const value = craft[field.id];
-            const hint = field.flag ? `${field.hint} Reaches the CLI as ${field.flag}.` : field.hint;
+            const defaultHint = record.app.defaultRoot
+              ? def.grants.kind === 'read-write-roots'
+                ? ` Leave both folder fields blank to use the Studio outputs folder: ${record.app.defaultRoot}.`
+                : ` Leave blank to use the Studio outputs folder: ${record.app.defaultRoot}.`
+              : '';
+            const hint = `${field.flag ? `${field.hint} Reaches the CLI as ${field.flag}.` : field.hint}${defaultHint}`;
+            const placeholder =
+              record.app.defaultRoot ??
+              (field.multiple ? 'C:\\Projects\\Renders\nD:\\Shared\\Assets' : 'C:\\Projects\\Current');
             return (
               <Field key={field.id} label={field.label} hint={hint}>
                 {field.multiple ? (
                   <Textarea
                     className="min-h-[72px] font-mono text-[12px]"
                     rows={3}
-                    placeholder={'C:\\Projects\\Renders\nD:\\Shared\\Assets'}
+                    placeholder={placeholder}
                     value={value}
                     onChange={(event) => patchCraft({ [field.id]: event.target.value })}
                   />
                 ) : (
                   <Input
                     className="font-mono"
-                    placeholder="C:\\Projects\\Current"
+                    placeholder={placeholder}
                     value={value}
                     onChange={(event) => patchCraft({ [field.id]: event.target.value })}
                   />

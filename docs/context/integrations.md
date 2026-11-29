@@ -29,6 +29,9 @@ Beyond the Craft suite, the Studio can spawn **any** stdio MCP server:
 - **Stdio only.** An HTTP-only MCP server (for example the `http://127.0.0.1:8080/mcp` URL some
   Unity setups use) is not reachable through this host; use the server's stdio command or a
   stdio-to-HTTP bridge.
+- **The add form prefills its working folder with the Studio's configured `outputs/` folder**
+  (`GET /api/settings/storage-paths`). A value typed into the form wins; an API-created server with
+  no `cwd` keeps the process's own working directory.
 
 Unity MCP's installed package (9.4.6) ships a stdio server, so the Studio can spawn it directly:
 

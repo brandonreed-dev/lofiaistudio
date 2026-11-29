@@ -141,6 +141,7 @@ const craftApps = {
       },
       session: { state: 'ready' as const, toolCount: 2, serverName: 'photocraft', serverVersion: '0.22.0' },
       bridgeAvailable: true,
+      defaultRoot: 'C:\\Users\\brand\\.lofiaistudio\\outputs',
     },
   ],
 };
@@ -352,6 +353,14 @@ describe('IntegrationLightbox — the payload', () => {
   });
 });
 
+describe('IntegrationLightbox — the Craft credentials tab', () => {
+  it('names the outputs default for a blank grant', async () => {
+    renderLightbox('craft:photocraft', 'credentials');
+
+    expect(await screen.findByText(/headless launch uses the Studio outputs folder/)).toBeDefined();
+  });
+});
+
 describe('IntegrationLightbox — the Craft tools tab', () => {
   it('renders exactly the grant fields the app takes, and no others', async () => {
     renderLightbox('craft:photocraft', 'tools');
@@ -362,6 +371,15 @@ describe('IntegrationLightbox — the Craft tools tab', () => {
     // …and has no `paths` or `workdir` flag at all, so neither box exists.
     expect(screen.queryByLabelText('Folders it may reach')).toBeNull();
     expect(screen.queryByLabelText('Working folder')).toBeNull();
+  });
+
+  it('names the Studio outputs folder as the blank-grant default', async () => {
+    renderLightbox('craft:photocraft', 'tools');
+
+    // Both grant fields carry the hint: leaving them blank is what triggers the default.
+    expect(await screen.findAllByText(/Leave both folder fields blank to use the Studio outputs folder/)).toHaveLength(
+      2,
+    );
   });
 
   it('keeps Run disabled, with the reason, until the call is declared a change', async () => {

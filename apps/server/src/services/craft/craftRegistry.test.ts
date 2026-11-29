@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defaultCraftAppConfig, type CraftAppConfig, type CraftToolInfo } from '@lofiaistudio/shared';
 import type { CraftClient, CraftTransport } from './craftClient.js';
 import { CRAFT_ENV_VAR, craftEnabled, createCraftRegistry, type CraftSessionDeps } from './craftRegistry.js';
@@ -172,6 +172,55 @@ describe('createCraftRegistry — opening a session', () => {
       'C:\\out',
     ]);
     expect(state.argv).toEqual(h.transports[0]?.argv);
+  });
+
+  it('uses the default outputs folder when the config has no root grant', async () => {
+    const defaultRoot = vi.fn(() => 'C:/studio/outputs');
+    const h = harness({ defaultRoot });
+    h.configure(config());
+    const registry = createCraftRegistry(h.deps);
+
+    await registry.connect('photocraft');
+
+    expect(defaultRoot).toHaveBeenCalledWith('photocraft');
+    expect(h.transports[0]?.argv).toEqual([
+      'mcp',
+      '--automation-read-root',
+      'C:/studio/outputs',
+      '--automation-write-root',
+      'C:/studio/outputs',
+    ]);
+  });
+
+  it('keeps an explicit grant instead of the default', async () => {
+    const defaultRoot = vi.fn(() => 'C:/studio/outputs');
+    const h = harness({ defaultRoot });
+    h.configure(config({ readRoots: ['C:/read'], writeRoots: ['C:/write'] }));
+    const registry = createCraftRegistry(h.deps);
+
+    await registry.connect('photocraft');
+
+    expect(defaultRoot).not.toHaveBeenCalled();
+    expect(h.transports[0]?.argv).toEqual([
+      'mcp',
+      '--automation-read-root',
+      'C:/read',
+      '--automation-write-root',
+      'C:/write',
+    ]);
+  });
+
+  it('does not create a default root for a bridge that refuses roots', async () => {
+    const defaultRoot = vi.fn(() => 'C:/studio/outputs');
+    const h = harness({ defaultRoot });
+    h.configure(config({ mode: 'bridge' }));
+    h.instance({ port: 50886, token: 'tok' });
+    const registry = createCraftRegistry(h.deps);
+
+    await registry.connect('photocraft');
+
+    expect(defaultRoot).not.toHaveBeenCalled();
+    expect(h.transports[0]?.argv).toEqual(['mcp', '--bridge', '50886', '--control-token-file', 'tok']);
   });
 
   it('refuses a bridge when the app is not running, naming the reason', async () => {

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import {
   craftAppDefinition,
   newId,
@@ -12,6 +12,7 @@ import { craftAppsForAgent } from './agentCraftAccess.js';
 import { activityRepository, craftAppRepository } from '../repositories/index.js';
 import { createLogger } from '../logger.js';
 import { createCraftClient } from './craftClient.js';
+import { craftDefaultRoot } from './defaults.js';
 import { discoverCraftCli, readCraftInstance, type CraftDiscoveryDeps } from './craftDiscovery.js';
 import { craftEnabled, createCraftRegistry, type CraftRegistry, type CraftSessionDeps } from './craftRegistry.js';
 import { spawnCraftTransport } from './craftTransport.js';
@@ -76,6 +77,24 @@ export const craftServerDeps: Omit<CraftSessionDeps, 'isEnabled'> = {
   },
   createTransport: (cliPath, argv) => spawnCraftTransport(cliPath, argv),
   createClient: (transport) => createCraftClient(transport),
+  /**
+   * The default grant root, under the Studio's configured outputs folder.
+   *
+   * The session dependency creates it because a CLI that refuses a missing output directory would
+   * otherwise turn a helpful default into a failed Connect. A create failure is left for the CLI to
+   * report — the folder may already exist, or the app may create it itself.
+   */
+  defaultRoot: (id) => {
+    const root = craftDefaultRoot(id);
+    if (root) {
+      try {
+        mkdirSync(root, { recursive: true });
+      } catch {
+        // The app's own error is the actionable one; a missing folder is not a reason to refuse to try.
+      }
+    }
+    return root;
+  },
 };
 
 export const craftRegistry: CraftRegistry = createCraftRegistry({

@@ -255,6 +255,12 @@ export function IntegrationCredentialsTab({
               </Select>
             </Field>
           </div>
+          {record.app.defaultRoot ? (
+            <p className="text-xs text-[var(--text-2)]">
+              With no folder grant, a headless launch uses the Studio outputs folder:{' '}
+              <span className="font-mono">{record.app.defaultRoot}</span>. Set one on the Tools &amp; Folder Grants tab.
+            </p>
+          ) : null}
           {record.app.session.state === 'ready' ? (
             <>
               <ReadOnly

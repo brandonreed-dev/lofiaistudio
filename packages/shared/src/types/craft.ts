@@ -92,6 +92,13 @@ export interface CraftAppState {
   session: CraftSessionInfo;
   /** True when the desktop app publishes `instance.json`, so bridge mode can work right now. */
   bridgeAvailable: boolean;
+  /**
+   * The Studio's `outputs/` folder, used when this app's own grant is blank.
+   *
+   * It is the generated-media root the Storage and Code panels already browse. Omitted for an app
+   * whose contract takes no folder grant.
+   */
+  defaultRoot?: string;
 }
 
 /**

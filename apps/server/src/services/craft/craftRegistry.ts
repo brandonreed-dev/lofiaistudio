@@ -55,6 +55,14 @@ export interface CraftSessionDeps {
   createTransport: (cliPath: string, argv: string[]) => CraftTransport;
   createClient: (transport: CraftTransport) => CraftClient;
   isEnabled: () => boolean;
+  /**
+   * The folder a root-taking app uses when its own grant is blank.
+   *
+   * Optional so the state-machine tests can drive argv without a filesystem; the real dependency
+   * returns the configured `outputs/` folder and creates it. It is only consulted for a launch that
+   * actually takes roots, so a bridge that refuses them never creates a folder it cannot use.
+   */
+  defaultRoot?: (id: CraftAppId) => string | undefined;
   now?: () => number;
   idleMs?: number;
   /**
@@ -180,13 +188,38 @@ export function createCraftRegistry(deps: CraftSessionDeps): CraftRegistry {
       return fail(`${def.name} is not running, or is not publishing a control port. Open it and connect again.`);
     }
 
+    /**
+     * A blank grant defaults to the Studio's configured `outputs/` folder.
+     *
+     * The default is applied **only when the app has no folder grant at all**: a user who set a read
+     * root but deliberately left write empty has made a choice, and inventing a write root would be a
+     * different one. Bridge mode that refuses roots is skipped, because the running app enforces its
+     * own grants and a folder we create would never reach its argv.
+     */
+    const usesRoots = !(config.mode === 'bridge' && def.bridge?.refusesRoots);
+    const readRoots = config.readRoots ?? [];
+    const writeRoots = config.writeRoots ?? [];
+    const paths = config.paths ?? [];
+    const needsDefault =
+      usesRoots &&
+      ((def.grants.kind === 'read-write-roots' && readRoots.length === 0 && writeRoots.length === 0) ||
+        (def.grants.kind === 'paths' && paths.length === 0) ||
+        (def.grants.kind === 'workdir' && !config.workdir));
+    // Not even looked up when an explicit grant exists: the real dependency creates the folder, and a
+    // folder nothing will use is a side effect without a purpose.
+    const defaultRoot = needsDefault ? deps.defaultRoot?.(id) : undefined;
+    const effectiveReadRoots = def.grants.kind === 'read-write-roots' && defaultRoot ? [defaultRoot] : readRoots;
+    const effectiveWriteRoots = def.grants.kind === 'read-write-roots' && defaultRoot ? [defaultRoot] : writeRoots;
+    const effectivePaths = def.grants.kind === 'paths' && defaultRoot ? [defaultRoot] : paths;
+    const effectiveWorkdir = def.grants.kind === 'workdir' && defaultRoot ? defaultRoot : config.workdir;
+
     const built = craftArgv(def, {
       mode: config.mode,
       ...(bridge ? { bridgePort: config.bridgePort ?? bridge.port, bridgeToken: bridge.token } : {}),
-      readRoots: config.readRoots,
-      writeRoots: config.writeRoots,
-      paths: config.paths,
-      ...(config.workdir ? { workdir: config.workdir } : {}),
+      readRoots: effectiveReadRoots,
+      writeRoots: effectiveWriteRoots,
+      paths: effectivePaths,
+      ...(effectiveWorkdir ? { workdir: effectiveWorkdir } : {}),
     });
     if (!built.ok) return fail(built.reason);
 

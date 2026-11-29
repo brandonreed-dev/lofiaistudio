@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { McpServerConfig, McpServerInfo } from '@lofiaistudio/shared';
 import { Server } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useStoragePaths } from '@/lib/queries/settings';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import {
   useConnectMcpServer,
@@ -34,11 +35,27 @@ export function McpServersSection({ draft, patch }: { draft: AgentDraft; patch: 
   const pushToast = useOrchestrationStore((state) => state.pushToast);
   const { data: servers = [], isLoading } = useMcpServers();
   const { data: statuses = [] } = useMcpStatuses({ enabled: servers.length > 0 });
+  const { data: storagePaths } = useStoragePaths();
   const connect = useConnectMcpServer();
   const disconnect = useDisconnectMcpServer();
   const create = useCreateMcpServer();
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: '', command: '', args: '', cwd: '', enabled: true });
+
+  /** The Studio's configured outputs folder is the default working directory for a new server. */
+  const outputsDir = storagePaths?.outputsDir ?? '';
+  const cwdDefaulted = useRef(false);
+  useEffect(() => {
+    if (!adding) {
+      cwdDefaulted.current = false;
+      return;
+    }
+    if (!cwdDefaulted.current && outputsDir) {
+      cwdDefaulted.current = true;
+      // Fill only an empty field, and only once per opening, so clearing it is a real choice.
+      setForm((current) => (current.cwd ? current : { ...current, cwd: outputsDir }));
+    }
+  }, [adding, outputsDir]);
 
   const statusById = new Map(statuses.map((status) => [status.id, status]));
   const busy = connect.isPending || disconnect.isPending || create.isPending;
@@ -170,7 +187,7 @@ export function McpServersSection({ draft, patch }: { draft: AgentDraft; patch: 
               name: 'Unity MCP',
               command: 'uvx.exe',
               args: '--from mcpforunityserver==9.4.6 mcp-for-unity',
-              cwd: '',
+              cwd: outputsDir,
               enabled: true,
             })
           }
@@ -204,7 +221,14 @@ export function McpServersSection({ draft, patch }: { draft: AgentDraft; patch: 
               onChange={(event) => setForm({ ...form, args: event.target.value })}
             />
           </Field>
-          <Field label="Working folder" hint="Optional. Empty means the server's own working directory.">
+          <Field
+            label="Working folder"
+            hint={
+              outputsDir
+                ? `Optional. Defaults to the Studio outputs folder: ${outputsDir}.`
+                : "Optional. Empty means the server's own working directory."
+            }
+          >
             <Input
               className="font-mono"
               value={form.cwd}

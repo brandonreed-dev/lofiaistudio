@@ -85,7 +85,13 @@ function fakeRegistry(options: {
   };
 }
 
-function mount(options: Parameters<typeof fakeRegistry>[0] & { config?: CraftAppConfig }): {
+function mount(
+  options: Parameters<typeof fakeRegistry>[0] & {
+    config?: CraftAppConfig;
+    /** `null` omits the override, so the router's real protection list is used. */
+    protectedPaths?: readonly string[] | null;
+  },
+): {
   registry: ReturnType<typeof fakeRegistry>;
   written: CraftAppConfig[];
 } {
@@ -104,7 +110,7 @@ function mount(options: Parameters<typeof fakeRegistry>[0] & { config?: CraftApp
       locate: (id) => (id === 'photocraft' ? 'C:\\Program Files\\ArtCraft\\PhotoCraft\\photocraft-cli.exe' : undefined),
       instance: (id) => (id === 'photocraft' ? { port: 50886, token: 'super-secret-token' } : undefined),
       isEnabled: () => options.enabled ?? true,
-      protectedPaths: ['/studio/data'],
+      ...(options.protectedPaths === null ? {} : { protectedPaths: options.protectedPaths ?? ['/studio/data'] }),
     }),
   );
   return { registry, written };
@@ -162,6 +168,17 @@ describe('GET /api/craft/apps', () => {
     expect(fig.cliPath).toBeUndefined();
     expect(fig.config).toBeNull();
   });
+
+  it('reports the outputs-folder default only for an app that takes a folder grant', async () => {
+    mount({});
+
+    const response = await call(app, '/api/craft/apps');
+    const apps = response.body.data.apps as Array<{ id: string; defaultRoot?: string }>;
+
+    expect(apps.find((entry) => entry.id === 'photocraft')?.defaultRoot).toBe(join(root, 'outputs'));
+    // CADCraft's contract takes no folder grant, so a default it cannot accept is absent.
+    expect(apps.find((entry) => entry.id === 'cadcraft')?.defaultRoot).toBeUndefined();
+  });
 });
 
 describe('PUT /api/craft/apps/:id', () => {
@@ -211,6 +228,23 @@ describe('PUT /api/craft/apps/:id', () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('readRoots');
     expect(written).toEqual([]);
+  });
+
+  it('accepts the configured outputs folder under the real protection list', async () => {
+    const { written } = mount({ protectedPaths: null });
+
+    const response = await call(app, '/api/craft/apps/wordcraft', {
+      method: 'PUT',
+      body: {
+        enabled: true,
+        readRoots: [join(root, 'outputs')],
+        writeRoots: [join(root, 'outputs')],
+        allowedTools: 'all',
+      },
+    });
+
+    expect(response.status).toBe(200);
+    expect(written[0]?.writeRoots).toEqual([join(root, 'outputs')]);
   });
 
   it('stores a config the app can honour, and closes the session it invalidates', async () => {

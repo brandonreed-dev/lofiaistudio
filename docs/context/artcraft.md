@@ -51,6 +51,7 @@ because a table of a third party's flags rots the moment they rename one.
 | **A bridge-mode grant omission is reported, not swallowed.** An app that refuses roots in bridge mode gets `omitted` in the launch, which the panel shows. | `craftArgv` → `CraftLaunch.omitted` |
 | **An unannotated MCP tool is a write.** Silence is not a promise: `craftToolNeedsApproval` returns `true` unless the tool's own annotations say `readOnlyHint: true` and not `destructiveHint: true`. | `craftToolNeedsApproval`, `toolPolicy`, the route |
 | **A grant may not contain the Studio's own data.** The resolved check refuses a root that contains the data or database directory — otherwise the CLI could read the SQLite store, the encryption key and `.env`. | `services/craft/craftRoots.ts` |
+| **A blank folder grant defaults to the configured `outputs/` folder.** The folder is created on open; it is the same root Storage browses as `lofiaistudio` and Code opens first. A configured grant always wins. `outputs/` does not contain the data or database root, so it is allowed; the store, key and `.env` stay refused. | `services/craft/defaults.ts`, `craftRegistry` |
 
 ## Where the code lives
 

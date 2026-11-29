@@ -14,9 +14,10 @@ import {
 } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
 import { craftRegistry, craftServerDeps, type CraftRegistry } from '../../services/craft/index.js';
+import { craftDefaultRoot } from '../../services/craft/defaults.js';
 import { craftGrantsProblem } from '../../services/craft/craftRoots.js';
 import { craftAppRepository } from '../../services/repositories/index.js';
-import { dataDir, databaseDir, outputsDir } from '../../services/paths.js';
+import { dataDir, databaseDir } from '../../services/paths.js';
 import { createLogger } from '../../services/logger.js';
 
 const log = createLogger('craft');
@@ -41,8 +42,14 @@ const log = createLogger('craft');
  *    `instance.json` stay in the registry, and the argv it reports has the token redacted.
  */
 
-/** Directories a grant must never contain: the store, the encryption key, the outputs root. */
-const PROTECTED_PATHS = [dataDir(), databaseDir(), outputsDir()];
+/**
+ * Directories a grant must never contain: the media root and the store/key directory.
+ *
+ * `outputsDir()` is deliberately **not** here. It is the Studio's generated-media folder, not a
+ * credential store, and it is the default grant root — a grant to it does not contain the data root
+ * (which holds models/uploads/workflows as well) or the database directory.
+ */
+const PROTECTED_PATHS = [dataDir(), databaseDir()];
 
 export interface CraftRouterDeps {
   registry?: CraftRegistry;
@@ -71,6 +78,7 @@ export function createCraftRouter(deps: CraftRouterDeps = {}): Router {
   function appState(id: CraftAppId): CraftAppState {
     const config = readConfig(id) ?? null;
     const cliPath = locate(id, config ?? undefined);
+    const defaultRoot = craftDefaultRoot(id);
     return {
       id,
       installed: Boolean(cliPath),
@@ -78,6 +86,7 @@ export function createCraftRouter(deps: CraftRouterDeps = {}): Router {
       config,
       session: registry.state(id),
       bridgeAvailable: Boolean(instance(id)),
+      ...(defaultRoot ? { defaultRoot } : {}),
     };
   }
 

@@ -28,6 +28,9 @@ vi.mock('@/lib/queries/craft', () => ({
 vi.mock('@/lib/queries/collections', () => ({
   useCollection: () => ({ data: agents }),
 }));
+vi.mock('@/lib/queries/settings', () => ({
+  useStoragePaths: () => ({ data: { outputsDir: '/studio/outputs' } }),
+}));
 vi.mock('@/lib/queries/mcp', () => ({
   useMcpServers: () => ({ data: mcpServers, isLoading: false }),
   useMcpStatuses: () => ({ data: mcpStatuses }),
@@ -120,6 +123,7 @@ describe('IntegrationsSection', () => {
         name: 'Unity MCP',
         command: 'uvx.exe',
         args: ['--from', 'mcpforunityserver==9.4.6', 'mcp-for-unity'],
+        cwd: '/studio/outputs',
         enabled: true,
       }),
     );

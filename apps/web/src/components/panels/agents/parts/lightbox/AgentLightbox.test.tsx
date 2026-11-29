@@ -146,6 +146,8 @@ installMsw(
   http.get('/api/craft/apps', () => apiOk({ enabled: false, apps: [] })),
   http.get('/api/mcp/servers', () => apiOk([])),
   http.get('/api/mcp/servers/status', () => apiOk([])),
+  // The MCP add form defaults its working folder to the Studio's outputs folder.
+  http.get('/api/settings/storage-paths', () => apiOk({ outputsDir: '/studio/outputs' })),
   // The model pickers read every modality; an empty list is the honest "no runtime has
   // reported anything yet", and keeps the console free of unhandled-request noise.
   http.get('/api/models/text', () => apiOk([])),

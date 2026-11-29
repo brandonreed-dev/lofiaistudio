@@ -23,6 +23,11 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 - **The agent editor preserves legacy integration grants.** `AgentDraft` carries
   `craftAppIdsUnset` / `mcpServerIdsUnset`, so renaming an agent saved before those fields existed
   omits them instead of writing `[]` and silently revoking its access.
+- **Craft and MCP default to the Studio's configured `outputs/` folder.** A root-taking Craft app
+  with no folder grant launches with `outputs/` (created on open), so its files appear in Storage
+  and Code without a second path to remember; a configured grant still wins. The MCP add form
+  defaults its working folder to the same location. The resolved grant guard still refuses a root
+  that contains the data or database directory, so the store, key and `.env` remain protected.
 
 ### Fixed
 
