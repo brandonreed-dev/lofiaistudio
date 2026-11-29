@@ -213,6 +213,16 @@ interface TransformersModuleLike {
 
 /** Kokoro's `model_type` — the family this adapter runs by hand. */
 const KOKORO_FAMILY = KOKORO_MODEL_TYPE;
+
+/**
+ * Pipeline families that read a speaker embedding.
+ *
+ * VITS/MMS and MusicGen ignore `speaker_embeddings`; SpeechT5 and Supertonic
+ * require it. Passing the option to a family that does not use it is harmless in
+ * the library today, but it is also how a stale Kokoro voice became a failed
+ * fetch — so the adapter only sends it where it is meaningful.
+ */
+const VOICE_EMBEDDING_FAMILIES = new Set(['speecht5', 'supertonic']);
 /** Kokoro's output rate. Its shipped config carries no `sampling_rate`. */
 const KOKORO_SAMPLE_RATE = 24_000;
 /** One style vector per token length, 256 floats wide. */
@@ -239,14 +249,36 @@ interface KokoroRuntime {
   packs: Map<string, Float32Array>;
 }
 
-/** Voice names in `<dir>/voices/*.bin`, sorted. Empty when the repo ships none. */
+/** Directories a TTS repo may use for its voice/speaker packs. */
+const VOICE_DIRS = ['voices', 'spkemb', 'speaker_embeddings'] as const;
+
+/** Voice names in any of the repo's voice directories, sorted and de-duplicated. */
 export function listVoiceNames(dir: string): string[] {
-  const voicesDir = join(dir, 'voices');
-  if (!existsSync(voicesDir)) return [];
-  return readdirSync(voicesDir)
-    .filter((entry) => entry.toLowerCase().endsWith('.bin'))
-    .map((entry) => entry.replace(/\.bin$/i, ''))
-    .sort();
+  const names = new Set<string>();
+  for (const sub of VOICE_DIRS) {
+    const voiceDir = join(dir, sub);
+    if (!existsSync(voiceDir)) continue;
+    for (const entry of readdirSync(voiceDir)) {
+      if (entry.toLowerCase().endsWith('.bin')) names.add(entry.replace(/\.bin$/i, ''));
+    }
+  }
+  return [...names].sort();
+}
+
+/**
+ * Absolute path to a repo's voice pack, whichever supported directory holds it.
+ *
+ * `voice` comes from a request, so only a plain file name is accepted: a path
+ * separator or `..` could otherwise escape the model directory.
+ */
+export function voicePackPath(dir: string, voice: string): string | undefined {
+  const name = voice.trim();
+  if (!name || name !== basename(name) || name === '.' || name === '..') return undefined;
+  for (const sub of VOICE_DIRS) {
+    const path = join(dir, sub, `${name}.bin`);
+    if (existsSync(path)) return path;
+  }
+  return undefined;
 }
 
 /**
@@ -434,8 +466,9 @@ export class TransformersAudioAdapter
       // it is skipped here and picked up by `embeddingModels()` only from its own folder.
       if (kind !== 'stt' && kind !== 'tts') continue;
       const family = modelTypeOf(config);
-      // Kokoro ships its voices as `voices/<name>.bin` packs, so the panel can offer
-      // them; every other family has none and the control stays hidden.
+      // Voice-capable TTS families ship packs in voices/, spkemb/ or
+      // speaker_embeddings/, so the panel can offer them. Families with none keep
+      // the Voice control hidden.
       const voices = kind === 'tts' ? listVoiceNames(dir) : [];
       models.push({
         id: entry.name,
@@ -759,10 +792,28 @@ export class TransformersAudioAdapter
   private voicePack(runtime: KokoroRuntime, voice: string): Float32Array {
     const cached = runtime.packs.get(voice);
     if (cached) return cached;
-    const raw = readFileSync(join(runtime.dir, 'voices', `${voice}.bin`));
-    const pack = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
+    const path = voicePackPath(runtime.dir, voice);
+    if (!path) throw new Error(`Voice "${voice}" is not available (no matching voice pack on disk).`);
+    const bytes = Uint8Array.from(readFileSync(path));
+    const pack = new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
     runtime.packs.set(voice, pack);
     return pack;
+  }
+
+  /**
+   * Reads a pipeline family's speaker-embedding file as float32 bytes.
+   *
+   * transformers.js accepts a `Float32Array` directly. Passing the bare voice
+   * *name* made its `_prepare_speaker_embeddings` call `fetch('F1')`, which is
+   * neither a URL nor a local path — the reason a model with one bundled voice
+   * failed at synthesis instead of speaking with it.
+   */
+  private voiceEmbedding(modelId: string, voice: string): Float32Array | undefined {
+    const dir = resolve(this.dirFor('text-to-speech', modelId));
+    const path = voicePackPath(dir, voice);
+    if (!path) return undefined;
+    const bytes = Uint8Array.from(readFileSync(path));
+    return new Float32Array(bytes.buffer, 0, Math.floor(bytes.byteLength / 4));
   }
 
   /**
@@ -833,10 +884,26 @@ export class TransformersAudioAdapter
     if (this.familyOf(modelId) === KOKORO_FAMILY) return this.synthesizeKokoro(modelId, text, params);
 
     const pipe = await this.pipelineFor(modelId, 'text-to-speech', params.device);
-    // Voice-capable families (SpeechT5, Supertonic, …) read a speaker embedding
-    // from this option — a repo file path or URL; VITS-family models ignore it.
+    // SpeechT5 and Supertonic read a speaker embedding; VITS/MMS and MusicGen do
+    // not. Resolve the model's own pack to bytes, and default to its first pack
+    // when the request names none — a single-voice model must synthesize without
+    // the caller having to know that it has a voice.
     const options: Record<string, unknown> = {};
-    if (params.voice?.trim()) options.speaker_embeddings = params.voice.trim();
+    const family = this.familyOf(modelId);
+    if (family && VOICE_EMBEDDING_FAMILIES.has(family)) {
+      const dir = resolve(this.dirFor('text-to-speech', modelId));
+      const voices = listVoiceNames(dir);
+      const requestedVoice = params.voice?.trim();
+      const chosen = requestedVoice && voices.includes(requestedVoice) ? requestedVoice : voices[0];
+      if (!chosen) {
+        throw new Error(`Model "${modelId}" needs a voice pack, but none was found (expected voices/*.bin).`);
+      }
+      const embedding = this.voiceEmbedding(modelId, chosen);
+      if (!embedding) {
+        throw new Error(`Voice "${chosen}" is not available for model "${modelId}".`);
+      }
+      options.speaker_embeddings = embedding;
+    }
     const result = (await pipe(text, options)) as {
       audio?: Float32Array;
       sampling_rate?: number;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -269,6 +269,31 @@ describe('AudioPanel', () => {
 
     // A voice belongs to the model, so a leftover name is replaced rather than sent.
     await waitFor(() => expect(useAudioStore.getState().params.voice).toBe('af_bella'));
+  });
+
+  it('does not send a Kokoro voice to a model that has no voice packs', async () => {
+    server.use(http.get('/api/models/audio', () => apiOk([STT_MODEL, TTS_MODEL, KOKORO_MODEL])));
+    useAudioStore.setState({
+      mode: 'tts',
+      text: 'hello there',
+      ttsProvider: 'transformers',
+      selectedTtsModel: 'Kokoro-82M-ONNX',
+      params: { ...useAudioStore.getState().params, voice: 'af_bella' },
+    });
+    renderPanel();
+    await screen.findByRole('button', { name: /Synthesize speech/ });
+
+    // Switch to MMS-TTS, which has no voice packs. The Kokoro voice must not
+    // survive into the request: the pipeline families treat `voice` as a file
+    // path/URL, so a leftover name fails synthesis.
+    act(() => useAudioStore.getState().setSelectedTtsModel('mms-tts-eng'));
+    await waitFor(() => expect(useAudioStore.getState().params.voice).toBeUndefined());
+
+    fireEvent.click(screen.getByRole('button', { name: /Synthesize speech/ }));
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toMatchObject({ modelId: 'mms-tts-eng' });
+    expect((posts[0].body as { params: Record<string, unknown> }).params).not.toHaveProperty('voice');
   });
 
   it('runs the active direction on Ctrl+Enter', async () => {

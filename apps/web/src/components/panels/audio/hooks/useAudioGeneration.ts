@@ -1,8 +1,9 @@
 import { useCallback } from 'react';
-import { defined, newId } from '@lofiaistudio/shared';
+import { defined, newId, type AudioModel } from '@lofiaistudio/shared';
 import { useModels } from '@/lib/queries/models';
 import { transcribeAudio, synthesizeSpeech } from '@/lib/services/audioService';
 import { useAudioStore } from '@/stores/audioStore';
+import { voiceForModel } from './useAudioModels';
 
 /**
  * Generation actions for the audio panel. All network I/O goes through
@@ -109,6 +110,11 @@ export function useAudioGeneration() {
     setErrorMessage(null);
     try {
       const runtime = runtimeFor(ttsProvider, selectedTtsModel);
+      const activeModel = (audioModels as AudioModel[]).find((model) => model.id === selectedTtsModel) ?? null;
+      // Only a pack the selected model advertises may travel. This is the same
+      // rule as `useVoiceSync`, applied at request time too: a stale Kokoro voice
+      // must never reach a model that has no voice packs.
+      const voice = voiceForModel(activeModel, params.voice);
       const result = await synthesizeSpeech({
         modelId: selectedTtsModel,
         text,
@@ -119,9 +125,9 @@ export function useAudioGeneration() {
           // Only the built-in transformers.js engine runs ONNX locally, so it is
           // the only runtime that reads `device`.
           ...(runtime === 'transformers' ? { device: params.device } : {}),
-          // Kokoro speaks with one of its `voices/<name>.bin` packs; engines with
-          // no voices ignore this.
-          ...(params.voice ? { voice: params.voice } : {}),
+          // The model's own voice pack (Kokoro/Supertonic/SpeechT5); models with
+          // no packs never receive one.
+          ...(voice ? { voice } : {}),
         },
         runtime,
       });

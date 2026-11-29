@@ -70,13 +70,26 @@ function useSelectionSync(
 }
 
 /**
+ * The voice a model can actually speak with.
+ *
+ * A model with no voice packs ignores the parameter entirely; a stale name is
+ * replaced by the model's first pack. Exported so the generation hook can apply
+ * the same rule at request time, not only when the selection effect runs.
+ */
+export function voiceForModel(model: AudioModel | null, voice: string | undefined): string | undefined {
+  const voices = model?.voices ?? [];
+  if (voices.length === 0) return undefined;
+  return voice && voices.includes(voice) ? voice : voices[0];
+}
+
+/**
  * Keeps the chosen voice valid for the selected TTS model.
  *
- * A voice belongs to the *model* (Kokoro's `voices/<name>.bin` packs), so switching
- * models can leave a name behind that the new one does not have — which the server
- * refuses. A model with no packs clears the value instead of keeping it: the
- * pipeline families read `voice` as a *speaker embedding path* (SpeechT5), so a
- * leftover Kokoro name would be fetched as a file.
+ * A voice belongs to the *model* (Kokoro's or Supertonic's `<voice>.bin` packs),
+ * so switching models can leave a name behind that the new one does not have —
+ * which the server refuses. A model with no packs clears the value instead of
+ * keeping it: a leftover Kokoro name must never be resolved against a different
+ * family's voice directory.
  *
  * This runs at the panel root rather than in the parameters rail, because the rail
  * can be closed — a request must never carry a voice the selected model lacks.
@@ -87,8 +100,7 @@ function useVoiceSync(
   setParams: (patch: Patch<AudioParams>) => void,
 ) {
   useEffect(() => {
-    const voices = model?.voices ?? [];
-    const next = voices.length === 0 ? undefined : voice && voices.includes(voice) ? voice : voices[0];
+    const next = voiceForModel(model, voice);
     if (next !== voice) setParams({ voice: next });
   }, [model, voice, setParams]);
 }

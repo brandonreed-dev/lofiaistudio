@@ -130,13 +130,19 @@ reload.
 
 ### Voices
 
-A model that ships voice packs advertises them: `getModels` lists `voices/*.bin`
-(Kokoro's eleven packs — `af_bella`, `am_adam`, …) as `AudioModel.voices`, and the
-Audio panel's Parameters rail then shows a **Voice** select for the selected TTS
-model. The value travels as `params.voice`; the server resolves it to
-`voices/<name>.bin`, refuses an unknown name with the list of available ones, and
-returns the voice it actually used so the result card records it. The rail also
-says whether speed is native or a resample (see below).
+A voice-capable TTS repo may ship its packs in `voices/`, `spkemb/` or
+`speaker_embeddings/`; `getModels` lists every `*.bin` name it finds there as
+`AudioModel.voices`, and the Audio panel's Parameters rail then shows a **Voice**
+select for the selected TTS model. The value travels as `params.voice`. The panel
+only sends a name the selected model advertises — switching from Kokoro to a model
+with no packs clears it instead of letting a stale name reach another family.
+
+The server resolves the name to the pack's bytes and passes them to transformers.js
+as a `Float32Array`. That matters for SpeechT5 and Supertonic, which read
+`speaker_embeddings`: the library otherwise treats a bare name as a URL and calls
+`fetch('F1')`. VITS/MMS and MusicGen do not read the option at all, so their voice
+is ignored. A voice-capable model with no pack on disk gets a clear "needs a voice
+pack" error rather than a low-level fetch failure.
 
 Three details that are not obvious:
 

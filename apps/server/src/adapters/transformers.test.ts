@@ -69,6 +69,11 @@ const WHISPER_CONFIG = JSON.stringify({ model_type: 'whisper', architectures: ['
 const KOKORO_CONFIG = JSON.stringify({ model_type: 'kokoro', architectures: ['KokoroForConditionalGeneration'] });
 /** The stripped config `onnx-community/Kokoro-82M-v1.0-ONNX` actually ships. */
 const KOKORO_ONNX_COMMUNITY_CONFIG = JSON.stringify({ model_type: 'style_text_to_speech_2' });
+/** MMS-TTS: a VITS pipeline that does not read speaker embeddings. */
+const VITS_CONFIG = JSON.stringify({ model_type: 'vits' });
+/** SpeechT5/Supertonic read a speaker embedding; Supertonic requires one. */
+const SPEECHT5_CONFIG = JSON.stringify({ model_type: 'speecht5' });
+const SUPERTONIC_CONFIG = JSON.stringify({ model_type: 'supertonic' });
 /** A repo the built-in engine cannot run, as downloaded: config + tokenizer only. */
 const QWEN3_ASR_CONFIG = JSON.stringify({
   model_type: 'qwen3_asr',
@@ -83,13 +88,21 @@ describe('TransformersAudioAdapter', () => {
   /**
    * A downloaded model directory. `weights: false` writes the config without the
    * `onnx/` payload, which is what a repo that ships no ONNX assets leaves behind.
-   * `voices` writes Kokoro-style `voices/<name>.bin` packs (two 256-float rows, so
-   * row selection is observable: row 0 is 0.1, row 1 is 0.9).
+   * `voices` writes voice packs into `voiceDir` (default `voices`); each pack has
+   * two 256-float rows, so row selection is observable (row 0 is 0.1, row 1 is 0.9).
    */
-  const makeModelDir = (name: string, config: string, { weights = true, voices = [] } = {}): string => {
+  const makeModelDir = (
+    name: string,
+    config: string,
+    {
+      weights = true,
+      voices = [],
+      voiceDir = 'voices',
+    }: { weights?: boolean; voices?: string[]; voiceDir?: string } = {},
+  ): string => {
     const dir = makeModelDirIn(modelsDir, name, config, { weights });
     for (const voice of voices) {
-      const voicesDir = join(dir, 'voices');
+      const voicesDir = join(dir, voiceDir);
       mkdirSync(voicesDir, { recursive: true });
       const pack = new Float32Array(2 * 256);
       pack.fill(0.1, 0, 256);
@@ -360,6 +373,16 @@ describe('TransformersAudioAdapter', () => {
     });
   });
 
+  it('advertises voice packs from spkemb/ and speaker_embeddings/ too', async () => {
+    makeModelDir('Supertonic-TTS', SUPERTONIC_CONFIG, { voices: ['F1'], voiceDir: 'speaker_embeddings' });
+    makeModelDir('SpeechT5', SPEECHT5_CONFIG, { voices: ['F2'], voiceDir: 'spkemb' });
+
+    const models = await new TransformersAudioAdapter(modelsDir).getModels();
+
+    expect(models.find((model) => model.id === 'Supertonic-TTS')?.voices).toEqual(['F1']);
+    expect(models.find((model) => model.id === 'SpeechT5')?.voices).toEqual(['F2']);
+  });
+
   it('synthesizes with Kokoro through the model class, not the pipeline', async () => {
     makeModelDir('Kokoro-82M-ONNX', KOKORO_ONNX_COMMUNITY_CONFIG, { voices: ['af_bella', 'am_adam'] });
     const adapter = new TransformersAudioAdapter(modelsDir);
@@ -555,8 +578,8 @@ describe('TransformersAudioAdapter', () => {
     logs.restore();
   });
 
-  it('passes a requested voice through as speaker embeddings for TTS', async () => {
-    makeModelDir('kokoro-82m', KOKORO_CONFIG);
+  it('passes a speaker-embedding family its voice pack bytes, not a bare name', async () => {
+    makeModelDir('speecht5', SPEECHT5_CONFIG, { voices: ['F1'], voiceDir: 'spkemb' });
     const callOptions: Array<Record<string, unknown> | undefined> = [];
     state.pipelineImpl = async (_input, options) => {
       callOptions.push(options);
@@ -564,13 +587,40 @@ describe('TransformersAudioAdapter', () => {
     };
     const adapter = new TransformersAudioAdapter(modelsDir);
 
-    await adapter.synthesize('kokoro-82m', 'Hello', { device: 'cpu', voice: 'voices/F1.bin' });
-    // No voice on the second call: the same session is reused, without options.
-    await adapter.synthesize('kokoro-82m', 'Hello', { device: 'cpu' });
+    await adapter.synthesize('speecht5', 'Hello', { device: 'cpu', voice: 'F1' });
+    // No voice named: a single-voice model still gets its first pack.
+    await adapter.synthesize('speecht5', 'Hello', { device: 'cpu' });
 
     expect(state.pipelineCalls).toHaveLength(1);
-    expect(callOptions[0]).toMatchObject({ speaker_embeddings: 'voices/F1.bin' });
-    expect(callOptions[1]).toEqual({});
+    const embedding = callOptions[0]?.speaker_embeddings as Float32Array;
+    // The library would otherwise call `fetch('F1')`: the pack must arrive as bytes.
+    expect(embedding).toBeInstanceOf(Float32Array);
+    expect(embedding).toHaveLength(512);
+    expect(embedding[0]).toBeCloseTo(0.1);
+    expect(callOptions[1]?.speaker_embeddings).toBeInstanceOf(Float32Array);
+  });
+
+  it('does not send a voice to a family that ignores speaker embeddings', async () => {
+    makeModelDir('mms-tts-eng', VITS_CONFIG, { voices: ['af_bella'] });
+    const callOptions: Array<Record<string, unknown> | undefined> = [];
+    state.pipelineImpl = async (_input, options) => {
+      callOptions.push(options);
+      return { audio: new Float32Array(240), sampling_rate: 16000 };
+    };
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    await adapter.synthesize('mms-tts-eng', 'Hello', { device: 'cpu', voice: 'af_bella' });
+
+    // VITS/MMS ignores the option; sending it is unnecessary and was how a stale
+    // voice reached a model that has no voice support.
+    expect(callOptions[0]).toEqual({});
+  });
+
+  it('explains a speaker-embedding family that ships no voice pack', async () => {
+    makeModelDir('speecht5', SPEECHT5_CONFIG);
+    const adapter = new TransformersAudioAdapter(modelsDir);
+
+    await expect(adapter.synthesize('speecht5', 'Hello', { device: 'cpu' })).rejects.toThrow(/needs a voice pack/);
   });
 
   it('rejects transcription when the model has not been downloaded', async () => {

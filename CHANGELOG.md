@@ -43,6 +43,14 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **TTS models that do not use voice packs no longer fail synthesis, and single-voice
+  models actually speak with their bundled voice.** The client now sends only a voice
+  the selected model advertises, so switching from Kokoro to MMS-TTS cannot carry a
+  stale pack name. The server discovers packs in `voices/`, `spkemb/` and
+  `speaker_embeddings/`, passes SpeechT5/Supertonic the pack's **bytes** instead of a
+  bare name that transformers.js tried to `fetch`, ignores the option for VITS/MusicGen,
+  and defaults a single-voice model to its first pack. A missing pack now produces a
+  clear "needs a voice pack" error instead of a low-level synthesis failure.
 - **The Chat parameters drawer has one Parameters header, not two.** The drawer used to wrap
   `TextParamsPanel` in a second "Parameters" shell, so the pane showed a border, a heading and a close
   button around another bordered card with its own heading. It now uses the same shared `ParamsPanel`

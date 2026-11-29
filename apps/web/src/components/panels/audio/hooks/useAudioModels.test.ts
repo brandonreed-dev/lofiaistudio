@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AudioModel } from '@lofiaistudio/shared';
-import { resolveSelection } from './useAudioModels';
+import { resolveSelection, voiceForModel } from './useAudioModels';
 
 /**
  * Selection/mismatch rules behind the audio panel's model dropdowns.
@@ -57,5 +57,29 @@ describe('resolveSelection', () => {
   it('drops a selection whose model no longer exists', () => {
     expect(resolveSelection([model('other', 'transformers')], null, 'deleted-model')).toBe('other');
     expect(resolveSelection([], null, 'deleted-model')).toBeNull();
+  });
+});
+
+describe('voiceForModel', () => {
+  const withVoices = (voices?: string[]): AudioModel => ({
+    ...model('tts-model', 'transformers'),
+    ...(voices ? { voices } : {}),
+  });
+
+  it('passes a voice the model advertises', () => {
+    expect(voiceForModel(withVoices(['af_bella', 'am_adam']), 'am_adam')).toBe('am_adam');
+  });
+
+  it('repairs a stale voice to the model’s first pack', () => {
+    expect(voiceForModel(withVoices(['af_bella', 'am_adam']), 'nope')).toBe('af_bella');
+  });
+
+  it('selects the first pack when no voice is set yet', () => {
+    expect(voiceForModel(withVoices(['af_bella']), undefined)).toBe('af_bella');
+  });
+
+  it('sends no voice to a model with no voice packs', () => {
+    expect(voiceForModel(withVoices(), 'af_bella')).toBeUndefined();
+    expect(voiceForModel(null, 'af_bella')).toBeUndefined();
   });
 });
