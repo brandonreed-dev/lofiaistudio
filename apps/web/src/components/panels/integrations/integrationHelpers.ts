@@ -551,10 +551,13 @@ function craftRows(response: CraftAppsResponse | undefined): IntegrationDirector
       status = 'connected';
       statusLabel = 'Connected';
     } else {
-      // Enabled, no session yet. The registry opens one on the first call, so the row really is
-      // usable and saying "not connected" would describe a state the user never sees.
+      // Enabled, no session yet. The registry opens one on the first call (and an agent opens one for
+      // an explicit grant), so the row is usable — but it is not *connected*, and saying just
+      // "Enabled" is what made a bridge-mode WordCraft look ready when it was not.
       status = 'connected';
       statusLabel = session.state === 'connecting' ? 'Starting…' : 'Enabled';
+      statusReason =
+        'Enabled, but no session is open yet. An agent opens an app it has been granted; press Connect to list its tools now.';
     }
 
     const capabilities = KIND_CAPABILITIES.craft;

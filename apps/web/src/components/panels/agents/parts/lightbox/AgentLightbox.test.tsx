@@ -141,10 +141,20 @@ installMsw(
   http.get('/api/tasks', () => apiOk([])),
   http.get('/api/taskSchedules', () => apiOk([])),
   http.get('/api/channels', () => apiOk({ channels: [] })),
+  // The Integrations section reads these on Configure. An empty directory is the honest "nothing
+  // configured yet" and keeps the test from tripping the MSW unhandled-request guard.
+  http.get('/api/craft/apps', () => apiOk({ enabled: false, apps: [] })),
+  http.get('/api/mcp/servers', () => apiOk([])),
+  http.get('/api/mcp/servers/status', () => apiOk([])),
   // The model pickers read every modality; an empty list is the honest "no runtime has
   // reported anything yet", and keeps the console free of unhandled-request noise.
   http.get('/api/models/text', () => apiOk([])),
   http.get('/api/models/audio', () => apiOk([])),
+  http.get('/api/models/image', () => apiOk([])),
+  http.get('/api/models/video', () => apiOk([])),
+  http.get('/api/models/3d', () => apiOk([])),
+  // The Integrations section's subagent list reads every agent.
+  http.get('/api/agents', () => apiOk([])),
 );
 
 function renderLightbox(props: { agent?: Agent | undefined; tab?: 'overview' | 'configure' | 'runs' } = {}) {

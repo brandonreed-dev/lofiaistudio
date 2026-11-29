@@ -54,8 +54,19 @@ export interface AgentDraft {
   sttModel: string;
   skillIds: string[];
   workflowIds: string[];
-  /** ArtCraft/MCP apps this agent may call. Empty means none. */
+  /** ArtCraft apps this agent may call. Empty means none. */
   craftAppIds: string[];
+  /**
+   * True when the stored row had no `craftAppIds` at all.
+   *
+   * Absent means "legacy: every ready app", while `[]` means "none". The editor must preserve that
+   * distinction: opening an old agent to rename it must not silently revoke its integrations.
+   */
+  craftAppIdsUnset: boolean;
+  /** Configured MCP servers this agent may call. Empty means none. */
+  mcpServerIds: string[];
+  /** The same unset-vs-empty rule for MCP servers. */
+  mcpServerIdsUnset: boolean;
   /** Other agents this one may delegate to. Empty means none. */
   subagentIds: string[];
   /** Context window override in tokens; `null` = engine/chat default. */
@@ -113,6 +124,9 @@ export function emptyAgentDraft(index = 0): AgentDraft {
     skillIds: [],
     workflowIds: [],
     craftAppIds: [],
+    craftAppIdsUnset: false,
+    mcpServerIds: [],
+    mcpServerIdsUnset: false,
     subagentIds: [],
     contextLength: null,
     capabilities: { ...EMPTY_CAPABILITIES },
@@ -142,6 +156,9 @@ export function draftFromAgent(agent?: Agent): AgentDraft {
     skillIds: [...(agent.skillIds ?? [])],
     workflowIds: [...(agent.workflowIds ?? [])],
     craftAppIds: [...(agent.craftAppIds ?? [])],
+    craftAppIdsUnset: agent.craftAppIds === undefined,
+    mcpServerIds: [...(agent.mcpServerIds ?? [])],
+    mcpServerIdsUnset: agent.mcpServerIds === undefined,
     subagentIds: [...(agent.subagentIds ?? [])],
     contextLength: agent.contextLength ?? null,
     capabilities: normalizeCapabilities(agent.capabilities),
@@ -183,6 +200,7 @@ export function draftPreviewAgent(draft: AgentDraft, existing?: Agent): Agent {
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
     craftAppIds: [...draft.craftAppIds],
+    mcpServerIds: [...draft.mcpServerIds],
     subagentIds: [...draft.subagentIds],
     contextLength: draft.contextLength,
     runCount: existing?.runCount ?? 0,
@@ -252,7 +270,11 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
     capabilities: normalizeCapabilities(draft.capabilities),
     skillIds: [...draft.skillIds],
     workflowIds: [...draft.workflowIds],
-    craftAppIds: [...draft.craftAppIds],
+    // Omitted only while the stored row had no value **and** nothing was added, so a rename cannot
+    // turn "legacy: every ready app" into "none". A non-empty list on an unset draft is an explicit
+    // grant (the test and any caller that sets ids without clearing the sentinel), so it is written.
+    ...(draft.craftAppIdsUnset && draft.craftAppIds.length === 0 ? {} : { craftAppIds: [...draft.craftAppIds] }),
+    ...(draft.mcpServerIdsUnset && draft.mcpServerIds.length === 0 ? {} : { mcpServerIds: [...draft.mcpServerIds] }),
     subagentIds: [...draft.subagentIds],
     // Always written (null clears): a PUT merges, so leaving the key out would keep a previously
     // configured window for ever — the same "setting that cannot be turned off" failure `scope` fixed.
@@ -269,6 +291,22 @@ export function agentPayloadFromDraft(draft: AgentDraft, existing?: Agent): Part
 /** Compare two id sets without caring about order. */
 function sameIds(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/**
+ * Whether an allow-list changed, respecting the legacy "unset" sentinel.
+ *
+ * Both unset is unchanged; one unset is a real edit; both set compares the ids. Without this, opening
+ * an old agent would look dirty immediately (its empty draft vs. an absent row) and saving would
+ * convert the legacy grant into an empty one.
+ */
+function idSetDirty(current: string[], currentUnset: boolean, base: string[], baseUnset: boolean): boolean {
+  // Two untouched legacy rows are both "every ready app" and have no ids to compare.
+  if (currentUnset && current.length === 0 && baseUnset && base.length === 0) return false;
+  // A non-empty list on an unset draft is an explicit grant; compare it with whatever the base holds.
+  if (currentUnset && baseUnset) return !sameIds(current, base);
+  if (currentUnset || baseUnset) return true;
+  return !sameIds(current, base);
 }
 
 /**
@@ -296,7 +334,8 @@ export function isDraftDirty(draft: AgentDraft, existing?: Agent): boolean {
     draft.sttModel !== base.sttModel ||
     !sameIds(draft.skillIds, base.skillIds) ||
     !sameIds(draft.workflowIds, base.workflowIds) ||
-    !sameIds(draft.craftAppIds, base.craftAppIds) ||
+    idSetDirty(draft.craftAppIds, draft.craftAppIdsUnset, base.craftAppIds, base.craftAppIdsUnset) ||
+    idSetDirty(draft.mcpServerIds, draft.mcpServerIdsUnset, base.mcpServerIds, base.mcpServerIdsUnset) ||
     !sameIds(draft.subagentIds, base.subagentIds) ||
     (Object.keys(before) as Array<keyof AgentCapabilities>).some((key) => before[key] !== after[key])
   );

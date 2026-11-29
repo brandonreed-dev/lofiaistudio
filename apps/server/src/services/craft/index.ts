@@ -1,6 +1,14 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { craftAppDefinition, newId } from '@lofiaistudio/shared';
+import {
+  craftAppDefinition,
+  newId,
+  type CraftAppId,
+  type CraftSessionInfo,
+  type CraftToolScope,
+} from '@lofiaistudio/shared';
 import { readOnlyCraftApps, type CraftToolAccess } from '../../agentTools/craftTools.js';
+import type { CraftAgentApp } from './craftRegistry.js';
+import { craftAppsForAgent } from './agentCraftAccess.js';
 import { activityRepository, craftAppRepository } from '../repositories/index.js';
 import { createLogger } from '../logger.js';
 import { createCraftClient } from './craftClient.js';
@@ -109,6 +117,10 @@ export async function stopCraftSessions(): Promise<void> {
  * The Craft access a surface with **no approver** gets: enabled apps with a live session, narrowed to
  * their reading tools.
  *
+ * `craftAppIds` is the agent's own grant. An array restricts the list; `undefined` keeps the legacy
+ * behaviour (every ready app), and `[]` means none. Rooms, schedules and workflow nodes used to pass
+ * nothing, which meant an agent granted no apps still received every ready app's read tools.
+ *
  * `undefined` rather than an empty list when there is nothing to offer, so a caller's spread
  * (`...(craft ? { craftApps, craftCall } : {})`) leaves the tool surface byte-for-byte as it was.
  *
@@ -116,9 +128,9 @@ export async function stopCraftSessions(): Promise<void> {
  * must not fail because the craft config could not be read — the same rule the panel follows when one
  * source is unreachable.
  */
-export function craftReadOnlyAccess(): CraftToolAccess | undefined {
+export function craftReadOnlyAccess(craftAppIds?: string[]): CraftToolAccess | undefined {
   try {
-    const apps = readOnlyCraftApps(craftRegistry.agentApps());
+    const apps = readOnlyCraftApps(craftAppsForAgent(craftRegistry.agentApps(), craftAppIds));
     if (apps.length === 0) return undefined;
     return {
       apps,
@@ -128,6 +140,111 @@ export function craftReadOnlyAccess(): CraftToolAccess | undefined {
     log.warn(`Could not read the Craft directory: ${error instanceof Error ? error.message : String(error)}`);
     return undefined;
   }
+}
+
+/** One integration an agent asked for but cannot call this turn, with the reason to relay. */
+export interface UnavailableCraftApp {
+  id: string;
+  name: string;
+  reason: string;
+}
+
+export interface CraftAccessReport {
+  ready: CraftAgentApp[];
+  unavailable: UnavailableCraftApp[];
+}
+
+/** The sentence an app's state earns, in the order a user would hit the causes. */
+function craftUnavailableReason(state: CraftSessionInfo): string {
+  if (state.state === 'connecting') return 'still starting — try again in a moment.';
+  if (state.state === 'error') return state.lastError?.trim() || 'it did not start.';
+  return 'enabled but not connected. Press Connect in Integrations → Craft Suite (bridge mode needs the desktop app running; headless does not).';
+}
+
+/**
+ * The Craft apps an agent may call, and the ones it asked for but cannot.
+ *
+ * **Array semantics are the allow-list's:** `undefined` keeps the legacy behaviour and reads only the
+ * registry's ready apps (no directory scan, no process spawns); an explicit array is inspected app by
+ * app; `[]` is a deliberate "none".
+ *
+ * With `ensure: true`, an explicit grant is opened before the tool list is built. That is what makes
+ * "enabled + granted" enough for an agent: the session no longer has to be left open by a human, and
+ * the idle close after ten minutes is repaired by the next turn. The Studio still does not spawn all
+ * 17 apps because a model might want one — only the apps a person granted to *this* agent.
+ *
+ * A failure is a reason, never a throw: an unavailable integration must not fail the chat.
+ */
+export async function craftAccessForAgent(
+  craftAppIds?: string[],
+  options: { ensure?: boolean } = {},
+): Promise<CraftAccessReport> {
+  if (craftAppIds === undefined) {
+    return { ready: craftRegistry.agentApps(), unavailable: [] };
+  }
+
+  const ready: CraftAgentApp[] = [];
+  const unavailable: UnavailableCraftApp[] = [];
+  if (craftAppIds.length === 0) return { ready, unavailable };
+
+  if (!craftRegistry.available()) {
+    for (const id of craftAppIds) {
+      const def = craftAppDefinition(id);
+      unavailable.push({
+        id,
+        name: def?.name ?? id,
+        reason: `the ArtCraft integration is off. Set ${'LOFIAISTUDIO_CRAFT'}=1 and restart the server.`,
+      });
+    }
+    return { ready, unavailable };
+  }
+
+  for (const id of craftAppIds) {
+    const def = craftAppDefinition(id);
+    if (!def) {
+      unavailable.push({ id, name: id, reason: 'not an ArtCraft app this build knows.' });
+      continue;
+    }
+    const appId = id as CraftAppId;
+    const config = craftServerDeps.readConfig(appId);
+    if (!config?.enabled) {
+      unavailable.push({ id, name: def.name, reason: 'not enabled in Integrations → Craft Suite.' });
+      continue;
+    }
+    if (!craftServerDeps.locate(appId, config)) {
+      unavailable.push({ id, name: def.name, reason: 'not installed on this machine.' });
+      continue;
+    }
+
+    let state = craftRegistry.state(appId);
+    // A ready session needs nothing. `connecting` is left alone: a second connect would only return
+    // the same in-flight state, and reporting "still starting" is honest.
+    if (options.ensure && state.state !== 'ready' && state.state !== 'connecting') {
+      try {
+        state = await craftRegistry.connect(appId);
+      } catch (error) {
+        unavailable.push({
+          id,
+          name: def.name,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
+    }
+
+    if (state.state === 'ready') {
+      ready.push({
+        id: appId,
+        name: def.name,
+        allowedTools: config.allowedTools as CraftToolScope,
+        tools: craftRegistry.tools(appId),
+      });
+    } else {
+      unavailable.push({ id, name: def.name, reason: craftUnavailableReason(state) });
+    }
+  }
+
+  return { ready, unavailable };
 }
 
 export { craftEnabled, CRAFT_ENV_VAR } from './craftRegistry.js';

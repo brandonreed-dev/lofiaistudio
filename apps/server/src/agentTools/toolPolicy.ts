@@ -1,4 +1,4 @@
-import type { Skill } from '@lofiaistudio/shared';
+import type { McpToolInfo, Skill } from '@lofiaistudio/shared';
 import { craftToolNeedsApproval, STUDIO_OPERATIONS, type CraftToolInfo } from '@lofiaistudio/shared';
 import { MGMT_MUTATION_TOOL_IDS } from './constants.js';
 
@@ -26,7 +26,7 @@ import { MGMT_MUTATION_TOOL_IDS } from './constants.js';
  */
 
 /** The tool families, named the way the approval card names them. */
-export type ToolApprovalKind = 'skill' | 'workflow' | 'studio' | 'craft';
+export type ToolApprovalKind = 'skill' | 'workflow' | 'studio' | 'craft' | 'mcp';
 
 /** What the runner knows about a call when it asks. */
 export interface ToolCallSubject {
@@ -42,6 +42,8 @@ export interface ToolCallSubject {
   isSubagentTool?: boolean;
   /** The Craft tool the name resolved to, when it resolved to one. */
   craftTool?: CraftToolInfo | undefined;
+  /** The MCP tool the name resolved to, when it resolved to one. */
+  mcpTool?: McpToolInfo | undefined;
 }
 
 export interface ToolDecision {
@@ -129,6 +131,23 @@ export function decideToolCall(subject: ToolCallSubject): ToolDecision {
   }
 
   if (subject.skill) return skillDecision(subject.skill);
+
+  if (subject.mcpTool) {
+    // The MCP server's own annotations. An unannotated tool is a write, exactly as it is for Craft —
+    // silence is not a promise, and an MCP server can change a project outside the Studio.
+    const title = subject.mcpTool.title ?? subject.mcpTool.name;
+    return craftToolNeedsApproval(subject.mcpTool)
+      ? {
+          requiresApproval: true,
+          kind: 'mcp',
+          reason: `“${title}” can change something outside the Studio through an MCP server.`,
+        }
+      : {
+          requiresApproval: false,
+          kind: 'mcp',
+          reason: `“${title}” only reads.`,
+        };
+  }
 
   if (subject.craftTool) {
     // The declaration the Craft server already made. `craftToolNeedsApproval` reads the MCP

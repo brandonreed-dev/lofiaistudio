@@ -10,15 +10,12 @@ import type {
   GenerationTokenUsage,
   McpToolInfo,
   McpToolResult,
-  Skill,
   TextGenerationParams,
-  Workflow,
 } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { selfOrigin } from '../services/selfOrigin.js';
-import { craftRegistry } from '../services/craft/index.js';
-import type { CraftAgentApp } from '../services/craft/craftRegistry.js';
-import { craftAppsForAgent } from '../services/craft/agentCraftAccess.js';
+import { craftAccessForAgent, craftRegistry } from '../services/craft/index.js';
+import { agentCapabilitiesContext, type AgentIntegrations } from '../agentTools/agentCapabilities.js';
 import { agentRepository, mcpServerRepository } from '../services/repositories/index.js';
 import { recordUsage } from '../services/usage/usageRecorder.js';
 import { finishAgentRun, startAgentRun, updateAgentRunProgress } from '../services/agents/agentRunRecorder.js';
@@ -87,85 +84,6 @@ function runLabel(messages: ChatMessage[]): string {
   const last = [...messages].reverse().find((message) => message.role === 'user');
   const text = String(last?.content ?? '').trim();
   return text ? text.slice(0, 200) : 'Chat message';
-}
-
-/**
- * The capabilities section of an agent's system message.
- *
- * The tool definitions themselves reach the model through the tool loop, but a model asked "what
- * can you do?" has no way to read them back — and without this section it cannot even see the
- * distinction between a skill and a workflow. Listing names and descriptions here is what makes
- * the agent able to answer the question and to pick the right tool on the first round.
- */
-function agentCapabilitiesContext(
-  agent: Agent,
-  skills: Skill[],
-  workflows: Workflow[],
-  craftApps: CraftAgentApp[],
-  mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }>,
-  subagents: Agent[],
-): string {
-  /**
-   * Long descriptions are clamped: this text lives in every agent turn's system prompt, and a
-   * bloated one is what pushes a small context window past the context-shift strategy's limit.
-   */
-  const MAX_LINE_CHARS = 220;
-  const MAX_TOTAL_CHARS = 2_400;
-  const fit = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
-
-  const lines = [
-    `You are ${agent.name} (${agent.role}). You have access to the capabilities below; call the matching tool with concrete arguments when a request needs one.`,
-  ];
-  if (skills.length > 0) {
-    lines.push(
-      'Skills:',
-      ...skills.map(
-        (skill) => `- ${fit(`${skill.name} — ${skill.description || 'No description provided.'}`, MAX_LINE_CHARS)}`,
-      ),
-    );
-  }
-  if (workflows.length > 0) {
-    lines.push(
-      'Workflows:',
-      ...workflows.map(
-        (workflow) =>
-          `- ${fit(`${workflow.name} — ${workflow.description || 'No description provided.'}`, MAX_LINE_CHARS)}`,
-      ),
-    );
-  }
-  if (craftApps.length > 0) {
-    lines.push(
-      'Craft apps:',
-      ...craftApps.map(
-        (app) => `- ${fit(app.name, MAX_LINE_CHARS)}: ${app.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
-      ),
-    );
-  }
-  if (mcpServers.length > 0) {
-    lines.push(
-      'MCP servers:',
-      ...mcpServers.map(
-        (server) =>
-          `- ${fit(server.name, MAX_LINE_CHARS)}: ${server.tools.map((tool) => tool.title ?? tool.name).join(', ')}`,
-      ),
-    );
-  }
-  if (subagents.length > 0) {
-    lines.push('Other agents you can delegate work to:', ...subagents.map((sub) => `- ${sub.name} (${sub.role})`));
-  }
-  const capabilities = agent.capabilities;
-  const permissions: string[] = [];
-  if (capabilities.skillRead) permissions.push('read skills');
-  if (capabilities.skillCreate) permissions.push('create skills');
-  if (capabilities.skillUpdate) permissions.push('edit skills');
-  if (capabilities.skillDelete) permissions.push('delete skills');
-  if (capabilities.projectRead) permissions.push('read project nodes');
-  if (capabilities.projectWrite) permissions.push('edit project nodes');
-  if (permissions.length > 0) lines.push(`Studio permissions: ${permissions.join(', ')}.`);
-
-  const joined = lines.join('\n');
-  if (joined.length <= MAX_TOTAL_CHARS) return joined;
-  return `${joined.slice(0, MAX_TOTAL_CHARS - 60)}…\n(… capabilities list truncated — every tool is still callable.)`;
 }
 
 export async function handleChatMessage(
@@ -262,22 +180,52 @@ export async function handleChatMessage(
   };
 
   /**
-   * The Craft apps this turn may call.
+   * The integrations this turn may call, and the ones it asked for but cannot.
    *
-   * `agentApps()` only names apps that are **enabled and already hold a session** — the Studio does
-   * not spawn an engine because a model might want one — so an empty list is the normal state until
-   * someone presses Connect in the Integrations panel.
+   * `craftAccessForAgent` with `ensure` opens an app only when the agent was **explicitly granted**
+   * it. That is the distinction the old code missed: a human grant is the opt-in, so the Studio still
+   * does not spawn all 17 apps because a model might want one — and an app enabled but left idle by
+   * the ten-minute session timer is repaired on the next turn instead of silently disappearing.
    */
-  const craftApps = craftAppsForAgent(craftRegistry.agentApps(), agent?.craftAppIds);
+  const canUseTools = Boolean(!payload.planMode && toolAdapter && agent);
+  const integrations: AgentIntegrations = {
+    craft: { ready: [], unavailable: [] },
+    mcp: { ready: [], unavailable: [] },
+  };
+  if (agent) {
+    if (agent.craftAppIds === undefined) {
+      // Legacy rows keep the exact previous path: ready apps, read synchronously, no session spawns.
+      integrations.craft = { ready: craftRegistry.agentApps(), unavailable: [] };
+    } else {
+      try {
+        integrations.craft = await craftAccessForAgent(agent.craftAppIds, { ensure: canUseTools });
+      } catch (error) {
+        log.warn(
+          `Craft availability could not be read for this turn: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+  const craftApps = integrations.craft.ready;
 
   // MCP servers are loaded lazily for the same reason RAG is: a plain chat must not pull the host
   // (and its database handle) into every request, and the unit tests keep their small db mock.
   let mcpServers: Array<{ id: string; name: string; tools: McpToolInfo[] }> = [];
   let mcpCall: ((serverId: string, tool: string, args: Record<string, unknown>) => Promise<McpToolResult>) | undefined;
-  if (!payload.planMode && toolAdapter && agent && mcpServerRepository.list().some((entry) => entry.enabled)) {
+  let hasConfiguredMcp = false;
+  try {
+    hasConfiguredMcp =
+      mcpServerRepository.list().some((entry) => entry.enabled) || (agent?.mcpServerIds?.length ?? 0) > 0;
+  } catch (error) {
+    // A directory read that fails is no MCP tools, not a failed chat.
+    log.warn(`MCP servers could not be read for this turn: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (canUseTools && agent && hasConfiguredMcp) {
     try {
       const host = await import('../services/mcp/mcpHost.js');
-      mcpServers = await host.agentServers();
+      const report = await host.agentServerReport(agent.mcpServerIds);
+      integrations.mcp = { ready: report.servers, unavailable: report.unavailable };
+      mcpServers = report.servers;
       mcpCall = host.callTool;
     } catch (error) {
       log.warn(`MCP servers unavailable for this turn: ${error instanceof Error ? error.message : String(error)}`);
@@ -307,7 +255,7 @@ export async function handleChatMessage(
       : '';
   const systemContent = [
     systemPrompt,
-    agent ? agentCapabilitiesContext(agent, skills, workflows, craftApps, mcpServers, subagents) : '',
+    agent ? agentCapabilitiesContext(agent, skills, workflows, integrations, subagents) : '',
     payload.planMode ? PLAN_MODE_PROMPT : '',
     payload.allowChoices ? CHOICES_PROMPT : '',
     imageNote,

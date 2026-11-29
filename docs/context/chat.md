@@ -200,13 +200,22 @@ and what it would verify, then for approval to execute. Toggle it off to run the
 ## Agent capability awareness
 
 An agent's system message names everything it can do, not just its persona. `chatHandler` builds
-`agentCapabilitiesContext` for agent turns and appends it after the agent's own prompt: its skills
-(name + description), workflows, Craft apps and their tools, MCP servers and their tools, the
-subagents it can delegate to, and its Studio permissions (skill/project read-write flags). The tool
-definitions themselves still reach the model through the tool loop — this section is what lets it
-answer "what do you have access to?" and pick the right tool on the first round instead of
-guessing. Descriptions are clamped (220 chars per line, ~2,400 chars total) so a heavily equipped
-agent cannot bloat its own system prompt.
+`agentCapabilitiesContext` (`agentTools/agentCapabilities.ts`) for agent turns and appends it after
+the agent's own prompt: its skills (name + description), workflows, Craft apps and their tools, MCP
+servers and their tools, the subagents it can delegate to, and its Studio permissions
+(skill/project read-write flags). The tool definitions themselves still reach the model through the
+tool loop — this section is what lets it answer "what do you have access to?" and pick the right
+tool on the first round instead of guessing. Descriptions are clamped (220 chars per line, ~2,400
+chars total) so a heavily equipped agent cannot bloat its own system prompt.
+
+**Unavailable integrations are named first, with the reason.** The section starts with
+`Integration status`, before the long skill/workflow lists, because a truncated tail is
+indistinguishable from "not there". A granted Craft app that is not connected, an MCP server that
+could not start, and a disabled or uninstalled app all produce a sentence the model can relay
+("WordCraft — enabled but not connected…") instead of an absent paragraph and a confident "I don't
+have that tool". Only the tools `buildCraftTools` would actually expose are listed, so a
+`read-only` app is never described as if it could write. The approval card's kind union includes
+`craft` and `mcp`, so a held WordCraft or Unity call is labelled instead of rendering `undefined`.
 
 The bundled llama-cpp engine also sizes its context window from the GGUF's declared
 `<arch>.context_length` (floored at 4,096, capped at 32,768 by default): tool rounds document every

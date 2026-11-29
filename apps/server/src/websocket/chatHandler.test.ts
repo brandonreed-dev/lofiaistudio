@@ -16,6 +16,20 @@ vi.mock('../agentChatTools.js', () => ({
   runAgentToolChat: vi.fn(),
 }));
 
+const craftMock = vi.hoisted(() => ({
+  agentApps: vi.fn(() => [] as Array<Record<string, unknown>>),
+  access: vi.fn(),
+}));
+
+vi.mock('../services/craft/index.js', () => ({
+  craftRegistry: {
+    agentApps: craftMock.agentApps,
+    callTool: vi.fn(),
+    available: () => false,
+  },
+  craftAccessForAgent: craftMock.access,
+}));
+
 vi.mock('../db/index.js', () => ({
   dbOperations: {
     getCollection: vi.fn((name: string) => (name === 'agents' ? mocks.agents : [])),
@@ -83,6 +97,8 @@ beforeEach(async () => {
   mocks.finish.mockClear();
   mocks.progress.mockClear();
   mockedRunAgentToolChat.mockClear();
+  craftMock.agentApps.mockReturnValue([]);
+  craftMock.access.mockResolvedValue({ ready: [], unavailable: [] });
   vi.mocked(loadEnabledAgentSkills).mockReturnValue([]);
   vi.mocked(loadEnabledAgentWorkflows).mockReturnValue([]);
   // Restore the agents-aware default: a test that overrode `getCollection` would
@@ -344,6 +360,82 @@ describe('handleChatMessage (tool-capable agents)', () => {
     } as never);
 
     expect(adapter.chat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('handleChatMessage (integration availability)', () => {
+  it('names an unavailable Craft grant and its reason instead of omitting it', async () => {
+    const { ws } = makeWs();
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: 'Scout',
+        role: 'Researcher',
+        capabilities: { skillRead: true },
+        craftAppIds: ['wordcraft'],
+      },
+    ];
+    craftMock.access.mockResolvedValue({
+      ready: [],
+      unavailable: [
+        {
+          id: 'wordcraft',
+          name: 'WordCraft',
+          reason: 'enabled but not connected. Press Connect in Integrations → Craft Suite.',
+        },
+      ],
+    });
+    mockedRunAgentToolChat.mockResolvedValue('I cannot reach WordCraft yet.');
+
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, makeAdapter() as never, 3001, {
+      isConnected: () => true,
+    } as never);
+
+    expect(craftMock.access).toHaveBeenCalledWith(['wordcraft'], { ensure: true });
+    const options = mockedRunAgentToolChat.mock.calls[0]?.[0];
+    const system = options?.baseMessages?.[0]?.content as string;
+    expect(system).toContain('WordCraft — enabled but not connected');
+    expect(system).toContain('rather than saying you have no such tool');
+    expect(options?.craftApps).toBeUndefined();
+  });
+
+  it('gives a ready Craft grant to the tool loop and names its tools in the prompt', async () => {
+    const { ws } = makeWs();
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: 'Scout',
+        role: 'Researcher',
+        capabilities: { skillRead: true },
+        craftAppIds: ['wordcraft'],
+      },
+    ];
+    craftMock.access.mockResolvedValue({
+      ready: [
+        {
+          id: 'wordcraft',
+          name: 'WordCraft',
+          allowedTools: 'all',
+          tools: [{ name: 'doc_new', title: 'New document', annotations: { readOnlyHint: false } }],
+        },
+      ],
+      unavailable: [],
+    });
+    mockedRunAgentToolChat.mockResolvedValue('Created it.');
+
+    await handleChatMessage(ws, { ...basePayload, agentId: 'agent-1' }, makeAdapter() as never, 3001, {
+      isConnected: () => true,
+    } as never);
+
+    const options = mockedRunAgentToolChat.mock.calls[0]?.[0];
+    const system = options?.baseMessages?.[0]?.content as string;
+    expect(system).toContain('WordCraft — available (1 tools)');
+    expect(system).toContain('ArtCraft apps available now:');
+    expect(system).toContain('WordCraft: New document');
+    expect(options?.craftApps).toEqual([
+      expect.objectContaining({ id: 'wordcraft', name: 'WordCraft', allowedTools: 'all' }),
+    ]);
+    expect(typeof options?.craftCall).toBe('function');
   });
 });
 

@@ -1,4 +1,5 @@
 import { ShieldQuestion } from 'lucide-react';
+import type { ChatApprovalRequest } from '@lofiaistudio/shared';
 import { useChatStore } from '@/stores/chatStore';
 
 /**
@@ -15,7 +16,13 @@ import { useChatStore } from '@/stores/chatStore';
  * and the assistant dock — and a held call is a property of the conversation, not of the surface showing
  * it.
  */
-const KIND_LABEL = { skill: 'A skill', workflow: 'A workflow', studio: 'A Studio action' } as const;
+const KIND_LABEL: Record<ChatApprovalRequest['kind'], string> = {
+  skill: 'A skill',
+  workflow: 'A workflow',
+  studio: 'A Studio action',
+  craft: 'An ArtCraft action',
+  mcp: 'An MCP tool',
+};
 
 export function ApprovalCard() {
   const request = useChatStore((s) => s.pendingApproval);

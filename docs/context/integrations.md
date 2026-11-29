@@ -18,14 +18,34 @@ Beyond the Craft suite, the Studio can spawn **any** stdio MCP server:
   JSON-RPC client and line transport the Craft suite uses. `GET /api/mcp/servers/:id/tools` and
   `POST /api/mcp/servers/:id/tools/:tool` drive it.
 - Enabled servers are offered to the agent tool loop as `mcp_<server>_<tool>`; a call follows the
-  Craft annotation rules for approval (an unannotated tool is treated as a write).
-- The agent editor's Integrations section lists the configured servers; management UI can build on
-  the same routes later.
+  Craft annotation rules for approval (an unannotated tool is treated as a write). The host carries
+  `annotations` through from `tools/list`; dropping them made every MCP tool look unannotated.
+- `Agent.mcpServerIds` is the per-agent grant (absent = every enabled server, `[]` = none). The
+  agent editor's Integrations section shows each server's live status, a grant checkbox, and
+  Connect/Disconnect/Add; `GET /api/mcp/servers/status` is that read. A failed start is reported
+  in the agent's capability prompt, not only logged.
+- Rooms and scheduled tasks get the agent's grant narrowed to **annotated read-only tools**, the
+  same no-approver rule Craft follows.
+- **Stdio only.** An HTTP-only MCP server (for example the `http://127.0.0.1:8080/mcp` URL some
+  Unity setups use) is not reachable through this host; use the server's stdio command or a
+  stdio-to-HTTP bridge.
 
-Example for unityMCP:
+Unity MCP's installed package (9.4.6) ships a stdio server, so the Studio can spawn it directly:
 
-POST /api/mcp/servers  { name: "Unity MCP", command: "unity-mcp", args: [], enabled: true }
-POST /api/mcp/servers/:id/connect
+```json
+POST /api/mcp/servers
+{
+  "name": "Unity MCP",
+  "command": "C:\\Users\\you\\.local\\bin\\uvx.exe",
+  "args": ["--from", "mcpforunityserver==9.4.6", "mcp-for-unity"],
+  "enabled": true
+}
+```
+
+Start the Unity bridge first (**Window → MCP for Unity → Start Bridge**), then
+`POST /api/mcp/servers/:id/connect`. The command is spawned **without a shell**, so `uvx.exe`
+must be an executable path (or resolvable through PATH); arguments are separate array entries,
+not one command string.
 
 ## Where it lives
 
@@ -307,8 +327,9 @@ reports the flag in its body. See `docs/context/artcraft.md` for the whole ladde
 | Panel wiring: every source renders, pills, search, status, layout, validate, the switches, ping all, a social sync, a Craft connect, configure routing, empty states, axe | `.../integrations/IntegrationsPanel.test.tsx` |
 | The editor: the picker, the tab matrix per kind, read-only kinds, the payload rules, the `tools` tab's approval gate, `Ctrl+S`, the discard guard, axe | `.../integrations/parts/lightbox/IntegrationLightbox.test.tsx` |
 | The drawer's delegation contract for the `'integration'` kind | `apps/web/src/components/layout/QuickDrawer.test.tsx` |
-| Generic MCP host: connect/list/call, agent exposure, failing server skipped | `apps/server/src/services/mcp/mcpHost.test.ts` |
+| Generic MCP host: connect/list/call, agent exposure, annotations, per-agent filter, failure retention, status list | `apps/server/src/services/mcp/mcpHost.test.ts` |
 | MCP tool dispatch in the agent loop | `apps/server/src/agentTools/runner.test.ts` |
+| The `/status` route ordering | `apps/server/src/routes/api/mcp.test.ts` |
 
 ```sh
 npm test -w @lofiaistudio/web -- src/components/panels/integrations

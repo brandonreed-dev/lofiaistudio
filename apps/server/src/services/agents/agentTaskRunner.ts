@@ -1,11 +1,11 @@
 import type { Agent, AgentRun, GenerationTokenUsage, TextGenerationParams } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import type { AdapterRegistry } from '../../adapters/index.js';
-import { asChatCapable } from '../../adapters/base.js';
-import type { OllamaAdapter } from '../../adapters/ollama.js';
+import { asChatCapable, asToolCapable } from '../../adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from '../../agentChatTools.js';
 import type { CraftToolAccess } from '../../agentTools/craftTools.js';
 import { craftReadOnlyAccess } from '../craft/index.js';
+import { agentServerReport, callTool as callMcpTool, readOnlyMcpServers } from '../mcp/mcpHost.js';
 import { selfOrigin } from '../selfOrigin.js';
 import { measureAgentRun } from './agentRunRecorder.js';
 
@@ -55,9 +55,9 @@ export interface AgentTaskResult {
   /**
    * Whether the agent's tools were actually available.
    *
-   * Agent tool calling is Ollama-only in this build, so an agent whose model lives
-   * elsewhere answers without its skills and workflows. The caller reports that
-   * rather than implying the tools ran.
+   * `asToolCapable` is the same capability probe the chat path uses: a runtime that can answer a
+   * tool round gets one, and a runtime that cannot answers without its skills and integrations. The
+   * caller reports that rather than implying the tools ran.
    */
   toolsEnabled: boolean;
 }
@@ -79,16 +79,26 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
 
   const skills = loadEnabledAgentSkills(agent.id);
   const workflows = loadEnabledAgentWorkflows(agent.id);
-  const ollama = deps.adapterRegistry.get('ollama') as OllamaAdapter | undefined;
+  // A task resolves its own model, so it uses the same capability probe as a chat turn: a runtime
+  // that can answer a tool round gets one, whatever its type. It used to ask only for Ollama, which
+  // meant an agent on llama.cpp or a cloud provider could never use its tools on a schedule.
+  const toolAdapter = asToolCapable(match.adapter);
+  const connected = match.adapter.isConnected?.() ?? true;
   // A task has **no approver**, so Craft contributes reading tools only — and it can be the only
-  // reason this run has a tool loop at all.
-  const craft = deps.craft ?? craftReadOnlyAccess();
+  // reason this run has a tool loop at all. The agent's own grant is applied here: an agent that was
+  // deliberately given no apps must not receive every ready app's read tools on a schedule.
+  const craft = deps.craft ?? craftReadOnlyAccess(agent.craftAppIds);
+  // MCP follows the same rule: the agent's grant, then only the tools that declare themselves reads.
+  const mcpReport = await agentServerReport(agent.mcpServerIds);
+  const mcpServers = readOnlyMcpServers(mcpReport.servers);
+  const mcpCall = mcpServers.length > 0 ? callMcpTool : undefined;
   const toolsEnabled = Boolean(
-    ollama &&
-    ollama.isConnected() &&
+    toolAdapter &&
+    connected &&
     (skills.length > 0 ||
       workflows.length > 0 ||
       Boolean(craft) ||
+      mcpServers.length > 0 ||
       agent.capabilities?.skillRead ||
       agent.capabilities?.skillCreate ||
       agent.capabilities?.skillUpdate ||
@@ -130,9 +140,9 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
       tokens: () => reported,
     },
     (signal) =>
-      toolsEnabled && ollama
+      toolsEnabled && toolAdapter
         ? runAgentToolChat({
-            adapter: ollama,
+            adapter: toolAdapter,
             modelId: match.model.id,
             baseMessages: messages.map((message) => ({ role: message.role, content: message.content })),
             params: { ...TASK_PARAMS } satisfies TextGenerationParams,
@@ -142,6 +152,7 @@ export async function runAgentTask(deps: AgentTaskDeps, request: AgentTaskReques
             apiBaseUrl: deps.apiBaseUrl ?? selfOrigin(),
             // Reading tools only: nobody can approve a write on this surface.
             ...(craft ? { craftApps: craft.apps, craftCall: craft.call } : {}),
+            ...(mcpCall ? { mcpServers, mcpCall } : {}),
             onToken: () => {
               // A one-shot task has no stream to feed; the reply is returned whole.
             },

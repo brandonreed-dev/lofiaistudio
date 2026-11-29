@@ -45,7 +45,7 @@ export interface ChatApprovalRequest {
   requestId: string;
   callId: string;
   name: string;
-  kind: 'skill' | 'workflow' | 'studio';
+  kind: 'skill' | 'workflow' | 'studio' | 'craft' | 'mcp';
   reason: string;
 }
 

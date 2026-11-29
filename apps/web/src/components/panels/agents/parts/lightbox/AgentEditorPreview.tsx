@@ -33,6 +33,8 @@ export function AgentEditorPreview({
   const workflowNames = namedSelection(draft.workflowIds, workflows);
   const tools = draftSkillCategories(draft, skills);
   const grants = grantedCapabilityLabels(draft);
+  const integrationCount =
+    (draft.craftAppIdsUnset ? 0 : draft.craftAppIds.length) + (draft.mcpServerIdsUnset ? 0 : draft.mcpServerIds.length);
 
   return (
     <aside
@@ -94,14 +96,27 @@ export function AgentEditorPreview({
         )}
       </PreviewGroup>
 
-      <PreviewGroup title={`Integrations${draft.craftAppIds.length ? ` · ${draft.craftAppIds.length}` : ''}`}>
-        {draft.craftAppIds.length === 0 ? (
+      <PreviewGroup title={`Integrations${integrationCount ? ` · ${integrationCount}` : ''}`}>
+        {draft.craftAppIdsUnset ? (
+          <p className="text-[12px] text-[var(--text-3)]">All connected ArtCraft apps (legacy default).</p>
+        ) : draft.craftAppIds.length === 0 ? (
           <p className="text-[12px] text-[var(--text-3)]">No ArtCraft apps granted.</p>
         ) : (
           <div className="flex flex-wrap gap-1">
             {draft.craftAppIds.map((id) => (
               <Chip key={id}>{craftAppDefinition(id)?.name ?? id}</Chip>
             ))}
+          </div>
+        )}
+        {draft.mcpServerIdsUnset ? (
+          <p className="mt-1 text-[12px] text-[var(--text-3)]">All enabled MCP servers (legacy default).</p>
+        ) : draft.mcpServerIds.length === 0 ? (
+          <p className="mt-1 text-[12px] text-[var(--text-3)]">No MCP servers granted.</p>
+        ) : (
+          <div className="mt-1 flex flex-wrap gap-1">
+            <Chip>
+              {draft.mcpServerIds.length} MCP server{draft.mcpServerIds.length === 1 ? '' : 's'}
+            </Chip>
           </div>
         )}
       </PreviewGroup>

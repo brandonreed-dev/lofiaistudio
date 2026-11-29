@@ -50,13 +50,21 @@ export interface Agent {
   skillIds: string[];
   workflowIds: string[];
   /**
-   * ArtCraft/MCP apps this agent may call.
+   * ArtCraft apps this agent may call.
    *
    * Absent means "not configured" and keeps the legacy behaviour (every ready app); an empty
    * array means the agent was deliberately given none. The runner intersects this with the apps
    * that are enabled and currently connected.
    */
   craftAppIds?: string[];
+  /**
+   * Configured stdio MCP servers this agent may call.
+   *
+   * Absent means "not configured" and keeps the legacy behaviour (every enabled server); an empty
+   * array means the agent was deliberately given none. The runner intersects this with the servers
+   * that are enabled and currently connectable.
+   */
+  mcpServerIds?: string[];
   /** Other agents this one may delegate a scoped task to. Empty means no delegation. */
   subagentIds?: string[];
   runCount: number;

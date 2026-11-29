@@ -490,6 +490,11 @@ export function duplicateAgentPayload(agent: Agent): Partial<Agent> {
     colorB: agent.colorB,
     skillIds: [...(agent.skillIds ?? [])],
     workflowIds: [...(agent.workflowIds ?? [])],
+    // Copied only when the original had a value: an absent list means "legacy: every ready app", and
+    // writing `[]` on a duplicate would silently take that access away.
+    ...(agent.craftAppIds !== undefined ? { craftAppIds: [...agent.craftAppIds] } : {}),
+    ...(agent.mcpServerIds !== undefined ? { mcpServerIds: [...agent.mcpServerIds] } : {}),
+    ...(agent.subagentIds !== undefined ? { subagentIds: [...agent.subagentIds] } : {}),
     runCount: 0,
     capabilities: { ...agent.capabilities },
     ...(agent.avatarImageUrl ? { avatarImageUrl: agent.avatarImageUrl } : {}),

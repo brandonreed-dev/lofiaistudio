@@ -52,6 +52,21 @@ describe('ApprovalCard', () => {
     expect(screen.getByText(/nothing has run/)).toBeTruthy();
   });
 
+  it('names an ArtCraft or MCP action rather than rendering undefined', () => {
+    useChatStore.setState({
+      pendingApproval: { ...request, name: 'c_wordcraft_doc_new', kind: 'craft' },
+    });
+    const { unmount } = render(<ApprovalCard />);
+    expect(screen.getByText(/An ArtCraft action/)).toBeTruthy();
+    unmount();
+
+    useChatStore.setState({
+      pendingApproval: { ...request, name: 'mcp_unity_create_object', kind: 'mcp' },
+    });
+    render(<ApprovalCard />);
+    expect(screen.getByText(/An MCP tool/)).toBeTruthy();
+  });
+
   it('offers exactly two answers — no Edit, since there is no form to edit with', () => {
     useChatStore.setState({ pendingApproval: request });
     render(<ApprovalCard />);

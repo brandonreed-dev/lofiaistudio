@@ -318,7 +318,10 @@ export function openChatStream(request: ChatStreamRequest, callbacks: ChatStream
           requestId: String(data.requestId ?? request.requestId),
           callId: String(data.callId ?? ''),
           name: String(data.name ?? 'tool'),
-          kind: data.kind === 'workflow' || data.kind === 'skill' ? data.kind : 'studio',
+          kind:
+            data.kind === 'workflow' || data.kind === 'skill' || data.kind === 'craft' || data.kind === 'mcp'
+              ? data.kind
+              : 'studio',
           reason: String(data.reason ?? 'This call changes something, so it needs your approval.'),
         });
         return;

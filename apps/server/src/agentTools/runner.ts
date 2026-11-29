@@ -467,7 +467,8 @@ async function runAgentToolRounds(options: AgentToolChatOptions, totals: TokenTo
         isManagementTool: mgmtHandlers.has(call.name),
         isSubagentTool: call.name === SUBAGENT_RUN && Boolean(options.subagentRun),
         runsWorkflow: Boolean(workflow),
-        craftTool: craftEntry?.tool ?? mcpEntry?.tool,
+        craftTool: craftEntry?.tool,
+        mcpTool: mcpEntry?.tool,
       });
       if (decision.requiresApproval) {
         const gate = await askApproval({

@@ -319,15 +319,24 @@ delegated task records its own run and uses its own model/skills.
 
 **Generic MCP servers are a separate host.** Enabled rows in `mcpServers` are spawned by
 `services/mcp/mcpHost.ts` and offered to the tool loop as `mcp_<server>_<tool>`; approval follows
-the same annotation rules as Craft. The chat handler loads the host lazily, so a chat with no MCP
-servers never touches it.
+the same annotation rules as Craft (an unannotated MCP tool is a write). `Agent.mcpServerIds` is
+the per-agent grant; absent keeps the legacy "every enabled server", `[]` means none. The host now
+carries a failed server's reason back to the turn instead of only logging it, and
+`GET /api/mcp/servers/status` is the editor's live status read. The chat handler loads the host
+lazily, so a chat with no MCP servers never touches it.
 
-**ArtCraft/MCP access is a per-agent allow-list.** `Agent.craftAppIds` is written by the
-Configure tab's **Integrations** section, which reads the same `useCraftApps` query as the
-Integrations panel. The checkbox is disabled when the app is not installed or not enabled, and
-the row says why. The runner intersects the grant with `craftRegistry.agentApps()` (enabled and
-connected) through `craftAppsForAgent`; an absent list keeps the legacy behaviour (every ready
-app), while `[]` means none.
+**ArtCraft/MCP access is a per-agent allow-list.** `Agent.craftAppIds` and `Agent.mcpServerIds`
+are written by the Configure tab's **Integrations** section, which reads the same `useCraftApps`
+and `useMcpServers` queries as the Integrations panel. The checkbox is disabled when the app or
+server is not installed/enabled, and the row says why. The chat runner intersects the Craft grant
+with `craftRegistry.agentApps()` through `craftAppsForAgent`; an absent list keeps the legacy
+behaviour (every ready app), while `[]` means none. An **explicit** Craft grant is opened on the
+agent's first turn (`craftAccessForAgent(..., { ensure: true })`), so a session that idle-closed
+does not make the app disappear; a legacy absent list is never auto-spawned. A read-only app
+contributes only its reading tools. The capability prompt names both ready and unavailable
+integrations, so the agent can say *why* WordCraft is not usable instead of denying it exists.
+`AgentDraft` carries `craftAppIdsUnset` / `mcpServerIdsUnset`, so an untouched legacy row omits the
+field on save rather than writing `[]` and silently revoking access.
 
 **What stays read-only, and says so.** An agent has no stored trigger or tool
 fields, so **Triggers** reports the real wiring (board cards, schedules, channels,
@@ -427,8 +436,12 @@ make is *stopping* one, which is why cancel lives on the runs route.
 | The socket router itself: resolution refusals, both guards (process token, session), the broadcasts, the malformed-frame catch, the abort a close triggers | `apps/server/src/websocket/index.test.ts` |
 | Cancellation and progress in the tool loop | `apps/server/src/agentTools/runner.test.ts` |
 | Per-agent Craft app grant | `apps/server/src/services/craft/agentCraftAccess.test.ts` |
+| Craft availability: explicit grant auto-open, flag/disabled/error reasons, legacy no-spawn | `apps/server/src/services/craft/index.test.ts` |
+| The capability prompt: ready/unavailable integrations, read-only tool filtering, truncation | `apps/server/src/agentTools/agentCapabilities.test.ts` |
 | Subagent tool + dispatch | `apps/server/src/agentTools/subagentTools.test.ts`, `runner.test.ts` |
 | Generic MCP host + tool dispatch | `apps/server/src/services/mcp/mcpHost.test.ts`, `runner.test.ts` |
+| MCP status route ordering | `apps/server/src/routes/api/mcp.test.ts` |
+| Approval labels for Craft/MCP | `apps/web/src/components/chat/ApprovalCard.test.tsx` |
 | Integrations section | `apps/web/src/components/panels/agents/parts/lightbox/AgentIntegrationsSection.test.tsx` |
 | The signal reaching `fetch` | `apps/server/src/adapters/ollama.test.ts` |
 | The agent-schedule path | `apps/server/src/routes/api/taskSchedules.test.ts` |

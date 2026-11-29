@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Agent, Project, Skill, Workflow } from '@lofiaistudio/shared';
+import type { Agent, CraftAppState, Project, Skill, Workflow } from '@lofiaistudio/shared';
 import { INTERNAL_PROJECT_ID, craftAppDefinition, resolveProjectId } from '@lofiaistudio/shared';
-import { Bot, Plug, Server, Sparkles } from 'lucide-react';
+import { Bot, Plug, Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -16,13 +16,14 @@ import {
   type AgentDraft,
   type AgentEditorSectionId,
 } from '../../agentEditorHelpers';
-import { useCraftApps } from '@/lib/queries/craft';
-import { useMcpServers } from '@/lib/queries/mcp';
+import { useConnectCraftApp, useCraftApps } from '@/lib/queries/craft';
 import { useCollection } from '@/lib/queries/collections';
+import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import type { AgentEditorModels } from '../../hooks/useAgentEditorModels';
 import type { AgentAssociations } from '../../types';
 import { AgentSkillPicker } from './AgentSkillPicker';
 import { AgentAvatarPicker } from '../editor/AgentAvatarPicker';
+import { McpServersSection } from './AgentMcpServersSection';
 
 /**
  * The Configure tab's six sections.
@@ -416,13 +417,37 @@ export function IntegrationsSection({
   const apps = data?.apps ?? [];
   const { data: agents = [] } = useCollection('agents');
   const subagents = agents.filter((agent: Agent) => agent.id !== agentId && agent.status !== 'disabled');
-  const { data: mcpServers = [] } = useMcpServers();
+  const connectCraft = useConnectCraftApp();
+  const pushToast = useOrchestrationStore((state) => state.pushToast);
+
+  /**
+   * What a first tick starts from.
+   *
+   * A legacy row has no `craftAppIds` and means "every ready app". Ticking one checkbox must narrow
+   * that set, not replace it with a single id and silently revoke the rest.
+   */
+  const selectedBase = () =>
+    draft.craftAppIdsUnset
+      ? apps.filter((app) => app.session.state === 'ready').map((app) => app.id)
+      : draft.craftAppIds;
+
+  const connectOne = async (app: CraftAppState) => {
+    const name = craftAppDefinition(app.id)?.name ?? app.id;
+    try {
+      const state = await connectCraft.mutateAsync(app.id);
+      pushToast(
+        `${name}: ${state.session.state === 'ready' ? `connected — ${state.session.toolCount} tools` : 'not ready'}`,
+      );
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : `Could not connect ${name}`);
+    }
+  };
 
   return (
     <>
       <p className="text-xs text-[var(--text-3)]">
-        Choose which ArtCraft/MCP apps this agent may call. An app must also be enabled and connected in Integrations
-        before a run can use it.
+        Choose which ArtCraft/MCP apps this agent may call. A Craft app must be installed and enabled; Connect opens it
+        now, and an explicit grant is opened automatically on the next run. A read-only app hides its writing tools.
       </p>
       {data && !data.enabled && (
         <p className="rounded-md border border-[var(--border-c)] bg-[var(--bg-2)] px-3 py-2 text-xs text-[var(--text-2)]">
@@ -436,29 +461,55 @@ export function IntegrationsSection({
       ) : (
         <div className="flex flex-col gap-1.5">
           {apps.map((app) => {
-            const selected = draft.craftAppIds.includes(app.id);
-            const enabled = app.installed && app.config?.enabled === true;
             const name = craftAppDefinition(app.id)?.name ?? app.id;
+            const enabled = data?.enabled === true && app.installed && app.config?.enabled === true;
+            const selected = draft.craftAppIdsUnset
+              ? app.session.state === 'ready'
+              : draft.craftAppIds.includes(app.id);
+            const ready = app.session.state === 'ready';
             return (
-              <label
+              <div
                 key={app.id}
-                className={`flex items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px] ${
-                  enabled ? 'cursor-pointer' : 'opacity-60'
+                className={`flex flex-wrap items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px] ${
+                  enabled ? '' : 'opacity-60'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={selected}
-                  disabled={!enabled}
-                  onChange={() => patch({ craftAppIds: toggleId(draft.craftAppIds, app.id) })}
+                  // A selected grant must remain removable even if the app was disabled later.
+                  disabled={!enabled && !selected}
+                  onChange={() => patch({ craftAppIds: toggleId(selectedBase(), app.id), craftAppIdsUnset: false })}
                   aria-label={`Allow ${name}`}
                 />
                 <Plug size={13} className="shrink-0 text-[var(--text-3)]" />
                 <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{name}</span>
-                <span className="shrink-0 text-[11px] text-[var(--text-3)]">
-                  {!app.installed ? 'not installed' : !enabled ? 'not enabled' : app.session.state}
+                <span
+                  className="max-w-[260px] shrink-0 truncate text-[11px] text-[var(--text-3)]"
+                  title={craftStatusLabel(app)}
+                >
+                  {craftStatusLabel(app)}
                 </span>
-              </label>
+                {app.config?.allowedTools === 'read-only' ? (
+                  <span
+                    className="shrink-0 rounded border border-[var(--border-c)] px-1.5 text-[10px] text-[var(--text-3)]"
+                    title="The Integrations editor can change this to “All tools”. Writing tools then ask for approval."
+                  >
+                    read-only
+                  </span>
+                ) : null}
+                {enabled && !ready ? (
+                  <button
+                    type="button"
+                    onClick={() => void connectOne(app)}
+                    disabled={connectCraft.isPending}
+                    aria-label={`Connect ${name}`}
+                    className="shrink-0 cursor-pointer rounded-md border border-[var(--border-c)] px-2 py-0.5 text-[11px] text-[var(--text-2)] hover:bg-[var(--bg-3)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Connect
+                  </button>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -492,31 +543,19 @@ export function IntegrationsSection({
         )}
       </div>
 
-      <div className="mt-2 flex flex-col gap-1.5">
-        <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-3)]">MCP servers</span>
-        <p className="text-xs text-[var(--text-3)]">
-          Enabled stdio MCP servers expose their tools to this agent. Servers are configured through the MCP host (see
-          the docs for the unityMCP example).
-        </p>
-        {mcpServers.length === 0 ? (
-          <p className="text-xs text-[var(--text-3)]">No MCP servers configured.</p>
-        ) : (
-          mcpServers.map((server) => (
-            <div
-              key={server.id}
-              className="flex items-center gap-2 rounded-md border border-[var(--border-c)] bg-[var(--bg-1)] px-2.5 py-2 text-[13px]"
-            >
-              <Server size={13} className="shrink-0 text-[var(--text-3)]" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-[var(--text-1)]">{server.name}</span>
-              <span className="shrink-0 text-[11px] text-[var(--text-3)]">
-                {server.enabled ? 'enabled' : 'disabled'}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
+      <McpServersSection draft={draft} patch={patch} />
     </>
   );
+}
+
+/** The state the host reports, not an inference from the config alone. */
+function craftStatusLabel(app: CraftAppState): string {
+  if (!app.installed) return 'not installed';
+  if (!app.config?.enabled) return 'not enabled';
+  if (app.session.state === 'ready') return `ready · ${app.session.toolCount} tools`;
+  if (app.session.state === 'connecting') return 'starting…';
+  if (app.session.state === 'error') return app.session.lastError ?? 'will not start';
+  return 'not connected';
 }
 
 export function PermissionsSection({

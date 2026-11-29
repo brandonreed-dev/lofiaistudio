@@ -110,6 +110,15 @@ describe('agent validation', () => {
     expect(res.body.error).toContain('craftAppIds must be an array of strings');
   });
 
+  it('rejects mcpServerIds that are not a list of strings', async () => {
+    const res = await apiRequest(app)
+      .post('/api/agents')
+      .send(agentBody({ mcpServerIds: [1] }))
+      .expect(400);
+
+    expect(res.body.error).toContain('mcpServerIds must be an array of strings');
+  });
+
   it('accepts a partial update and leaves the stored status alone', async () => {
     const agent = await createAgent(agentBody({ id: 'a-rename', name: 'Before', status: 'idle' }));
 

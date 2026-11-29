@@ -1,4 +1,11 @@
-import type { McpServerConfig, McpServerInfo, McpServerStatus, McpToolInfo, McpToolResult } from '@lofiaistudio/shared';
+import {
+  craftToolNeedsApproval,
+  type McpServerConfig,
+  type McpServerInfo,
+  type McpServerStatus,
+  type McpToolInfo,
+  type McpToolResult,
+} from '@lofiaistudio/shared';
 import { createCraftClient, type CraftClient } from '../craft/craftClient.js';
 import { spawnCraftTransport } from '../craft/craftTransport.js';
 import { mcpServerRepository } from '../repositories/index.js';
@@ -20,6 +27,18 @@ export interface McpAgentServer {
   tools: McpToolInfo[];
 }
 
+/** One server an agent asked for but cannot call this turn, with the reason to relay. */
+export interface UnavailableMcpServer {
+  id: string;
+  name: string;
+  reason: string;
+}
+
+export interface McpAgentReport {
+  servers: McpAgentServer[];
+  unavailable: UnavailableMcpServer[];
+}
+
 interface Session {
   config: McpServerConfig;
   client: CraftClient;
@@ -30,17 +49,48 @@ interface Session {
 
 const sessions = new Map<string, Session>();
 
+/**
+ * The last start failure per server.
+ *
+ * A failed session is deleted so the next attempt starts clean, but deleting it also erased the only
+ * place the reason lived — the row went back to `off` and the user had to remember a toast. This map
+ * is a **report**, not a session: a successful connect clears it, and it is never used to dispatch.
+ */
+const failures = new Map<string, string>();
+
 function toolInfo(tool: {
   name: string;
   title?: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  annotations?: McpToolInfo['annotations'];
 }): McpToolInfo {
+  /**
+   * The MCP spec carries hints inside `annotations`. `craftClient` already normalises that shape;
+   * older servers also put the hints at the top level. Both are copied, because dropping `annotations`
+   * here made every MCP tool look unannotated — and an unannotated tool is deliberately a write.
+   */
+  const annotations =
+    tool.annotations ??
+    (tool.readOnlyHint !== undefined || tool.destructiveHint !== undefined || tool.idempotentHint !== undefined
+      ? {
+          ...(tool.readOnlyHint !== undefined ? { readOnlyHint: tool.readOnlyHint } : {}),
+          ...(tool.destructiveHint !== undefined ? { destructiveHint: tool.destructiveHint } : {}),
+          ...(tool.idempotentHint !== undefined ? { idempotentHint: tool.idempotentHint } : {}),
+        }
+      : undefined);
   return {
     name: tool.name,
     ...(tool.title ? { title: tool.title } : {}),
     ...(tool.description ? { description: tool.description } : {}),
     ...(tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
+    ...(tool.readOnlyHint !== undefined ? { readOnlyHint: tool.readOnlyHint } : {}),
+    ...(tool.destructiveHint !== undefined ? { destructiveHint: tool.destructiveHint } : {}),
+    ...(tool.idempotentHint !== undefined ? { idempotentHint: tool.idempotentHint } : {}),
+    ...(annotations ? { annotations } : {}),
   };
 }
 
@@ -49,13 +99,31 @@ export function serverInfo(id: string): McpServerInfo | undefined {
   const config = mcpServerRepository.list().find((entry) => entry.id === id);
   if (!config) return undefined;
   const session = sessions.get(id);
+  if (!session) {
+    const failure = failures.get(id);
+    return {
+      id,
+      name: config.name,
+      status: failure ? 'error' : 'off',
+      toolCount: 0,
+      ...(failure ? { lastError: failure } : {}),
+    };
+  }
   return {
     id,
     name: config.name,
-    status: session?.status ?? (config.enabled ? 'off' : 'off'),
-    toolCount: session?.toolCount ?? 0,
-    ...(session?.lastError ? { lastError: session.lastError } : {}),
+    status: session.status,
+    toolCount: session.toolCount,
+    ...(session.lastError ? { lastError: session.lastError } : {}),
   };
+}
+
+/** Every configured server's live state, for the agent editor's status column. */
+export function serverInfos(): McpServerInfo[] {
+  return mcpServerRepository
+    .list()
+    .map((config) => serverInfo(config.id))
+    .filter((info): info is McpServerInfo => Boolean(info));
 }
 
 async function connect(config: McpServerConfig): Promise<Session> {
@@ -63,6 +131,8 @@ async function connect(config: McpServerConfig): Promise<Session> {
   if (existing && existing.status === 'ready') return existing;
   existing?.client.dispose();
   sessions.delete(config.id);
+  // A new attempt supersedes the last failure; only a new failure should set it.
+  failures.delete(config.id);
 
   const session: Session = { config, client: null as unknown as CraftClient, status: 'connecting', toolCount: 0 };
   sessions.set(config.id, session);
@@ -82,6 +152,7 @@ async function connect(config: McpServerConfig): Promise<Session> {
     session.lastError = error instanceof Error ? error.message : String(error);
     const stderr = transport.stderrTail().join(' | ');
     if (stderr) session.lastError = `${session.lastError} (${stderr})`;
+    failures.set(config.id, session.lastError);
     client.dispose();
     sessions.delete(config.id);
     throw new Error(session.lastError);
@@ -105,6 +176,7 @@ export async function connectServer(id: string): Promise<McpServerInfo> {
 }
 
 export function disconnectServer(id: string): void {
+  failures.delete(id);
   const session = sessions.get(id);
   if (session) {
     session.client.dispose();
@@ -123,10 +195,40 @@ export async function callTool(id: string, tool: string, args?: Record<string, u
   return { text: result.text, isError: result.isError, truncated: result.truncated };
 }
 
-/** Enabled servers with a ready session, for the agent tool loop. */
-export async function agentServers(): Promise<McpAgentServer[]> {
+/**
+ * The servers an agent may call, and the ones it asked for but cannot.
+ *
+ * `ids` is the agent's own grant: an array restricts the list, `undefined` keeps the legacy behaviour
+ * (every enabled server), and `[]` means none. A failure is carried back as a reason instead of being
+ * logged and forgotten — the capability prompt is what lets the agent say *why* Unity MCP is absent.
+ */
+export async function agentServerReport(ids?: string[]): Promise<McpAgentReport> {
+  let all: McpServerConfig[];
+  try {
+    all = mcpServerRepository.list();
+  } catch (error) {
+    // A directory read that fails is **no tools**, not a failed run: a room or a schedule must not
+    // die because the MCP collection could not be read.
+    log.warn(`MCP servers could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return { servers: [], unavailable: [] };
+  }
+  const candidates =
+    ids === undefined ? all.filter((entry) => entry.enabled) : all.filter((entry) => ids.includes(entry.id));
   const servers: McpAgentServer[] = [];
-  for (const config of mcpServerRepository.list().filter((entry) => entry.enabled)) {
+  const unavailable: UnavailableMcpServer[] = [];
+
+  if (ids !== undefined) {
+    for (const id of ids) {
+      if (all.some((entry) => entry.id === id)) continue;
+      unavailable.push({ id, name: id, reason: 'no such MCP server is configured.' });
+    }
+  }
+
+  for (const config of candidates) {
+    if (!config.enabled) {
+      unavailable.push({ id: config.id, name: config.name, reason: 'disabled in the MCP server settings.' });
+      continue;
+    }
     try {
       const session = await connect(config);
       servers.push({
@@ -135,15 +237,37 @@ export async function agentServers(): Promise<McpAgentServer[]> {
         tools: session.client.tools().map(toolInfo),
       });
     } catch (error) {
-      log.warn(
-        `MCP server ${config.name} is unavailable for agents: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      const reason = error instanceof Error ? error.message : String(error);
+      unavailable.push({ id: config.id, name: config.name, reason });
+      log.warn(`MCP server ${config.name} is unavailable for agents: ${reason}`);
     }
   }
-  return servers;
+  return { servers, unavailable };
+}
+
+/** Enabled servers with a ready session, for callers that only need the successful half. */
+export async function agentServers(): Promise<McpAgentServer[]> {
+  return (await agentServerReport()).servers;
+}
+
+/**
+ * Narrow servers to the tools a surface with **no approver** may call.
+ *
+ * The same rule Craft uses: an unannotated tool is a write, because silence is not a promise. A
+ * server left with no reading tools contributes nothing at all, so a room or a schedule never sees a
+ * call it would only skip.
+ */
+export function readOnlyMcpServers(servers: readonly McpAgentServer[]): McpAgentServer[] {
+  return servers
+    .map((server) => ({
+      ...server,
+      tools: server.tools.filter((tool) => !craftToolNeedsApproval(tool)),
+    }))
+    .filter((server) => server.tools.length > 0);
 }
 
 export function disposeAll(): void {
   for (const session of sessions.values()) session.client.dispose();
   sessions.clear();
+  failures.clear();
 }

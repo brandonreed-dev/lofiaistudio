@@ -7,6 +7,8 @@ import { asToolCapable, type ChatCapableAdapter } from './adapters/base.js';
 import { loadEnabledAgentSkills, loadEnabledAgentWorkflows, runAgentToolChat } from './agentChatTools.js';
 import { chunkTextForStream } from './agentTools/utils.js';
 import { craftReadOnlyAccess } from './services/craft/index.js';
+import { agentServerReport, callTool as callMcpTool, readOnlyMcpServers } from './services/mcp/mcpHost.js';
+import { agentRepository } from './services/repositories/index.js';
 import { selfOrigin } from './services/selfOrigin.js';
 import {
   failAgentRun,
@@ -544,9 +546,16 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
       const hasToolSkills = skills.length > 0;
       const hasToolWorkflows = workflows.length > 0;
       // A room turn has **no approver**, so Craft contributes reading tools only — and it can be the
-      // only reason a turn has a tool loop at all.
-      const craft = craftReadOnlyAccess();
-      const hasTools = hasToolSkills || hasToolWorkflows || hasAgentLevelTools || Boolean(craft);
+      // only reason a turn has a tool loop at all. The room payload carries the agent's public face,
+      // not its stored grants, so the grant is read from the agent record this turn is for.
+      const storedAgent = agentRepository.list().find((entry) => entry.id === agent.id);
+      const craft = craftReadOnlyAccess(storedAgent?.craftAppIds);
+      // MCP follows the same no-approver rule: the agent's grant, then reading tools only.
+      const mcpReport = await agentServerReport(storedAgent?.mcpServerIds);
+      const mcpServers = readOnlyMcpServers(mcpReport.servers);
+      const mcpCall = mcpServers.length > 0 ? callMcpTool : undefined;
+      const hasTools =
+        hasToolSkills || hasToolWorkflows || hasAgentLevelTools || Boolean(craft) || mcpServers.length > 0;
 
       /**
        * One run per agent turn.
@@ -622,6 +631,7 @@ Now it's YOUR turn, ${agent.name}. Continue the conversation naturally, respondi
               apiBaseUrl: selfOrigin(),
               // Reading tools only: a room turn has nobody to ask, so a write is never offered.
               ...(craft ? { craftApps: craft.apps, craftCall: craft.call } : {}),
+              ...(mcpCall ? { mcpServers, mcpCall } : {}),
               onToken: (token: string) => {
                 this.emitToken(agent, messageId, token);
               },

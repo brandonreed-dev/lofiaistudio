@@ -106,13 +106,17 @@ route would be worse than a prefix a client can match.
 | Surface | Approver? | What it gets |
 | --- | --- | --- |
 | **The panel** (`Integrations → Craft Suite`) | — (a human is the approver) | connect, the grants, and the `tools` tab's runner. Run stays disabled **with the reason beside it** until "This call changes the document" is ticked for a writing tool. |
-| **Chat** (the socket) | yes — the approval card | `c_<app>_<tool>` for every app that is enabled and holds a session. A write is held until the card is answered. |
+| **Chat** (the socket) | yes — the approval card | `c_<app>_<tool>` for every app that is enabled, granted to the agent and either already holds a session or is opened by that explicit grant. A write is held until the card is answered. |
 | **A room, a schedule, a workflow node** | **no** | the same tools, **reading only**. `craftReadOnlyAccess()` narrows each app to its reading tools before the list is built, so a write is not offered at all — and the loop would skip it anyway, which is pinned in `runner.test.ts`. |
 
 Namespacing matters because `doc_new` exists in all 17 apps: a tool list is one flat namespace.
 
-Only apps that are **enabled and already hold a session** are offered. The Studio does not spawn an
-engine because a model might want one, so pressing Connect is the moment a Craft tool appears.
+Only apps that are **enabled and ready** are offered. A human grant is the opt-in: when an agent
+names an app in `craftAppIds`, the chat runner opens that app before building the tool list
+(`craftAccessForAgent(..., { ensure: true })`), so an idle-closed session is repaired on the next
+turn. A legacy agent with no allow-list still gets only the apps that already hold a session — the
+Studio never spawns all 17 because a model might want one. A failed open is reported to the model
+as an unavailable integration with the app's own words, not silently omitted.
 `allowedTools: 'read-only'` (the default) removes every writing tool from the list rather than asking a
 prompt to avoid it; `'all'` shows them and the approval gate holds each write.
 
@@ -127,8 +131,9 @@ duration — **never the arguments**, which can be a document path.
 ## What is deliberately absent
 
 - **A per-app request log.** One row per call is the whole record.
-- **Per-agent Craft allowlists.** The app's own switch is the grant today; a per-agent list
-  is backlog, and adding a field nothing reads is worse than not having it.
+- **Per-agent Craft write scopes.** `Agent.craftAppIds` and `Agent.mcpServerIds` are real grants,
+  but `allowedTools` (`read-only` / `all`) is still a property of the app, not of each agent. A
+  per-agent write override would need a second field and a second approval story.
 - **A vendor MCP SDK.** See the transport note above.
 - **`solvecraft`.** Superseded by SolidCraft.
 - **Editing a document through a chat without approval.** Every write is gated, by the

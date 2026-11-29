@@ -64,6 +64,22 @@ function describe(app: CraftAgentApp, tool: CraftToolInfo): string {
   return text.length > MAX_DESCRIPTION_CHARS ? `${text.slice(0, MAX_DESCRIPTION_CHARS - 1)}…` : text;
 }
 
+/**
+ * Whether one tool belongs in an app's visible list.
+ *
+ * The same rule `buildCraftTools` applies, exported so the capability prompt and the tool loop cannot
+ * disagree about what an agent can call. A read-only app contributes no writing tool at all, so the
+ * model is never told about a call it would have to be stopped from making.
+ */
+export function craftToolVisible(app: CraftAgentApp, tool: CraftToolInfo): boolean {
+  return app.allowedTools !== 'read-only' || !craftToolNeedsApproval(tool);
+}
+
+/** The tools an agent would actually be offered for this app. */
+export function visibleCraftTools(app: CraftAgentApp): CraftToolInfo[] {
+  return app.tools.filter((tool) => craftToolVisible(app, tool));
+}
+
 export function buildCraftTools(apps: readonly CraftAgentApp[]): {
   tools: unknown[];
   toolNameToCraft: Map<string, CraftToolCall>;
@@ -75,7 +91,7 @@ export function buildCraftTools(apps: readonly CraftAgentApp[]): {
     for (const tool of app.tools) {
       // The scope, applied where the list is built: a read-only app contributes no writing tool at
       // all, so the model cannot ask for one.
-      if (app.allowedTools === 'read-only' && craftToolNeedsApproval(tool)) continue;
+      if (!craftToolVisible(app, tool)) continue;
 
       const name = craftToolName(app.id, tool.name);
       toolNameToCraft.set(name, { appId: app.id, appName: app.name, tool });

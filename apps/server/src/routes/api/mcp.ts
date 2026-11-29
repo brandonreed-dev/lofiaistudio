@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import type { McpServerConfig } from '@lofiaistudio/shared';
 import { createApiRouteHelpers } from './context.js';
-import { callTool, connectServer, disconnectServer, listTools, serverInfo } from '../../services/mcp/mcpHost.js';
+import {
+  callTool,
+  connectServer,
+  disconnectServer,
+  listTools,
+  serverInfo,
+  serverInfos,
+} from '../../services/mcp/mcpHost.js';
 
 /** Refuse a server row the host could not spawn. */
 function validateMcp(body: Record<string, unknown>, existing?: McpServerConfig): string | undefined {
@@ -28,6 +35,16 @@ function validateMcp(body: Record<string, unknown>, existing?: McpServerConfig):
 export function createMcpRouter(): Router {
   const router = Router();
   const { respond, fail, createCrudRoutes } = createApiRouteHelpers(router);
+
+  /**
+   * The live state of every configured server.
+   *
+   * Registered before the generic CRUD routes, because `/:id` would otherwise capture `status`. A
+   * configured server with no session is `off`; `lastError` is present only while a failed session is
+   * still held. The editor uses this to say *ready*, *off* or *why* rather than guessing from config.
+   */
+  router.get('/status', (_req, res) => respond(res, serverInfos()));
+
   createCrudRoutes<McpServerConfig>('/', 'mcpServers', validateMcp);
 
   router.post('/:id/connect', async (req, res) => {

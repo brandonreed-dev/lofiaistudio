@@ -6,7 +6,31 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ## [Unreleased]
 
-Nothing yet — `0.2.0` is the current release.
+### Added
+
+- **Agents can see and use ArtCraft and MCP servers.** The capability prompt now starts with an
+  `Integration status` section naming ready integrations **and** the ones an agent was granted but
+  cannot use, with the reason (`enabled but not connected`, `not installed`, `not enabled`, the MCP
+  server's own start error, `integration is off`). An explicit `Agent.craftAppIds` grant opens the
+  Craft session on the agent's next turn, so a ten-minute idle close no longer makes WordCraft
+  disappear; a legacy absent list still reads only the apps that already hold a session. `Agent` gains
+  `mcpServerIds` with the same absent/`[]` semantics, the Agent editor gains per-server grants,
+  Connect/Disconnect, live status and an **Add MCP server** form with a Unity preset
+  (`uvx --from mcpforunityserver==9.4.6 mcp-for-unity`), and `GET /api/mcp/servers/status` is the
+  editor's read. MCP tool annotations are preserved (an unannotated tool stays a write), failed MCP
+  starts keep their reason instead of reverting to `off`, and rooms/schedules get the agent's grant
+  narrowed to annotated read-only tools.
+- **The agent editor preserves legacy integration grants.** `AgentDraft` carries
+  `craftAppIdsUnset` / `mcpServerIdsUnset`, so renaming an agent saved before those fields existed
+  omits them instead of writing `[]` and silently revoking its access.
+
+### Fixed
+
+- **A Craft or MCP approval card no longer renders `undefined` as its kind.** `ChatApprovalRequest`
+  and `ApprovalCard` know `craft` and `mcp`, and the MCP family gets its own policy kind and reason.
+- **Scheduled and manual agent tasks use the same tool-capability probe as chat** instead of
+  requiring Ollama, so an agent on llama.cpp, Unsloth, an OpenAI-compatible server or a cloud
+  provider can use its skills, Craft apps and MCP servers on a schedule.
 
 ## [0.2.0] — 2026-11-14 (the first desktop release)
 

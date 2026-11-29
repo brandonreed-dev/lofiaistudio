@@ -1,7 +1,8 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultCraftAppConfig } from '@lofiaistudio/shared';
 import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
 
 /**
@@ -17,6 +18,7 @@ import { cleanupIsolatedStore } from '../../test-utils/cleanupStore.js';
  * and they open SQLite at import — the P-1 / B-9 pattern.
  */
 let wiring: typeof import('./index.js');
+let repos: typeof import('../repositories/index.js');
 let root: string;
 
 beforeAll(async () => {
@@ -24,6 +26,11 @@ beforeAll(async () => {
   process.env['LOFIAISTUDIO_CONFIG_DIR'] = root;
   delete process.env['LOFIAISTUDIO_CRAFT'];
   wiring = await import('./index.js');
+  repos = await import('../repositories/index.js');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -144,5 +151,118 @@ describe('craftReadOnlyAccess', () => {
     // A room turn or a scheduled task must not fail because the config could not be read.
     expect(wiring.craftReadOnlyAccess()).toBeUndefined();
     spy.mockRestore();
+  });
+
+  it('applies the agent grant before narrowing to reads', () => {
+    const photo = {
+      id: 'photocraft' as const,
+      name: 'PhotoCraft',
+      allowedTools: 'all' as const,
+      tools: [{ name: 'doc_inspect', annotations: { readOnlyHint: true } }],
+    };
+    const fig = {
+      id: 'figcraft' as const,
+      name: 'FigCraft',
+      allowedTools: 'all' as const,
+      tools: [{ name: 'doc_inspect', annotations: { readOnlyHint: true } }],
+    };
+    vi.spyOn(wiring.craftRegistry, 'agentApps').mockReturnValue([photo, fig]);
+
+    expect(wiring.craftReadOnlyAccess(['figcraft'])?.apps.map((app) => app.id)).toEqual(['figcraft']);
+    expect(wiring.craftReadOnlyAccess([])).toBeUndefined();
+  });
+});
+
+describe('craftAccessForAgent', () => {
+  function seed(id: 'photocraft' | 'figcraft', overrides: Record<string, unknown> = {}) {
+    repos.craftAppRepository.add({
+      ...defaultCraftAppConfig(id, '2026-01-01T00:00:00.000Z'),
+      enabled: true,
+      allowedTools: 'all',
+      ...overrides,
+    } as never);
+  }
+
+  function installLocate() {
+    return vi.spyOn(wiring.craftServerDeps, 'locate').mockReturnValue('C:/craft/photo-cli.exe');
+  }
+
+  it('opens an explicitly granted app and reports it ready', async () => {
+    process.env['LOFIAISTUDIO_CRAFT'] = '1';
+    seed('photocraft');
+    installLocate();
+    vi.spyOn(wiring.craftRegistry, 'state').mockReturnValue({ state: 'idle', toolCount: 0 });
+    const connect = vi.spyOn(wiring.craftRegistry, 'connect').mockResolvedValue({ state: 'ready', toolCount: 1 });
+    vi.spyOn(wiring.craftRegistry, 'tools').mockReturnValue([
+      { name: 'doc_inspect', annotations: { readOnlyHint: true } },
+    ]);
+
+    const report = await wiring.craftAccessForAgent(['photocraft'], { ensure: true });
+
+    expect(connect).toHaveBeenCalledWith('photocraft');
+    expect(report.unavailable).toEqual([]);
+    expect(report.ready).toEqual([
+      {
+        id: 'photocraft',
+        name: 'PhotoCraft',
+        allowedTools: 'all',
+        tools: [{ name: 'doc_inspect', annotations: { readOnlyHint: true } }],
+      },
+    ]);
+  });
+
+  it('carries a failed open back as the reason to relay', async () => {
+    process.env['LOFIAISTUDIO_CRAFT'] = '1';
+    seed('photocraft');
+    installLocate();
+    vi.spyOn(wiring.craftRegistry, 'state').mockReturnValue({ state: 'idle', toolCount: 0 });
+    vi.spyOn(wiring.craftRegistry, 'connect').mockResolvedValue({
+      state: 'error',
+      toolCount: 0,
+      lastError: 'WordCraft is not running, or is not publishing a control port.',
+    });
+
+    const report = await wiring.craftAccessForAgent(['photocraft'], { ensure: true });
+
+    expect(report.ready).toEqual([]);
+    expect(report.unavailable[0]?.reason).toContain('not running');
+  });
+
+  it('reports a disabled app without trying to spawn it', async () => {
+    process.env['LOFIAISTUDIO_CRAFT'] = '1';
+    seed('figcraft', { enabled: false });
+    const connect = vi.spyOn(wiring.craftRegistry, 'connect');
+
+    const report = await wiring.craftAccessForAgent(['figcraft'], { ensure: true });
+
+    expect(report.unavailable[0]?.reason).toContain('not enabled');
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('reports the flag rather than a missing app when the integration is off', async () => {
+    delete process.env['LOFIAISTUDIO_CRAFT'];
+    seed('photocraft');
+
+    const report = await wiring.craftAccessForAgent(['photocraft'], { ensure: true });
+
+    expect(report.unavailable[0]?.reason).toContain('ArtCraft integration is off');
+  });
+
+  it('treats an empty grant as none, and an absent one as the legacy ready list', async () => {
+    expect(await wiring.craftAccessForAgent([], { ensure: true })).toEqual({ ready: [], unavailable: [] });
+
+    const app = {
+      id: 'photocraft' as const,
+      name: 'PhotoCraft',
+      allowedTools: 'all' as const,
+      tools: [],
+    };
+    vi.spyOn(wiring.craftRegistry, 'agentApps').mockReturnValue([app]);
+    const connect = vi.spyOn(wiring.craftRegistry, 'connect');
+
+    const report = await wiring.craftAccessForAgent(undefined, { ensure: true });
+
+    expect(report.ready).toEqual([app]);
+    expect(connect).not.toHaveBeenCalled();
   });
 });

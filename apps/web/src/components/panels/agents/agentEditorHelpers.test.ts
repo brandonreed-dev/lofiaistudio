@@ -137,6 +137,34 @@ describe('agentPayloadFromDraft', () => {
     expect(draftFromAgent({ ...agent(), craftAppIds: ['photocraft'] }).craftAppIds).toEqual(['photocraft']);
   });
 
+  it('round-trips the MCP server allow-list and marks it dirty', () => {
+    const draft = { ...draftFromAgent(agent()), mcpServerIds: ['unity'] };
+
+    expect(agentPayloadFromDraft(draft, agent()).mcpServerIds).toEqual(['unity']);
+    expect(isDraftDirty(draft, agent())).toBe(true);
+    expect(draftFromAgent({ ...agent(), mcpServerIds: ['unity'] }).mcpServerIds).toEqual(['unity']);
+  });
+
+  it('does not turn a legacy absent grant into "none" on an untouched save', () => {
+    // Absent means "every ready app"/"every enabled server". A rename must not silently revoke it.
+    const legacy = agent();
+    const draft = draftFromAgent(legacy);
+
+    const payload = agentPayloadFromDraft(draft, legacy);
+
+    expect(payload.craftAppIds).toBeUndefined();
+    expect(payload.mcpServerIds).toBeUndefined();
+    expect(isDraftDirty(draft, legacy)).toBe(false);
+  });
+
+  it('writes a grant added to a legacy draft, even before the sentinel is cleared', () => {
+    const legacy = agent();
+    const draft = { ...draftFromAgent(legacy), craftAppIds: ['wordcraft'] };
+
+    expect(agentPayloadFromDraft(draft, legacy).craftAppIds).toEqual(['wordcraft']);
+    expect(isDraftDirty(draft, legacy)).toBe(true);
+  });
+
   it('round-trips the subagent allow-list and marks it dirty', () => {
     const draft = { ...draftFromAgent(agent()), subagentIds: ['agent-2'] };
 
