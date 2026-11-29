@@ -113,19 +113,23 @@ The Text panel was redesigned into the three-column, session-first layout from
 ```
 panels/chat/
   ChatPanel.tsx            # root: header, segmented tabs, params/search flags, setup effects
-  types.ts                 # ChatPanelTab, TextTemplate, channel types
+  types.ts                 # ChatPanelTab, TextTemplate, ChatPromptTemplate, channel types
   chatSessionHelpers.ts    # pure: sessionTitle, sessionPreview, groupSessionsByRecency
+  chatPromptHelpers.ts     # pure: suggested prompts for the empty state
   hooks/
     useChatStream.ts       # submit / stop / retry — the generation controller
     useChatHotkeys.ts      # Cmd/Ctrl+K search, Escape
   parts/
     ChatHeader.tsx         # title + segmented tabs (live counts) + search/export/new
     ChatSidebar.tsx        # New chat + Pinned/Today/Earlier + "View all N →"
-    ChatThread.tsx         # thread header (model chip → drawer) + hero + messages + composer
-    ChatParamsDrawer.tsx   # right overlay wrapping TextParamsPanel
+    ChatThread.tsx         # thread header + suggested-prompt hero + messages + composer
+    ChatEmptyState.tsx     # four starter prompts that fill the composer
+    ChatPromptMenu.tsx     # composer Prompts popup: choose, save current text, manage
+    ChatParamsDrawer.tsx   # right overlay positioning the shared ParamsPanel shell
     TextChatTab.tsx        # tab orchestrator: sidebar beside thread
     TextHistoryTab.tsx     # search + grouped list + Rename/Branch/Resume/Delete
-    TextTemplatesTab.tsx   # Prompts: card grid + New prompt + editable popup
+    TextTemplatesTab.tsx   # Templates: full setup cards + New template + editable popup
+    TextPromptsTab.tsx     # Prompts: prompt-snippet library that fills the composer
     TextTagsTab.tsx        # tagged prompts/replies: search, tag chips, session jump
     ChatFileReferenceDialog.tsx # Storage picker for path-only file references
     chatTags.ts            # pure tag collection + filtering
@@ -399,9 +403,11 @@ Three decisions:
   `EmailAIService` merges it over each method's own defaults — so a request with no
   selection behaves exactly as it did before. `sanitizeTextParams` keeps only the
   numeric knobs, because that value goes straight to an adapter.
-- **The chat-only extras stay in the chat panel.** Templates, the system prompt,
+- **The chat-only extras stay in the chat panel.** Templates, prompts, the system prompt,
   the voice models, the summary format and chat memory are `TextParamsPanel`'s; the
-  shared component is only the model + sampling surface.
+  shared component is only the model + sampling surface. The panel renders them in the
+  shared `ParamsPanel` shell, so the drawer has one icon + "Parameters" heading and one
+  close button — never a second bordered header around the body.
 
 The pure schema module moved out of `panels/chat/parts/` for the same reason
 `lib/keyboard.ts` did: the Inbox and Calendar panels must not import a Chat module
@@ -519,7 +525,7 @@ panels/image/
     ImageHeader.tsx          # title + runtime pill + reconnect + SubTabs with live counts
     generator/ImageGeneratorTab.tsx   # rail + results + composer
     generator/ImageParamsRail.tsx     # Model & runtime / Size / Sampling / Image-to-image / Seed / Templates
-    generator/ImagePromptComposer.tsx # prompt, negative, reference tile, aspect + style chips, Enhance, Generate
+    generator/ImagePromptComposer.tsx # prompt, negative, reference tile, Prompts menu, aspect + style chips, Enhance, Generate
     generator/ImageResultsGrid.tsx    # empty state · in-flight tile · grid (+ starred/batch row)
     generator/ImageEmptyState.tsx · ImageGeneratingTile.tsx
     generator/ModelSelectCard.tsx · WorkflowCard.tsx   # kept, reused inside the rail
@@ -617,8 +623,8 @@ panels/audio/
       AudioGeneratorTab.tsx  # orchestrator: cards + input + run row + results + rail
       ModeCards.tsx          # Speech to Text / Text to Speech
       SttInputCard.tsx       # drop zone · recording · ready clip
-      TtsInputCard.tsx       # textarea, samples, Save text, Snippets
-      SnippetMenu.tsx        # saved text snippets (owns its open/naming/Escape state)
+      TtsInputCard.tsx       # textarea, samples, Prompts menu, Save text
+      PromptMenu (shared)    # choose/save/delete prompts; opened from the header row
       RunRow.tsx             # the mode caption + the run button
       AudioResultList.tsx · AudioResultCard.tsx
       AudioParamsRail.tsx    # provider → model → device → language/speed → Save template
@@ -731,7 +737,7 @@ panels/video/
       VideoGeneratorTab.tsx  # orchestrator: results + composer + rail
       VideoResultsGrid.tsx   # empty state · in-flight tile · grid of VideoCard
       VideoEmptyState.tsx · VideoGeneratingTile.tsx
-      VideoPromptComposer.tsx# prompt, negative, start frame, size chips, motion chips, Generate
+      VideoPromptComposer.tsx# prompt, negative, start frame, Prompts menu, size chips, motion chips, Generate
       VideoParamsRail.tsx    # Model & runtime / Frame / Sampling / Seed / Templates
       ModelSelectCard.tsx · WorkflowCard.tsx   # kept, reused inside the rail
     shared/VideoCard.tsx     # the tile both grids render (hover preview, duration badge)
@@ -831,7 +837,7 @@ panels/model3d/
       Model3DViewport.tsx        # THE viewer: toolbar, stats, Export, empty state, in-flight overlay
       Model3DViewportToolbar.tsx # Spin / Shadows / Clay / Reset — only what model-viewer honours
       Model3DStats.tsx · Model3DStrip.tsx · Model3DEmptyState.tsx · Model3DGeneratingOverlay.tsx
-      Model3DPromptComposer.tsx  # prompt, negative prompt, reference tile, Generate
+      Model3DPromptComposer.tsx  # prompt, negative prompt, reference tile, Prompts menu, Generate
       Model3DParamsRail.tsx      # Templates → Provider → Model & workflow → Quality → Output → Mesh → Seed
       Model3DRailSections.tsx    # the Output / Mesh / Seed groups
       Model3DDetailsPanel.tsx    # the selected model's metadata + actions

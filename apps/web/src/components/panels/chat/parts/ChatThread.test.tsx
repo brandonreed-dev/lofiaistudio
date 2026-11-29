@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ChatMessage, ChatSession } from '@lofiaistudio/shared';
 import { ChatThread } from './ChatThread';
 
@@ -40,6 +40,9 @@ const { chat, stream } = vi.hoisted(() => ({
     branchSession: vi.fn(async () => 'branch-1'),
     sttModel: null as string | null,
     ttsModel: null as string | null,
+    promptTemplates: [] as { id: string; name: string; prompt: string; createdAt: string }[],
+    addTemplate: vi.fn(),
+    deletePromptTemplate: vi.fn(),
   },
   stream: { isGenerating: false, loadingModel: undefined as undefined, submit: vi.fn(), retry: vi.fn() },
 }));
@@ -99,21 +102,21 @@ vi.mock('@/components/chat/ChatInput', () => ({
     value,
     onChange,
     onSubmit,
-    onOpenTemplates,
+    promptMenu,
     onClearConversation,
     onFileUpload,
   }: {
     value: string;
     onChange: (value: string) => void;
     onSubmit: () => void;
-    onOpenTemplates?: () => void;
+    promptMenu?: React.ReactNode;
     onClearConversation?: () => void;
     onFileUpload?: (files: FileList) => void;
   }) => (
     <div>
       <input aria-label="composer" value={value} onChange={(e) => onChange(e.target.value)} />
       <button onClick={onSubmit}>send</button>
-      <button onClick={onOpenTemplates}>templates</button>
+      {promptMenu}
       <button onClick={onClearConversation}>clear</button>
       <button onClick={() => onFileUpload?.({ 0: new File(['hello'], 'note.txt'), length: 1 } as unknown as FileList)}>
         attach-txt
@@ -145,7 +148,7 @@ function session(overrides: Partial<ChatSession> = {}): ChatSession {
 }
 
 function renderThread(overrides: Partial<Parameters<typeof ChatThread>[0]> = {}) {
-  const props = { onOpenParams: vi.fn(), onOpenTemplates: vi.fn(), ...overrides };
+  const props = { onOpenParams: vi.fn(), onOpenPrompts: vi.fn(), ...overrides };
   render(<ChatThread {...props} />);
   return props;
 }
@@ -160,14 +163,25 @@ describe('ChatThread', () => {
     chat.contextDocs = [];
     chat.fileReferences = [];
     chat.imageAttachments = [];
+    chat.promptTemplates = [];
     vi.clearAllMocks();
   });
 
-  it('shows the hero empty state with no messages', () => {
+  it('shows the hero empty state with suggested prompts', () => {
     renderThread();
 
     expect(screen.getByText('What are we working on?')).toBeTruthy();
     expect(screen.getByText('Everything stays on this machine.')).toBeTruthy();
+    expect(screen.getByText('Suggested prompts')).toBeTruthy();
+    expect(screen.getAllByTestId('suggested-prompt')).toHaveLength(4);
+  });
+
+  it('fills the composer from a suggested prompt', () => {
+    renderThread();
+
+    fireEvent.click(screen.getByRole('button', { name: /Summarize a document/ }));
+
+    expect(chat.setInput).toHaveBeenCalledWith(expect.stringContaining('Summarize the following document'));
   });
 
   it('titles the thread from the first user message and counts the messages', () => {
@@ -201,14 +215,27 @@ describe('ChatThread', () => {
     expect(chat.branchSession).toHaveBeenCalledWith('s1', 'u1');
   });
 
-  it('wires the composer submit and template button', () => {
+  it('wires the composer submit and prompt menu', () => {
     const props = renderThread();
 
     fireEvent.click(screen.getByText('send'));
-    fireEvent.click(screen.getByText('templates'));
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(screen.getByRole('button', { name: /Manage prompts/ }));
 
     expect(stream.submit).toHaveBeenCalledTimes(1);
-    expect(props.onOpenTemplates).toHaveBeenCalledTimes(1);
+    expect(props.onOpenPrompts).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the composer from the prompt menu', () => {
+    chat.promptTemplates = [{ id: 'p1', name: 'Summarize', prompt: 'Summarize this', createdAt: '' }];
+    renderThread();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Prompts' })).getByRole('button', { name: /^Summarize/ }),
+    );
+
+    expect(chat.setInput).toHaveBeenCalledWith('Summarize this');
   });
 
   it('renders and removes an image attachment chip', () => {

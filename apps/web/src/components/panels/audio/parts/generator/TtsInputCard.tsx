@@ -3,7 +3,7 @@ import { Textarea } from '@/components/ui/input';
 import { useAudioStore } from '@/stores/audioStore';
 import { useAudioModelLists } from '../../hooks/useAudioModels';
 import { SAMPLE_PROMPTS } from '../../audioHelpers';
-import { SnippetMenu } from './SnippetMenu';
+import { PromptMenu } from '@/components/panels/shared/library/PromptMenu';
 
 interface TtsInputCardProps {
   /** Panel-level action: download the current text as a `.txt` file. */
@@ -27,6 +27,9 @@ export function TtsInputCard({ onSaveText }: TtsInputCardProps) {
   const text = useAudioStore((s) => s.text);
   const setText = useAudioStore((s) => s.setText);
   const isProcessing = useAudioStore((s) => s.isProcessing);
+  const promptTemplates = useAudioStore((s) => s.promptTemplates);
+  const addPromptTemplate = useAudioStore((s) => s.addPromptTemplate);
+  const deletePromptTemplate = useAudioStore((s) => s.deletePromptTemplate);
   const { activeTtsModel } = useAudioModelLists();
 
   return (
@@ -34,7 +37,21 @@ export function TtsInputCard({ onSaveText }: TtsInputCardProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-[var(--text-0)]">Text to synthesize</span>
         <div className="flex items-center gap-1">
-          <SnippetMenu />
+          <PromptMenu
+            prompts={promptTemplates.map((template) => ({
+              id: template.id,
+              name: template.name,
+              prompt: template.text,
+            }))}
+            value={text}
+            onUse={(entry) => setText(entry.prompt)}
+            onSave={(draft) => addPromptTemplate(draft.name, draft.prompt)}
+            onDelete={deletePromptTemplate}
+            disabled={isProcessing}
+            triggerClassName={GHOST}
+            placement="bottom"
+            align="right"
+          />
           <button
             type="button"
             className={GHOST}

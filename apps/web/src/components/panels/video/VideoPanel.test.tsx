@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -141,6 +141,7 @@ beforeEach(() => {
     isGenerating: false,
     params: { ...DEFAULT_VIDEO_PARAMS },
     savedConfigs: [],
+    promptTemplates: [],
     searchQuery: '',
     showStarsOnly: false,
     sortBy: 'newest',
@@ -159,6 +160,24 @@ describe('VideoPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /A paper boat drifting down a rainy street/ }));
 
     expect(useVideoStore.getState().prompt).toContain('A paper boat drifting down a rainy street');
+  });
+
+  it('fills the prompt and negative prompt from the Prompts menu', async () => {
+    useVideoStore.setState({
+      promptTemplates: [
+        { id: 'p1', name: 'Boat drift', prompt: 'a paper boat', negativePrompt: 'jitter', createdAt: '' },
+      ],
+    });
+    renderPanel();
+    await screen.findByText('What should move?');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Prompts' })).getByRole('button', { name: /^Boat drift/ }),
+    );
+
+    expect(useVideoStore.getState().prompt).toBe('a paper boat');
+    expect(useVideoStore.getState().negativePrompt).toBe('jitter');
   });
 
   it('appends a camera motion to the prompt from a chip', async () => {

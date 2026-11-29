@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -149,6 +149,7 @@ beforeEach(() => {
     syntheses: [],
     history: [],
     savedConfigs: [],
+    promptTemplates: [],
     selectedResult: null,
     currentlyPlaying: null,
     searchQuery: '',
@@ -166,6 +167,32 @@ describe('AudioPanel', () => {
 
     expect(screen.getByLabelText('Text to synthesize')).toBeTruthy();
     expect(screen.queryByText('Click to record')).toBeNull();
+  });
+
+  it('fills the TTS text from the Prompts menu and saves the current text', async () => {
+    useAudioStore.setState({
+      promptTemplates: [{ id: 'p1', name: 'Greeting', text: 'Hello there', createdAt: '' }],
+    });
+    renderPanel();
+    await screen.findByText('Click to record');
+    fireEvent.click(screen.getByRole('button', { name: /Text to Speech/ }));
+    await screen.findByLabelText('Text to synthesize');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Prompts' })).getByRole('button', { name: /^Greeting/ }));
+
+    expect(useAudioStore.getState().text).toBe('Hello there');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save current prompt' }));
+    fireEvent.change(screen.getByLabelText('Prompt name'), { target: { value: 'Hello' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      useAudioStore
+        .getState()
+        .promptTemplates.some((prompt) => prompt.name === 'Hello' && prompt.text === 'Hello there'),
+    ).toBe(true);
   });
 
   it('transcribes the loaded clip and records the model it used', async () => {

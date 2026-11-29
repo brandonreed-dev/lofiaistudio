@@ -8,15 +8,15 @@ interface TextChatTabProps {
   onOpenParams: () => void;
   /** Switches the panel to the History tab (the sidebar's "View all" row). */
   onOpenHistory: () => void;
-  /** Switches the panel to the Templates tab (the composer's Template button). */
-  onOpenTemplates: () => void;
+  /** Switches the panel to the Prompts tab (the prompt menu's Manage link). */
+  onOpenPrompts: () => void;
 }
 
 /**
  * Chat tab orchestrator: the session sidebar beside the thread. Each half
  * subscribes to the stores directly; the only props are the cross-tab jumps.
  */
-export function TextChatTab({ onOpenParams, onOpenHistory, onOpenTemplates }: TextChatTabProps) {
+export function TextChatTab({ onOpenParams, onOpenHistory, onOpenPrompts }: TextChatTabProps) {
   const [chatsOpen, setChatsOpen] = useState(false);
 
   return (
@@ -48,7 +48,7 @@ export function TextChatTab({ onOpenParams, onOpenHistory, onOpenTemplates }: Te
             onClose={() => setChatsOpen(false)}
           />
         </div>
-        <ChatThread onOpenParams={onOpenParams} onOpenTemplates={onOpenTemplates} />
+        <ChatThread onOpenParams={onOpenParams} onOpenPrompts={onOpenPrompts} />
       </div>
     </div>
   );

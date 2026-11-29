@@ -64,6 +64,8 @@ export const STORAGE_KEYS = {
     selectedModel: 'localai-chat-model',
     /** User-saved chat parameter templates. */
     templates: 'localai-chat-templates',
+    /** Reusable prompt snippets that fill the chat composer. */
+    promptTemplates: 'localai-chat-promptTemplates',
     /** Session ids the user pinned to the top of the chat sidebar. */
     pinnedSessions: 'localai-chat-pinnedSessions',
   },

@@ -547,6 +547,28 @@ describe('chatStore templates', () => {
     expect(stored.map((t) => t.name)).toEqual(['Keep']);
   });
 });
+describe('chatStore prompt snippets', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useChatStore.setState({ promptTemplates: [] });
+  });
+
+  it('adds snippets newest-first and persists them under the prompt key', () => {
+    const first = useChatStore.getState().addTemplate({ name: 'First', prompt: 'First prompt' });
+    useChatStore.getState().addTemplate({ name: 'Second', prompt: 'Second prompt' });
+
+    expect(useChatStore.getState().promptTemplates.map((p) => p.name)).toEqual(['Second', 'First']);
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.promptTemplates) ?? '[]') as Array<{
+      name: string;
+    }>;
+    expect(stored.map((p) => p.name)).toEqual(['Second', 'First']);
+
+    useChatStore.getState().deletePromptTemplate(first.id);
+    expect(useChatStore.getState().promptTemplates.map((p) => p.name)).toEqual(['Second']);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.chat.promptTemplates) ?? '[]')).toHaveLength(1);
+  });
+});
 
 describe('chatStore tool calls and sessions', () => {
   const CALLS = [

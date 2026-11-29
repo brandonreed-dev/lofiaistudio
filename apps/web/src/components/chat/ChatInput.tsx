@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { AtSign, BookOpen, FileText, FolderOpen, List, ListChecks, Send, Square, Upload } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
+import { AtSign, BookOpen, FolderOpen, List, ListChecks, Send, Square, Upload } from 'lucide-react';
 import type { Agent } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import { VoiceInput } from './VoiceInput';
@@ -20,8 +20,12 @@ interface ChatInputProps {
   placeholder?: string;
   agents?: Agent[];
   onAgentMention?: (agent: Agent) => void;
-  /** Opens the template picker (the composer's Prompts button). */
-  onOpenTemplates?: () => void;
+  /**
+   * The chat panel's Prompts menu. Passed as a node so the composer stays
+   * presentational and surfaces without a prompt library (the assistant dock)
+   * simply omit it.
+   */
+  promptMenu?: ReactNode;
   /** Opens the Storage picker that references files by path instead of attaching them. */
   onReferenceFiles?: () => void;
   /** Plan mode: answer with a plan, never run a tool. */
@@ -60,7 +64,7 @@ export function ChatInput({
   placeholder = 'Type a message...',
   agents = [],
   onAgentMention,
-  onOpenTemplates,
+  promptMenu,
   onReferenceFiles,
   planMode,
   onTogglePlanMode,
@@ -364,17 +368,7 @@ export function ChatInput({
               <AtSign size={12} />
             </button>
           )}
-          {onOpenTemplates && (
-            <button
-              className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-              onClick={onOpenTemplates}
-              disabled={disabled}
-              title="Insert a prompt"
-            >
-              <FileText size={12} />
-              Prompts
-            </button>
-          )}
+          {promptMenu}
           {onReferenceFiles && (
             <button
               className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"

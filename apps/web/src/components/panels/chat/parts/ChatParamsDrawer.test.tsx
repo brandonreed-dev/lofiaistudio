@@ -2,13 +2,24 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ChatParamsDrawer } from './ChatParamsDrawer';
 
-vi.mock('./TextParamsPanel', () => ({ TextParamsPanel: () => <div>PARAMS_BODY</div> }));
+vi.mock('./TextParamsPanel', () => ({
+  TextParamsPanel: ({ onClose }: { onClose?: () => void }) => (
+    <div>
+      PARAMS_BODY
+      {onClose && (
+        <button type="button" onClick={onClose} aria-label="Close parameters">
+          close
+        </button>
+      )}
+    </div>
+  ),
+}));
 
 describe('ChatParamsDrawer', () => {
   it('renders the parameters body inside the drawer', () => {
     render(<ChatParamsDrawer onClose={vi.fn()} />);
 
-    expect(screen.getByRole('heading', { name: 'Parameters' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Parameters' })).toBeTruthy();
     expect(screen.getByText('PARAMS_BODY')).toBeTruthy();
   });
 

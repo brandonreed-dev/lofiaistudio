@@ -11,13 +11,15 @@ import { useChatStore } from '@/stores/chatStore';
 import { useChatStream } from '../hooks/useChatStream';
 import { ChatFileReferenceDialog } from './ChatFileReferenceDialog';
 import { ChatRagDialog } from './ChatRagDialog';
+import { ChatEmptyState } from './ChatEmptyState';
+import { ChatPromptMenu } from './ChatPromptMenu';
 import { sessionTitle } from '../chatSessionHelpers';
 
 interface ChatThreadProps {
   /** Opens the parameters drawer (the header's model chip + gear). */
   onOpenParams: () => void;
-  /** Switches the panel to the Templates tab (the composer's Template button). */
-  onOpenTemplates: () => void;
+  /** Switches the panel to the Prompts tab (the prompt menu's Manage link). */
+  onOpenPrompts: () => void;
 }
 
 /**
@@ -25,7 +27,7 @@ interface ChatThreadProps {
  * composer. Owns the composer/action wiring and the auto-scroll; all state comes
  * from the stores plus the {@link useChatStream} controller.
  */
-export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
+export function ChatThread({ onOpenParams, onOpenPrompts }: ChatThreadProps) {
   const sessions = useChatStore((s) => s.sessions);
   const currentSessionId = useChatStore((s) => s.currentSessionId);
   const sessionMeta = useChatStore((s) => s.sessionMeta);
@@ -187,12 +189,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
       {/* Messages */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full flex-col gap-5 px-5 py-7">
-          {messages.length === 0 && (
-            <div className="mt-[8vh] text-center text-[var(--text-2)]">
-              <h2 className="mb-1.5 text-[26px] font-bold text-[var(--text-0)]">What are we working on?</h2>
-              <p className="text-[13.5px]">Everything stays on this machine.</p>
-            </div>
-          )}
+          {messages.length === 0 && <ChatEmptyState onPick={setInput} />}
 
           {messages.map((message: ChatMessageType, idx: number) => (
             <ChatMessage
@@ -327,7 +324,7 @@ export function ChatThread({ onOpenParams, onOpenTemplates }: ChatThreadProps) {
           placeholder="Message your local model… (@ to bring in an agent)"
           agents={agents}
           onAgentMention={handleAgentMention}
-          onOpenTemplates={onOpenTemplates}
+          promptMenu={<ChatPromptMenu value={input} onUse={setInput} onManage={onOpenPrompts} />}
           onReferenceFiles={() => setShowReferencePicker(true)}
           planMode={planMode}
           onTogglePlanMode={() => setPlanMode(!planMode)}

@@ -8,6 +8,7 @@ import { useImageEnhance } from '../../hooks/useImageEnhance';
 import { useReferenceImage } from '../../hooks/useReferenceImage';
 import { ASPECT_RATIOS, dimensionsForAspect } from '../../imageParamsHelpers';
 import { applyStyle, STYLE_PRESETS } from '../../imagePromptHelpers';
+import { PromptMenu } from '@/components/panels/shared/library/PromptMenu';
 
 interface ImagePromptComposerProps {
   onGenerate: () => void;
@@ -37,6 +38,9 @@ export function ImagePromptComposer({ onGenerate, promptRef }: ImagePromptCompos
   const setParams = useImageStore((s) => s.setParams);
   const referenceImage = useImageStore((s) => s.referenceImage);
   const isGenerating = useImageStore((s) => s.isGenerating);
+  const promptTemplates = useImageStore((s) => s.promptTemplates);
+  const addTemplate = useImageStore((s) => s.addTemplate);
+  const deletePromptTemplate = useImageStore((s) => s.deletePromptTemplate);
   const selectedModelId = useModelStore((s) => s.selectedModel.image);
   const { enhancing, canEnhance, enhance } = useImageEnhance();
   const { fileInputRef, handleReferenceImageUpload, handleReferenceImageDrop, removeReferenceImage } =
@@ -116,6 +120,28 @@ export function ImagePromptComposer({ onGenerate, promptRef }: ImagePromptCompos
             onChange={handleReferenceImageUpload}
           />
         </div>
+
+        <PromptMenu
+          prompts={promptTemplates}
+          value={prompt}
+          negativeValue={negativePrompt}
+          withNegative
+          onUse={(entry) => {
+            setPrompt(entry.prompt);
+            setNegativePrompt(entry.negativePrompt ?? '');
+            if (entry.negativePrompt) setShowNegative(true);
+          }}
+          onSave={(draft) =>
+            addTemplate({
+              name: draft.name,
+              prompt: draft.prompt,
+              ...(draft.negativePrompt ? { negativePrompt: draft.negativePrompt } : {}),
+            })
+          }
+          onDelete={deletePromptTemplate}
+          disabled={isGenerating}
+          triggerClassName={`${CHIP} disabled:cursor-not-allowed disabled:opacity-50`}
+        />
 
         {ASPECT_RATIOS.map((ratio) => (
           <button

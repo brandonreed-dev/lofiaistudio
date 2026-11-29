@@ -45,25 +45,25 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[980px]">
         <div className="flex items-center gap-2">
-          <h2 className="mr-auto text-[22px] font-bold tracking-[-0.015em]">Prompts</h2>
+          <h2 className="mr-auto text-[22px] font-bold tracking-[-0.015em]">Templates</h2>
           <button
             type="button"
             onClick={() => setShowSave(true)}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
           >
             <Plus size={14} />
-            New prompt
+            New template
           </button>
         </div>
         <p className="mb-4 mt-0.5 text-[13.5px] text-[var(--text-2)]">
-          Reusable prompts and full setups — provider, model, parameters, system prompt, voice, summary format and
-          memory. Edit a prompt here or use AI Assist to rewrite it.
+          Reusable setups — provider, model, parameters, system prompt, voice, summary format and memory. Edit a
+          template here or use AI Assist to rewrite it.
         </p>
 
         {templates.length === 0 ? (
           <EmptyState
-            title="No saved prompts"
-            subtitle="Configure the Parameters drawer, then click “New prompt” to capture this setup for reuse."
+            title="No saved templates"
+            subtitle="Configure the Parameters drawer, then click “New template” to capture this setup for reuse."
           />
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
@@ -87,7 +87,7 @@ export function TextTemplatesTab({ onOpenChat }: TextTemplatesTabProps) {
                     type="button"
                     onClick={() => setEditing(template)}
                     aria-label={`Edit ${template.name}`}
-                    title="Edit this prompt"
+                    title="Edit this template"
                     className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-3)] transition-colors hover:bg-[var(--bg-3)] hover:text-[var(--text-0)]"
                   >
                     <Pencil size={12} />

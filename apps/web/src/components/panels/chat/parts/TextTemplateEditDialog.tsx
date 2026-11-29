@@ -8,12 +8,13 @@ import { useChatStore } from '@/stores/chatStore';
 import type { TextTemplate } from '../types';
 
 /**
- * Edit a saved prompt/template in place.
+ * Edit a saved template in place.
  *
- * The Templates tab used to be apply-or-delete only; the only way to change a prompt was to
- * recreate it from the current setup. This dialog edits the three free-text fields a user
- * actually rewrites (name, description, system prompt) and leaves the captured provider/model/
- * parameters untouched — those are what "New from current setup" is for.
+ * The Templates tab used to be apply-or-delete only; the only way to change a
+ * setup was to recreate it from the current state. This dialog edits the three
+ * free-text fields a user actually rewrites (name, description, system prompt)
+ * and leaves the captured provider/model/parameters untouched — those are what
+ * "New template" is for.
  */
 export function TextTemplateEditDialog({ template, onClose }: { template: TextTemplate; onClose: () => void }) {
   const updateTemplate = useChatStore((state) => state.updateTemplate);
@@ -35,7 +36,7 @@ export function TextTemplateEditDialog({ template, onClose }: { template: TextTe
         <Dialog.Content className="fixed left-1/2 top-1/2 z-[91] w-[min(620px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 rounded-[12px] border border-[var(--border-c)] bg-[var(--bg-1)] p-5 shadow-[var(--shadow-lg)]">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <Dialog.Title className="text-[15px] font-semibold">Edit prompt</Dialog.Title>
+              <Dialog.Title className="text-[15px] font-semibold">Edit template</Dialog.Title>
               <Dialog.Description className="mt-0.5 text-xs text-[var(--text-2)]">
                 The saved model and parameters stay as they are.
               </Dialog.Description>
@@ -43,7 +44,7 @@ export function TextTemplateEditDialog({ template, onClose }: { template: TextTe
             <Dialog.Close asChild>
               <button
                 type="button"
-                aria-label="Close prompt editor"
+                aria-label="Close template editor"
                 className="grid h-7 w-7 cursor-pointer place-items-center rounded-md text-[var(--text-2)] hover:bg-[var(--bg-3)]"
               >
                 <X size={14} />
@@ -64,7 +65,7 @@ export function TextTemplateEditDialog({ template, onClose }: { template: TextTe
                 <AiAssist
                   value={systemPrompt}
                   onChange={setSystemPrompt}
-                  context="a reusable chat prompt's system prompt"
+                  context="a reusable chat template's system prompt"
                 />
               </div>
               <Textarea
@@ -89,7 +90,7 @@ export function TextTemplateEditDialog({ template, onClose }: { template: TextTe
                 disabled={!name.trim()}
                 className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--accent)] px-3 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Save prompt
+                Save template
               </button>
             </div>
           </form>

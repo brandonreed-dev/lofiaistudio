@@ -1,7 +1,7 @@
 import type { ChatMemoryConfig, ProviderId, TextGenerationParams } from '@lofiaistudio/shared';
 import type { ChannelBehavior, ChannelPlatform } from '@lofiaistudio/shared';
 
-export type ChatPanelTab = 'chat' | 'group' | 'history' | 'templates' | 'tags' | 'channels';
+export type ChatPanelTab = 'chat' | 'group' | 'history' | 'templates' | 'prompts' | 'tags' | 'channels';
 
 /**
  * Session summary output formats. Placeholder only — no summarization runs yet;
@@ -35,6 +35,20 @@ export interface TextTemplate {
   ttsModel: string | null;
   sessionSummaryFormat: SessionSummaryFormat;
   memory: ChatMemoryConfig;
+}
+
+/**
+ * A reusable prompt snippet for the chat composer.
+ *
+ * Deliberately distinct from {@link TextTemplate}: a prompt fills the message
+ * box, while a template restores a whole chat setup (provider, model,
+ * parameters, system prompt, voice and memory).
+ */
+export interface ChatPromptTemplate {
+  id: string;
+  name: string;
+  prompt: string;
+  createdAt: string;
 }
 
 // ── Channels ──────────────────────────────────────────────────────────────

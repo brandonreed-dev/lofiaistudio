@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/input';
 import { useModel3DStore } from '@/stores/model3dStore';
 import { useModelStore } from '@/stores';
 import { useReferenceImage } from '../../hooks/useReferenceImage';
+import { PromptMenu } from '@/components/panels/shared/library/PromptMenu';
 
 interface Model3DPromptComposerProps {
   onGenerate: () => void;
@@ -31,6 +32,9 @@ export function Model3DPromptComposer({ onGenerate, promptRef }: Model3DPromptCo
   const setNegativePrompt = useModel3DStore((s) => s.setNegativePrompt);
   const referenceImage = useModel3DStore((s) => s.referenceImage);
   const isGenerating = useModel3DStore((s) => s.isGenerating);
+  const promptTemplates = useModel3DStore((s) => s.promptTemplates);
+  const addTemplate = useModel3DStore((s) => s.addTemplate);
+  const deletePromptTemplate = useModel3DStore((s) => s.deletePromptTemplate);
   const selectedModelId = useModelStore((s) => s.selectedModel['3d']);
   const { fileInputRef, handleReferenceImageUpload, handleReferenceImageDrop, removeReferenceImage } =
     useReferenceImage();
@@ -67,6 +71,28 @@ export function Model3DPromptComposer({ onGenerate, promptRef }: Model3DPromptCo
             fileInputRef={fileInputRef}
             onUpload={handleReferenceImageUpload}
             onRemove={removeReferenceImage}
+          />
+
+          <PromptMenu
+            prompts={promptTemplates}
+            value={prompt}
+            negativeValue={negativePrompt}
+            withNegative
+            onUse={(entry) => {
+              setPrompt(entry.prompt);
+              setNegativePrompt(entry.negativePrompt ?? '');
+              if (entry.negativePrompt) setShowNegative(true);
+            }}
+            onSave={(draft) =>
+              addTemplate({
+                name: draft.name,
+                prompt: draft.prompt,
+                ...(draft.negativePrompt ? { negativePrompt: draft.negativePrompt } : {}),
+              })
+            }
+            onDelete={deletePromptTemplate}
+            disabled={isGenerating}
+            triggerClassName={`${CHIP} disabled:cursor-not-allowed disabled:opacity-50`}
           />
 
           <button

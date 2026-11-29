@@ -6,6 +6,7 @@ import { Select, Textarea } from '@/components/ui/input';
 import { useChatStore } from '@/stores/chatStore';
 import { RUNTIME_LABELS } from '@lofiaistudio/shared';
 import { TextModelParams } from '../../shared/params/TextModelParams';
+import { ParamsPanel } from '../../shared/params/ParamsPanel';
 import { SESSION_SUMMARY_FORMATS, type SessionSummaryFormat } from '../types';
 import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
 
@@ -17,7 +18,7 @@ import { TextTemplateSaveDialog } from './TextTemplateSaveDialog';
  * from their model pill); this panel adds the chat-only extras — templates, the
  * system prompt, voice models, the session-summary format and chat memory.
  */
-export function TextParamsPanel() {
+export function TextParamsPanel({ onClose }: { onClose?: () => void }) {
   const systemPrompt = useChatStore((s) => s.systemPrompt);
   const setSystemPrompt = useChatStore((s) => s.setSystemPrompt);
   const memory = useChatStore((s) => s.memory);
@@ -46,11 +47,22 @@ export function TextParamsPanel() {
   const ttsModels = audioModels.filter((m) => m.type === 'tts');
 
   return (
-    <div className="rounded-[10px] border border-[var(--border-c)] bg-[var(--bg-1)] transition-colors h-fit overflow-y-auto">
-      <div className="flex items-center justify-between gap-2.5 border-b border-[var(--border-c)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-sm font-semibold [&_svg]:text-[var(--text-2)]">Parameters</div>
-      </div>
-      <div className="flex flex-col gap-3.5 p-4">
+    <ParamsPanel
+      {...(onClose ? { onClose } : {})}
+      footer={
+        <>
+          <button
+            className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff]"
+            onClick={() => setShowSaveTemplate(true)}
+          >
+            <Save size={14} />
+            Save Template
+          </button>
+          <TextTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3.5 pt-4">
         <Field label="Templates">
           <Select
             value={selectedTemplateId}
@@ -188,17 +200,7 @@ export function TextParamsPanel() {
             </div>
           )}
         </div>
-
-        <button
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--accent)] bg-[var(--accent)] px-3 text-[13px] font-semibold text-white shadow-[0_0_14px_-4px_var(--accent-glow)] transition-colors hover:bg-[#8c6cff] mt-1"
-          onClick={() => setShowSaveTemplate(true)}
-        >
-          <Save size={14} />
-          Save Template
-        </button>
-
-        <TextTemplateSaveDialog open={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} />
       </div>
-    </div>
+    </ParamsPanel>
   );
 }

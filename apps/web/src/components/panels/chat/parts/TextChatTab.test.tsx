@@ -11,19 +11,17 @@ vi.mock('./ChatSidebar', () => ({
   ),
 }));
 vi.mock('./ChatThread', () => ({
-  ChatThread: ({ onOpenParams, onOpenTemplates }: { onOpenParams: () => void; onOpenTemplates: () => void }) => (
+  ChatThread: ({ onOpenParams, onOpenPrompts }: { onOpenParams: () => void; onOpenPrompts: () => void }) => (
     <div>
       THREAD
       <button onClick={onOpenParams}>thread-params</button>
-      <button onClick={onOpenTemplates}>thread-templates</button>
+      <button onClick={onOpenPrompts}>thread-prompts</button>
     </div>
   ),
 }));
 
 function renderTab(overrides: Partial<Parameters<typeof TextChatTab>[0]> = {}) {
-  return render(
-    <TextChatTab onOpenParams={vi.fn()} onOpenHistory={vi.fn()} onOpenTemplates={vi.fn()} {...overrides} />,
-  );
+  return render(<TextChatTab onOpenParams={vi.fn()} onOpenHistory={vi.fn()} onOpenPrompts={vi.fn()} {...overrides} />);
 }
 
 describe('TextChatTab', () => {
@@ -43,15 +41,15 @@ describe('TextChatTab', () => {
     expect(onOpenHistory).toHaveBeenCalledTimes(1);
   });
 
-  it('forwards the thread params and templates callbacks', () => {
+  it('forwards the thread params and prompts callbacks', () => {
     const onOpenParams = vi.fn();
-    const onOpenTemplates = vi.fn();
-    renderTab({ onOpenParams, onOpenTemplates });
+    const onOpenPrompts = vi.fn();
+    renderTab({ onOpenParams, onOpenPrompts });
 
     fireEvent.click(screen.getByText('thread-params'));
-    fireEvent.click(screen.getByText('thread-templates'));
+    fireEvent.click(screen.getByText('thread-prompts'));
 
     expect(onOpenParams).toHaveBeenCalledTimes(1);
-    expect(onOpenTemplates).toHaveBeenCalledTimes(1);
+    expect(onOpenPrompts).toHaveBeenCalledTimes(1);
   });
 });

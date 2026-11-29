@@ -8,6 +8,18 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Added
 
+- **The Chat panel has a real prompt library, separate from its templates.** The old "Prompts" tab
+  was the saved-setup browser, so it showed templates under the wrong name; Chat now has **Templates**
+  (provider/model/parameters/system prompt snapshots) and **Prompts** (reusable prompt text), both
+  counted in the tab strip. The composer's **Prompts** button opens a menu that fills the message box
+  from a saved prompt or saves the current draft as a new one, with a **Manage prompts** jump to the
+  tab. New chats also show four **Suggested prompts** below "What are we working on?", matching the
+  image panel's starter cards.
+- **Every generation composer now has the same Prompts menu.** Image, Video, 3D Models and the Audio
+  Text-to-Speech tab open the shared choose/save/delete popup from a **Prompts** button beside their
+  reference/start-frame control; the generation panels save the current prompt (and its negative
+  prompt where they have one), while TTS saves the current text. Audio's old split Snippets dropdown
+  and Save snippet button are replaced by this single menu.
 - **Agents can see and use ArtCraft and MCP servers.** The capability prompt now starts with an
   `Integration status` section naming ready integrations **and** the ones an agent was granted but
   cannot use, with the reason (`enabled but not connected`, `not installed`, `not enabled`, the MCP
@@ -31,6 +43,11 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **The Chat parameters drawer has one Parameters header, not two.** The drawer used to wrap
+  `TextParamsPanel` in a second "Parameters" shell, so the pane showed a border, a heading and a close
+  button around another bordered card with its own heading. It now uses the same shared `ParamsPanel`
+  as Image/Audio/Video/3D — one icon + heading and one close button — with Save Template in the rail's
+  footer.
 - **A Craft or MCP approval card no longer renders `undefined` as its kind.** `ChatApprovalRequest`
   and `ApprovalCard` know `craft` and `mcp`, and the MCP family gets its own policy kind and reason.
 - **Scheduled and manual agent tasks use the same tool-capability probe as chat** instead of

@@ -49,10 +49,10 @@ describe('TextTemplatesTab', () => {
     chat.templates = [];
   });
 
-  it('shows the empty state with no prompts', () => {
+  it('shows the empty state with no templates', () => {
     render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
-    expect(screen.getByText('No saved prompts')).toBeTruthy();
+    expect(screen.getByText('No saved templates')).toBeTruthy();
   });
 
   it('renders a card per template with a one-line summary', () => {
@@ -85,26 +85,26 @@ describe('TextTemplatesTab', () => {
     expect(chat.deleteTemplate).toHaveBeenCalledWith('t1');
   });
 
-  it('opens the save dialog from "New prompt"', () => {
+  it('opens the save dialog from "New template"', () => {
     render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
     expect(screen.queryByText('SAVE_DIALOG')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /New prompt/ }));
+    fireEvent.click(screen.getByRole('button', { name: /New template/ }));
 
     expect(screen.getByText('SAVE_DIALOG')).toBeTruthy();
   });
 
-  it('edits a prompt name, description and system prompt in a dialog', () => {
+  it('edits a template name, description and system prompt in a dialog', () => {
     chat.templates = [template({ description: 'old description', systemPrompt: 'old prompt' })];
     render(<TextTemplatesTab onOpenChat={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Qwythos' }));
-    expect(screen.getByRole('dialog', { name: 'Edit prompt' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Edit template' })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: '  Renamed  ' } });
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'new description' } });
     fireEvent.change(screen.getByLabelText('System prompt'), { target: { value: 'new prompt' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
 
     expect(chat.updateTemplate).toHaveBeenCalledWith('t1', {
       name: '  Renamed  ',

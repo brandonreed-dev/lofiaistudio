@@ -31,7 +31,8 @@ export function ParamsPanel({
   footer,
   children,
 }: {
-  onClose: () => void;
+  /** When omitted the rail has no close button (e.g. a standalone panel preview). */
+  onClose?: () => void;
   /** The save-template action, rendered below a separator like the rest of the rail. */
   footer?: ReactNode;
   children: ReactNode;
@@ -43,15 +44,17 @@ export function ParamsPanel({
           <SlidersHorizontal size={14} />
           Parameters
         </div>
-        <button
-          type="button"
-          className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
-          onClick={onClose}
-          aria-label="Close parameters"
-        >
-          <X size={12} />
-          Close
-        </button>
+        {onClose && (
+          <button
+            type="button"
+            className="inline-flex h-6 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-[var(--text-0)] transition-colors hover:bg-[var(--bg-3)]"
+            onClick={onClose}
+            aria-label="Close parameters"
+          >
+            <X size={12} />
+            Close
+          </button>
+        )}
       </div>
       <div className="flex flex-col px-4 pb-4">{children}</div>
       {footer && <div className="border-t border-[var(--border-c)] p-4">{footer}</div>}

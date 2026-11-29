@@ -12,16 +12,18 @@ import type {
 import { DEFAULT_TEXT_PARAMS, DEFAULT_MEMORY_CONFIG, newId } from '@lofiaistudio/shared';
 import { defined } from '@lofiaistudio/shared';
 import {
+  createPromptTemplatesSlice,
   createStreamingSlice,
   addReactionToMessages,
   removeReactionFromMessages,
   STORAGE_KEYS,
+  type PromptTemplatesSlice,
   type StreamingSlice,
 } from './shared';
 import { readJsonStorage, writeJsonStorage } from '@/lib/storage';
 import { useModelStore } from './modelStore';
 import { projectIdForCreate, isInCurrentScope } from './projectScopeStore';
-import type { SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
+import type { ChatPromptTemplate, SessionSummaryFormat, TextTemplate } from '@/components/panels/chat/types';
 import {
   fetchChatSessions,
   fetchSessionMessages,
@@ -55,7 +57,7 @@ export function normalizeMessageTag(tag: string): string {
   return tag.trim().replace(/^#+/, '').trim();
 }
 
-interface ChatState extends StreamingSlice {
+interface ChatState extends StreamingSlice, PromptTemplatesSlice<ChatPromptTemplate> {
   sessions: Record<string, ChatMessage[]>;
   /** Session metadata (name, timestamps, message count) keyed by session id. */
   sessionMeta: Record<string, ChatSession>;
@@ -191,6 +193,11 @@ export const useChatStore = create<ChatState>((set, get, api) => ({
 
   // Streaming state (isGenerating, streamingContent, appends) via shared slice
   ...createStreamingSlice<ChatState>()(set, get, api),
+  // Reusable prompt snippets for the composer (the Prompts tab and its popup).
+  ...createPromptTemplatesSlice<ChatState, ChatPromptTemplate>({
+    storageKey: STORAGE_KEYS.chat.promptTemplates,
+    prepend: true,
+  })(set, get, api),
 
   hydrateFromServer: async () => {
     try {

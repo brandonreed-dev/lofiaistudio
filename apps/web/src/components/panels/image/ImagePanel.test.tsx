@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -143,6 +143,7 @@ beforeEach(() => {
     isGenerating: false,
     params: { ...DEFAULT_IMAGE_PARAMS },
     savedConfigs: [],
+    promptTemplates: [],
     searchQuery: '',
     showStarsOnly: false,
     sortBy: 'newest',
@@ -170,6 +171,22 @@ describe('ImagePanel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '16:9' })[0]);
 
     expect(useImageStore.getState().params).toMatchObject({ width: 768, height: 432 });
+  });
+
+  it('fills the prompt and negative prompt from the Prompts menu', async () => {
+    useImageStore.setState({
+      promptTemplates: [{ id: 'p1', name: 'Fox study', prompt: 'a red fox', negativePrompt: 'blurry', createdAt: '' }],
+    });
+    renderPanel();
+    await screen.findByText('What should we create?');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Prompts' })).getByRole('button', { name: /^Fox study/ }),
+    );
+
+    expect(useImageStore.getState().prompt).toBe('a red fox');
+    expect(useImageStore.getState().negativePrompt).toBe('blurry');
   });
 
   it('generates on Ctrl+Enter and registers the result', async () => {

@@ -9,6 +9,7 @@ const { chat, channels } = vi.hoisted(() => ({
     sessionMeta: {} as Record<string, unknown>,
     currentSessionId: null as string | null,
     templates: [] as unknown[],
+    promptTemplates: [] as unknown[],
     createSession: vi.fn(),
     setCurrentSession: vi.fn(),
     systemPrompt: '',
@@ -34,17 +35,17 @@ vi.mock('./parts/TextChatTab', () => ({
   TextChatTab: ({
     onOpenParams,
     onOpenHistory,
-    onOpenTemplates,
+    onOpenPrompts,
   }: {
     onOpenParams: () => void;
     onOpenHistory: () => void;
-    onOpenTemplates: () => void;
+    onOpenPrompts: () => void;
   }) => (
     <div>
       CHAT_STUB
       <button onClick={onOpenParams}>chat-open-params</button>
       <button onClick={onOpenHistory}>chat-open-history</button>
-      <button onClick={onOpenTemplates}>chat-open-templates</button>
+      <button onClick={onOpenPrompts}>chat-open-prompts</button>
     </div>
   ),
 }));
@@ -61,6 +62,14 @@ vi.mock('./parts/TextTemplatesTab', () => ({
     <div>
       TEMPLATES_STUB
       <button onClick={onOpenChat}>templates-open-chat</button>
+    </div>
+  ),
+}));
+vi.mock('./parts/TextPromptsTab', () => ({
+  TextPromptsTab: ({ onOpenChat }: { onOpenChat: () => void }) => (
+    <div>
+      PROMPTS_STUB
+      <button onClick={onOpenChat}>prompts-open-chat</button>
     </div>
   ),
 }));
@@ -123,6 +132,7 @@ describe('ChatPanel', () => {
     chat.sessionMeta = {};
     chat.currentSessionId = null;
     chat.templates = [];
+    chat.promptTemplates = [];
     chat.systemPrompt = '';
     chat.contextDocs = [];
     chat.serverLoaded = false;
@@ -153,6 +163,7 @@ describe('ChatPanel', () => {
     expect(screen.queryByText('GROUP_STUB')).toBeNull();
     expect(screen.queryByText('HISTORY_STUB')).toBeNull();
     expect(screen.queryByText('TEMPLATES_STUB')).toBeNull();
+    expect(screen.queryByText('PROMPTS_STUB')).toBeNull();
     expect(screen.queryByText('TAGS_STUB')).toBeNull();
     expect(screen.queryByText('CHANNELS_STUB')).toBeNull();
   });
@@ -166,8 +177,11 @@ describe('ChatPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     expect(screen.getByText('HISTORY_STUB')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Prompts/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Templates/ }));
     expect(screen.getByText('TEMPLATES_STUB')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Prompts/ }));
+    expect(screen.getByText('PROMPTS_STUB')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Tags/ }));
     expect(screen.getByText('TAGS_STUB')).toBeTruthy();
@@ -184,11 +198,13 @@ describe('ChatPanel', () => {
     // The History badge counts session *metadata*, scoped — not the hydrated message map.
     chat.sessionMeta = { s1: { id: 's1' }, s2: { id: 's2' } };
     chat.templates = [{}, {}];
+    chat.promptTemplates = [{}];
     channels.channels = [{}];
     render(<ChatPanel />);
 
     expect(screen.getByRole('button', { name: 'History 2' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Prompts 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Templates 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Prompts 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tags 0' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Channels 1' })).toBeTruthy();
   });
@@ -333,15 +349,19 @@ describe('ChatPanel', () => {
     expect(screen.getByText('PARAMS_STUB')).toBeTruthy();
   });
 
-  it('returns to chat from the history, prompts and tags tabs', () => {
+  it('returns to chat from the history, templates, prompts and tags tabs', () => {
     render(<ChatPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: /^History/ }));
     fireEvent.click(screen.getByText('history-open-chat'));
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Prompts/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Templates/ }));
     fireEvent.click(screen.getByText('templates-open-chat'));
+    expect(screen.getByText('CHAT_STUB')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Prompts/ }));
+    fireEvent.click(screen.getByText('prompts-open-chat'));
     expect(screen.getByText('CHAT_STUB')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Tags/ }));

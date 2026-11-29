@@ -1,4 +1,4 @@
-import { Download, FileText, MessageSquare, Plus, Radio, Search, Tag, Users } from 'lucide-react';
+import { Download, FileText, MessageSquare, Plus, Radio, Search, Sparkles, Tag, Users } from 'lucide-react';
 import { SubTab } from '@/components/ui/field';
 import { useChatStore } from '@/stores/chatStore';
 import { useChannels } from '@/lib/queries/channels';
@@ -28,6 +28,7 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
   // thing a scope filter must never do.
   const sessionCount = Object.values(sessionMeta).filter((session) => isVisible(session)).length;
   const templateCount = useChatStore((s) => s.templates.length);
+  const promptCount = useChatStore((s) => s.promptTemplates.length);
   const sessions = useChatStore((s) => s.sessions);
   const tagCount = new Set(
     Object.values(sessions).flatMap((messages) => messages.flatMap((message) => message.tags ?? [])),
@@ -91,7 +92,11 @@ export function ChatHeader({ tab, onTab, onNewChat, onSearch, onExport, canExpor
         </SubTab>
         <SubTab active={tab === 'templates'} onClick={() => onTab('templates')}>
           <FileText size={13} />
-          Prompts <span className="text-[11px] text-[var(--text-3)]">{templateCount}</span>
+          Templates <span className="text-[11px] text-[var(--text-3)]">{templateCount}</span>
+        </SubTab>
+        <SubTab active={tab === 'prompts'} onClick={() => onTab('prompts')}>
+          <Sparkles size={13} />
+          Prompts <span className="text-[11px] text-[var(--text-3)]">{promptCount}</span>
         </SubTab>
         <SubTab active={tab === 'tags'} onClick={() => onTab('tags')}>
           <Tag size={13} />

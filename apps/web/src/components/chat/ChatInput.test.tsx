@@ -90,23 +90,21 @@ describe('ChatInput', () => {
     expect(screen.getByRole('listbox')).toBeTruthy();
   });
 
-  it('renders the prompts button only when a handler is given', () => {
+  it('renders a supplied prompt menu only when one is given', () => {
     const { rerender } = render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} isGenerating={false} />);
     expect(screen.queryByRole('button', { name: /Prompts/ })).toBeNull();
 
-    const onOpenTemplates = vi.fn();
     rerender(
       <ChatInput
         value=""
         onChange={() => {}}
         onSubmit={() => {}}
         isGenerating={false}
-        onOpenTemplates={onOpenTemplates}
+        promptMenu={<button type="button">Prompts</button>}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Prompts/ }));
 
-    expect(onOpenTemplates).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Prompts/ })).toBeTruthy();
   });
 
   it('shows the selected knowledge count and opens the picker', () => {

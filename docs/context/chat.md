@@ -81,15 +81,21 @@ always appended, so a mode can never make the model answer the previous question
 reserves one slot for the new prompt, which is why a window of 3 sends two prior turns plus the
 new one. `priorMessagesForMemory` is pure and unit-tested.
 
-## Prompts
+## Templates and Prompts
 
-The **Prompts** tab (formerly Templates) stores full setup snapshots — provider, model, sampling,
-system prompt, voice models, summary format and memory. Clicking **Use** applies the snapshot and
-returns to the thread. **New prompt** captures the current setup, while the pencil on a card opens
-an in-place editor for the three free-text fields (name, description, system prompt); the captured
-runtime settings stay untouched. The system prompt field carries the shared **AI Assist**, so a
-prompt can be rewritten with the same local text model the rest of the panel uses.
-`chatStore.updateTemplate` is the single write path and persists immediately.
+The **Templates** tab stores full setup snapshots — provider, model, sampling, system prompt, voice
+models, summary format and memory. Clicking **Use** applies the snapshot and returns to the thread.
+**New template** captures the current setup, while the pencil on a card opens an in-place editor for
+the three free-text fields (name, description, system prompt); the captured runtime settings stay
+untouched. The system prompt field carries the shared **AI Assist**, so a template can be rewritten
+with the same local text model the rest of the panel uses. `chatStore.updateTemplate` is the single
+write path and persists immediately.
+
+The **Prompts** tab stores reusable prompt text, not a setup. **Use prompt** writes it into the
+composer and returns to the thread so it can be edited before sending; the prompt menu in the composer
+does the same without leaving the conversation and can save the current draft as a new prompt. The
+two lists are separate stores (`chatStore.templates` and `chatStore.promptTemplates`), so a prompt can
+never appear under Templates and a setup can never fill the message box.
 
 ## Tags
 
@@ -276,7 +282,9 @@ panel and the dock run the *same* code: the dock changes what is sent, not how.
 | What | Where |
 | --- | --- |
 | The store's writes, prompts, memory, tool calls, held calls | `apps/web/src/stores/chatStore.test.ts` |
-| Prompt cards, apply/delete, editable popup | `apps/web/src/components/panels/chat/parts/TextTemplatesTab.test.tsx` |
+| Template cards, apply/delete, editable popup | `apps/web/src/components/panels/chat/parts/TextTemplatesTab.test.tsx` |
+| Prompt library, Use fills the composer, add/delete | `apps/web/src/components/panels/chat/parts/TextPromptsTab.test.tsx` |
+| Composer Prompts menu: choose/save/delete/manage | `apps/web/src/components/panels/chat/parts/ChatPromptMenu.test.tsx` |
 | Tag rows, search/filter, session jump | `apps/web/src/components/panels/chat/parts/TextTagsTab.test.tsx`, `chatTags.test.ts` |
 | Reference picker and server read guard | `apps/web/src/components/panels/chat/parts/ChatFileReferenceDialog.test.tsx`, `apps/server/src/services/fileReferences.test.ts` |
 | Media extraction and image rendering | `apps/web/src/components/chat/chatMedia.test.ts`, `ChatMessage.test.tsx` |

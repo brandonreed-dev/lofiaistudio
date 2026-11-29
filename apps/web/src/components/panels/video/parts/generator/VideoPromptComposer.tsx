@@ -7,6 +7,7 @@ import { useModelStore } from '@/stores';
 import { useReferenceImage } from '../../hooks/useReferenceImage';
 import { activeSizePreset, SIZE_PRESETS } from '../../videoParamsHelpers';
 import { applyMotion, MOTION_PRESETS } from '../../videoPromptHelpers';
+import { PromptMenu } from '@/components/panels/shared/library/PromptMenu';
 
 interface VideoPromptComposerProps {
   onGenerate: () => void;
@@ -37,6 +38,9 @@ export function VideoPromptComposer({ onGenerate, promptRef }: VideoPromptCompos
   const setParams = useVideoStore((s) => s.setParams);
   const referenceImage = useVideoStore((s) => s.referenceImage);
   const isGenerating = useVideoStore((s) => s.isGenerating);
+  const promptTemplates = useVideoStore((s) => s.promptTemplates);
+  const addTemplate = useVideoStore((s) => s.addTemplate);
+  const deletePromptTemplate = useVideoStore((s) => s.deletePromptTemplate);
   const selectedModelId = useModelStore((s) => s.selectedModel.video);
   const { fileInputRef, handleReferenceImageUpload, handleReferenceImageDrop, removeReferenceImage } =
     useReferenceImage();
@@ -108,6 +112,28 @@ export function VideoPromptComposer({ onGenerate, promptRef }: VideoPromptCompos
               onChange={handleReferenceImageUpload}
             />
           </div>
+
+          <PromptMenu
+            prompts={promptTemplates}
+            value={prompt}
+            negativeValue={negativePrompt}
+            withNegative
+            onUse={(entry) => {
+              setPrompt(entry.prompt);
+              setNegativePrompt(entry.negativePrompt ?? '');
+              if (entry.negativePrompt) setShowNegative(true);
+            }}
+            onSave={(draft) =>
+              addTemplate({
+                name: draft.name,
+                prompt: draft.prompt,
+                ...(draft.negativePrompt ? { negativePrompt: draft.negativePrompt } : {}),
+              })
+            }
+            onDelete={deletePromptTemplate}
+            disabled={isGenerating}
+            triggerClassName={`${CHIP} disabled:cursor-not-allowed disabled:opacity-50`}
+          />
 
           {SIZE_PRESETS.map((preset) => (
             <button

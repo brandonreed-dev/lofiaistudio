@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -176,6 +176,7 @@ beforeEach(() => {
     isGenerating: false,
     params: { ...DEFAULT_3D_PARAMS },
     savedConfigs: [],
+    promptTemplates: [],
     searchQuery: '',
     showStarsOnly: false,
     sortBy: 'newest',
@@ -194,6 +195,24 @@ describe('Model3DPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /A stylized ceramic vase with blue glaze/ }));
 
     expect(useModel3DStore.getState().prompt).toContain('A stylized ceramic vase');
+  });
+
+  it('fills the prompt and negative prompt from the Prompts menu', async () => {
+    useModel3DStore.setState({
+      promptTemplates: [
+        { id: 'p1', name: 'Vase study', prompt: 'a stylized vase', negativePrompt: 'holes', createdAt: '' },
+      ],
+    });
+    renderPanel();
+    await screen.findByText('What should we build?');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prompts' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Prompts' })).getByRole('button', { name: /^Vase study/ }),
+    );
+
+    expect(useModel3DStore.getState().prompt).toBe('a stylized vase');
+    expect(useModel3DStore.getState().negativePrompt).toBe('holes');
   });
 
   it('generates on Ctrl+Enter with the selected model and runtime', async () => {

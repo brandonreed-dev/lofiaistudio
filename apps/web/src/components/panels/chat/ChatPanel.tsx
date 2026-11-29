@@ -8,6 +8,7 @@ import { TextChatTab } from './parts/TextChatTab';
 import { ChatScopeNotice } from './parts/ChatScopeNotice';
 import { TextHistoryTab } from './parts/TextHistoryTab';
 import { TextTemplatesTab } from './parts/TextTemplatesTab';
+import { TextPromptsTab } from './parts/TextPromptsTab';
 import { TextTagsTab } from './parts/TextTagsTab';
 import { ChannelsTab } from './parts/channels/ChannelsTab';
 import { GroupChatPanel } from './GroupChatPanel';
@@ -101,7 +102,7 @@ export function ChatPanel() {
 
   const openChat = useCallback(() => setTab('chat'), []);
   const openHistory = useCallback(() => setTab('history'), []);
-  const openTemplates = useCallback(() => setTab('templates'), []);
+  const openPrompts = useCallback(() => setTab('prompts'), []);
 
   return (
     <div className="mx-auto flex h-full flex-col px-7 pb-12 pt-6">
@@ -122,12 +123,13 @@ export function ChatPanel() {
           <TextChatTab
             onOpenParams={() => setShowParams(true)}
             onOpenHistory={openHistory}
-            onOpenTemplates={openTemplates}
+            onOpenPrompts={openPrompts}
           />
         )}
         {tab === 'group' && <GroupChatPanel />}
         {tab === 'history' && <TextHistoryTab onOpenChat={openChat} />}
         {tab === 'templates' && <TextTemplatesTab onOpenChat={openChat} />}
+        {tab === 'prompts' && <TextPromptsTab onOpenChat={openChat} />}
         {tab === 'tags' && <TextTagsTab onOpenChat={openChat} />}
         {tab === 'channels' && <ChannelsTab onFeedback={pushToast} />}
         {showParams && tab === 'chat' && <ChatParamsDrawer onClose={() => setShowParams(false)} />}
