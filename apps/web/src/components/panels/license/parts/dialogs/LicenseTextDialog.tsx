@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { LicenseFacts } from '@lofiaistudio/shared';
 import { Check, Copy, Download, ExternalLink, X } from 'lucide-react';
+import { saveBlob } from '@/lib/services/downloadFile';
 import { LICENSE_DOWNLOAD_FILENAME, REPOSITORY_URL } from '../../licenseCatalog';
 import { hasLicenseText, licenseTextBlob, normalizeLicenseText } from '../../licenseHelpers';
 
@@ -41,9 +42,9 @@ export function LicenseTextDialog({ facts, onClose }: { facts: LicenseFacts; onC
 
   const download = () => {
     if (!text) return;
-    const url = URL.createObjectURL(licenseTextBlob(text));
-    Object.assign(document.createElement('a'), { href: url, download: LICENSE_DOWNLOAD_FILENAME }).click();
-    URL.revokeObjectURL(url);
+    void saveBlob(LICENSE_DOWNLOAD_FILENAME, licenseTextBlob(text)).catch((error) => {
+      console.error('Failed to download the licence text:', error);
+    });
   };
 
   return (

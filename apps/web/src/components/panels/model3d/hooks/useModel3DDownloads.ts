@@ -1,14 +1,14 @@
 import type { GeneratedModel3D } from '@/stores/model3dStore';
 import { getStudioOrigin } from '@/lib/studioOrigin';
 import { studioMediaUrl } from '@/lib/studioUrl';
+import { downloadUrl } from '@/lib/services/downloadFile';
 import { model3dFilename } from '../model3dPromptHelpers';
 
-/** Triggers a browser download for a generated mesh (resolved to the Studio in the shell). */
+/** Saves a generated mesh through the one download seam (native share in the shell). */
 export function downloadModel3D(url: string, filename: string): void {
-  const a = document.createElement('a');
-  a.href = studioMediaUrl(getStudioOrigin(), url);
-  a.download = filename;
-  a.click();
+  void downloadUrl(studioMediaUrl(getStudioOrigin(), url), filename).catch((error) => {
+    console.error('Failed to download 3D model:', error);
+  });
 }
 
 /**

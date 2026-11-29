@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
 import { Button } from './button';
+import { downloadBlob } from '@/lib/services/downloadFile';
 
 // ─── App dialog (replaces window.alert / window.prompt / window.confirm) ────
 //
@@ -124,8 +125,5 @@ export function useAppDialog() {
 
 /** Shared trigger-download helper (replaces per-panel duplicates). */
 export function triggerDownload(filename: string, content: unknown): void {
-  const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
+  downloadBlob(JSON.stringify(content, null, 2), 'application/json', filename);
 }

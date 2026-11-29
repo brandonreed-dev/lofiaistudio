@@ -11,17 +11,18 @@ import { defined } from '@lofiaistudio/shared';
 import { getAuthToken } from './authToken';
 import { getStudioOrigin } from './studioOrigin';
 import { studioApiUrl } from './studioUrl';
+import { saveBlob as saveBlobThroughSeam } from './services/downloadFile';
 
 /** URL of one attachment of a stored message. */
 export function attachmentUrl(messageId: string, index: number): string {
   return `/api/inbox/messages/${encodeURIComponent(messageId)}/attachments/${index}`;
 }
 
-/** Hand a blob to the browser as a download. */
+/** Hand a blob to the one download seam (native share in the shell). */
 export function saveBlob(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
-  URL.revokeObjectURL(url);
+  void saveBlobThroughSeam(filename, blob).catch((error) => {
+    console.error('Failed to save attachment:', error);
+  });
 }
 
 export interface AttachmentDownloadResult {

@@ -46,8 +46,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!--
-      Voice input records through the WebView's microphone. The manifest declares the
-      capability; the runtime prompt is part of the Phase 4 microphone work.
+      Capacitor's BridgeWebChromeClient asks for RECORD_AUDIO (and the normal
+      MODIFY_AUDIO_SETTINGS) when the WebView calls getUserMedia; Android shows the runtime
+      prompt at record time. The manifest declares both, and nothing is recorded natively.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>

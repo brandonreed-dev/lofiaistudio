@@ -119,18 +119,18 @@ machine. The PWA above remains the supported phone client until it ships.
   credential, and pairing requires auth to be enabled. A Studio with **no account** cannot be
   reached from the app (or from the PWA's API calls); Settings → Mobile access says so. Creating
   the owner account is a thing done on the computer.
-- **Phases 1–3 are in place**: the server accepts the shell's origins, the client aims its API,
-  WebSocket and media requests at a chosen Studio, and `apps/mobile` has the Capacitor 8
-  workspace, the generated Android project, the shell bundle, the back-button/Keychain
-  lifecycle and a **working debug APK build**. Downloads, the microphone, pairing/unpair and
-  store builds are Phases 4–6. The sprint record is
-  `docs/refactor/18-capacitor-sprint.md`.
+- **Phases 1–4 are in place**: the server accepts the shell's origins, the client aims its API,
+  WebSocket and media requests at a chosen Studio, `apps/mobile` has the Capacitor 8 workspace,
+  the generated Android project, the shell bundle, the back-button/Keychain lifecycle, native
+  downloads/share, the microphone permission, uploads and the connection banner, and a **working
+  debug APK build**. Pairing/unpair, mobile settings and store builds are Phases 5–6. The sprint
+  record is `docs/refactor/18-capacitor-sprint.md`.
 - **The bundle is a build, not a dev server.** `npm run mobile:build` builds
   `apps/web/index.mobile.html` (its own CSP, relative assets) into `apps/mobile/www` and refuses
   to run with `VITE_LOFI_TRANSPORT_TOKEN` set; `npm run mobile:sync:android` copies it into the
   generated project; `npm run mobile:assemble:android` runs Gradle and writes
   `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. The verified debug APK is
-  6.2 MB (`com.lofiaistudio.app` 0.2.0, minSdk 24, targetSdk 36). No device or emulator is
+  ~9 MB (`com.lofiaistudio.app` 0.2.0, minSdk 24, targetSdk 36). No device or emulator is
   attached, so the on-device launch is the remaining check.
 - **The app opens on a connect screen.** It asks for the Studio address and an optional paired
   token, probes `/health` and `/api/auth/status`, and refuses a Studio with no account before
@@ -144,6 +144,24 @@ machine. The PWA above remains the supported phone client until it ships.
   `allowMixedContent` for `https://localhost` → `http://studio`; iOS needs an ATS
   local-networking exception when its project is generated. HTTPS/WSS through a tailnet is the
   secure path, and the sprint record says which platform setting each one needs.
+- **Downloads end in the platform share sheet.** A WebView cannot save a cross-origin file with
+  an `<a download>` click, so `lib/services/downloadFile.ts` is the one seam: the browser
+  anchors the file, while the shell streams an http(s) URL through the native Filesystem
+  downloader (or reads a `blob:`/`data:` URL in the WebView), writes it to
+  `Directory.Cache/downloads/`, and calls `Share`. No storage permission; the user chooses the
+  destination. Images, video, audio, 3D meshes, CSV/JSON exports, transcripts and email
+  attachments all go through it.
+- **Voice input asks for the microphone at record time.** Capacitor's `BridgeWebChromeClient`
+  requests `RECORD_AUDIO` (and the normal `MODIFY_AUDIO_SETTINGS`) when the WebView calls
+  `getUserMedia`, so the manifest declares both and the user is prompted on the first recording.
+  Nothing is recorded natively. iOS lets its WKWebView prompt once the Info.plist purpose string
+  is added (Phase 6).
+- **Uploads use the system file picker.** Capacitor's `BridgeWebChromeClient` implements the
+  Storage Access Framework chooser, so no broad storage permission is requested.
+- **A connected shell says when the Studio disappears.** `ConnectionBanner` polls `/health`
+  while visible (15 s), on `online` and on return to the foreground, and offers Retry. The route
+  is token-exempt and CORS-allowed, so it needs no credential; the connect screen still owns the
+  "nothing is there" state before a Studio is saved.
 
 ### Native build prerequisites
 
@@ -185,7 +203,7 @@ machine. The PWA above remains the supported phone client until it ships.
 | Push notifications | Needs APNs/FCM credentials and a public relay; neither exists |
 | Background sync / offline writes | A queue that replays writes would need conflict rules the API does not have |
 | QR pairing | No dependency for it; text + copy ships instead |
-| Capacitor / app-store builds | **In progress.** Phases 1–3 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project, shell bundle and a working debug APK) have landed; downloads/microphone, pairing/unpair and store builds are Phases 4–6 in `docs/refactor/18-capacitor-sprint.md`. The debug APK has not been run on a device/emulator yet, and the PWA remains the supported phone client until the shell ships. |
+| Capacitor / app-store builds | **In progress.** Phases 1–4 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project, shell bundle, debug APK, downloads/share, microphone permission, uploads and the connection banner) have landed; pairing/unpair, mobile settings and store builds are Phases 5–6 in `docs/refactor/18-capacitor-sprint.md`. The debug APK has not been run on a device/emulator yet, and the PWA remains the supported phone client until the shell ships. |
 | Phone layouts for the graph and editor panels | A deliberate "use the desktop" rather than a cramped rework |
 
 ## Tests
@@ -209,6 +227,9 @@ machine. The PWA above remains the supported phone client until it ships.
 | The Keychain/Keystore adapter | `apps/mobile/src/secureStore.test.ts` |
 | The shell bundle is relative, CSP-bearing and token-free | `npm run mobile:build` — `scripts/build-mobile.mjs` |
 | The Android debug APK builds (JDK 21 + SDK 36) | `npm run mobile:assemble:android` — `scripts/assemble-android.mjs` |
+| Downloads: browser anchor, native hand-off, native saver | `lib/services/downloadFile.test.ts`, `apps/mobile/src/downloads.test.ts`, the four panel `use*Downloads` tests |
+| Microphone permissions declared for the WebView's request | `apps/mobile/src/nativeProject.test.ts` |
+| The connected-shell connection banner | `mobile/connection.test.ts`, `mobile/ConnectionBanner.test.tsx` |
 | The same route table with hash and browser history | `routes/router.test.ts` |
 | Media resolved at render with `crossOrigin` | `components/chat/ChatMediaGallery.test.tsx`, `components/panels/agents/parts/shared/AgentAvatar.test.tsx` |
 | The drawer opens, closes and leaves the tab order when closed | `components/layout/Layout.test.tsx` |

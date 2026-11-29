@@ -36,6 +36,11 @@ the shell origin, and a socket at both Capacitor origins. Both self-host the com
 `npm run mobile:assemble:android` is opt-in for the same reason: it needs JDK 21 and Android SDK 36,
 not a browser, and writes an uncommitted debug APK.
 
+The Phase 4 download hand-off and the connected-shell connection banner are covered by unit tests
+in the web and mobile workspaces (the mobile workspace's coverage floor is 100%). The microphone
+permissions are asserted against the generated Android manifest. The APK build is the only native
+check that needs the SDK; there is no device/emulator suite yet.
+
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
 test:coverage`). The thresholds in the per-workspace configs are **floors at the measured
 baseline**, not aspirations: a regression below one fails the run. Raise a floor in

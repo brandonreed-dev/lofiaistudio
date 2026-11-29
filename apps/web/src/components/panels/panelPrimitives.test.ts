@@ -51,16 +51,23 @@ describe('triggerDownload', () => {
     global.URL.createObjectURL = realCreateObjectURL;
     global.URL.revokeObjectURL = realRevokeObjectURL;
   });
-  it('creates and clicks an anchor element', () => {
+  it('creates, attaches, clicks and removes an anchor element', () => {
     const clickMock = vi.fn();
+    const removeMock = vi.fn();
+    const anchor = { click: clickMock, remove: removeMock, href: '', download: '', style: {} };
+    const appendChild = vi.fn();
     global.document = {
-      createElement: vi.fn(() => ({ click: clickMock, href: '', download: '', style: {} })),
+      createElement: vi.fn(() => anchor),
+      body: { appendChild },
     } as unknown as Document;
     global.URL.createObjectURL = vi.fn(() => 'blob:url');
     global.URL.revokeObjectURL = vi.fn();
     triggerDownload('test.json', { hello: 'world' });
     expect(global.document.createElement).toHaveBeenCalledWith('a');
+    // Attached before the click (Safari ignores a detached anchor), removed afterwards.
+    expect(appendChild).toHaveBeenCalledWith(anchor);
     expect(clickMock).toHaveBeenCalledOnce();
+    expect(removeMock).toHaveBeenCalledOnce();
     expect(global.URL.createObjectURL).toHaveBeenCalled();
     expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:url');
   });

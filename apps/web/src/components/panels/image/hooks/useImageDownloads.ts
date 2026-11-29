@@ -1,21 +1,19 @@
 import type { GeneratedImage } from '@/stores/imageStore';
 import { getStudioOrigin } from '@/lib/studioOrigin';
 import { studioMediaUrl } from '@/lib/studioUrl';
+import { downloadBlob, saveBlob } from '@/lib/services/downloadFile';
 
 /**
- * Downloads an image URL as a file (fetch → blob → object URL, since image
- * results may be blob:/data: URLs or served paths).
+ * Downloads an image URL as a file (fetch → blob → save).
+ *
+ * The fetch happens here, with the Studio resolved, so the packaged shell can hand the
+ * finished Blob to its native saver instead of fetching the file a second time.
  */
 export async function downloadImage(url: string, filename: string): Promise<void> {
   try {
     const response = await fetch(studioMediaUrl(getStudioOrigin(), url));
     const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(blobUrl);
+    await saveBlob(filename, blob);
   } catch (error) {
     console.error('Failed to download image:', error);
   }
@@ -51,11 +49,9 @@ export function exportImageMetadata(
     tags: getTags(img.id),
     starred: isStarred(img.id),
   }));
-  const blob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `image-metadata-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(
+    JSON.stringify(metadata, null, 2),
+    'application/json',
+    `image-metadata-${new Date().toISOString().slice(0, 10)}.json`,
+  );
 }

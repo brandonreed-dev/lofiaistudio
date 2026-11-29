@@ -31,8 +31,12 @@ describe('the generated Android project', () => {
     expect(manifest).toContain('android:usesCleartextTraffic="true"');
   });
 
-  it('declares the microphone voice input needs', () => {
+  it('declares the audio permissions the WebChromeClient requests', () => {
+    // Capacitor's BridgeWebChromeClient launches the runtime request for both strings when
+    // the WebView asks for audio capture; an undeclared normal permission would make that
+    // request fail even after the user grants the dangerous one.
     expect(manifest).toContain('android.permission.RECORD_AUDIO');
+    expect(manifest).toContain('android.permission.MODIFY_AUDIO_SETTINGS');
   });
 
   it('has a MainActivity at the app id path', () => {

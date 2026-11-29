@@ -1,14 +1,14 @@
 import type { GeneratedVideo } from '@/stores/videoStore';
 import { getStudioOrigin } from '@/lib/studioOrigin';
 import { studioMediaUrl } from '@/lib/studioUrl';
+import { downloadUrl } from '@/lib/services/downloadFile';
 import { videoFilename } from '../videoPromptHelpers';
 
-/** Triggers a browser download for a video URL (resolved to the Studio in the shell). */
+/** Saves a video URL through the one download seam (native share in the shell). */
 export function downloadVideo(url: string, filename: string): void {
-  const a = document.createElement('a');
-  a.href = studioMediaUrl(getStudioOrigin(), url);
-  a.download = filename;
-  a.click();
+  void downloadUrl(studioMediaUrl(getStudioOrigin(), url), filename).catch((error) => {
+    console.error('Failed to download video:', error);
+  });
 }
 
 /**

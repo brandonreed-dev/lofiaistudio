@@ -1,11 +1,12 @@
 # 18 — Capacitor sprint (a real mobile app)
 
-**Status:** Phases 1–3 landed (server origins/CORS; client origin plumbing, hash router,
+**Status:** Phases 1–4 landed (server origins/CORS; client origin plumbing, hash router,
 connect screen, keychain seam; `apps/mobile` workspace, generated Android project, shell
 bundle, back-button lifecycle and Keychain/Keystore adapter; debug APK builds with JDK 21 +
-SDK 36). Phase 4 — downloads, microphone, uploads and the connection banner — is next. The
-iOS project is generated on macOS in Phase 6, and the PWA remains the supported phone client
-until the shell ships.
+SDK 36; native downloads/share, microphone permission, uploads and the connection banner).
+Phase 5 — pairing id + unpair, mobile settings and the optional deep link/bottom nav — is
+next. The iOS project is generated on macOS in Phase 6, and the PWA remains the supported
+phone client until the shell ships.
 
 **Scope decision (D0):** **Android first.** The iOS project is scaffolded and built in macOS
 CI, because `cap add ios` and Xcode cannot run on the Windows development machine. Android is
@@ -44,8 +45,8 @@ not *what* the UI is.
 | 1 | Server: mobile origins, CORS before the gate, media allowance, tests, shell smoke | **done** |
 | 2 | Web: `studioOrigin`, absolute API/WS/media, hash router, connect screen, keychain seam | **done** |
 | 3 | `apps/mobile`: Android project, Capacitor config, lifecycle, build scripts; iOS on macOS | **done** — debug APK builds; on-device run pending |
-| 4 | Downloads (Filesystem/Share), microphone, uploads, connection banner | next |
-| 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | planned |
+| 4 | Downloads (Filesystem/Share), microphone, uploads, connection banner | **done** |
+| 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | next |
 | 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | planned |
 
 ## Phase 1 — what actually blocked the shell
@@ -154,12 +155,48 @@ Five findings, and the files that close them:
   attached, so the on-device launch is the remaining Phase 3 check. **JDK 25 is too new for
   Gradle 8.14.3** (Android Studio's bundled JBR), so the Gradle JDK must be 21.
 
-## Verification (Phases 1–3)
+## Phase 4 — downloads, microphone, uploads, banner
+
+- **Downloads go through one seam.** `lib/services/downloadFile.ts` describes *what* to save
+  (a URL or a Blob, plus a filename) and a registered handler owns *how*. The browser clicks
+  an attached anchor; the shell streams an http(s) URL through the native Filesystem downloader
+  (or reads a `blob:`/`data:` URL in the WebView), writes it to
+  `Directory.Cache/downloads/`, and opens the system share sheet. No storage permission is
+  requested; the user chooses where the file goes. Images pass the Blob they already fetched;
+  video, audio and 3D pass the resolved Studio URL; CSV, JSON, email attachments and transcript
+  exports go through the same seam. `/api/files` is token-exempt for media, which is why the
+  native download needs no auth header.
+- **The microphone is requested at record time.** Capacitor's `BridgeWebChromeClient` launches
+  the Android runtime request for `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` when the WebView
+  calls `getUserMedia`; the manifest declares both, and the existing recording entry points show
+  the browser's denial message. No custom plugin, and nothing is recorded natively. iOS lets its
+  WKWebView prompt once `Info.plist` carries the purpose string (Phase 6).
+- **Uploads need no new permission.** They use the WebView's system file picker (the Storage
+  Access Framework), which Capacitor's `BridgeWebChromeClient` already implements; the app
+  never asks for broad storage access.
+- **The connected shell has a connection banner.** `ConnectionBanner` polls `/health` while
+  the document is visible (every 15 s), immediately on `online` and on returning to the
+  foreground, and offers Retry. `/health` is token-exempt and CORS-allowed, so the check needs
+  no credential. It is mounted only after the connect gate; the connect screen already owns
+  an unreachable address.
+
+| Concern | File |
+| --- | --- |
+| Download seam | `apps/web/src/lib/services/downloadFile.ts` |
+| Native saver (Filesystem → Share) | `apps/mobile/src/downloads.ts` |
+| Microphone permissions | `android/app/src/main/AndroidManifest.xml` |
+| Connection banner | `apps/web/src/mobile/connection.ts`, `.../ConnectionBanner.tsx` |
+
+With Filesystem and Share added, the debug APK is 9.3 MB (the two plugins add ~3 MB). The
+native build was re-run after `cap sync`; the merged manifest carries `INTERNET`,
+`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` and `usesCleartextTraffic`.
+
+## Verification (Phases 1–4)
 
 ```sh
 npm test -w @lofiaistudio/server -- src/services/mobileOrigins.test.ts src/services/transportSecurity.test.ts src/app.test.ts src/websocket/index.test.ts
 npm run typecheck -w @lofiaistudio/server
-npm test -w @lofiaistudio/web -- src/lib/studioUrl.test.ts src/lib/studioOrigin.test.ts src/lib/authToken.test.ts src/lib/transportFetch.test.ts src/lib/api.test.ts src/mobile src/routes/router.test.ts src/components/chat/ChatMediaGallery.test.tsx src/components/panels/agents/parts/shared/AgentAvatar.test.tsx
+npm test -w @lofiaistudio/web   # full suite, including the Phase 2/4 seam tests
 npm run typecheck -w @lofiaistudio/web
 npm test -w @lofiaistudio/mobile
 npm run typecheck -w @lofiaistudio/mobile

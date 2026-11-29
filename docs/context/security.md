@@ -75,6 +75,14 @@ disables it. Two details are load-bearing:
 These origins are not authentication — any native app can send an `Origin` it chooses. The token
 remains the boundary. The sprint record is `docs/refactor/18-capacitor-sprint.md`.
 
+**Downloads and the microphone are platform-mediated.** A downloaded file is written to the app's
+cache and handed to the system share sheet; the app requests no broad storage permission, and the
+user decides whether and where to keep it. The microphone permission is requested at record time,
+not at launch, and recording stays in the WebView (`MediaRecorder`) — there is no native recorder.
+Uploads use the system file picker (the Storage Access Framework), not a storage permission. The
+connected shell's `/health` banner is the same unauthenticated liveness route and reveals only
+reachability.
+
 The token is checked **before any body is parsed** — an unauthenticated 50 MB upload attempt costs
 a 401, not 50 MB of memory. `normalisedRequestPath` decodes and collapses `..` before any
 exemption is decided, so a prefix cannot be borrowed.

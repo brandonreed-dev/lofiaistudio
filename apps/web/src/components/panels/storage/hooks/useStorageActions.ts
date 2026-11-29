@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { StorageFileInfo } from '@lofiaistudio/shared';
 import { useAppDialog } from '@/components/ui/dialog';
 import { useDeleteStorageFiles, useUploadStorageFiles } from '@/lib/queries/storage';
+import { saveBlob } from '@/lib/services/downloadFile';
 import { pathForView } from '@/routes/routePaths';
 import { useOrchestrationStore, useStorageStore } from '@/stores';
 import { capabilitiesFor, storageFileUrl } from '../storageHelpers';
@@ -80,12 +81,9 @@ export function useStorageActions(): StorageActions {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = blobUrl;
-        anchor.download = file.name;
-        anchor.click();
-        URL.revokeObjectURL(blobUrl);
+        // One seam: the browser anchors it, the native shell writes it to the cache and
+        // opens the share sheet. A cross-origin anchor download does not work in the WebView.
+        await saveBlob(file.name, blob);
       } catch (error) {
         pushToast(error instanceof Error ? `Download failed: ${error.message}` : 'Download failed');
       }

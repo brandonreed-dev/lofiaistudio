@@ -3,6 +3,7 @@ import { StudioApp } from '@/StudioApp';
 import { getStudioOrigin } from '@/lib/studioOrigin';
 import { createStudioRouter } from '@/routes/router';
 import { ConnectCard } from './parts/ConnectCard';
+import { ConnectionBanner } from './ConnectionBanner';
 
 /**
  * The app after the gate: the same `StudioApp`, with a **hash** router.
@@ -13,7 +14,13 @@ import { ConnectCard } from './parts/ConnectCard';
  */
 function ConnectedStudioApp() {
   const router = useMemo(() => createStudioRouter('hash'), []);
-  return <StudioApp router={router} />;
+  return (
+    <>
+      {/* Above the Studio's own UI: an unreachable Studio outranks whatever panel is open. */}
+      <ConnectionBanner />
+      <StudioApp router={router} />
+    </>
+  );
 }
 
 /**
