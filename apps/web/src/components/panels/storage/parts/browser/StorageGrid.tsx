@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { StorageFileInfo } from '@lofiaistudio/shared';
 import { formatBytes } from '@/components/ui/feedback';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { capabilitiesFor, fileTypeLabel, storageFileUrl } from '../../storageHelpers';
 import { STORAGE_CATEGORY_META } from '../../storageCatalog';
 import { StorageMenu } from './StorageMenu';
@@ -32,6 +34,7 @@ function StorageGridCard({ file, handlers }: { file: StorageFileInfo; handlers: 
   const [imageFailed, setImageFailed] = useState(false);
   const capabilities = capabilitiesFor(file);
   const url = storageFileUrl(file);
+  const origin = getStudioOrigin();
   const isDirectory = file.type === 'directory';
   const selected = handlers.isSelected(file);
 
@@ -52,7 +55,7 @@ function StorageGridCard({ file, handlers }: { file: StorageFileInfo; handlers: 
           </span>
         ) : file.mimeCategory === 'image' && url && !imageFailed ? (
           <img
-            src={url}
+            {...studioMediaProps(origin, url)}
             alt={file.name}
             loading="lazy"
             className="h-full w-full object-cover"

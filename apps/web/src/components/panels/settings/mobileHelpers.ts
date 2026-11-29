@@ -29,6 +29,6 @@ export function pairingChecklist(pairing: MobilePairing): string[] {
       ? `On the device, open ${url} in the browser — same network as this computer.`
       : 'On the device, open this Studio’s LAN address in the browser — same network as this computer.',
     `Sign in, and use the device token below when asked for a credential. Its name is “${pairing.label}”.`,
-    'Add the page to your home screen for an app-like window. Revoke the token in Users → Sessions & tokens when you replace the device.',
+    'Add the page to your home screen for an app-like window. The native app uses the same address and token when it ships; until then the PWA is the supported phone client.',
   ];
 }

@@ -176,6 +176,48 @@ describe('createWebSocketServer /ws router', () => {
     await expect(closed).resolves.toBe(1008);
   });
 
+  it('accepts the native app shell origin with a device credential', async () => {
+    // The shell has no launcher token: it holds a paired `lofi_` token, and its WebView
+    // origin is `capacitor://localhost`. This is the real phone path, not the launcher's.
+    const port = (httpServer.address() as AddressInfo).port;
+    const { token } = createApiToken({ userId: 'user-1', name: 'shell', scopes: ['read', 'write'] });
+
+    const outcome = await new Promise<string>((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?token=${encodeURIComponent(token)}`, {
+        origin: 'capacitor://localhost',
+      });
+      ws.on('open', () => {
+        // Surviving the handshake's grace window is what "accepted" means here: the server
+        // refuses an upgrade by closing it immediately after the handshake.
+        setTimeout(() => {
+          ws.close();
+          resolve('open');
+        }, 250);
+      });
+      ws.on('close', (code) => resolve(String(code)));
+      ws.on('error', () => resolve('error'));
+    });
+
+    expect(outcome).toBe('open');
+  });
+
+  it('refuses the shell origin when the operator disables the mobile origin list', async () => {
+    const previous = process.env.LOFIAISTUDIO_MOBILE_ORIGINS;
+    process.env.LOFIAISTUDIO_MOBILE_ORIGINS = 'none';
+
+    try {
+      const closed = new Promise<number>((resolve) => {
+        const ws = new WebSocket(wsUrl(), { origin: 'capacitor://localhost' });
+        ws.on('close', (code) => resolve(code));
+      });
+
+      await expect(closed).resolves.toBe(1008);
+    } finally {
+      if (previous === undefined) delete process.env.LOFIAISTUDIO_MOBILE_ORIGINS;
+      else process.env.LOFIAISTUDIO_MOBILE_ORIGINS = previous;
+    }
+  });
+
   it('responds with a typed error when the requested text model has no adapter', async () => {
     findModelImpl = async () => undefined;
 

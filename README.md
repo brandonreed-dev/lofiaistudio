@@ -255,9 +255,14 @@ What this release ships:
   only* — no `/api` response is ever stored, so nothing from your Studio outlives a request on the
   device. Unreachable hosts get an honest "cannot reach your Studio" screen instead of a stale one.
 
-Deliberately absent: push notifications, threaded background sync, on-device inference, and a
-native Capacitor shell (iOS/Android app-store builds). `docs/context/mobile.md` has the details,
-including why the LAN link is plain HTTP and what to use if that matters (`Tailscale`/WireGuard).
+Deliberately absent: push notifications, threaded background sync, and on-device inference. A
+native Capacitor shell is **in progress** (Android first): the server/client plumbing and the
+generated Android project have landed, and `docs/refactor/18-capacitor-sprint.md` records what
+remains (downloads, microphone, store builds). The bundle is built with
+`npm run mobile:build` and copied into the project with `npm run mobile:sync:android`;
+opening or building the APK needs Android Studio (a JDK + the Android SDK). The PWA remains the
+supported phone client until the shell ships. `docs/context/mobile.md` has the details, including
+why the LAN link is plain HTTP and what to use if that matters (`Tailscale`/WireGuard).
 
 ## Usage
 

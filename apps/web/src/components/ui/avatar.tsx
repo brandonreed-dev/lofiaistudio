@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 
 /**
  * Unified avatar: image-first, gradient/initial fallback.
@@ -56,7 +58,15 @@ export function Avatar({
       style={style}
       title={title}
     >
-      {imageUrl ? <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : label}
+      {imageUrl ? (
+        <img
+          {...studioMediaProps(getStudioOrigin(), imageUrl)}
+          alt=""
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      ) : (
+        label
+      )}
     </div>
   );
 }

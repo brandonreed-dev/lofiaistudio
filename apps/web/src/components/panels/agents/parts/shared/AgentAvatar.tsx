@@ -1,4 +1,6 @@
 import type { Agent } from '@lofiaistudio/shared';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 
 /**
  * The agent's avatar: the uploaded image when there is one, otherwise its initial on
@@ -17,11 +19,16 @@ export function AgentAvatar({ agent, size }: { agent: Agent; size: number }) {
           ? 'var(--red)'
           : 'var(--green)';
   const style = { width: size, height: size, fontSize: Math.round(size * 0.4) };
+  const origin = getStudioOrigin();
 
   if (agent.avatarImageUrl) {
     return (
       <span className="relative shrink-0" style={style}>
-        <img src={agent.avatarImageUrl} alt="" className="h-full w-full rounded-xl object-cover" />
+        <img
+          {...studioMediaProps(origin, agent.avatarImageUrl)}
+          alt=""
+          className="h-full w-full rounded-xl object-cover"
+        />
         <span
           aria-hidden="true"
           className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--bg-1)]"

@@ -181,7 +181,8 @@ export function MobileSection({ visibleRows }: Pick<SettingsSectionProps, 'visib
           <p className="mt-2 text-[11.5px] leading-[1.6] text-[var(--text-3)]">
             This token is not shown again. It is an ordinary personal API token, so it appears — and can be revoked — in
             Users → Sessions &amp; tokens. Clipboard access needs HTTPS, so on a plain-HTTP LAN link copy the field by
-            hand.
+            hand. The packaged app (in progress) uses this address and token; until it ships, the PWA is the supported
+            phone client.
           </p>
         </div>
       )}

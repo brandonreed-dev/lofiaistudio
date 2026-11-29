@@ -6,10 +6,13 @@
  * instead of three copies of the `document.createElement('a')` dance.
  */
 
-/** Triggers a browser download for a URL (a blob URL, a data URL, a file). */
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaUrl } from '@/lib/studioUrl';
+
+/** Triggers a browser download for a URL (a blob URL, a data URL, or a Studio file). */
 export function downloadAudio(url: string, filename: string): void {
   const anchor = document.createElement('a');
-  anchor.href = url;
+  anchor.href = studioMediaUrl(getStudioOrigin(), url);
   anchor.download = filename;
   anchor.click();
 }

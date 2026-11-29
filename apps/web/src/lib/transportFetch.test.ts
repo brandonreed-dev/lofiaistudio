@@ -3,6 +3,7 @@ import { installMemoryStorage } from '@/stores/shared/testStorage';
 import { webSocketUrl } from './services/wsUrl';
 import { getTransportToken } from './transportToken';
 import { installTransportFetch } from './transportFetch';
+import { clearStudioOrigin, setStudioOrigin } from './studioOrigin';
 
 /**
  * Client side of the transport token.
@@ -16,6 +17,7 @@ const originalFetch = vi.fn(async () => new Response('{}', { status: 200 }));
 
 beforeEach(() => {
   installMemoryStorage();
+  clearStudioOrigin();
   vi.stubGlobal('fetch', originalFetch);
   installTransportFetch();
 });
@@ -67,6 +69,42 @@ describe('transport token in the browser', () => {
     expect(lastHeaders().get('X-LoFi-Studio-Token')).toBe('runtime-token');
   });
 
+  it('aims a relative API request at the configured Studio', async () => {
+    setStudioOrigin('http://192.168.1.20:3001');
+
+    await window.fetch('/api/settings');
+
+    expect(originalFetch.mock.calls.at(-1)?.[0]).toBe('http://192.168.1.20:3001/api/settings');
+  });
+
+  it('rewrites an absolute API URL on the shell origin', async () => {
+    setStudioOrigin('http://192.168.1.20:3001');
+
+    await window.fetch(`${window.location.origin}/api/settings`);
+
+    expect(originalFetch.mock.calls.at(-1)?.[0]).toBe('http://192.168.1.20:3001/api/settings');
+  });
+
+  it('leaves assets and third parties alone when a Studio is configured', async () => {
+    setStudioOrigin('http://192.168.1.20:3001');
+
+    await window.fetch('/assets/logo.svg');
+    expect(originalFetch.mock.calls.at(-1)?.[0]).toBe('/assets/logo.svg');
+
+    await window.fetch('https://example.com/api/settings');
+    expect(originalFetch.mock.calls.at(-1)?.[0]).toBe('https://example.com/api/settings');
+  });
+
+  it('adds a launch token to the rewritten Studio request when one exists', async () => {
+    setStudioOrigin('http://192.168.1.20:3001');
+    (window as { __LOFI_TRANSPORT_TOKEN__?: string }).__LOFI_TRANSPORT_TOKEN__ = 'runtime-token';
+
+    await window.fetch('/api/settings');
+
+    expect(originalFetch.mock.calls.at(-1)?.[0]).toBe('http://192.168.1.20:3001/api/settings');
+    expect(lastHeaders().get('X-LoFi-Studio-Token')).toBe('runtime-token');
+  });
+
   it('leaves other requests alone', async () => {
     (window as { __LOFI_TRANSPORT_TOKEN__?: string }).__LOFI_TRANSPORT_TOKEN__ = 'runtime-token';
 
@@ -92,5 +130,12 @@ describe('webSocketUrl', () => {
 
     window.localStorage.setItem('localai-auth-token', 'session-token');
     expect(webSocketUrl()).toBe('ws://localhost:3000/ws?token=session-token&launchToken=runtime-token');
+  });
+
+  it('uses the configured Studio origin, with wss for https', () => {
+    setStudioOrigin('https://studio.example');
+    window.localStorage.setItem('localai-auth-token', 'device-token');
+
+    expect(webSocketUrl()).toBe('wss://studio.example/ws?token=device-token');
   });
 });

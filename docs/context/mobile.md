@@ -44,6 +44,32 @@ calls — enforced across the whole API by `enforceApiTokenScope`, because the c
 not mount `requireAuth` — and the socket gate refuses a `read` token outright, since a socket
 carries chat turns.
 
+### The native shell's origin
+
+A Capacitor WebView is **not** same-origin with the Studio: iOS loads the app from
+`capacitor://localhost` and Android from `https://localhost`, while the API lives on a LAN address
+(or a tunnel hostname). Those two origins are the defaults in `services/mobileOrigins.ts`;
+`LOFIAISTUDIO_MOBILE_ORIGINS` **replaces** the list, and `none` turns it off. A blank value keeps
+the defaults, so copying `.env.example` cannot silently lock the app out.
+
+Three rules make the shell reachable without weakening the boundary:
+
+- **CORS is mounted before the transport gate.** A browser preflight carries no credential by
+  design, so a gate in front of CORS would answer 401 to the question and the real request would
+  never be sent. The preflight reveals only the allowlist decision; the actual request still needs
+  the session or `lofi_` token, and a 401 now carries `Access-Control-Allow-Origin` so the client
+  can read *why* it was refused.
+- **A custom scheme is compared as a string.** `new URL('capacitor://localhost').origin` is
+  `'null'` — the parser treats a non-special scheme as opaque — so the list is not built through
+  `URL.origin`. A test asserts both halves of that.
+- **Media gets one targeted allowance.** A shell `<img>`/`<video>` load is cross-site, and the
+  media exemption normally rejects that; a request whose `Origin` is a configured shell origin is
+  allowed instead. The shell's media elements set `crossOrigin`, which is what makes the browser
+  send the header. A web page's cross-site media load is still a 403.
+
+The origins are **not authentication**: any native app can send an `Origin` it chooses. The token
+remains the boundary. `docs/refactor/18-capacitor-sprint.md` records the phases and the findings.
+
 **Signing in needs no launcher token.** `/api/auth/status`, `/api/auth/login` and the two
 password-reset routes are token-exempt for exactly this reason (a sign-in screen behind the launcher
 token would 401 the client it exists for). `/api/auth/register` is not: the owner account is created
@@ -78,6 +104,44 @@ follow-up, not a checkbox.
 - `index.html` carries `viewport-fit=cover`, `theme-color` for both schemes and the Apple standalone
   meta tags; `Layout.tsx` adds the safe-area insets and `100dvh`.
 
+## The native app shell (in progress)
+
+The packaged app is a **Capacitor shell** around the same web app: `apps/mobile` owns the
+Capacitor workspace and the generated Android project, and `apps/web/src/mobile` owns the
+connect screen, bootstrap and entry. It is being built **Android first**; the iOS project is
+scaffolded and built in macOS CI because Xcode cannot run on the Windows development
+machine. The PWA above remains the supported phone client until it ships.
+
+- **The credential is the same one.** The app pairs like any other device — a `lofi_` token is
+  preferred, a session works — and keeps it in the platform Keychain/Keystore, mirroring it into
+  the WebView's storage for the synchronous transport layer.
+- **The app needs an account.** The transport gate accepts only a launch token or a device
+  credential, and pairing requires auth to be enabled. A Studio with **no account** cannot be
+  reached from the app (or from the PWA's API calls); Settings → Mobile access says so. Creating
+  the owner account is a thing done on the computer.
+- **Phases 1–3 are in place**: the server accepts the shell's origins, the client aims its API,
+  WebSocket and media requests at a chosen Studio, and `apps/mobile` has the Capacitor 8
+  workspace, the generated Android project, the shell bundle and the back-button/Keychain
+  lifecycle. Downloads, the microphone, pairing/unpair and store builds are Phases 4–6. The
+  sprint record is `docs/refactor/18-capacitor-sprint.md`.
+- **The bundle is a build, not a dev server.** `npm run mobile:build` builds
+  `apps/web/index.mobile.html` (its own CSP, relative assets) into `apps/mobile/www` and refuses
+  to run with `VITE_LOFI_TRANSPORT_TOKEN` set; `npm run mobile:sync:android` copies it into the
+  generated project. The APK itself needs a JDK and the Android SDK, which the Windows
+  development machine does not have.
+- **The app opens on a connect screen.** It asks for the Studio address and an optional paired
+  token, probes `/health` and `/api/auth/status`, and refuses a Studio with no account before
+  saving anything. A path prefix is refused; `http://192.168.1.20:3001` is the default shape.
+- **Navigation is hash-based in the shell.** The app loads bundled assets, so a path-based route
+  would ask for a file that does not exist; the same route table runs with hash history, and
+  Android's back gesture walks that history before minimizing the app.
+- **Media is resolved at render.** Stored paths stay relative and become absolute at the element,
+  with `crossOrigin`, which is what makes the media allowance above apply.
+- **Plain HTTP is the same trade as above.** Android has `usesCleartextTraffic` and
+  `allowMixedContent` for `https://localhost` → `http://studio`; iOS needs an ATS
+  local-networking exception when its project is generated. HTTPS/WSS through a tailnet is the
+  secure path, and the sprint record says which platform setting each one needs.
+
 ## What the UI does at phone widths
 
 - **Navigation is a drawer.** Below 700 px the sidebar is off-canvas; the top-bar button opens it,
@@ -98,7 +162,7 @@ follow-up, not a checkbox.
 | Push notifications | Needs APNs/FCM credentials and a public relay; neither exists |
 | Background sync / offline writes | A queue that replays writes would need conflict rules the API does not have |
 | QR pairing | No dependency for it; text + copy ships instead |
-| Capacitor / app-store builds | Next release: `apps/mobile`, keychain storage, cross-origin plumbing (`LOFIAISTUDIO_MOBILE_ORIGINS`, a CORS list, a runtime CSP) |
+| Capacitor / app-store builds | **In progress.** Phases 1–3 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project and shell bundle) have landed; downloads/microphone, pairing/unpair and store builds are Phases 4–6 in `docs/refactor/18-capacitor-sprint.md`. The Android APK still needs a JDK + Android SDK, and the PWA remains the supported phone client until the shell ships. |
 | Phone layouts for the graph and editor panels | A deliberate "use the desktop" rather than a cramped rework |
 
 ## Tests
@@ -108,8 +172,23 @@ follow-up, not a checkbox.
 | The host answer explains itself (LAN off / no address / no account) | `routes/api/mobile.test.ts` |
 | Pairing mints a revocable `lofi_` token, and never logs it | `routes/api/mobile.test.ts` |
 | A device credential satisfies the transport gate, and only when the mount accepts it | `services/transportSecurity.test.ts` |
-| A paired device opens a socket without the launch token; a `read` token is refused | `websocket/index.test.ts` |
+| Native-app origins: defaults, `none`, normalisation, the raw custom-scheme comparison | `services/mobileOrigins.test.ts` |
+| A shell preflight is answered without a credential, a 401 keeps its CORS header, and media from a shell origin is allowed | `services/transportSecurity.test.ts`, `app.test.ts` |
+| A paired device opens a socket without the launch token; a `read` token is refused; the shell origin opens with a device token, and is refused when the list is off | `websocket/index.test.ts` |
+| URL parsing, origin normalisation, API/WS/media resolution | `lib/studioUrl.test.ts` |
+| The remembered Studio, including a stale value | `lib/studioOrigin.test.ts` |
+| Absolute API/WS targets and the fetch rewrite | `lib/transportFetch.test.ts`, `lib/api.test.ts` |
+| Connect rules, the three-read probe, and the gate | `mobile/connectHelpers.test.ts`, `mobile/probe.test.ts`, `mobile/MobileShell.test.tsx` |
+| The Keychain seam and the synchronous mirror | `lib/authToken.test.ts`, `mobile/secureStore.test.ts` |
+| The app identity, WebView schemes and mixed-content switch | `apps/mobile/src/capacitorConfig.test.ts` |
+| The generated Android manifest (LAN, microphone, version) | `apps/mobile/src/nativeProject.test.ts` |
+| Android back walks the shell history, or minimizes at the root | `apps/mobile/src/lifecycle.test.ts` |
+| The Keychain/Keystore adapter | `apps/mobile/src/secureStore.test.ts` |
+| The shell bundle is relative, CSP-bearing and token-free | `npm run mobile:build` — `scripts/build-mobile.mjs` |
+| The same route table with hash and browser history | `routes/router.test.ts` |
+| Media resolved at render with `crossOrigin` | `components/chat/ChatMediaGallery.test.tsx`, `components/panels/agents/parts/shared/AgentAvatar.test.tsx` |
 | The drawer opens, closes and leaves the tab order when closed | `components/layout/Layout.test.tsx` |
 | The card's copy is never empty and never prints the token | `panels/settings/mobileHelpers.test.ts` |
 | The worker registers in production only | `lib/pwa.test.ts` |
 | **The whole flow, over real HTTP and WebSocket** | `npm run test:mobile` — `scripts/mobile-smoke.mjs`, 17 checks, self-hosting |
+| **The cross-origin shell flow, over real HTTP and WebSocket, without LAN mode** | `npm run test:mobile:shell` — `scripts/capacitor-smoke.mjs`, 25 checks, self-hosting |

@@ -8,11 +8,14 @@ where the gates live. Written after the coverage ratchet was first made real (se
 
 | Workspace | Config | Command |
 | --- | --- | --- |
-| all three | `scripts/test-all.mjs` (spawns vitest per workspace) | `npm test` / `npm run test:coverage` |
+| all workspaces | `scripts/test-all.mjs` (spawns vitest per workspace) | `npm test` / `npm run test:coverage` |
 | `apps/server` | `apps/server/vitest.config.ts` (node) | `npm test -w @lofiaistudio/server` |
 | `apps/server` (end to end) | `apps/server/vitest.e2e.config.ts` — boots the real app on a real port | `npm run test:e2e` |
+| `apps/server` (mobile clients) | `scripts/mobile-smoke.mjs`, `scripts/capacitor-smoke.mjs` — boot the compiled server | `npm run test:mobile` / `npm run test:mobile:shell` |
 | `apps/web` | `apps/web/vite.config.ts` (jsdom, `src/test/setup.ts`) | `npm test -w @lofiaistudio/web` |
+| `apps/mobile` | `apps/mobile/vitest.config.mts` (node; the Capacitor config/data and generated-manifest assertions) | `npm test -w @lofiaistudio/mobile` |
 | `packages/shared` | `packages/shared/vitest.config.ts` (node) | `npm test -w @lofiaistudio/shared` |
+| the shell bundle | `scripts/build-mobile.mjs` — builds `apps/web`'s second entry and asserts the output | `npm run mobile:build` |
 
 `npm run test:e2e` is **opt-in and outside `npm test`**: `apps/server/src/e2e/smoke.e2e.test.ts`
 builds the app with `createApp()`, serves it on an ephemeral port, attaches the WebSocket router, and
@@ -20,6 +23,14 @@ walks the first run in order — health, the launcher-token gate on `/api`, the 
 registering the owner, the session gate that registering turns on (`/api` *and* `/ws`), and one chat
 message. It is the only suite that asserts the transport guards end to end, and it lives in its own
 config so a unit run never pays for a boot.
+
+`npm run test:mobile` and `npm run test:mobile:shell` are opt-in for the same reason, and they cover
+a surface no unit test can. The first pairs a device in **LAN mode** and drives HTTP + WebSocket with
+only the `lofi_` token. The second runs **without** LAN mode — which would relax the origin allowlist
+and make every check pass for the wrong reason — and proves the native shell's cross-origin path: a
+preflight, an authorized GET with the shell `Origin`, a 401 that keeps its CORS header, media from
+the shell origin, and a socket at both Capacitor origins. Both self-host the compiled server, so run
+`npm run build -w @lofiaistudio/server` first.
 
 
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run

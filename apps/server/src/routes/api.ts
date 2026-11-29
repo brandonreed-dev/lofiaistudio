@@ -28,6 +28,7 @@ import { resolveUnslothStudioRoot } from '../services/unslothPaths.js';
 import { modelContentTypeFor } from '../services/outputMimeTypes.js';
 import { outputsDir } from '../services/paths.js';
 import { existsSync } from 'fs';
+import { apiCors } from '../services/apiCors.js';
 import { transportSecurity } from '../services/transportSecurity.js';
 import { config } from '../config.js';
 import { createLogger } from '../services/logger.js';
@@ -60,6 +61,11 @@ export function apiTransportSecurity(): RequestHandler {
 
 export function createApiRouter(adapterRegistry: AdapterRegistry): Router {
   const router = Router();
+
+  // CORS for the dev server and the native app shell. Mounted **before** the transport gate
+  // for the same reason `app.ts` does it: a browser preflight carries no credential by
+  // design, and the gate would answer 401 to the question. The real request is still gated.
+  router.use(apiCors());
 
   // Localhost transport security: every /api request must carry the launcher's
   // token, and its Host/Origin must be allowlisted (media under /api/files, `/health` and the

@@ -45,6 +45,12 @@ jobs:
       - name: Build packages
         run: npm run build
 
+      # The shell is a second Vite entry in `apps/web`; this also asserts the output is
+      # shippable (relative assets, its own CSP, no launch token). It does not need the
+      # Android SDK — only the native APK/AAB build does, and that is Phase 6.
+      - name: Build the mobile shell bundle
+        run: npm run mobile:build
+
       # Supply chain is a gate, not a habit. `--audit-level=high` means a critical or high
       # advisory in the *production* closure fails the build, while a moderate one is
       # reported and reviewed (the one left in this release is `qs`'s `stringify` advisory,

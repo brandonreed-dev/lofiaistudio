@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Mic, Volume2, X, Download, Trash2, Tag as TagIcon } from 'lucide-react';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { useAudioStore } from '@/stores/audioStore';
 import { downloadAudio } from '../../hooks/useAudioDownloads';
 import { StarButton } from '../shared/StarButton';
@@ -21,6 +23,7 @@ export function ResultDetail() {
   const data = selectedResult.data;
   const isTranscription = selectedResult.type === 'transcription';
   const audioUrl = !isTranscription ? selectedResult.data.audioUrl : undefined;
+  const origin = getStudioOrigin();
 
   const handleTagAdd = () => {
     if (tagInput.trim()) {
@@ -44,7 +47,7 @@ export function ResultDetail() {
       </div>
       <div className="flex flex-col gap-3 p-4">
         <p className="text-[13px] leading-[1.5]">{data.text}</p>
-        {audioUrl && <audio src={audioUrl} controls className="h-10 w-full" />}
+        {audioUrl && <audio {...studioMediaProps(origin, audioUrl)} controls className="h-10 w-full" />}
         <div className="text-xs text-[var(--text-2)]">
           {selectedResult.type === 'transcription' ? (
             <>

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
-import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom';
+import { createBrowserRouter, createHashRouter, Navigate, useLocation, type RouteObject } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
 import { useAuthStore } from '@/stores/authStore';
 import type { View } from '@/stores';
@@ -194,7 +194,7 @@ const INDEX_AND_FALLBACK = [
   { path: '*', element: <Navigate to="/dashboard" replace /> },
 ];
 
-export const router = createBrowserRouter([
+const ROUTES: RouteObject[] = [
   {
     path: '/',
     element: (
@@ -220,7 +220,24 @@ export const router = createBrowserRouter([
       </Suspense>
     ),
   },
-]);
+];
+
+/**
+ * The router for the surface that is running.
+ *
+ * The web/PWA is served by the Studio, so **browser** history works: `/dashboard` is a
+ * real URL the server answers with the document. A Capacitor shell has no such files —
+ * it loads bundled assets from `capacitor://localhost` (iOS) or `https://localhost`
+ * (Android) — so a path-based navigation would ask for an asset that does not exist. The
+ * shell therefore uses **hash** history, where `/dashboard` lives after `#` and never
+ * reaches the asset server. The route table is the same one; only the history differs.
+ */
+export function createStudioRouter(mode: 'browser' | 'hash' = 'browser') {
+  return mode === 'hash' ? createHashRouter(ROUTES) : createBrowserRouter(ROUTES);
+}
+
+/** The web/PWA router. The shell builds its own hash router after the connect screen. */
+export const router = createStudioRouter('browser');
 
 /**
  * Derives the currently active `View` from the URL.

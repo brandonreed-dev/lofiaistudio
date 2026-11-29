@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import helmet from 'helmet';
 import { createApiRouter, apiTransportSecurity } from './routes/api.js';
 import { createAdapterRegistry } from './adapters/index.js';
@@ -14,6 +13,7 @@ import { initializeDatabase } from './db/index.js';
 import { modelDownloadManager } from './services/modelDownloadManager.js';
 import { config } from './config.js';
 import { modelsRootsFor } from './services/modelsDir.js';
+import { apiCors } from './services/apiCors.js';
 import { transportSecurity, WEBHOOK_BODY_LIMIT, WEBHOOK_TRIGGER_PATH } from './services/transportSecurity.js';
 import { httpLogger } from './services/logger.js';
 
@@ -48,6 +48,12 @@ export function createApp() {
   // query string, where the launch and session tokens travel.
   app.use(httpLogger());
 
+  // CORS runs **before** the transport gate. A browser preflight carries no credential by
+  // design, so a gate in front of CORS would answer 401 to the question and the actual
+  // request would never be sent. The same middleware is mounted by `createApiRouter`, so a
+  // router mounted on its own behaves like the real app. See `services/apiCors.ts`.
+  app.use(apiCors());
+
   // Host + Origin allowlists for every route, before anything else can run.
   app.use(transportSecurity({ requireToken: false }));
 
@@ -78,15 +84,8 @@ export function createApp() {
     }),
   );
 
-  // CORS is for the **dev server** on another port only; a packaged build is same-origin and
-  // never needs it. `credentials` is deliberately off: this app authenticates with bearer
-  // headers (`Authorization`) and never a cookie, so allowing credentialed cross-origin
-  // requests would grant nothing and widen what a mis-set `FRONTEND_URL` would permit.
-  app.use(
-    cors({
-      origin: config.frontendUrl,
-    }),
-  );
+  // CORS is mounted above, before the transport gate; a packaged build is same-origin and
+  // the native shell is the cross-origin case that ordering exists for.
 
   /**
    * The webhook trigger takes a **smaller** body than the rest of the API.

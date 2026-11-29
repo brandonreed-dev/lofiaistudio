@@ -5,6 +5,13 @@ node_modules/
 dist/
 build/
 
+# Capacitor web bundle (built into the native projects by `cap sync`)
+apps/mobile/www/
+
+# Studio-managed runtime data: the ComfyUI workflow library is created under the config
+# directory on first run (`services/comfyWorkflowLibrary.ts`), not versioned with the app.
+apps/server/workflows/
+
 # Test coverage reports
 coverage/
 

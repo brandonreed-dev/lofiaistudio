@@ -1,0 +1,36 @@
+{
+  "name": "@lofiaistudio/mobile",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://lofiaistudio.com",
+  "description": "Capacitor shell for LoFi AI Studio: the same web UI, bundled and aimed at a Studio on your computer.",
+  "author": "Brandon Reed",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "node ../../scripts/vitest.mjs run",
+    "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
+    "typecheck": "tsc --noEmit",
+    "add:android": "cap add android",
+    "sync:android": "cap sync android",
+    "open:android": "cap open android",
+    "add:ios": "cap add ios",
+    "sync:ios": "cap sync ios",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "capacitor-secure-storage-plugin": "^0.14.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@types/node": "^24.19.1",
+    "typescript": "^5.3.3"
+  }
+}

@@ -1,10 +1,12 @@
 import type { GeneratedModel3D } from '@/stores/model3dStore';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaUrl } from '@/lib/studioUrl';
 import { model3dFilename } from '../model3dPromptHelpers';
 
-/** Triggers a browser download for a generated mesh. */
+/** Triggers a browser download for a generated mesh (resolved to the Studio in the shell). */
 export function downloadModel3D(url: string, filename: string): void {
   const a = document.createElement('a');
-  a.href = url;
+  a.href = studioMediaUrl(getStudioOrigin(), url);
   a.download = filename;
   a.click();
 }

@@ -1,6 +1,8 @@
 import type { ApiResponse } from '@lofiaistudio/shared';
 import { getAuthToken } from './authToken';
+import { getStudioOrigin } from './studioOrigin';
 import { getTransportToken } from './transportToken';
+import { studioApiUrl } from './studioUrl';
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +21,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // A multipart body must not carry a Content-Type header of its own: the
   // browser has to set it so the boundary matches the payload it builds.
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
-  const response = await fetch(path, {
+  const response = await fetch(studioApiUrl(getStudioOrigin(), path), {
     ...init,
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { axeViolations, describeViolations } from '@/test/axe';
+import { installMemoryStorage } from '@/stores/shared/testStorage';
+import { clearStudioOrigin, setStudioOrigin } from '@/lib/studioOrigin';
 
 function renderHtml(content: string, streaming = false): string {
   const { container } = render(<MarkdownRenderer content={content} streaming={streaming} />);
@@ -62,6 +64,18 @@ describe('MarkdownRenderer', () => {
     expect(html).toContain('href="mailto:x@y.z"');
     expect(html).toContain('href="/local"');
     expect(html).toContain('href="#top"');
+  });
+
+  it('resolves a Studio file link against the configured origin', () => {
+    installMemoryStorage();
+    setStudioOrigin('http://192.168.1.20:3001');
+    try {
+      const { container } = render(<MarkdownRenderer content="[Open the clip](/api/files/clip.mp4)" />);
+
+      expect(container.querySelector('a')?.getAttribute('href')).toBe('http://192.168.1.20:3001/api/files/clip.mp4');
+    } finally {
+      clearStudioOrigin();
+    }
   });
 
   it('renders nothing (null) for empty content when not streaming', () => {

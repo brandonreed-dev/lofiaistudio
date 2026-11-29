@@ -1,5 +1,7 @@
 import { Box, Copy, ExternalLink, FileWarning, Music } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { useCodeStore } from '@/stores/codeStore';
 import { useOrchestrationStore } from '@/stores/orchestrationStore';
 import { formatBytes } from '@/components/ui/feedback';
@@ -21,6 +23,7 @@ export function CodePreview() {
 
   if (!buffer) return null;
   const { name, path, category, mediaUrl, size } = buffer;
+  const origin = getStudioOrigin();
 
   const button =
     'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-c)] bg-[var(--bg-3)] px-3 text-[13px] font-semibold text-[var(--text-0)] transition-colors';
@@ -45,7 +48,7 @@ export function CodePreview() {
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto bg-[var(--bg-1)] p-6 text-center">
       {mediaUrl && category === 'image' && (
         <img
-          src={mediaUrl}
+          {...studioMediaProps(origin, mediaUrl)}
           alt={name}
           className="max-h-[60%] max-w-[80%] rounded-[10px] border border-[var(--border-c)]"
         />
@@ -53,13 +56,15 @@ export function CodePreview() {
       {mediaUrl && category === 'video' && (
         <video
           controls
-          src={mediaUrl}
+          {...studioMediaProps(origin, mediaUrl)}
           className="max-h-[60%] max-w-[80%] rounded-[10px] border border-[var(--border-c)]"
         >
           <track kind="captions" />
         </video>
       )}
-      {mediaUrl && category === 'audio' && <audio controls src={mediaUrl} className="w-[min(520px,80%)]" />}
+      {mediaUrl && category === 'audio' && (
+        <audio controls {...studioMediaProps(origin, mediaUrl)} className="w-[min(520px,80%)]" />
+      )}
       {!mediaUrl && <FileWarning size={32} className="text-[var(--text-3)]" aria-hidden />}
       {mediaUrl && category === 'model3d' && <Box size={32} className="text-[var(--accent)]" aria-hidden />}
       {!mediaUrl && category === 'audio' && <Music size={32} className="text-[var(--text-3)]" aria-hidden />}

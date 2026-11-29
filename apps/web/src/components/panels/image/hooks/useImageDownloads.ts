@@ -1,4 +1,6 @@
 import type { GeneratedImage } from '@/stores/imageStore';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaUrl } from '@/lib/studioUrl';
 
 /**
  * Downloads an image URL as a file (fetch → blob → object URL, since image
@@ -6,7 +8,7 @@ import type { GeneratedImage } from '@/stores/imageStore';
  */
 export async function downloadImage(url: string, filename: string): Promise<void> {
   try {
-    const response = await fetch(url);
+    const response = await fetch(studioMediaUrl(getStudioOrigin(), url));
     const blob = await response.blob();
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');

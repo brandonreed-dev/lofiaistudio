@@ -9,6 +9,7 @@ The audit that produced it is `docs/refactor/16-security-audit.md`.
 | Concern | File |
 | --- | --- |
 | Launch token, Host/Origin allowlists, the two exemptions | `apps/server/src/services/transportSecurity.ts` |
+| The native-app origins and the CORS factory (mounted before the gate) | `apps/server/src/services/mobileOrigins.ts`, `apps/server/src/services/apiCors.ts` |
 | Where the guards are mounted (and in what order) | `apps/server/src/app.ts`, `apps/server/src/routes/api.ts` |
 | The `/ws` upgrade | `apps/server/src/websocket/index.ts` |
 | Sessions, API tokens, password hashing, the auth flag | `apps/server/src/services/auth/*` |
@@ -36,7 +37,9 @@ Exemptions, all deliberate and all narrow:
 
 - `/health` — a supervisor probes liveness without a secret.
 - `/api/files/**` — `<img>`/`<video>` cannot attach headers. It stays behind the Host check and
-  rejects `Sec-Fetch-Site: cross-site`.
+  rejects `Sec-Fetch-Site: cross-site`, except for a request whose `Origin` is a configured
+  native-app origin (the shell's WebView is legitimately cross-origin, and its media elements set
+  `crossOrigin`). A web page's cross-site media load is still refused.
 - **The credential-establishing auth routes** — `/api/auth/status`, `/api/auth/login` and the two
   password-reset endpoints. A paired phone has no launcher token *before* it signs in, so a sign-in
   screen behind that token would answer 401 to the very client it exists for. They grant nothing
@@ -55,6 +58,22 @@ Exemptions, all deliberate and all narrow:
   `resolveBearerCredential` answers the `/ws` upgrade, so the two gates cannot disagree. Scope and
   account status are still enforced by `requireAuth` (and a `read` token cannot open a socket — a
   socket carries chat turns). See `docs/context/mobile.md`.
+
+**The native app shell is the second cross-origin client.** Its WebView origins
+(`capacitor://localhost` on iOS, `https://localhost` on Android) are added to the Origin allowlist
+by `services/mobileOrigins.ts`; `LOFIAISTUDIO_MOBILE_ORIGINS` replaces the list and `none`
+disables it. Two details are load-bearing:
+
+- **CORS is mounted before the token gate.** A preflight carries no credential by design, so a
+  gate in front of CORS would answer 401 to the question and the real request would never be sent.
+  The preflight reveals only the allowlist decision; the actual request still needs a session or
+  `lofi_` token, and a 401 now carries the CORS header so the client can read it.
+- **A custom-scheme origin is compared as a raw string.** `new URL('capacitor://localhost').origin`
+  is `'null'` (the parser gives a non-special scheme an opaque origin), so a list built from
+  `URL.origin` would never match a WebView's header.
+
+These origins are not authentication — any native app can send an `Origin` it chooses. The token
+remains the boundary. The sprint record is `docs/refactor/18-capacitor-sprint.md`.
 
 The token is checked **before any body is parsed** — an unauthenticated 50 MB upload attempt costs
 a 401, not 50 MB of memory. `normalisedRequestPath` decodes and collapses `..` before any
@@ -142,6 +161,10 @@ allowlist (`<img>` is not in it, so a tracking pixel cannot load either). Both h
   collection and fails if any read returns it — plaintext *or* ciphertext.
 - **A new exemption from the launch token needs the argument the webhook has**: its own credential,
   Host + Origin still applied, a body cap, and a normalised segment-exact prefix.
+- **A custom-scheme origin is compared as a raw string.** `URL.origin` is `'null'` for a
+  non-special scheme, so a list built from it never matches a WebView's `Origin`.
+- **CORS stays in front of the token gate.** A preflight carries no credential; the actual request
+  still must, and a refusal should carry the CORS header so the client can read it.
 - **A gate that depends on a stored flag is read per request**, never captured at construction.
 - **An error names the field and the reason, never the secret.**
 
@@ -162,6 +185,10 @@ allowlist (`<img>` is not in it, so a tracking pixel cannot load either). Both h
 | Area | File |
 | --- | --- |
 | Token, Host, Origin, the media exemption, the webhook exemption and its traversal spellings | `apps/server/src/services/transportSecurity.test.ts` |
+| The native-app origin list: defaults, `none`, normalisation, the raw custom-scheme comparison | `apps/server/src/services/mobileOrigins.test.ts` |
+| A shell preflight before the gate, a 401 that keeps its CORS header, and the shell media allowance | `apps/server/src/app.test.ts`, `.../transportSecurity.test.ts` |
+| The shell origin on `/ws`, and its refusal when the list is off | `apps/server/src/websocket/index.test.ts` |
+| The cross-origin flow over real HTTP + WebSocket, without LAN mode | `npm run test:mobile:shell` (`scripts/capacitor-smoke.mjs`) |
 | The **filesystem sweep**: every path-taking endpoint × three escape spellings | `apps/server/src/security/filesystemBoundary.test.ts` |
 | The **secret sweep**: a canary in every secret-bearing collection, asserted absent from every read | `apps/server/src/security/secretBoundary.test.ts` |
 | The admin gate follows the flag at runtime (proved against the pre-fix code) | `apps/server/src/security/adminGate.test.ts` |

@@ -1,4 +1,6 @@
 import { Download, RotateCcw, Star } from 'lucide-react';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { useImageStore, type GeneratedImage } from '@/stores/imageStore';
 import type { ImageActions } from '../../hooks/useImageActions';
 
@@ -29,6 +31,7 @@ export function ImageCard({ image, actions, caption }: ImageCardProps) {
   const starred = isStarred(image.id);
   const width = image.params.width ?? 1;
   const height = image.params.height ?? 1;
+  const origin = getStudioOrigin();
 
   return (
     <figure className="group m-0 min-w-0">
@@ -42,7 +45,7 @@ export function ImageCard({ image, actions, caption }: ImageCardProps) {
           onClick={() => setSelectedImage(image)}
           aria-label={`Open image: ${image.prompt || 'untitled'}`}
         >
-          <img src={image.url} alt="" className="h-full w-full object-cover" />
+          <img {...studioMediaProps(origin, image.url)} alt="" className="h-full w-full object-cover" />
         </button>
 
         <button

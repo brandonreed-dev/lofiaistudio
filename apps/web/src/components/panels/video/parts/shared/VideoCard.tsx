@@ -1,5 +1,7 @@
 import { useRef } from 'react';
 import { Download, RotateCcw, Star } from 'lucide-react';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { useVideoStore, type GeneratedVideo } from '@/stores/videoStore';
 import type { VideoActions } from '../../hooks/useVideoActions';
 import { clipDuration, formatClipDuration } from '../../videoParamsHelpers';
@@ -35,6 +37,7 @@ export function VideoCard({ video, actions, caption }: VideoCardProps) {
   const width = video.params.width ?? 16;
   const height = video.params.height ?? 9;
   const seconds = video.duration || clipDuration(video.frames, video.params.fps);
+  const origin = getStudioOrigin();
 
   /** `play()` is not implemented under jsdom and returns undefined there. */
   const startPreview = () => {
@@ -69,7 +72,7 @@ export function VideoCard({ video, actions, caption }: VideoCardProps) {
         >
           <video
             ref={videoRef}
-            src={video.url}
+            {...studioMediaProps(origin, video.url)}
             muted
             loop
             playsInline

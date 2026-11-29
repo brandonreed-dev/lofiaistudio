@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaUrl } from '@/lib/studioUrl';
 import { useModel3DStore, type GeneratedModel3D } from '@/stores/model3dStore';
 import {
   Model3DViewer,
@@ -106,12 +108,14 @@ export function Model3DViewport({ model, onPickExample, onExport }: Model3DViewp
     element.jumpCameraToGoal?.();
   };
 
+  const origin = getStudioOrigin();
+
   return (
     <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-2xl border border-[var(--border-c)] bg-[var(--bg-2)]">
       {model && viewable && (
         <Model3DViewer
           ref={viewerRef}
-          src={model.url}
+          src={studioMediaUrl(origin, model.url)}
           alt={model.prompt || 'Generated 3D model'}
           autoRotate={flags.spin}
           shadowIntensity={flags.shadows ? 1.2 : 0}

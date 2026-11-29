@@ -10,6 +10,7 @@ process.env.LOFIAISTUDIO_CONFIG_DIR = configDir;
 import { vi } from 'vitest';
 import { cleanupIsolatedStore } from './test-utils/cleanupStore.js';
 import { apiRequest } from './test-utils/transportAuth.js';
+import { API_CORS_MAX_AGE_SECONDS } from './services/apiCors.js';
 
 // Mock the shared package for tests to avoid requiring the built package during test discovery
 vi.mock('@lofiaistudio/shared', async (importOriginal) => ({
@@ -111,6 +112,51 @@ describe('createApp', () => {
     const refused = await withToken('post').send({ title: 'should not exist' });
     expect(refused.status).toBe(403);
     expect(refused.body.error).toContain('read-only');
+  });
+
+  describe('the native app shell can reach the API cross-origin', () => {
+    const SHELL_ORIGIN = 'capacitor://localhost';
+
+    it('answers a preflight from the shell origin and reflects it exactly', async () => {
+      const { app } = createApp();
+
+      const res = await request(app)
+        .options('/api/models/text')
+        .set('Origin', SHELL_ORIGIN)
+        .set('Access-Control-Request-Method', 'GET')
+        .set('Access-Control-Request-Headers', 'authorization');
+
+      expect(res.status).toBe(204);
+      // A custom-scheme origin must be echoed literally: `new URL(origin).origin` is `'null'`.
+      expect(res.headers['access-control-allow-origin']).toBe(SHELL_ORIGIN);
+      expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain('authorization');
+      expect(res.headers['access-control-max-age']).toBe(String(API_CORS_MAX_AGE_SECONDS));
+    });
+
+    it('carries the CORS header on a refusal, so the client can read the reason', async () => {
+      const { app } = createApp();
+
+      // CORS is mounted before the transport gate. Without that ordering a preflight would
+      // be the only thing that works, and a refused request would look like a network error.
+      const res = await request(app).get('/api/models/text').set('Origin', SHELL_ORIGIN);
+
+      expect(res.status).toBe(401);
+      expect(res.headers['access-control-allow-origin']).toBe(SHELL_ORIGIN);
+    });
+
+    it('does not grant the header to an origin that is not allowed', async () => {
+      const { app } = createApp();
+
+      const preflight = await request(app)
+        .options('/api/models/text')
+        .set('Origin', 'https://evil.example')
+        .set('Access-Control-Request-Method', 'GET');
+      expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
+
+      const real = await request(app).get('/api/models/text').set('Origin', 'https://evil.example');
+      expect(real.status).toBe(403);
+      expect(real.headers['access-control-allow-origin']).toBeUndefined();
+    });
   });
 
   it('serves host resource readings through the API router', async () => {

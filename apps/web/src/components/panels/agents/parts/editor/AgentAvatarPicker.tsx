@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { ArrowUp, Image as ImageIcon, Upload, X } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { useStorageDirectory, useStorageSources } from '@/lib/queries/storage';
 import { uploadToStorage } from '@/lib/services/storageUpload';
 
@@ -31,6 +33,7 @@ export function AgentAvatarPicker({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: directory } = useStorageDirectory(sourceId, path);
+  const origin = getStudioOrigin();
 
   const files = useMemo(() => directory?.files ?? [], [directory]);
   const images = useMemo(
@@ -159,7 +162,11 @@ export function AgentAvatarPicker({
                         : 'border-transparent hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <img src={file.mediaUrl} alt="" className="aspect-square w-full rounded object-cover" />
+                    <img
+                      {...studioMediaProps(origin, file.mediaUrl)}
+                      alt=""
+                      className="aspect-square w-full rounded object-cover"
+                    />
                     <span className="mt-1 block truncate text-[10.5px] text-[var(--text-2)]">{file.name}</span>
                   </button>
                 ))}

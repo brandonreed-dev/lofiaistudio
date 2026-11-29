@@ -9,6 +9,8 @@
 
 import { defined } from '@lofiaistudio/shared';
 import { getAuthToken } from './authToken';
+import { getStudioOrigin } from './studioOrigin';
+import { studioApiUrl } from './studioUrl';
 
 /** URL of one attachment of a stored message. */
 export function attachmentUrl(messageId: string, index: number): string {
@@ -41,7 +43,7 @@ export async function downloadAttachment(
 ): Promise<AttachmentDownloadResult> {
   try {
     const token = getAuthToken();
-    const response = await fetch(attachmentUrl(messageId, index), {
+    const response = await fetch(studioApiUrl(getStudioOrigin(), attachmentUrl(messageId, index)), {
       ...defined('headers', token ? { Authorization: `Bearer ${token}` } : undefined),
     });
 

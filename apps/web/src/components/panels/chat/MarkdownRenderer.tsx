@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaUrl } from '@/lib/studioUrl';
 
 interface MarkdownRendererProps {
   content: string;
@@ -59,6 +61,7 @@ function wrapList(block: string, tag: 'ul' | 'ol'): string {
 export function MarkdownRenderer({ content, streaming = false }: MarkdownRendererProps) {
   const html = useMemo(() => {
     if (!content && !streaming) return '';
+    const origin = getStudioOrigin();
     const text = escapeHtml(content);
     let html = text;
     html = html.replace(/```(\w+)?\n?([\s\S]*?)```/g, (_, lang, code) => {
@@ -91,7 +94,8 @@ export function MarkdownRenderer({ content, streaming = false }: MarkdownRendere
     html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
       const safe = safeLinkUrl(url);
       if (!safe) return label;
-      return `<a href="${escapeAttr(safe)}" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">${label}</a>`;
+      const href = studioMediaUrl(origin, safe);
+      return `<a href="${escapeAttr(href)}" target="_blank" rel="noreferrer" style="color:var(--accent);text-decoration:underline;">${label}</a>`;
     });
     html = html.replace(/\n/g, '<br/>');
     return html;

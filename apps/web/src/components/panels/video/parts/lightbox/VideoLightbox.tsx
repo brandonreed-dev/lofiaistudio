@@ -1,6 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useAppDialog } from '@/components/ui/dialog';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import type { GeneratedVideo } from '@/stores/videoStore';
 import type { VideoActions } from '../../hooks/useVideoActions';
 import { VideoDetails } from './VideoDetails';
@@ -27,6 +29,7 @@ export function VideoLightbox({ video, actions, onClose }: VideoLightboxProps) {
   const { dialog, confirm } = useAppDialog();
 
   if (!video) return null;
+  const origin = getStudioOrigin();
 
   const handleDelete = async () => {
     const confirmed = await confirm({
@@ -56,7 +59,7 @@ export function VideoLightbox({ video, actions, onClose }: VideoLightboxProps) {
 
             <div className="flex min-w-0 flex-1 items-center justify-center bg-black">
               <video
-                src={video.url}
+                {...studioMediaProps(origin, video.url)}
                 controls
                 autoPlay
                 loop

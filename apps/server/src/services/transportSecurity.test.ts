@@ -19,6 +19,7 @@ import {
   TRANSPORT_TOKEN_HEADER,
   TRANSPORT_TOKEN_QUERY,
 } from './transportSecurity.js';
+import { MOBILE_ORIGINS_ENV } from './mobileOrigins.js';
 
 /**
  * Localhost transport security.
@@ -107,6 +108,27 @@ describe('host and origin allowlists', () => {
     expect(allowedOrigins().size).toBeGreaterThan(0);
     expect(isOriginAllowed('https://evil.example.com')).toBe(false);
   });
+
+  it('includes the native app shell origins, compared as raw strings', () => {
+    // A WebView's Origin is `capacitor://localhost` (iOS) or `https://localhost` (Android).
+    // `new URL('capacitor://localhost').origin` is `'null'`, so this list must not be built
+    // through `URL.origin` — the header would never match.
+    expect(isOriginAllowed('capacitor://localhost')).toBe(true);
+    expect(isOriginAllowed('https://localhost')).toBe(true);
+    expect(allowedOrigins().has('capacitor://localhost')).toBe(true);
+    expect(new URL('capacitor://localhost').origin).toBe('null');
+  });
+
+  it('lets LOFIAISTUDIO_MOBILE_ORIGINS replace the list, and `none` disable it', () => {
+    process.env[MOBILE_ORIGINS_ENV] = 'http://192.168.1.20:5173';
+    expect(isOriginAllowed('http://192.168.1.20:5173')).toBe(true);
+    expect(isOriginAllowed('capacitor://localhost')).toBe(false);
+
+    process.env[MOBILE_ORIGINS_ENV] = 'none';
+    expect(isOriginAllowed('capacitor://localhost')).toBe(false);
+    // A missing Origin is still allowed for non-browser clients.
+    expect(isOriginAllowed(undefined)).toBe(true);
+  });
 });
 
 describe('LAN mode', () => {
@@ -181,6 +203,28 @@ describe('transportSecurity middleware', () => {
     expect(String(res.body.error)).toContain('Origin not allowed');
   });
 
+  it('accepts the native app shell origin with a token', async () => {
+    process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
+    const res = await request(guardedApp())
+      .get('/api/settings')
+      .set('Origin', 'capacitor://localhost')
+      .set(TRANSPORT_TOKEN_HEADER, 'the-token');
+    expect(res.status).toBe(200);
+  });
+
+  it('lets a CORS preflight through without a credential, while the real request still needs one', async () => {
+    process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
+    const app = guardedApp();
+
+    const preflight = await request(app).options('/api/settings').set('Origin', 'capacitor://localhost');
+    const real = await request(app).get('/api/settings').set('Origin', 'capacitor://localhost');
+
+    // A preflight carries no credential by design; `apiCors` answers it before this gate in
+    // the real app, and this keeps a directly-mounted guard from 401ing the question.
+    expect(preflight.status).not.toBe(401);
+    expect(real.status).toBe(401);
+  });
+
   it('leaves /health open so a supervisor can probe it', async () => {
     process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
     const res = await request(guardedApp()).get('/health');
@@ -221,6 +265,38 @@ describe('transportSecurity middleware', () => {
 
     const crossSite = await request(app).get(media).set('Sec-Fetch-Site', 'cross-site');
     expect(crossSite.status).toBe(403);
+  });
+
+  it('allows a cross-site media load from the native shell, and nothing else', async () => {
+    process.env.LOFIAISTUDIO_LAUNCH_TOKEN = 'the-token';
+    const app = guardedApp();
+    const media = '/api/files/lofiaistudio/images/a.png';
+
+    // The shell's WebView is cross-origin; its media elements set `crossOrigin`, so the
+    // request carries the shell's Origin and is allowed to display the file.
+    const shell = await request(app)
+      .get(media)
+      .set('Sec-Fetch-Site', 'cross-site')
+      .set('Origin', 'capacitor://localhost');
+    expect(shell.status).toBe(200);
+
+    // A web page's cross-site load has no shell Origin, so it is still refused.
+    const page = await request(app)
+      .get(media)
+      .set('Sec-Fetch-Site', 'cross-site')
+      .set('Origin', 'https://evil.example.com');
+    expect(page.status).toBe(403);
+
+    const noOrigin = await request(app).get(media).set('Sec-Fetch-Site', 'cross-site');
+    expect(noOrigin.status).toBe(403);
+
+    // …and the allowance follows the configured list, so an operator can close it.
+    process.env[MOBILE_ORIGINS_ENV] = 'none';
+    const disabled = await request(app)
+      .get(media)
+      .set('Sec-Fetch-Site', 'cross-site')
+      .set('Origin', 'capacitor://localhost');
+    expect(disabled.status).toBe(403);
   });
 
   it('does not require the token when mounted with requireToken: false', async () => {

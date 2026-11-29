@@ -1,9 +1,6 @@
-import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from 'react-router-dom';
+import { StudioApp } from '@/StudioApp';
 import { router } from '@/routes/router';
-import { queryClient } from '@/lib/queryClient';
 import { installTransportFetch } from '@/lib/transportFetch';
 import { registerServiceWorker } from '@/lib/pwa';
 import './index.css';
@@ -17,23 +14,21 @@ import './index.css';
 import '@xyflow/react/dist/style.css';
 
 /**
+ * The web/PWA entry point.
+ *
  * The app shell is rendered as a pathless layout route (see `routes/router.tsx`).
  * Navigation state lives in the URL — every view is a real route (`/dashboard`,
  * `/agents`, `/projects/:projectId`, ...) so deep links and back/forward work.
  *
  * The transport-token interceptor is installed before the first render so no panel
- * can fire an API request without it (see `lib/transportFetch.ts`).
+ * can fire an API request without it (see `lib/transportFetch.ts`). The same module
+ * also aims requests at a configured Studio origin, but the web build has none, so it
+ * behaves exactly as it always did.
  *
- * `QueryClientProvider` wraps the router rather than living inside it, so the cache
- * survives navigation and every route reads the same copy of server state.
+ * `StudioApp` wraps the router in the query provider, so the cache survives navigation
+ * and every route reads the same copy of server state.
  */
 installTransportFetch();
 registerServiceWorker();
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </React.StrictMode>,
-);
+ReactDOM.createRoot(document.getElementById('root')!).render(<StudioApp router={router} />);

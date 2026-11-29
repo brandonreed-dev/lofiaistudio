@@ -20,6 +20,7 @@ import {
   launchTokenIsConfigured,
   TRANSPORT_TOKEN_HEADER,
 } from './services/transportSecurity.js';
+import { mobileOrigins } from './services/mobileOrigins.js';
 import { createLogger } from './services/logger.js';
 import { startUsageRetention } from './services/usage/usageRetention.js';
 import { startAgentRunRetention } from './services/agents/agentRunRetention.js';
@@ -82,6 +83,15 @@ server.listen(PORT, HOST, () => {
         'The launch token is the only boundary — only enable this on a trusted network.',
     );
   }
+
+  // The native app shell's WebView origins. Printed because a typo in the list is otherwise
+  // invisible: the shell is simply refused with a 403 that names its origin.
+  const nativeAppOrigins = mobileOrigins();
+  log.info(
+    nativeAppOrigins.length > 0
+      ? `Native app origins: ${nativeAppOrigins.join(', ')}`
+      : 'Native app origins: none (set LOFIAISTUDIO_MOBILE_ORIGINS to a scheme://host list, or `none` to keep it off)',
+  );
 
   // The launcher normally sets LOFIAISTUDIO_LAUNCH_TOKEN and hands the same value
   // to the browser. It is printed only when this process generated its own, so a

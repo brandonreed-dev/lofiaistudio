@@ -1,6 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useAppDialog } from '@/components/ui/dialog';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import type { GeneratedImage } from '@/stores/imageStore';
 import type { ImageActions } from '../../hooks/useImageActions';
 import { ImageDetails } from './ImageDetails';
@@ -24,6 +26,7 @@ export function ImageLightbox({ image, actions, onClose }: ImageLightboxProps) {
   const { dialog, confirm } = useAppDialog();
 
   if (!image) return null;
+  const origin = getStudioOrigin();
 
   const handleDelete = async () => {
     const confirmed = await confirm({
@@ -53,7 +56,7 @@ export function ImageLightbox({ image, actions, onClose }: ImageLightboxProps) {
 
             <div className="flex min-w-0 flex-1 items-center justify-center bg-black">
               <img
-                src={image.url}
+                {...studioMediaProps(origin, image.url)}
                 alt={image.prompt || 'Generated image'}
                 className="max-h-[50vh] w-full object-contain md:max-h-[90vh]"
               />

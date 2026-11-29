@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0b10" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)" />
+    <!--
+      The native shell's CSP.
+
+      It is stricter than it looks: `script-src 'self'` is the load-bearing rule (no inline
+      scripts, no CDN), and `'wasm-unsafe-eval'` is only what shiki's Oniguruma highlighter
+      needs. `connect-src` / `img-src` / `media-src` are scheme-wide because the Studio's
+      address is chosen at runtime on the connect screen — a meta CSP is read before that
+      choice exists, so enumerating hosts is impossible. The PWA is still served by the
+      Studio with the strict same-origin policy in `services/serveWeb.ts`; this file is only
+      ever loaded from the app bundle.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; font-src 'self'; connect-src 'self' http: https: ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <!--
+      The theme is applied before the module graph runs. It is a self-hosted file (the CSP
+      allows `script-src 'self'`), and Vite copies `public/` into the shell output.
+    -->
+    <script src="/theme-init.js"></script>
+    <title>LoFi AI Studio</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/mobile/entry.tsx"></script>
+  </body>
+</html>

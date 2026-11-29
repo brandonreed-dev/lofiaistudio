@@ -2,6 +2,8 @@ import { Box, Download, ExternalLink, Eye, RefreshCw, Trash2, X } from 'lucide-r
 import type { FileCategory, StorageFileInfo, VectorFileState } from '@lofiaistudio/shared';
 import { Field } from '@/components/ui/field';
 import { formatBytes } from '@/components/ui/feedback';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps, studioMediaUrl } from '@/lib/studioUrl';
 import { Model3DViewer, isViewable3DFormat } from '@/components/panels/model3d/Model3DViewer';
 import { useStorageFileContent } from '@/lib/queries/storage';
 import { useStorageStore } from '@/stores/storageStore';
@@ -42,6 +44,7 @@ export function StorageDetailRail({
   onClose: () => void;
 }) {
   const url = storageFileUrl(file);
+  const origin = getStudioOrigin();
   const capabilities = capabilitiesFor(file);
   // The rail reads the source from the store rather than taking it as a prop: `file` came
   // from that source's listing, and the read route names the source explicitly now.
@@ -76,17 +79,21 @@ export function StorageDetailRail({
           )}
 
           {url && file.mimeCategory === 'image' && (
-            <img src={url} alt={file.name} className="max-h-[240px] w-full rounded-[8px] object-contain" />
+            <img
+              {...studioMediaProps(origin, url)}
+              alt={file.name}
+              className="max-h-[240px] w-full rounded-[8px] object-contain"
+            />
           )}
 
           {url && file.mimeCategory === 'video' && (
-            <video controls src={url} className="max-h-[200px] w-full rounded-[8px]">
+            <video controls {...studioMediaProps(origin, url)} className="max-h-[200px] w-full rounded-[8px]">
               Your browser does not support the video tag.
             </video>
           )}
 
           {url && file.mimeCategory === 'audio' && (
-            <audio controls src={url} className="w-full">
+            <audio controls {...studioMediaProps(origin, url)} className="w-full">
               Your browser does not support the audio tag.
             </audio>
           )}
@@ -94,7 +101,11 @@ export function StorageDetailRail({
           {url && file.mimeCategory === 'model3d' && (
             <>
               {isViewable3DFormat(file.extension.replace(/^\./, '').toLowerCase()) ? (
-                <Model3DViewer src={url} alt={file.name} className="h-[240px] w-full rounded-[8px] bg-[var(--bg-2)]" />
+                <Model3DViewer
+                  src={studioMediaUrl(origin, url)}
+                  alt={file.name}
+                  className="h-[240px] w-full rounded-[8px] bg-[var(--bg-2)]"
+                />
               ) : (
                 <div className="flex flex-col items-center justify-center gap-2 rounded-[8px] border border-dashed border-[var(--border-c)] bg-[var(--bg-2)] p-6 text-center">
                   <Box size={32} className="opacity-40" aria-hidden />

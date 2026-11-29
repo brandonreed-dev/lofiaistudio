@@ -16,6 +16,15 @@ refactor/
 screenshots/
 *.min.js
 
+# The Capacitor shell: `www` is built by `npm run mobile:build`, and `android`/`ios` are
+# generated and owned by the native toolchains (Gradle/Xcode), not hand-formatted source.
+apps/mobile/www/
+apps/mobile/android/
+apps/mobile/ios/
+
+# Studio-managed runtime data (the ComfyUI workflow library), created on first run.
+apps/server/workflows/
+
 # Third-party decompression runtimes, copied verbatim from `three` (see the README beside them).
 # They are vendored binaries, not source, and re-formatting them would make the next copy differ.
 apps/web/public/decoders/

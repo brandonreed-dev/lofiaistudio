@@ -59,7 +59,10 @@ export default defineConfig({
       // against a mocked ReactDOM — a test of the mock, not of the app — so it is excluded for the
       // same reason the server workspace excludes its `src/index.ts`. Everything it renders (the
       // router, the query provider, the transport interceptor) is covered through its own modules.
-      exclude: ['**/*.test.{ts,tsx}', 'src/test/**', '**/*.d.ts', 'src/app.tsx'],
+      // `src/mobile/entry.tsx` is the Capacitor entry point for exactly the same reason: it awaits
+      // the shell bootstrap and calls createRoot at module scope. `StudioApp`, which is what both
+      // entries render, has its own test.
+      exclude: ['**/*.test.{ts,tsx}', 'src/test/**', '**/*.d.ts', 'src/app.tsx', 'src/mobile/entry.tsx'],
       // Glob thresholds are additional gates on top of the global one: vitest
       // applies the most specific match, and the global numbers still cover the
       // whole app. That means broadening the net does not have to trade the tight

@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'crypto';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { config } from '../config.js';
+import { isMobileOrigin, mobileOrigins } from './mobileOrigins.js';
 import { selfOrigin } from './selfOrigin.js';
 
 /**
@@ -20,13 +21,22 @@ import { selfOrigin } from './selfOrigin.js';
  * 2. **Host allowlist** — defeats DNS rebinding, where a page re-points its own
  *    hostname at 127.0.0.1 and the browser then treats the API as same-origin.
  * 3. **Origin allowlist** — a cross-site `fetch`/`XHR` always carries `Origin`;
- *    anything other than the app itself is rejected.
+ *    anything other than the app itself (or a configured native-app origin) is rejected.
  *
  * Two exemptions, both deliberate:
  * - `/health` needs no token, so a supervisor can probe liveness without a secret.
  * - `/api/files/**` needs no token, because browsers cannot attach headers to
  *   `<img>`/`<video>` loads. It is guarded by the Host check plus a rejection of
- *   `Sec-Fetch-Site: cross-site`, which is what a cross-site media load sends.
+ *   `Sec-Fetch-Site: cross-site`, which is what a cross-site media load sends — except
+ *   when the request carries a configured native-app origin, because the shell's WebView
+ *   is legitimately cross-origin to the Studio.
+ *
+ * **The native app shell.** A Capacitor WebView loads its assets from
+ * `capacitor://localhost` (iOS) or `https://localhost` (Android), so every request to a
+ * Studio on the LAN is cross-origin. `services/mobileOrigins.ts` owns that list; it is
+ * added to the Origin allowlist as raw strings (not through `URL.origin`, which is
+ * `'null'` for a non-special scheme). The origins are not authentication — the token is
+ * still required on every non-exempt path.
  */
 
 export const TRANSPORT_TOKEN_HEADER = 'x-lofi-studio-token';
@@ -201,7 +211,7 @@ export function isHostAllowed(hostHeader: string | undefined): boolean {
   return allowedHostnames().has(hostnameOf(hostHeader));
 }
 
-/** Origins allowed to call the API cross-origin: the app itself and the API's own. */
+/** Origins allowed to call the API cross-origin: the app itself, the API's own, and the native shell's. */
 export function allowedOrigins(): Set<string> {
   const allowed = new Set<string>();
   for (const origin of [config.frontendUrl, selfOrigin()]) {
@@ -211,6 +221,10 @@ export function allowedOrigins(): Set<string> {
       // See `allowedHostnames`.
     }
   }
+  // The native shell's origins are already normalised strings. They deliberately do **not**
+  // go through `new URL(origin).origin`: for a non-special scheme such as `capacitor://`,
+  // that returns the opaque origin `'null'`, which would never match a WebView's header.
+  for (const origin of mobileOrigins()) allowed.add(origin);
   return allowed;
 }
 
@@ -299,9 +313,13 @@ export function transportSecurity(options: TransportSecurityOptions = {}): Reque
       return;
     }
 
-    // Media elements cannot send the token, so reject the cross-site case instead.
+    // Media elements cannot send the token, so reject the cross-site case instead. A
+    // native app shell is the one deliberate exception: its WebView is cross-origin to the
+    // Studio, and its media elements set `crossOrigin` so the request carries the shell's
+    // Origin. Any other cross-site page still gets a 403.
     if (isStaticMediaRequest(req)) {
-      if (req.headers['sec-fetch-site'] === 'cross-site') {
+      const mediaOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      if (req.headers['sec-fetch-site'] === 'cross-site' && !isMobileOrigin(mediaOrigin)) {
         reject(res, 403, 'Cross-site media request rejected');
         return;
       }
@@ -310,6 +328,14 @@ export function transportSecurity(options: TransportSecurityOptions = {}): Reque
     }
 
     if (!requireToken || isTokenExemptPath(req)) {
+      next();
+      return;
+    }
+
+    // A CORS preflight carries no credential by design. `apiCors` answers it before this
+    // gate in the real app; this keeps a directly-mounted guard from 401ing the question.
+    // It is not a data path — the actual request is still checked below.
+    if (req.method === 'OPTIONS') {
       next();
       return;
     }

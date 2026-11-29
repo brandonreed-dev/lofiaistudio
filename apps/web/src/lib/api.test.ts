@@ -1,12 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiError, api } from './api';
 import { apiFail, apiOk, http, server, installMsw } from '@/test/msw';
+import { installMemoryStorage } from '@/stores/shared/testStorage';
+import { clearStudioOrigin, setStudioOrigin } from './studioOrigin';
 
 /**
  * `api()` is the envelope decoder, so these run against the real wire contract: a
  * handler returns exactly what the server returns, and the client parses it for real.
  */
 installMsw();
+
+beforeEach(() => {
+  // jsdom's localStorage is a non-functional stub in this environment; the origin lives
+  // there, so the memory store is what makes the cross-origin test meaningful.
+  installMemoryStorage();
+  clearStudioOrigin();
+});
+
+afterEach(() => {
+  clearStudioOrigin();
+});
 
 describe('api', () => {
   it('unwraps successful API responses', async () => {
@@ -50,6 +63,18 @@ describe('api', () => {
     });
     expect(method).toBe('POST');
     expect(body).toBe('{"a":1}');
+  });
+
+  it('aims a request at the configured Studio origin', async () => {
+    setStudioOrigin('http://192.168.1.20:3001');
+    server.use(
+      http.get('*/api/example', ({ request }) => {
+        expect(request.url).toBe('http://192.168.1.20:3001/api/example');
+        return apiOk({ scoped: true });
+      }),
+    );
+
+    await expect(api('/api/example')).resolves.toEqual({ scoped: true });
   });
 
   it('lets the browser set the multipart boundary for a FormData body', async () => {

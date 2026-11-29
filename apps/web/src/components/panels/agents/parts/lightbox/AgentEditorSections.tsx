@@ -5,6 +5,8 @@ import { Bot, Plug, Server, Sparkles } from 'lucide-react';
 import { Field } from '@/components/ui/field';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { getStudioOrigin } from '@/lib/studioOrigin';
+import { studioMediaProps } from '@/lib/studioUrl';
 import { cn } from '@/lib/utils';
 import { AGENT_COLOR_PAIRS } from '../../agentCatalog';
 import {
@@ -79,6 +81,7 @@ export function IdentitySection({
   const selectedId =
     draft.projectId || resolveProjectId({ project: draft.project }, projects as never) || INTERNAL_PROJECT_ID;
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const origin = getStudioOrigin();
   return (
     <>
       <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
@@ -168,7 +171,11 @@ export function IdentitySection({
       <Field label="Avatar" hint="Optional. The initial and colour pair are used when this is empty.">
         <div className="flex flex-wrap items-center gap-3">
           {draft.avatarImageUrl ? (
-            <img src={draft.avatarImageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+            <img
+              {...studioMediaProps(origin, draft.avatarImageUrl)}
+              alt=""
+              className="h-12 w-12 rounded-xl object-cover"
+            />
           ) : (
             <span
               className="grid h-12 w-12 place-items-center rounded-xl text-lg font-bold text-white"
