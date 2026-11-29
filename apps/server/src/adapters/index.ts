@@ -50,23 +50,35 @@ export class AdapterRegistry {
     return Array.from(this.adapters.values());
   }
 
+  /**
+   * Find a model by id, optionally constrained to a runtime and/or modality.
+   *
+   * A ComfyUI install can expose the same checkpoint as both an image and a 3D
+   * model: `CheckpointLoaderSimple` and `ImageOnlyCheckpointLoader` read the same
+   * checkpoints folder, so `hunyuan_3d_v2.1.safetensors` appears in both lists.
+   * Callers that know what they are asking for must pass `modality`, or the first
+   * entry wins and a 3D request resolves the image row.
+   */
   async findModel(
     modelId: string,
     runtime?: RuntimeType,
+    modality?: Model['modality'],
   ): Promise<{ adapter: RuntimeAdapter; model: Model } | undefined> {
+    const matches = (entry: Model) => entry.id === modelId && (!modality || entry.modality === modality);
+
     if (runtime) {
       const adapter = this.get(runtime);
       if (!adapter) {
         return undefined;
       }
 
-      const model = (await adapter.getModels()).find((entry) => entry.id === modelId);
+      const model = (await adapter.getModels()).find(matches);
       return model ? { adapter, model } : undefined;
     }
 
     for (const adapter of this.adapters.values()) {
       try {
-        const model = (await adapter.getModels()).find((entry) => entry.id === modelId);
+        const model = (await adapter.getModels()).find(matches);
         if (model) {
           return { adapter, model };
         }

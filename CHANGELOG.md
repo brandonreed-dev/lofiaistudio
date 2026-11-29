@@ -43,6 +43,11 @@ All notable changes to LoFi AI Studio are recorded here. The format follows
 
 ### Fixed
 
+- **ComfyUI 3D models resolve again when the same checkpoint is also listed as an image.**
+  `CheckpointLoaderSimple` and `ImageOnlyCheckpointLoader` read the same checkpoints folder, so
+  `hunyuan_3d_v2.1.safetensors` appears twice. The image picker no longer offers that 3D checkpoint, and
+  model resolution now takes the requested modality into account, so a 3D request selects the 3D row
+  instead of failing the modality check with "3D model not found".
 - **TTS models that do not use voice packs no longer fail synthesis, and single-voice
   models actually speak with their bundled voice.** The client now sends only a voice
   the selected model advertises, so switching from Kokoro to MMS-TTS cannot carry a

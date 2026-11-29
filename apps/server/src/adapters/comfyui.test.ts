@@ -276,6 +276,34 @@ describe('getModels', () => {
     expect(threeD[0]?.metadata).toMatchObject({ loader: 'ImageOnlyCheckpointLoader' });
   });
 
+  it('lists a 3D checkpoint once even when both loaders expose it', async () => {
+    // ComfyUI's CheckpointLoaderSimple and ImageOnlyCheckpointLoader read the
+    // same checkpoints folder, so Hunyuan appears in both object-info lists.
+    stubLoaders({
+      checkpoints: ['hunyuan_3d_v2.1.safetensors', 'trellis-image-large.safetensors', 'sd_xl_base_1.0.safetensors'],
+      imageOnly: ['hunyuan_3d_v2.1.safetensors'],
+      unets: ['trellis-image-large.safetensors'],
+    });
+
+    const models = await new ComfyUIAdapter(ENDPOINT).getModels();
+    const hunyuan = models.filter((model) => model.id === 'hunyuan_3d_v2.1.safetensors');
+
+    expect(hunyuan).toHaveLength(1);
+    expect(hunyuan[0]).toMatchObject({
+      modality: '3d',
+      metadata: { loader: 'ImageOnlyCheckpointLoader' },
+    });
+    // Neither 3D checkpoint may also be offered as an image model: a generation
+    // request scoped to ComfyUI would otherwise resolve the image row first and
+    // fail the modality check with "3D model not found".
+    expect(models.filter((model) => model.modality === 'image').map((model) => model.id)).toEqual([
+      'sd_xl_base_1.0.safetensors',
+    ]);
+    expect(models.filter((model) => model.modality === '3d').map((model) => model.id)).toEqual(
+      expect.arrayContaining(['hunyuan_3d_v2.1.safetensors', 'trellis-image-large.safetensors']),
+    );
+  });
+
   it('returns an empty list rather than throwing when the whole lookup fails', async () => {
     installFetch(() => {
       throw new Error('ECONNREFUSED');

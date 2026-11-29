@@ -100,6 +100,25 @@ describe('AdapterRegistry.findModel', () => {
 
     expect(await registry.findModel('absent')).toBeUndefined();
   });
+
+  it('selects the requested modality when one file is listed under two of them', async () => {
+    // The reported 3D bug: ComfyUI lists hunyuan_3d_v2.1.safetensors as both an
+    // image checkpoint and an image-only 3D checkpoint. Without the modality the
+    // first row wins and the 3D request is rejected.
+    const registry = new AdapterRegistry();
+    const image = { id: 'hunyuan_3d_v2.1.safetensors', modality: 'image' };
+    const threeD = { id: 'hunyuan_3d_v2.1.safetensors', modality: '3d' };
+    registry.register(
+      adapter({
+        type: 'comfyui',
+        getSupportedModalities: () => ['image', '3d'],
+        getModels: async () => [image, threeD],
+      }),
+    );
+
+    expect((await registry.findModel('hunyuan_3d_v2.1.safetensors', 'comfyui', '3d'))?.model).toBe(threeD);
+    expect((await registry.findModel('hunyuan_3d_v2.1.safetensors', 'comfyui', 'image'))?.model).toBe(image);
+  });
 });
 
 describe('AdapterRegistry.ensureConnected', () => {

@@ -34,10 +34,13 @@ function adapter(type: string, modalities: string[], models: unknown[], methods:
 /** A registry in the shape `AdapterRegistry` exposes: runtime-scoped, then a scan. */
 function registryFor(...adapters: Array<ReturnType<typeof adapter>>) {
   return {
-    findModel: async (modelId: string, runtime?: string) => {
+    findModel: async (modelId: string, runtime?: string, modality?: string) => {
       for (const entry of adapters) {
         if (runtime && entry.type !== runtime) continue;
-        const found = (await entry.getModels()).find((candidate: { id: string }) => candidate.id === modelId);
+        const found = (await entry.getModels()).find(
+          (candidate: { id: string; modality?: string }) =>
+            candidate.id === modelId && (!modality || candidate.modality === modality),
+        );
         if (found) return { adapter: entry, model: found };
       }
       return undefined;
@@ -397,6 +400,24 @@ describe('runStudioResponse — image and 3D', () => {
     await expect(runStudioResponse(registryFor() as never, request({ modality: '3d' } as never))).rejects.toThrow(
       '3D model not found: m1',
     );
+  });
+
+  it('resolves the 3D row when ComfyUI lists one file as image and 3D', async () => {
+    const textTo3D = vi.fn(async () => ({ modelFiles: ['mesh.glb'], seeds: [7] }));
+    const comfy = adapter(
+      'comfyui',
+      ['image', '3d'],
+      [model('hunyuan_3d_v2.1.safetensors', 'image', 'comfyui'), model('hunyuan_3d_v2.1.safetensors', '3d', 'comfyui')],
+      { textTo3D },
+    );
+
+    const response = await runStudioResponse(
+      registryFor(comfy) as never,
+      request({ modality: '3d', model: 'hunyuan_3d_v2.1.safetensors', runtime: 'comfyui' } as never),
+    );
+
+    expect(textTo3D).toHaveBeenCalledWith('hunyuan_3d_v2.1.safetensors', 'hello', null, expect.any(Object));
+    expect(response.output[0]).toMatchObject({ type: '3d_generation_call', result: 'mesh.glb', seed: 7 });
   });
 });
 

@@ -186,7 +186,7 @@ async function findModel(
   modality: Model['modality'],
   runtime?: RuntimeType,
 ) {
-  const direct = await adapterRegistry.findModel(modelId, runtime);
+  const direct = await adapterRegistry.findModel(modelId, runtime, modality);
   if (direct && direct.model.modality === modality) return direct;
 
   if (runtime) return undefined;

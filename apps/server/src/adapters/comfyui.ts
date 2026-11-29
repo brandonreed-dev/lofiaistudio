@@ -210,19 +210,44 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
       const clips = clipInfo.CLIPLoader?.input?.required?.clip_name?.[0] ?? [];
       const vaes = vaeInfo.VAELoader?.input?.required?.vae_name?.[0] ?? [];
 
-      const imageModels: ImageModel[] = checkpoints.map((name: string) => ({
-        id: name,
-        name: name.replace('.safetensors', '').replace('.ckpt', ''),
-        modality: 'image',
-        status: 'unloaded',
-        runtime: 'comfyui',
-        defaultWidth: 512,
-        defaultHeight: 512,
-        maxBatchSize: 4,
-        metadata: {
-          filename: name,
-        },
-      }));
+      // 3D families appear in the unet list and the image-only checkpoint list.
+      // Compute the matcher before the image list so an image-only 3D checkpoint
+      // (e.g. hunyuan_3d_v2.1.safetensors, which ComfyUI lists under *both*
+      // CheckpointLoaderSimple and ImageOnlyCheckpointLoader) is not also offered
+      // as a text-to-image model. One file must resolve to one modality.
+      const model3DKeywords = ['trellis', 'hunyuan3d', 'triposr', 'instantmesh', 'crm', 'wonder3d', '3d'];
+      const matches3D = (name: string): boolean => {
+        const lower = name.toLowerCase();
+        return model3DKeywords.some((kw) => lower.includes(kw));
+      };
+      const isVideoUnet = (name: string): boolean => {
+        const lower = name.toLowerCase();
+        return lower.includes('wan') && (lower.includes('ti2v') || lower.includes('i2v') || lower.includes('video'));
+      };
+      // Every name that will be offered as a 3D model, from either source list.
+      // An image checkpoint carrying one of these names is the same file seen
+      // through another loader, so it must not also appear as a text-to-image
+      // model: one file resolves to one modality.
+      const model3DNames = new Set([
+        ...imageOnlyCheckpoints.filter((name: string) => matches3D(name)),
+        ...unets.filter((name: string) => !isVideoUnet(name) && matches3D(name)),
+      ]);
+
+      const imageModels: ImageModel[] = checkpoints
+        .filter((name: string) => !model3DNames.has(name))
+        .map((name: string) => ({
+          id: name,
+          name: name.replace('.safetensors', '').replace('.ckpt', ''),
+          modality: 'image',
+          status: 'unloaded',
+          runtime: 'comfyui',
+          defaultWidth: 512,
+          defaultHeight: 512,
+          maxBatchSize: 4,
+          metadata: {
+            filename: name,
+          },
+        }));
 
       const wanClip = clips.find((name: string) => name.toLowerCase().includes('umt5'));
       const wanVae = vaes.find(
@@ -249,16 +274,6 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           },
         }));
 
-      // Discover 3D models from unets — filter for known 3D generation model names
-      const model3DKeywords = ['trellis', 'hunyuan3d', 'triposr', 'instantmesh', 'crm', 'wonder3d', '3d'];
-      const matches3D = (name: string): boolean => {
-        const lower = name.toLowerCase();
-        return model3DKeywords.some((kw) => lower.includes(kw));
-      };
-      const isVideoUnet = (name: string): boolean => {
-        const lower = name.toLowerCase();
-        return lower.includes('wan') && (lower.includes('ti2v') || lower.includes('i2v') || lower.includes('video'));
-      };
       const model3DModels: Model3DModel[] = unets
         .filter((name: string) => !isVideoUnet(name) && matches3D(name))
         .map((name: string) => ({
@@ -298,7 +313,14 @@ export class ComfyUIAdapter extends BaseRuntimeAdapter implements ImageAdapter, 
           },
         }));
 
-      this._models = [...imageModels, ...videoModels, ...model3DModels, ...imageOnly3DModels];
+      // A file can appear in both 3D lists (an image-only checkpoint that a custom
+      // UNETLoader also exposes). Keep one row, preferring the image-only entry
+      // because its `loader` metadata is what routes Hunyuan to the right graph.
+      const model3DById = new Map<string, Model3DModel>();
+      for (const model of [...imageOnly3DModels, ...model3DModels]) {
+        if (!model3DById.has(model.id)) model3DById.set(model.id, model);
+      }
+      this._models = [...imageModels, ...videoModels, ...model3DById.values()];
       return this._models;
     } catch (error) {
       log.error({ err: error }, 'Failed to fetch ComfyUI models:');

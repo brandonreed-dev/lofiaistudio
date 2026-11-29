@@ -70,7 +70,7 @@ export async function resolveModel<A>(
   type?: string,
 ): Promise<ResolvedModel<A> | undefined> {
   if (modelId) {
-    const match = await adapterRegistry.findModel(modelId, runtime);
+    const match = await adapterRegistry.findModel(modelId, runtime, modality);
     if (!isUsable(match, modality)) return undefined;
     if (type && match?.model.type !== type) return undefined;
     return { adapter: match?.adapter as unknown as A, model: match?.model as Model };
