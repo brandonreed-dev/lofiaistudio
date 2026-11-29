@@ -16,6 +16,7 @@ where the gates live. Written after the coverage ratchet was first made real (se
 | `apps/mobile` | `apps/mobile/vitest.config.mts` (node; the Capacitor config/data and generated-manifest assertions) | `npm test -w @lofiaistudio/mobile` |
 | `packages/shared` | `packages/shared/vitest.config.ts` (node) | `npm test -w @lofiaistudio/shared` |
 | the shell bundle | `scripts/build-mobile.mjs` — builds `apps/web`'s second entry and asserts the output | `npm run mobile:build` |
+| the Android debug APK | `apps/mobile/android/gradlew assembleDebug` (JDK 21 + SDK 36) | `npm run mobile:assemble:android` |
 
 `npm run test:e2e` is **opt-in and outside `npm test`**: `apps/server/src/e2e/smoke.e2e.test.ts`
 builds the app with `createApp()`, serves it on an ephemeral port, attaches the WebSocket router, and
@@ -32,9 +33,11 @@ preflight, an authorized GET with the shell `Origin`, a 401 that keeps its CORS 
 the shell origin, and a socket at both Capacitor origins. Both self-host the compiled server, so run
 `npm run build -w @lofiaistudio/server` first.
 
+`npm run mobile:assemble:android` is opt-in for the same reason: it needs JDK 21 and Android SDK 36,
+not a browser, and writes an uncommitted debug APK.
 
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
-test:coverage`). The thresholds in the three configs are **floors at the measured
+test:coverage`). The thresholds in the per-workspace configs are **floors at the measured
 baseline**, not aspirations: a regression below one fails the run. Raise a floor in
 the same change that earns it.
 

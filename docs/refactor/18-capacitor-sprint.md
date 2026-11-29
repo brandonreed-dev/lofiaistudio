@@ -2,9 +2,10 @@
 
 **Status:** Phases 1–3 landed (server origins/CORS; client origin plumbing, hash router,
 connect screen, keychain seam; `apps/mobile` workspace, generated Android project, shell
-bundle, back-button lifecycle and Keychain/Keystore adapter). Phase 4 — downloads,
-microphone, uploads and the connection banner — is next. The iOS project is generated on
-macOS in Phase 6, and the PWA remains the supported phone client until the shell ships.
+bundle, back-button lifecycle and Keychain/Keystore adapter; debug APK builds with JDK 21 +
+SDK 36). Phase 4 — downloads, microphone, uploads and the connection banner — is next. The
+iOS project is generated on macOS in Phase 6, and the PWA remains the supported phone client
+until the shell ships.
 
 **Scope decision (D0):** **Android first.** The iOS project is scaffolded and built in macOS
 CI, because `cap add ios` and Xcode cannot run on the Windows development machine. Android is
@@ -42,7 +43,7 @@ not *what* the UI is.
 | 0 | This record; decisions above | done |
 | 1 | Server: mobile origins, CORS before the gate, media allowance, tests, shell smoke | **done** |
 | 2 | Web: `studioOrigin`, absolute API/WS/media, hash router, connect screen, keychain seam | **done** |
-| 3 | `apps/mobile`: Android project, Capacitor config, lifecycle, build scripts; iOS on macOS | **done in source**; APK build needs the SDK |
+| 3 | `apps/mobile`: Android project, Capacitor config, lifecycle, build scripts; iOS on macOS | **done** — debug APK builds; on-device run pending |
 | 4 | Downloads (Filesystem/Share), microphone, uploads, connection banner | next |
 | 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | planned |
 | 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | planned |
@@ -147,10 +148,11 @@ Five findings, and the files that close them:
   Phase 4 microphone work), `usesCleartextTraffic` and `allowMixedContent` for
   `https://localhost` → `http://studio`. The app id, name, version and the generated
   manifest are pinned by `apps/mobile/src/*.test.ts`.
-- **What is not verified here:** this machine has no JDK or Android SDK, so
-  `./gradlew assembleDebug` was not run. The project is generated, synced and tested; the
-  first native build/device check on a machine with the toolchain is the remaining Phase 3
-  item. `npm run mobile:build` and `npm run mobile:sync:android` both succeed without it.
+- **The debug APK builds on this machine.** With **JDK 21** and **Android SDK 36** installed,
+  `npm run mobile:assemble:android` produced `app-debug.apk` (6.2 MB, `com.lofiaistudio.app`
+  0.2.0, minSdk 24, targetSdk 36, `INTERNET` + `RECORD_AUDIO`). No device or emulator is
+  attached, so the on-device launch is the remaining Phase 3 check. **JDK 25 is too new for
+  Gradle 8.14.3** (Android Studio's bundled JBR), so the Gradle JDK must be 21.
 
 ## Verification (Phases 1–3)
 
@@ -163,11 +165,12 @@ npm test -w @lofiaistudio/mobile
 npm run typecheck -w @lofiaistudio/mobile
 npm run mobile:build          # shell bundle + output assertions
 npm run mobile:sync:android   # build + copy into android/ and update plugins
+npm run mobile:assemble:android  # the above + assembleDebug (JDK 21 + SDK 36)
 npm run build -w @lofiaistudio/shared && npm run build -w @lofiaistudio/server
 npm run test:mobile:shell   # 25/25, without LAN mode
 npm run test:mobile         # 17/17, the existing LAN/pairing flow
-# On a machine with a JDK + Android SDK (not this Windows checkout):
-# cd apps/mobile/android && ./gradlew assembleDebug
+# APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+# Install on a device: adb install -r <apk>
 ```
 
 `mobile-smoke.mjs` runs **with** LAN mode, so it cannot prove the allowlist. The new smoke

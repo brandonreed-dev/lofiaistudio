@@ -121,14 +121,17 @@ machine. The PWA above remains the supported phone client until it ships.
   the owner account is a thing done on the computer.
 - **Phases 1–3 are in place**: the server accepts the shell's origins, the client aims its API,
   WebSocket and media requests at a chosen Studio, and `apps/mobile` has the Capacitor 8
-  workspace, the generated Android project, the shell bundle and the back-button/Keychain
-  lifecycle. Downloads, the microphone, pairing/unpair and store builds are Phases 4–6. The
-  sprint record is `docs/refactor/18-capacitor-sprint.md`.
+  workspace, the generated Android project, the shell bundle, the back-button/Keychain
+  lifecycle and a **working debug APK build**. Downloads, the microphone, pairing/unpair and
+  store builds are Phases 4–6. The sprint record is
+  `docs/refactor/18-capacitor-sprint.md`.
 - **The bundle is a build, not a dev server.** `npm run mobile:build` builds
   `apps/web/index.mobile.html` (its own CSP, relative assets) into `apps/mobile/www` and refuses
   to run with `VITE_LOFI_TRANSPORT_TOKEN` set; `npm run mobile:sync:android` copies it into the
-  generated project. The APK itself needs a JDK and the Android SDK, which the Windows
-  development machine does not have.
+  generated project; `npm run mobile:assemble:android` runs Gradle and writes
+  `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`. The verified debug APK is
+  6.2 MB (`com.lofiaistudio.app` 0.2.0, minSdk 24, targetSdk 36). No device or emulator is
+  attached, so the on-device launch is the remaining check.
 - **The app opens on a connect screen.** It asks for the Studio address and an optional paired
   token, probes `/health` and `/api/auth/status`, and refuses a Studio with no account before
   saving anything. A path prefix is refused; `http://192.168.1.20:3001` is the default shape.
@@ -141,6 +144,26 @@ machine. The PWA above remains the supported phone client until it ships.
   `allowMixedContent` for `https://localhost` → `http://studio`; iOS needs an ATS
   local-networking exception when its project is generated. HTTPS/WSS through a tailnet is the
   secure path, and the sprint record says which platform setting each one needs.
+
+### Native build prerequisites
+
+- **JDK 21** on `JAVA_HOME` (or selected as the Gradle JDK in Android Studio). Gradle 8.14.3 and
+  AGP 8.13 do not run on JDK 25, which is what Android Studio 2026 bundles as its JBR. In Android
+  Studio: **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK → Add JDK**
+  and point it at the JDK 21 (the CLI build used
+  `C:\Users\brand\.jdks\jdk-21.0.13.1+2` on this machine).
+- **Android SDK 36** plus build-tools 36 (`platform-tools` for `adb`). Either set
+  `ANDROID_HOME`/`ANDROID_SDK_ROOT`, or let Android Studio write the ignored
+  `apps/mobile/android/local.properties` with `sdk.dir=...`.
+- `npm run mobile:assemble:android` does the shell build, `cap sync` and `assembleDebug`. The APK
+  is `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`; install it with
+  `adb install -r <apk>`, or open the project in Android Studio and run it.
+- **Running it against a Studio:** start the Studio with `LOFIAISTUDIO_LAN=1` (pairing needs it),
+  pair the device in **Settings → Mobile access**, then enter the address on the connect screen. A
+  physical phone uses the LAN address; an Android emulator uses `http://10.0.2.2:3001` for the
+  host's port 3001.
+- The iOS project is not generated on Windows; `npm run mobile:add:ios` runs on macOS, then Xcode
+  builds it.
 
 ## What the UI does at phone widths
 
@@ -162,7 +185,7 @@ machine. The PWA above remains the supported phone client until it ships.
 | Push notifications | Needs APNs/FCM credentials and a public relay; neither exists |
 | Background sync / offline writes | A queue that replays writes would need conflict rules the API does not have |
 | QR pairing | No dependency for it; text + copy ships instead |
-| Capacitor / app-store builds | **In progress.** Phases 1–3 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project and shell bundle) have landed; downloads/microphone, pairing/unpair and store builds are Phases 4–6 in `docs/refactor/18-capacitor-sprint.md`. The Android APK still needs a JDK + Android SDK, and the PWA remains the supported phone client until the shell ships. |
+| Capacitor / app-store builds | **In progress.** Phases 1–3 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project, shell bundle and a working debug APK) have landed; downloads/microphone, pairing/unpair and store builds are Phases 4–6 in `docs/refactor/18-capacitor-sprint.md`. The debug APK has not been run on a device/emulator yet, and the PWA remains the supported phone client until the shell ships. |
 | Phone layouts for the graph and editor panels | A deliberate "use the desktop" rather than a cramped rework |
 
 ## Tests
@@ -185,6 +208,7 @@ machine. The PWA above remains the supported phone client until it ships.
 | Android back walks the shell history, or minimizes at the root | `apps/mobile/src/lifecycle.test.ts` |
 | The Keychain/Keystore adapter | `apps/mobile/src/secureStore.test.ts` |
 | The shell bundle is relative, CSP-bearing and token-free | `npm run mobile:build` — `scripts/build-mobile.mjs` |
+| The Android debug APK builds (JDK 21 + SDK 36) | `npm run mobile:assemble:android` — `scripts/assemble-android.mjs` |
 | The same route table with hash and browser history | `routes/router.test.ts` |
 | Media resolved at render with `crossOrigin` | `components/chat/ChatMediaGallery.test.tsx`, `components/panels/agents/parts/shared/AgentAvatar.test.tsx` |
 | The drawer opens, closes and leaves the tab order when closed | `components/layout/Layout.test.tsx` |

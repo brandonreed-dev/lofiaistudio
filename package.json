@@ -27,6 +27,7 @@
     "mobile:build": "node scripts/build-mobile.mjs",
     "mobile:add:android": "npm run add:android -w @lofiaistudio/mobile",
     "mobile:sync:android": "npm run mobile:build && npm run sync:android -w @lofiaistudio/mobile",
+    "mobile:assemble:android": "npm run mobile:sync:android && node scripts/assemble-android.mjs",
     "mobile:open:android": "npm run open:android -w @lofiaistudio/mobile",
     "mobile:add:ios": "npm run add:ios -w @lofiaistudio/mobile",
     "mobile:sync:ios": "npm run mobile:build && npm run sync:ios -w @lofiaistudio/mobile",
