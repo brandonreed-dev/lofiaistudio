@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Store versioning and signing are data, not edits to this file. `npm run mobile:version`
+// updates version.properties; `bundleRelease` reads the release keystore from the environment
+// so no secret is ever committed. A release without those variables builds unsigned — the
+// release script refuses that rather than producing an AAB that cannot be uploaded.
+def versionProperties = new Properties()
+rootProject.file("version.properties").withInputStream { versionProperties.load(it) }
+
+def releaseKeystore = System.getenv("LOFIAISTUDIO_ANDROID_KEYSTORE")
+
 android {
     namespace = "com.lofiaistudio.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +16,8 @@ android {
         applicationId "com.lofiaistudio.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.2.0"
+        versionCode versionProperties["versionCode"].toInteger()
+        versionName versionProperties["versionName"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +25,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("LOFIAISTUDIO_ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("LOFIAISTUDIO_ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("LOFIAISTUDIO_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

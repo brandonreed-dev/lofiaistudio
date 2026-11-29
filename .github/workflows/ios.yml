@@ -1,0 +1,76 @@
+name: iOS build
+
+# The iOS project is generated on macOS because `cap add ios` and Xcode cannot run on the
+# Windows development machine. This job builds the same shell against a simulator with
+# signing disabled; TestFlight/App Store upload is the next step and needs an Apple
+# Developer account, certificates and an App Store Connect API key (repository secrets).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - '.github/workflows/ios.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared contracts
+        run: npm run build -w @lofiaistudio/shared
+
+      - name: Build the shell
+        run: npm run mobile:build
+
+      - name: Generate the iOS project on first run
+        working-directory: apps/mobile
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+
+      - name: Generate the iOS icons and splash
+        working-directory: apps/mobile
+        run: npm run assets:ios
+
+      - name: Sync the shell and native plugins
+        working-directory: apps/mobile
+        run: npx cap sync ios
+
+      - name: Add the local-network and capture purpose strings
+        working-directory: apps/mobile
+        run: |
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Connect to your Studio on the local network.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Record voice input for your Studio.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Choose images and files to upload to your Studio.'" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" 2>/dev/null || true
+          # A raw http://192.168.x.x Studio is not covered by the local-networking key alone, and
+          # native downloads use URLSession outside the WebView. This is the same trusted-LAN trade
+          # as Android's usesCleartextTraffic; HTTPS through a tailnet avoids it.
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" 2>/dev/null || true
+
+      - name: Build for the simulator
+        working-directory: apps/mobile
+        run: |
+          if [ -d ios/App/App.xcworkspace ]; then
+            xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO build
+          else
+            xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+              -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO build
+          fi

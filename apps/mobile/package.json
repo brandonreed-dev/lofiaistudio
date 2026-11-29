@@ -8,6 +8,8 @@
   "author": "Brandon Reed",
   "scripts": {
     "build": "tsc --noEmit",
+    "assets": "capacitor-assets generate --android --iconBackgroundColor \"#0a0b10\" --iconBackgroundColorDark \"#0a0b10\" --splashBackgroundColor \"#0a0b10\" --splashBackgroundColorDark \"#0a0b10\" --logoSplashScale 0.25",
+    "assets:ios": "capacitor-assets generate --ios --iconBackgroundColor \"#0a0b10\" --iconBackgroundColorDark \"#0a0b10\" --splashBackgroundColor \"#0a0b10\" --splashBackgroundColorDark \"#0a0b10\" --logoSplashScale 0.25",
     "test": "node ../../scripts/vitest.mjs run",
     "test:coverage": "node ../../scripts/vitest.mjs run --coverage",
     "typecheck": "tsc --noEmit",
@@ -31,6 +33,7 @@
     "capacitor-secure-storage-plugin": "^0.14.2"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
     "@types/node": "^24.19.1",
     "typescript": "^5.3.3"

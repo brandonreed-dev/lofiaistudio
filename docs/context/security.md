@@ -152,6 +152,7 @@ pinning needs an `undici` `Agent`.
 | **A blank field means "unchanged"**, and an echoed mask is ignored | the cloud, channel, social and mailbox editors |
 | A mask is never built from the stored value | S-7: slicing ciphertext leaked 12 characters and told the user nothing |
 | The log never carries a token or a password | `logger.ts` redaction + the activity-row rule |
+| **The Android release keystore and its passwords live only in the environment or CI secrets** | `apps/mobile/android/app/build.gradle`, `scripts/bundle-android.mjs`; `*.jks`/`*.keystore`/`keystore.properties` are ignored |
 
 ### Client HTML
 
@@ -172,6 +173,9 @@ allowlist (`<img>` is not in it, so a tracking pixel cannot load either). Both h
   Host + Origin still applied, a body cap, and a normalised segment-exact prefix.
 - **A custom-scheme origin is compared as a raw string.** `URL.origin` is `'null'` for a
   non-special scheme, so a list built from it never matches a WebView's `Origin`.
+- **A store release is signed from the environment, never from the repo.** The Gradle release
+  config only exists when `LOFIAISTUDIO_ANDROID_KEYSTORE` is set, and `bundle-android.mjs` refuses
+  to write an unsigned AAB; a keystore or password in a commit is a leaked signing identity.
 - **CORS stays in front of the token gate.** A preflight carries no credential; the actual request
   still must, and a refusal should carry the CORS header so the client can read it.
 - **A gate that depends on a stored flag is read per request**, never captured at construction.
@@ -197,6 +201,8 @@ allowlist (`<img>` is not in it, so a tracking pixel cannot load either). Both h
 | The native-app origin list: defaults, `none`, normalisation, the raw custom-scheme comparison | `apps/server/src/services/mobileOrigins.test.ts` |
 | A shell preflight before the gate, a 401 that keeps its CORS header, and the shell media allowance | `apps/server/src/app.test.ts`, `.../transportSecurity.test.ts` |
 | The shell origin on `/ws`, and its refusal when the list is off | `apps/server/src/websocket/index.test.ts` |
+| The release version/signing wiring and the generated icons/splash | `apps/mobile/src/nativeProject.test.ts` (the signing test asserts the env-only config) |
+| A signed AAB is built only with the four `LOFIAISTUDIO_ANDROID_KEYSTORE*` variables | `npm run mobile:bundle:android`; the workflow's `jarsigner` check |
 | The cross-origin flow over real HTTP + WebSocket, without LAN mode | `npm run test:mobile:shell` (`scripts/capacitor-smoke.mjs`) |
 | The **filesystem sweep**: every path-taking endpoint × three escape spellings | `apps/server/src/security/filesystemBoundary.test.ts` |
 | The **secret sweep**: a canary in every secret-bearing collection, asserted absent from every read | `apps/server/src/security/secretBoundary.test.ts` |

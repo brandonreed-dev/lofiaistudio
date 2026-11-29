@@ -17,6 +17,8 @@ where the gates live. Written after the coverage ratchet was first made real (se
 | `packages/shared` | `packages/shared/vitest.config.ts` (node) | `npm test -w @lofiaistudio/shared` |
 | the shell bundle | `scripts/build-mobile.mjs` — builds `apps/web`'s second entry and asserts the output | `npm run mobile:build` |
 | the Android debug APK | `apps/mobile/android/gradlew assembleDebug` (JDK 21 + SDK 36) | `npm run mobile:assemble:android` |
+| the Android icons/splash | `@capacitor/assets` from `apps/mobile/assets/logo.svg` | `npm run mobile:assets` |
+| the signed Android bundle | `scripts/bundle-android.mjs` — four env variables, no committed keystore | `npm run mobile:bundle:android` |
 
 `npm run test:e2e` is **opt-in and outside `npm test`**: `apps/server/src/e2e/smoke.e2e.test.ts`
 builds the app with `createApp()`, serves it on an ephemeral port, attaches the WebSocket router, and
@@ -34,7 +36,16 @@ the shell origin, and a socket at both Capacitor origins. Both self-host the com
 `npm run build -w @lofiaistudio/server` first.
 
 `npm run mobile:assemble:android` is opt-in for the same reason: it needs JDK 21 and Android SDK 36,
-not a browser, and writes an uncommitted debug APK.
+not a browser, and writes an uncommitted debug APK. `npm run mobile:assets` regenerates the 74
+Android icon/splash resources from the brand SVG; the generated files are committed, so an ordinary
+test run never needs the generator.
+
+`npm run mobile:bundle:android` is the signed counterpart to the debug build. It refuses to run
+without `LOFIAISTUDIO_ANDROID_KEYSTORE`, `…_KEYSTORE_PASSWORD`, `…_KEY_ALIAS` and `…_KEY_PASSWORD`,
+so a release can never silently fall back to debug signing; `.github/workflows/android-release.yml`
+decodes the keystore from secrets and verifies the AAB with `jarsigner`. The signed path was
+exercised locally with a throwaway one-day key (5.0 MB AAB, `jarsigner -verify` exit 0); the key and
+the test-signed AAB were deleted, and no signing material is in the repo.
 
 The Phase 4 download hand-off and the connected-shell connection banner are covered by unit tests
 in the web and mobile workspaces (the mobile workspace's coverage floor is 100%). The microphone
@@ -45,6 +56,12 @@ Phase 5's This-device card, the forget/disconnect helper and the surface-aware s
 by `mobile/session.test.ts`, `.../MobileThisDeviceSection.test.tsx` and
 `.../rowsForSurface.test.ts`; `routes/api/mobile.test.ts` pins a paired device revoking its own
 token.
+
+Phase 6's store version, environment-only signing and generated launcher icon/splash are asserted
+by `apps/mobile/src/nativeProject.test.ts` (the mobile workspace is 33 tests). The signed AAB and
+the iOS build are intentional non-unit gates: the first needs a real keystore, the second needs
+macOS + Xcode (`.github/workflows/ios.yml`). The on-device launch, Play upload and TestFlight are
+manual checks until a device and store credentials exist.
 
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
 test:coverage`). The thresholds in the per-workspace configs are **floors at the measured

@@ -1,13 +1,15 @@
 # 18 — Capacitor sprint (a real mobile app)
 
-**Status:** Phases 1–5 landed (server origins/CORS; client origin plumbing, hash router,
-connect screen, keychain seam; `apps/mobile` workspace, generated Android project, shell
-bundle, back-button lifecycle and Keychain/Keystore adapter; debug APK builds with JDK 21 +
-SDK 36; native downloads/share, microphone permission, uploads and the connection banner;
-the shell's This-device settings with pairing identity, unpair and disconnect). Phase 6 —
-icons/splash, release signing, the Android release and the macOS/iOS build — is next. The iOS
-project is generated on macOS in Phase 6, and the PWA remains the supported phone client
-until the shell ships.
+**Status:** Phases 1–6 implemented in source (server origins/CORS; client origin plumbing, hash
+router, connect screen, keychain seam; `apps/mobile` workspace, generated Android project, shell
+bundle, back-button lifecycle and Keychain/Keystore adapter; debug APK builds with JDK 21 + SDK 36;
+native downloads/share, microphone permission, uploads and the connection banner; the shell's
+This-device settings with pairing identity, unpair and disconnect; generated icons/splash,
+versioning, environment-only release signing, a signed AAB verified against a throwaway keystore,
+Android release + macOS/iOS CI workflows, and store metadata). Remaining before a store listing: a
+real keystore and store secrets, an on-device/emulator launch, Apple credentials for TestFlight, and
+hosting the privacy policy. The PWA remains the supported phone client until the APK is verified on
+a device.
 
 **Scope decision (D0):** **Android first.** The iOS project is scaffolded and built in macOS
 CI, because `cap add ios` and Xcode cannot run on the Windows development machine. Android is
@@ -48,7 +50,7 @@ not *what* the UI is.
 | 3 | `apps/mobile`: Android project, Capacitor config, lifecycle, build scripts; iOS on macOS | **done** — debug APK builds; on-device run pending |
 | 4 | Downloads (Filesystem/Share), microphone, uploads, connection banner | **done** |
 | 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | **done** (deep link/bottom nav deferred) |
-| 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | next |
+| 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | **done in source** — signed AAB + workflows + store copy; real credentials, TestFlight and on-device run pending |
 
 ## Phase 1 — what actually blocked the shell
 
@@ -223,7 +225,67 @@ native build was re-run after `cap sync`; the merged manifest carries `INTERNET`
 | Surface-aware rows | `apps/web/src/components/panels/settings/settingsCatalog.ts`, `.../settingsHelpers.ts` |
 | Self-revoke proof | `apps/server/src/routes/api/mobile.test.ts` |
 
-## Verification (Phases 1–5)
+## Phase 6 — store assets, versioning, signing, CI
+
+- **Icons and splash are generated from the brand drawing.** `apps/mobile/assets/logo.svg` is the
+  same mark as the PWA icon, copied so the store assets cannot drift. `@capacitor/assets` 4 Easy
+  Mode renders it on the Studio background (`#0a0b10`) at a 0.25 splash scale, producing **74
+  Android resources**: legacy and adaptive launcher icons at every density, plus day/night splash
+  images for every density in portrait and landscape. The generated `android/app/src/main/res`
+  files are committed, and `npm run mobile:assets` regenerates them. iOS runs the same source
+  through `npm run mobile:assets:ios` inside the macOS workflow.
+- **Versioning is data.** `apps/mobile/android/version.properties` carries `versionCode` and
+  `versionName`; the Gradle build reads it, and `npm run mobile:version -- 0.2.1 2` is the one edit
+  a release makes. `versionCode` must strictly increase for every Play upload; the version is
+  deliberately independent of the npm package version. `nativeProject.test.ts` pins the format and
+  the Gradle wiring.
+- **Signing never enters the repository.** The Gradle `signingConfigs.release` is populated only
+  when `LOFIAISTUDIO_ANDROID_KEYSTORE` is set (with `…_KEYSTORE_PASSWORD`, `…_KEY_ALIAS`,
+  `…_KEY_PASSWORD`); without it, `bundleRelease` is unsigned. `scripts/bundle-android.mjs` refuses
+  to produce that unsigned AAB, and `*.jks`, `*.keystore` and `keystore.properties` are ignored.
+  The CI workflow decodes a base64 keystore secret into `$RUNNER_TEMP` and never writes it to the
+  workspace.
+- **The signed path was exercised, not assumed.** A throwaway one-day key outside the repo built a
+  **5.0 MB** release AAB; `jarsigner -verify` exited 0 and reported that test certificate, and the
+  archive contained the shell's `base/assets/public` bundle and the generated splash. The key and
+  the test-signed AAB were deleted afterwards. The debug APK (6.8 MB) carries the new adaptive icon
+  and splash and still reports `com.lofiaistudio.app` 0.2.0 (versionCode 1).
+- **Two CI workflows, both credential-gated where they must be.**
+  - `.github/workflows/android-release.yml` runs on a tag or manually: Node 24, JDK 21, SDK 36,
+    `npm ci`, the shell build, the four signing secrets, `bundleRelease`, a `jarsigner` check and an
+    AAB artifact. It cannot fall back to debug signing.
+  - `.github/workflows/ios.yml` runs on macOS: generates `ios/` with `cap add ios` when absent,
+    generates the iOS icons/splash, syncs, adds `NSMicrophoneUsageDescription`,
+    `NSPhotoLibraryUsageDescription`, `NSLocalNetworkUsageDescription`,
+    `NSAllowsLocalNetworking` and `NSAllowsArbitraryLoads`, then builds for the simulator with
+    `CODE_SIGNING_ALLOWED=NO`. The arbitrary-loads key is the iOS counterpart of Android's
+    `usesCleartextTraffic` for a raw LAN IP and for `Filesystem` downloads outside the WebView;
+    HTTPS/tailnet remains the recommended path.
+    TestFlight/App Store upload needs an Apple Developer account, a distribution certificate and an
+    App Store Connect API key; the workflow and `store/ios-metadata.md` spell out the next step.
+    The iOS project is not generated on Windows and is not committed; the macOS job is the
+    scaffold and the build.
+- **Store metadata lives beside the app.** `apps/mobile/store/` has the Play listing
+  (`android-listing.md`), the privacy policy, the Data Safety working answers, the iOS metadata and
+  the screenshot instructions, plus a release checklist with the `keytool` command and the CI
+  secret names. The privacy policy must be hosted at the URL used in both consoles; the Data Safety
+  notes that a trusted-LAN link may be plain HTTP.
+
+| Concern | File |
+| --- | --- |
+| Brand source | `apps/mobile/assets/logo.svg` |
+| Asset generation | `apps/mobile/package.json` (`assets`, `assets:ios`), `npm run mobile:assets` |
+| Version source | `apps/mobile/android/version.properties`, `scripts/mobile-version.mjs` |
+| Signing + bundle | `apps/mobile/android/app/build.gradle`, `scripts/bundle-android.mjs` |
+| Android release CI | `.github/workflows/android-release.yml` |
+| iOS build CI | `.github/workflows/ios.yml` |
+| Store copy | `apps/mobile/store/` |
+
+The remaining work is deliberately manual: generate and back up the real keystore, add the four
+repository secrets, run the app on a phone/emulator against a real Studio, host the privacy policy,
+capture screenshots and complete the Play/TestFlight records.
+
+## Verification (Phases 1–6)
 
 ```sh
 npm test -w @lofiaistudio/server -- src/services/mobileOrigins.test.ts src/services/transportSecurity.test.ts src/app.test.ts src/websocket/index.test.ts
@@ -231,16 +293,24 @@ npm test -w @lofiaistudio/server -- src/routes/api/mobile.test.ts   # pairing + 
 npm run typecheck -w @lofiaistudio/server
 npm test -w @lofiaistudio/web   # full suite, including the Phase 2/4 seam tests
 npm run typecheck -w @lofiaistudio/web
-npm test -w @lofiaistudio/mobile
+npm test -w @lofiaistudio/mobile   # 33 tests, including version/signing/icon assertions
 npm run typecheck -w @lofiaistudio/mobile
 npm run mobile:build          # shell bundle + output assertions
 npm run mobile:sync:android   # build + copy into android/ and update plugins
 npm run mobile:assemble:android  # the above + assembleDebug (JDK 21 + SDK 36)
+npm run mobile:assets         # icons/splash (74 Android resources)
+npm run mobile:version -- 0.2.0 1  # no-op sanity check; bump before every upload
+# With the four LOFIAISTUDIO_ANDROID_* variables set:
+npm run mobile:bundle:android # signed AAB (verified by jarsigner in the workflow)
 npm run build -w @lofiaistudio/shared && npm run build -w @lofiaistudio/server
 npm run test:mobile:shell   # 25/25, without LAN mode
 npm run test:mobile         # 17/17, the existing LAN/pairing flow
-# APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+# APK: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk (6.8 MB; icons/splash;
+#      com.lofiaistudio.app 0.2.0, versionCode 1)
+# AAB: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab (5.0 MB with a test key)
 # Install on a device: adb install -r <apk>
+# CI: .github/workflows/android-release.yml (tag/manual, signing secrets)
+#     .github/workflows/ios.yml (macOS simulator build; TestFlight needs Apple credentials)
 ```
 
 `mobile-smoke.mjs` runs **with** LAN mode, so it cannot prove the allowlist. The new smoke

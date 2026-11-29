@@ -5,6 +5,11 @@ node_modules/
 dist/
 build/
 
+# Release signing material — never commit a keystore or its passwords
+*.jks
+*.keystore
+keystore.properties
+
 # Capacitor web bundle (built into the native projects by `cap sync`)
 apps/mobile/www/
 

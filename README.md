@@ -256,16 +256,21 @@ What this release ships:
   device. Unreachable hosts get an honest "cannot reach your Studio" screen instead of a stale one.
 
 Deliberately absent: push notifications, threaded background sync, and on-device inference. A
-native Capacitor shell is **in progress** (Android first): the server/client plumbing, the
-generated Android project, native downloads/share, the microphone permission, the connection
-banner and the shell's This-device/unpair settings have landed; store assets and release builds
-remain.
+native Capacitor shell is implemented (Android first): the server/client plumbing, the generated
+Android project, native downloads/share, the microphone permission, the connection banner, the
+shell's This-device/unpair settings, generated icons/splash, versioned and environment-signed
+release builds, Android release + macOS/iOS CI workflows, and the store copy in
+`apps/mobile/store/` have landed. The PWA remains the supported phone client until the APK is
+verified on a device; TestFlight and the Play upload still need store credentials.
 The bundle is built with `npm run mobile:build`, copied with `npm run mobile:sync:android`, and
 the debug APK builds with `npm run mobile:assemble:android` (JDK 21 + Android SDK 36; no device
-is needed for the build). The APK has not been run on a device or emulator yet. The PWA remains
-the supported phone client until the shell ships. `docs/context/mobile.md` has the details,
-including why the LAN link is plain HTTP and what to use if that matters
-(`Tailscale`/WireGuard).
+is needed for the build). Icons/splash regenerate with `npm run mobile:assets`;
+`npm run mobile:version -- 0.3.0 2` bumps the store version; with a keystore in
+`LOFIAISTUDIO_ANDROID_KEYSTORE` (plus its password/alias variables),
+`npm run mobile:bundle:android` writes the signed AAB. The iOS simulator build runs in
+`.github/workflows/ios.yml` on macOS. `docs/context/mobile.md` has the details, including why the
+LAN link is plain HTTP and what to use if that matters (`Tailscale`/WireGuard);
+`apps/mobile/store/README.md` has the signing and upload checklist.
 
 ## Usage
 
