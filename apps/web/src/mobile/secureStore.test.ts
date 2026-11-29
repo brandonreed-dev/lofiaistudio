@@ -9,6 +9,7 @@ import {
 } from '@/lib/authToken';
 import {
   hydrateAuthTokenFromSecureStore,
+  clearSecureAuthToken,
   installSecureAuthTokenSink,
   registerSecureStore,
   resetSecureStoreForTests,
@@ -83,6 +84,29 @@ describe('the secure-token sink', () => {
     expect(() => setAuthToken('still-works')).not.toThrow();
     await expect(hydrateAuthTokenFromSecureStore()).resolves.toBeNull();
     expect(getAuthToken()).toBe('still-works');
+  });
+});
+
+describe('clearSecureAuthToken', () => {
+  it('removes the durable copy before the caller reloads', async () => {
+    const store = memoryStore({ [AUTH_TOKEN_STORAGE_KEY]: 'lofi_device' });
+    registerSecureStore(store);
+
+    await clearSecureAuthToken();
+
+    expect(store.values.has(AUTH_TOKEN_STORAGE_KEY)).toBe(false);
+  });
+
+  it('does not throw when the durable store cannot remove', async () => {
+    registerSecureStore({
+      get: async () => null,
+      set: async () => undefined,
+      remove: async () => {
+        throw new Error('Keychain unavailable');
+      },
+    });
+
+    await expect(clearSecureAuthToken()).resolves.toBeUndefined();
   });
 });
 

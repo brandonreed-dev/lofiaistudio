@@ -86,6 +86,22 @@ export function installSecureAuthTokenSink(): void {
 }
 
 /**
+ * Remove the durable copy before the caller reloads.
+ *
+ * `clearAuthToken` removes the synchronous mirror and starts the sink's write in the
+ * background. A disconnect also reloads the app, so it must wait for the Keychain/Keystore
+ * removal — otherwise the next launch could hydrate the token that was just "forgotten".
+ */
+export async function clearSecureAuthToken(): Promise<void> {
+  try {
+    await store.remove(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    // The local mirror is already gone; a failed platform removal is reported by the caller's
+    // store, and the next successful connect overwrites the durable copy.
+  }
+}
+
+/**
  * Restore the token from the durable store on launch.
  *
  * Only fills the mirror when it is empty: a token already in `localStorage` belongs to the

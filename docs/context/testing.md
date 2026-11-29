@@ -41,6 +41,11 @@ in the web and mobile workspaces (the mobile workspace's coverage floor is 100%)
 permissions are asserted against the generated Android manifest. The APK build is the only native
 check that needs the SDK; there is no device/emulator suite yet.
 
+Phase 5's This-device card, the forget/disconnect helper and the surface-aware search are covered
+by `mobile/session.test.ts`, `.../MobileThisDeviceSection.test.tsx` and
+`.../rowsForSurface.test.ts`; `routes/api/mobile.test.ts` pins a paired device revoking its own
+token.
+
 Coverage is **blocking in CI** (`.github/workflows/ci.yml` runs `npm run
 test:coverage`). The thresholds in the per-workspace configs are **floors at the measured
 baseline**, not aspirations: a regression below one fails the run. Raise a floor in

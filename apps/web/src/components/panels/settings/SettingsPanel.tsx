@@ -8,7 +8,9 @@ import { useSettings, useStoragePaths } from '@/lib/queries/settings';
 import { useSystemResources } from '@/lib/queries/system';
 import { useCloudProviders } from '@/components/panels/integrations/hooks/useIntegrationSources';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { settingsKpis, visibleSettingsRowIds } from './settingsHelpers';
+import { isMobileShell } from '@/mobile/shell';
+import { SETTINGS_ROWS } from './settingsCatalog';
+import { rowsForSurface, settingsKpis, visibleSettingsRowIds } from './settingsHelpers';
 import { useSettingsDraft } from './hooks/useSettingsDraft';
 import { useSettingsDiagnostics } from './hooks/useSettingsDiagnostics';
 import { useSettingsHotkeys } from './hooks/useSettingsHotkeys';
@@ -63,7 +65,10 @@ export function SettingsPanel() {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [showExport, setShowExport] = useState(false);
 
-  const visibleRows = useMemo(() => visibleSettingsRowIds(query), [query]);
+  const visibleRows = useMemo(
+    () => visibleSettingsRowIds(query, rowsForSurface(SETTINGS_ROWS, isMobileShell())),
+    [query],
+  );
 
   const installedModels = useMemo(
     () => [...models.text, ...models.image, ...models.audio, ...models.video, ...models['3d']],

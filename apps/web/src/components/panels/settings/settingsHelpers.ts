@@ -258,8 +258,19 @@ export function matchingRowIds(rows: readonly SettingsRowDef[], query: string): 
 }
 
 /** The row ids a query matches, over the panel's own catalogue. */
-export function visibleSettingsRowIds(query: string): Set<string> {
-  return matchingRowIds(SETTINGS_ROWS, query);
+/**
+ * The rows a surface can render.
+ *
+ * The browser and the packaged shell show different faces of Mobile access. Filtering the
+ * catalogue at the search boundary means a shell row never becomes a browser search hit (or
+ * vice versa) that renders nothing. Untagged rows are available everywhere.
+ */
+export function rowsForSurface(rows: readonly SettingsRowDef[], shell: boolean): SettingsRowDef[] {
+  return rows.filter((row) => !row.availableFor || (row.availableFor === 'shell') === shell);
+}
+
+export function visibleSettingsRowIds(query: string, rows: readonly SettingsRowDef[] = SETTINGS_ROWS): Set<string> {
+  return matchingRowIds(rows, query);
 }
 
 /**

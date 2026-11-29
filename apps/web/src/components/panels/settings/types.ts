@@ -99,6 +99,15 @@ export interface SettingsRowDef {
   label: string;
   description: string;
   keywords?: string;
+  /**
+   * Which surface the row belongs to.
+   *
+   * The Mobile access category has two faces: the browser pairs a device, while the packaged
+   * shell shows the device it is running on and can unpair it. Untagged rows are available on
+   * both. The search is filtered by the same rule, so a row a surface cannot render is not a
+   * search hit that leads to nothing.
+   */
+  availableFor?: 'shell' | 'browser';
 }
 
 export type DiagnosticStatus = 'pass' | 'warn' | 'fail';

@@ -257,8 +257,9 @@ What this release ships:
 
 Deliberately absent: push notifications, threaded background sync, and on-device inference. A
 native Capacitor shell is **in progress** (Android first): the server/client plumbing, the
-generated Android project, native downloads/share, the microphone permission and the connected
-shell's connection banner have landed; pairing/unpair, store assets and release builds remain.
+generated Android project, native downloads/share, the microphone permission, the connection
+banner and the shell's This-device/unpair settings have landed; store assets and release builds
+remain.
 The bundle is built with `npm run mobile:build`, copied with `npm run mobile:sync:android`, and
 the debug APK builds with `npm run mobile:assemble:android` (JDK 21 + Android SDK 36; no device
 is needed for the build). The APK has not been run on a device or emulator yet. The PWA remains

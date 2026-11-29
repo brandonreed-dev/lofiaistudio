@@ -81,7 +81,8 @@ user decides whether and where to keep it. The microphone permission is requeste
 not at launch, and recording stays in the WebView (`MediaRecorder`) — there is no native recorder.
 Uploads use the system file picker (the Storage Access Framework), not a storage permission. The
 connected shell's `/health` banner is the same unauthenticated liveness route and reveals only
-reachability.
+reachability. **Unpairing** revokes the device token; **disconnecting** only forgets it locally, so
+an app can leave a Studio without invalidating a credential the user may still need.
 
 The token is checked **before any body is parsed** — an unauthenticated 50 MB upload attempt costs
 a 401, not 50 MB of memory. `normalisedRequestPath` decodes and collapses `..` before any

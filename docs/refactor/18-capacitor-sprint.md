@@ -1,12 +1,13 @@
 # 18 — Capacitor sprint (a real mobile app)
 
-**Status:** Phases 1–4 landed (server origins/CORS; client origin plumbing, hash router,
+**Status:** Phases 1–5 landed (server origins/CORS; client origin plumbing, hash router,
 connect screen, keychain seam; `apps/mobile` workspace, generated Android project, shell
 bundle, back-button lifecycle and Keychain/Keystore adapter; debug APK builds with JDK 21 +
-SDK 36; native downloads/share, microphone permission, uploads and the connection banner).
-Phase 5 — pairing id + unpair, mobile settings and the optional deep link/bottom nav — is
-next. The iOS project is generated on macOS in Phase 6, and the PWA remains the supported
-phone client until the shell ships.
+SDK 36; native downloads/share, microphone permission, uploads and the connection banner;
+the shell's This-device settings with pairing identity, unpair and disconnect). Phase 6 —
+icons/splash, release signing, the Android release and the macOS/iOS build — is next. The iOS
+project is generated on macOS in Phase 6, and the PWA remains the supported phone client
+until the shell ships.
 
 **Scope decision (D0):** **Android first.** The iOS project is scaffolded and built in macOS
 CI, because `cap add ios` and Xcode cannot run on the Windows development machine. Android is
@@ -46,8 +47,8 @@ not *what* the UI is.
 | 2 | Web: `studioOrigin`, absolute API/WS/media, hash router, connect screen, keychain seam | **done** |
 | 3 | `apps/mobile`: Android project, Capacitor config, lifecycle, build scripts; iOS on macOS | **done** — debug APK builds; on-device run pending |
 | 4 | Downloads (Filesystem/Share), microphone, uploads, connection banner | **done** |
-| 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | next |
-| 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | planned |
+| 5 | Pairing id + unpair, mobile settings, optional deep link / bottom nav | **done** (deep link/bottom nav deferred) |
+| 6 | Icons/splash, versioning, Android release, iOS CI/TestFlight, store metadata | next |
 
 ## Phase 1 — what actually blocked the shell
 
@@ -191,10 +192,42 @@ With Filesystem and Share added, the debug APK is 9.3 MB (the two plugins add ~3
 native build was re-run after `cap sync`; the merged manifest carries `INTERNET`,
 `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` and `usesCleartextTraffic`.
 
-## Verification (Phases 1–4)
+## Phase 5 — this device, unpair and mobile settings
+
+- **The shell's Mobile access is a "This device" card.** It shows the Studio origin, the
+  signed-in account, the pairing name/prefix, a short pairing id, and created/last-used times.
+  The browser keeps the LAN/pair-a-device card. Both live under one Settings category with a
+  surface-aware catalogue (`availableFor: 'shell' | 'browser'`), so a row the surface cannot
+  render is never a search hit that leads nowhere.
+- **The app identifies its own pairing without a new endpoint.** It matches its `lofi_` token's
+  prefix against `GET /api/mobile/devices`; only the prefix the Users panel already shows is
+  exposed. `DELETE /api/mobile/devices/:id` revokes that token; the server test pins a device
+  revoking **itself** — the route answers before the credential disappears, and the next call
+  with that token is a 401.
+- **Three actions, with honest boundaries.**
+  - **Unpair** revokes the paired token, forgets the Studio and returns to the connect screen.
+  - **Disconnect** forgets the Studio locally; the paired token stays valid on the computer.
+  - A password session gets **Sign out** (revokes the session) instead of Unpair.
+
+  `forgetStudio` clears the token (and, through the registered sink, the Keychain copy), the
+  origin and the query cache, then reloads into the connect screen. A failed pairing read hides
+  Unpair rather than acting on stale device data.
+- **Deep links and a bottom navigation bar were deferred.** The drawer remains the navigation
+  (D9); neither is needed for the first release, and a bottom bar would be a new UI rather than
+  a shell concern.
+
+| Concern | File |
+| --- | --- |
+| This-device card | `apps/web/src/components/panels/settings/parts/sections/MobileThisDeviceSection.tsx` |
+| Forget/disconnect helper | `apps/web/src/mobile/session.ts` |
+| Surface-aware rows | `apps/web/src/components/panels/settings/settingsCatalog.ts`, `.../settingsHelpers.ts` |
+| Self-revoke proof | `apps/server/src/routes/api/mobile.test.ts` |
+
+## Verification (Phases 1–5)
 
 ```sh
 npm test -w @lofiaistudio/server -- src/services/mobileOrigins.test.ts src/services/transportSecurity.test.ts src/app.test.ts src/websocket/index.test.ts
+npm test -w @lofiaistudio/server -- src/routes/api/mobile.test.ts   # pairing + self-revoke
 npm run typecheck -w @lofiaistudio/server
 npm test -w @lofiaistudio/web   # full suite, including the Phase 2/4 seam tests
 npm run typecheck -w @lofiaistudio/web

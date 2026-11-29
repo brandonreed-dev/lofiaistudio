@@ -5,6 +5,8 @@ import { relativeTime } from '@/components/ui/feedback';
 import { useMobileDevices, useMobileHost, usePairDevice, useRevokeMobileDevice } from '@/lib/queries/mobile';
 import { MOBILE_ROWS } from '../../settingsCatalog';
 import { pairingBlocker, pairingChecklist } from '../../mobileHelpers';
+import { isMobileShell } from '@/mobile/shell';
+import { MobileThisDeviceSection } from './MobileThisDeviceSection';
 import { SettingsRow } from '../SettingsRow';
 import { SettingsSectionCard } from '../SettingsSectionCard';
 import { SettingsChip } from '../shared/SettingsBadges';
@@ -13,7 +15,22 @@ import type { SettingsSectionProps } from '../../types';
 const row = (id: string) => MOBILE_ROWS.find((entry) => entry.id === id)!;
 
 /**
- * Mobile access.
+ * The Mobile access section, chosen by the surface.
+ *
+ * The browser is where a device is paired; the packaged shell is where a device checks its
+ * own pairing and can unpair itself. Both faces live under one Settings category and one
+ * search catalogue.
+ */
+export function MobileSection({ visibleRows }: Pick<SettingsSectionProps, 'visibleRows'>) {
+  return isMobileShell() ? (
+    <MobileThisDeviceSection visibleRows={visibleRows} />
+  ) : (
+    <MobileStudioSection visibleRows={visibleRows} />
+  );
+}
+
+/**
+ * Mobile access, from the computer's side.
  *
  * The Studio's server cannot run on a phone, so this card is about **reaching** one: the LAN
  * address to open, and a device token that stands in for the launcher's per-launch secret
@@ -24,7 +41,7 @@ const row = (id: string) => MOBILE_ROWS.find((entry) => entry.id === id)!;
  * is listed and revoked in Users → Sessions & tokens, and this card says so instead of owning
  * a second copy of that list.
  */
-export function MobileSection({ visibleRows }: Pick<SettingsSectionProps, 'visibleRows'>) {
+function MobileStudioSection({ visibleRows }: Pick<SettingsSectionProps, 'visibleRows'>) {
   const host = useMobileHost();
   const pair = usePairDevice();
   const devices = useMobileDevices();

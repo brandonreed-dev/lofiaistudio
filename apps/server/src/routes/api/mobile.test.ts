@@ -172,6 +172,35 @@ describe('paired devices', () => {
 
     expect(auth.listApiTokensForUser('owner-revoke').some((token) => token.id === mine.summary.id)).toBe(false);
   });
+
+  it('lets a paired device revoke its own token', async () => {
+    // The phone's "Unpair this device" flow: it authenticates with the very token it is
+    // revoking. The route must answer before the credential disappears, and the next call
+    // with that token must fail rather than appear to succeed.
+    auth.setAuthEnabled(true);
+    seedUser('owner-self');
+    const { token: session } = auth.createSession('owner-self');
+    const paired = auth.createApiToken({
+      userId: 'owner-self',
+      name: 'Phone',
+      scopes: ['read', 'write'],
+      kind: 'mobile',
+    });
+
+    const listed = await apiRequest(app)
+      .get('/api/mobile/devices')
+      .set('Authorization', `Bearer ${session}`)
+      .expect(200);
+    expect(listed.body.data.some((token: { id: string }) => token.id === paired.summary.id)).toBe(true);
+
+    await apiRequest(app)
+      .delete(`/api/mobile/devices/${paired.summary.id}`)
+      .set('Authorization', `Bearer ${paired.token}`)
+      .expect(200);
+
+    expect(auth.listApiTokensForUser('owner-self').some((token) => token.id === paired.summary.id)).toBe(false);
+    await apiRequest(app).get('/api/mobile/devices').set('Authorization', `Bearer ${paired.token}`).expect(401);
+  });
 });
 
 describe('POST /api/mobile/pair', () => {

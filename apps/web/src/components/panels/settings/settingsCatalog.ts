@@ -243,6 +243,7 @@ export const MOBILE_ROWS: readonly SettingsRowDef[] = [
     label: 'Address on your network',
     description: 'Where a phone on the same network opens this Studio. Needs LAN mode.',
     keywords: 'phone android ios iphone ipad address ip url lan wifi host',
+    availableFor: 'browser',
   },
   {
     id: 'mobile-pair',
@@ -250,6 +251,23 @@ export const MOBILE_ROWS: readonly SettingsRowDef[] = [
     label: 'Pair a device',
     description: 'Mints a personal API token for one device. Shown once; revoke it in Users.',
     keywords: 'pair token credential device qr sign in login mobile',
+    availableFor: 'browser',
+  },
+  {
+    id: 'mobile-device',
+    category: 'mobile',
+    label: 'This device',
+    description: 'The Studio, account and pairing this app is using.',
+    keywords: 'phone android app connected address account paired device token pairing id',
+    availableFor: 'shell',
+  },
+  {
+    id: 'mobile-unpair',
+    category: 'mobile',
+    label: 'Unpair this device',
+    description: "Revokes this app's paired token, or forgets the Studio, and returns to the connect screen.",
+    keywords: 'unpair revoke disconnect sign out forget phone device token session',
+    availableFor: 'shell',
   },
 ];
 

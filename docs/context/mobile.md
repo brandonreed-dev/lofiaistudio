@@ -119,12 +119,13 @@ machine. The PWA above remains the supported phone client until it ships.
   credential, and pairing requires auth to be enabled. A Studio with **no account** cannot be
   reached from the app (or from the PWA's API calls); Settings → Mobile access says so. Creating
   the owner account is a thing done on the computer.
-- **Phases 1–4 are in place**: the server accepts the shell's origins, the client aims its API,
+- **Phases 1–5 are in place**: the server accepts the shell's origins, the client aims its API,
   WebSocket and media requests at a chosen Studio, `apps/mobile` has the Capacitor 8 workspace,
   the generated Android project, the shell bundle, the back-button/Keychain lifecycle, native
-  downloads/share, the microphone permission, uploads and the connection banner, and a **working
-  debug APK build**. Pairing/unpair, mobile settings and store builds are Phases 5–6. The sprint
-  record is `docs/refactor/18-capacitor-sprint.md`.
+  downloads/share, the microphone permission, uploads, the connection banner, and the shell's
+  **This-device** settings with pairing identity, unpair and disconnect, and a **working debug
+  APK build**. Store builds and the iOS project are Phase 6. The sprint record is
+  `docs/refactor/18-capacitor-sprint.md`.
 - **The bundle is a build, not a dev server.** `npm run mobile:build` builds
   `apps/web/index.mobile.html` (its own CSP, relative assets) into `apps/mobile/www` and refuses
   to run with `VITE_LOFI_TRANSPORT_TOKEN` set; `npm run mobile:sync:android` copies it into the
@@ -162,6 +163,14 @@ machine. The PWA above remains the supported phone client until it ships.
   while visible (15 s), on `online` and on return to the foreground, and offers Retry. The route
   is token-exempt and CORS-allowed, so it needs no credential; the connect screen still owns the
   "nothing is there" state before a Studio is saved.
+- **The shell can show and end its own pairing.** Settings → Mobile access is a **This device**
+  card: the Studio, the signed-in account, the pairing name/prefix and a short pairing id. The
+  app matches its `lofi_` prefix against `GET /api/mobile/devices` (no new endpoint) and
+  `DELETE /api/mobile/devices/:id` revokes it. **Unpair** revokes and returns to the connect
+  screen; **Disconnect** only forgets the Studio, leaving the token valid on the computer; a
+  password session gets **Sign out**. The browser keeps the LAN/pair-a-device card, and the
+  Settings search is surface-aware. Deep links and a bottom navigation bar are deferred; the
+  drawer remains.
 
 ### Native build prerequisites
 
@@ -203,7 +212,7 @@ machine. The PWA above remains the supported phone client until it ships.
 | Push notifications | Needs APNs/FCM credentials and a public relay; neither exists |
 | Background sync / offline writes | A queue that replays writes would need conflict rules the API does not have |
 | QR pairing | No dependency for it; text + copy ships instead |
-| Capacitor / app-store builds | **In progress.** Phases 1–4 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project, shell bundle, debug APK, downloads/share, microphone permission, uploads and the connection banner) have landed; pairing/unpair, mobile settings and store builds are Phases 5–6 in `docs/refactor/18-capacitor-sprint.md`. The debug APK has not been run on a device/emulator yet, and the PWA remains the supported phone client until the shell ships. |
+| Capacitor / app-store builds | **In progress.** Phases 1–5 (server origins, CORS/preflight, client absolute URLs, hash router, connect screen, keychain seam, Capacitor workspace, Android project, shell bundle, debug APK, downloads/share, microphone permission, uploads, connection banner and the shell's This-device/unpair settings) have landed; store assets and release builds are Phase 6 in `docs/refactor/18-capacitor-sprint.md`. The debug APK has not been run on a device/emulator yet, and the PWA remains the supported phone client until the shell ships. |
 | Phone layouts for the graph and editor panels | A deliberate "use the desktop" rather than a cramped rework |
 
 ## Tests
@@ -230,6 +239,8 @@ machine. The PWA above remains the supported phone client until it ships.
 | Downloads: browser anchor, native hand-off, native saver | `lib/services/downloadFile.test.ts`, `apps/mobile/src/downloads.test.ts`, the four panel `use*Downloads` tests |
 | Microphone permissions declared for the WebView's request | `apps/mobile/src/nativeProject.test.ts` |
 | The connected-shell connection banner | `mobile/connection.test.ts`, `mobile/ConnectionBanner.test.tsx` |
+| This-device card, unpair/disconnect and session sign-out | `mobile/session.test.ts`, `.../MobileThisDeviceSection.test.tsx`, `.../rowsForSurface.test.ts` |
+| A paired device revoking its own token | `apps/server/src/routes/api/mobile.test.ts` |
 | The same route table with hash and browser history | `routes/router.test.ts` |
 | Media resolved at render with `crossOrigin` | `components/chat/ChatMediaGallery.test.tsx`, `components/panels/agents/parts/shared/AgentAvatar.test.tsx` |
 | The drawer opens, closes and leaves the tab order when closed | `components/layout/Layout.test.tsx` |
