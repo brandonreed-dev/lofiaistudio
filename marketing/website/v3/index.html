@@ -20,7 +20,7 @@
 <meta name="twitter:title" content="LoFi AI Studio 0.2.0 — Your AI studio, entirely on your machine">
 <meta name="twitter:description" content="A local-first AI workspace for text, image, audio, video and 3D. Runs on your hardware, works offline, MIT licensed.">
 <meta name="twitter:image" content="https://lofiaistudio.com/logo.png">
-<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="logo.png" sizes="any">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -126,7 +126,7 @@ summary:focus-visible{outline-offset:4px}
 details p{color:var(--mut);margin-top:10px}
 details p+p{margin-top:8px}
 details[open] summary{margin-bottom:2px}
-.faq{max-width:780px;margin-top:30px}
+.faq{max-width:100%;margin-top:30px}
 .fin{text-align:center;background:radial-gradient(closest-side,var(--glow),transparent),var(--bg2);border:1px solid var(--line);border-radius:28px;padding:64px 24px}
 .fin .cta{justify-content:center}
 .reqs{margin-top:20px;font-size:13px;color:var(--mut);line-height:1.75}
@@ -182,7 +182,7 @@ footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-siz
         </nav>
         <span class="sp"></span>
         <button class="tt" id="tt" type="button" aria-pressed="false" aria-label="Switch to light theme" title="Switch theme">◐</button>
-        <a class="btn p s" href="#get">Download 0.2.0</a>
+        <a class="btn p s" href="https://github.com/brandonreed-dev/lofiaistudio">Download v0.2.0</a>
     </div>
 </header>
 
@@ -191,14 +191,14 @@ footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-siz
 <a class="bdg" href="#new"><b>v0.2.0</b> A whole new studio is here &rarr;</a>
 <h1 id="hero-h">Your AI studio.<br><span class="gt">Entirely on your machine.</span></h1>
 <p class="lead">Chat, create images, audio, video and 3D, automate workflows, and run a team of agents &mdash; all on local models. No cloud required, no automatic fallback, nothing leaves your computer.</p>
-<div class="cta"><a class="btn p" href="#get">&#10515; Download v0.2.0</a><a class="btn" href="#new">See what&rsquo;s new</a></div>
+<div class="cta"><a class="btn p" href="https://github.com/brandonreed-dev/lofiaistudio">&#10515; Download v0.2.0</a><a class="btn" href="#new">See what&rsquo;s new</a></div>
 <p class="note">Local only &middot; Works offline &middot; Bring your own models &middot; MIT licensed</p></div>
 <div class="art" aria-hidden="true"><div class="cas"><div class="lb"><small>Side A &middot; v0.2.0</small><span>LoFi AI Studio</span></div><div class="win"><div class="rl"></div><div class="tp"></div><div class="rl" style="animation-direction:reverse"></div></div></div>
 <div class="chipf" style="left:0;top:34px"><i></i>Ollama &middot; connected</div><div class="chipf" style="right:0;top:150px"><i></i>Workflow finished in 6 s</div><div class="chipf" style="left:20px;bottom:24px"><i></i>An agent is working on 1 task</div></div></div></section>
 
-<div class="strip"><div class="w rt"><span>Runs with</span><span><b>llama.cpp</b></span><span><b>Ollama</b></span><span><b>ComfyUI</b></span><span><b>transformers.js</b></span><span><b>Unsloth</b></span><span><b>Qwen3 ASR / TTS</b></span></div></div>
+<div class="strip"><div class="w rt"><span>Runs with</span><span><b>llama.cpp</b></span><span><b>Ollama</b></span><span><b>ComfyUI</b></span><span><b>transformers.js</b></span><span><b>Unsloth</b></span></div></div>
 
-<section id="new" aria-labelledby="new-h"><div class="w"><div class="eb">What&rsquo;s new in 0.2.0</div><h2 id="new-h">A bigger studio, built to be run every day.</h2><p class="sub">0.2.0 rebuilds the workspace around how people really use local AI: talk to it anywhere, let agents do the work, and always see what&rsquo;s happening.</p>
+<section id="new" aria-labelledby="new-h"><div class="w"><div class="eb">What&rsquo;s new in v0.2.0</div><h2 id="new-h">A bigger studio, built to be run every day.</h2><p class="sub">v0.2.0 rebuilds the workspace around how people really use local AI: talk to it anywhere, let agents do the work, and always see what&rsquo;s happening.</p>
 <div class="g3">
 <div class="card"><div class="ic">💬</div><h3>An assistant on every page</h3><p>One click, or <b>Ctrl+J</b>, opens a real conversation over whatever panel you are in. It knows which page you are on, and <em>Open in Chat</em> hands the thread over without copying it.</p></div>
 <div class="card"><div class="ic">📡</div><h3>Channels</h3><p>Slack (Socket Mode), Discord, Telegram and Matrix relays, so you and your agents can talk where the team already is. Platforms that need a public webhook are shown disabled, with the reason.</p></div>
@@ -286,13 +286,10 @@ footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-siz
 </div></div></section>
 
 
-<section id="get" style="padding-top:20px" aria-labelledby="get-h"><div class="w"><div class="fin"><div class="eb">Version 0.2.0</div><h2 id="get-h">Bring your studio home.</h2><p class="sub" style="margin:0 auto">Download LoFi AI Studio 0.2.0 and have your first workflow running in minutes.</p>
+<section id="get" style="padding-top:20px" aria-labelledby="get-h"><div class="w"><div class="fin"><div class="eb">Version 0.2.0</div><h2 id="get-h">Bring your studio home.</h2><p class="sub" style="margin:0 auto">Download LoFi AI Studio v0.2.0 and have your first workflow running in minutes.</p>
 <div class="cta">
-<a class="btn p" href="#" data-placeholder="download-windows">&#10515; Download for Windows <span class="pend">link pending</span></a>
-<a class="btn" href="#" data-placeholder="download-macos">macOS <span class="pend">link pending</span></a>
-<a class="btn" href="#" data-placeholder="download-linux">Linux <span class="pend">link pending</span></a>
+<a class="btn p" style="cursor:pointer;" href="https://github.com/brandonreed-dev/lofiaistudio" data-placeholder="download-windows">&#10515; Download on Github</a>
 </div>
-<p class="note">Release links are filled in when the 0.2.0 build is published.</p>
 <p class="reqs"><b>Runs on</b> Windows, macOS and Linux &middot; <b>From source:</b> Node 22.13+ &middot; <b>GPU:</b> recommended for image, video and 3D &middot; <b>Offline:</b> once your models are downloaded</p>
 </div></div></section>
 </main>
@@ -305,7 +302,7 @@ footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mut);font-siz
 <a href="#features">Features</a>
 <a href="#local">Local-first</a>
 <a href="#faq">FAQ</a>
-<a href="#get">Download</a>
+<a href="https://github.com/brandonreed-dev/lofiaistudio">Download</a>
 </div></footer>
 
 <script>

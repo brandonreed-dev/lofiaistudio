@@ -24,7 +24,7 @@ b,strong{font-weight:700}
 
 /* ---------- stage ---------- */
 #deck{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden}
-#stage{position:relative;width:100%;height:100%;transform:scale(1);transform-origin:center center}
+#stage{position:relative;width:1280px;height:720px;transform:scale(var(--s));transform-origin:center center}
 .slide{position:absolute;inset:0;display:none;flex-direction:column;
   padding:54px 64px 40px;overflow:hidden;
   background:radial-gradient(760px 420px at 82% -10%,var(--glow),transparent 68%),var(--bg)}
@@ -186,7 +186,8 @@ tbody tr:last-child td{border-bottom:0}
     <h1>Your AI studio.<br><span class="gt">Entirely on your machine.</span></h1>
     <p class="lead">Chat, create images, audio, video and 3D, automate workflows, and run a team of agents — all on local models. No cloud required, no automatic fallback, nothing leaves your computer.</p>
     <div class="chips">
-      <span class="chip">Local only</span>
+      <span class="chip">Local First</span>
+      <span class="chip">Privacy Focused</span>
       <span class="chip">Works offline</span>
       <span class="chip">Bring your own models</span>
       <span class="chip">MIT licensed</span>
@@ -234,7 +235,7 @@ tbody tr:last-child td{border-bottom:0}
   <div class="cols" style="margin-top:18px">
     <div>
       <div class="shot" style="height:332px">
-        <img src="../screenshots/v0.1.0/1-Dashboard.png" alt="LoFi AI Studio dashboard with runtime status, activity and usage figures">
+        <img src="../screenshots/v0.2.0/1-Dashboard-1.png" alt="LoFi AI Studio dashboard with runtime status, activity and usage figures">
       </div>
       <p class="cap">The Dashboard — runs, success rate, latency and usage at a glance.</p>
     </div>
@@ -298,12 +299,12 @@ tbody tr:last-child td{border-bottom:0}
       <p>Text-to-3D and image-to-3D, previewed in an interactive model viewer before you export.</p></div>
   </div>
   <div class="strip">
-    <div class="shot"><img src="../screenshots/v0.1.0/4-Text.png" alt="Text chat panel with model selection and parameters"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/5-Image.png" alt="Image generation panel with diffusion parameters and gallery"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/6-Audio.png" alt="Audio panel with speech-to-text and text-to-speech"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/7-Video.png" alt="Video panel with Wan text-to-video parameters"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/9-Chat.png" alt="Text chat panel with model selection and parameters"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/10-Image.png" alt="Image generation panel with diffusion parameters and gallery"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/11-Audio-1.png" alt="Audio panel with speech-to-text and text-to-speech"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/13-Video.png" alt="Video panel with Wan text-to-video parameters"></div>
   </div>
-  <p class="cap">Each panel keeps its own model picker and parameters — the same shell, five different jobs. Screenshots from the v0.1.0 build.</p>
+  <p class="cap">Each panel keeps its own model picker and parameters — the same shell, five different jobs.</p>
   <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
     <span class="sp"></span><span>Product overview</span></div>
 </section>
@@ -397,9 +398,9 @@ tbody tr:last-child td{border-bottom:0}
       <div class="card"><h3>Activity</h3><p>Search every event with latency and token detail — the audit trail the cloud dashboard never gives you.</p></div>
     </div>
     <div>
-      <div class="shot" style="height:236px"><img src="../screenshots/v0.1.0/11-Tasks.png" alt="Task board with columns and cards"></div>
-      <div class="shot" style="height:120px;margin-top:11px"><img src="../screenshots/v0.1.0/12-Projects.png" alt="Projects panel listing project workspaces"></div>
-      <p class="cap">Tasks and Projects, from the v0.1.0 build.</p>
+      <div class="shot" style="height:236px"><img src="../screenshots/v0.2.0/8-Tasks.png" alt="Task board with columns and cards"></div>
+      <div class="shot" style="height:120px;margin-top:11px"><img src="../screenshots/v0.2.0/20-Projects.png" alt="Projects panel listing project workspaces"></div>
+      <p class="cap">Tasks and Projects.</p>
     </div>
   </div>
   <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
@@ -428,7 +429,7 @@ tbody tr:last-child td{border-bottom:0}
       </div>
     </div>
     <div>
-      <div class="shot" style="height:318px"><img src="../screenshots/v0.1.0/18-Integrations.png" alt="Integrations panel listing sources and connection state"></div>
+      <div class="shot" style="height:318px"><img src="../screenshots/v0.2.0/24-Integrations.png" alt="Integrations panel listing sources and connection state"></div>
       <p class="cap">Integrations — one row per source, each with its real connection state.</p>
     </div>
   </div>
@@ -470,7 +471,8 @@ tbody tr:last-child td{border-bottom:0}
 <span class="ar">     │</span>   adapters
 <b>runtimes</b>        llama.cpp · Ollama · ComfyUI · transformers.js · Unsloth · Qwen3
 <b>packages/shared</b> types, schemas and pure rules — one contract, both sides
-<b>apps/desktop</b>    Electron shell: one window over the same local server</div>
+<b>apps/desktop</b>    Electron shell: one window over the same local server
+<b>apps/mobile</b>    Capacitor.js shell: one window over the same local server</div>
   <div class="grid g2" style="margin-top:14px;gap:12px">
     <div class="card" style="padding:15px 18px"><h3>Typed end to end</h3>
       <p>Shared contracts mean a changed payload fails the build, not the user. The same rule module answers the question on both sides.</p></div>
@@ -534,9 +536,7 @@ tbody tr:last-child td{border-bottom:0}
   <h2>Bring your studio <span class="gt">home.</span></h2>
   <p class="lead">Free for individual use, MIT licensed, and yours to read, run and remix.</p>
   <div class="btns">
-    <a class="btn p" href="#" data-placeholder="download-windows">⤓ Download for Windows <span class="pend">link pending</span></a>
-    <a class="btn" href="#" data-placeholder="download-macos">macOS <span class="pend" style="color:var(--mut)">link pending</span></a>
-    <a class="btn" href="#" data-placeholder="download-linux">Linux <span class="pend" style="color:var(--mut)">link pending</span></a>
+    <a class="btn p" href="https://github.com/brandonreed-dev/lofiaistudio" data-placeholder="download-github">⤓ Download from GitHub</a>
   </div>
   <div class="cols even" style="margin-top:2px">
     <div class="term"><span class="m"># from source</span>
@@ -580,18 +580,18 @@ npm run build --workspace=@lofiaistudio/shared
       <tr><td>Embeddings</td><td class="dim">transformers.js · llama.cpp · Ollama · any OpenAI-compatible server</td><td class="dim">—</td></tr>
     </tbody>
   </table>
-  <p class="note" style="margin-top:16px">Cloud adapters exist only for the providers listed. The Integrations panel names the rest of the catalogue — <code>replicate</code>, <code>fal-ai</code> — as <b>no adapter yet</b>, rather than offering a connection that cannot generate.</p>
+  <p class="note" style="margin-top:16px">Cloud adapters exist only for the providers listed. The Integrations panel names the rest of the catalogue.</p>
   <div class="grid g3" style="margin-top:16px;gap:12px">
     <div>
-      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/14-Servers.png" alt="Servers panel with runtime health and logs"></div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.2.0/21-Servers.png" alt="Servers panel with runtime health and logs"></div>
       <p class="cap">Servers — health, logs and models per runtime.</p>
     </div>
     <div>
-      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/15-Models.png" alt="Models panel listing installed models"></div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.2.0/22-Models.png" alt="Models panel listing installed models"></div>
       <p class="cap">Models — every installed file, all modalities.</p>
     </div>
     <div>
-      <div class="shot" style="height:118px"><img src="../screenshots/v0.1.0/16-Storage.png" alt="Storage panel browsing local and runtime files"></div>
+      <div class="shot" style="height:118px"><img src="../screenshots/v0.2.0/23-Storage.png" alt="Storage panel browsing local and runtime files"></div>
       <p class="cap">Storage — local and runtime file systems.</p>
     </div>
   </div>
@@ -645,14 +645,13 @@ GET  /api/vectors/collections</div>
   <span class="eyebrow">Appendix A3</span>
   <h2>The panels, <span class="gt">as built.</span></h2>
   <div class="gal">
-    <div class="shot"><img src="../screenshots/v0.1.0/8-Agents.png" alt="Agents panel with agent roster"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/9-Workflows.png" alt="Workflows panel with visual node editor"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/10-Skills.png" alt="Skills panel listing skills by category"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/14-Servers.png" alt="Servers panel with runtime health"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/15-Models.png" alt="Models panel listing installed models"></div>
-    <div class="shot"><img src="../screenshots/v0.1.0/16-Storage.png" alt="Storage panel browsing local files"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/16-Agents.png" alt="Agents panel with agent roster"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/17-Workflows.png" alt="Workflows panel with visual node editor"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/18-Skills.png" alt="Skills panel listing skills by category"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/21-Servers.png" alt="Servers panel with runtime health"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/22-Models.png" alt="Models panel listing installed models"></div>
+    <div class="shot"><img src="../screenshots/v0.2.0/23-Storage.png" alt="Storage panel browsing local files"></div>
   </div>
-  <p class="note" style="margin-top:14px">Captured from the v0.1.0 build. A fresh capture set for the 0.2.0 build is still pending.</p>
   <div class="foot"><span class="mk">◉</span><strong>LoFi AI Studio</strong><span>·</span><span>v0.2.0</span>
     <span class="sp"></span><span>Appendix · end</span></div>
 </section>
