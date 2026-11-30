@@ -286,6 +286,61 @@ describe('chatStore message persistence', () => {
     expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['later']);
     expect(mocked.updateChatMessage).toHaveBeenCalledWith('s1', 'user-1', { tags: ['later'] });
   });
+
+  it('addTag and removeTag ignore a missing session, message or empty label', () => {
+    useChatStore.setState({ sessions: { s1: [userMessage({ tags: ['focus'] })] } });
+    mocked.updateChatMessage.mockClear();
+
+    useChatStore.getState().addTag('missing', 'user-1', 'later');
+    useChatStore.getState().addTag('s1', 'missing', 'later');
+    useChatStore.getState().addTag('s1', 'user-1', '   ');
+    useChatStore.getState().removeTag('missing', 'user-1', 'focus');
+    useChatStore.getState().removeTag('s1', 'missing', 'focus');
+    useChatStore.getState().removeTag('s1', 'user-1', '   ');
+    useChatStore.getState().removeTag('s1', 'user-1', 'other');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['focus']);
+    expect(mocked.updateChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('removeTag is a no-op on a message with no tags', () => {
+    useChatStore.setState({ sessions: { s1: [userMessage()] } });
+    mocked.updateChatMessage.mockClear();
+
+    useChatStore.getState().removeTag('s1', 'user-1', 'focus');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toBeUndefined();
+    expect(mocked.updateChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('addTag adds to a message with no tags and leaves its sibling alone', () => {
+    useChatStore.setState({
+      sessions: {
+        s1: [userMessage({ id: 'user-1' }), userMessage({ id: 'assistant-1', role: 'assistant', content: '' })],
+      },
+    });
+
+    useChatStore.getState().addTag('s1', 'user-1', 'focus');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['focus']);
+    expect(useChatStore.getState().sessions.s1[1].tags).toBeUndefined();
+  });
+
+  it('removeTag leaves its sibling alone', () => {
+    useChatStore.setState({
+      sessions: {
+        s1: [
+          userMessage({ id: 'user-1', tags: ['focus', 'later'] }),
+          userMessage({ id: 'assistant-1', role: 'assistant', content: '', tags: ['focus'] }),
+        ],
+      },
+    });
+
+    useChatStore.getState().removeTag('s1', 'user-1', 'focus');
+
+    expect(useChatStore.getState().sessions.s1[0].tags).toEqual(['later']);
+    expect(useChatStore.getState().sessions.s1[1].tags).toEqual(['focus']);
+  });
 });
 
 describe('chatStore configuration and templates', () => {
@@ -372,6 +427,13 @@ describe('chatStore configuration and templates', () => {
     expect(useChatStore.getState().planMode).toBe(true);
     useChatStore.getState().setPlanMode(false);
     expect(useChatStore.getState().planMode).toBe(false);
+  });
+
+  it('toggles the Choices prompt flag', () => {
+    useChatStore.getState().setAllowChoices(true);
+    expect(useChatStore.getState().allowChoices).toBe(true);
+    useChatStore.getState().setAllowChoices(false);
+    expect(useChatStore.getState().allowChoices).toBe(false);
   });
 
   it('adds, dedupes, removes and clears image attachments', () => {
@@ -536,6 +598,26 @@ describe('chatStore templates', () => {
     expect(stored[0]).toMatchObject({ name: 'Renamed', systemPrompt: 'Answer in one line.' });
   });
 
+  it('updateTemplate leaves other templates alone and accepts a field-less patch', () => {
+    const first = useChatStore.getState().saveTemplate('First');
+    const second = useChatStore.getState().saveTemplate('Second');
+
+    useChatStore.getState().updateTemplate(first.id, { description: 'kept' });
+
+    const updatedFirst = useChatStore.getState().templates.find((t) => t.id === first.id);
+    const untouchedSecond = useChatStore.getState().templates.find((t) => t.id === second.id);
+    expect(updatedFirst?.description).toBe('kept');
+    expect(untouchedSecond).toEqual(second);
+
+    // A patch that names no field leaves every free-text field as it was.
+    useChatStore.getState().updateTemplate(second.id, {});
+    expect(useChatStore.getState().templates.find((t) => t.id === second.id)).toEqual(second);
+
+    // A blank name is not a rename; the stored one survives.
+    useChatStore.getState().updateTemplate(second.id, { name: '   ' });
+    expect(useChatStore.getState().templates.find((t) => t.id === second.id)?.name).toBe(second.name);
+  });
+
   it('deleteTemplate removes it and persists the shorter list', () => {
     const keep = useChatStore.getState().saveTemplate('Keep');
     const drop = useChatStore.getState().saveTemplate('Drop');
@@ -596,6 +678,13 @@ describe('chatStore tool calls and sessions', () => {
 
     expect(useChatStore.getState().sessions.s1[1].toolCalls).toEqual(CALLS);
     expect(useChatStore.getState().sessions.s1[0].toolCalls).toBeUndefined();
+  });
+
+  it('setToolCalls with persist: false stays local', () => {
+    useChatStore.getState().setToolCalls('s1', 'assistant-1', CALLS as never, { persist: false });
+
+    expect(useChatStore.getState().sessions.s1[1].toolCalls).toEqual(CALLS);
+    expect(mocked.updateChatMessage).not.toHaveBeenCalled();
   });
 
   it('updateToolCall merges into the named call and leaves the others alone', () => {

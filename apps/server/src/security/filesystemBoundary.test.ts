@@ -71,7 +71,14 @@ afterAll(async () => {
 });
 
 /** Every escape spelling a caller might try. */
-const ESCAPES = ['../../encryption.key', '..\\..\\encryption.key', '../encryption.key'];
+const ESCAPES = [
+  '../../encryption.key',
+  // A backslash is a path separator on Windows and an ordinary filename character
+  // on POSIX, so the Windows spelling is only a traversal where it is one. The
+  // POSIX spellings cover the same property on Linux and macOS.
+  ...(process.platform === 'win32' ? ['..\\..\\encryption.key'] : []),
+  '../encryption.key',
+];
 
 /** Assert a refusal, and that the canary never came back. */
 async function expectRefused(request: Promise<{ status: number; body: { success?: boolean; data?: unknown } }>) {

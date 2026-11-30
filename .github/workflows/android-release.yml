@@ -22,13 +22,18 @@ jobs:
           cache: 'npm'
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
+      # v3 still defaults to installing the retired `tools` package, which Google no
+      # longer serves, so the action fails before the JDK even matters. v4 installs
+      # command-line tools 22.0 and platform-tools instead.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install the app's SDK components
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
